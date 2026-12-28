@@ -41,6 +41,10 @@ Use the [local build and emulator workflow](../README.md#4-build-functions-and-s
   the endpoints that require it, keep `.secret.local.example` and `docs/function-secret-management.md` current, and run
   `npm --prefix functions run secrets:check`. Never generate `functions/.env` in CI or permit local environment, secret, service-account,
   debug, or emulator-export files into the Function upload archive.
+- Every new deployed Function must use Frankfurt (`europe-west3`). Use `FUNCTIONS_REGION` from
+  [shared/functions-manifest.ts](../shared/functions-manifest.ts) for Gen 1 and Gen 2 declarations. Keep callable routing,
+  Cloud Tasks destinations, Hosting rewrites and region-filtered monitoring aligned with that region where applicable.
+  The complete entrypoint check enforces the Frankfurt region for every exported Function.
 - For every new deployed Function, add its export to `src/full-entrypoint.ts` and a direct owner-module loader to
   `src/function-target-loader.ts` before deployment. Extend the loader spec and `src/scripts/check-entrypoint-loading.ts`
   to prove single-target loading and preserve its trigger, region, memory, retry, timeout, concurrency, and secret options
