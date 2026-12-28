@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
-import { NavigationEnd, type Route, provideRouter, Router } from '@angular/router';
+import { NavigationEnd, type Route, provideRouter, Router, RouteReuseStrategy } from '@angular/router';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes as appRoutes } from './app.routing.module';
+import { ComparisonRouteReuseStrategy } from './resolvers/comparison-route-reuse.strategy';
+import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from './helpers/benchmark-report-route.helper';
 import { authGuard } from './authentication/app.auth.guard';
 import { assistantGuard } from './authentication/assistant.guard';
 import { onboardingGuard } from './authentication/onboarding.guard';
@@ -498,6 +500,38 @@ describe('AppRoutingModule routes', () => {
     expect(mcpAuthorizationRoute?.canMatch).toEqual([authGuard]);
     expect(mcpAuthorizationRoute?.loadComponent).toBeTypeOf('function');
     expect(mcpAuthorizationRoute?.data?.['robots']).toBe('noindex, nofollow');
+  });
+
+  it('reuses the benchmark workspace only for the same owner and event', async () => {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([
+        { path: BENCHMARK_ANALYSIS_PATH, component: ActivityRouteStub },
+        { path: BENCHMARK_REPORT_PATH, component: ActivityRouteStub },
+      ]),
+      { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
+    ] });
+    const harness = await RouterTestingHarness.create();
+    const first = await harness.navigateByUrl('/user/owner/event/first/benchmark', ActivityRouteStub);
+    const analysis = await harness.navigateByUrl('/user/owner/event/first/benchmark/analysis', ActivityRouteStub);
+    expect(analysis).toBe(first);
+    const otherEvent = await harness.navigateByUrl('/user/owner/event/second/benchmark/analysis', ActivityRouteStub);
+    expect(otherEvent).not.toBe(analysis);
+    const otherOwner = await harness.navigateByUrl('/user/other/event/second/benchmark', ActivityRouteStub);
+    expect(otherOwner).not.toBe(otherEvent);
+  });
+
+  it('defines authenticated and noindexed routes for both private benchmark reports', () => {
+    for (const [path, benchmarkView, title] of [
+      ['user/:userID/event/:eventID/benchmark', 'report', 'Benchmark'],
+      ['user/:userID/event/:eventID/benchmark/analysis', 'analysis', 'AI analysis'],
+    ]) {
+      const route = routes.find(candidate => candidate.path === path);
+
+      expect(route?.canMatch).toEqual([authGuard, onboardingGuard]);
+      expect(route?.loadComponent).toBeTypeOf('function');
+      expect(route?.data).toMatchObject({ benchmarkView, robots: 'noindex, nofollow', shellHeader: ['Activities', 'Activity details', title] });
+      expect(routes.findIndex(candidate => candidate.path === path)).toBeLessThan(routes.findIndex(candidate => candidate.path === 'user/:userID/event/:eventID'));
+    }
   });
 
   it('should define unguarded noindexed public share routes', () => {

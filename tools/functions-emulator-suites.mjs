@@ -38,6 +38,7 @@ export const EMULATOR_SUITES = {
     'src/training-goals/goals.emulator.spec.ts',
     'src/training-plans/plan-templates.emulator.spec.ts',
     'src/assistant/day-workout.emulator.spec.ts',
+    'src/assistant/benchmark-analysis.emulator.spec.ts',
     'src/reparse/monitoring.emulator.spec.ts',
     'src/derived-metrics/monitoring.emulator.spec.ts',
     'src/email/monitoring.emulator.spec.ts',

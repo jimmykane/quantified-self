@@ -2,10 +2,13 @@ import { Injectable } from '@angular/core';
 import { ActivityInterface } from '@sports-alliance/sports-lib';
 import { DataPositionInterface } from '@sports-alliance/sports-lib';
 import { BenchmarkResult, BenchmarkOptions, BenchmarkQualityIssue } from '@shared/app-event.interface';
+import { benchmarkGpsSeparation } from '@shared/benchmark-group-evidence';
 import {
     DataLatitudeDegrees,
     DataLongitudeDegrees,
     DataDistance,
+    DataHeartRate,
+    DataCadence,
     DataGradeAdjustedSpeed,
     DataVerticalSpeed,
     DataPace,
@@ -295,18 +298,7 @@ export class AppBenchmarkService {
     }
 
     private haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-        const R = 6371e3; // metres
-        const φ1 = lat1 * Math.PI / 180;
-        const φ2 = lat2 * Math.PI / 180;
-        const Δφ = (lat2 - lat1) * Math.PI / 180;
-        const Δλ = (lon2 - lon1) * Math.PI / 180;
-
-        const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-            Math.cos(φ1) * Math.cos(φ2) *
-            Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-        return R * c;
+        return benchmarkGpsSeparation([lat1, lon1], [lat2, lon2]);
     }
 
     private findBestTimeOffset(reference: ActivityInterface, test: ActivityInterface, sharedStart: number, sharedEnd: number, maxShiftSeconds: number = 15): number {
@@ -358,7 +350,7 @@ export class AppBenchmarkService {
         return bestOffset;
     }
 
-    private detectQualityIssues(
+    detectQualityIssues(
         activity: ActivityInterface,
         context?: Pick<BenchmarkQualityIssue, 'source' | 'deviceName'>
     ): BenchmarkQualityIssue[] {
@@ -371,7 +363,7 @@ export class AppBenchmarkService {
 
             // 1. Dropouts (Zeros/Nulls)
             // Context aware: Speed/Power can be 0. HeartRate/Cadence usually shouldn't be 0 while moving.
-            if (['HeartRate', 'Cadence'].includes(s.type)) {
+            if ([DataHeartRate.type, 'HeartRate', DataCadence.type].includes(s.type)) {
                 this.detectStreamDropouts(s.type, data, activity, issues, context);
             }
 
@@ -381,15 +373,16 @@ export class AppBenchmarkService {
 
         // 3. Cadence Lock (HR vs Cadence)
         // 3. Cadence Lock (HR vs Cadence)
-        const hasHR = streams.some(s => s.type === 'HeartRate');
-        const hasCadence = streams.some(s => s.type === 'Cadence');
+        const hrType = streams.find(stream => stream.type === DataHeartRate.type || stream.type === 'HeartRate')?.type;
+        const hasCadence = streams.some(s => s.type === DataCadence.type);
 
-        if (hasHR && hasCadence) {
+        if (hrType && hasCadence) {
             try {
-                const hr = activity.getStreamData('HeartRate');
-                const cad = activity.getStreamData('Cadence');
+                const hr = activity.getStreamData(hrType);
+                const cad = activity.getStreamData(DataCadence.type);
+
                 if (hr && cad && hr.length > 0 && cad.length > 0) {
-                    this.detectCadenceLock(hr, cad, activity, issues, context);
+                    this.detectCadenceLock(hr, cad, hrType, activity, issues, context);
                 }
             } catch (e) {
                 console.warn('AppBenchmarkService: Failed to retrieve HR/Cadence for lock check', e);
@@ -472,6 +465,7 @@ export class AppBenchmarkService {
     private detectCadenceLock(
         hr: (number | null)[],
         cad: (number | null)[],
+        hrType: string,
         activity: ActivityInterface,
         issues: BenchmarkQualityIssue[],
         context?: Pick<BenchmarkQualityIssue, 'source' | 'deviceName'>
@@ -506,7 +500,7 @@ export class AppBenchmarkService {
                 if (avgDiff < 10) {
                     issues.push({
                         type: 'cadence_lock',
-                        streamType: 'HeartRate',
+                        streamType: hrType,
                         description: `Possible cadence lock detected (Correlation ${corr.toFixed(2)})`,
                         severity: 'warning',
                         duration: windowSize,

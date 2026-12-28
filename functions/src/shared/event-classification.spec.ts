@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     classifyEventForTrainingMetrics,
+    isBenchmarkAnalysisEvent,
     isBenchmarkEvent,
     isBenchmarkEventForTrainingMetrics,
 } from '../../../shared/event-classification';
@@ -36,5 +37,15 @@ describe('event training metrics classifier', () => {
         expect(classifyEventForTrainingMetrics({ mergeType: ['benchmark'] })).toBe('standard');
         expect(classifyEventForTrainingMetrics({ isMerge: 'true' })).toBe('standard');
         expect(isBenchmarkEventForTrainingMetrics({ mergeType: 42, isMerge: false })).toBe(false);
+    });
+});
+
+describe('AI benchmark analysis eligibility', () => {
+    it.each([
+        [{ mergeType: 'benchmark' }, true], [{ isMerge: true }, true], [{ mergeType: 'benchmark', isMerge: false }, true],
+        [{ mergeType: 'multi', isMerge: true }, false], [{ mergeType: 'unknown', isMerge: true }, false],
+        [{ mergeType: ' Benchmark ', isMerge: true }, false], [{}, false], [null, false],
+    ])('accepts only persisted comparison shape %j', (event, eligible) => {
+        expect(isBenchmarkAnalysisEvent(event)).toBe(eligible);
     });
 });

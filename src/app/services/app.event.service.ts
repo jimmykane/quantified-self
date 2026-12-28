@@ -973,6 +973,12 @@ export class AppEventService implements OnDestroy {
     )
   }
 
+  public observeSavedBenchmarkAnalysis(uid: string, eventId: string): Observable<boolean> {
+    const metadata = doc(this.firestore, 'users', uid, 'events', eventId, 'metaData', 'benchmarkAnalysis');
+
+    return docData(metadata, { waitForServer: true }).pipe(map(state => !!state?.['result']));
+  }
+
   public getEventMetaDataKeys(user: User, eventID: string): Observable<string[]> {
     const metaDataCollection = collection(this.firestore, 'users', user.uid, 'events', eventID, 'metaData');
     return from(getDocs(metaDataCollection)).pipe(

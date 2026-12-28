@@ -9,6 +9,7 @@ export interface BenchmarkSelectionData {
   activities: ActivityInterface[];
   initialSelection?: ActivityInterface[];
   isLoading?: boolean;
+  allowAnalysis?: boolean;
 }
 
 @Component({
@@ -94,6 +95,11 @@ export interface BenchmarkSelectionData {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" (click)="cancel()">Cancel</button>
+      @if (data.allowAnalysis) {
+        <button mat-stroked-button [disabled]="isLoading || activities.length < 2" (click)="openAnalysis()">
+          <mat-icon>auto_awesome</mat-icon>AI analysis <span class="benchmark-beta-label">Beta</span>
+        </button>
+      }
       <button mat-flat-button class="qs-mat-primary" 
               [disabled]="isLoading || selectedActivities.length !== 2"
               (click)="confirm()">
@@ -151,6 +157,13 @@ export class BenchmarkSelectionDialogComponent {
     if (!this.isLoading && this.selectedActivities.length === 2) {
       this.selectedActivities = [this.selectedActivities[1], this.selectedActivities[0]];
       this.haptics.selection();
+    }
+  }
+
+  openAnalysis(): void {
+    if (!this.isLoading && this.data.allowAnalysis && this.activities.length >= 2) {
+      this.haptics.selection();
+      this.dialogRef.close({ analysis: true });
     }
   }
 
