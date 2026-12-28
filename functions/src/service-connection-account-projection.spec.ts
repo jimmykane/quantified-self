@@ -93,11 +93,15 @@ describe('service connection account projection', () => {
       `token-${`${index}`.padStart(2, '0')}`,
       { userID: `garmin-user-${index}` },
     ));
+
     const orderBy = vi.fn();
+
     const limit = vi.fn((maximum: number) => ({
       get: vi.fn(async () => ({ docs: tokenChildren.slice(0, maximum) })),
     }));
+
     orderBy.mockReturnValue({ limit });
+
     const db = {
       collection: vi.fn(() => ({
         doc: vi.fn(() => ({
@@ -124,11 +128,13 @@ describe('service connection account projection', () => {
   it('writes the exact safe projection when the event revision is current', async () => {
     const transactionSet = vi.fn();
     const metaRef = { path: 'users/user-1/meta/Garmin API' };
+
     const tokenChildren = [snapshot('token-1', {
       userID: 'garmin-user',
       accessToken: 'secret',
       permissions: ['HEALTH_EXPORT'],
     })];
+
     const db = {
       collection: vi.fn((collectionName: string) => ({
         doc: vi.fn((documentID: string) => {
@@ -142,8 +148,10 @@ describe('service connection account projection', () => {
               })),
             };
           }
+
           expect(collectionName).toBe('users');
           expect(documentID).toBe('user-1');
+
           return { collection: vi.fn(() => ({ doc: vi.fn(() => metaRef) })) };
         }),
       })),
@@ -176,6 +184,7 @@ describe('service connection account projection', () => {
       shouldSkip: true,
     });
     const transactionSet = vi.fn();
+
     const db = {
       collection: vi.fn((collectionName: string) => ({
         doc: vi.fn(() => collectionName === 'users'
@@ -206,6 +215,7 @@ describe('service connection account projection', () => {
 
   it('rejects an out-of-order projection event', async () => {
     const transactionSet = vi.fn();
+
     const db = {
       collection: vi.fn((collectionName: string) => ({
         doc: vi.fn(() => collectionName === 'users'
