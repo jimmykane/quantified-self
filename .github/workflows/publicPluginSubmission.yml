@@ -5,19 +5,9 @@ on:
     branches:
       - develop
       - main
-    paths:
-      - 'plugins/quantified-self/**'
-      - 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png'
-      - 'tools/quantified-self-plugin/**'
-      - '.github/workflows/publicPluginSubmission.yml'
   push:
     branches:
       - main
-    paths:
-      - 'plugins/quantified-self/**'
-      - 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png'
-      - 'tools/quantified-self-plugin/**'
-      - '.github/workflows/publicPluginSubmission.yml'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +17,7 @@ jobs:
   package:
     runs-on: ubuntu-latest
     env:
+      QS_PLUGIN_CHANGE_BASE: ${{ github.event_name == 'push' && github.event.before || github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
       QS_PLUGIN_RELEASE_BASE: ${{ github.event_name == 'push' && github.event.before || github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
     steps:
       - uses: actions/checkout@v4
@@ -34,23 +25,45 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Fetch exact release base if needed
-        if: env.QS_PLUGIN_RELEASE_BASE != ''
+      # Compare the complete Git diff so a large release cannot hide plugin
+      # changes beyond GitHub's path-filter file-count limit.
+      - name: Determine whether to build a submission ZIP
+        id: changes
         run: |
-          git cat-file -e "$QS_PLUGIN_RELEASE_BASE^{commit}" 2>/dev/null || \
-            git fetch --depth=1 origin "$QS_PLUGIN_RELEASE_BASE"
+          if [ -z "$QS_PLUGIN_CHANGE_BASE" ]; then
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git cat-file -e "$QS_PLUGIN_CHANGE_BASE^{commit}" 2>/dev/null || \
+            git fetch --depth=1 origin "$QS_PLUGIN_CHANGE_BASE"
+          if git diff --quiet "$QS_PLUGIN_CHANGE_BASE" HEAD -- \
+            plugins/quantified-self \
+            src/assets/favicons/quantified-self-chatgpt-icon-256x256.png \
+            tools/quantified-self-plugin \
+            .nvmrc \
+            .github/workflows/publicPluginSubmission.yml; then
+            echo 'needed=false' >> "$GITHUB_OUTPUT"
+            echo 'Public plugin inputs are unchanged.'
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+            echo 'needed=true' >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.needed == 'true'
         with:
           node-version-file: .nvmrc
 
       - name: Test plugin packaging and build the submission ZIP
+        if: steps.changes.outputs.needed == 'true'
         run: |
           npm run plugin:submission
           npm --prefix tools/quantified-self-plugin test
           git diff --exit-code
 
       - name: Upload validated submission ZIP
+        if: steps.changes.outputs.needed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: quantified-self-plugin-${{ github.sha }}
