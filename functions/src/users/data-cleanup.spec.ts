@@ -19,8 +19,10 @@ describe('account Storage cleanup', () => {
     it('pages the exact UID folder, pins generations and permits repeated missing-object deletion', async () => {
         const first = file('users/test-owner/events/one.fit');
         const missing = file('users/test-owner/routes/two.gpx', 404);
+
         const getFiles = vi.fn().mockResolvedValueOnce([[first], { pageToken: 'next' }])
             .mockResolvedValueOnce([[missing], undefined]);
+
         await deleteAccountStorageFiles('test-owner', bucketWith(getFiles));
         expect(getFiles.mock.calls).toEqual([
             [{ prefix: 'users/test-owner/', maxResults: 100, autoPaginate: false, pageToken: undefined }],
@@ -66,6 +68,7 @@ describe('account Storage cleanup', () => {
     it('rejects a late upload during absence verification and propagates an unavailable listing', async () => {
         const getFiles = vi.fn().mockResolvedValueOnce([[file('users/test-owner/late.fit')]])
             .mockRejectedValueOnce(new Error('unavailable'));
+
         await expect(assertAccountStorageAbsent('test-owner', bucketWith(getFiles))).rejects.toThrow('objects remain');
         await expect(assertAccountStorageAbsent('test-owner', bucketWith(getFiles))).rejects.toThrow('unavailable');
     });

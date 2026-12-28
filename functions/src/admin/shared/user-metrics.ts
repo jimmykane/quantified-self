@@ -87,6 +87,7 @@ export interface UserPlanActivityMetrics {
 
 function resolveSubscriptionInterval(subscription: Record<string, unknown>): string | null {
     const items = Array.isArray(subscription.items) ? subscription.items : [];
+
     const firstItem = items.length > 0 && typeof items[0] === 'object' && items[0] !== null
         ? items[0] as Record<string, unknown>
         : null;
@@ -98,6 +99,7 @@ function resolveSubscriptionInterval(subscription: Record<string, unknown>): str
     const plan = typeof firstItem.plan === 'object' && firstItem.plan !== null
         ? firstItem.plan as Record<string, unknown>
         : null;
+
     if (typeof plan?.interval === 'string') {
         return plan.interval;
     }
@@ -105,9 +107,11 @@ function resolveSubscriptionInterval(subscription: Record<string, unknown>): str
     const price = typeof firstItem.price === 'object' && firstItem.price !== null
         ? firstItem.price as Record<string, unknown>
         : null;
+
     const recurring = typeof price?.recurring === 'object' && price.recurring !== null
         ? price.recurring as Record<string, unknown>
         : null;
+
     return typeof recurring?.interval === 'string' ? recurring.interval : null;
 }
 
@@ -115,11 +119,13 @@ export function getCanonicalSubscriptionIdentity(
     document: SubscriptionDocumentSnapshotLike,
 ): CanonicalSubscriptionIdentity | null {
     const path = document.ref?.path;
+
     if (typeof path !== 'string') {
         return null;
     }
 
     const segments = path.split('/');
+
     if (
         segments.length !== 4
         || segments[0] !== 'customers'
@@ -142,6 +148,7 @@ function shouldReplaceSubscriptionCandidate(
 ): boolean {
     const currentCreatedAtMs = current.createdAtMs ?? Number.NEGATIVE_INFINITY;
     const candidateCreatedAtMs = candidate.createdAtMs ?? Number.NEGATIVE_INFINITY;
+
     if (candidateCreatedAtMs !== currentCreatedAtMs) {
         return candidateCreatedAtMs > currentCreatedAtMs;
     }
@@ -159,15 +166,19 @@ function resolveActivePaidSubscriptions(
 
     documents.forEach((document) => {
         const identity = getCanonicalSubscriptionIdentity(document);
+
         if (!identity) {
             ignoredNonCanonicalDocuments += 1;
+
             return;
         }
 
         const data = document.data();
+
         if (data.cancel_at_period_end === true) {
             cancelScheduled += 1;
         }
+
         if (data.role !== SUBSCRIPTION_ROLE_PRO) {
             return;
         }
@@ -177,13 +188,17 @@ function resolveActivePaidSubscriptions(
             createdAtMs: toEpochMillis(data.created),
             data,
         };
+
         const current = latestSubscriptionByOwner.get(identity.ownerId);
+
         if (!current) {
             latestSubscriptionByOwner.set(identity.ownerId, candidate);
+
             return;
         }
 
         duplicateCanonicalDocuments += 1;
+
         if (shouldReplaceSubscriptionCandidate(current, candidate)) {
             latestSubscriptionByOwner.set(identity.ownerId, candidate);
         }
@@ -193,6 +208,7 @@ function resolveActivePaidSubscriptions(
     let monthlyPaid = 0;
     let yearlyPaid = 0;
     const planByOwner = new Map<string, ActivePaidPlan>();
+
     const subscriptionCadence: SubscriptionCadenceStats = {
         pro: { monthly: 0, yearly: 0, unknown: 0 },
         basic: { monthly: 0, yearly: 0, unknown: 0 },
@@ -203,6 +219,7 @@ function resolveActivePaidSubscriptions(
         const tierCadence = subscriptionCadence.pro;
 
         const interval = resolveSubscriptionInterval(data);
+
         if (interval === SUBSCRIPTION_INTERVAL_MONTH) {
             monthlyPaid += 1;
             tierCadence.monthly += 1;
@@ -272,6 +289,7 @@ function recordAuthActivity(
         toEpochMillis(userRecord.metadata?.lastSignInTime),
         toEpochMillis(userRecord.metadata?.lastRefreshTime),
     ].filter((value): value is number => value !== null && value <= computedAtMs);
+
     if (activityTimes.length === 0) {
         return true;
     }
@@ -279,18 +297,22 @@ function recordAuthActivity(
     const latestActivityMs = Math.max(...activityTimes);
     const plan = planByOwner.get(userRecord.uid) ?? 'free';
     const planStats = stats.byPlan[plan];
+
     if (latestActivityMs >= computedAtMs - AUTH_ACTIVITY_WINDOW_MS.last24Hours) {
         incrementAuthActivityWindow(stats, 'last24Hours');
         incrementAuthActivityWindow(planStats, 'last24Hours');
     }
+
     if (latestActivityMs >= computedAtMs - AUTH_ACTIVITY_WINDOW_MS.last7Days) {
         incrementAuthActivityWindow(stats, 'last7Days');
         incrementAuthActivityWindow(planStats, 'last7Days');
     }
+
     if (latestActivityMs >= computedAtMs - AUTH_ACTIVITY_WINDOW_MS.last30Days) {
         incrementAuthActivityWindow(stats, 'last30Days');
         incrementAuthActivityWindow(planStats, 'last30Days');
     }
+
     return true;
 }
 
@@ -305,6 +327,7 @@ async function collectAuthenticationMetrics(
     providers: Record<string, number>;
 }> {
     const computedAtMs = computedAt.getTime();
+
     const authActivity: AuthActivityStats = {
         last24Hours: 0,
         last7Days: 0,
@@ -312,13 +335,16 @@ async function collectAuthenticationMetrics(
         computedAt: computedAt.toISOString(),
         byPlan: createEmptyAuthActivityPlanBreakdown(),
     };
+
     const providers: Record<string, number> = {};
     let eligibleAccounts = 0;
     const eligibleAccountsByPlan: AuthEligiblePlanTotals = { free: 0, basic: 0, pro: 0 };
+
     const [planByOwner, firstPage] = await Promise.all([
         planByOwnerPromise,
         auth.listUsers(1000, undefined),
     ]);
+
     let listResult = firstPage;
 
     while (true) {
@@ -329,17 +355,22 @@ async function collectAuthenticationMetrics(
             }
 
             const providerIds = userRecord.providerData.map(provider => provider.providerId);
+
             if (providerIds.length === 0) {
                 providers['password'] = (providers['password'] || 0) + 1;
+
                 return;
             }
+
             providerIds.forEach((providerId) => {
                 providers[providerId] = (providers[providerId] || 0) + 1;
             });
         });
+
         if (!listResult.pageToken) {
             break;
         }
+
         listResult = await auth.listUsers(1000, listResult.pageToken);
     }
 
@@ -355,15 +386,18 @@ export async function collectUserPlanActivityMetrics(
     // explicit, this prevents an invalid query construction from leaving already
     // started read promises unobserved.
     const totalQuery = db.collection('users').count();
+
     const onboardedQuery = db.collection('users')
         .where('onboardingCompleted', '==', true)
         .count();
+
     const activeSubscriptionQuery = db.collectionGroup('subscriptions')
         .where('status', 'in', [...ACTIVE_SUBSCRIPTION_STATUSES])
         .select('items', 'cancel_at_period_end', 'role', 'created');
 
     const activeSubscriptionResolutionPromise = activeSubscriptionQuery.get()
         .then(snapshot => resolveActivePaidSubscriptions(snapshot.docs));
+
     const authenticationMetricsPromise = collectAuthenticationMetrics(
         auth,
         computedAt,
@@ -384,6 +418,7 @@ export async function collectUserPlanActivityMetrics(
 
     const total = totalSnapshot.data().count;
     const subscriptionSummary = activeSubscriptionResolution.summary;
+
     const {
         pro,
         basic,
@@ -394,6 +429,7 @@ export async function collectUserPlanActivityMetrics(
         ignoredNonCanonicalDocuments,
         duplicateCanonicalDocuments,
     } = subscriptionSummary;
+
     const activePaid = pro + basic;
     const onboardingCompleted = onboardedSnapshot.data().count;
     const free = Math.max(0, total - activePaid);
@@ -403,6 +439,7 @@ export async function collectUserPlanActivityMetrics(
             ignoredDocumentCount: ignoredNonCanonicalDocuments,
         });
     }
+
     if (duplicateCanonicalDocuments > 0) {
         logger.warn('Deduplicated multiple active subscriptions while collecting admin plan metrics.', {
             duplicateDocumentCount: duplicateCanonicalDocuments,
@@ -410,6 +447,7 @@ export async function collectUserPlanActivityMetrics(
     }
 
     const unknownCadencePaid = Math.max(0, activePaid - monthlyPaid - yearlyPaid);
+
     if (unknownCadencePaid > 0) {
         logger.warn('Detected active paid subscriptions without supported monthly/yearly cadence.', {
             unknownCadencePaid,

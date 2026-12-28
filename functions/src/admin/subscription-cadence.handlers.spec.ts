@@ -27,10 +27,12 @@ describe('getUserCount subscription cadence', () => {
     it('splits Pro subscriptions by cadence and ignores retired Basic records', async () => {
         const countSnapshot = (count: number) => ({ data: () => ({ count }) });
         const countGet = (count: number) => vi.fn().mockResolvedValue(countSnapshot(count));
+
         const subscriptionDoc = (uid: string, subscriptionId: string, data: Record<string, unknown>) => ({
             ref: { path: `customers/${uid}/subscriptions/${subscriptionId}` },
             data: () => data,
         });
+
         const activeSubscriptionDocs = [
             subscriptionDoc('pro-monthly', 'sub-1', { role: 'pro', created: 1_700_000_001, items: [{ plan: { interval: 'month' } }] }),
             subscriptionDoc('pro-yearly', 'sub-2', { role: 'pro', created: 1_700_000_002, items: [{ price: { recurring: { interval: 'year' } } }] }),
@@ -39,6 +41,7 @@ describe('getUserCount subscription cadence', () => {
             subscriptionDoc('basic-monthly-2', 'sub-5', { role: 'basic', created: 1_700_000_005, items: [{ price: { recurring: { interval: 'month' } } }] }),
             subscriptionDoc('basic-yearly', 'sub-6', { role: 'basic', created: 1_700_000_006, items: [{ plan: { interval: 'year' } }] }),
         ];
+
         const emptyCacheDoc = {
             get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
             set: vi.fn().mockResolvedValue(undefined),
@@ -56,12 +59,15 @@ describe('getUserCount subscription cadence', () => {
 
             if (path === 'subscriptions') {
                 const where = vi.fn(() => query);
+
                 const select = vi.fn().mockImplementation((...fields: string[]) => ({
                     get: vi.fn().mockResolvedValue({
                         docs: fields.includes('items') ? activeSubscriptionDocs : [],
                     }),
                 }));
+
                 const query = { where, select };
+
                 return query;
             }
 
