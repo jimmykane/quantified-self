@@ -62,6 +62,7 @@ interface PendingSubscriptionEmail {
 
 function isAuthUserNotFound(error: unknown): boolean {
     const authError = error as { code?: string; errorInfo?: { code?: string } };
+
     return authError.code === 'auth/user-not-found'
         || authError.errorInfo?.code === 'auth/user-not-found';
 }
@@ -161,6 +162,7 @@ export async function checkAndSendSubscriptionEmails(
     const newLevel = newRole ? hierarchy[newRole] || 0 : 0;
     const shouldUpgrade = !!oldRole && !!newRole && oldRole !== newRole && newLevel > oldLevel;
     const shouldDowngrade = !!oldRole && !!newRole && oldRole !== newRole && newLevel < oldLevel;
+
     const shouldCancel = !!before && !!after
         && !before.cancel_at_period_end
         && after.cancel_at_period_end === true
@@ -171,23 +173,28 @@ export async function checkAndSendSubscriptionEmails(
     }
 
     let recipient: string | undefined;
+
     try {
         recipient = (await admin.auth().getUser(uid)).email;
     } catch (error) {
         if (isAuthUserNotFound(error)) {
             logger.info('[checkAndSendSubscriptionEmails] Skipping subscription email because the Auth user no longer exists.', { uid });
+
             return;
         }
+
         throw error;
     }
 
     if (!recipient) {
         logger.info('[checkAndSendSubscriptionEmails] Skipping subscription email because the Auth user has no email.', { uid });
+
         return;
     }
 
     const firestore = admin.firestore();
     const currentSubscriptionRef = firestore.doc(`customers/${uid}/subscriptions/${subscriptionId}`);
+
     const activeSubscriptionsQuery = firestore.collection(`customers/${uid}/subscriptions`)
         .where('status', 'in', ['active', 'trialing'])
         .orderBy('created', 'desc');
@@ -204,6 +211,7 @@ export async function checkAndSendSubscriptionEmails(
         }
 
         const currentSubscription = currentSubscriptionDoc.data();
+
         if (!currentSubscriptionDoc.exists || !currentSubscription || currentSubscription.role === 'basic' || !isActiveSubscription(currentSubscription)) {
             return { status: 'skip-stale-event' as const, queuedLabels: [] as string[] };
         }
@@ -264,17 +272,21 @@ export async function checkAndSendSubscriptionEmails(
 
         const eventPeriodEndMs = getTimestampMillis(after?.current_period_end);
         const currentPeriodEndMs = getTimestampMillis(currentSubscription.current_period_end);
+
         if (shouldCancel
             && currentSubscription.cancel_at_period_end === true
             && eventPeriodEndMs !== null
             && currentPeriodEndMs === eventPeriodEndMs) {
             const canonicalEndingSubscription = getCanonicalEndingSubscription(activeSubscriptionsSnapshot.docs);
+
             if (canonicalEndingSubscription) {
                 const canonicalRole = `${canonicalEndingSubscription.subscription.role || after?.role || ''}`;
                 const freePlanDetails = buildEmailPlanDetails('free');
+
                 const deviceSyncWillEnd = activeSubscriptionsSnapshot.docs.some(subscriptionDoc => (
                     isDeviceSyncEnabledForRole(`${subscriptionDoc.data().role || ''}`)
                 ));
+
                 pendingEmails.push({
                     id: `cancellation_${canonicalEndingSubscription.subscriptionId}_${Math.floor(canonicalEndingSubscription.currentPeriodEndMs / 1000)}`,
                     label: 'cancellation',
@@ -299,6 +311,7 @@ export async function checkAndSendSubscriptionEmails(
         const uniquePendingEmails = Array.from(new Map(
             pendingEmails.map(email => [email.id, email]),
         ).values());
+
         const mailRefs = uniquePendingEmails.map(email => firestore.collection('mail').doc(email.id));
         const existingMailDocs = await Promise.all(mailRefs.map(mailRef => transaction.get(mailRef)));
         const queuedLabels: string[] = [];
@@ -307,6 +320,7 @@ export async function checkAndSendSubscriptionEmails(
             if (existingMailDocs[index].exists) {
                 return;
             }
+
             transaction.create(mailRefs[index], email.payload);
             queuedLabels.push(email.label);
         });
@@ -316,11 +330,13 @@ export async function checkAndSendSubscriptionEmails(
 
     if (result.status === 'skip-deleted-user') {
         logger.info('[checkAndSendSubscriptionEmails] Skipping subscription email because the user is missing or being deleted.', { uid });
+
         return;
     }
 
     if (result.status === 'skip-stale-event') {
         logger.info('[checkAndSendSubscriptionEmails] Skipping stale subscription email event.', { uid, subscriptionId, eventId });
+
         return;
     }
 
