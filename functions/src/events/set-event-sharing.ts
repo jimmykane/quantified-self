@@ -1,3 +1,4 @@
+import { requireRegularAccount } from '../shared/demo-access';
 import { isPrivateWorkout } from '../../../shared/private-workout';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
@@ -166,6 +167,7 @@ export const setEventSharing = onCall({
     throw new HttpsError('permission-denied', 'You can only update sharing for your own events.');
   }
 
+  await requireRegularAccount(userID);
   const eventRef = admin.firestore().doc(`users/${userID}/events/${eventID}`);
   const eventSnapshot = await eventRef.get();
   if (!eventSnapshot.exists) {

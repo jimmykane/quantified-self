@@ -128,7 +128,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     // }
     return true;
   });
-  public readonly showUploadActivities = computed(() => this.isDashboardRouteComputed() && !!this.currentUserSignal());
+  public readonly showUploadActivities = computed(() => this.isDashboardRouteComputed() && !!this.currentUserSignal() && !this.currentUserSignal()?.demoAccount);
   public authService = inject(AppAuthService);
   private userService = inject(AppUserService);
   public router = inject(Router);

@@ -141,6 +141,9 @@ export const cleanupRouteFiles = onDocumentDeleted({
     return;
   }
 
+  // Demo removal uses generation checks. Never run prefix cleanup or recreate quota state for that deletion.
+  if (event.data.data?.()?.syntheticDemo === true) return;
+
   const db = admin.firestore();
   const storagePrefix = `users/${userId}/routes/${routeId}/`;
   const eventId = typeof event.id === 'string' ? event.id : undefined;

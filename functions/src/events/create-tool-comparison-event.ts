@@ -422,7 +422,7 @@ async function assertComparisonWriteAllowedForUser(userID: string): Promise<void
     throw new HttpStatusError(503, 'Could not verify account state. Please try again shortly.');
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
     return;
   }
 

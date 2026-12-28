@@ -16,7 +16,12 @@
         </mat-tab>
         <mat-tab label="Users">
             <ng-template matTabContent>
-                <app-admin-user-table></app-admin-user-table>
+                <app-admin-user-table (demoSelected)="showDemo($event)"></app-admin-user-table>
+            </ng-template>
+        </mat-tab>
+        <mat-tab label="Demo accounts">
+            <ng-template matTabContent>
+                <app-admin-demo-accounts [active]="selectedTabIndex() === 2" [focusUid]="focusUid()" (changed)="table()?.fetchUsers()" (findUser)="selectTab(1)" />
             </ng-template>
         </mat-tab>
     </mat-tab-group>

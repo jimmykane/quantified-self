@@ -50,7 +50,7 @@ import {
     type HealthWriterDependencies,
 } from './writer';
 
-const MANUAL_HEALTH_ACCOUNT_ID = 'quantified-self-manual';
+export const MANUAL_HEALTH_ACCOUNT_ID = 'quantified-self-manual';
 export const MANUAL_HEALTH_DELETIONS_COLLECTION_ID = 'manualHealthMeasurementDeletions';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const OPAQUE_ID_PATTERN = /^[a-f0-9]{64}$/;
@@ -392,7 +392,8 @@ async function updateManualMeasurement(
         } catch (error) {
             throw new UserDeletionGuardReadError(uid, 'manual_health_update', error);
         }
-        if (deletionGuard.shouldSkip) throw new ManualHealthWriteBlockedError();
+
+        if (deletionGuard.shouldSkip || deletionGuard.demo) throw new ManualHealthWriteBlockedError();
         await dependencies.transactionPrecondition?.(transaction);
         const snapshot = await transaction.get(ref);
         if (!snapshot.exists) throw new ManualHealthMeasurementNotFoundError();
@@ -521,7 +522,8 @@ export async function deleteManualHealthMeasurement(
         } catch (error) {
             throw new UserDeletionGuardReadError(uid, 'manual_health_delete', error);
         }
-        if (deletionGuard.shouldSkip) throw new ManualHealthWriteBlockedError();
+
+        if (deletionGuard.shouldSkip || deletionGuard.demo) throw new ManualHealthWriteBlockedError();
         await dependencies.transactionPrecondition?.(transaction);
         const snapshot = await transaction.get(ref);
         if (!snapshot.exists) return { deleted: false };

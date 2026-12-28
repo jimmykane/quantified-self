@@ -553,7 +553,8 @@ async function withQuotaDocumentTransaction<T>(
       userID,
       now.getTime(),
     );
-    if (deletionGuard.shouldSkip) {
+
+    if (deletionGuard.shouldSkip || deletionGuard.demo) {
       throw new HttpsError(
         'permission-denied',
         'Assistant request quota is unavailable for this account.',

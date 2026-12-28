@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { defaultDemoConfig, type DemoConfig } from '../../../shared/admin-demo';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { HEALTH_METRIC_CATALOG, HEALTH_METRIC_IDS as M, type HealthMetricId } from '../../../shared/health';
 import type { CreateManualHealthMeasurementRequest } from '../../../shared/manual-health';
@@ -99,11 +100,11 @@ function daily(day: number, account: string, session: Session | undefined, fatig
   };
 }
 
-function schedule(anchor: number) {
+function schedule(anchor: number, profile: DemoConfig['profile']) {
   const planId = 'demo-base';
 
   return [0, 1, 3, 5, 7, 9, 11, 14].map((offset, revision) => {
-    const cycling = revision % 2 === 0;
+    const cycling = profile === 'cyclist' || profile === 'multisport' && revision % 2 === 0;
 
     return parseMutateTrainingScheduleRequestV1({
       mutationId: 'demo-v1-' + offset,
@@ -122,7 +123,10 @@ function schedule(anchor: number) {
 }
 
 /** Anchor is the first unrecorded UTC day. Each observation has its own stable random input. */
-export function athlete(uid: string, seed: string, anchor: number) {
+export function athlete(uid: string, seed: string, anchor: number, config = defaultDemoConfig, through = anchor) {
+  const days = config.history + (through - anchor) / DAY;
+
+  if (!Number.isInteger(days) || days < config.history || days > 365) throw new Error('Reset to start a new season.');
   const account = 'demo-' + digest(uid + '/' + seed).slice(0, 20);
   const events: ReturnType<typeof recording>[] = [];
   const nights: SleepMapperResult[] = [];
@@ -130,8 +134,8 @@ export function athlete(uid: string, seed: string, anchor: number) {
   const measurements: CreateManualHealthMeasurementRequest[] = [];
   let fatigue = 0;
 
-  for (let index = 0; index < 112; index++) {
-    const day = anchor + (index - 112) * DAY;
+  for (let index = 0; index < days; index++) {
+    const day = anchor + (index - config.history) * DAY;
     const week = Math.floor(index / 7);
     const weekday = index % 7;
     const recovery = week % 4 === 3;
@@ -143,15 +147,16 @@ export function athlete(uid: string, seed: string, anchor: number) {
     let session: Session | undefined;
 
     if (![0, 4].includes(weekday) && !(recovery && weekday === 2)) {
-      const cycling = [3, 6].includes(weekday);
+      const cycling = config.profile === 'cyclist' || config.profile === 'multisport' && [3, 6].includes(weekday);
       const hard = !recovery && [1, 3].includes(weekday);
       const minutes = (weekday === 6 ? 75 : 38) + (recovery ? -10 : (week % 4) * 6) + Math.round(variation / 5);
       session = { start: day + (weekday === 6 ? 9 : 17) * 3600000, cycling, minutes, hard,
         indoor: cycling && weekday === 3, phase: variation };
-      events.push(recording(session, weekday === 5 && week % 2 === 0));
+
+      if (config.activities) events.push(recording(session, !cycling && weekday === 5 && week % 2 === 0));
     }
 
-    health.push(daily(day, account, session, fatigue, variation));
+    health.push(daily(day, account, config.activities ? session : undefined, fatigue, variation));
     fatigue = session?.hard ? 3 : Math.max(0, fatigue - 1);
 
     if (weekday === 1 || (weekday === 5 && week % 2 === 0)) {
@@ -161,14 +166,17 @@ export function athlete(uid: string, seed: string, anchor: number) {
       const fields = weekday === 1 ? { metricId: M.BodyWeight, canonicalValue: 72 + variation / 50 }
         : week % 6 === 0 ? { metricId: M.BloodPressureSystolic, canonicalValue: 116, diastolicValue: 74, pulseValue: 56 }
         : week % 6 === 2 ? { metricId: M.BodyFat, canonicalValue: 17 + variation / 100 }
-        : { metricId: M.Vo2Max, canonicalValue: 50 + Math.floor(week / 6), vo2Context: 'running' as const, vo2Method: 'field_test' as const };
+        : { metricId: M.Vo2Max, canonicalValue: 50 + Math.floor(week / 6), vo2Context: config.profile === 'cyclist' ? 'cycling' as const : 'running' as const, vo2Method: 'field_test' as const };
 
       measurements.push({ mode: 'create', clientMutationId, observedAtMs: day + 8 * 3600000, timezoneOffsetSeconds: 0, ...fields });
     }
   }
 
-  return { events, nights, health, measurements, plan: schedule(anchor),
-    routes: Array.from({ length: 4 }, (_, i) => parkRoute(i, anchor - (i + 1) * DAY)) };
+  const routeOffset = seed === 'alex-v1' ? 0 : parseInt(digest(seed).slice(0, 6), 16);
+
+  return { events, nights: config.recovery ? nights : [], health: config.recovery ? health : [],
+    measurements: config.recovery ? measurements : [], plan: config.plans ? schedule(anchor, config.profile) : [],
+    routes: config.routes ? Array.from({ length: 4 }, (_, i) => parkRoute(i, anchor - (i + 1) * DAY - routeOffset)) : [] };
 }
 
 export type Athlete = ReturnType<typeof athlete>;

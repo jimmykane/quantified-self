@@ -1,0 +1,82 @@
+<h2 mat-dialog-title>{{ target.action === 'populate' ? 'Mark as demo' : label }}</h2>
+<mat-dialog-content>
+  <div class="identity">
+    <mat-icon>science</mat-icon>
+    <div><strong>{{ target.email }}</strong><small>{{ target.uid }}</small></div>
+    <span>Starter</span>
+  </div>
+  @if (preview()?.demo; as demo) {
+    <h3>{{ profilesByKey[demo.config.profile] }}</h3>
+    <p>{{ demo.config.history + (demo.through - demo.anchor) / 86400000 }} days through
+      {{ demo.through - 86400000 | date:'mediumDate':'UTC' }} UTC</p>
+    <div class="counts">
+      <span><strong>{{ demo.counts.events }}</strong> Activities</span>
+      <span><strong>{{ demo.counts.nights }}</strong> Nights</span>
+      <span><strong>{{ demo.counts.days }}</strong> Health days</span>
+      <span><strong>{{ demo.counts.measurements }}</strong> Measurements</span>
+      <span><strong>{{ demo.counts.workouts }}</strong> Planned workouts</span>
+      <span><strong>{{ demo.counts.routes }}</strong> Routes</span>
+    </div>
+    @if (target.action !== 'remove') {
+      <p>Access ends {{ demo.expires | date:'medium':'UTC' }} UTC.</p>
+    }
+    @if (requiresConsent) {
+      <mat-checkbox [checked]="acknowledged()" [disabled]="busy()" (change)="acknowledged.set($event.checked); haptics.selection()">
+        {{ destructive ? 'I confirm this action for the account shown above.' : 'I verified this dedicated test account with its owner.' }}
+      </mat-checkbox>
+    }
+  } @else {
+    <div class="choices">
+      @if (setup) {
+        <app-compact-select label="Athlete" [options]="profiles" [value]="config().profile" [disabled]="busy()"
+          (selectionChange)="choose('profile', $event)" />
+        <app-compact-select label="History" [options]="histories" [value]="config().history.toString()" [disabled]="busy()"
+          (selectionChange)="choose('history', $event)" />
+      }
+      @if (target.action === 'populate' || target.action === 'extend') {
+        <app-compact-select [label]="target.action === 'extend' ? 'Add' : 'Access'" [options]="durations"
+          [value]="duration().toString()" [disabled]="busy()" (selectionChange)="choose('duration', $event)" />
+      }
+    </div>
+    @if (setup) {
+      <h3>Include in this demo</h3>
+      <div class="sources">
+        @for (source of sources; track source.key) {
+          <mat-checkbox [checked]="config()[source.key]" [disabled]="busy()" (change)="toggleSource(source.key, $event.checked)">
+            <strong>{{ source.name }}</strong><small>{{ source.detail }}</small>
+          </mat-checkbox>
+        }
+      </div>
+      @if (!valid()) { <p role="alert">Select at least one source.</p> }
+    }
+  }
+  <p class="notice">
+    @switch (target.action) {
+      @case ('reset') { This clears the verified synthetic dataset, revokes MCP access and generates a new season. }
+      @case ('remove') { This clears the verified synthetic dataset and revokes MCP access. The sign-in and account remain. }
+      @case ('expire') { The account loses access to demo data and its MCP connections are revoked. }
+      @case ('extend') {
+        @if (!target.demo?.verified) { After extending, retry the interrupted operation. Access stays locked until verification passes. }
+        @else { Expired connections require fresh authorization. }
+      }
+      @case ('verify') { Recheck original files, saved records and Training calculations. }
+      @case ('refresh') { Add completed UTC days without replacing previous recordings or extending access. }
+      @case ('retry') {
+        @if (retryAction === 'remove') { Finish removing the synthetic dataset. The sign-in and account remain. }
+        @else if (retryAction === 'reset') { Finish clearing the previous synthetic data and generating a new season. }
+        @else { Continue the last operation from its saved checkpoints. }
+      }
+      @default { Only empty, verified Starter accounts qualify. Demo data is synthetic. MCP access is limited to metrics and sleep reads. }
+    }
+  </p>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (busy()) { <mat-progress-bar mode="indeterminate" aria-label="Processing request" /> }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button [disabled]="busy()" mat-dialog-close (click)="haptics.selection()">Cancel</button>
+  @if (preview() && (setup || target.action === 'extend')) {
+    <button mat-button [disabled]="busy()" (click)="edit(); haptics.selection()">Edit</button>
+  }
+  <button mat-flat-button [disabled]="busy() || !valid() || (preview() && requiresConsent && !acknowledged())"
+    (click)="submit()">{{ preview() ? label : 'Preview' }}</button>
+</mat-dialog-actions>

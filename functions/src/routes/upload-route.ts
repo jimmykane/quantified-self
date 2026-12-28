@@ -199,7 +199,7 @@ async function getInitialRouteCountForMissingOrInvalidCounter(
   return getRouteCountForUser(userID);
 }
 
-async function assertRouteUploadUserActive(userID: string, phase: string): Promise<void> {
+async function assertRouteUploadUserActive(userID: string, phase: string, demo: boolean): Promise<void> {
   let deletionGuard;
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
@@ -207,7 +207,7 @@ async function assertRouteUploadUserActive(userID: string, phase: string): Promi
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && (!deletionGuard.demo || demo)) {
     return;
   }
 
@@ -225,6 +225,7 @@ async function assertRouteUploadUserActiveInTransaction(
   transaction: admin.firestore.Transaction,
   userID: string,
   phase: string,
+  demo: boolean,
 ): Promise<void> {
   let deletionGuard;
   try {
@@ -233,7 +234,7 @@ async function assertRouteUploadUserActiveInTransaction(
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && (!deletionGuard.demo || demo)) {
     return;
   }
 
@@ -479,7 +480,7 @@ async function writeRouteWithQuotaReservation(
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       return await db.runTransaction(async (transaction) => {
-        await assertRouteUploadUserActiveInTransaction(db, transaction, userID, 'route_upload_write');
+        await assertRouteUploadUserActiveInTransaction(db, transaction, userID, 'route_upload_write', !!guard);
         await guard?.authorize(db, transaction);
 
         const [routeSnapshot, counterSnapshot] = await Promise.all([
@@ -540,7 +541,7 @@ async function writeRouteWithQuotaReservation(
         }
 
         if (!routeAlreadyExists) {
-          transaction.set(routeRef, routePayload);
+          transaction.set(routeRef, guard ? { ...routePayload, syntheticDemo: true } : routePayload);
           transaction.set(processingRef, createRouteProcessingMetadataPayload(), { merge: true });
           transaction.set(sourceRef, sourceMetadata, { merge: true });
         }
@@ -633,7 +634,7 @@ export async function importManualRoute(
     throw new HttpStatusError(400, `Route file is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum size is 20MB.`);
   }
 
-  await assertRouteUploadUserActive(userID, 'route_upload_before_decompression');
+  await assertRouteUploadUserActive(userID, 'route_upload_before_decompression', !!guard);
   const uploadLimit = await resolveUploadLimitForUser(userID);
 
   const preExpansionPreflight = await preflightRouteQuotaBeforeExpansion(

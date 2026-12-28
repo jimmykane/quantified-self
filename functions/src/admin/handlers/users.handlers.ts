@@ -611,6 +611,11 @@ export const listUsers = onAdminCall<ListUsersRequest, ListUsersResponse>({
                     break;
             }
 
+            if (filterService === 'demo') {
+                const demos = await admin.firestore().collection('users').where('demoAccount.state', '!=', null).select().get();
+                allowedUids = new Set(demos.docs.map(doc => doc.id));
+            }
+
             if (collectionName) {
                 // Optimization: getting docs with select() only fetches the ID in some SDKs,
                 // but in Admin SDK it usually fetches full doc unless select() is strictly respected by the backend.

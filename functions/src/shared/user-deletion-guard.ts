@@ -1,3 +1,4 @@
+import type { DemoAccount } from '../../../shared/admin-demo';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 
@@ -22,6 +23,7 @@ export interface UserDeletionGuardState {
     userExists: boolean;
     deletionInProgress: boolean;
     shouldSkip: boolean;
+    demo?: DemoAccount;
 }
 
 export class UserDeletionGuardReadError extends Error {
@@ -141,7 +143,10 @@ function deletionGuardStateFromSnapshots(
         nowMs,
     );
     const userExists = userSnapshot.exists;
+    const demo = userExists ? userSnapshot.data?.()?.demoAccount : undefined;
+
     return {
+        demo,
         userExists,
         deletionInProgress,
         shouldSkip: !userExists || deletionInProgress,

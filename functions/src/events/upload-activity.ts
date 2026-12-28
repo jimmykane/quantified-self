@@ -339,7 +339,11 @@ export function generateUploadEventID(userID: string, payload: Buffer, resolvedE
     .digest('hex');
 }
 
-function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrite): FirestoreAdapter {
+function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrite, guard?: ManualImportGuard): FirestoreAdapter {
+  const writeEvent: typeof preserveImportedEventEdits = guard
+    ? (incoming, existing) => ({ ...preserveImportedEventEdits(incoming, existing), syntheticDemo: true })
+    : preserveImportedEventEdits;
+
   return {
     prepareTrainingLoad: sourceWrite.prepareTrainingLoad,
     setDoc: async (path: string[], data: unknown) => {
@@ -353,7 +357,7 @@ function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrit
         documentRef,
         data,
         undefined,
-        isEventDocument ? preserveImportedEventEdits : isActivityDocument ? preserveImportedActivityEdits : undefined,
+        isEventDocument ? writeEvent : isActivityDocument ? preserveImportedActivityEdits : undefined,
         sourceWrite.assertCurrent,
       );
     },
@@ -365,7 +369,7 @@ function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrit
 function getStorageAdapter(userID: string, guard?: ManualImportGuard): StorageAdapter {
   return {
     uploadFile: async (path: string, data: unknown) => {
-      await assertEventWriteUserActive(userID, `activity_upload_original_file:${path}`);
+      if (!guard) await assertEventWriteUserActive(userID, `activity_upload_original_file:${path}`);
 
       if (!Buffer.isBuffer(data)) throw new Error('Expected binary activity upload.');
 
@@ -460,6 +464,12 @@ export const uploadActivity = onRequest({
         error: ACCOUNT_DELETION_UPLOAD_ERROR_MESSAGE,
         code: error.code,
       });
+      return;
+    }
+
+    if (error instanceof Error && 'code' in error && error.code === 'permission-denied') {
+      response.status(403).json({ error: error.message });
+
       return;
     }
 
@@ -583,7 +593,7 @@ export async function importManualActivity(
     ? prepareImportedEventWrite(userID, event, guard.authorize) : prepareImportedEventWrite(userID, event),
     guard?.authorize);
 
-  const writer = new EventWriter(getFirestoreAdapter(userID, sourceWrite), getStorageAdapter(userID, guard));
+  const writer = new EventWriter(getFirestoreAdapter(userID, sourceWrite, guard), getStorageAdapter(userID, guard));
   await writer.writeAllEventData(userID, event, originalFile);
   await persistProcessingMetadata(userID, eventID, sourceWrite);
   await persistManualUploadOrigin(userID, eventID, sourceWrite, attemptId);

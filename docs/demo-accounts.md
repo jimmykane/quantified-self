@@ -1,9 +1,122 @@
-# Synthetic athlete accounts
+# Demo accounts
 
-Use this operator workflow for local product checks and partner integration rehearsals. It accepts only the disposable
-`demo-qs-mobile` emulators. Never point the runner at real Auth, Firestore, Storage, provider accounts or billing.
-All recordings and observations are fictional. The local account represents Alex, a recreational runner and cyclist.
-No personal exports or partner credentials are needed.
+## Provision a dedicated account
+
+Use **Admin → Users** after the release gates below. Use a separate verified Starter identity for every tester.
+The tester registers, verifies their email, chooses their own policies, leaves optional marketing off and completes
+onboarding. Normal registration mail and any activity before marking remain subject to normal account policy.
+Never accept agreements on someone else's behalf, share credentials or attach personal devices.
+
+1. Confirm the dedicated identity with its owner. In **Users**, find the exact email and compare the UID.
+   Click the science icon **Mark as demo**. **Demo accounts → Find a user** takes you back to the same table.
+2. Choose Alex (multisport), Sam (runner) or Jamie (cyclist), 28, 56, 112 or 140 complete UTC days,
+   and 7, 14 or 30 days of access. Activities, Sleep and Health, Training plan and Saved routes are selectable.
+   For a rolling metrics and sleep integration, use the default 112-day Alex profile with all sources.
+3. **Preview** reads account eligibility and calculates the dates, counts and expiry without writing.
+   Recheck email, UID and choices. Acknowledge the dedicated account and confirm. If the account is occupied,
+   choose another one. Do not clear an account to make it eligible.
+4. **Demo accounts** follows the job through import, Training and verification. Closing the tab is safe.
+   Return by email or UID. Wait for **Ready** before testing. If a browser request times out, check the tab
+   for the committed operation before submitting again. For the next tester, repeat from step 1 with their UID.
+   Each account gets its own recordings, journal and OAuth grants.
+5. The tester signs in normally. A banner identifies synthetic data and access status. The app reads real
+   activity, Health, sleep, route and Training models. The [MCP rehearsal](#saveslot-integration-rehearsal)
+   covers the two allowed read permissions. A separate approval is needed before a live test.
+
+### Lifecycle actions
+
+| Action | Result |
+| --- | --- |
+| Refresh history | Append completed UTC days since the previous run. Existing file generations, days, saved routes, plan dates and expiry stay fixed. |
+| Verify data | Rebuild Training from source when recordings exist. Check source ownership, file generations, bytes, reparse and snapshot readiness. |
+| Extend access | Add the selected duration from the later of current expiry and preview time. A previously interrupted job still needs Retry. Revoked clients must authorize again. |
+| Expire now | End data access and revoke MCP grants. Scheduled expiry enforces the deadline on reads even before recovery runs. |
+| Retry | Resume the same operation and seed under a new lease. Check the failed phase first. Destructive retries require a fresh acknowledgement. |
+| Reset and populate | Confirm removal of the prior verified season and MCP grants, then generate a fresh season with the reviewed choices. Access duration stays fixed. |
+| Remove demo and synthetic data | Confirm revocation and cleanup. Restore an ordinary Starter account with its sign-in, settings, policies and private operator history intact. |
+
+Each action requires a server preview and confirmation. During processing, failure or expiry, the account cannot
+read demo sources through Rules or MCP. Already displayed, cached or externally imported copies cannot be recalled.
+Agree on partner retention before sharing access. The operator owns removal after evaluation. Expiry preserves
+the sources until confirmed removal or standard account deletion. Account deletion follows the existing tombstone,
+recursive cleanup and authorization process. Do not disable Auth or edit billing records to manage demo access.
+
+Starter limits remain 100 activities and ten routes. The longest starting history has 95 workouts.
+Refresh stops before exceeding quota or 365 total days. Start a new season with reset when necessary.
+There is no trial, paid entitlement or automatic provider connection. A hosted public sandbox is out of scope.
+Beta uses the production Firebase backend and must be treated as live.
+
+## Implementation and safeguards
+
+- [Admin commands](../functions/src/demo/management.ts) use the admin callable, App Check, current claims and
+  an exact Auth identity. Impersonation, self-targeting, disabled, elevated, subscribed, connected and populated
+  accounts are rejected. The ten-minute preview binds operator, selection, identity, seed and current marker
+  version. The confirmation transaction repeats eligibility checks. The browser has no privileged writer.
+- The owner-visible `users/{uid}.demoAccount` shows the operation and progress. `demoWakeAt` is an indexed deadline.
+  Both fields are server-owned. `demoProvisioning/current` beneath that user stores the private run, lease and seed.
+  Its `history`, `originals` and `demoManifests` children hold the audit record, file checkpoints and version ledger.
+  Keep the ledger exempt from indexing. Add version migration support before changing generator output.
+- [The worker](../functions/src/demo/worker.ts) takes a 12-minute lease for a task with a ten-minute deadline.
+  The account deletion fence, run identity and transaction preconditions protect delayed writes. Stale deliveries
+  exit. A scheduled sweep checks up to 25 due accounts every five minutes and redrives abandoned work.
+  Observations use the normal Sleep, Health, manual-measurement and schedule writers. The worker coalesces
+  Training calculation after ingestion. The authoritative schedule suppresses delivery for demo users.
+- [Cleanup](../functions/src/demo/ownership.ts) checks sealed document versions, paths and Storage generations.
+  Recursive deletion uses a version-constrained writer. Protected synthetic event and route flags keep delayed
+  normal delete triggers from starting a second cleanup. Never edit the ledger to bypass a conflict. For a changed
+  or missing source, keep access locked and review the current and previous run before any separately approved repair.
+- Source edits, uploads, provider authorization, checkout, gifts, Assistant spending, marketing and app analytics
+  are restricted for marked users. The banner explains provider-format data. Required registration, security
+  and account-deletion communications are separate from synthetic provisioning. Use no real provider credentials.
+
+## Monitoring
+
+[Monitoring definitions](../tools/demo-account-monitoring/definitions.mjs) cover the three europe-west2 services.
+Use `node tools/demo-account-monitoring/cli.mjs --project=demo-account-monitoring` for a credential-free preview.
+Run `node --test tools/demo-account-monitoring/monitoring.test.mjs` to check ownership, reapplication and filters.
+
+The operator reviews committed failures and enqueue errors immediately. An actionable job idle for 15 minutes,
+repeated capped samples, three HTTP 5xx responses in 15 minutes or a missing 30-minute heartbeat warrants checking
+queue depth, dispatch attempts, scheduler health and the last committed Admin phase. A task acknowledgement alone
+does not prove readiness. Expected stale leases, deletion skips and future expiry dates do not count as failures.
+Only fixed outcome labels belong in alerts. A capped sample gives incomplete coverage. Inspect the next recovery
+cycle before intervening. Avoid automatic purge, blind replay or logging payloads.
+
+### Release gates
+
+Obtain explicit approval for each target. Run the existing [Functions release checks](function-secret-management.md#complete-production-deployment)
+and review index changes, retained data and the demo queue's invocation permissions. Apply Rules and indexes before
+backend writers, verify all affected backend guards together, then enable the Admin UI through the separately
+approved Hosting release. The following commands show the release targets for a reviewed full backend rollout.
+Do not approve or perform unrelated index or function deletions.
+
+```bash
+npm run firebase -- deploy --only firestore:rules,firestore:indexes,storage:production --project quantified-self-io
+npm run firebase -- deploy --only functions --project quantified-self-io
+node tools/demo-account-monitoring/cli.mjs --project=quantified-self-io --notification-channel="$VERIFIED_CHANNEL" --apply --confirm-project=quantified-self-io
+```
+
+Check deployed revisions, Rules, task IAM, heartbeat, dashboard and policies before enabling use. Rehearse on an
+explicitly approved empty UID. Verify hosted OAuth discovery, consent, daily reads and revocation separately.
+If rollout fails, stop new provisioning, keep the access fences and expiry worker in place, and investigate
+before reverting writers. Never roll back the rules protecting active accounts.
+
+## Isolated Admin rehearsal
+
+```bash
+npm run test:demo-account -- --admin --core
+npm run test:demo-account -- --admin
+```
+
+The first command exercises lifecycle, conflicting data, retry, authorization and expiry. The second uses Chrome,
+the real Admin callable and the loopback task handler before signing in as the tester. Both use the isolated
+`demo-qs-mobile` services and synthetic identities. They do not invoke hosted Cloud Tasks, public OAuth,
+scheduled production triggers or real client metadata URLs.
+
+## Local CLI
+
+The separate operator CLI below accepts only disposable emulators. Never point it at real Auth, Firestore,
+Storage, provider accounts or billing. Its local Alex profile uses the same generator and writers.
 
 ## Run the complete rehearsal
 
@@ -152,9 +265,4 @@ Health permission, permanent activity ID, delta API or pending catalog addition 
 - The pilot uses existing Training planning operations and read projections. It adds no MCP tools, schemas,
   scope changes, Assistant behavior, delivery actions or public settings. Keep production HTTP authentication
   and App Check in the existing endpoints. Never expose the local operator helper as a callable.
-- Expiry blocks local provisioning and verification. It is not a hosted access control. Before hosting, separately
-  review eligibility and side effects, ensure visible provenance, control registration mail, marketing, analytics,
-  spending, billing, provider connections and delivery. Define grant revocation and reauthorization blocking,
-  Auth session handling, retention and recursive cleanup with the account deletion tombstone. Deployed triggers,
-  concurrent edits and recovery from stale snapshots require hosted-specific review. Use separate approvals for
-  publication, deployment, each cloud operation, account disabling or deletion, partner contact and live OAuth.
+- Local CLI expiry protects local runs. Hosted access and cleanup use the Admin lifecycle above.

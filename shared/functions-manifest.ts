@@ -15,6 +15,7 @@ export const FUNCTIONS_MANIFEST = {
     sendMarketingTest: { name: 'sendMarketingTest', region: 'europe-west2' },
     changeMarketingCampaignStatus: { name: 'changeMarketingCampaignStatus', region: 'europe-west2', clientTimeoutMs: 560_000 },
 
+    manageDemoAccounts: { name: 'manageDemoAccounts', region: 'europe-west2' },
     listUsers: { name: 'listUsers', region: 'europe-west2' },
     getQueueStats: { name: 'getQueueStats', region: 'europe-west2' },
     setSportsLibReparseSettings: { name: 'setSportsLibReparseSettings', region: 'europe-west2' },

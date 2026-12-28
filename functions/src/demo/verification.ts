@@ -8,7 +8,7 @@ import { generateUploadRouteID, parseRoutePayload } from '../routes/route-proces
 import { parseActivityFilePayload } from '../shared/activity-file-parser';
 import { digest, type Athlete } from './generator';
 import type { Original } from './originals';
-import { BUCKET, marker } from './target';
+import { marker } from './target';
 
 export const kinds = [K.Form, K.Acwr, K.RampRate, K.TrainingSummary, K.TrainingReadiness,
   K.FormNow, K.IntensityDistribution, K.PowerCurve, K.TrainingCapacity];
@@ -57,15 +57,15 @@ export async function fileRevision(uid: string, file: Original, attemptId: strin
     docs.push(...children.docs);
   }
 
-  return { revision: fingerprint(docs), original: docs[0].get('originalFiles')?.[0] };
+  return { revision: fingerprint(docs), synthetic: docs[0].get('syntheticDemo'), original: docs[0].get('originalFiles')?.[0] };
 }
 
 async function verifyFile(uid: string, file: Original) {
   const { item, route, ref } = fileTarget(uid, file);
   const saved = await item.get();
-  const { revision, original } = await fileRevision(uid, file, saved.get('attemptId'));
+  const { revision, original, synthetic } = await fileRevision(uid, file, saved.get('attemptId'));
 
-  if (!original || original.bucket !== BUCKET || !original.path.startsWith(ref.path + '/') ||
+  if (synthetic !== true || !original || original.bucket !== admin.storage().bucket().name || !original.path.startsWith(ref.path + '/') ||
       original.path !== saved.get('path') || revision !== saved.get('revision')) throw new Error('Source changed.');
   const { generation, bytes } = await readOriginal(original.path, file);
 
@@ -75,10 +75,14 @@ async function verifyFile(uid: string, file: Original) {
     : (await parseActivityFilePayload(bytes, file.extension)).getActivities().length !== 1) throw new Error('Invalid original.');
 }
 
-export function collections(data: Athlete) {
+export const sourceCollections = ['events', 'activities', 'routes', 'sleepSessions', 'healthSourceRecords',
+  'healthSampleChunks', 'trainingPlans', 'scheduledWorkouts', 'trainingPlanState'] as const;
+
+export function collections(data: Athlete): Record<typeof sourceCollections[number], number> {
   return { events: data.events.length, routes: data.routes.length, activities: data.events.length,
     sleepSessions: data.nights.length, healthSourceRecords: data.health.length + data.measurements.length,
-    healthSampleChunks: data.health.length, trainingPlans: 1, scheduledWorkouts: data.plan.length - 1, trainingPlanState: 1 };
+    healthSampleChunks: data.health.length, trainingPlans: Number(!!data.plan.length),
+    scheduledWorkouts: Math.max(0, data.plan.length - 1), trainingPlanState: Number(!!data.plan.length) };
 }
 
 export async function inventory(uid: string, data: Athlete) {
@@ -102,6 +106,8 @@ export async function verify(uid: string, data: Athlete, revision: string) {
   for (const file of [...data.events, ...data.routes]) await verifyFile(uid, file);
 
   if (await inventory(uid, data) !== revision) throw new Error('Dataset changed.');
+
+  if (!data.events.length) return [];
   const { input } = await readDerivedMetricsProbe(uid, kinds);
   const ready = resolveReadyDerivedMetricKinds(input);
   const missing = kinds.filter(kind => !ready.includes(kind));

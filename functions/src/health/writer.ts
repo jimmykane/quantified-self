@@ -53,6 +53,8 @@ export interface HealthLifecycleDocumentFieldGuard {
 }
 
 export interface HealthWriterDependencies {
+    /** Only the provisioning worker can supply this and its matching transaction fence. */
+    demoProvisioning?: true;
     db?: admin.firestore.Firestore;
     /** Server-owned access/proposal fence, checked before any transaction writes. */
     transactionPrecondition?: (transaction: admin.firestore.Transaction) => Promise<void>;
@@ -608,7 +610,8 @@ async function replacePreparedHealthSourceRecordBatch(
         } catch (error) {
             throw new UserDeletionGuardReadError(userID, 'health_source_record_write', error);
         }
-        if (deletionGuard.shouldSkip) {
+
+        if (deletionGuard.shouldSkip || deletionGuard.demo && (!dependencies.demoProvisioning || !dependencies.transactionPrecondition)) {
             return prepared.map(item => skippedHealthSourceRecordWriteResult(
                 item,
                 'skipped_deleted_user',

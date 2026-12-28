@@ -1,3 +1,5 @@
+import type { DemoAccount } from '../../../../shared/admin-demo';
+
 export type {
     AdminQueueStatsResponse as QueueStatsResponse,
     CloudTaskQueueStats,
@@ -79,7 +81,7 @@ export interface ListUsersRequest {
     searchTerm?: string;
     sortField?: string;
     sortDirection?: 'asc' | 'desc';
-    filterService?: 'garmin' | 'suunto' | 'coros' | 'wahoo';
+    filterService?: 'garmin' | 'suunto' | 'coros' | 'wahoo' | 'demo';
 }
 
 export interface BasicUser {
@@ -97,6 +99,7 @@ export interface BasicUser {
 }
 
 export interface EnrichedUser extends BasicUser {
+    demo?: DemoAccount;
     subscription: {
         status: string;
         current_period_end: unknown;

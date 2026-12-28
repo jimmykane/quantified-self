@@ -111,6 +111,10 @@ The shared implementation is split intentionally:
 
 ## Current provider coverage
 
+[Demo accounts](demo-accounts.md) use synthetic Garmin-format daily summaries, samples and sleep sessions with
+fictional owner-specific source identities. They carry no provider authorization or sync state. The provisioning
+worker uses normal revision, chunk and manual-measurement validation. Client writes stay locked while marked.
+
 COROS daily data uses the existing `coros_poll` Sleep queue, token resolution, rolling seven-day scheduler, and three-month history replay. There is no COROS daily webhook. A successful queue item writes its lifecycle-guarded normalized Sleep sessions first, then guarded Health replacements, then both sync-state documents; it is not acknowledged until every required write completes. Each Sleep/Health write and both final ready transitions require the same token document, token-root credential generation, and exact in-memory credential revision plus the poll's original provider account, connection state, and connection generation to remain current. A refresh within that credential generation is allowed, but an old task cannot adopt a later OAuth or connection generation. Credential values are compared only inside lifecycle checks and are never added to normalized records, state, or logs. Retries remain idempotent because the provider calendar date is the daily source identity and recognized content is hashed into the revision token.
 
 | COROS field | Unified Health representation | Normalization decision |

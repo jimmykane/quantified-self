@@ -180,6 +180,14 @@ export class AppAnalyticsService {
 
     constructor() {
         this.authService.user$.pipe(takeUntilDestroyed()).subscribe(user => {
+            if (user?.demoAccount) {
+                this.consentingOwner = null;
+                this.hasConsent = false;
+                this.setCollectionEnabled(false);
+
+                return;
+            }
+
             this.consentingOwner = user?.acceptedTrackingPolicy === true ? user.uid : null;
             if (environment.forceAnalyticsCollection) {
                 this.hasConsent = true;

@@ -582,6 +582,9 @@ export const cleanupEventFile = onDocumentDeleted({
         return;
     }
 
+    // The generation-checked demo worker owns the entire tree. A delayed trigger must never touch a new season.
+    if (snap.data()?.syntheticDemo === true) return;
+
     logger.info(`[Cleanup] Event ${eventId} for user ${userId} deleted. Checking for original file.`);
     const cleanupFailures: string[] = [];
     const deletedEventBoundaryMillis = normalizeTimestampMillis((event as { time?: unknown }).time)

@@ -58,7 +58,9 @@ export async function admitBillingCheckout(db: Firestore, uid: string, requestId
       db.doc(`customers/${uid}/checkout_sessions/${requestId}`), db.collection(BILLING_ACCOUNTS).doc(uid), db.doc(BILLING_CONTROL));
     const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid);
     const latest = billingControl(latestControl.data());
-    if (existing.exists || !source.exists || source.get('sessionId') || guard.shouldSkip || account.get('deleting')) return;
+
+    if (existing.exists || !source.exists || source.get('sessionId') || guard.shouldSkip || guard.demo || account.get('deleting')) return;
+
     if (latest.owner !== 'native' || !latest.nativeSince || createdAt.toMillis() < latest.nativeSince.toMillis()) return;
     tx.create(ref, { ...newJob({ kind: 'checkout', uid, customerId: null }, Date.now()), request, requestId });
   });

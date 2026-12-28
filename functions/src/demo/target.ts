@@ -77,12 +77,17 @@ export function parseCommand(args: string[], now = Date.now(), env = process.env
 
 export type Options = ReturnType<typeof parseCommand>['options'];
 
+export function countSources(data: Athlete) {
+  const { events, routes, ...records } = data;
+
+  return { events: events.length, routes: routes.length, nights: records.nights.filter(n => !n.session.isNap).length,
+    sessions: records.nights.length, days: records.health.length, measurements: records.measurements.length, workouts: Math.max(0, records.plan.length - 1) };
+}
+
 export function manifest(uid: string, created: string, options: Options, data: Athlete) {
   const { events, routes, ...records } = data;
   const originals = [...events, ...routes].map(file => ({ name: file.name, type: file.extension, hash: digest(file.bytes) }));
-
-  const counts = { events: events.length, routes: routes.length, nights: records.nights.filter(n => !n.session.isNap).length,
-    sessions: records.nights.length, days: records.health.length, measurements: records.measurements.length, workouts: records.plan.length - 1 };
+  const counts = countSources(data);
 
   if (counts.events > USAGE_LIMITS.free || counts.routes > ROUTE_USAGE_LIMITS.free) throw new Error('Starter quota exceeded.');
   const limits = { events: USAGE_LIMITS.free, routes: ROUTE_USAGE_LIMITS.free };

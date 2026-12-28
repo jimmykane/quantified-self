@@ -1205,6 +1205,11 @@ When adding or changing a bundled workflow:
 
 ## OAuth and authorization
 
+[Admin demo accounts](demo-accounts.md) can authorize a subset of `metrics:read` and `sleep:read` while ready
+and unexpired. Authorization, code exchange, refresh and bearer validation check the current owner. Expiry,
+reset and removal revoke grants. A new authorization is needed after revocation. Tool definitions, discovery,
+issuer and response contracts stay the same. Readiness calculations can still write internal projections.
+
 ### Android client handoff
 
 The authenticated consent page detects Android browsers and warns before approval that the exact client-supplied return

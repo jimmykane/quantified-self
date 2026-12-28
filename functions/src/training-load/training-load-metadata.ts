@@ -126,7 +126,8 @@ export async function prepareTrainingLoadMetadata(
   const reservation = await db.runTransaction(async transaction => {
     const { guard, snapshots: [parent, snapshot] } = await getUserDeletionGuardedDocumentsInTransaction(
       db, transaction, uid, [eventRef, metaRef]);
-    if (guard.shouldSkip) throw new Error('Training load write blocked by account deletion.');
+
+    if (guard.shouldSkip || guard.demo && !authorize) throw new Error('Training load write blocked by account deletion.');
     const verifiedActivityIds = await authorize?.(db, transaction);
     const previous = snapshot.data() as TrainingLoadMetadata | undefined;
     const prepare = async (fields: Partial<TrainingLoadMetadata>) => {
@@ -188,7 +189,9 @@ async function finalizeTrainingLoadMetadata(
     const { guard, snapshots: [parent, snapshot, ...savedActivities] } = await getUserDeletionGuardedDocumentsInTransaction(
       db, transaction, uid, [eventRef, metaRef,
         ...candidates.map(leg => db.doc(`users/${uid}/activities/${leg.activityId}`))]);
-    if (guard.shouldSkip) throw new Error('Training load write blocked by account deletion.');
+
+    if (guard.shouldSkip || guard.demo && !authorize) throw new Error('Training load write blocked by account deletion.');
+
     if (authorize) await authorize(db, transaction);
     if (!parent.exists || trainingLoadSourceFingerprint(parent.data() ?? {}) !== parentFingerprint ||
       candidates.some((leg, index) => !savedActivities[index]?.exists ||

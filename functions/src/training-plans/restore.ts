@@ -530,7 +530,8 @@ async function readCompletedRestoreReceiptBeforeHistory(
 ): Promise<RestoreTrainingScheduleRevisionResponseV1 | null> {
     return db.runTransaction(async (transaction) => {
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || guard.demo) {
             throw new TrainingScheduleMutationError(
                 'failed-precondition',
                 'This account is being deleted or is no longer available.',
@@ -594,7 +595,8 @@ export async function restoreTrainingScheduleRevisionForUser(
     try {
         return await db.runTransaction(async (transaction) => {
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || guard.demo) {
             throw new TrainingScheduleMutationError('failed-precondition', 'This account is being deleted or is no longer available.');
         }
         const receiptSnapshot = await transaction.get(receiptRef);

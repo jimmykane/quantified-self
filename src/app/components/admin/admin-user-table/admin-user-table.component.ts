@@ -1,5 +1,7 @@
+import { openDemoDialog } from '../admin-demo-accounts/demo-dialog.component';
+import { AppHapticsService } from '../../../services/app.haptics.service';
 import { CommonModule } from '@angular/common';
-import { Component, LOCALE_ID, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, LOCALE_ID, OnDestroy, OnInit, computed, inject, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -29,7 +31,9 @@ import {
 } from '../admin-subscription-gift-dialog/admin-subscription-gift-dialog.component';
 
 const ADMIN_USER_SEARCH_DEBOUNCE_MS = 750;
-type AdminServiceFilter = 'garmin' | 'suunto' | 'coros' | 'wahoo' | undefined;
+
+type AdminServiceFilter = 'garmin' | 'suunto' | 'coros' | 'wahoo' | 'demo' | undefined;
+
 type AdminServiceSelection = Exclude<AdminServiceFilter, undefined> | 'all';
 
 @Component({
@@ -58,6 +62,8 @@ type AdminServiceSelection = Exclude<AdminServiceFilter, undefined> | 'all';
     styleUrls: ['./admin-user-table.component.scss'],
 })
 export class AdminUserTableComponent implements OnInit, OnDestroy {
+    readonly demoSelected = output<string>();
+    private readonly haptics = inject(AppHapticsService);
     private readonly adminService = inject(AdminService);
     private readonly impersonationService = inject(AppImpersonationService);
     private readonly dialog = inject(MatDialog);
@@ -179,6 +185,8 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
     }
 
     onFilterServiceChange(service: AdminServiceSelection): void {
+        if (this.serviceSelection() === service) return;
+        this.haptics.selection();
         this.filterService.set(service === 'all' ? undefined : service);
         this.currentPage.set(0);
         this.fetchUsers();
@@ -213,6 +221,23 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
                 displayName: user.displayName,
             }).catch(() => undefined).finally(() => this.loading.set(false));
         });
+    }
+
+    openDemo(user: AdminUser): void {
+        if (user.demo) {
+            this.haptics.selection();
+            this.demoSelected.emit(user.uid);
+
+            return;
+        }
+
+        this.haptics.selection();
+        openDemoDialog(this.dialog, { uid: user.uid, email: user.email, action: 'populate' })
+            .pipe(takeUntil(this.destroy$)).subscribe(result => {
+                if (!result) return;
+                this.fetchUsers();
+                this.demoSelected.emit(user.uid);
+            });
     }
 
     onGiftSubscriptionTime(user: AdminUser): void {

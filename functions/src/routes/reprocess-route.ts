@@ -232,7 +232,7 @@ async function assertRouteReprocessUserActive(
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
     return;
   }
 
@@ -258,7 +258,7 @@ async function assertRouteReprocessUserActiveInTransaction(
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
     return;
   }
 

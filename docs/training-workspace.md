@@ -15,9 +15,11 @@ Before changing Training, read the [product contract](#product-contract), [owner
 
 Use the [extension checklist](#extending-training-safely), [testing and verification](#testing-and-verification), and [local diagnostics](#local-development-and-diagnostics) for the applicable change. Review [release order](#release-order) for rollout preparation.
 
-The [synthetic athlete rehearsal](demo-accounts.md) exercises the existing schedule writer and Training worker
-against real parsed recordings in isolated emulators. It verifies source coverage and Form through the current
-read contract. The local dispatcher does not change the hosted trigger or queue lifecycle.
+[Admin demo accounts](demo-accounts.md) use the existing schedule writer and Training worker with parsed
+synthetic recordings. While the server-owned demo marker exists, provisioning owns invalidation and awaits a
+single calculation before verifying Form and snapshot freshness. Schedule writes require its transaction guard
+and omit delivery reconciliation. Normal accounts use the existing trigger and delivery lifecycle. The demo
+adds no planning actions, MCP tools, Assistant actions or read projections.
 
 ## Planning change review
 

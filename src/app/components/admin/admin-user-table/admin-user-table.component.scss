@@ -119,3 +119,16 @@ table {
         grid-template-columns: 1fr;
     }
 }
+
+.mat-column-actions {
+    background: var(--mat-sys-surface-container-low);
+    white-space: nowrap;
+    border-inline-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+@media (max-width: 600px) {
+    .mat-column-actions {
+        padding-inline: var(--space-1);
+        white-space: normal;
+    }
+}

@@ -545,6 +545,11 @@ function toMcpConnectionSummary(connection: McpConnection): McpConnectionSummary
   };
 }
 
+function demoDenied(guard: { demo?: { state: string; expires: number } }, scopes: readonly string[], now: number) {
+  return !!guard.demo && (guard.demo.state !== 'ready' || !(guard.demo.expires > now)
+    || scopes.some(scope => scope !== 'metrics:read' && scope !== 'sleep:read'));
+}
+
 export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
   const db = admin.firestore();
   const collection = (name: string) => db.collection(name);
@@ -727,7 +732,8 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
       );
       return db.runTransaction(async (transaction) => {
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, input.uid, input.nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, input.connection.scopes, input.nowMs)) {
           throw new McpOAuthError('access_denied', 'This account is no longer available.', 403);
         }
         const request = documentData<AuthorizationRequestRecord>(await transaction.get(requestRef));
@@ -828,7 +834,8 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           throw new McpOAuthError('invalid_grant', 'The authorization code is invalid or expired.', 400, 'invalid_or_expired_authorization_code');
         }
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, code.uid, input.nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, code.scopes, input.nowMs)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant is no longer valid.', 400, 'unavailable_grant');
         }
         const activeConnectionRef = connectionRef(code.uid, code.connectionId);
@@ -919,7 +926,8 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           throw new McpOAuthError('invalid_grant', 'The refresh token is invalid or expired.', 400, 'invalid_or_expired_refresh_token');
         }
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, refresh.uid, input.nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, refresh.scopes, input.nowMs)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant is no longer valid.', 400, 'unavailable_grant');
         }
         const activeConnectionRef = connectionRef(refresh.uid, refresh.connectionId);
@@ -1053,7 +1061,8 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           token.uid,
           nowMs,
         );
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, token.scopes, nowMs)) {
           throw new McpBearerAuthenticationError(
             'user_deleted',
             'The MCP account is no longer available.',

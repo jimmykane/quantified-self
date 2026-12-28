@@ -37,7 +37,7 @@ export function assertDemoSession(environment, emulators) {
 
 export function webDemoEnvironment(environment, directory) {
   const allowed = ['PATH', 'JAVA_HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'ComSpec',
-    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN', 'QS_WEB_E2E_EVIDENCE_DIRECTORY'];
+    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN', 'QS_WEB_E2E_EVIDENCE_DIRECTORY', 'QS_DEMO_BASELINE'];
 
   return {
     ...Object.fromEntries(allowed.filter(key => environment[key] !== undefined).map(key => [key, environment[key]])),
@@ -89,6 +89,11 @@ async function stageFirebase(directory) {
     '}',
     'require("./lib/functions/src/bootstrap").initializeFirebase()',
     'Object.assign(exports, require("./web-onboarding-stubs.cjs"))',
+    ...(process.argv.includes('--admin') ? [
+      'exports.processDemoAccount = require("./lib/functions/src/demo/handlers").processDemoAccount',
+      'exports.manageDemoAccounts = require("./lib/functions/src/demo/handlers").manageDemoAccounts',
+      'exports.listUsers = require("./lib/functions/src/admin/handlers/users.handlers").listUsers',
+    ] : []),
     'exports.uploadActivity = require("./lib/functions/src/events/upload-activity").uploadActivity',
   ].join('\n');
   const manifest = {
@@ -287,7 +292,9 @@ async function checkCorosSleepSwitch({ db, uid, send, evaluate, url, awaitUi, vi
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
-  return withBuiltAngularApp(join(directory, 'web/browser'), origins, async ({ evaluate, send, url, version, errors }) => {
+  const build = account?.before ? process.env.QS_DEMO_BASELINE : join(directory, 'web/browser');
+
+  return withBuiltAngularApp(build, origins, async ({ evaluate, send, url, version, errors }) => {
     console.log('Browser ' + version);
     const awaitUi = (expression, description, timeout = 15000) =>
       waitFor(() => evaluate(expression), description, timeout, signal);
@@ -338,7 +345,15 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       await signIn(account.password);
       await awaitUi('location.pathname === "/dashboard"', 'sign-in and the Dashboard redirect');
 
+      if (account.target) {
+        const { checkAdminPages } = await import('./test-admin-demo.mjs');
+        await checkAdminPages({ send, url, awaitUi, visibleText, evaluate, click, errors, account });
+
+        return;
+      }
+
       if (process.argv.includes('--pilot')) {
+        if (account.managed) await awaitUi(visibleText('.demo-banner', 'Synthetic data'), 'the demo provenance banner');
         const { checkPilotPages } = await import('./test-demo-account.mjs');
         await checkPilotPages({ send, url, awaitUi, visibleText, evaluate, errors });
 
@@ -481,6 +496,12 @@ async function insideEmulators(signal) {
     const browser = process.argv.includes('--core') ? undefined
       : account => runBrowser(directory, account, undefined, signal);
 
+    if (process.argv.includes('--admin')) {
+      const { rehearseAdmin } = await import('./test-admin-demo.mjs');
+
+      return rehearseAdmin(directory, browser);
+    }
+
     return rehearse(directory, browser);
   }
 
@@ -546,7 +567,7 @@ async function main() {
 
     await assertFreePorts();
     await run('npm', ['run', 'firebase', '--', 'emulators:exec', '--project', demoProject, '--config', config,
-      '--only', services.join(','), 'node tools/test-web-e2e.mjs --inside' + (pilot ? ' --pilot' : '') + (coreOnly ? ' --core' : '')], {
+      '--only', services.join(','), 'node tools/test-web-e2e.mjs --inside' + (pilot ? ' --pilot' : '') + (coreOnly ? ' --core' : '') + (process.argv.includes('--admin') ? ' --admin' : '')], {
       ...env, QS_WEB_E2E_DIRECTORY: directory, QS_WEB_E2E_EMULATORS_START: String(Date.now()),
     }, signal);
   } finally {

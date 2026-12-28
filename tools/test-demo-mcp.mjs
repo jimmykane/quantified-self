@@ -8,7 +8,7 @@ const clientId = 'https://partner.example/mcp.json';
 const redirect = 'https://partner.example/oauth/callback';
 const scopes = ['metrics:read', 'sleep:read'];
 
-function authorization(src) {
+export function authorization(src, requested = scopes) {
   const { buildFirestoreMcpOAuthStore, createMcpOAuthService, createPkceChallenge } = src('mcp/oauth.service');
 
   const oauth = createMcpOAuthService({
@@ -31,16 +31,16 @@ function authorization(src) {
 
     const start = await oauth.startAuthorization({ response_type: 'code', client_id: clientId, redirect_uri: redirect,
       code_challenge_method: 'S256', code_challenge: createPkceChallenge(verifier),
-      state: 'local-session', scope: scopes.join(' '), resource }, origin);
+      state: 'local-session', scope: requested.join(' '), resource }, origin);
 
-    const approved = await oauth.decideAuthorization({ uid, requestId: start.requestId, approved: true, grantedScopes: scopes });
+    const approved = await oauth.decideAuthorization({ uid, requestId: start.requestId, approved: true, grantedScopes: requested });
     const code = new URL(approved.redirectUri).searchParams.get('code');
 
     const token = await oauth.exchangeAuthorizationCode({ grant_type: 'authorization_code', code, client_id: clientId,
       redirect_uri: redirect, code_verifier: verifier, resource }, origin);
 
     const auth = await authenticate(token);
-    assert.deepEqual(auth.scopes, scopes);
+    assert.deepEqual(auth.scopes, requested);
     assert.equal(auth.uid, uid);
 
     return { token, auth };
@@ -101,6 +101,30 @@ function windowReader(client, link, anchor, { DAY, dateKey }) {
   }
 
   return { refresh, key, current: () => rows };
+}
+
+export async function checkDemoGrant(local, src, uid, through) {
+  const { connect, authenticate, refresh } = authorization(src);
+  const grant = await connect(uid);
+  const client = await clientFor(local, src, grant.auth);
+
+  try {
+    const window = windowReader(client, 'demo-link', through, src('demo/generator'));
+    const first = await window.refresh();
+    assert.ok(first.size >= 18);
+    assert.deepEqual(await window.refresh(), first);
+    const form = await client.read('get_training_metric', { metricKind: 'form' });
+    assert.ok(form.payload.dailyLoads.some(d => d.load > 0));
+    await assert.rejects(authorization(src, [...scopes, 'health:read']).connect(uid), { code: 'access_denied' });
+    await authenticate(grant.token);
+  } finally {
+    await client.close();
+  }
+
+  return async () => {
+    await assert.rejects(authenticate(grant.token));
+    await assert.rejects(refresh(grant.token), { code: 'invalid_grant' });
+  };
 }
 
 export async function testPartner({ local, src, db, a, b }) {
