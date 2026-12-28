@@ -27,9 +27,11 @@ function readTemplate(relativePath: string): string {
 
 function createHandlebarsEnvironment(kind: 'html' | 'text'): typeof Handlebars {
     const environment = Handlebars.create();
+
     for (const partial of EMAIL_PARTIAL_CATALOG) {
         environment.registerPartial(partial.id, readTemplate(kind === 'html' ? partial.htmlFile : partial.textFile));
     }
+
     return environment;
 }
 
@@ -40,6 +42,7 @@ function expectNoUnresolvedHandlebars(rendered: string): void {
 function expectValidRenderedUrls(html: string): void {
     const urls = Array.from(html.matchAll(/(?:href|src)="([^"]+)"/g), match => match[1]);
     expect(urls.length).toBeGreaterThan(0);
+
     for (const value of urls) {
         const parsed = new URL(value);
         expect(['https:', 'mailto:']).toContain(parsed.protocol);
@@ -74,6 +77,7 @@ describe('refreshed email template catalog', () => {
         for (const template of LOCAL_EMAIL_TEMPLATE_CATALOG) {
             const htmlSource = readTemplate(template.htmlFile);
             const textSource = readTemplate(template.textFile);
+
             if (template.id !== 'marketing_campaign') {
                 expect(htmlSource).not.toContain('{{{');
                 expect(textSource).not.toContain('{{{');
@@ -97,9 +101,11 @@ describe('refreshed email template catalog', () => {
 
     it('renders trial, paid, conditional device-sync, and unknown-role variants correctly', () => {
         const htmlEnvironment = createHandlebarsEnvironment('html');
+
         const render = (templateId: string, previewName: string): string => {
             const template = REFRESHED_EMAIL_TEMPLATE_CATALOG.find(entry => entry.id === templateId)!;
             const preview = template.previewCases.find(entry => entry.name === previewName)!;
+
             return htmlEnvironment.compile(readTemplate(template.htmlFile), { strict: true })(preview.data);
         };
 
@@ -131,11 +137,14 @@ describe('refreshed email template catalog', () => {
 
     it('renders the manual COROS campaign in founder voice with general-availability route copy', () => {
         const htmlEnvironment = createHandlebarsEnvironment('html');
+
         const template = MANUAL_CAMPAIGN_EMAIL_TEMPLATE_CATALOG.find(
             entry => entry.id === COROS_DELIVERY_UPDATE_TEMPLATE_ID
         )!;
+
         const render = (previewName: string): string => {
             const preview = template.previewCases.find(entry => entry.name === previewName)!;
+
             return htmlEnvironment.compile(readTemplate(template.htmlFile), { strict: true })(preview.data);
         };
 
@@ -150,9 +159,11 @@ describe('refreshed email template catalog', () => {
 
     it('renders the manual MCP connection update as a service notice with the required recovery steps', () => {
         const htmlEnvironment = createHandlebarsEnvironment('html');
+
         const template = MANUAL_CAMPAIGN_EMAIL_TEMPLATE_CATALOG.find(
             entry => entry.id === MCP_CONNECTION_UPDATE_TEMPLATE_ID
         )!;
+
         const preview = template.previewCases.find(entry => entry.name === 'active-pro-member')!;
         const html = htmlEnvironment.compile(readTemplate(template.htmlFile), { strict: true })(preview.data);
         const text = Handlebars.compile(readTemplate(template.textFile), { strict: true })(preview.data);
@@ -219,6 +230,7 @@ describe('refreshed email template catalog', () => {
         const data = entry.previewCases[0].data;
         const html = createHandlebarsEnvironment('html').compile(readTemplate(entry.htmlFile), { strict: true })(data);
         const text = createHandlebarsEnvironment('text').compile(readTemplate(entry.textFile), { strict: true })(data);
+
         for (const copy of [html, text]) {
             expect(copy).toContain('after 30 days unless you sign in');
             expect(copy).toContain('You do not need to buy a subscription');
@@ -230,6 +242,7 @@ describe('refreshed email template catalog', () => {
     it('renders a final reminder with the original UTC deadline and no new grace period', () => {
         const entry = REFRESHED_EMAIL_TEMPLATE_CATALOG.find(template => template.id === 'account_inactivity_final_reminder')!;
         const data = entry.previewCases[0].data;
+
         for (const [environment, file] of [['html', entry.htmlFile], ['text', entry.textFile]] as const) {
             const copy = createHandlebarsEnvironment(environment).compile(readTemplate(file), { strict: true })(data);
             expect(copy).toContain('13 December 2026 at 12:00:00 UTC');
@@ -238,6 +251,7 @@ describe('refreshed email template catalog', () => {
             expect(copy).toContain('You do not need to buy a subscription');
             expect(copy).toContain('https://quantified-self.io/login');
         }
+
         expect(loadEmailTemplateSeedDocuments(TEMPLATE_ROOT, [entry.id]).map(doc => doc.id)).toEqual([
             'email_transactional_header', 'email_transactional_footer', 'account_inactivity_final_reminder',
         ]);

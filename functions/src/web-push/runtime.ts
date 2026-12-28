@@ -16,6 +16,7 @@ const TYPES = {
   morningCheckIn: [undefined, 'MorningCheckInPush', 'qs-morning-check-in'],
   connection: ['web_push_connection_attention_enabled', 'ConnectionAttentionPush', 'qs-connection-attention'],
 } as const;
+
 export type PushType = keyof typeof TYPES;
 
 /** One lazy configuration/key lookup per category and invocation, shared by direct and grouped sends. */
@@ -23,8 +24,10 @@ export function pushDependencies(type: PushType, db = getFirestore(), browserReq
   const [flag, marker, topic] = TYPES[type];
   let config: ReturnType<PushDependencies['configuration']> | undefined;
   let pair: ReturnType<typeof parseVapidKeyPair> | undefined;
+
   const configuration = () => config ??= (async () => {
     const started = Date.now();
+
     const setting = await automaticPushConfiguration(flag).catch(error => {
       logger.warn('[WebPushConfiguration]', { category: type, errorCode: notificationSweepErrorCode(error),
         ...notificationConfigurationFailureDetails(error, Date.now() - started) });
@@ -34,6 +37,7 @@ export function pushDependencies(type: PushType, db = getFirestore(), browserReq
     if (setting.enabled && browserRequested) {
       try {
         const candidate = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
+
         if (candidate.publicKey !== setting.publicKey) throw new Error('Notification key mismatch.');
         pair = candidate;
       } catch (error) {
@@ -43,14 +47,18 @@ export function pushDependencies(type: PushType, db = getFirestore(), browserReq
         // Report the browser configuration failure once per sweep while FCM remains usable.
         logger.error(`[${marker}]`, { telemetryVersion: 1, phase: 'send', outcome: 'failed',
           reason: 'browser_signing_key_unavailable' });
+
         return { ...setting, enabled: false };
       }
     }
+
     return setting;
   })();
+
   return { db, now: Date.now, configuration,
     send: async (registration, payload, ttlSeconds = 600) => {
       if (!(await configuration()).enabled || !pair) throw new Error('Notifications unavailable.');
+
       return webpush.sendNotification(registration, payload, {
         vapidDetails: { subject: 'mailto:support@quantified-self.io', ...pair }, TTL: ttlSeconds, timeout: 5000,
         urgency: 'low', ...(topic ? { topic } : {}),

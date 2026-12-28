@@ -4,9 +4,12 @@ import { emailSource, emailState, emailEligibility, recordEmailOperation, record
 import { newEmailDeliveryFields } from './queue-metadata';
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
+
 const timestamp = (ms: number) => ({ toMillis: () => ms });
+
 const mail = (data: Record<string, unknown>) => ({ exists: true, data: () => data,
   createTime: timestamp(1000), updateTime: timestamp(2000) } as unknown as FirebaseFirestore.DocumentSnapshot);
+
 describe('direct email monitoring privacy and state meaning', () => {
   beforeEach(() => vi.clearAllMocks());
   it.each([[undefined, 'queued'], ['PENDING', 'pending'], ['PROCESSING', 'processing'], ['RETRY', 'retry'],

@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore, FieldValue } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ db: null as unknown as Firestore }));
+
 vi.mock('firebase-admin', () => ({ firestore: Object.assign(() => mocks.db, { FieldValue }) }));
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getServiceWorkoutQueueName } from '../shared/queue-names';
 import { setEventDocumentIfUserActive } from '../utils';
@@ -12,14 +16,18 @@ import { admitActivityNotification, sendActivityNotification, type ActivityPushD
 
 const now = Date.UTC(2026, 10, 3, 12), publicKey = 'B' + 'A'.repeat(86), origin = 'https://quantified-self.io';
 const id = '00000000-0000-4000-8000-000000000001', generation = '00000000-0000-4000-8000-000000000002';
+
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity notification Firestore transactions', () => {
   if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) throw new Error('Loopback emulator required');
   beforeEach(() => { mocks.db = new Firestore({ projectId: `demo-activity-push-${randomUUID().slice(0, 8)}` }); });
   afterEach(async () => { vi.restoreAllMocks(); await mocks.db.terminate(); });
+
   async function seed(service = ServiceNames.SuuntoApp) {
     let clock = now; const db = mocks.db;
+
     const candidate: ActivityPushCandidate = { eventID: 'event', service, queueId: 'queue', queueCreatedAt: now,
       queueRevision: null, startMs: now - 3600000, endMs: now - 60000, connectedAtMs: now - 86400000 };
+
     const batch = db.batch(); batch.set(db.doc('users/owner'), {});
     batch.set(db.doc(`users/owner/pushSubscriptions/${id}`), { schemaVersion: 1, generation, origin, vapidPublicKey: publicKey,
       endpoint: 'https://web.push.apple.com/synthetic', keys: { p256dh: publicKey, auth: 'A'.repeat(22) } });
@@ -28,9 +36,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity notification Fir
     batch.set(db.doc(`users/owner/meta/${service}`), { connectionState: 'connected', connectionStateGeneration: 'connection', providerUserId: 'account' });
     batch.set(db.doc('users/owner/events/event'), { startDate: candidate.startMs, endDate: candidate.endMs }); await batch.commit();
     const deps: ActivityPushDependencies = { db, now: () => clock, configuration: async () => ({ enabled: true, publicKey }), send: vi.fn(async () => ({})), outcome: vi.fn() };
+
     return { candidate, deps, advance: () => { clock += ACTIVITY_PUSH.groupMs; }, admit: () => admitActivityNotification('owner', candidate, deps),
       send: () => sendActivityNotification('owner', deps), state: db.doc('users/owner/pushState/activitySync') };
   }
+
   it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.GarminAPI, ServiceNames.WahooAPI])('deduplicates contending %s admissions and sender claims', async service => {
     const h = await seed(service); await Promise.all([h.admit(), h.admit()]);
     expect((await h.state.get()).data()?.pending.entries).toHaveLength(1);
@@ -43,6 +53,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity notification Fir
     const h = await seed();
     const registration = (await mocks.db.doc(`users/owner/pushSubscriptions/${id}`).get()).data()!;
     const batch = mocks.db.batch();
+
     for (let n = 0; n < 6; n++) batch.set(mocks.db.collection('users/owner/pushSubscriptions').doc(randomUUID()),
       { ...registration, generation: randomUUID() });
     await batch.commit(); await h.admit(); h.advance();
@@ -68,6 +79,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity notification Fir
       origin: 'https://beta.quantified-self.io', endpoint: 'https://web.push.apple.com/beta' });
     await h.admit(); h.advance(); await h.send();
     expect(h.deps.send).toHaveBeenCalledTimes(2); expect((await h.state.get()).data()?.attempts).toHaveLength(1);
+
     for (const [target, body] of vi.mocked(h.deps.send).mock.calls) expect(JSON.parse(body).notification.navigate).toBe(target.origin + '/user/owner/event/event');
   });
   it('does not persist an aborted admission or consume an attempt for an aborted claim', async () => {

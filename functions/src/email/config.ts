@@ -36,6 +36,7 @@ export interface EmailPlanDetails {
 }
 
 const NUMBER_FORMATTER = new Intl.NumberFormat('en-US');
+
 const DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'long',

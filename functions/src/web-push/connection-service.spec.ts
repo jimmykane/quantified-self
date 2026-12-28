@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import type { Message } from 'firebase-admin/messaging';
 import { Firestore, type DocumentData } from 'firebase-admin/firestore';
@@ -10,12 +12,15 @@ import { CONNECTION_PUSH, connectionStatePath, connectionIncidentOwner, reserveT
 
 const now = Date.UTC(2026, 10, 16, 12), publicKey = 'B' + 'A'.repeat(86), origin = 'https://quantified-self.io';
 const device = '00000000-0000-4000-8000-000000000001', generation = '00000000-0000-4000-8000-000000000002';
+
 function harness() {
   let clock = now, lock = Promise.resolve(), commits = 0, serial = 10;
+
   const rows = new Map<string, any>([['users/owner', {}], [`users/owner/pushSubscriptions/${device}`, {
     schemaVersion: 1, generation, origin, vapidPublicKey: publicKey, endpoint: 'https://web.push.apple.com/private-canary',
     keys: { p256dh: publicKey, auth: 'A'.repeat(22) },
   }]]);
+
   const hooks = { afterCommit: (_count: number) => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
 
@@ -31,6 +36,7 @@ function harness() {
   }), runTransaction: (fn: (tx: any) => Promise<unknown>) => {
     const operation = lock.then(async () => {
       const writes: (() => void)[] = [];
+
       const tx = { get: async (ref: any) => {
         if (writes.length) throw new Error('Read after write');
 
@@ -42,19 +48,30 @@ function harness() {
       set: ({ path }: any, value: DocumentData, options?: { merge?: boolean }) => writes.push(() => rows.set(path,
         options?.merge ? merge(rows.get(path), structuredClone(value)) : structuredClone(value))),
       delete: ({ path }: any) => writes.push(() => rows.delete(path)) };
-      const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
-    }); lock = operation.then(() => undefined, () => undefined); return operation;
+
+      const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits);
+
+      return result;
+    });
+
+    lock = operation.then(() => undefined, () => undefined);
+
+    return operation;
   } });
 
   const deps: ConnectionPushDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), outcome: vi.fn() };
+
   const seed = (service: ConnectionService = ServiceNames.GarminAPI): ConnectionIncident => {
     const incident = { service, id: `00000000-0000-4000-8000-${String(serial++).padStart(12, '0')}`, observedAt: clock, providerUserId: 'account' };
     rows.set(`users/owner/meta/${service}`, { connectionState: 'reconnect_required', connectionStateGeneration: incident.id,
       providerUserId: 'account', reconnectNotificationId: incident.id, reconnectNotificationStartedAtMs: clock });
+
     return incident;
   };
+
   const incident = seed();
+
   return { rows, hooks, deps, seed, incident, state: () => rows.get(connectionStatePath('owner')),
     advance: (ms = CONNECTION_PUSH.groupMs) => { clock += ms; },
     admit: (value = incident) => admitConnectionNotification('owner', value, deps), send: () => sendConnectionNotification('owner', deps),
@@ -114,6 +131,7 @@ describe('connection attention notifications', () => {
     });
     await h.admit(); await h.send(); expect(h.deps.send).not.toHaveBeenCalled(); h.advance();
     await Promise.all([h.send(), h.send()]); expect(h.deps.send).toHaveBeenCalledTimes(2); expect(h.state().attempts).toHaveLength(1);
+
     for (const [registration, body] of vi.mocked(h.deps.send).mock.calls) {
       expect(JSON.parse(body)).toMatchObject({ web_push: 8030, notification: { body: 'Reconnect Garmin to resume syncing.',
         navigate: registration.origin + '/services?serviceName=' + encodeURIComponent(ServiceNames.GarminAPI), renotify: true } });
@@ -135,33 +153,52 @@ describe('connection attention notifications', () => {
   it('shares one incident receipt with Training in either admission order', async () => {
     for (const order of ['training', 'connection']) {
       const h = harness();
+
       if (order === 'training') { await h.training(); await h.admit(); expect(h.state().pending).toBeUndefined(); }
       else { await h.admit(); await h.training(); expect(h.state().incidents[ServiceNames.GarminAPI].owner).toBe('connection'); }
     }
   });
   it.each(['off', 'disabled', 'no device', 'wrong key', 'deleted account', 'connected', 'account changed', 'episode changed', 'stale'])('does not admit %s', async reason => {
     const h = harness(), meta = h.rows.get(`users/owner/meta/${ServiceNames.GarminAPI}`);
+
     if (reason === 'off') h.preference(false, 1);
+
     if (reason === 'disabled') vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: false, publicKey });
+
     if (reason === 'no device') h.rows.delete(`users/owner/pushSubscriptions/${device}`);
+
     if (reason === 'wrong key') h.rows.get(`users/owner/pushSubscriptions/${device}`).vapidPublicKey = 'wrong-key';
+
     if (reason === 'deleted account') h.rows.delete('users/owner');
+
     if (reason === 'connected') meta.connectionState = 'connected';
+
     if (reason === 'account changed') meta.providerUserId = 'different';
+
     if (reason === 'episode changed') meta.reconnectNotificationId = '00000000-0000-4000-8000-000000000099';
+
     if (reason === 'stale') h.advance(CONNECTION_PUSH.expiryMs + 1);
     await h.admit(); expect(h.state()?.pending).toBeUndefined();
   });
   it.each(['off/on', 'device removed', 'device replaced', 'reconnected', 'disconnect pending', 'new episode', 'disabled', 'expired', 'deleted account'])('cancels pending alerts after %s', async reason => {
     const h = harness(); await h.admit(); h.advance();
+
     if (reason === 'off/on') h.preference(true, 2);
+
     if (reason === 'device removed') h.rows.delete(`users/owner/pushSubscriptions/${device}`);
+
     if (reason === 'device replaced') h.rows.get(`users/owner/pushSubscriptions/${device}`).generation = 'replacement';
+
     if (reason === 'reconnected') h.rows.get(`users/owner/meta/${ServiceNames.GarminAPI}`).connectionState = 'connected';
+
     if (reason === 'disconnect pending') h.rows.get(`users/owner/meta/${ServiceNames.GarminAPI}`).connectionState = 'disconnect_pending';
+
     if (reason === 'new episode') h.seed();
+
     if (reason === 'disabled') vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: false, publicKey });
+
     if (reason === 'expired') h.advance(CONNECTION_PUSH.expiryMs + 1);
+
     if (reason === 'deleted account') h.rows.delete('users/owner');
     await h.send(); expect(h.deps.send).not.toHaveBeenCalled(); expect(h.state()?.pending).toBeUndefined();
   });
@@ -169,6 +206,7 @@ describe('connection attention notifications', () => {
     const h = harness(); await h.admit(); h.advance(); h.hooks.afterCommit = count => {
       if (count === 2) h.rows.get(`users/owner/meta/${ServiceNames.GarminAPI}`).connectionState = 'connected';
     };
+
     await h.send(); expect(h.deps.send).not.toHaveBeenCalled();
     const other = harness(); await other.admit(); other.advance(); vi.mocked(other.deps.send).mockRejectedValue({ statusCode: 503 });
     await other.send(); await other.send(); expect(other.deps.send).toHaveBeenCalledOnce();
