@@ -15,6 +15,7 @@ export function buildConnectionHistoryMonitoring(project, channel) {
   const worker = 'resource.labels.service_name="processconnectionhistorytask"';
   const probe = `resource.labels.service_name="recoverconnectionhistoryimports" jsonPayload.provider=${choices(providers)}`;
   const metrics = [];
+
   function metric(key, selection, description, labels = ['provider'], field) {
     metrics.push({ name: `qs_connection_history_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
@@ -26,6 +27,7 @@ export function buildConnectionHistoryMonitoring(project, channel) {
       } } } : {}),
     });
   }
+
   metric('checkpoints', `${worker} jsonPayload.event="checkpoint" jsonPayload.outcome=${choices(['active', 'requested', 'processed', 'skipped', 'failed', 'expected_contention'])}`, 'Committed coordinator checkpoints only. Requested is submission, processed includes observed child processing (may include skipped scopes); neither is complete coverage or watch receipt.', ['provider', 'outcome']);
   metric('worker_attempts', `${worker} jsonPayload.event="worker_attempt" jsonPayload.outcome=${choices(['acknowledged', 'failed', 'expected_contention'])}`, 'Whole task attempts; ACK includes no-op/stale revisions and is not ingestion success.', ['outcome']);
   metric('worker_latency', `${worker} jsonPayload.event="worker_attempt" jsonPayload.durationMs>=0`, 'Whole task latency including initial read/claim and checkpoint.', [], 'durationMs');
@@ -44,10 +46,12 @@ export function buildConnectionHistoryMonitoring(project, channel) {
   const filter = (key, extra = '') => `metric.type="${metricType(key)}" ${runtime} ${extra}`.trim();
   const sum = (period, fields = group) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const policies = [];
+
   function threshold(key, count, period) {
     return [{ displayName: key, conditionThreshold: { filter: filter(key), aggregations: [sum(period)], comparison: 'COMPARISON_GT',
       thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } }];
   }
+
   function policy(id, title, severity, conditions, instructions) {
     policies.push({ displayName: `QS Connection history: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
@@ -56,6 +60,7 @@ export function buildConnectionHistoryMonitoring(project, channel) {
         content: `${instructions}\n\n${runbook}\n\nCoordinator only, not downstream ingestion or Training delivery. Request submission, worker ACK and committed ingestion differ. Counts are observations/episodes, not unique imports. Never blindly replay, purge, alter retries or publish owners, run IDs, accounts, credentials, payloads or raw provider errors. Thresholds are initial operational values to tune from measured volume.` },
     });
   }
+
   policy('backlog', 'Sustained eligible backlog', 'ERROR', threshold('overdue_samples', 3, '3600s'), 'Three positive eligible samples at least 15 minutes overdue per provider within one hour. Bounded lower bounds, not total backlog; future retries and new-admission capacity waits are excluded, but committed receipt recovery/finalization remains eligible.');
   policy('dispatch', 'Repeated dispatch or recovery failures', 'ERROR', threshold('dispatch_failures', 3, '900s'), 'Three immediate enqueue or recovery failures per provider in 15 minutes. Whole-run and candidate failures may overlap; accepted duplicates are not failures.');
   policy('processing', 'Repeated processing failures', 'ERROR', threshold('processing_failures', 10, '900s'), 'Ten unexpected failed attempts or committed real retries per provider in 15 minutes. Pre-read failures retain unknown provider. Expected waits, skips and stale ACKs do not count.');
@@ -68,6 +73,7 @@ export function buildConnectionHistoryMonitoring(project, channel) {
   const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="processConnectionHistoryTask"`;
   const run = key => `metric.type="run.googleapis.com/${key}" ${runtime} resource.labels.service_name=one_of(${SERVICES.map(s => `"${s}"`).join(', ')})`;
   const chart = (title, queryFilter, aggregation, unit = '1') => ({ title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Connection-history coordinator only. Submission != worker ACK != committed ingestion. Native queue/runtime metrics include expected waits and are diagnostic. Read-only observations every 15 minutes inspect at most 20 due runs; saturation/unknown data is not healthy zero. [Runbook](${runbook})` } },
     chart('Native coordinator queue depth', native('depth'), { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_MAX', crossSeriesReducer: 'REDUCE_MAX', groupByFields: [] }),
     chart('Native task HTTP attempts — not ingestion', native('task_attempt_count'), sum('900s', ['metric.label.response_code'])),
@@ -82,6 +88,7 @@ export function buildConnectionHistoryMonitoring(project, channel) {
     ...[['processing_failures', 'Actual processing failures'], ['dispatch_failures', 'Startup / recovery failures'], ['failed_runs', 'New terminal failed episodes'], ['queue_samples', 'Operational heartbeats'], ['probe_failures', 'Unknown / unavailable samples'], ['sample_truncated', 'Bounded sample saturation']].map(([key, title]) => chart(title, filter(key), sum('1800s'))),
     ...[['sampled_due', 'Eligible due lower bound — hourly mean', '1'], ['sampled_age', 'Due-revision delay lower bound — hourly mean', 'ms']].map(([key, title, unit]) => chart(title, filter(key), { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_MEAN', groupByFields: group }, unit)),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Connection history', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

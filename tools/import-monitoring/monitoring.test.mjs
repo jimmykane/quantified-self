@@ -6,6 +6,7 @@ import { buildImportMonitoring, metricType, OWNER } from './definitions.mjs';
 import { applyImportMonitoring } from './cli.mjs';
 import { buildTrainingMonitoring } from '../training-monitoring/definitions.mjs';
 import { applyTrainingMonitoring } from '../training-monitoring/apply.mjs';
+
 const project = 'demo-import-monitor';
 const channel = `projects/${project}/notificationChannels/123`;
 const bundle = () => buildImportMonitoring(project, channel);
@@ -38,10 +39,12 @@ test('fixed-label metrics distinguish committed imports, attempts, dispatch and 
 test('all charts and policies reference defined or exact native queue metrics, with resource types', () => {
   const config = bundle();
   const types = config.metrics.map(metric => `logging.googleapis.com/user/${metric.name}`);
+
   for (const tile of config.dashboard.mosaicLayout.tiles.slice(1)) {
     const query = tile.widget.xyChart.dataSets[0].timeSeriesQuery.timeSeriesFilter;
     const type = /metric.type="([^"]+)"/.exec(query.filter)[1];
     assert.ok(types.includes(type) || type.startsWith('cloudtasks.googleapis.com/queue/'));
+
     if (type.startsWith('cloudtasks')) assert.match(query.filter, /queue_id="processWorkoutTask"/);
     assert.match(query.filter, /resource.type=/);
   }
@@ -53,13 +56,16 @@ test('all charts and policies reference defined or exact native queue metrics, w
     assert.deepEqual(policy.notificationChannels, [channel]);
     assert.deepEqual(policy.alertStrategy.notificationPrompts, ['OPENED', 'CLOSED']);
     assert.doesNotMatch(JSON.stringify(policy), /UID_VALUE|PRIVATE_TOKEN/);
+
     for (const condition of policy.conditions) {
       const definition = condition.conditionThreshold || condition.conditionAbsent;
       assert.match(definition.filter, /resource.type=/);
       assert.doesNotMatch(definition.filter, /\sOR\s/);
+
       if (condition.conditionThreshold) assert.equal(definition.evaluationMissingData, 'EVALUATION_MISSING_DATA_INACTIVE');
     }
   }
+
   const overdue = config.policies[0].conditions[0].conditionThreshold;
   assert.equal(overdue.aggregations[0].alignmentPeriod, '5400s');
   assert.equal(overdue.thresholdValue, 1);
@@ -79,20 +85,27 @@ test('preview is offline and uses no credentials; CI runs these definitions', ()
 
 function transport(existing = false, collision = false) {
   const config = bundle(); const training = buildTrainingMonitoring(project, channel); const calls = [];
+
   return { calls, request: async (method, url, body) => {
     calls.push({ method, url, body });
+
     if (method !== 'GET') return { name: `projects/${project}/dashboards/imports` };
+
     if (url.endsWith('/notificationChannels/123')) return { type: 'email', enabled: true };
+
     if (url.endsWith('/dashboards')) return { dashboards: [{ ...training.dashboard, name: `projects/${project}/dashboards/training`, etag: 'old' },
       ...(existing || collision ? [{ ...config.dashboard, labels: collision ? training.dashboard.labels : config.dashboard.labels,
         name: `projects/${project}/dashboards/imports`, etag: 'etag' }] : [])] };
+
     if (url.endsWith('/alertPolicies')) return { alertPolicies: [...training.policies.map((policy, i) => ({ ...policy, name: `projects/${project}/alertPolicies/training-${i}` })),
       ...(existing ? config.policies.map((policy, i) => ({ ...policy, name: `projects/${project}/alertPolicies/import-${i}`,
         conditions: policy.conditions.map((condition, j) => ({ ...condition, name: `projects/${project}/alertPolicies/import-${i}/conditions/${j}` })) })) : [])] };
+
     if (url.endsWith('/metrics')) return { metrics: [...training.metrics, ...(existing ? config.metrics : [])] };
     throw new Error('Unexpected synthetic request');
   } };
 }
+
 test('creation and serial reapply preserve Training/unrelated resources, etags and condition IDs', async () => {
   for (const existing of [false, true]) {
     const { calls, request } = transport(existing);
@@ -101,6 +114,7 @@ test('creation and serial reapply preserve Training/unrelated resources, etags a
     assert.equal(calls.filter(call => call.method === 'POST').length, existing ? 0 : 8);
     assert.ok(calls.filter(call => call.method !== 'GET').every(call => !call.url.includes('training')));
     assert.ok(calls.every(call => call.method !== 'DELETE'));
+
     if (existing) {
       const patches = calls.filter(call => call.method === 'PATCH');
       assert.equal(patches[0].body.etag, 'etag');
@@ -108,6 +122,7 @@ test('creation and serial reapply preserve Training/unrelated resources, etags a
     }
   }
 });
+
 test('cross-bundle ownership or title collisions fail before any cloud write', async () => {
   const collision = transport(false, true);
   await assert.rejects(applyImportMonitoring(bundle(), collision.request), /unowned/);
@@ -118,6 +133,7 @@ test('cross-bundle ownership or title collisions fail before any cloud write', a
 });
 
 const provisioners = [[buildImportMonitoring, applyImportMonitoring], [buildTrainingMonitoring, applyTrainingMonitoring]];
+
 test('both provisioners reject malformed inventories and entries before any cloud write', async () => {
   for (const [build, apply] of provisioners) {
     for (const key of ['dashboards', 'alertPolicies', 'metrics']) {
@@ -125,10 +141,13 @@ test('both provisioners reject malformed inventories and entries before any clou
         ...[null, [], 'PRIVATE_ENTRY', 1, true, {}, { name: null }, { name: 1 }, { name: '' }, { name: ' ' }]
           .map(item => ({ [key]: [item] }))]) {
         const source = transport(true);
+
         const request = async (method, url, body) => {
           const response = await source.request(method, url, body);
+
           return method === 'GET' && url.endsWith(`/${key}`) ? invalid : response;
         };
+
         await assert.rejects(apply(build(project, channel), request), { message: 'Malformed monitoring inventory.' });
         assert.ok(source.calls.every(call => call.method === 'GET'));
       }
@@ -141,6 +160,7 @@ test('empty API inventories remain valid, while malformed later pages fail befor
     const empty = transport();
     await apply(build(project, channel), async (method, url, body) => {
       const response = await empty.request(method, url, body);
+
       return method === 'GET' && !url.includes('/notificationChannels/') ? {} : response;
     });
     assert.equal(empty.calls.filter(call => call.method === 'POST').length, 1 + build(project, channel).policies.length);
@@ -150,9 +170,12 @@ test('empty API inventories remain valid, while malformed later pages fail befor
       await assert.rejects(apply(build(project, channel), async (method, url, body) => {
         if (method === 'GET' && url.endsWith(`/${key}?pageToken=next`)) {
           source.calls.push({ method, url, body });
+
           return { [key]: [{}] };
         }
+
         const response = await source.request(method, url, body);
+
         return method === 'GET' && url.endsWith(`/${key}`) ? { ...response, nextPageToken: 'next' } : response;
       }), { message: 'Malformed monitoring inventory.' });
       assert.ok(source.calls.some(call => call.url.endsWith('?pageToken=next')));
@@ -164,17 +187,22 @@ test('empty API inventories remain valid, while malformed later pages fail befor
 test('a managed title cannot adopt another policy identity or reuse it for two desired policies', async () => {
   for (const [build, apply] of provisioners) {
     const config = build(project, channel);
+
     for (const wrongId of [undefined, 'unrecognized', config.policies[1].userLabels.policy_id]) {
       const source = transport(true);
+
       const request = async (method, url, body) => {
         const response = await source.request(method, url, body);
+
         if (method !== 'GET' || !url.endsWith('/alertPolicies')) return response;
         const policy = response.alertPolicies.find(item => item.displayName === config.policies[0].displayName);
+
         return { alertPolicies: [
           ...response.alertPolicies.filter(item => item.userLabels.managed_by !== policy.userLabels.managed_by),
           { ...policy, userLabels: { ...policy.userLabels, policy_id: wrongId } },
         ] };
       };
+
       await assert.rejects(apply(config, request), { message: 'Refusing to overwrite a different managed policy identity.' });
       assert.ok(source.calls.every(call => call.method === 'GET'));
     }
@@ -186,15 +214,20 @@ test('a renamed policy with its original managed identity is updated in place by
     const config = build(project, channel);
     const source = transport(true);
     let policyName;
+
     const request = async (method, url, body) => {
       const response = await source.request(method, url, body);
+
       if (method !== 'GET' || !url.endsWith('/alertPolicies')) return response;
+
       return { alertPolicies: response.alertPolicies.map(policy => {
         if (policy.displayName !== config.policies[0].displayName) return policy;
         policyName = policy.name;
+
         return { ...policy, displayName: 'Operator-renamed alert' };
       }) };
     };
+
     await apply(config, request);
     assert.ok(policyName);
     assert.equal(source.calls.filter(call => call.method === 'POST').length, 0);
