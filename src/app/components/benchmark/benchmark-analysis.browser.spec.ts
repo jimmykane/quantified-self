@@ -19,15 +19,27 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
           const response = await send('Runtime.callFunctionOn', {
             objectId, arguments: [{ value: text }, { value: selector }], returnByValue: true, awaitPromise: true,
             functionDeclaration: `async function(text, selector) {
-              const button = [...this.querySelectorAll(selector)].find(el => el.textContent?.includes(text) && !el.disabled && el.getBoundingClientRect().width > 0);
+              const buttons = [...this.querySelectorAll(selector)].filter(el => el.textContent?.includes(text) && !el.disabled);
+              function visiblePoint(button) {
+                const bounds = button.getBoundingClientRect();
+                const left = Math.max(bounds.left, 0), right = Math.min(bounds.right, window.innerWidth);
+                const top = Math.max(bounds.top, 0), bottom = Math.min(bounds.bottom, window.innerHeight);
+                if (right <= left || bottom <= top) return null;
+                const y = top + (bottom - top) / 2;
+                for (const fraction of [0.5, 0.25, 0.75]) {
+                  const x = left + (right - left) * fraction;
+                  if (button.contains(document.elementFromPoint(x, y))) return { x, y };
+                }
+                return null;
+              }
+              const button = buttons.find(visiblePoint) ?? buttons.find(el => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
               if (!button) return null;
-              button.scrollIntoView({ block: 'center', behavior: 'instant' });
+              if (!visiblePoint(button)) button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
               const before = button.getBoundingClientRect();
               await new Promise(resolve => requestAnimationFrame(resolve));
               const bounds = button.getBoundingClientRect();
-              if (!button.isConnected || Math.abs(before.x - bounds.x) > 0.5 || Math.abs(before.y - bounds.y) > 0.5) return null;
-              const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
-              return button.contains(this.elementFromPoint(x, y)) ? { x, y } : null;
+              if (!button.isConnected || button.disabled || Math.abs(before.x - bounds.x) > 0.5 || Math.abs(before.y - bounds.y) > 0.5) return null;
+              return visiblePoint(button);
             }`,
           });
 
@@ -39,6 +51,24 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
 
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
+    }
+
+    async function swapRecordings() {
+      const roles = () => evaluate(`Array.from(document.querySelectorAll('app-benchmark-selection-dialog .role-card .device-pill-text'), element => element.textContent?.trim())`);
+
+      const before = await waitFor(async () => {
+        const selected = await roles();
+
+        return selected.length === 2 && selected.every(Boolean) ? selected : null;
+      }, 'two selected recordings');
+
+      await click('swap_horiz', 'app-benchmark-selection-dialog button[aria-label="Swap reference and test activities"]');
+
+      await waitFor(async () => {
+        const after = await roles();
+
+        return after.length === 2 && after[0] === before[1] && after[1] === before[0];
+      }, 'reference and test recordings swapped');
     }
 
     async function expectSettledTab(label: string) {
@@ -124,7 +154,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
     await expectCompactLayout();
     await screenshot('03-selection-phone');
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog mat-dialog-actions button');
     await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'saved benchmark route');
     const pairURL = await evaluate(`location.href`);
     expect(await evaluate(`({ reference: new URLSearchParams(location.search).get('reference'), test: new URLSearchParams(location.search).get('test') })`)).toEqual({ reference: 'device-1', test: 'device-2' });
@@ -138,9 +168,9 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await screenshot('03a-pair-report-desktop');
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
     await click('Choose recordings');
-    await click('swap_horiz', 'button[aria-label="Swap reference and test activities"]');
+    await swapRecordings();
     await evaluate(`document.body.dataset.pausePairSave = 'true'`);
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog mat-dialog-actions button');
     await finishStage('pair-save', 'Comparing recordings…', '03b-pair-loading-phone');
     await waitFor(() => evaluate(`new URLSearchParams(location.search).get('reference') === 'device-2' && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'rerun opens the reversed ordered pair');
     expect(await evaluate(`new URLSearchParams(location.search).get('test')`)).toBe('device-1');
@@ -285,9 +315,9 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-report')`), 'benchmark visible after a lost response');
     const readsBeforeBenchmarkRefresh = Number(await evaluate(`document.body.dataset.reportEventReads`));
     await click('Choose recordings');
-    await click('swap_horiz', 'button[aria-label="Swap reference and test activities"]');
+    await swapRecordings();
     await evaluate(`document.body.dataset.pausePairSave = 'true'`);
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog mat-dialog-actions button');
     await finishStage('pair-save', 'Comparing recordings…');
     await waitFor(() => evaluate(`Number(document.body.dataset.reportEventReads) > ${readsBeforeBenchmarkRefresh} && !!document.querySelector('app-benchmark-report') && !document.querySelector('.workspace-loading')`), 'benchmark refreshed while AI request is recoverable');
     await click('AI analysis', 'a[mat-tab-link]');
@@ -339,7 +369,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     const beforeRevisionRefresh = Number(await evaluate(`document.body.dataset.reportEventReads`));
     await click('Choose recordings');
     await evaluate(`document.body.dataset.advanceSourceRevision = 'true'`);
-    await click('Run Benchmark');
+    await click('Run Benchmark', 'app-benchmark-selection-dialog mat-dialog-actions button');
     await waitFor(() => evaluate(`Number(document.body.dataset.reportEventReads) > ${beforeRevisionRefresh} && !!document.querySelector('app-benchmark-report') && !document.querySelector('.workspace-loading')`), 'new recording revision confirmed by benchmark refresh');
     await click('AI analysis', 'a[mat-tab-link]');
     await waitFor(() => evaluate(`document.body.innerText.includes('The recordings have changed.')`), 'retained AI result becomes historical');
