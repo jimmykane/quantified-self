@@ -42,8 +42,10 @@ export function buildStripeBillingMonitoring(project, channel) {
   policy('backlog', 'Actionable backlog over one hour', { conditionThreshold: { filter: filter('backlog_age'), aggregations: [{ ...aggregation, perSeriesAligner: 'ALIGN_PERCENTILE_99', crossSeriesReducer: 'REDUCE_MAX' }],
     comparison: 'COMPARISON_GT', thresholdValue: 3600, duration: '0s', trigger: { count: 1 } } });
   policy('heartbeat', 'Native recovery heartbeat missing', { conditionAbsent: { filter: filter('heartbeat'), aggregations: [aggregation], duration: '7200s', trigger: { count: 1 } } }, 'WARNING');
+  const runtimeRequestServices = SERVICES.flatMap(service => service === 'processstripebillingtask' ? [] : [`"${service}"`]).join(', ');
+
   policy('runtime', 'Native billing HTTP failures', { conditionThreshold: {
-    filter: `metric.type="run.googleapis.com/request_count" ${runtime} resource.labels.service_name=one_of(${SERVICES.filter(s => s !== 'processstripebillingtask').map(s => `"${s}"`).join(', ')}) metric.labels.response_code_class="5xx"`,
+    filter: `metric.type="run.googleapis.com/request_count" ${runtime} resource.labels.service_name=one_of(${runtimeRequestServices}) metric.labels.response_code_class="5xx"`,
     aggregations: [{ ...aggregation, alignmentPeriod: '900s' }], comparison: 'COMPARISON_GT', thresholdValue: 2, duration: '0s', trigger: { count: 1 },
   } });
   const widgets = [{ title: 'Durable billing', text: { format: 'MARKDOWN', content: `Ingress acceptance and committed processing are separate. Expected contention, stale tasks, future retries and deletion skips do not increment failure counters. Backlog is a bounded lower-bound sample; capped/unavailable observations are unknown. [Runbook](${runbook})` } }, ...EVENTS.map(key => ({ title: key.replaceAll('_', ' '), xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: filter(key), aggregation: key === 'backlog_age' ? { ...aggregation, perSeriesAligner: 'ALIGN_PERCENTILE_99', crossSeriesReducer: 'REDUCE_MAX' } : aggregation } } }], yAxis: { label: key === 'backlog_age' ? 'seconds' : 'observations', scale: 'LINEAR' } } }))];
