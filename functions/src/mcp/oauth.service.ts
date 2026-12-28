@@ -547,13 +547,16 @@ function clientAuthBindingsMatch(
     );
 }
 
-function authorizationCodeAllowsPublicClientExchange(code: AuthorizationCodeRecord): boolean {
+function isVerifiedChatGptAuthorizationCode(code: AuthorizationCodeRecord): boolean {
   const binding = readStoredClientTokenEndpointAuth(code.clientAuth);
 
-  return code.allowsPublicClientExchange === true
-    && binding?.method === 'private_key_jwt'
+  return binding?.method === 'private_key_jwt'
     && binding.jwksUri === CHATGPT_CLIENT_JWKS_URI
     && isChatGptClientCallbackPair(code.clientId, code.redirectUri);
+}
+
+function authorizationCodeAllowsPublicClientExchange(code: AuthorizationCodeRecord): boolean {
+  return code.allowsPublicClientExchange === true && isVerifiedChatGptAuthorizationCode(code);
 }
 
 export function authorizationCodeClientAuthMatches(
@@ -577,11 +580,20 @@ export function authorizationConnectionClientAuthMatches(
 
   // Only an independently approved, current logical authorization code can
   // choose a new method. Refreshes always require their stored grant binding.
-  return code.connectionId === buildMcpLogicalConnectionId(code.clientId)
-    && authorizationCodeAllowsPublicClientExchange(code)
-    && previousBinding !== undefined
-    && previousBinding !== null
-    && authorizationCodeClientAuthMatches(code, previousBinding);
+  if (
+    code.connectionId !== buildMcpLogicalConnectionId(code.clientId)
+    || !isVerifiedChatGptAuthorizationCode(code)
+    || previousBinding === undefined
+    || previousBinding === null
+  ) {
+    return false;
+  }
+
+  if (previousBinding.method === 'none' && presented.method === 'private_key_jwt') {
+    return clientAuthBindingsMatch(code.clientAuth, presented);
+  }
+
+  return code.allowsPublicClientExchange === true && authorizationCodeClientAuthMatches(code, previousBinding);
 }
 
 function isSupersededLegacyConnection(

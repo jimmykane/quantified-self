@@ -1327,8 +1327,9 @@ the scopes. At token exchange, an otherwise valid approved code can use `none` i
 client secret are absent. A supplied assertion parameter requires successful private-key authentication; a partial,
 invalid or replayed assertion is rejected. The selected method is stored on the active connection and each rotating
 refresh family. A newly approved, current logical authorization code can replace a grant and select either advertised
-method; the previous grant is superseded. Earlier private codes without this permission and existing private refresh grants
-continue to require their recorded signed binding, even when client metadata changes. For a pre-binding code or refresh
+method; the previous grant is superseded. A fresh verified ChatGPT authorization requiring `private_key_jwt` can also
+replace a public grant when `none` is no longer advertised. Earlier private codes without this permission and existing
+private refresh grants continue to require their recorded signed binding, even when client metadata changes. For a pre-binding code or refresh
 record, the first exchange resolves the authoritative CIMD legacy preference; malformed legacy bindings fail closed.
 Deploy `decideMcpAuthorization` before `mcpApi` so the approved code preserves the recorded method choice.
 

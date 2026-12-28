@@ -905,6 +905,76 @@ describe('MCP OAuth service', () => {
     }, origin)).rejects.toMatchObject({ code: 'invalid_grant' });
   });
 
+  it('replaces an existing public ChatGPT grant with a fresh signed grant after metadata becomes private-only', async () => {
+    const origin = 'https://quantified-self.io';
+    const client = { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] };
+    const store = createMemoryStore();
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => validateClientMetadataDocument(client, client.client_id),
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `signed-reauthorization-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead];
+    const authorization = { ...privateAuthorizationParams(verifier), scope: grantedScopes.join(' ') };
+    const started = await service.startAuthorization(authorization, origin);
+
+    expect(store.requests.get(started.requestId)?.allowsPublicClientExchange).toBe(true);
+
+    const approved = await service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes });
+
+    const exchange = {
+      grant_type: 'authorization_code', code: new URL(approved.redirectUri).searchParams.get('code'),
+      client_id: client.client_id, redirect_uri: client.redirect_uris[0], code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    const publicTokens = await service.exchangeAuthorizationCode(exchange, origin);
+
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+
+    client.token_endpoint_auth_methods_supported = ['private_key_jwt'];
+
+    const refresh = { grant_type: 'refresh_token', client_id: client.client_id, resource: `${origin}/mcp` };
+    const rotated = await service.exchangeRefreshToken({ ...refresh, refresh_token: publicTokens.refresh_token }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+
+    const reauthorization = await service.startAuthorization(authorization, origin);
+
+    expect(store.requests.get(reauthorization.requestId)?.allowsPublicClientExchange).toBeUndefined();
+
+    const approvedSigned = await service.decideAuthorization({
+      uid: 'user-1', requestId: reauthorization.requestId, approved: true, grantedScopes,
+    });
+
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+
+    const signedExchange = { ...exchange, code: new URL(approvedSigned.redirectUri).searchParams.get('code') };
+
+    await expect(service.exchangeAuthorizationCode(signedExchange, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+
+    const signedTokens = await service.exchangeAuthorizationCode({
+      ...signedExchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'upgrade' })),
+    }, origin);
+
+    expect(store.connections.values().next().value?.clientAuth?.method).toBe('private_key_jwt');
+    expect(store.refreshTokens.get(hashOpaqueValue(signedTokens.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+    await expect(service.authenticateBearer(rotated.access_token, `${origin}/mcp`))
+      .rejects.toMatchObject({ code: 'invalid_grant', reason: 'superseded_grant' });
+    await expect(service.exchangeRefreshToken({ ...refresh, refresh_token: rotated.refresh_token }, origin))
+      .rejects.toMatchObject({ code: 'invalid_grant' });
+    await expect(service.exchangeRefreshToken({ ...refresh, refresh_token: signedTokens.refresh_token }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+  });
+
   it.each([
     { name: 'private-only metadata', client: { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['private_key_jwt'] } },
     { name: 'lookalike client', client: { ...privateClientMetadata(), client_id: 'https://chatgpt.com.example/oauth/test-client/client.json',
