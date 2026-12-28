@@ -454,6 +454,11 @@ function sendOAuthError(
         ? error.diagnosticReason === 'refresh_token_reuse' : null,
       ...(error instanceof McpOAuthClientAuthenticationError ? { stage: error.stage } : {}),
     };
+
+    if (error instanceof McpOAuthClientAuthenticationError && error.assertionParameters) {
+      Object.assign(diagnostics, { assertionParameters: error.assertionParameters });
+    }
+
     if (oauthError.statusCode >= 500) {
       logger.error('[MCP OAuth] Token request rejected', diagnostics);
     } else if (diagnostics.grantType === 'refresh_token' && diagnostics.reason === 'inactive_connection') {

@@ -1304,8 +1304,10 @@ rejections, or ERROR for server failures. Fields are limited to a coarse
 `elapsedMs`, HTTP status and, on failure, the OAuth error code and a fixed internal reason. Refresh reuse has the
 explicit `refresh_token_reuse` reason and `connectionRevoked: true` only after the revocation transaction commits;
 false is not a statement that the connection is currently active, and unexpected failures use null for unknown state.
-Private assertion failures retain their fixed
-authentication stage in this same event rather than producing a duplicate warning.
+Private assertion failures retain their fixed authentication stage in this same event rather than producing a duplicate
+warning. At the `parameters` stage, `assertionParameters` contains only Boolean indicators of the presence and correctness
+of the assertion type, the presence, string type, emptiness and length-bound violation of the assertion, and whether a
+client secret parameter is present. The response remains the same generic `invalid_client` error.
 Firebase's logger attaches the request trace automatically. Compare handler duration with the correlated Cloud Run
 request latency and instance-start logs to distinguish OAuth work from cold-start delay; handler duration alone does
 not include container startup. Never log tokens, codes, assertions, parameter values, error descriptions, raw user
@@ -1313,14 +1315,24 @@ agents, client/account/connection identifiers or request bodies. These diagnosti
 rotation/replay protection, scopes, consent, tools or the registered contract; no app rescan or plugin sync is needed.
 
 Token-endpoint discovery advertises both `none` and `private_key_jwt`, while PKCE S256 remains mandatory for every
-authorization-code client. Public CIMD clients such as Claude use `none`. Confidential CIMD clients such as ChatGPT
-may select `private_key_jwt`; their metadata must publish `token_endpoint_auth_method: "private_key_jwt"`,
-`token_endpoint_auth_signing_alg: "RS256"`, and a public HTTPS `jwks_uri`. The selected method and key location are
-bound into the authorization request, code, connection, and rotating refresh family. A later metadata change therefore
-cannot downgrade a newly issued confidential grant to public-client authentication. For a pre-binding code or refresh
-record, its first token exchange performs one authoritative CIMD lookup before any authentication decision: a current
-public client remains public, while a current confidential client must supply its private assertion and its rotated
-replacement is upgraded to the private binding. Malformed legacy bindings fail closed.
+authorization-code client. Public CIMD clients such as Claude use `none`. For private-key clients, the legacy singular
+metadata preference is `token_endpoint_auth_method: "private_key_jwt"` with `token_endpoint_auth_signing_alg: "RS256"`
+and a public HTTPS `jwks_uri`. It remains binding for clients without an explicitly allowed alternate method.
+When a client publishes the plural methods list, its legacy or default method must also be advertised.
+
+ChatGPT's current CIMD metadata advertises `token_endpoint_auth_methods_supported: ["none", "private_key_jwt"]` and
+the singular private-key preference. For a freshly created request from an exact verified ChatGPT client/callback pair
+with both methods explicitly advertised and the expected RS256 JWKS binding, the server records the permitted public
+PKCE exchange alongside the private preference in the authorization request and code. The user must explicitly select
+the scopes. At token exchange, an otherwise valid approved code can use `none` if both assertion parameters and the
+client secret are absent. A supplied assertion parameter requires successful private-key authentication; a partial,
+invalid or replayed assertion is rejected. The selected method is stored on the active connection and each rotating
+refresh family. A newly approved, current logical authorization code can replace a grant and select either advertised
+method; the previous grant is superseded. A fresh verified ChatGPT authorization requiring `private_key_jwt` can also
+replace a public grant when `none` is no longer advertised. Earlier private codes without this permission and existing
+private refresh grants continue to require their recorded signed binding, even when client metadata changes. For a pre-binding code or refresh
+record, the first exchange resolves the authoritative CIMD legacy preference; malformed legacy bindings fail closed.
+Deploy `decideMcpAuthorization` before `mcpApi` so the approved code preserves the recorded method choice.
 
 Private assertions use the RFC 7523 client-assertion parameters. The server verifies an RS256 signature using only the
 bound JWKS URI, requires `iss` and `sub` to equal the exact CIMD client ID, accepts only the advertised issuer or exact
