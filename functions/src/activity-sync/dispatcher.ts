@@ -32,16 +32,19 @@ const ACTIVITY_SYNC_RECONCILIATION_PAGE_SIZE = 100;
 
 function toDispatchTimestamp(value: unknown): number | null {
     const timestamp = Number(value);
+
     return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null;
 }
 
 function toDateCreatedTimestamp(value: unknown): number {
     const timestamp = Number(value);
+
     return Number.isFinite(timestamp) && timestamp >= 0 ? timestamp : 0;
 }
 
 function toUserID(value: unknown): string | null {
     const userID = `${value || ''}`.trim();
+
     return userID.length > 0 ? userID : null;
 }
 
@@ -51,9 +54,11 @@ function hasExpectedProviderStatusPollResumeState(
     if (`${queueItem.destinationUploadID ?? ''}`.trim().length === 0) {
         return false;
     }
+
     if (queueItem.destinationServiceName === ServiceNames.WahooAPI) {
         return true;
     }
+
     return queueItem.destinationServiceName === ServiceNames.COROSAPI
         && `${queueItem.destinationProviderUserID ?? ''}`.trim().length > 0;
 }
@@ -63,6 +68,7 @@ function isFutureScheduledProviderStatusPoll(
     nowMs: number,
 ): boolean {
     const scheduledAtMs = toDispatchTimestamp(queueItem.dispatchedToCloudTask);
+
     return scheduledAtMs !== null
         && scheduledAtMs > nowMs
         && scheduledAtMs !== PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
@@ -80,10 +86,13 @@ async function deleteActivitySyncCandidateBeforeDispatch(
             doc.id,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.DispatcherCleanup,
         );
+
         if (!tombstoneWritten) {
             logger.error(`[ActivitySyncDispatcher] Failed to write cleanup tombstone for ${doc.id}; leaving queue item in place to avoid missing-doc Cloud Task retries.`);
+
             return;
         }
+
         await admin.firestore().recursiveDelete(doc.ref);
         logger.info(`[ActivitySyncDispatcher] Deleted queue item ${doc.id} instead of dispatching: ${reason}.`);
     } catch (error) {
@@ -97,20 +106,24 @@ async function shouldDispatchActivitySyncCandidate(
 ): Promise<boolean> {
     if (!userID) {
         await deleteActivitySyncCandidateBeforeDispatch(doc, 'missing userID');
+
         return false;
     }
 
     try {
         const deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
+
         if (!deletionGuard.shouldSkip) {
             return true;
         }
 
         await deleteActivitySyncCandidateBeforeDispatch(doc, `user ${userID} is missing or deletion is in progress`);
+
         return false;
     } catch (error) {
         recordActivityDeliveryDispatch('failed');
         logger.error(`[ActivitySyncDispatcher] Failed to check deletion guard for queue item ${doc.id} and user ${userID}; leaving item undispatched for a future run.`, error);
+
         return false;
     }
 }
@@ -123,8 +136,10 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
     const cloudTaskQueueId = config.cloudtasks.activitySyncQueue;
     const pendingCloudTasks = await getCloudTaskQueueDepthForQueue(cloudTaskQueueId, true);
     reportTaskDepth?.(pendingCloudTasks);
+
     if (pendingCloudTasks >= MAX_PENDING_TASKS) {
         logger.info(`[ActivitySyncDispatcher] Queue busy (${pendingCloudTasks} pending tasks), skipping dispatch reconciliation.`);
+
         return {
             inspected: 0,
             dispatched: 0,
@@ -133,6 +148,7 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
     }
 
     const availableSlots = Math.max(0, MAX_PENDING_TASKS - pendingCloudTasks);
+
     if (availableSlots === 0) {
         return {
             inspected: 0,
@@ -162,20 +178,25 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
         }
 
         const pageSnapshot = await query.get();
+
         if (pageSnapshot.empty) {
             break;
         }
 
         inspected += pageSnapshot.docs.length;
+
         const nonScheduledPollDocs = pageSnapshot.docs.filter(doc => {
             const data = doc.data() as Partial<ActivitySyncQueueItemInterface>;
+
             return !isFutureScheduledProviderStatusPoll(data, nowMs);
         });
+
         // A future provider poll or Wahoo quota retry is backed by a delayed Cloud
         // Task. It must not consume this reconciliation pass's finite
         // candidate budget, otherwise enough old polls hide newer work.
         skippedScheduledProviderPolls += pageSnapshot.docs.length - nonScheduledPollDocs.length;
         candidateDocs.push(...nonScheduledPollDocs.slice(0, remainingScanCapacity));
+
         if (pageSnapshot.docs.length < pageSize) {
             break;
         }
@@ -198,16 +219,19 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
             const isUndispatched = dispatchedToCloudTask === null;
             const isProviderOperationClaim = dispatchedToCloudTask === PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
             const providerOperationStartedAt = toDispatchTimestamp(data.providerOperationStartedAt);
+
             // An acknowledged asynchronous provider poll stores its planned
             // dispatch time in this marker. A future timestamp therefore
             // remains recent until the delayed task is genuinely overdue.
             const dispatchAgeTimestamp = isProviderOperationClaim
                 ? providerOperationStartedAt
                 : dispatchedToCloudTask;
+
             const isStale = !isUndispatched && (
                 dispatchAgeTimestamp === null
                 || (nowMs - dispatchAgeTimestamp) >= ACTIVITY_SYNC_REDISPATCH_STALE_MS
             );
+
             return {
                 doc,
                 isUndispatched,
@@ -222,6 +246,7 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
         .sort((left, right) => {
             const leftPriority = left.isUndispatched ? 0 : (left.isStale ? 1 : 2);
             const rightPriority = right.isUndispatched ? 0 : (right.isStale ? 1 : 2);
+
             if (leftPriority !== rightPriority) {
                 return leftPriority - rightPriority;
             }
@@ -249,15 +274,18 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
             }
 
             const wasTaskEnqueued = await enqueueActivitySyncTask(candidate.doc.id, candidate.dateCreated);
+
             if (!wasTaskEnqueued) {
                 // The enqueue helper returns false only for deterministic task
                 // deduplication. Transport failures throw and are recorded below.
                 logger.info(`[ActivitySyncDispatcher] Task not enqueued for ${candidate.doc.id}; leaving dispatch marker unchanged.`);
                 continue;
             }
+
             if (!candidate.userID) {
                 continue;
             }
+
             if (candidate.isProviderOperationClaim) {
                 // Preserve the claim so the worker resumes persisted provider
                 // state or fails closed; replacing it with a dispatch timestamp
@@ -265,6 +293,7 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
                 dispatched += 1;
                 continue;
             }
+
             const markerResult = await markQueueItemDispatchedIfUserActive({
                 queueItemDocument: candidate.doc.ref,
                 queueItemId: candidate.doc.id,
@@ -276,9 +305,11 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
                     && toDateCreatedTimestamp(currentQueueItem.dateCreated) === candidate.dateCreated
                     && toDispatchTimestamp(currentQueueItem.dispatchedToCloudTask) === candidate.dispatchedToCloudTask,
             });
+
             if (markerResult !== QueueDispatchMarkerResult.Marked) {
                 continue;
             }
+
             dispatched += 1;
         } catch (error) {
             recordActivityDeliveryDispatch('failed');
@@ -299,6 +330,7 @@ export const dispatchActivitySyncQueue = functions.region('europe-west2').runWit
     maxInstances: 1,
 }).pubsub.schedule(QUEUE_SCHEDULE).onRun(async () => {
     let taskDepth: number | undefined;
+
     try {
         const result = await reconcileActivitySyncQueueDispatches(Date.now(), depth => { taskDepth = depth; });
         recordActivityDeliveryDispatch('completed');
@@ -311,6 +343,7 @@ export const dispatchActivitySyncQueue = functions.region('europe-west2').runWit
             await Promise.all([observeActivityDeliveryReview(admin.firestore()), observeActivityDeliveryQueue(admin.firestore(), async uid => {
                 try {
                     const claims = (await admin.auth().getUser(uid)).customClaims;
+
                     return claims?.stripeRole === 'pro' || typeof claims?.gracePeriodUntil === 'number' && claims.gracePeriodUntil > Date.now()
                         || hasComplimentaryPro(await readComplimentaryProStatus(admin.firestore(), uid));
                 } catch (error) {

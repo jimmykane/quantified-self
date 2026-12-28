@@ -4,7 +4,9 @@ import { getActivityDeliveryRoute, type ActivityDeliveryRouteId, type ActivityDe
 import { ACTIVITY_SYNC_QUEUE_COLLECTION_NAME } from './constants';
 
 export type ActivityDeliveryOutcome = 'delivered' | 'processing_failed' | 'skipped' | 'dead_lettered' | 'manual_reconciliation' | 'provider_pending' | 'retry' | 'expected_contention';
+
 export type ActivityDeliveryAttempt = 'acknowledged' | 'already_processed' | 'already_failed' | 'cleanup_removed' | 'stale' | 'deferred' | 'provider_pending' | 'manual_reconciliation' | 'dead_lettered' | 'retry' | 'failed' | 'expected_contention';
+
 const PROVIDERS = new Map<unknown, string>([[ServiceNames.GarminAPI, 'garmin'], [ServiceNames.SuuntoApp, 'suunto'], [ServiceNames.WahooAPI, 'wahoo'], [ServiceNames.COROSAPI, 'coros'], ['manualUpload', 'manualUpload']]);
 
 function record(value: unknown): Record<string, unknown> {
@@ -15,8 +17,10 @@ function record(value: unknown): Record<string, unknown> {
 export function activityDeliveryFields(value: unknown) {
     const item = record(value);
     const route = typeof item.routeId === 'string' ? getActivityDeliveryRoute(item.routeId as ActivityDeliveryRouteId) : null;
+
     const valid = route && PROVIDERS.has(route.sourceServiceName) && PROVIDERS.has(route.destinationServiceName)
         && route.sourceServiceName === item.sourceServiceName && route.destinationServiceName === item.destinationServiceName;
+
     return {
         source: valid ? PROVIDERS.get(route.sourceServiceName)! : 'unknown',
         destination: valid ? PROVIDERS.get(route.destinationServiceName)! : 'unknown',
@@ -60,6 +64,7 @@ export function recordActivityDeliveryDispatch(outcome: 'completed' | 'failed'):
 export function recordActivityDeliverySample(destination: string, fields?: Record<string, number | boolean>): void {
     // The caller selects only the three fixed supported destination categories.
     if (!['suunto', 'wahoo', 'coros'].includes(destination)) return;
+
     try { logger.info('[ActivityDelivery]', { telemetryVersion: 1, source: 'all', destination, mode: 'all',
         event: fields ? 'queue_sample' : 'queue_sample_unavailable', ...fields }); } catch { /* best effort */ }
 }
@@ -70,6 +75,7 @@ export function recordActivitySendCleanup(outcome: 'completed' | 'failed'): void
 
 export function recordActivityDeliveryReviewSample(destination: string, reviewKind: 'manual_reconciliation' | 'dead_letter', fields?: Record<string, number | boolean>): void {
     if (!['suunto', 'wahoo', 'coros'].includes(destination)) return;
+
     try { logger.info('[ActivityDelivery]', { telemetryVersion: 1, source: 'all', destination, mode: 'all', reviewKind,
         event: fields ? 'review_sample' : 'review_sample_unavailable', ...fields }); } catch { /* observation only */ }
 }

@@ -12,6 +12,7 @@ interface CallableRequestMock {
 }
 
 type CallableHandlerMock = (request: CallableRequestMock) => unknown;
+
 type BackfillCallableMock = (request: CallableRequestMock) => Promise<unknown>;
 
 const {
@@ -142,6 +143,7 @@ function makeRouteDoc(params: {
         if (name !== 'metaData') {
           throw new Error(`Unexpected route nested collection: ${name}`);
         }
+
         return { get: metadataGet };
       }),
     },
@@ -195,6 +197,7 @@ describe('route-delivery-sync/backfill callable', () => {
         sourceSummary: { sourceServiceName: route.destinationServiceName },
       },
     }));
+
     const eligibleRoute = makeRouteDoc({
       routeID: 'route-eligible',
       data: {
@@ -208,6 +211,7 @@ describe('route-delivery-sync/backfill callable', () => {
       },
       metadataDocs: [],
     });
+
     const alreadySyncedRoute = makeRouteDoc({
       routeID: 'route-already-synced',
       data: {
@@ -225,6 +229,7 @@ describe('route-delivery-sync/backfill callable', () => {
         sourceRevisionKey: `${route.sourceServiceName}:suunto-route-2:1710000000001`,
       }],
     });
+
     const alreadySyncedWithoutProviderModifiedAtRoute = makeRouteDoc({
       routeID: 'route-already-synced-imported-at',
       data: {
@@ -244,6 +249,7 @@ describe('route-delivery-sync/backfill callable', () => {
         sourceRevisionKey: `${route.sourceServiceName}:suunto-route-imported-at:${new Date('2026-02-01T12:00:00.000Z').getTime()}`,
       }],
     });
+
     const updatedSinceLastDeliveryRoute = makeRouteDoc({
       routeID: 'route-updated',
       data: {
@@ -262,6 +268,7 @@ describe('route-delivery-sync/backfill callable', () => {
         sourceRevisionKey: `${route.sourceServiceName}:suunto-route-3:1700000000000`,
       }],
     });
+
     const missingOriginalRoute = makeRouteDoc({
       routeID: 'route-missing-original',
       data: {
@@ -289,6 +296,7 @@ describe('route-delivery-sync/backfill callable', () => {
         destinationServiceName: route.destinationServiceName,
       },
     });
+
     expect(response).toEqual({
       scanned: 205,
       queued: 2,
@@ -333,6 +341,7 @@ describe('route-delivery-sync/backfill callable', () => {
         },
       },
     });
+
     const successRoute = makeRouteDoc({
       routeID: 'route-success',
       data: {
