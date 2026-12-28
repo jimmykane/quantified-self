@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { crc32, deflateSync } from 'node:zlib';
+import { parse } from 'yaml';
 import { BUNDLED_SKILL_NAMES, DEFAULT_REPO_ROOT } from './plugin-tool.mjs';
 import { assertReleaseVersionAdvanced, buildPublicSubmission } from './submission-tool.mjs';
 import { validateIcon } from './png-icon.mjs';
@@ -30,6 +31,20 @@ async function makeSubmissionFixture(context) {
   }
 
   return root;
+}
+
+function initFixtureGit(repoRoot) {
+  const git = (...args) => execFileSync('git', args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  }).trim();
+
+  git('init', '--quiet', '--template=', '--initial-branch=fixture');
+  git('config', 'user.name', 'Plugin fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+
+  return git;
 }
 
 async function editJson(path, update) {
@@ -164,15 +179,7 @@ test('requires a new release version when only the public manifest generator cha
   await mkdir(dirname(fixtureGenerator), { recursive: true });
   await writeFile(fixtureGenerator, previousGenerator);
 
-  const git = (...args) => execFileSync('git', args, {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
-  }).trim();
-
-  git('init', '--quiet', '--template=', '--initial-branch=fixture');
-  git('config', 'user.name', 'Plugin fixture');
-  git('config', 'user.email', 'fixture@example.invalid');
+  const git = initFixtureGit(repoRoot);
   git('add', '--', '.');
   const releaseBase = git('commit-tree', git('write-tree'), '-m', 'Previous public package');
   git('update-ref', 'HEAD', releaseBase);
@@ -291,4 +298,56 @@ test('validates filtered packed palette indices against the actual palette', () 
   assert.doesNotThrow(() => validateIcon(encode()));
   pixels[1] = 0x80;
   assert.throws(() => validateIcon(encode()), /outside its color palette/);
+});
+
+
+test('public ZIP workflow tracks its actual build entry point independently of root scripts', async context => {
+  const workflow = parse(await readFile(join(DEFAULT_REPO_ROOT, '.github/workflows/publicPluginSubmission.yml'), 'utf8'));
+  const steps = workflow.jobs.package.steps;
+  const detection = steps.find(step => step.id === 'changes');
+  const build = steps.find(step => step.name === 'Test plugin packaging and build the submission ZIP');
+  assert.match(build.run, /^npm --prefix tools\/quantified-self-plugin ci$/m);
+  assert.match(build.run, /^node tools\/quantified-self-plugin\/submission-tool\.mjs$/m);
+  assert.doesNotMatch(build.run, /npm run plugin:submission/);
+
+  const repoRoot = await mkdtemp(join(tmpdir(), 'qs-public-submission-workflow-test-'));
+  context.after(() => rm(repoRoot, { recursive: true, force: true }));
+  const rootPackage = join(repoRoot, 'package.json');
+  const generatorPath = 'tools/quantified-self-plugin/submission-tool.mjs';
+  const generator = join(repoRoot, generatorPath);
+  await mkdir(dirname(generator), { recursive: true });
+  await writeFile(rootPackage, JSON.stringify({ scripts: { 'plugin:submission': 'node old-wrapper.mjs' } }));
+  await writeFile(generator, 'console.log("original public payload");');
+
+  const git = initFixtureGit(repoRoot);
+  git('add', '--', '.');
+  const initial = git('commit-tree', git('write-tree'), '-m', 'Initial workflow inputs');
+  git('update-ref', 'HEAD', initial);
+
+  const output = join(repoRoot, 'actions-output');
+
+  const detect = async base => {
+    await writeFile(output, '');
+    execFileSync('bash', ['-e', '-o', 'pipefail', '-c', detection.run], {
+      cwd: repoRoot,
+      env: { PATH: process.env.PATH, QS_PLUGIN_CHANGE_BASE: base, GITHUB_OUTPUT: output },
+    });
+
+    return (await readFile(output, 'utf8')).trim();
+  };
+
+  await writeFile(rootPackage, JSON.stringify({ scripts: { 'plugin:submission': 'node new-wrapper.mjs' } }));
+  git('add', '--', 'package.json');
+  const rootScriptChange = git('commit-tree', git('write-tree'), '-p', initial, '-m', 'Change local-only wrapper');
+  git('update-ref', 'HEAD', rootScriptChange);
+  assert.equal(git('diff', '--name-only', initial, 'HEAD'), 'package.json');
+  assert.equal(await detect(initial), 'needed=false');
+
+  await writeFile(generator, 'console.log("changed public payload");');
+  git('add', '--', generatorPath);
+  const generatorChange = git('commit-tree', git('write-tree'), '-p', rootScriptChange, '-m', 'Change public packager entry point');
+  git('update-ref', 'HEAD', generatorChange);
+  assert.equal(git('diff', '--name-only', rootScriptChange, 'HEAD'), generatorPath);
+  assert.equal(await detect(rootScriptChange), 'needed=true');
+  assert.equal(await detect(''), 'needed=true');
 });

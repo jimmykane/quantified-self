@@ -58,7 +58,8 @@ jobs:
       - name: Test plugin packaging and build the submission ZIP
         if: steps.changes.outputs.needed == 'true'
         run: |
-          npm run plugin:submission
+          npm --prefix tools/quantified-self-plugin ci
+          node tools/quantified-self-plugin/submission-tool.mjs
           npm --prefix tools/quantified-self-plugin test
           git diff --exit-code
 

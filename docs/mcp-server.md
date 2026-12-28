@@ -1132,7 +1132,8 @@ Review the recording and verify access before using it. Keep reviewer credential
 
 The [Public plugin submission ZIP workflow](../.github/workflows/publicPluginSubmission.yml) builds and tests candidate
 archives on plugin-related PRs to `develop` or `main` and after corresponding pushes to `main`. You can also run it
-manually from GitHub Actions. Download the ZIP from the successful run's artifact. The plugin version comes from
+manually from GitHub Actions. CI installs the isolated plugin tools and invokes the tracked public packager directly.
+Download the ZIP from the successful run's artifact. The plugin version comes from
 `plugin.template.json` independently of the web app version. Update its semantic version and the release notes when
 changing public package content. The workflow checks that the version increases against the previous `main` package
 on release PRs and pushes when the package sources, icon, public generator, icon validator or shared plugin registry
