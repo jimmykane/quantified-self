@@ -17,6 +17,7 @@ describe('MCP training thresholds', () => {
       .toEqual({ ...policy, lactateThresholdHR: 165 });
     expect(() => applyTrainingThresholdChanges('walking-hiking', { method: 'HR', included: true }, { runningThresholdSpeed: 3.7 })).toThrow();
     const request = { policyRef: 'opaque', mutationId: '123e4567-e89b-42d3-a456-426614174000', changes: {} };
+
     for (const runningPace of [{ paceSeconds: 270, distanceUnit: 'm' }, { paceSeconds: 0, distanceUnit: 'km' },
       { paceSeconds: 270, distanceUnit: 'km', uid: 'foreign' }])
       expect(TRAINING_THRESHOLD_INPUTS.preview_training_threshold_change.safeParse({ ...request, changes: { runningPace } }).success).toBe(false);
@@ -57,8 +58,10 @@ describe('MCP training thresholds', () => {
   it('rejects identity injection, backdating and generic policy/Health writes', () => {
     const request = { policyRef: 'opaque-current-policy', mutationId: '123e4567-e89b-42d3-a456-426614174000', changes: { lactateThresholdHR: 165 } };
     expect(TRAINING_THRESHOLD_INPUTS.preview_training_threshold_change.safeParse(request).success).toBe(true);
+
     for (const extra of [{ uid: 'foreign' }, { effectiveAt: '2020-01-01T00:00:00Z' }, { expectedRevision: 99 }])
       expect(TRAINING_THRESHOLD_INPUTS.preview_training_threshold_change.safeParse({ ...request, ...extra }).success).toBe(false);
+
     for (const changes of [{}, { weight: 70 }, { included: false }, { lactateThresholdHR: Infinity }])
       expect(TRAINING_THRESHOLD_INPUTS.preview_training_threshold_change.safeParse({ ...request, changes }).success).toBe(false);
     expect(TRAINING_THRESHOLD_OUTPUTS.get_training_thresholds.safeParse({ asOf: '2026-11-04T00:00:00Z', policies: [],

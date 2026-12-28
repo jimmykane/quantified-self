@@ -25,18 +25,23 @@ describe('Training preview loop guard', () => {
   it('accepts complete bulk recipes without treating early Lap as a malformed attempt', () => {
     const change = { kind: 'create-workout', localKey: 'run', plan: null, localDate: '2026-10-12', title: 'Private title',
       structure: { ...validStructure, nodes: [{ ...validStructure.nodes[0], ending: { kind: 'time', seconds: 1200, allowEarlyLap: true } }] } };
+
     const call = { method: 'tools/call', params: { name: 'preview_planned_workout_v3_changes',
       arguments: { expectedScheduleRevision: 1, changes: [change] } } };
+
     expect(invalidTrainingPreviewTool(call)).toBeNull();
+
     const invalid = invalidTrainingPreviewTool({ ...call, params: { ...call.params, arguments: {
       ...call.params.arguments, changes: [{ ...change, structure: { ...change.structure, remoteId: 'private-artifact' } }],
     } } });
+
     expect(invalid).toMatchObject({ toolName: 'preview_planned_workout_v3_changes' });
     expect(JSON.stringify(invalid)).not.toMatch(/Private title|private-artifact/);
   });
   it('guards missing deletion choices without logging authored references', () => {
     const call = { method: 'tools/call', params: { name: 'preview_training_deletion',
       arguments: { expectedScheduleRevision: 1, change: { kind: 'delete-workout', workout: { ref: 'PRIVATE' } } } } };
+
     expect(invalidTrainingPreviewTool(call)).toMatchObject({ toolName: 'preview_training_deletion' });
     expect(JSON.stringify(invalidTrainingPreviewTool(call))).not.toContain('PRIVATE');
     expect(invalidTrainingPreviewTool({ ...call, params: { ...call.params, arguments: {
@@ -48,6 +53,7 @@ describe('Training preview loop guard', () => {
       name: 'preview_training_changes',
       arguments: { expectedScheduleRevision: 1, changes: [{ kind: 'invented' }] },
     } });
+
     expect(invalidBatch).toMatchObject({
       toolName: 'preview_training_changes',
       validationIssues: expect.arrayContaining([
@@ -107,6 +113,7 @@ describe('Training preview loop guard', () => {
     const id = buildTrainingPreviewLoopGuardBucketId(
       'connection', 'private-user', 'private-connection',
     );
+
     expect(id).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(id).not.toContain('private');
     expect(id).toBe(buildTrainingPreviewLoopGuardBucketId(
@@ -116,6 +123,7 @@ describe('Training preview loop guard', () => {
 
   it('permits three malformed attempts and rejects the fourth in one minute', async () => {
     const documents = new Map<string, Record<string, unknown>>();
+
     const runTransaction: TrainingPreviewLoopGuardDependencies['runTransaction'] = async operation => operation({
       get: async (reference: string) => ({
         exists: documents.has(reference),
@@ -124,6 +132,7 @@ describe('Training preview loop guard', () => {
       set: (reference: string, value: Record<string, unknown>) => documents.set(reference, value),
       assertUserAvailable: vi.fn().mockResolvedValue(undefined),
     });
+
     const dependencies = {
       now: () => 125_000,
       document: (id: string) => id,
@@ -164,6 +173,7 @@ describe('Training preview loop guard', () => {
 
   it('logs an owner-wide cooldown once when failures are spread across connections', async () => {
     const documents = new Map<string, Record<string, unknown>>();
+
     const runTransaction: TrainingPreviewLoopGuardDependencies['runTransaction'] = async operation => operation({
       get: async (reference: string) => ({
         exists: documents.has(reference),
@@ -172,6 +182,7 @@ describe('Training preview loop guard', () => {
       set: (reference: string, value: Record<string, unknown>) => documents.set(reference, value),
       assertUserAvailable: vi.fn().mockResolvedValue(undefined),
     });
+
     const dependencies = {
       now: () => 250_000,
       document: (id: string) => id,
@@ -182,6 +193,7 @@ describe('Training preview loop guard', () => {
     for (const connectionId of ['a', 'b', 'c', 'd', 'e', 'f']) {
       await consumeInvalidTrainingPreviewAttempt('user', connectionId, dependencies);
     }
+
     await expect(consumeInvalidTrainingPreviewAttempt('user', 'g', dependencies))
       .rejects.toMatchObject({ blockedForSeconds: 600, shouldLog: true });
     await expect(consumeInvalidTrainingPreviewAttempt('user', 'h', dependencies))

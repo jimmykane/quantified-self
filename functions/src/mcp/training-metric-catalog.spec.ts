@@ -24,6 +24,7 @@ describe('MCP Training metric catalog', () => {
 
   it('explains source-specific intensity while retaining the existing catalog kinds', () => {
     const descriptors = getMcpTrainingMetricDescriptors();
+
     for (const kind of [DERIVED_METRIC_KINDS.IntensityDistribution, DERIVED_METRIC_KINDS.TrainingSummary,
       DERIVED_METRIC_KINDS.TrainingBuildComparison]) {
       const description = descriptors.find(entry => entry.metricKind === kind)?.description;
