@@ -29,6 +29,7 @@ import {
   buildFirestoreMcpOAuthStore,
   buildMcpLogicalConnectionId,
   buildMcpRevocationRateLimitBucketId,
+  ClientTokenEndpointAuth,
   cleanupMcpOAuthStateForUser,
   McpOAuthCleanupIncompleteError,
   McpOAuthError,
@@ -421,25 +422,56 @@ describe('Firestore MCP OAuth store', () => {
     expect(transaction.get).toHaveBeenCalledTimes(4);
   });
 
-  it('atomically activates a pending connection and removes its TTL on code exchange', async () => {
+  const signedExampleClientAuth: ClientTokenEndpointAuth = {
+    method: 'private_key_jwt', jwksUri: 'https://client.example/jwks.json', signingAlg: 'RS256',
+  };
+
+  const signedChatGptClientAuth: ClientTokenEndpointAuth = {
+    method: 'private_key_jwt', jwksUri: 'https://chatgpt.com/oauth/jwks.json', signingAlg: 'RS256',
+  };
+
+  const publicClientAuth: ClientTokenEndpointAuth = { method: 'none' };
+
+  const chatGptAuthorization = {
+    clientId: 'https://chatgpt.com/oauth/test-client/client.json',
+    redirectUri: 'https://chatgpt.com/connector/oauth/test-client',
+    preferredClientAuth: signedChatGptClientAuth,
+    selectedClientAuth: publicClientAuth,
+    connectionClientAuth: signedChatGptClientAuth,
+  };
+
+  it.each([
+    { name: 'signed legacy client', clientId: TEST_CLIENT_ID, redirectUri: 'https://client.example/oauth/callback',
+      preferredClientAuth: signedExampleClientAuth, selectedClientAuth: signedExampleClientAuth, connectionClientAuth: undefined,
+      allowsPublicClientExchange: undefined, pendingCodeHash: 'code-hash', shouldActivate: true },
+    { name: 'negotiated public ChatGPT client', ...chatGptAuthorization,
+      allowsPublicClientExchange: true, pendingCodeHash: 'code-hash', shouldActivate: true },
+    { name: 'unnegotiated ChatGPT code', ...chatGptAuthorization,
+      allowsPublicClientExchange: undefined, pendingCodeHash: 'code-hash', shouldActivate: false },
+    { name: 'superseded negotiated ChatGPT code', ...chatGptAuthorization,
+      allowsPublicClientExchange: true, pendingCodeHash: 'newer-code-hash', shouldActivate: false },
+  ])('atomically activates only a current authorized connection on $name exchange', async ({
+    clientId, redirectUri, preferredClientAuth, selectedClientAuth, connectionClientAuth,
+    allowsPublicClientExchange, pendingCodeHash, shouldActivate,
+  }) => {
+    const logicalConnectionId = buildMcpLogicalConnectionId(clientId);
+    const redirectHost = new URL(redirectUri).host;
+
     const transaction = {
       get: vi.fn(async (ref: FakeDocumentReference) => {
         if (ref.path === 'mcpOAuthAuthorizationCodes/code-hash') {
           return fakeSnapshot(true, {
             uid: 'user-1',
-            connectionId: TEST_LOGICAL_CONNECTION_ID,
-            clientId: TEST_CLIENT_ID,
+            connectionId: logicalConnectionId,
+            clientId,
             clientName: 'Example MCP Client',
-            redirectUri: 'https://client.example/oauth/callback',
-            redirectHost: 'client.example',
+            redirectUri,
+            redirectHost,
             codeChallenge: 'challenge',
             scopes: [MCP_OAUTH_SCOPES.MetricsRead],
             audience: 'https://quantified-self.io/mcp',
-            clientAuth: {
-              method: 'private_key_jwt',
-              jwksUri: 'https://client.example/jwks.json',
-              signingAlg: 'RS256',
-            },
+            clientAuth: preferredClientAuth,
+            allowsPublicClientExchange,
             expiresAtMs: 8_000,
           });
         }
@@ -449,16 +481,18 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
-        if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
+
+        if (ref.path === `users/user-1/mcpConnections/${logicalConnectionId}`) {
           return fakeSnapshot(true, {
-            connectionId: TEST_LOGICAL_CONNECTION_ID,
-            clientId: TEST_CLIENT_ID,
+            connectionId: logicalConnectionId,
+            clientId,
             clientName: 'Example MCP Client',
-            redirectHost: 'client.example',
+            redirectHost,
+            clientAuth: connectionClientAuth,
             status: 'pending',
             lastUsedAtMs: null,
             revokedAtMs: null,
-            pendingAuthorizationCodeHash: 'code-hash',
+            pendingAuthorizationCodeHash: pendingCodeHash,
             pendingAuthorizationExpiresAtMs: 8_000,
           });
         }
@@ -477,22 +511,18 @@ describe('Firestore MCP OAuth store', () => {
     };
     firestoreMock.mockReturnValue(db);
 
-    await buildFirestoreMcpOAuthStore().exchangeAuthorizationCode({
+    const exchange = buildFirestoreMcpOAuthStore().exchangeAuthorizationCode({
       codeHash: 'code-hash',
-      clientId: TEST_CLIENT_ID,
-      redirectUri: 'https://client.example/oauth/callback',
+      clientId,
+      redirectUri,
       audience: 'https://quantified-self.io/mcp',
       codeChallenge: 'challenge',
-      clientAuth: {
-        method: 'private_key_jwt',
-        jwksUri: 'https://client.example/jwks.json',
-        signingAlg: 'RS256',
-      },
+      clientAuth: selectedClientAuth,
       accessTokenHash: 'access-hash',
       accessTokenRecord: {
         uid: '',
         connectionId: '',
-        clientId: TEST_CLIENT_ID,
+        clientId,
         scopes: [],
         audience: 'https://quantified-self.io/mcp',
         createdAtMs: 5_000,
@@ -502,7 +532,7 @@ describe('Firestore MCP OAuth store', () => {
       refreshTokenRecord: {
         uid: '',
         connectionId: '',
-        clientId: TEST_CLIENT_ID,
+        clientId,
         scopes: [],
         audience: 'https://quantified-self.io/mcp',
         familyId: 'family-1',
@@ -512,23 +542,30 @@ describe('Firestore MCP OAuth store', () => {
       nowMs: 5_000,
     });
 
+    if (!shouldActivate) {
+      await expect(exchange).rejects.toMatchObject({ code: 'invalid_grant' });
+      expect(transaction.create).not.toHaveBeenCalled();
+      expect(transaction.delete).not.toHaveBeenCalled();
+      expect(transaction.set).not.toHaveBeenCalled();
+
+      return;
+    }
+
+    await exchange;
+
     expect(transaction.set).toHaveBeenCalledWith(
       expect.objectContaining({
-        path: `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`,
+        path: `users/user-1/mcpConnections/${logicalConnectionId}`,
       }),
       {
-        connectionId: TEST_LOGICAL_CONNECTION_ID,
-        clientId: TEST_CLIENT_ID,
+        connectionId: logicalConnectionId,
+        clientId,
         clientName: 'Example MCP Client',
-        redirectHost: 'client.example',
+        redirectHost,
         scopes: [MCP_OAUTH_SCOPES.MetricsRead],
         audience: 'https://quantified-self.io/mcp',
         grantId: 'family-1',
-        clientAuth: {
-          method: 'private_key_jwt',
-          jwksUri: 'https://client.example/jwks.json',
-          signingAlg: 'RS256',
-        },
+        clientAuth: selectedClientAuth,
         supersedesLegacy: true,
         createdAtMs: 5_000,
         status: 'active',
@@ -548,11 +585,7 @@ describe('Firestore MCP OAuth store', () => {
     expect(transaction.create).toHaveBeenCalledWith(
       expect.objectContaining({ path: 'mcpOAuthRefreshTokens/refresh-hash' }),
       expect.objectContaining({
-        clientAuth: {
-          method: 'private_key_jwt',
-          jwksUri: 'https://client.example/jwks.json',
-          signingAlg: 'RS256',
-        },
+        clientAuth: selectedClientAuth,
       }),
     );
   });
