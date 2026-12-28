@@ -1638,10 +1638,6 @@ export class ToolsComparePageComponent implements OnInit {
     }
   }
 
-  async exploreQs(): Promise<void> {
-    await this.router.navigate(['/help'], { fragment: 'getting-started' });
-  }
-
   async completeAccountSetup(): Promise<void> {
     if (!this.needsAccountSetup()) {
       return;
