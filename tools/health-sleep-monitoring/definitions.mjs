@@ -1,8 +1,10 @@
 import { validateTarget } from '../monitoring/target.mjs';
+
 export const OWNER = 'qs-health-sleep-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_health_sleep_${key}_v1`;
 const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/sleep-sync-operations.md#cloud-monitoring-830';
 const groups = ['metric.label.provider', 'metric.label.workload'];
+
 const workloads = [
   ['GarminAPI', 'sleep_sync'], ['SuuntoApp', 'sleep_sync'], ['COROSAPI', 'sleep_sync'], ['GarminAPI', 'garmin_health_backfill'],
 ];
@@ -13,9 +15,11 @@ export function buildHealthSleepMonitoring(project, channel) {
   const base = `resource.labels.project_id="${project}" jsonPayload.telemetryVersion=1 jsonPayload.provider=("GarminAPI" OR "SuuntoApp" OR "COROSAPI" OR "unknown") jsonPayload.workload=("sleep_sync" OR "garmin_health_backfill")`;
   const operational = 'jsonPayload.message="[HealthSleep]"';
   const summary = 'jsonPayload.message=("[SleepSyncTaskWorker] Invocation summary" OR "[GarminHealthBackfillTaskWorker] Invocation summary")';
+
   function metric(key, resource, selection, description, labels = ['provider', 'workload'], field) {
     const resourceFilter = Array.isArray(resource)
       ? `resource.type=(${resource.map(type => `"${type}"`).join(' OR ')})` : `resource.type="${resource}"`;
+
     metrics.push({ name: `qs_health_sleep_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} ${resourceFilter} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
@@ -27,6 +31,7 @@ export function buildHealthSleepMonitoring(project, channel) {
       } } } : {}),
     });
   }
+
   metric('committed', 'cloud_run_revision', `${operational} jsonPayload.event="committed" jsonPayload.outcome=("completed" OR "skipped" OR "dead_lettered")`, 'Post-commit terminal transitions; backfill completion is request submission, NOT ingested history.', ['provider', 'workload', 'outcome']);
   metric('worker_attempts', 'cloud_run_revision', `${summary} jsonPayload.outcome=("processed" OR "deferred" OR "moved_to_dlq" OR "retry_incremented" OR "failed" OR "error" OR "missing" OR "already_failed" OR "deleted_for_cleanup" OR "stale_revision" OR "already_processed" OR "wrong_worker" OR "expected_contention")`, 'Existing ordinary worker summary and independent backfill summary; processed/HTTP ACK is not successful ingestion.', ['provider', 'workload', 'outcome']);
   metric('worker_latency', 'cloud_run_revision', `${summary} jsonPayload.durationMs>=0`, 'Whole invocation latency; backfill requests are deliberately paced.', ['provider', 'workload'], 'durationMs');
@@ -43,11 +48,14 @@ export function buildHealthSleepMonitoring(project, channel) {
   const filter = (key, resource = 'cloud_run_revision', extra = '') => `metric.type="${metricType(key)}" resource.type="${resource}" resource.labels.project_id="${project}" ${extra}`.trim();
   // Monitoring forbids mixing AND/OR resource-label restrictions; one_of keeps the two queues exact.
   const native = (key, queue) => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" ${queue ? `resource.labels.queue_id="${queue}"` : 'resource.labels.queue_id=one_of("processSleepSyncTask", "processGarminHealthBackfillTask")'}`;
+
   function threshold(key, resource, count, period, workload) {
     return { displayName: `${key} ${workload}`, conditionThreshold: { filter: filter(key, resource, `metric.labels.workload="${workload}"`), aggregations: [sum(period)],
       comparison: 'COMPARISON_GT', thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };
   }
+
   const policies = [];
+
   function policy(id, title, severity, conditions, instructions) {
     policies.push({ displayName: `QS Health & Sleep: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
@@ -58,6 +66,7 @@ export function buildHealthSleepMonitoring(project, channel) {
         content: `${instructions}\n\n${runbook}\n\nInspect fixed provider/workload aggregates. Never publish UIDs, account/job IDs, callback URLs, tokens, Health/Sleep payloads or raw errors. Backfill request completion is not callback ingestion. Do not purge, replay or change concurrency to silence alerts. Thresholds are initial values to tune from actual volume.` },
     });
   }
+
   policy('backlog', 'Sustained undispatched work', 'ERROR', [threshold('overdue_samples', 'cloud_function', 2, '5400s', 'sleep_sync'), threshold('overdue_samples', 'cloud_function', 2, '14400s', 'garmin_health_backfill')], 'Ordinary ingestion: two eligible observations >=1h old in 90m. Backfill: two >=6h old observations in 4h, only while its native task queue is empty. One shared bounded sample is not global coverage.');
   const corosAdmissionFailures = threshold('dispatch_failures', 'cloud_run_revision', 3, '14400s', 'sleep_sync');
   corosAdmissionFailures.displayName = 'Hourly COROS poll admissions';
@@ -72,9 +81,11 @@ export function buildHealthSleepMonitoring(project, channel) {
     filter: filter('coros_poll_runs', 'cloud_run_revision', 'metric.labels.provider="COROSAPI" metric.labels.workload="sleep_sync"'),
     aggregations: [sum('3600s')], duration: '10800s', trigger: { count: 1 },
   } }], 'Only operational observation loss is monitored, never lack of new Sleep or Health measurements. Idle queues still emit heartbeats. The hourly COROS scheduler has an independent three-hour absence condition; a healthy queue scanner does not prove poll discovery is running. Absence detection requires an initial series; it does not prove first activation.');
+
   function chart(title, queryFilter, aggregation, unit = '1') {
     return { title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } };
   }
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Health/Sleep processing, NOT activity imports or Training delivery. Ordinary ingestion and paced, single-task Garmin history use separate task queues. HTTP ACK/processed is not success. Native HTTP attempts are diagnostic only: expected contention retries must not page. Terminal counts are post-commit observations, not an audit ledger. Backfill completed means requests submitted, NOT all callbacks ingested. The shared 20-row sample excludes future/retry/lifecycle/lease work and backfill waits while native tasks remain. Counts/ages are lower bounds; saturation can hide later work. Missing/unknown data is never zero. [Runbook](${runbook})` } },
     chart('Native queue depth — ordinary vs serialized backfill', native('depth'), { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_MAX', crossSeriesReducer: 'REDUCE_MAX', groupByFields: ['resource.label.queue_id'] }),
     chart('Native HTTP attempts — not ingestion success', native('task_attempt_count'), sum('900s', ['resource.label.queue_id', 'metric.label.response_code'])),
@@ -87,6 +98,7 @@ export function buildHealthSleepMonitoring(project, channel) {
     chart('Hourly COROS scheduler heartbeats', filter('coros_poll_runs'), sum('3600s')),
     ...[['sampled_due', 'Eligible undispatched sample — hourly mean/lower bound', '1'], ['sampled_age', 'Last-write delay lower bound — hourly mean', 'ms']].map(([key, title, unit]) => chart(title, filter(key, 'cloud_function'), { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_MEAN', groupByFields: groups }, unit)),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Health & Sleep', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

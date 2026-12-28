@@ -14,6 +14,7 @@ export function buildEmailMonitoring(project, channel) {
   const state = 'resource.labels.service_name="trackmarketingdelivery" jsonPayload.event="state_observed"';
   const sample = `resource.labels.service_name="dispatchmarketingcampaigns" jsonPayload.source=${choices(sources)}`;
   const metrics = [];
+
   function metric(key, selection, description, labels = [], field) {
     metrics.push({ name: `qs_email_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
@@ -22,6 +23,7 @@ export function buildEmailMonitoring(project, channel) {
       ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: { bounds: field.endsWith('Ms')
         ? [0, 60000, 900000, 1800000, 3600000, 86400000] : [0, 1, 5, 10, 20, 25] } } } : {}) });
   }
+
   metric('states', `${state} jsonPayload.source=${choices(sources)} jsonPayload.state=${choices(['queued', 'pending', 'processing', 'retry', 'smtp_accepted', 'smtp_partial', 'error', 'unknown'])}`,
     'Supported mail state-update observations from the existing tracker. Processing means the sender claimed work; SMTP acceptance is not inbox delivery or reading. Notifications are at-least-once, not unique messages.', ['source', 'state']);
   metric('smtp_failures', `${state} jsonPayload.source=${choices(sources)} jsonPayload.state=("error" OR "smtp_partial")`, 'New observed ERROR or partially SMTP-accepted attempts; not retained history.', ['source']);
@@ -43,16 +45,19 @@ export function buildEmailMonitoring(project, channel) {
   const filter = (key, extra = '') => `metric.type="${metricType(key)}" resource.type="cloud_run_revision" resource.labels.project_id="${project}" ${extra}`.trim();
   const sum = (period, fields = []) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const policies = [];
+
   function threshold(key, count, period, groups = [], extra = '') {
     return [{ displayName: `${key} cloud_run_revision${extra ? ' scoped' : ''}`, conditionThreshold: { filter: filter(key, extra), aggregations: [sum(period, groups)],
       comparison: 'COMPARISON_GT', thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } }];
   }
+
   function policy(id, title, severity, conditions, explanation) {
     policies.push({ displayName: `QS Email: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
       documentation: { mimeType: 'text/markdown', subject: `[QS Email] ${title}`, links: [{ displayName: 'Logs Explorer', url: `https://console.cloud.google.com/logs/query?project=${project}` }],
         content: `${explanation}\n\n[Runbook](${runbook})\n\nSubmission != sender processing != SMTP acceptance != recipient reading. Native log/attempt counts are not unique recipients. Campaign caps, schedules, pauses, suppression and no-recipient work are not outbox stalls. Alerts use the existing independent direct email channel. Never blindly resend, change delivery states or purge mail. Do not publish addresses, templates, campaigns, bodies, IDs, unsubscribe tokens, credentials or raw errors. Initial thresholds require tuning from measured volume.` } });
   }
+
   policy('outbox', 'Sustained submitted-mail stall', 'ERROR', threshold('overdue_samples', 3, '3600s', ['metric.label.source']), 'Three positive observations at least 15 minutes overdue in one hour. A bounded read of actual mail excludes live processing leases; zero is a sample, not historical coverage. New QS mail starts PENDING in its original write. Pausing a campaign does not pause submitted mail.');
   policy('smtp', 'Repeated SMTP or delivery errors', 'ERROR', threshold('smtp_failures', 3, '900s', ['metric.label.source']), 'Three new observed ERROR/partial-SUCCESS attempts per fixed source in 15 minutes. Inspect supported private mail delivery states; success does not guarantee inbox delivery.');
   policy('runtime', 'Repeated email runtime errors', 'ERROR', threshold('runtime_errors', 3, '900s'), 'Three native ERROR log entries from the Gen 2 mail worker, dispatcher or delivery tracker in 15 minutes, including failures before a supported state can be committed. No free-text extraction.');
@@ -64,6 +69,7 @@ export function buildEmailMonitoring(project, channel) {
   } })), 'No operational heartbeat for one hour. Both source groups emit when idle. Verify initial post-activation series; absence of new emails is not an outage.');
 
   const chart = (title, query, aggregation = sum('900s'), unit = '1') => ({ title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: query, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
+
   const widgets = [{ title: 'Meaning and safe response', text: { format: 'MARKDOWN', content: `Firestore mail outbox, not Cloud Tasks. SMTP acceptance is not inbox delivery or reading. New QS mail begins PENDING with queue timestamps in its original write; one masked, read-only sample of at most 20 active mails runs every 15 minutes on the existing dispatcher. No extra collection, Function, automatic resend or purge. [Runbook](${runbook})` } },
     chart('Observed mail states — not opens', filter('states'), sum('900s', ['metric.label.source', 'metric.label.state'])),
     chart('SMTP / partial acceptance errors', filter('smtp_failures'), sum('900s', ['metric.label.source'])),
@@ -75,6 +81,7 @@ export function buildEmailMonitoring(project, channel) {
     chart('Gen 2 email endpoint HTTP requests — not SMTP success', `metric.type="run.googleapis.com/request_count" ${runtime} resource.labels.service_name=one_of(${SERVICES.map(s => `"${s}"`).join(', ')})`, sum('900s', ['resource.label.service_name', 'metric.label.response_code_class'])),
     chart('Mail worker requests — not SMTP success', `metric.type="run.googleapis.com/request_count" ${sender}`, sum('900s', ['metric.label.response_code_class'])),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Email delivery', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

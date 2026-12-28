@@ -2,13 +2,16 @@ import { validateTarget } from '../monitoring/target.mjs';
 
 export const OWNER = 'qs-derived-metrics-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_derived_metrics_${key}_v1`;
+
 export const SERVICES = ['processderivedmetricsingresstask', 'processderivedmetricstask', 'observederivedmetricshealth',
   'ensurederivedmetrics', 'settrainingbuildbenchmark', 'mcpapi', 'assistantchat', 'onconnectionhistoryimportwritten', 'generatedayworkout'];
+
 // Mirrors the lightweight canonical identities; the offline test rejects drift.
 export const METRIC_KINDS = ['form', 'recovery_now', 'acwr', 'ramp_rate', 'monotony_strain', 'form_now', 'form_plus_7d',
   'easy_percent', 'hard_percent', 'efficiency_delta_4w', 'freshness_forecast', 'intensity_distribution', 'efficiency_trend',
   'training_summary', 'training_capacity', 'training_power_systems', 'power_curve', 'training_explanation', 'training_durability',
   'training_build_comparison', 'training_readiness', 'body_weight_trend', 'training_swim_performance'];
+
 const states = ['queued', 'processing', 'failed'];
 const choices = values => `(${values.map(value => `"${value}"`).join(' OR ')})`;
 const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/training-workspace.md#derived-metrics-cloud-monitoring-831';
@@ -21,6 +24,7 @@ export function buildDerivedMetricsMonitoring(project, channel) {
   const probe = `resource.labels.service_name="observederivedmetricshealth" jsonPayload.state=${choices(states)}`;
   const worker = `resource.labels.service_name=${choices(SERVICES.slice(0, 2))}`;
   const metrics = [];
+
   function metric(key, selection, description, labels = [], field) {
     metrics.push({ name: `qs_derived_metrics_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
@@ -32,6 +36,7 @@ export function buildDerivedMetricsMonitoring(project, channel) {
       } } } : {}),
     });
   }
+
   metric('ingress', 'resource.labels.service_name="processderivedmetricsingresstask" jsonPayload.event="ingress" jsonPayload.outcome=("queued" OR "coalesced" OR "not_admitted" OR "invalid")',
     'Ingress dirty-work admission; not_admitted includes lifecycle skips and rejected enqueue attempts, distinguished by guarded enqueue-failure commits. Queued/coalesced is not snapshot publication.', ['outcome']);
   metric('worker_attempts', `${worker} jsonPayload.event="worker_attempt" jsonPayload.stage=("ingress" OR "calculation") jsonPayload.outcome=("acknowledged" OR "failed")`,
@@ -64,10 +69,12 @@ export function buildDerivedMetricsMonitoring(project, channel) {
   const filter = (key, extra = '') => `metric.type="${metricType(key)}" ${runtime} ${extra}`.trim();
   const sum = (period, fields = []) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const policies = [];
+
   function threshold(key, count, period, groups = []) {
     return [{ displayName: key, conditionThreshold: { filter: filter(key), aggregations: [sum(period, groups)], comparison: 'COMPARISON_GT',
       thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } }];
   }
+
   function policy(id, title, severity, conditions, explanation) {
     policies.push({ displayName: `QS Derived metrics: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
@@ -76,6 +83,7 @@ export function buildDerivedMetricsMonitoring(project, channel) {
           { displayName: 'Logs Explorer', url: `https://console.cloud.google.com/logs/query?project=${project}` }],
         content: `${explanation}\n\n[Runbook](${runbook})\n\nACK, guarded snapshot publication and coordinator settlement are different. Native queue emptiness does not prove fresh snapshots. Bounded observations are lower bounds. Never blindly rebuild, replay, purge, clear claims or alter retries. Preserve generation/publication and deletion fences. No UIDs, job IDs, payloads, athlete values, credentials or raw errors in incident text. Initial thresholds need tuning from measured volume.` } });
   }
+
   policy('backlog', 'Sustained pending generation', 'ERROR', threshold('overdue_samples', 3, '3600s', ['metric.label.state']),
     'Three positive eligible observations at least 30 minutes old in one hour. Queued/failed age starts at the later of requestedAtMs and a saved buildNotBeforeMs; active claims use startedAtMs. Future build deadlines are excluded. Failed work is excluded until four hours after its last failed write; intentional batching and native retry backoff are not stalls.');
   policy('calculation', 'Repeated committed calculation failures', 'ERROR', threshold('calculation_failures', 5, '1800s', ['metric.label.metricKind']),
@@ -92,6 +100,7 @@ export function buildDerivedMetricsMonitoring(project, channel) {
 
   const native = (queue, key) => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="${queue}"`;
   const chart = (title, queryFilter, aggregation = sum('900s'), unit = '1') => ({ title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Derived snapshots only, not provider delivery. Ingress admission != worker ACK != guarded ready snapshot != settled coordinator. One read-only quarter-hour job samples at most 20 active coordinators, with a five-second observation deadline. No source histories, payloads, queue writes or rebuilds. Idle athletes never create staleness incidents. [Runbook](${runbook})` } },
     ...['processDerivedMetricsIngressTask', 'processDerivedMetricsTask'].flatMap(queue => [
       chart(`${queue}: native depth`, native(queue, 'depth'), { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_MAX', crossSeriesReducer: 'REDUCE_MAX', groupByFields: [] }),
@@ -107,6 +116,7 @@ export function buildDerivedMetricsMonitoring(project, channel) {
     ...[['queue_samples', 'State observation heartbeats'], ['overdue_samples', 'Overdue pending-generation observations'], ['probe_failures', 'Unknown / unavailable observations'], ['sample_truncated', 'Bounded sample saturation']].map(([key, title]) => chart(title, filter(key), sum('3600s', ['metric.label.state']))),
     ...[['sampled_pending', 'Eligible pending lower bound — hourly mean', '1'], ['sampled_age', 'Pending-generation age lower bound — hourly mean', 'ms']].map(([key, title, unit]) => chart(title, filter(key), { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_MEAN', groupByFields: ['metric.label.state'] }, unit)),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Derived Metrics', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

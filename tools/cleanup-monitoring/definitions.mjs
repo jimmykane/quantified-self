@@ -17,6 +17,7 @@ export function buildCleanupMonitoring(project, channel) {
   const resources = '((resource.type="cloud_function" resource.labels.region="europe-west2") OR (resource.type="cloud_run_revision" (resource.labels.location="europe-west2" OR (resource.labels.location="europe-west3" resource.labels.service_name="onsubscriptionupdated"))))';
   const base = `resource.labels.project_id="${project}" ${resources} jsonPayload.message="[CleanupHealth]" jsonPayload.telemetryVersion=1 jsonPayload.provider=${choices(PROVIDERS)} jsonPayload.flow=("account" OR "disconnect" OR "operational" OR "recovery") jsonPayload.lane=${choices(LANES)}`;
   const metrics = [];
+
   function metric(key, selection, description, labels = ['flow', 'provider', 'lane'], field) {
     metrics.push({ name: `qs_cleanup_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field ? (field === 'ageMs' ? 'ms' : '1') : '1',
@@ -27,6 +28,7 @@ export function buildCleanupMonitoring(project, channel) {
       } } } : {}),
     });
   }
+
   metric('outcomes', 'jsonPayload.event="outcome" jsonPayload.outcome=("started" OR "acknowledged" OR "completed" OR "partial" OR "retry" OR "deferred" OR "superseded" OR "failed" OR "remote_unconfirmed" OR "manual_review")',
     'Attempt/stage outcomes, not unique accounts. Completed is local scope only; Auth ACK does not prove extension/remote completion.', ['flow', 'provider', 'lane', 'outcome']);
   metric('failures', 'jsonPayload.event="outcome" jsonPayload.outcome=("failed" OR "partial" OR "retry")',
@@ -47,22 +49,28 @@ export function buildCleanupMonitoring(project, channel) {
   const groups = ['metric.label.flow', 'metric.label.provider', 'metric.label.lane'];
   const sum = (period, fields = groups) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const filter = (key, resource, extra = '') => `metric.type="${metricType(key)}" resource.type="${resource}" resource.labels.project_id="${project}" ${extra}`.trim();
+
   function threshold(key, resource, extra, count, period) {
     return { displayName: `${key} ${resource}`, conditionThreshold: { filter: filter(key, resource, extra), aggregations: [sum(period)],
       comparison: 'COMPARISON_GT', thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };
   }
+
   const policies = [];
+
   function policy(id, title, conditions, explanation, severity = 'WARNING') {
     policies.push({ displayName: `QS Cleanup: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
       documentation: { mimeType: 'text/markdown', subject: `[QS Cleanup] ${title}`, content:
         `${explanation}\n\n[Runbook](${runbook})\n\nAccount Auth handler ACK is not proof of complete extension/remote cleanup. Remote unconfirmed includes revoked access: inspect privately, never force indefinite provider retries or claim remote deletion. Preserve tombstones, recursive deletion, source/account/lease/revision fences and existing schedules. No automatic remediation. Never delete accounts, disconnect providers, replay cleanup, purge state or change cloud resources without exact separate approval. No identities, credentials or raw errors in incident notes. Initial thresholds require volume-based tuning.` } });
   }
+
   const accountNative = `metric.type="cloudfunctions.googleapis.com/function/execution_count" resource.type="cloud_function" resource.labels.project_id="${project}" resource.labels.region="europe-west2" resource.labels.function_name="cleanupUserAccounts"`;
+
   const nativeAccountFailure = { displayName: 'Account handler native errors (includes abrupt termination)', conditionThreshold: {
     filter: `${accountNative} metric.labels.status!="ok"`, aggregations: [sum('3600s', [])],
     comparison: 'COMPARISON_GT', thresholdValue: 2, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE',
   } };
+
   policy('account', 'Repeated account cleanup failures', [threshold('failures', 'cloud_function', 'metric.labels.flow="account"', 3, '3600s'), nativeAccountFailure],
     'Three failed attempts or partial stages in one hour; counts are observations, not unique accounts. Retained completed tombstones have no signal.', 'ERROR');
   policy('disconnect', 'Repeated disconnect failures', ['cloud_function', 'cloud_run_revision'].map(resource => threshold('failures', resource, 'metric.labels.flow="disconnect"', 3, '86400s')),
@@ -80,8 +88,10 @@ export function buildCleanupMonitoring(project, channel) {
   policy('heartbeat', 'Recovery scheduler heartbeat missing', [{ displayName: 'Existing recovery scheduler heartbeat absent', conditionAbsent: {
     filter: filter('heartbeat', 'cloud_run_revision'), aggregations: [sum('1800s', [])], duration: '7200s', trigger: { count: 1 },
   } }], 'Two hours without a natural scheduler heartbeat. Idle work emits heartbeats. Requires initial post-creation series; this alone cannot establish first activation or lane success.');
+
   const chart = (title, query, aggregation = sum('3600s'), unit = '1') => ({ title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: {
     timeSeriesFilter: { filter: query, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } });
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content:
     `Account cleanup, explicit/subscription disconnect and local recovery are distinct. Local completion is not remote deletion. The Auth ACK is not the Delete User Data extension's completion. Existing 30-minute recovery pages are reused: no additional Firestore reads, indexes, persistence or observer Function. Pages are bounded/cursor-based, not global backlog counts; no-work is not failed telemetry. No duplicate Training cleanup policy. [Runbook](${runbook})` } },
   ...['cloud_function', 'cloud_run_revision'].flatMap(resource => [
@@ -97,8 +107,10 @@ export function buildCleanupMonitoring(project, channel) {
   chart('Existing recovery scheduler outcomes', filter('heartbeat', 'cloud_run_revision'), sum('1800s', ['metric.label.outcome'])),
   chart('Account Auth handler native executions (not extension completion)', accountNative, sum('3600s', ['metric.label.status'])),
   ];
+
   const inactivity = buildInactivityMonitoring(project, channel, OWNER);
   metrics.push(...inactivity.metrics); policies.push(...inactivity.policies); widgets.push(...inactivity.widgets);
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Account Cleanup & Disconnect Recovery', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, i) => i === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (i - 1) % 2 * 6, yPos: 3 + Math.floor((i - 1) / 2) * 4, width: 6, height: 4, widget }),
