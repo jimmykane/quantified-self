@@ -1,5 +1,7 @@
 import * as admin from 'firebase-admin';
+
 const logger = console;
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
 import { deauthorizeServiceForUser } from '../OAuth2';
@@ -80,6 +82,7 @@ async function deauthorize(collectionName: keyof typeof DEAUTH_CONFIG, dryRun: b
 
     if (snapshot.empty) {
         logger.info(`  No users found in ${collectionName}.`);
+
         return;
     }
 
@@ -87,6 +90,7 @@ async function deauthorize(collectionName: keyof typeof DEAUTH_CONFIG, dryRun: b
 
     if (dryRun && !verbose) {
         logger.info(`  [DRY RUN] Would deauthorize all ${snapshot.size} users from ${config.service || 'Garmin'}. (Use --verbose to see IDs)`);
+
         return;
     }
 
@@ -95,6 +99,7 @@ async function deauthorize(collectionName: keyof typeof DEAUTH_CONFIG, dryRun: b
 
     for (const doc of snapshot.docs) {
         const uid = doc.id;
+
         if (dryRun) {
             if (verbose) {
                 logger.info(`  [DRY RUN] Would deauthorize user ${uid} from ${config.service || 'Garmin'}`);
@@ -104,6 +109,7 @@ async function deauthorize(collectionName: keyof typeof DEAUTH_CONFIG, dryRun: b
                 await config.fn(uid, config.service);
             } catch (e: unknown) {
                 const error = e as { name?: string; statusCode?: number; message?: string };
+
                 // Ignore 404s/TokenNotFound as success
                 if (!(error.name === 'TokenNotFoundError' || error.statusCode === 404 || error.message === 'No token found')) {
                     process.stdout.write('\n');
@@ -116,7 +122,9 @@ async function deauthorize(collectionName: keyof typeof DEAUTH_CONFIG, dryRun: b
             process.stdout.write(`\r  Progress: ${count} / ${total} users processed...`);
         }
     }
+
     process.stdout.write('\n'); // New line after loop
+
     if (!dryRun) logger.info(`  Completed ${count} deauthorizations.`);
 }
 
@@ -130,10 +138,12 @@ async function cleanupFirestore() {
     const collectionsArg = args.find(arg => arg.startsWith('--collections='));
 
     let targetCollections = COLLECTION_GROUPS;
+
     if (collectionsArg) {
         const requested = collectionsArg.split('=')[1].split(',').map(c => c.trim());
         targetCollections = COLLECTION_GROUPS.filter(c => requested.includes(c));
         const invalid = requested.filter(c => !COLLECTION_GROUPS.includes(c));
+
         if (invalid.length > 0) {
             logger.warn(`Warning: Invalid collections skipped: ${invalid.join(', ')}`);
         }
@@ -150,6 +160,7 @@ async function cleanupFirestore() {
     } else {
         logger.info(`Collections:     ${targetCollections.join(', ')}`);
     }
+
     logger.info(`=============================================`);
 
     if (targetCollections.length === 0) {
@@ -159,12 +170,14 @@ async function cleanupFirestore() {
 
     // Phase 1 Confirmation: External Service Disconnection
     let shouldDeauth = deauthorizeFlag;
+
     if (!dryRun && !force && !shouldDeauth) {
         shouldDeauth = await confirm('PHASE 1: Do you want to DISCONNECT users from external services (Suunto, COROS, Garmin, Wahoo)?\n(This revokes their API tokens so we don\'t keep getting their data)');
     }
 
     // Phase 2 Confirmation: Data Deletion
     let shouldDelete = !disconnectOnly;
+
     if (!dryRun && !force && shouldDelete) {
         shouldDelete = await confirm('PHASE 2: DANGER - Do you want to PERMANENTLY DELETE all documents in the selected collections?');
     }
@@ -177,6 +190,7 @@ async function cleanupFirestore() {
     // 1. Deauthorization phase
     if (shouldDeauth || (dryRun && deauthorizeFlag)) {
         logger.info('\n--- Phase 1: Deauthorization ---');
+
         for (const collection of targetCollections) {
             if (canDeauthorize(collection)) {
                 await deauthorize(collection, dryRun, verbose);
@@ -190,6 +204,7 @@ async function cleanupFirestore() {
         if (shouldDeauth || dryRun) {
             logger.info('\nDeauthorization phase complete. Skipping deletion phase.');
         }
+
         return;
     }
 
@@ -198,6 +213,7 @@ async function cleanupFirestore() {
     const bulkWriter = db.bulkWriter();
     bulkWriter.onWriteError((error) => {
         logger.error('BulkWriter Error:', error.message);
+
         return true; // Retry
     });
 
@@ -222,15 +238,18 @@ async function cleanupFirestore() {
             } else {
                 const stream = db.collectionGroup(group).stream();
                 let groupDeleted = 0;
+
                 for await (const doc of stream) {
                     const documentSnapshot = doc as unknown as admin.firestore.QueryDocumentSnapshot;
                     await db.recursiveDelete(documentSnapshot.ref, bulkWriter);
                     groupDeleted++;
                     totalDeleted++;
+
                     if (totalDeleted % 500 === 0) {
                         process.stdout.write(`\rDeleted ${totalDeleted} documents...`);
                     }
                 }
+
                 logger.info(`\n - Queued ${groupDeleted} documents from [${group}]`);
             }
         } catch (error: unknown) {

@@ -17,6 +17,7 @@ const emptyOutcomes = () => ({ delivered: 0, retrying: 0, failed: 0, needsAttent
 export async function getTrainingDeliveryQueueStats(db: Firestore, nowMs: number): Promise<TrainingDeliveryQueueStats> {
     const queue = db.collection(DELIVERY_QUEUE);
     const providers = PLANNED_WORKOUT_PROVIDER_IDS.map(provider => ({ provider, queued: 0, ...emptyOutcomes() }));
+
     const result: TrainingDeliveryQueueStats = {
         jobsAvailable: false,
         jobs: { total: 0, due: 0, reconcile: 0, delivery: 0, verification: 0, oldestDueLagMs: 0 },
@@ -32,6 +33,7 @@ export async function getTrainingDeliveryQueueStats(db: Firestore, nowMs: number
             ...(['reconcile', 'delivery', 'verification'] as const).map(kind => count(queue.where('kind', '==', kind))),
             ...PLANNED_WORKOUT_PROVIDER_IDS.map(provider => count(queue.where('provider', '==', provider))),
         ]);
+
         const oldestDue = await queue.where('dueAtMs', '<=', nowMs).orderBy('dueAtMs', 'asc').limit(1).get();
         const oldestDueAtMs = oldestDue.empty ? nowMs : Number(oldestDue.docs[0].data()?.dueAtMs);
         result.jobs = {
@@ -46,20 +48,25 @@ export async function getTrainingDeliveryQueueStats(db: Firestore, nowMs: number
 
     try {
         const statuses = db.collectionGroup(TRAINING_DELIVERY_STATUSES);
+
         const outcomeQuery = (query: Query, status: typeof OUTCOME_STATUSES[number]) => {
             const matching = query.where('status', '==', status);
+
             // A repair paused after repeated confirmed deletions can retain `delivered`
             // while the owner projection correctly says the remote copy is missing.
             return status === 'delivered' ? matching.where('hasRemoteCopy', '==', true) : matching;
         };
+
         const [all, ...perProvider] = await Promise.all([
             Promise.all(OUTCOME_STATUSES.map(status => count(outcomeQuery(statuses, status)))),
             ...PLANNED_WORKOUT_PROVIDER_IDS.map(provider => Promise.all(OUTCOME_STATUSES.map(status =>
                 count(outcomeQuery(statuses.where('provider', '==', provider), status))))),
         ]);
+
         const toOutcomes = (counts: number[]) => ({
             delivered: counts[0], retrying: counts[1], failed: counts[2], needsAttention: counts[3],
         });
+
         result.outcomes = toOutcomes(all);
         providers.forEach((item, index) => Object.assign(item, toOutcomes(perProvider[index])));
         result.statusCountsAvailable = true;
@@ -67,5 +74,6 @@ export async function getTrainingDeliveryQueueStats(db: Firestore, nowMs: number
         // A missing collection-group index must not hide every other admin queue.
         logger.warn('[admin/getQueueStats] Training delivery outcome counts unavailable', error);
     }
+
     return result;
 }

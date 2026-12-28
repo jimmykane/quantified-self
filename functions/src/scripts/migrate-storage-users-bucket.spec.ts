@@ -28,6 +28,7 @@ const hoisted = vi.hoisted(() => {
             if (copyFailures.has(name)) {
                 throw new Error(`copy failed for ${name}`);
             }
+
             copyCalls.push({
                 sourceBucket: bucketName,
                 sourcePath: name,
@@ -43,15 +44,20 @@ const hoisted = vi.hoisted(() => {
         getFiles: vi.fn(async (query: any) => {
             const allFiles = (sourceFilesByBucket.get(bucketName) || [])
                 .filter(path => path.startsWith(query.prefix || ''));
+
             const startIndex = Number.parseInt(`${query.pageToken || '0'}`, 10);
             const pageSize = Number(query.maxResults || 500);
+
             const files = allFiles
                 .slice(startIndex, startIndex + pageSize)
                 .map(path => makeStorageFile(bucketName, path));
+
             const nextIndex = startIndex + files.length;
+
             const nextQuery = nextIndex < allFiles.length
                 ? { ...query, pageToken: `${nextIndex}` }
                 : null;
+
             return [files, nextQuery];
         }),
         file: vi.fn((path: string) => makeStorageFile(bucketName, path)),
@@ -59,6 +65,7 @@ const hoisted = vi.hoisted(() => {
 
     const makeEventDoc = (uid: string, eventId: string, data: Record<string, unknown> = {}): any => {
         const path = `users/${uid}/events/${eventId}`;
+
         return {
             id: eventId,
             ref: {
@@ -71,6 +78,7 @@ const hoisted = vi.hoisted(() => {
 
     const collection = vi.fn((path: string) => {
         const match = path.match(/^users\/([^/]+)\/events$/);
+
         if (!match) {
             return {
                 orderBy: vi.fn().mockReturnThis(),
@@ -83,28 +91,35 @@ const hoisted = vi.hoisted(() => {
         const uid = match[1];
         let limitValue = 500;
         let startAfterId: string | null = null;
+
         const query = {
             orderBy: vi.fn().mockReturnThis(),
             limit: vi.fn((value: number) => {
                 limitValue = value;
+
                 return query;
             }),
             startAfter: vi.fn((doc: { id?: string } | string) => {
                 startAfterId = typeof doc === 'string' ? doc : doc.id || null;
+
                 return query;
             }),
             get: vi.fn(async () => {
                 const docs = userEventsByUID.get(uid) || [];
+
                 const startIndex = startAfterId
                     ? docs.findIndex(doc => doc.id === startAfterId) + 1
                     : 0;
+
                 const pageDocs = docs.slice(startIndex, startIndex + limitValue);
+
                 return {
                     empty: pageDocs.length === 0,
                     docs: pageDocs,
                 };
             }),
         };
+
         return query;
     });
 
@@ -199,9 +214,11 @@ describe('migrate-storage-users-bucket script', () => {
             'users/u1/events/e1/original.fit',
             'users/u2/events/e2/original.fit',
         ]);
+
         const eventDoc = hoisted.makeEventDoc('u1', 'e1', {
             originalFile: { path: 'users/u1/events/e1/original.fit', bucket: 'source-bucket' },
         });
+
         hoisted.userEventsByUID.set('u1', [eventDoc]);
 
         const summary = await runStorageUsersBucketMigrationScript([
@@ -226,6 +243,7 @@ describe('migrate-storage-users-bucket script', () => {
         hoisted.setSourceFiles('source-bucket', [
             'users/u1/events/e1/original.fit',
         ]);
+
         const eventDoc = hoisted.makeEventDoc('u1', 'e1', {
             originalFile: { path: 'users/u1/events/e1/original.fit', bucket: 'source-bucket' },
             originalFiles: [
@@ -233,6 +251,7 @@ describe('migrate-storage-users-bucket script', () => {
                 { path: 'users/u1/events/e1/other.fit', bucket: 'target-bucket' },
             ],
         });
+
         hoisted.userEventsByUID.set('u1', [eventDoc]);
 
         const summary = await runStorageUsersBucketMigrationScript([
@@ -264,9 +283,11 @@ describe('migrate-storage-users-bucket script', () => {
             'users/u1/events/e1/original.fit',
         ]);
         hoisted.setTargetExists('target-bucket', 'users/u1/events/e1/original.fit', true);
+
         const eventDoc = hoisted.makeEventDoc('u1', 'e1', {
             originalFile: { path: 'users/u1/events/e1/original.fit', bucket: 'source-bucket' },
         });
+
         hoisted.userEventsByUID.set('u1', [eventDoc]);
 
         const summary = await runStorageUsersBucketMigrationScript([
@@ -289,9 +310,11 @@ describe('migrate-storage-users-bucket script', () => {
             'users/u1/events/e1/original.fit',
         ]);
         hoisted.copyFailures.add('users/u1/events/e1/original.fit');
+
         const eventDoc = hoisted.makeEventDoc('u1', 'e1', {
             originalFile: { path: 'users/u1/events/e1/original.fit', bucket: 'source-bucket' },
         });
+
         hoisted.userEventsByUID.set('u1', [eventDoc]);
 
         const summary = await runStorageUsersBucketMigrationScript([
@@ -311,6 +334,7 @@ describe('migrate-storage-users-bucket script', () => {
         const eventDoc = hoisted.makeEventDoc('u1', 'e1', {
             originalFile: { path: 'users/u1/events/e1/missing.fit', bucket: 'source-bucket' },
         });
+
         hoisted.userEventsByUID.set('u1', [eventDoc]);
 
         const summary = await runStorageUsersBucketMigrationScript([

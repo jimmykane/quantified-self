@@ -8,11 +8,13 @@ export type ToolComparisonHashPart<TBytes> = string | TBytes;
 
 export function getToolComparisonBaseExtension(extension: string): string {
     const normalized = extension.trim().toLowerCase();
+
     return normalized.endsWith('.gz') ? normalized.slice(0, -3) : normalized;
 }
 
 export function normalizeToolComparisonEventIDHint(value?: string | null): string | null {
     const trimmed = value?.trim().toLowerCase();
+
     return trimmed && TOOL_COMPARISON_EVENT_ID_PATTERN.test(trimmed) ? trimmed : null;
 }
 

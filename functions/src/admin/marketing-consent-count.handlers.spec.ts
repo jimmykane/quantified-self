@@ -16,20 +16,25 @@ describe('getUserCount marketing consent', () => {
 
     it('counts explicit marketing consent from the canonical legal agreement documents', async () => {
         const countSnapshot = (count: number) => ({ data: () => ({ count }) });
+
         const userWhere = vi.fn((field: string) => ({
             count: vi.fn().mockReturnValue({
                 get: vi.fn().mockResolvedValue(countSnapshot(field === 'onboardingCompleted' ? 40 : 99)),
             }),
         }));
+
         const legalCountGet = vi.fn()
             .mockResolvedValueOnce(countSnapshot(35))
             .mockRejectedValueOnce(new Error('index not ready'));
+
         const legalWhere = vi.fn(() => ({
             count: vi.fn().mockReturnValue({
                 get: legalCountGet,
             }),
         }));
+
         const mockCollectionGroup = vi.fn((path: string) => mockCollection(path));
+
         const emptyCacheDocument = {
             get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
             set: vi.fn().mockResolvedValue(undefined),
@@ -44,12 +49,15 @@ describe('getUserCount marketing consent', () => {
                     where: userWhere,
                 };
             }
+
             if (path === 'legal') {
                 return { where: legalWhere };
             }
+
             if (path === 'adminStats') {
                 return { doc: vi.fn().mockReturnValue(emptyCacheDocument) };
             }
+
             if (path === 'events' || path === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({
@@ -63,8 +71,10 @@ describe('getUserCount marketing consent', () => {
                 select: vi.fn(),
                 get: vi.fn().mockResolvedValue({ docs: [] }),
             };
+
             query.where.mockReturnValue(query);
             query.select.mockReturnValue(query);
+
             return query;
         });
         const defaultFirestore = mockFirestore();
@@ -78,6 +88,7 @@ describe('getUserCount marketing consent', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' },
         } as unknown as CallableRequest<unknown>;
+
         const handler = getUserCount as unknown as (
             input: CallableRequest<unknown>
         ) => Promise<UserCountResponse>;

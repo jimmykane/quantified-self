@@ -4,6 +4,7 @@ import { getStripe } from '../stripe/client';
 const MAX_LIST_LIMIT = 100;
 const MAX_SUBSCRIPTION_UPDATE_RETRIES = 3;
 const BASE_RATE_LIMIT_BACKOFF_MS = 500;
+
 const MIGRATABLE_SUBSCRIPTION_STATUSES = new Set<Stripe.Subscription.Status>([
     'active',
     'trialing',
@@ -63,8 +64,10 @@ type StripeClient = Pick<Stripe, 'prices' | 'subscriptions' | 'products'>;
 
 function readArgValue(argv: string[], key: string): string | undefined {
     const equalsPrefix = `${key}=`;
+
     for (let i = 0; i < argv.length; i++) {
         const token = argv[i];
+
         if (token.startsWith(equalsPrefix)) {
             return token.slice(equalsPrefix.length);
         }
@@ -74,9 +77,11 @@ function readArgValue(argv: string[], key: string): string | undefined {
         }
 
         const nextToken = argv[i + 1];
+
         if (nextToken === undefined || nextToken.startsWith('--')) {
             return undefined;
         }
+
         return nextToken;
     }
 
@@ -90,6 +95,7 @@ function parseOptionalBooleanFlag(argv: string[], key: string): boolean | undefi
 
     for (let i = 0; i < argv.length; i++) {
         const token = argv[i];
+
         if (token.startsWith(equalsPrefix)) {
             present = true;
             value = token.slice(equalsPrefix.length);
@@ -102,6 +108,7 @@ function parseOptionalBooleanFlag(argv: string[], key: string): boolean | undefi
 
         present = true;
         const nextToken = argv[i + 1];
+
         if (nextToken && !nextToken.startsWith('--')) {
             value = nextToken;
             i++; // Consume the explicit value token.
@@ -117,9 +124,11 @@ function parseOptionalBooleanFlag(argv: string[], key: string): boolean | undefi
     }
 
     const normalized = value.trim().toLowerCase();
+
     if (normalized === 'true' || normalized === '1' || normalized === 'yes') {
         return true;
     }
+
     if (normalized === 'false' || normalized === '0' || normalized === 'no') {
         return false;
     }
@@ -129,11 +138,13 @@ function parseOptionalBooleanFlag(argv: string[], key: string): boolean | undefi
 
 function parseRequiredStringArg(argv: string[], key: string): string {
     const raw = readArgValue(argv, key);
+
     if (raw === undefined) {
         throw new Error(`Missing required argument: ${key}`);
     }
 
     const value = raw.trim();
+
     if (!value) {
         throw new Error(`Invalid value for ${key}: empty string.`);
     }
@@ -143,16 +154,19 @@ function parseRequiredStringArg(argv: string[], key: string): string {
 
 function parsePositiveIntegerArg(argv: string[], key: string): number {
     const raw = readArgValue(argv, key);
+
     if (raw === undefined) {
         throw new Error(`Missing required argument: ${key}`);
     }
 
     const normalizedRaw = raw.trim();
+
     if (!normalizedRaw) {
         throw new Error(`Invalid value for ${key}: empty string.`);
     }
 
     const parsed = Number(normalizedRaw);
+
     if (!Number.isInteger(parsed) || parsed <= 0) {
         throw new Error(`Invalid value for ${key}: '${raw}'. Expected a positive integer (minor units).`);
     }
@@ -185,6 +199,7 @@ function resolveDefaultPriceId(defaultPrice: string | Stripe.Price | null | unde
     if (!defaultPrice) {
         return null;
     }
+
     return typeof defaultPrice === 'string' ? defaultPrice : defaultPrice.id;
 }
 
@@ -206,14 +221,17 @@ function buildRecurringCreateParams(recurring: Stripe.Price.Recurring): Stripe.P
     if (typeof recurring.interval_count === 'number') {
         recurringParams.interval_count = recurring.interval_count;
     }
+
     if (typeof recurring.trial_period_days === 'number') {
         recurringParams.trial_period_days = recurring.trial_period_days;
     }
+
     if (recurring.usage_type === 'licensed') {
         recurringParams.usage_type = 'licensed';
     } else if (recurring.usage_type === 'metered') {
         recurringParams.usage_type = 'metered';
     }
+
     if (recurring.meter) {
         recurringParams.meter = recurring.meter;
     }
@@ -260,9 +278,11 @@ function buildPriceCreateParams(oldPrice: Stripe.Price, newUnitAmount: number): 
     if (oldPrice.tax_behavior !== null) {
         payload.tax_behavior = oldPrice.tax_behavior;
     }
+
     if (oldPrice.nickname) {
         payload.nickname = oldPrice.nickname;
     }
+
     if (oldPrice.lookup_key) {
         payload.lookup_key = oldPrice.lookup_key;
         payload.transfer_lookup_key = true;
@@ -309,8 +329,10 @@ function analyzeSubscriptionMigrations(
         }
 
         const updateItems: Stripe.SubscriptionUpdateParams.Item[] = [];
+
         for (const item of subscription.items.data) {
             const itemPriceId = item.price?.id;
+
             if (itemPriceId !== oldPriceId) {
                 continue;
             }
@@ -412,11 +434,13 @@ function readRetryAfterMs(error: unknown): number | null {
 
     const retryAfterHeader = maybeStripeError.headers?.['retry-after'];
     const retryAfterValue = Array.isArray(retryAfterHeader) ? retryAfterHeader[0] : retryAfterHeader;
+
     if (!retryAfterValue) {
         return null;
     }
 
     const retryAfterSeconds = Number(retryAfterValue);
+
     if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds < 0) {
         return null;
     }
@@ -437,9 +461,11 @@ async function updateSubscriptionWithRateLimitRetry(
     for (let retryIndex = 0; retryIndex <= MAX_SUBSCRIPTION_UPDATE_RETRIES; retryIndex++) {
         try {
             await stripe.subscriptions.update(subscriptionId, params);
+
             return;
         } catch (error) {
             const shouldRetry = isStripeRateLimitError(error) && retryIndex < MAX_SUBSCRIPTION_UPDATE_RETRIES;
+
             if (!shouldRetry) {
                 throw error;
             }
@@ -460,11 +486,13 @@ async function reassignProductDefaultPriceIfNeeded(
     newPriceId: string,
 ): Promise<void> {
     const product = await stripe.products.retrieve(productId);
+
     if ('deleted' in product && product.deleted) {
         return;
     }
 
     const currentDefaultPriceId = resolveDefaultPriceId(product.default_price);
+
     if (currentDefaultPriceId !== oldPriceId) {
         return;
     }
@@ -514,6 +542,7 @@ export async function runReplaceStripePriceScript(
     dependencies: Partial<ScriptDependencies> = {},
 ): Promise<ReplaceStripePriceSummary> {
     const options = parseReplaceStripePriceScriptOptions(argv);
+
     const deps: ScriptDependencies = {
         ...DEFAULT_DEPENDENCIES,
         ...dependencies,
@@ -540,6 +569,7 @@ export async function runReplaceStripePriceScript(
     if (options.execute) {
         const createdPrice = await stripe.prices.create(buildPriceCreateParams(oldPrice, options.newUnitAmount));
         newPriceId = createdPrice.id;
+
         if (oldPrice.lookup_key) {
             console.warn(
                 `[replace-stripe-price] lookup_key '${oldPrice.lookup_key}' was transferred to new price ${newPriceId} at creation time. This cannot be rolled back automatically if later migration steps fail.`,
@@ -593,11 +623,13 @@ export async function runReplaceStripePriceScript(
     };
 
     console.log(`[replace-stripe-price] Summary\n${JSON.stringify(summary, null, 2)}`);
+
     return summary;
 }
 
 async function main(): Promise<void> {
     const summary = await runReplaceStripePriceScript(process.argv.slice(2));
+
     if (!summary.dryRun && summary.failedSubscriptionIds.length > 0) {
         process.exitCode = 1;
     }

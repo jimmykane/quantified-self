@@ -4,7 +4,9 @@ vi.unmock('@sports-alliance/sports-lib');
 
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { requestBillingDeletion } from '../stripe/billing/service';
+
 vi.mock('../stripe/billing/service', () => ({ requestBillingDeletion: vi.fn().mockResolvedValue(undefined) }));
+
 import * as functions from 'firebase-functions/v1';
 import type { UserRecord } from 'firebase-admin/auth';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -49,11 +51,13 @@ const {
         assertAccountStorageAbsent: vi.fn().mockResolvedValue(undefined),
         assertAccountCleanupQueryEmpty: vi.fn().mockResolvedValue(undefined),
     };
+
     const deleteMock = vi.fn().mockResolvedValue({});
     const setMock = vi.fn().mockResolvedValue({});
 
     // Mock for tokens subcollection - returns empty by default
     const tokensGetMock = vi.fn().mockResolvedValue({ empty: true, docs: [] });
+
     const tokensCollectionMock = vi.fn((collectionId?: string) => collectionId === 'operationalTargets' ? {
         limit: () => ({ get: async () => ({ docs: [] }) }),
     } : ({
@@ -88,12 +92,14 @@ const {
 
     const collectionGroupLimitGetMock = vi.fn().mockResolvedValue({ empty: true, docs: [] });
     const collectionGroupLimitMock = vi.fn().mockReturnValue({ get: collectionGroupLimitGetMock });
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const collectionGroupWhereMock: any = vi.fn(() => ({
         where: collectionGroupWhereMock,
         limit: collectionGroupLimitMock,
         get: collectionGroupLimitGetMock,
     }));
+
     const collectionGroupMock = vi.fn(() => ({
         where: collectionGroupWhereMock,
         limit: collectionGroupLimitMock,
@@ -108,22 +114,27 @@ const {
             data: () => ({ ...(typeof args[0] === 'string' ? { [args[0]]: args[1] === 'array-contains' ? [args[2]] : args[2] } : {}), ...doc.data?.() }),
         })),
     });
+
     // Model Firestore collection scoping even when a scenario shares its query mock.
     const scopedQuery = (collectionName: string, query: { get: () => Promise<{ docs: { ref?: { path?: string } }[] }>; startAfter?: (...args: unknown[]) => unknown }) => {
         const scoped = {
             get: async () => {
                 const snapshot = hydrateQuerySnapshot(await query.get());
+
                 return { ...snapshot, docs: snapshot.docs.filter(doc => !doc.ref?.path || doc.ref.path.split('/')[0] === collectionName) };
             },
             limit: vi.fn(() => scoped),
             startAfter: (...args: unknown[]) => scopedQuery(collectionName, query.startAfter!(...args) as typeof query),
         };
+
         return scoped;
     };
+
     const collectionMock = vi.fn((collectionName) => ({
         doc: docMock,
         where: (...args: unknown[]) => {
             const query = whereMock(...args);
+
             return scopedQuery(collectionName, { ...query, get: async () => hydrateQuerySnapshot(await query.get(), args) });
         },
         limit: (...args: unknown[]) => scopedQuery(collectionName, limitMock(...args)),
@@ -136,6 +147,7 @@ const {
 
     const recursiveDeleteMock = vi.fn().mockResolvedValue({});
     const transactionDeleteMock = vi.fn();
+
     const runTransactionMock = vi.fn(async (handler: (transaction: {
         get: (ref: { get?: () => Promise<unknown> }) => Promise<unknown>;
         delete: (ref: unknown) => void;
@@ -168,6 +180,7 @@ const {
 
     const deauthorizeServiceMock = vi.fn();
     const cleanupServiceConnectionForUserMock = vi.fn((uid: string, serviceName: ServiceNames) => deauthorizeServiceMock(uid, serviceName));
+
     return {
         dataCleanupMocks,
         hydrateQuerySnapshot,
@@ -262,9 +275,11 @@ const cleanupUserAccounts = (user: UserRecord, context: functions.EventContext) 
 
 function createPaginatedLimitQueryMock(pages: Array<{ docs: unknown[]; empty?: boolean }>) {
     const get = vi.fn();
+
     for (const page of pages) {
         get.mockResolvedValueOnce(page);
     }
+
     get.mockResolvedValue({ empty: true, docs: [] });
 
     const startAfter = vi.fn().mockReturnValue({ get });
@@ -276,6 +291,7 @@ function createPaginatedLimitQueryMock(pages: Array<{ docs: unknown[]; empty?: b
 function mockCollectionLimitQueriesByName(limitQueriesByCollectionName: Record<string, ReturnType<typeof createPaginatedLimitQueryMock>>) {
     const collectionMock = firestoreMock().collection;
     const baseImplementation = collectionMock.getMockImplementation();
+
     if (!baseImplementation) {
         throw new Error('Expected Firestore collection mock implementation');
     }
@@ -283,6 +299,7 @@ function mockCollectionLimitQueriesByName(limitQueriesByCollectionName: Record<s
     collectionMock.mockImplementation((collectionName: string) => {
         const baseCollection = baseImplementation(collectionName) as Record<string, unknown>;
         const queryOverride = limitQueriesByCollectionName[collectionName];
+
         if (!queryOverride) {
             return baseCollection;
         }
@@ -299,20 +316,24 @@ function mockCollectionWhereResultsByName(
 ): () => void {
     const collectionMock = firestoreMock().collection;
     const baseImplementation = collectionMock.getMockImplementation();
+
     if (!baseImplementation) {
         throw new Error('Expected Firestore collection mock implementation');
     }
 
     collectionMock.mockImplementation((collectionName: string) => {
         const baseCollection = baseImplementation(collectionName) as Record<string, unknown>;
+
         return {
             ...baseCollection,
             where: vi.fn((field: string, operator: string, value: string) => {
                 whereMock(field, operator, value);
+
                 const query = {
                     get: vi.fn().mockResolvedValue(hydrateQuerySnapshot((resolver(collectionName, field, operator, value) || { docs: [] }) as Parameters<typeof hydrateQuerySnapshot>[0], [field, operator, value])),
                     limit: vi.fn(() => query),
                 };
+
                 return query;
             }),
         };
@@ -351,6 +372,7 @@ describe('cleanupUserAccounts', () => {
             mock.mockReset().mockResolvedValue(key === 'beginAccountDataCleanup'
                 ? { attemptId: 'synthetic-attempt', suuntoUserNames: [], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [] } : key === 'checkpointAccountDeletionTarget' ? { delete: vi.fn().mockResolvedValue(undefined) } : undefined);
         }
+
         dataCleanupMocks.deleteAccountOperationalTree.mockImplementation(async (_db, _uid, _attempt, root, beforeDelete) => {
             await beforeDelete({ get: (ref: { get: () => Promise<unknown> }) => ref.get(), set: vi.fn() }, true);
             await recursiveDeleteMock(root.ref);
@@ -649,11 +671,13 @@ describe('cleanupUserAccounts', () => {
 
     it('queries every supported UID owner field without selecting by email', async () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123', email: 'test@example.com' });
+
         const docsByField: Record<string, { id: string; ref: { path: string }; data: () => object }[]> = {
             toUids: [{ id: 'recipient', ref: { path: 'mail/recipient' }, data: () => ({ toUids: [user.uid] }) }],
             'marketing.uid': [{ id: 'campaign', ref: { path: 'mail/campaign' }, data: () => ({ marketing: { uid: user.uid } }) }],
             uid: [{ id: 'account', ref: { path: 'mail/account' }, data: () => ({ uid: user.uid }) }],
         };
+
         whereMock.mockImplementation((field: string) => ({
             get: vi.fn().mockResolvedValue({ docs: docsByField[field] || [] }),
         }));
@@ -675,10 +699,12 @@ describe('cleanupUserAccounts', () => {
         { uid: '', marketing: { uid: '' }, toUids: [] },
     ])('leaves email-only mail outside cleanup regardless of missing ownership: %j', async ownership => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123', email: 'test@example.com' });
+
         const getLegacyMail = vi.fn().mockResolvedValue({ docs: [{
             id: 'legacy-email', ref: 'legacy-ref', updateTime: 'selected-revision',
             data: () => ({ to: user.email, ...ownership }),
         }] });
+
         whereMock.mockImplementation((field: string) => ({
             get: field === 'to' ? getLegacyMail : vi.fn().mockResolvedValue({ docs: [] }),
         }));
@@ -693,9 +719,11 @@ describe('cleanupUserAccounts', () => {
 
     it('deletes a large campaign mail history in bounded batches', async () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
+
         const marketingDocs = Array.from({ length: 801 }, (_, index) => ({
             id: `marketing-${index}`, ref: `mail-ref-${index}`, data: () => ({}),
         }));
+
         const pages = Array.from({ length: 9 }, (_, page) => ({ docs: marketingDocs.slice(page * 100, (page + 1) * 100) }));
         const paginated = createPaginatedLimitQueryMock(pages);
         // Model successive reads from the same query, including deleted cursor rows.
@@ -716,12 +744,14 @@ describe('cleanupUserAccounts', () => {
     it('preserves conflicting UID markers and pins owned mail revisions', async () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123', email: 'shared@example.invalid' });
         const revision = { seconds: 1, nanoseconds: 2 };
+
         const docs = [
             { id: 'other-campaign', ref: 'other-campaign', data: () => ({ marketing: { uid: 'anotherUser' } }) },
             { id: 'other-uid', ref: 'other-uid', data: () => ({ toUids: ['anotherUser'] }) },
             { id: 'literal-custom-uid', ref: 'literal-custom-uid', data: () => ({ uid: ' ' }) },
             { id: 'owned', ref: 'owned', updateTime: revision, data: () => ({ marketing: { uid: user.uid } }) },
         ];
+
         whereMock.mockImplementation((field: string) => ({ get: vi.fn().mockResolvedValue({ docs: field === 'marketing.uid' ? docs : [] }) }));
 
         await cleanupUserAccounts(user, { eventId: 'eventId' } as unknown as functions.EventContext);
@@ -731,9 +761,11 @@ describe('cleanupUserAccounts', () => {
 
     it('requests an account cleanup retry after a campaign mail batch fails', async () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
+
         const getMock = vi.fn()
             .mockResolvedValueOnce({ docs: [] })
             .mockResolvedValueOnce({ docs: [{ id: 'marketing-mail', ref: 'mail-ref', data: () => ({}) }] });
+
         whereMock.mockImplementation((field: string) => ({ get: ['toUids', 'marketing.uid'].includes(field) ? getMock : vi.fn().mockResolvedValue({ docs: [] }) }));
         batchMock.commit.mockRejectedValueOnce(new Error('Mail batch failed'));
 
@@ -761,6 +793,7 @@ describe('cleanupUserAccounts', () => {
                 }
             ]
         };
+
         const campaignDocs = {
             docs: [
                 {
@@ -815,6 +848,7 @@ describe('cleanupUserAccounts', () => {
         expect(recursiveDeleteMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'subcollection/scheduledWorkouts' }));
         expect(recursiveDeleteMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'subcollection/trainingWorkoutCompletions' }));
         expect(recursiveDeleteMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'subcollection/trainingActivityCompletionLinks' }));
+
         for (const collection of ['trainingDeliveryLedger', 'trainingDeliveryState', 'trainingDeliveryScopes',
             'trainingDeliverySettings', 'trainingDeliveryStatuses', 'trainingDeliveryVerifications', 'trainingProviderCapacity',
             'trainingMcpProposals', 'trainingMcpLibraryProposals']) {
@@ -839,14 +873,17 @@ describe('cleanupUserAccounts', () => {
     it('recursively removes UID-scoped Training delivery jobs on a repeat cleanup after a failure', async () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
         const queueRef = { path: 'trainingDeliveryQueue/delivery-job' };
+
         const restoreCollectionMock = mockCollectionWhereResultsByName((collection, field, _operator, value) => (
             collection === 'trainingDeliveryQueue' && field === 'uid' && value === user.uid
                 ? { docs: [{ id: 'delivery-job', ref: queueRef, data: () => ({ uid: user.uid }) }] } : null
         ));
+
         let failed = false;
         recursiveDeleteMock.mockImplementation(async ref => {
             if (ref.path === queueRef.path && !failed) { failed = true; throw new Error('Transient cleanup failure'); }
         });
+
         try {
             await expect(cleanupUserAccounts(user, { eventId: 'first' } as unknown as functions.EventContext)).rejects.toThrow('Transient cleanup failure');
             await cleanupUserAccounts(user, { eventId: 'retry' } as unknown as functions.EventContext);
@@ -869,6 +906,7 @@ describe('cleanupUserAccounts', () => {
             if (serviceName === ServiceNames.GarminAPI) {
                 return Promise.reject(new Error('Garmin 500 API Error'));
             }
+
             return Promise.resolve();
         });
 
@@ -895,6 +933,7 @@ describe('cleanupUserAccounts', () => {
             if (serviceName === ServiceNames.COROSAPI) {
                 return Promise.reject(new Error('COROS 500 API Error'));
             }
+
             return Promise.resolve();
         });
 
@@ -968,6 +1007,7 @@ describe('cleanupUserAccounts', () => {
 
         cleanupServiceConnectionForUserMock.mockImplementation(async (uid: string, serviceName: ServiceNames) => {
             await deauthorizeServiceMock(uid, serviceName);
+
             if (serviceName !== ServiceNames.SuuntoApp) {
                 return undefined;
             }
@@ -1017,6 +1057,7 @@ describe('cleanupUserAccounts', () => {
 
         cleanupServiceConnectionForUserMock.mockImplementation(async (uid: string, serviceName: ServiceNames) => {
             await deauthorizeServiceMock(uid, serviceName);
+
             if (serviceName !== ServiceNames.SuuntoApp) {
                 return undefined;
             }
@@ -1065,6 +1106,7 @@ describe('cleanupUserAccounts', () => {
         const suuntoArchiveCalls = setMock.mock.calls
             .map(([data]) => data)
             .filter((data) => data?.serviceName === ServiceNames.SuuntoApp && data?.originalTokenId === 'suunto-token-id');
+
         expect(suuntoArchiveCalls).toHaveLength(2);
         expect(suuntoArchiveCalls[0].token).toEqual(expect.objectContaining({
             accessToken: 'stale-access-token',
@@ -1110,6 +1152,7 @@ describe('cleanupUserAccounts', () => {
 
         const tokenRootDeleteCalls = recursiveDeleteMock.mock.calls
             .filter(([ref]) => ref?.path === 'doc/testUser123');
+
         expect(tokenRootDeleteCalls).toHaveLength(0);
         expect(dataCleanupMocks.deleteAccountFirestoreRoot).toHaveBeenCalledTimes(2);
         expect(dataCleanupMocks.completeAccountDataCleanup).not.toHaveBeenCalled();
@@ -1248,6 +1291,7 @@ describe('cleanupUserAccounts', () => {
     it('should recursively delete Suunto Health webhook ingress by uid and recovered provider identity', async () => {
         const wrapped = cleanupUserAccounts;
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
+
         const uidKeyedIngress = {
             id: 'uid-keyed-ingress',
             ref: { path: `${SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME}/uid-keyed-ingress` },
@@ -1256,16 +1300,19 @@ describe('cleanupUserAccounts', () => {
                 providerUserId: 'suunto-provider-from-ingress',
             }),
         };
+
         const providerKeyedIngress = {
             id: 'provider-keyed-ingress',
             ref: { path: `${SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME}/provider-keyed-ingress` },
             data: () => ({ providerUserId: 'suunto-provider-from-ingress' }),
         };
+
         const accountBinding = {
             id: 'binding-digest',
             ref: { path: `${SUUNTO_HEALTH_WEBHOOK_ACCOUNT_BINDINGS_COLLECTION_NAME}/binding-digest` },
             data: () => ({ userID: 'testUser123' }),
         };
+
         const restoreCollectionMock = mockCollectionWhereResultsByName(
             (collectionName, field, _operator, value) => {
                 if (collectionName === SUUNTO_HEALTH_WEBHOOK_ACCOUNT_BINDINGS_COLLECTION_NAME
@@ -1273,13 +1320,17 @@ describe('cleanupUserAccounts', () => {
                     && value === 'testUser123') {
                     return { docs: [accountBinding] };
                 }
+
                 if (collectionName !== SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME) return null;
+
                 if (field === 'userID' && value === 'testUser123') {
                     return { docs: [uidKeyedIngress] };
                 }
+
                 if (field === 'providerUserId' && value === 'suunto-provider-from-ingress') {
                     return { docs: [uidKeyedIngress, providerKeyedIngress] };
                 }
+
                 return null;
             },
         );
@@ -1311,6 +1362,7 @@ describe('cleanupUserAccounts', () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123', email: 'test@example.com' });
         markQueueItemDeletedForUserCleanupMock.mockResolvedValue(false);
         tokensGetMock.mockResolvedValue({ empty: true, size: 0, docs: [] });
+
         const restoreCollectionMock = mockCollectionWhereResultsByName(
             (collectionName, field, _operator, value) => (
                 collectionName === 'activitySyncQueue'
@@ -1431,18 +1483,23 @@ describe('cleanupUserAccounts', () => {
         dataCleanupMocks.beginAccountDataCleanup.mockResolvedValueOnce({
             attemptId: 'synthetic-attempt', suuntoUserNames: ['legacy-suunto-provider'], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [],
         });
+
         const restore = mockCollectionWhereResultsByName((collection, field, _operator, value) => {
             if (value !== 'legacy-suunto-provider') return null;
+
             if (collection === 'sleepSyncQueue' && field === 'providerUserId') return { docs: [{
                 id: 'legacy-sleep', ref: { path: 'sleepSyncQueue/legacy-sleep' },
                 data: () => ({ provider: 'SuuntoApp', providerUserId: value }),
             }] };
+
             if (collection === 'failed_jobs' && field === 'userName') return { docs: [{
                 id: 'legacy-dlq', ref: { path: 'failed_jobs/legacy-dlq' },
                 data: () => ({ originalCollection: 'suuntoAppWorkoutQueue', userName: value }),
             }] };
+
             return null;
         });
+
         try {
             await cleanupUserAccounts(user, {} as functions.EventContext);
             expect(recursiveDeleteMock).toHaveBeenCalledWith(expect.objectContaining({ path: 'sleepSyncQueue/legacy-sleep' }));
@@ -1459,22 +1516,27 @@ describe('cleanupUserAccounts', () => {
         dataCleanupMocks.beginAccountDataCleanup.mockResolvedValueOnce({
             attemptId: 'synthetic-attempt', suuntoUserNames: ['paged-provider'], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [],
         });
+
         const first = Array.from({ length: 100 }, (_, index) => ({
             id: `foreign-${index}`, ref: { path: `sleepSyncQueue/foreign-${index}` },
             data: () => ({ provider: 'SuuntoApp', providerUserId: 'paged-provider', firebaseUserID: 'another-owner' }),
         }));
+
         const query = createPaginatedLimitQueryMock([{ docs: first }, { docs: [{
             id: 'owned', exists: true, ref: { path: 'sleepSyncQueue/owned', id: 'owned' },
             data: () => ({ provider: 'SuuntoApp', providerUserId: 'paged-provider' }),
         }] }]);
+
         const collectionMock = firestoreMock().collection;
         const base = collectionMock.getMockImplementation()!;
         collectionMock.mockImplementation((collection: string) => {
             const source = base(collection);
+
             return { ...source, where: (field: string, operator: string, value: string) =>
                 collection === 'sleepSyncQueue' && field === 'providerUserId' && value === 'paged-provider'
                     ? query : source.where(field, operator, value) };
         });
+
         try {
             await cleanupUserAccounts(user, {} as functions.EventContext);
             expect(query.limit).toHaveBeenCalledWith(100);
@@ -1502,6 +1564,7 @@ describe('cleanupUserAccounts', () => {
         const wrapped = cleanupUserAccounts;
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
         const routeQueueQuery = createPaginatedLimitQueryMock([{ docs: [] }]);
+
         const sleepQueueQuery = createPaginatedLimitQueryMock([{
             docs: [{
                 id: 'unassociated-provider-only-sleep',
@@ -1569,6 +1632,7 @@ describe('cleanupUserAccounts', () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
 
         tokensGetMock.mockResolvedValue({ empty: true, size: 0, docs: [] });
+
         const restoreCollectionMock = mockCollectionWhereResultsByName((collectionName, field, _operator, value) => (
             collectionName === 'failed_jobs' && field === 'userID' && value === 'testUser123'
                 ? {
@@ -1605,6 +1669,7 @@ describe('cleanupUserAccounts', () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
 
         tokensGetMock.mockResolvedValue({ empty: true, size: 0, docs: [] });
+
         const restoreCollectionMock = mockCollectionWhereResultsByName((collectionName, field, _operator, value) => (
             collectionName === 'failed_jobs' && field === 'userID' && value === 'testUser123'
                 ? {
@@ -1643,6 +1708,7 @@ describe('cleanupUserAccounts', () => {
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
 
         tokensGetMock.mockResolvedValue({ empty: true, size: 0, docs: [] });
+
         const restoreCollectionMock = mockCollectionWhereResultsByName((collectionName, field, _operator, value) => (
                 collectionName === 'failed_jobs' && field === 'uid' && value === 'testUser123'
                     ? {
@@ -1740,6 +1806,7 @@ describe('cleanupUserAccounts', () => {
     it('should not remove provider-keyed queue docs that still resolve to an active token', async () => {
         const wrapped = cleanupUserAccounts;
         const user = testEnv.auth.makeUserRecord({ uid: 'testUser123' });
+
         const activeTokenGet = vi.fn().mockResolvedValue({
             empty: false,
             docs: [{
@@ -1755,8 +1822,10 @@ describe('cleanupUserAccounts', () => {
                 },
             }],
         });
+
         const activeTokenLimit = vi.fn().mockReturnValue({ get: activeTokenGet });
         const routeQueueQuery = createPaginatedLimitQueryMock([{ docs: [] }]);
+
         const sleepQueueQuery = createPaginatedLimitQueryMock([{
             docs: [{
                 id: 'active-provider-sleep',

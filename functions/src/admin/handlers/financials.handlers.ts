@@ -22,6 +22,7 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
 }, async () => {
     try {
         const envCurrency = process.env.GCP_BILLING_CURRENCY?.toLowerCase();
+
         // Initialize with undefined/null so we know it's not detected yet
         const stats: FinancialStatsResponse = {
             revenue: {
@@ -79,6 +80,7 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
                 // Check if the invoice contains valid products
                 let hasValidProduct = false;
                 const lineItems = invoice.lines?.data || [];
+
                 for (const line of lineItems) {
                     const productId = line.pricing?.price_details?.product;
 
@@ -95,6 +97,7 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
             }
 
             hasMore = invoices.has_more;
+
             if (hasMore && invoices.data.length > 0) {
                 lastId = invoices.data[invoices.data.length - 1].id;
             }
@@ -108,6 +111,7 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
         // If GCP cost currency is still not detected, inherit from revenue
         if (!stats.cost.currency) {
             stats.cost.currency = stats.revenue.currency;
+
             if (stats.cost.budget) {
                 stats.cost.budget.currency = stats.revenue.currency;
             }
@@ -132,8 +136,10 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
                     // Fetch Billing Account details for currency
                     try {
                         const [billingAccount] = await billingClient.getBillingAccount({ name: info.billingAccountName });
+
                         if (billingAccount.currencyCode) {
                             stats.cost.currency = billingAccount.currencyCode.toLowerCase();
+
                             if (stats.cost.budget) stats.cost.budget.currency = stats.cost.currency;
                         }
                     } catch (e: unknown) {
@@ -148,8 +154,10 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
                     if (!process.env.GCP_BILLING_BUDGET) {
                         try {
                             const [budgets] = await budgetClient.listBudgets({ parent: info.billingAccountName });
+
                             if (budgets && budgets.length > 0) {
                                 const budgetWithAmount = budgets.find(b => b.amount?.specifiedAmount);
+
                                 if (budgetWithAmount && budgetWithAmount.amount?.specifiedAmount) {
                                     stats.cost.budget = {
                                         amount: Number(budgetWithAmount.amount.specifiedAmount.units || 0) * 100 +
@@ -212,16 +220,19 @@ export const getFinancialStats = onAdminCall<void, FinancialStatsResponse>({
                                     currency?: string;
                                     currency_count?: number;
                                 };
+
                                 // Convert to cents for frontend compatibility
                                 stats.cost.total = (row.total_cost || 0) * 100;
                                 const lastUpdated = row.last_updated as { value?: unknown } | undefined;
                                 stats.cost.lastUpdated = lastUpdated?.value || row.last_updated;
                                 logger.info(`Calculated total cost: ${stats.cost.total} ${row.currency}, last updated: ${stats.cost.lastUpdated}`);
+
                                 if (Number(row.currency_count || 0) > 1) {
                                     logger.warn(`Multiple currencies detected in billing export for project ${projectIdForBilling}; total may not be directly comparable`, {
                                         currencyCount: row.currency_count
                                     });
                                 }
+
                                 if (row.currency) {
                                     stats.cost.currency = row.currency.toLowerCase();
                                 }

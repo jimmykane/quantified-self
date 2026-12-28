@@ -5,6 +5,7 @@ import { getTrainingDeliveryQueueStats } from './training-delivery-queue.stats';
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training delivery admin counts with Firestore', () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
     const db = new Firestore({ projectId: 'demo-admin-training-delivery-stats' });
     afterAll(async () => { await db.terminate(); });

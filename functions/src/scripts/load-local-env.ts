@@ -15,10 +15,13 @@ export function loadLocalFunctionEnvironment(
     || targetEnvironment.FUNCTION_TARGET && targetEnvironment.FUNCTIONS_EMULATOR !== 'true') return;
   const configured = file || targetEnvironment.QS_LOCAL_SECRETS_FILE;
   const path = localSecretPaths({ ...targetEnvironment, ...(file ? { QS_LOCAL_SECRETS_FILE: file } : {}) }).functions;
+
   if (!existsSync(path)) {
     if (configured) throw new Error('The configured external local secrets file is unavailable.');
+
     return;
   }
+
   try {
     const result = loadDotenv({
       path,
@@ -26,6 +29,7 @@ export function loadLocalFunctionEnvironment(
       processEnv: targetEnvironment as Record<string, string>,
       quiet: true,
     });
+
     if (result.error) throw result.error;
   } catch {
     throw new Error('Unable to load the external local secrets file.');

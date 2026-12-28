@@ -43,13 +43,16 @@ async function getAllAuthUids(): Promise<Set<string>> {
     let nextPageToken: string | undefined;
 
     logger.info('Fetching all Auth users...');
+
     do {
         const listResult = await admin.auth().listUsers(1000, nextPageToken);
         listResult.users.forEach(user => uids.add(user.uid));
         nextPageToken = listResult.pageToken;
         process.stdout.write(`\rLoaded ${uids.size} Auth users...`);
     } while (nextPageToken);
+
     process.stdout.write('\n');
+
     return uids;
 }
 
@@ -59,6 +62,7 @@ async function getAllAuthUids(): Promise<Set<string>> {
 async function cleanupUser(uid: string, dryRun: boolean) {
     if (dryRun) {
         logger.info(`  [DRY RUN] Would clean up user: ${uid}`);
+
         return;
     }
 
@@ -79,6 +83,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
             logger.info(`    - Deauthorized ${service.name}`);
         } catch (e: unknown) {
             const error = e as Error;
+
             if (error.name === 'TokenNotFoundError' || error.message === 'No tokens found' || error.message === 'No token found') {
                 // Ignore
             } else {
@@ -114,6 +119,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
         const storage = admin.storage().bucket(STORAGE_BUCKET_NAME);
         const prefix = `users/${uid}/`;
         const [files] = await storage.getFiles({ prefix });
+
         if (files.length > 0) {
             await storage.deleteFiles({ prefix });
             logger.info(`    - Deleted ${files.length} files from storage (prefix: ${prefix})`);
@@ -127,6 +133,7 @@ async function cleanupUser(uid: string, dryRun: boolean) {
     try {
         const mailCollection = db.collection('mail');
         const snapshot = await mailCollection.where('toUids', 'array-contains', uid).get();
+
         if (!snapshot.empty) {
             const batch = db.batch();
             snapshot.docs.forEach(doc => batch.delete(doc.ref));
@@ -152,12 +159,15 @@ async function cleanupUser(uid: string, dryRun: boolean) {
         try {
             // Find docs where the UID is in any of the possible fields
             const fields = ['userID', 'firebaseUserID', 'userName', 'openId', 'userId', 'uid'];
+
             for (const field of fields) {
                 const snapshot = await db.collection(col).where(field, '==', uid).get();
+
                 if (!snapshot.empty) {
                     for (const doc of snapshot.docs) {
                         await db.recursiveDelete(doc.ref);
                     }
+
                     logger.info(`    - Recursively deleted ${snapshot.size} documents in ${col} (field: ${field})`);
                 }
             }
@@ -180,6 +190,7 @@ async function cleanupOrphanedUsers() {
     logger.info(`=============================================`);
     logger.info(`Orphaned Users Cleanup Script`);
     logger.info(`Mode: ${dryRun ? 'DRY RUN' : 'EXECUTION'}`);
+
     if (targetUid) logger.info(`Target UID: ${targetUid}`);
     logger.info(`Storage Bucket: ${STORAGE_BUCKET_NAME}`);
     logger.info(`Discovery: Firestore (Primary) + Storage`);
@@ -198,8 +209,10 @@ async function cleanupOrphanedUsers() {
 
         // 1. Discovery from primary Firestore collections
         const collectionsToScan = ['users', 'customers'];
+
         for (const collectionName of collectionsToScan) {
             logger.info(`Scanning Firestore collection: ${collectionName}...`);
+
             try {
                 // Use .select() to minimize data transfer and costs (only fetches document IDs)
                 const snapshot = await db.collection(collectionName).select().get();
@@ -215,6 +228,7 @@ async function cleanupOrphanedUsers() {
 
         // 2. Discovery from Storage (Relatively Cheap Listing)
         logger.info('Scanning Storage for user prefixes...');
+
         try {
             const storage = admin.storage().bucket(STORAGE_BUCKET_NAME);
             // Metadata listing is cheap compared to Firestore reads
@@ -223,8 +237,10 @@ async function cleanupOrphanedUsers() {
             const prefixes = apiResponse?.prefixes || [];
             prefixes.forEach((prefix: string) => {
                 const parts = prefix.split('/');
+
                 if (parts.length >= 2 && parts[0] === 'users') {
                     const uid = parts[1];
+
                     if (uid && !authUids.has(uid)) {
                         potentialOrphanUids.add(uid);
                     }
@@ -240,22 +256,27 @@ async function cleanupOrphanedUsers() {
 
     if (orphans.length === 0) {
         logger.info('No orphans found. Exiting.');
+
         return;
     }
 
     if (!dryRun && !force) {
         const confirmed = await confirm(`DANGER: Do you want to PERMANENTLY cleanup and delete all data for ${orphans.length} orphaned users?`);
+
         if (!confirmed) {
             logger.info('Aborted.');
+
             return;
         }
     }
 
     // Phase 2: Cleanup
     let count = 0;
+
     for (const uid of orphans) {
         await cleanupUser(uid, dryRun);
         count++;
+
         if (count % 10 === 0) {
             logger.info(`Progress: ${count} / ${orphans.length} users processed.`);
         }

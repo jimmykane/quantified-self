@@ -26,15 +26,20 @@ describe('queue-mcp-connection-update', () => {
     function campaignQueueState() {
         const state = { userExists: true, deletionMarked: false, mailExists: false };
         const create = vi.fn();
+
         const get = vi.fn(async (ref: { path: string }) => {
             if (ref.path === 'users/user-1') return { exists: state.userExists };
+
             if (ref.path === 'userDeletionTombstones/user-1') {
                 return { exists: state.deletionMarked, data: () => ({ cleanupStatus: 'pending' }) };
             }
+
             return { exists: state.mailExists };
         });
+
         const runTransaction = vi.fn(async (handler: (tx: { get: typeof get; create: typeof create }) => Promise<unknown>) =>
             handler({ get, create }));
+
         const subscriptions = {
             where: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
@@ -43,6 +48,7 @@ describe('queue-mcp-connection-update', () => {
                 get: () => 'pro',
             }] }),
         };
+
         firestoreMock.mockReturnValue({
             collectionGroup: vi.fn(() => subscriptions),
             collection: vi.fn((collection: string) => ({ doc: (uid: string) => ({ path: `${collection}/${uid}` }) })),
@@ -58,6 +64,7 @@ describe('queue-mcp-connection-update', () => {
             uid: 'user-1', email: 'member@example.com', displayName: 'Ada Lovelace',
         }] }) });
         const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
         return { state, get, create, runTransaction, log };
     }
 

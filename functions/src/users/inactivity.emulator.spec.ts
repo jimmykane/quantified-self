@@ -12,8 +12,11 @@ import { invalidateInactivityWarning } from './inactivity-cancellation';
 import { readInactivityBilling } from './inactivity-billing';
 import { readInactivityAdmin } from './inactivity-admin';
 import { beginAccountDataCleanup, deleteAccountFirestoreRoot, assertAccountFirestoreRootAbsent } from './data-cleanup';
+
 vi.unmock('firebase-admin');
+
 vi.unmock('firebase-admin/firestore');
+
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 
 describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)', () => {
@@ -24,34 +27,41 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     let authUser: admin.auth.UserRecord;
     const owners: string[] = [];
     const auth = { getUser: vi.fn(), deleteUser: vi.fn(), listUsers: vi.fn() };
+
     const stripe = { customers: { list: vi.fn(), retrieve: vi.fn() }, subscriptions: { list: vi.fn() },
         subscriptionSchedules: { list: vi.fn() }, checkout: { sessions: { list: vi.fn() } } };
+
     const run = { token: 'synthetic-run', mode: 'enforce' as const };
     const config = () => db.doc(INACTIVITY_CONTROL);
     const pendingBatch = () => db.doc(INACTIVITY_CONTINUATION).get();
     const refreshRun = () => config().set({ mode: run.mode, leaseToken: run.token, leaseUntil: Timestamp.fromMillis(now + 540_000) }, { merge: true });
     const process = () => processInactiveAccount(ctx, uid, run);
     const overview = () => readInactivityAdmin(db, { getUsers: vi.fn() }, { view: 'queued', accountUids: [] }, now);
+
     async function recordSmtpAcceptance() {
         const episode = (await inactivityRef(db, uid).get()).data()!;
         await db.doc(`mail/${episode.mailId}`).update({ delivery: { state: 'SUCCESS', endTime: Timestamp.fromMillis(now),
             info: { accepted: [authUser.email], rejected: [], pending: [] } } });
     }
+
     async function acceptWarning() {
         await recordSmtpAcceptance();
         expect(await process()).toBe('accepted');
     }
+
     async function dueWarning() {
         expect(await process()).toBe('queued');
         await acceptWarning();
         now += INACTIVITY_NOTICE_MS;
         await refreshRun();
     }
+
     async function reminderWindow() {
         await process(); await acceptWarning();
         now += INACTIVITY_NOTICE_MS - INACTIVITY_REMINDER_MS;
         await refreshRun();
     }
+
     function billingFingerprintFixture(grace: (Timestamp | number | null)[], customer?: admin.firestore.DocumentSnapshot) {
         return createHash('sha256').update(JSON.stringify({ grace, documents: [
             [`customers/${uid}`, customer?.updateTime?.seconds ?? null, customer?.updateTime?.nanoseconds ?? null],
@@ -59,6 +69,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             [`users/${uid}/adminSubscriptionGiftState/lock`, null, null],
         ] })).digest('hex');
     }
+
     beforeAll(() => {
         if (!host || !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required');
         admin.initializeApp({ projectId: 'demo-inactivity-retention' }); db = admin.firestore();
@@ -72,6 +83,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         auth.listUsers.mockReset().mockResolvedValue({ users: [authUser] });
         stripe.customers.list.mockReset().mockResolvedValue({ data: [], has_more: false });
         stripe.customers.retrieve.mockReset().mockResolvedValue({ metadata: { firebaseUID: uid } });
+
         for (const mock of [stripe.subscriptions.list, stripe.subscriptionSchedules.list, stripe.checkout.sessions.list]) mock.mockReset().mockResolvedValue({ data: [], has_more: false });
         ctx = { db, auth: auth as unknown as admin.auth.Auth, stripe: async () => stripe as unknown as Stripe, now: () => now };
         await config().set({ mode: 'enforce' }); await refreshRun();
@@ -80,10 +92,13 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     });
     afterEach(async () => {
         await db.doc(INACTIVITY_CONTINUATION).delete();
+
         for (const owner of owners.splice(0)) {
             for (const root of ['users', 'customers', 'userDeletionTombstones', 'stripeBillingAccounts']) await db.recursiveDelete(db.doc(`${root}/${owner}`));
+
             for (const collection of ['mail', 'stripeBillingJobs']) {
                 const docs = await db.collection(collection).where('uid', '==', owner).get();
+
                 for (const doc of docs.docs) await db.recursiveDelete(doc.ref);
             }
         }
@@ -123,9 +138,11 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await status.set({ gracePeriodUntil: expiredGrace });
         expect(await process()).toBe('queued');
         expect((await episode.get()).get('billingRevision')).toBe(billingFingerprintFixture([expiredGrace, null, null], customerSnapshot));
+
         if (format === 'legacy') {
             await episode.update({ billingRevision: billingFingerprintFixture([expiredGrace, null], customerSnapshot) });
         }
+
         now += 3 * INACTIVITY_DAY_MS;
         await refreshRun();
         await acceptWarning();
@@ -155,12 +172,14 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await reminderWindow();
         const episode = inactivityRef(db, uid);
         await episode.update({ billingRevision: billingFingerprintFixture([null, null]) });
+
         // Even a grant that has since expired is a change to the warning's evidence.
         if (change === 'complimentary Pro') {
             await db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: now - 1 });
         } else {
             await db.doc(`customers/${uid}`).set({ stripeId: 'cus_synthetic' });
         }
+
         expect(await process()).toBe('cancelled');
         expect((await episode.get()).get('reminderMailId')).toBeUndefined();
         expect((await config().get()).get('warnings')).toBe(1);
@@ -175,13 +194,16 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         if (action === 'reminder') await reminderWindow(); else await dueWarning();
         const episode = inactivityRef(db, uid);
         const marker = db.doc(`userDeletionTombstones/${uid}`);
+
         if (format === 'legacy') await episode.update({ billingRevision: billingFingerprintFixture([null, null]) });
         const warning = (await episode.get()).data()!;
         // An expired grant changes the fingerprint without changing current eligibility.
         const recordGrant = () => db.doc(`users/${uid}/system/status`).set({ complimentaryProUntil: now - 1 });
+
         if (action === 'reminder') {
             stripe.customers.list.mockImplementationOnce(async () => {
                 await recordGrant();
+
                 return { data: [], has_more: false };
             });
             expect(await process()).toBe('skipped');
@@ -189,9 +211,11 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         } else {
             auth.getUser.mockImplementation(async () => {
                 if ((await marker.get()).get('authDeleteStatus') === 'prepared') await recordGrant();
+
                 return authUser;
             });
         }
+
         expect(await process()).toBe('cancelled');
         expect((await readInactivityBilling(db, uid, now)).eligible).toBe(true);
         expect((await episode.get()).data()).toMatchObject({
@@ -224,6 +248,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         now++;
         expect(await process()).toBe('queued');
         const after = (await inactivityRef(db, uid).get()).data()!;
+
         for (const key of ['state', 'generation', 'mailId', 'acceptedAt', 'deleteAfter', 'expireAt']) expect(after[key]).toEqual(before[key]);
         expect(after.reminderQueuedAt.toMillis()).toBe(now);
         const mail = await db.doc(`mail/${after.reminderMailId}`).get();
@@ -270,6 +295,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await reminderWindow(); expect(await process()).toBe('queued');
         const episode = (await inactivityRef(db, uid).get()).data()!;
         const mail = db.doc(`mail/${episode.reminderMailId}`);
+
         if (state === 'missing') await mail.delete(); else await mail.update({ 'delivery.state': state });
         now += INACTIVITY_DAY_MS; await refreshRun(); expect(await process()).toBe('waiting');
         expect((await inactivityRef(db, uid).get()).get('reminderMailId')).toBe(episode.reminderMailId);
@@ -338,6 +364,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'warnings-only' });
         auth.getUser.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS / 2;
+
             return authUser;
         });
         const first = await runInactivitySweep(ctx);
@@ -356,6 +383,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'enforce' });
         auth.getUser.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS / 2;
+
             return authUser;
         });
         expect((await runInactivitySweep(ctx)).counts.accepted).toBe(1);
@@ -379,6 +407,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             nextCheckAt: Timestamp.fromMillis(now + 1) });
         auth.getUser.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS / 2;
+
             return authUser;
         });
         await runInactivitySweep(ctx);
@@ -435,6 +464,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const queued = (await ref.get()).get('queuedAt').toMillis();
         auth.getUser.mockImplementation(async () => {
             if ((await marker.get()).exists) await ref.update({ queuedAt: Timestamp.fromMillis(queued - 1) });
+
             return authUser;
         });
         expect(await process()).toBe('cancelled');
@@ -457,18 +487,24 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().update({ budgetDay: new Date(now).toISOString().slice(0, 10), warnings, deletions: 7 });
         const runTransaction = db.runTransaction.bind(db);
         let crossedMidnight = false;
+
         const transactions = vi.spyOn(db, 'runTransaction').mockImplementation((update, options) => runTransaction(async tx => {
             const getAll = tx.getAll.bind(tx);
+
             const reads = vi.spyOn(tx, 'getAll').mockImplementation(async (...refs) => {
                 const snapshots = await getAll(...refs);
+
                 // Model billing guard reads finishing after midnight, inside the mail transaction.
                 if (!crossedMidnight && refs.some(ref => 'path' in ref && ref.path === 'configuration/stripeBilling')) {
                     now += 2000; crossedMidnight = true;
                 }
+
                 return snapshots;
             });
+
             try { return await update(tx); } finally { reads.mockRestore(); }
         }, options));
+
         try {
             expect(await process()).toBe('queued');
             expect(crossedMidnight).toBe(true);
@@ -486,12 +522,14 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const before = (await inactivityRef(db, uid).get()).data();
         await config().update({ mode });
         expect(await processInactiveAccount(ctx, uid, { ...run, mode })).toBe(mode === 'off' ? 'skipped' : mode === 'dry-run' ? 'eligible' : 'queued');
+
         if (mode !== 'warnings-only') expect((await inactivityRef(db, uid).get()).data()).toEqual(before);
         expect((await db.collection('mail').where('uid', '==', uid).get()).size).toBe(mode === 'warnings-only' ? 2 : 1);
         expect(auth.deleteUser).not.toHaveBeenCalled();
     });
     it.each(['login', 'refresh', 'email', 'basic', 'pro', 'trial', 'grace', 'expired-evidence'])('cancels the pending reminder after %s', async change => {
         await reminderWindow();
+
         if (change === 'login' || change === 'refresh') authUser = { ...authUser, metadata: { ...authUser.metadata,
             [change === 'login' ? 'lastSignInTime' : 'lastRefreshTime']: new Date(now).toISOString() } } as admin.auth.UserRecord;
         else if (change === 'email') authUser = { ...authUser, email: 'replacement@example.invalid' };
@@ -512,8 +550,10 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     });
     it.each(['off', 'missing-user', 'deletion', 'cancelled', 'billing', 'deadline', 'expiry'])('rechecks the %s boundary inside the reminder transaction', async change => {
         await reminderWindow();
+
         // Keep both leases valid so the test exercises the deadline/evidence check itself.
         if (change === 'deadline') { now += INACTIVITY_REMINDER_MS - 1; await refreshRun(); }
+
         if (change === 'expiry') await inactivityRef(db, uid).update({ expireAt: Timestamp.fromMillis(now + 1) });
         stripe.customers.list.mockImplementation(async () => {
             if (change === 'off') await config().update({ mode: 'off' });
@@ -522,6 +562,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             else if (change === 'cancelled') await invalidateInactivityWarning(db, uid, now);
             else if (change === 'billing') await db.doc(`users/${uid}/system/status`).set({ gracePeriodUntil: Timestamp.fromMillis(now + INACTIVITY_DAY_MS) });
             else now++;
+
             return { data: [], has_more: false };
         });
         expect(await process()).toBe('skipped');
@@ -594,6 +635,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     });
     it.each(['login', 'refresh', 'email', 'email-case', 'basic', 'pro', 'disabled'])('cancels a warning after %s changes', async change => {
         await dueWarning();
+
         if (change === 'login' || change === 'refresh') authUser = { ...authUser, metadata: { ...authUser.metadata,
             [change === 'login' ? 'lastSignInTime' : 'lastRefreshTime']: new Date(now).toISOString() } } as admin.auth.UserRecord;
         else if (change === 'email') authUser = { ...authUser, email: 'replacement@example.invalid' } as admin.auth.UserRecord;
@@ -602,6 +644,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         else authUser = { ...authUser, customClaims: { stripeRole: change } } as admin.auth.UserRecord;
         expect(await process()).toBe('cancelled'); expect(auth.deleteUser).not.toHaveBeenCalled();
         expect((await inactivityRef(db, uid).get()).get('state')).toBe('cancelled');
+
         if (change === 'email' || change === 'email-case') {
             expect(await process()).toBe('queued');
             expect((await inactivityRef(db, uid).get()).get('deleteAfter')).toBeUndefined();
@@ -623,7 +666,11 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     it('blocks truncated subscription history and missing former-member customer ownership', async () => {
         await db.doc(`users/${uid}`).update({ hasSubscribedOnce: true }); expect(await process()).toBe('blocked');
         await db.doc(`customers/${uid}`).set({ stripeId: 'cus_synthetic' });
-        const batch = db.batch(); for (let n = 0; n < 101; n++) batch.set(db.doc(`customers/${uid}/subscriptions/sub_${n}`), { status: 'canceled' }); await batch.commit();
+        const batch = db.batch();
+
+        for (let n = 0; n < 101; n++) batch.set(db.doc(`customers/${uid}/subscriptions/sub_${n}`), { status: 'canceled' });
+
+        await batch.commit();
         expect((await readInactivityBilling(db, uid, now)).eligible).toBe(false);
     });
     it('invalidates briefly restored membership and ignores events older than the warning', async () => {
@@ -646,8 +693,10 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             if ((await marker.get()).exists) {
                 await beginAccountDataCleanup(db, uid);
                 await child.set({ synthetic: true });
+
                 return { ...authUser, metadata: { ...authUser.metadata, lastRefreshTime: new Date(now).toISOString() } };
             }
+
             return authUser;
         });
         expect(await process()).toBe('cancelled');
@@ -667,6 +716,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             expect(await process()).toBe('skipped');
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).get('cleanupStatus')).toBe(cleanupStatus);
         }
+
         expect(auth.deleteUser).not.toHaveBeenCalled();
     });
     it('does not create warnings for a missing root or during Stripe failure', async () => {
@@ -751,6 +801,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await work.update({ revision: 2 });
         const pending = await overview();
         expect(pending.scanStatus).toBe('continuation-pending');
+
         for (const secret of ['private-ticket', 'private-lease', 'private-cursor']) expect(JSON.stringify(pending)).not.toContain(secret);
         await config().update({ mode: 'off' });
         expect((await overview()).scanStatus).toBe('off');
@@ -793,6 +844,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         // Model an older deletion consuming the due lane's remaining time in billing reads.
         stripe.customers.list.mockImplementation(async () => {
             now += INACTIVITY_BUDGET_MS / 2;
+
             return { data: [], has_more: false };
         });
         expect((await runInactivitySweep(ctx)).counts.capped).toBe(1);
@@ -817,7 +869,11 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     it('rechecks evidence expiry after the external billing reads', async () => {
         await dueWarning();
         await inactivityRef(db, uid).update({ expireAt: Timestamp.fromMillis(now + 1) });
-        stripe.customers.list.mockImplementation(async () => { now++; return { data: [], has_more: false }; });
+        stripe.customers.list.mockImplementation(async () => {
+            now++;
+
+            return { data: [], has_more: false };
+        });
         expect(await process()).toBe('blocked');
         expect(auth.deleteUser).not.toHaveBeenCalled();
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).exists).toBe(false);
@@ -827,6 +883,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         // The first page finishes just as the time budget expires, before the next page starts.
         auth.listUsers.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { users: [], pageToken: 'resume-here' };
         });
         const first = await runInactivitySweep(ctx);
@@ -854,16 +911,19 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'dry-run' });
         auth.listUsers.mockImplementation(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { users: [authUser] };
         });
         await runInactivitySweep(ctx);
         let request = (await pendingBatch()).data()!;
+
         while (request.authPageSize > 1) {
             const previousSize = request.authPageSize;
             await runInactivitySweep(ctx, request.id);
             request = (await pendingBatch()).data()!;
             expect(request.authPageSize).toBeLessThan(previousSize);
         }
+
         expect((await runInactivitySweep(ctx, request.id)).outcome).toBe('completed');
         const retry = (await pendingBatch()).data()!;
         expect(retry).toMatchObject({ authPageSize: 1, retryingSameWork: true });
@@ -882,6 +942,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'warnings-only' });
         auth.listUsers.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { users: [], pageToken: 'next' };
         });
         await runInactivitySweep(ctx);
@@ -889,6 +950,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const previous = (await config().get()).get('lastRun');
         auth.listUsers.mockImplementationOnce(async () => {
             await config().update({ settingsRevision: 1, warningDailyLimit: 0 });
+
             return { users: [authUser] };
         });
         expect((await runInactivitySweep(ctx, id)).outcome).toBe('stale');
@@ -905,10 +967,13 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'enforce' });
         auth.listUsers.mockResolvedValue({ users: [] });
         const collectionGroup = db.collectionGroup.bind(db);
+
         const delayed = vi.spyOn(db, 'collectionGroup').mockImplementation(name => {
             if (name === 'inactivityRetention') now += INACTIVITY_BUDGET_MS / 2;
+
             return collectionGroup(name);
         });
+
         try {
             await runInactivitySweep(ctx);
             const request = (await pendingBatch()).data()!;
@@ -919,6 +984,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         } finally {
             delayed.mockRestore();
         }
+
         const retryId = (await pendingBatch()).get('id');
         expect((await runInactivitySweep(ctx, retryId)).counts.deletion_requested).toBe(1);
         expect((await pendingBatch()).exists).toBe(false);
@@ -929,6 +995,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'enforce' });
         auth.listUsers.mockImplementationOnce(async () => {
             now = (await config().get()).get('leaseUntil').toMillis();
+
             return { users: [authUser] };
         });
         expect((await runInactivitySweep(ctx)).outcome).toBe('failed');
@@ -942,6 +1009,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'dry-run' });
         auth.listUsers.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { users: [], pageToken: 'resume' };
         });
         await runInactivitySweep(ctx);
@@ -957,6 +1025,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'warnings-only' });
         auth.listUsers.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { users: [], pageToken: 'recover' };
         });
         await runInactivitySweep(ctx);
@@ -982,6 +1051,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         auth.listUsers.mockResolvedValueOnce({ users: [authUser], pageToken: 'resume' }).mockResolvedValue({ users: [other] });
         stripe.customers.list.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { data: [], has_more: false };
         });
         expect((await runInactivitySweep(ctx)).counts.queued).toBe(1);
@@ -999,6 +1069,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'dry-run' });
         auth.listUsers.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { users: [authUser] };
         });
         await runInactivitySweep(ctx);
@@ -1022,6 +1093,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         auth.listUsers.mockResolvedValue({ users: [] });
         stripe.customers.list.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS / 2;
+
             return { data: [], has_more: false };
         });
         const first = await runInactivitySweep(ctx);
@@ -1057,6 +1129,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             .mockResolvedValueOnce({ users: [other, authUser] });
         stripe.customers.list.mockResolvedValueOnce({ data: [], has_more: false }).mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { data: [], has_more: false };
         });
         expect((await runInactivitySweep(ctx)).capped).toBe(true);
@@ -1100,6 +1173,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         auth.listUsers.mockResolvedValue({ users: [authUser, { ...authUser, disabled: true }] });
         stripe.customers.list.mockImplementationOnce(async () => {
             now += INACTIVITY_BUDGET_MS;
+
             return { data: [], has_more: false };
         });
         const partial = await runInactivitySweep(ctx);
@@ -1118,6 +1192,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await config().set({ mode: 'dry-run' });
         stripe.customers.list.mockImplementationOnce(async () => {
             await db.doc(`userDeletionTombstones/${uid}`).set({ cleanupStatus: 'pending' });
+
             return { data: [], has_more: false };
         });
         await runInactivitySweep(ctx);
@@ -1129,10 +1204,12 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const replacementId = randomUUID();
         await config().set({ lastCompletedDryRun: { id, slot: 'a', finishedAt: Timestamp.fromMillis(now), eligibleCount: 26 } });
         const batch = db.batch();
+
         for (let index = 0; index < 26; index++) {
             const owner = uid + '-' + String(index).padStart(2, '0'); owners.push(owner);
             batch.set(db.doc(`users/${owner}/inactivityDryRunMatches/a`), { scanId: id });
         }
+
         batch.set(db.doc(`users/${uid}/inactivityDryRunMatches/b`), { scanId: replacementId });
         await batch.commit();
         const getUsers = vi.fn().mockResolvedValue({ users: [] });
@@ -1149,8 +1226,10 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     it('limits each ordering request to one Auth lookup of at most 100 members', async () => {
         const records = Array.from({ length: 101 }, (_, i) => inactivityRef(db, uid + '-' + String(i).padStart(3, '0')));
         const batch = db.batch();
+
         for (const ref of records) batch.set(ref, { uid: ref.parent.parent!.id, state: 'warned' });
         await batch.commit();
+
         try {
             const getUsers = vi.fn().mockResolvedValue({ users: [] });
             const first = await readInactivityAdmin(db, { getUsers }, { view: 'warned', projection: 'login-order' }, now);
@@ -1163,6 +1242,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
             expect(getUsers.mock.calls.map(([identifiers]) => identifiers.length)).toEqual([100, 1]);
         } finally {
             const cleanup = db.batch();
+
             for (const ref of records) cleanup.delete(ref);
             await cleanup.commit();
         }
@@ -1173,13 +1253,17 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const missing = uid + '-missing'; owners.push(missing);
         const other = uid + '-other'; owners.push(other);
         const batch = db.batch();
+
         for (const user of [uid, missing]) batch.set(db.doc(`users/${user}/inactivityDryRunMatches/a`), { scanId: id });
         batch.set(db.doc(`users/${other}/inactivityDryRunMatches/a`), { scanId: randomUUID() });
+
         for (const path of ['events/one', 'events/two', 'routes/one']) batch.set(db.doc(`users/${uid}/${path}`), {});
         await batch.commit();
+
         const getUsers = vi.fn().mockResolvedValue({ users: [{ ...authUser, metadata: {
             creationTime: '2018-01-01T00:00:00Z', lastSignInTime: '2021-01-01T00:00:00Z', lastRefreshTime: '2026-11-01T00:00:00Z',
         } }] });
+
         const directory = await readInactivityAdmin(db, { getUsers }, { view: 'eligible', projection: 'login-order' }, now);
         expect(directory.loginOrder).toEqual([{ uid, lastLoginAt: Date.UTC(2021, 0, 1) }, { uid: missing, lastLoginAt: null }]);
         expect(directory.accounts).toEqual([]);
@@ -1191,6 +1275,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(stale.accounts).toEqual([]); expect(getUsers).not.toHaveBeenCalled();
         await inactivityRef(db, uid).set({ uid, state: 'cancelled' });
         await db.doc(`userDeletionTombstones/${uid}`).set({ source: 'manual', cleanupStatus: 'pending' });
+
         for (const view of ['warned', 'pending-deletion'] as const) {
             const removed = await readInactivityAdmin(db, { getUsers }, { view, accountUids: [uid] }, now);
             expect(removed.accounts).toEqual([]); expect(getUsers).not.toHaveBeenCalled();
@@ -1228,6 +1313,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const view = await readInactivityAdmin(db, { getUsers }, { view: 'queued' }, now);
         expect(view.accounts).toEqual([{ uid, email: 'current@example.invalid', authPresent: true, eventCount: 0, queuedAt: now,
             acceptedAt: null, deleteAfter: null, requestedAt: null, detail: 'Awaiting confirmed warning delivery.' }]);
+
         for (const privateValue of ['private-lease-canary', episode.generation, episode.emailHash, episode.billingRevision, authUser.email])
             expect(JSON.stringify(view)).not.toContain(privateValue);
         expect(view.settings).toEqual({ mode: 'enforce', warningDailyLimit: 100, deletionDailyLimit: 25, revision: 0 });
@@ -1236,10 +1322,12 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
     });
     it('paginates equal-state episodes and includes pending deletion markers after root cleanup', async () => {
         const batch = db.batch();
+
         for (let n = 0; n < 26; n++) {
             const owner = `${uid}-${String(n).padStart(2, '0')}`; owners.push(owner);
             batch.set(inactivityRef(db, owner), { uid: owner, state: 'warned', expireAt: Timestamp.fromMillis(now + INACTIVITY_DAY_MS) });
         }
+
         await batch.commit();
         const getUsers = vi.fn().mockResolvedValue({ users: [] });
         const first = await readInactivityAdmin(db, { getUsers }, { view: 'warned' }, now);

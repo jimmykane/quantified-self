@@ -85,6 +85,7 @@ export interface AssistantEvidence {
 }
 
 export type AssistantChartType = 'line' | 'bar';
+
 export type AssistantChartXAxisType = 'time' | 'linear' | 'category';
 
 export interface AssistantChartPoint {

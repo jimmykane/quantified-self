@@ -18,6 +18,7 @@ export const impersonateUser = onAdminCall<ImpersonateUserRequest, TokenResponse
     memory: '256MiB',
 }, async (request) => {
     const targetUid = request.data.uid;
+
     if (!targetUid || typeof targetUid !== 'string') {
         throw new HttpsError('invalid-argument', 'The function must be called with a valid user UID.');
     }
@@ -60,6 +61,7 @@ export const stopImpersonation = onCall({
     enforceAppCheck(request);
 
     const adminUid = request.auth.token.impersonatedBy;
+
     if (typeof adminUid !== 'string' || adminUid.length === 0) {
         throw new HttpsError('permission-denied', 'The current session is not impersonating another user.');
     }
@@ -68,6 +70,7 @@ export const stopImpersonation = onCall({
 
     try {
         const adminUser = await auth.getUser(adminUid);
+
         if (adminUser.disabled || adminUser.customClaims?.admin !== true) {
             throw new HttpsError('permission-denied', 'The original admin session is no longer eligible for restoration.');
         }
@@ -83,6 +86,7 @@ export const stopImpersonation = onCall({
     try {
         const customToken = await createFirebaseCustomToken(adminUid);
         logger.info(`User ${request.auth.uid} ended impersonation and returned to admin ${adminUid}`);
+
         return {
             token: customToken
         };
