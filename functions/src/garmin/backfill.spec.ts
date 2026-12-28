@@ -27,6 +27,7 @@ const runTransactionHandler = async (handler: any) => handler({
     get: transactionGetMock,
     set: (_ref: unknown, data: Record<string, unknown>, options: unknown) => {
         setMock(data, options);
+
         for (const [key, value] of Object.entries(data)) {
             if (value === DELETE_FIELD) delete metaState[key];
             else metaState[key] = value;
@@ -57,7 +58,9 @@ const collectionObj = {
 
 // Wiring
 limitMock.mockReturnValue(queryObj); // limit() -> query
+
 docMock.mockReturnValue(docObj); // doc() -> doc
+
 collectionMock.mockReturnValue(collectionObj); // collection() -> collection
 
 vi.mock('firebase-admin', () => ({
@@ -135,6 +138,7 @@ import * as tokens from '../tokens';
 
 describe('Garmin Backfill', () => {
     let context: any;
+
     const connectedToken = {
         id: 'tokenId',
         serviceName: ServiceNames.GarminAPI,
@@ -193,6 +197,7 @@ describe('Garmin Backfill', () => {
                     })
                 };
             }
+
             if (name === 'users') {
                 return {
                     doc: vi.fn().mockReturnValue({ // .doc(uid)
@@ -205,11 +210,13 @@ describe('Garmin Backfill', () => {
                                     })
                                 };
                             }
+
                             return collectionObj;
                         })
                     })
                 };
             }
+
             return collectionObj; // Fallback
         });
 
@@ -262,7 +269,9 @@ describe('Garmin Backfill', () => {
 
     it.each(['app-check', 'auth', 'pro'])('retains the %s gate before background admission', async gate => {
         if (gate === 'app-check') context.app = undefined;
+
         if (gate === 'auth') context.auth = undefined;
+
         if (gate === 'pro') vi.mocked(utils.hasProAccess).mockResolvedValue(false);
         await expect((backfillGarminAPIActivities as any)({ startDate: '2026-08-01', endDate: '2026-08-11', background: true }, context)).rejects.toThrow();
         expect(startManualActivityHistory).not.toHaveBeenCalled();
@@ -309,6 +318,7 @@ describe('Garmin Backfill', () => {
         vi.mocked(requestHelper.get).mockImplementationOnce(async () => {
             expect(metaState.activitySyncCutoffMs).toBe(startedAt);
             expect(metaState.activityNotificationHistoryEndMs).toBe(+new Date('2026-08-10'));
+
             return {};
         });
         await processGarminBackfill('testUserID', new Date('2026-08-01'), new Date('2026-08-10'));
@@ -320,6 +330,7 @@ describe('Garmin Backfill', () => {
         const runId = '00000000-0000-4000-8000-000000000001';
         Object.assign(metaState, { connectionState: 'connected', providerUserId: 'garmin-user-123', connectionStateGeneration: 'connection' });
         transactionGetMock.mockResolvedValueOnce({ exists: true, data: () => ({ ...metaState }) });
+
         if (kind !== 'automatic') transactionGetMock.mockResolvedValueOnce({ exists: true, data: () => ({ activeOAuthCredentialGeneration: 'credential' }) });
         const execution = kind === 'legacy' ? undefined : { runId, reimportCompletedActivities: kind === 'manual', inTransaction: vi.fn(), beforeRequest: vi.fn() } as unknown as HistoryExecution;
         vi.mocked(requestHelper.get).mockImplementationOnce(async () => {
@@ -329,6 +340,7 @@ describe('Garmin Backfill', () => {
                 providerUserId: 'garmin-user-123', connectionGeneration: 'connection', credentialGeneration: 'credential',
                 ...(kind === 'manual' ? { runId } : {}),
             });
+
             return {};
         });
         await processGarminBackfill('testUserID', new Date('2026-08-01'), new Date('2026-08-10'), execution);
@@ -337,11 +349,13 @@ describe('Garmin Backfill', () => {
 
     it('keeps one cutoff across coordinator windows and retries', async () => {
         const startedAt = Date.now() - 3600000;
+
         const execution: HistoryExecution = {
             userID: 'testUserID', serviceName: ServiceNames.GarminAPI, runId: 'run',
             tokenPath: 'token', providerUserId: 'account', cooldownStartedAtMs: startedAt,
             requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         metaState.connectionHistoryReservation = execution.runId;
         await withHistoryExecution(execution, () => processGarminBackfill('testUserID', new Date('2026-08-01'), new Date('2026-08-05'), execution));
         vi.setSystemTime(Date.now() + 600000);
@@ -362,6 +376,7 @@ describe('Garmin Backfill', () => {
             tokenPath: 'token', providerUserId: 'account', cooldownStartedAtMs: Date.now(),
             requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         vi.mocked(tokens.getTokenData).mockResolvedValueOnce({ ...connectedToken, permissions });
 
         const result = processGarminBackfill('testUserID', new Date('2026-08-01'), new Date('2026-08-05'), execution);
@@ -376,11 +391,13 @@ describe('Garmin Backfill', () => {
         const latestCutoff = Date.now();
         metaState.activitySyncCutoffMs = latestCutoff;
         metaState.activityNotificationHistoryEndMs = latestCutoff + 86400000;
+
         const execution: HistoryExecution = {
             userID: 'testUserID', serviceName: ServiceNames.GarminAPI, runId: 'run',
             tokenPath: 'token', providerUserId: 'account', cooldownStartedAtMs: latestCutoff - 3600000,
             requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         await withHistoryExecution(execution, () => processGarminBackfill('testUserID', new Date('2026-08-01'), new Date('2026-08-10'), execution));
         expect(metaState.activitySyncCutoffMs).toBe(latestCutoff);
         expect(metaState.activityNotificationHistoryEndMs).toBe(latestCutoff + 86400000);
@@ -690,6 +707,7 @@ describe('Garmin Backfill', () => {
                 errorMessage: 'start date before min start time of 2023-04-15T00:00:00Z'
             }
         };
+
         (requestHelper.get as any)
             .mockRejectedValueOnce(garminError)
             .mockResolvedValueOnce({ success: true });

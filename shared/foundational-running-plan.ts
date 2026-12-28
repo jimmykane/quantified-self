@@ -6,23 +6,29 @@ import type { PlanTemplate, TemplateSession } from './training-plan-templates';
 function step(id: string, seconds: number | null, note: string, purpose: WorkoutStepV1['purpose'] = 'work'): WorkoutStepV1 {
   return { kind: 'step', id, purpose, ending: seconds === null ? { kind: 'manual' } : { kind: 'time', seconds }, targets: [], note };
 }
+
 function session(day: number, title: string, ...nodes: WorkoutStructureV1['nodes']): TemplateSession {
   return { day, title, structure: { version: 1, sport: ActivityTypes.Running, nodes } };
 }
+
 function easy(seconds: number, percent: number, cue: string) {
   return step('run', seconds, cue + ' Aim for ' + percent + '% of your maximum heart rate.');
 }
+
 const openFinish = () => step('cooldown', null, 'Cool down at your own pace. Finish when ready.', 'cooldown');
 const openRun = () => step('continue', null, 'Continue at an easy rhythm until you choose to finish.');
+
 function repeats(count: number, fast: number, recover: number): WorkoutStructureV1['nodes'][number] {
   return { kind: 'repeat', id: 'intervals', count, steps: [
     step('stride', fast, 'Run fast with a smooth rhythm, below an all-out sprint.'),
     step('recover', recover, 'Jog slowly or walk between efforts.', 'recovery'),
   ] };
 }
+
 function warmup(seconds: number, percent: number) {
   return step('warmup', seconds, 'Start easily at about ' + percent + '% of your maximum heart rate.', 'warmup');
 }
+
 const openTenMinutes = () => step('cooldown', null, 'Cool down easily for about 10 minutes. Finish this step manually.', 'cooldown');
 
 export const FOUNDATIONAL_RUNNING_PLAN: PlanTemplate = {

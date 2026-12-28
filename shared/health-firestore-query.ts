@@ -35,9 +35,11 @@ function providerFilter(field: string, providers: readonly string[]): HealthFire
   if (providers.length === 1) {
     return { field, operator: '==', value: providers[0] };
   }
+
   if (providers.length > 1) {
     return { field, operator: 'in', value: [...providers] };
   }
+
   return null;
 }
 
@@ -45,9 +47,11 @@ function sourceRecordMetricFilter(metricIds: readonly string[]): HealthFirestore
   if (metricIds.length === 1) {
     return { field: 'metricIds', operator: 'array-contains', value: metricIds[0] };
   }
+
   if (metricIds.length > 1) {
     return { field: 'metricIds', operator: 'array-contains-any', value: [...metricIds] };
   }
+
   return null;
 }
 
@@ -55,9 +59,11 @@ function chunkMetricFilter(metricIds: readonly string[]): HealthFirestoreFilterP
   if (metricIds.length === 1) {
     return { field: 'metricId', operator: '==', value: metricIds[0] };
   }
+
   if (metricIds.length > 1) {
     return { field: 'metricId', operator: 'in', value: [...metricIds] };
   }
+
   return null;
 }
 
@@ -66,13 +72,16 @@ export function planHealthFirestoreQueries(
   options: HealthRangeQueryNormalizationOptions = {},
 ): HealthFirestoreQueryPlans {
   const query = normalizeHealthRangeQuery(queryValue, options);
+
   // A provider predicate takes precedence so provider + metric queries do not
   // require a combinatorial provider/metric/date index. The shared projector
   // applies every requested filter to the bounded result set afterward.
   const sourceRecordFilter = providerFilter('source.provider', query.providers)
     || sourceRecordMetricFilter(query.metricIds);
+
   const chunkFilter = providerFilter('provider', query.providers)
     || chunkMetricFilter(query.metricIds);
+
   return {
     query,
     sourceRecords: {

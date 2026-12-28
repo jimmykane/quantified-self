@@ -5,6 +5,7 @@ import { authenticateGarminWebhook } from './webhook-auth';
 
 const SECRET = 'a'.repeat(64);
 const FUNCTION = 'receiveGarminAPIHealthData';
+
 const FUNCTIONS = [
   FUNCTION, 'insertGarminAPIActivityFileToQueue', 'deauthorizeGarminAPIUsers', 'receiveGarminAPIUserPermissions',
 ];
@@ -22,6 +23,7 @@ describe('Garmin webhook authentication', () => {
     // Prove the shared guard never reads untrusted callback data.
     Object.defineProperty(request, 'body', { get() { throw new Error('body accessed'); } });
     Object.defineProperty(request, 'rawBody', { get() { throw new Error('rawBody accessed'); } });
+
     return { accepted: authenticateGarminWebhook(request as Request, response as unknown as Response, functionName), response };
   }
 
@@ -72,6 +74,7 @@ describe('Garmin webhook authentication', () => {
       expect(accepted).toBe(false);
       expect(response.status).toHaveBeenCalledWith(403);
     }
+
     expect(logger.info).not.toHaveBeenCalled();
     expect(authenticate(`/${SECRET}/API`, 'POST', functionName).accepted).toBe(true);
     expect(authenticate(`/${functionName}/${SECRET}/API`, 'POST', functionName).accepted).toBe(true);

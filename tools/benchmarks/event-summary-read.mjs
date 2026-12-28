@@ -3,14 +3,17 @@ import path from 'node:path';
 import cp from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+
 // Usage: node tools/benchmarks/event-summary-read.mjs <baseline-git-ref>
 // Synthetic CPU benchmark: excludes module startup, Firestore/network and browser rendering.
 const root = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
 const require = createRequire(root + '/package.json');
 const esbuild = require('esbuild'), ts = require('typescript');
 const base = process.argv[2];
+
 if (!base)
     throw new Error('Supply the baseline Git ref to compare with the current working tree.');
+
 const baselineCommit = cp.execFileSync('git', ['rev-parse', '--verify', base + '^{commit}'], { cwd: root, encoding: 'utf8' }).trim();
 const outDir = fs.mkdtempSync(root + '/.qs-summary-bench-');
 const tablePath = 'src/app/components/event-table/event.table.component.ts';
@@ -21,6 +24,7 @@ const dashboardPath = 'src/app/components/dashboard/dashboard.component.ts';
 const tilesPath = 'src/app/helpers/dashboard-tile-view-model.helper.ts';
 const methods = ['buildEventRowContentKey', 'readDeviceNameItemsForCacheKey', 'readStatsForCacheKey', 'safeCallForCacheKey', 'normalizeCacheValue', 'getDeviceNamesFromStat'];
 const results = { runtime: process.version, events: 438, numericStats: 80, warmups: 3, samples: 11, baseline: base, baselineCommit, variants: {} };
+
 try {
     for (const variant of ['baseline', 'current']) {
         const read = rel => variant === 'baseline' ? cp.execFileSync('git', ['show', baselineCommit + ':' + rel], { cwd: root, encoding: 'utf8' }) : fs.readFileSync(root + '/' + rel, 'utf8');
@@ -33,16 +37,22 @@ try {
         const identityMethods = ['areEventsEquivalentByIdentity', 'buildEventsIdentityKey', 'getEventStableID', 'getEventStableStartDate'];
         const dashboardBodies = dashboardClass.members.filter(n => identityMethods.includes(n.name?.getText(dashboard))).map(n => n.getText(dashboard)).join('\n');
         let duplicateOperators;
+
         function findLivePipe(node) {
             if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
                 && node.expression.name.text === 'pipe' && /\.getEvent(?:Summaries|s)By\(/.test(node.expression.expression.getText(dashboard))) {
                 const index = node.arguments.findIndex(arg => arg.getText(dashboard).startsWith('distinctUntilChanged('));
+
                 if (index >= 0) duplicateOperators = node.arguments.slice(0, index + 1).map(arg => arg.getText(dashboard)).join(',\n');
             }
+
             ts.forEachChild(node, findLivePipe);
         }
+
         findLivePipe(dashboard);
+
         if (!duplicateOperators) throw new Error('Cannot locate dashboard duplicate filtering for ' + variant);
+
         const entry = `
 import '@angular/compiler';
 import {performance} from 'node:perf_hooks';
@@ -96,21 +106,26 @@ assert.equal(emissions,1);
 report.changedEmissionPairMs=measure(()=>{live.next(changedEvents);live.next(events)});
 assert.equal(emissions,1+2*(3+11));subscription.unsubscribe();
 console.log(JSON.stringify(report));`;
+
         const file = path.join(outDir, variant + '.mjs');
         await esbuild.build({ stdin: { contents: entry, sourcefile: 'summary-bench.ts', loader: 'ts', resolveDir: root }, outfile: file, bundle: true, packages: 'external', platform: 'node', format: 'esm', tsconfig: root + '/src/tsconfig.app.json', logLevel: 'silent', plugins: variant === 'baseline' ? [{ name: 'baseline', setup(b) { b.onLoad({ filter: /data-table-abstract\.directive\.ts$|dashboard-tile-view-model\.helper\.ts$|shared\/event-(?:stat-aggregation|summary)\.ts$/ }, args => ({ contents: read(path.relative(root, args.path)), loader: 'ts' })); } }] : [] });
         const report = JSON.parse(cp.execFileSync(process.execPath, [file], { cwd: root, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024, env: { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' } }));
         results.variants[variant] = report;
     }
+
     const a = results.variants.baseline, b = results.variants.current;
     results.displayParity = JSON.stringify(a.values) === JSON.stringify(b.values);
     results.aggregationParity = JSON.stringify(a.aggregation) === JSON.stringify(b.aggregation);
     results.tileInputParity = JSON.stringify(a.tileValues) === JSON.stringify(b.tileValues);
+
     for (const r of Object.values(results.variants)) {
         delete r.values;
         delete r.aggregation;
         delete r.tileValues;
     }
+
     console.log(JSON.stringify(results, null, 2));
+
     if (!results.displayParity || !results.aggregationParity || !results.tileInputParity)
         process.exitCode = 1;
 }

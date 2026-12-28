@@ -109,12 +109,14 @@ const WAHOO_WORKOUT_TYPES_BY_ACTIVITY_TYPE = new Map<ActivityTypes, WahooWorkout
 ]);
 
 const WAHOO_WORKOUT_TYPES_BY_ID = new Map<number, WahooWorkoutType>();
+
 for (const workoutType of WAHOO_WORKOUT_TYPES_BY_ACTIVITY_TYPE.values()) {
   WAHOO_WORKOUT_TYPES_BY_ID.set(workoutType.id, workoutType);
 }
 
 export function resolveCanonicalActivityTypes(value: unknown): ActivityTypes[] {
   const values = Array.isArray(value) ? value : [value];
+
   return Array.from(new Set(values
     .map(activityType => resolveCompatibleActivityType(activityType))
     .filter((activityType): activityType is ActivityTypes => activityType !== null)));
@@ -122,12 +124,15 @@ export function resolveCanonicalActivityTypes(value: unknown): ActivityTypes[] {
 
 export function resolveWahooWorkoutType(value: unknown): WahooWorkoutType | null {
   const activityTypes = resolveCanonicalActivityTypes(value);
+
   if (activityTypes.length > 1) {
     return MULTISPORT_WORKOUT_TYPE;
   }
+
   if (activityTypes.length === 0) {
     return null;
   }
+
   return WAHOO_WORKOUT_TYPES_BY_ACTIVITY_TYPE.get(activityTypes[0]) || null;
 }
 
@@ -135,6 +140,7 @@ export function getWahooWorkoutTypeById(value: unknown): WahooWorkoutType | null
   if (typeof value !== 'number' || !Number.isInteger(value)) {
     return null;
   }
+
   return WAHOO_WORKOUT_TYPES_BY_ID.get(value) || null;
 }
 

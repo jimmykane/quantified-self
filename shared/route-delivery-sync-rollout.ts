@@ -10,11 +10,13 @@ export const ROUTE_DELIVERY_SYNC_ROUTE_ALLOWED_UIDS: Record<RouteDeliverySyncRou
 
 export function isRouteDeliverySyncRouteUIDAllowlisted(routeId: RouteDeliverySyncRouteId, uid: string): boolean {
     const normalizedUID = `${uid || ''}`.trim();
+
     if (!normalizedUID) {
         return false;
     }
 
     const allowlist = ROUTE_DELIVERY_SYNC_ROUTE_ALLOWED_UIDS[routeId];
+
     if (!Array.isArray(allowlist)) {
         return false;
     }

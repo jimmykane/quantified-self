@@ -8,14 +8,17 @@ export interface DailyWorkoutDeliveryPreferences {
 
 export function parseDailyWorkoutDeliveryPreferences(value: unknown): DailyWorkoutDeliveryPreferences {
   if (value === undefined) return { enabled: false, providers: [] };
+
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Invalid daily delivery preferences.');
   const input = value as Record<string, unknown>;
   const providers = input.providers;
+
   if (Object.keys(input).some(key => !['enabled', 'providers'].includes(key)) || typeof input.enabled !== 'boolean'
     || !Array.isArray(providers) || providers.length > PLANNED_WORKOUT_PROVIDER_IDS.length
     || new Set(providers).size !== providers.length
     || providers.some(provider => !PLANNED_WORKOUT_PROVIDER_IDS.includes(provider))
     || input.enabled && providers.length === 0) throw Error('Choose at least one supported delivery service.');
+
   return { enabled: input.enabled, providers: PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => providers.includes(provider)) };
 }
 

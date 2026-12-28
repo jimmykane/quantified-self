@@ -14,9 +14,11 @@ export function getCOROSQueueRevisionIdentity(
 ): string | null {
   const openId = typeof queueItem.openId === 'string' ? queueItem.openId.trim() : '';
   const dateCreated = Number(queueItem.dateCreated);
+
   const legacyIdentity = openId && Number.isFinite(dateCreated)
     ? `legacy:${dateCreated}:${openId}`
     : null;
+
   return getQueueRevisionIdentity(queueItem, legacyIdentity);
 }
 

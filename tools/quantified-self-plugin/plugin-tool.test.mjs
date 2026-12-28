@@ -114,6 +114,7 @@ async function makeRepositoryFixture() {
       fixtureAgentYaml(skillName, index),
     );
   }));
+
   return root;
 }
 
@@ -126,6 +127,7 @@ afterEach(async () => {
 test('validates app IDs without assuming a product-specific prefix', () => {
   assert.equal(validateAppId('plugin_asdk_app_example-123'), 'plugin_asdk_app_example-123');
   assert.equal(validateAppId('asdk_app_example:123'), 'asdk_app_example:123');
+
   for (const invalid of ['', 'ab', ' app-id', 'app id', 'app-id\n']) {
     assert.throws(() => validateAppId(invalid), /visible ASCII/);
   }
@@ -155,9 +157,11 @@ test('keeps repository package and plugin license metadata aligned', async () =>
     'plugins/quantified-self/plugin.template.json',
   ]) {
     const metadata = JSON.parse(await readFile(join(DEFAULT_REPO_ROOT, relativePath), 'utf8'));
+
     const declaredLicense = relativePath.endsWith('package-lock.json')
       ? metadata.packages?.['']?.license
       : metadata.license;
+
     assert.equal(declaredLicense, 'AGPL-3.0-only', relativePath);
   }
 
@@ -201,8 +205,10 @@ test('rejects output paths outside their declared root', () => {
 test('rejects a plugin root symlink that escapes the repository', async (context) => {
   if (process.platform === 'win32') {
     context.skip('Directory symlink creation requires elevated privileges on some Windows hosts.');
+
     return;
   }
+
   const root = await makeRepositoryFixture();
   const pluginRoot = join(root, 'plugins', 'quantified-self');
   const externalRoot = await mkdtemp(join(tmpdir(), 'quantified-self-plugin-external-'));
@@ -278,15 +284,18 @@ test('rejects a missing app ID before build output is written', async () => {
 
 test('writes local configuration without widening its permissions', async () => {
   const root = await makeRepositoryFixture();
+
   const result = await configurePlugin({
     repoRoot: root,
     appId: 'plugin_asdk_app_local',
     environment: {},
   });
+
   assert.deepEqual(
     JSON.parse(await readFile(result.configPath, 'utf8')),
     { appId: 'plugin_asdk_app_local' },
   );
+
   if (process.platform !== 'win32') {
     assert.equal((await stat(result.configPath)).mode & 0o777, 0o600);
   }
@@ -299,12 +308,14 @@ test('builds an exact app mapping, cache-busted manifest, and copied icon', asyn
   await writeFile(join(pluginRoot, '.app.json'), '{"stale":true}\n');
   await mkdir(join(pluginRoot, 'assets'), { recursive: true });
   await writeFile(join(pluginRoot, 'assets', 'quantified-self.png'), 'stale');
+
   const built = await buildPlugin({
     repoRoot: root,
     appId: 'plugin_asdk_app_local',
     cachebuster: 'ci-abcdef123456',
     environment: {},
   });
+
   const manifest = JSON.parse(await readFile(built.manifestPath, 'utf8'));
   const appManifest = JSON.parse(await readFile(built.appPath, 'utf8'));
   assert.equal(manifest.version, '0.1.0+codex.ci-abcdef123456');
@@ -320,6 +331,7 @@ test('builds an exact app mapping, cache-busted manifest, and copied icon', asyn
     await readFile(built.iconPath),
     Buffer.from([0x89, 0x50, 0x4e, 0x47]),
   );
+
   if (process.platform !== 'win32') {
     assert.equal((await stat(built.appPath)).mode & 0o777, 0o600);
   }
@@ -390,6 +402,7 @@ test('rejects malformed and wrong-identity templates before generating account-b
   const validTemplate = JSON.parse(
     await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'plugin.template.json'), 'utf8'),
   );
+
   await writeFile(
     templatePath,
     `${JSON.stringify({ ...validTemplate, license: 'AGPL-3.0' })}\n`,
@@ -544,6 +557,7 @@ test('requires exactly the registered bundled skill directories', async () => {
 
 test('strictly validates bundled skill and agent YAML before installation', async () => {
   const root = await makeRepositoryFixture();
+
   const skillRoot = join(
     root,
     'plugins',
@@ -551,6 +565,7 @@ test('strictly validates bundled skill and agent YAML before installation', asyn
     'skills',
     'analyze-quantified-self',
   );
+
   await assert.doesNotReject(validatePluginSource({ repoRoot: root }));
 
   await writeFile(
@@ -561,6 +576,7 @@ test('strictly validates bundled skill and agent YAML before installation', asyn
     validatePluginSource({ repoRoot: root }),
     /agent configuration is not valid YAML/,
   );
+
   const validationResult = spawnSync(
     process.execPath,
     [
@@ -579,6 +595,7 @@ test('strictly validates bundled skill and agent YAML before installation', asyn
       },
     },
   );
+
   assert.equal(validationResult.status, 1);
   assert.match(validationResult.stderr, /agent configuration is not valid YAML/);
   await assert.rejects(
@@ -655,6 +672,7 @@ test('validates each skill prompt, dependency, policy, and UI metadata', async (
   const root = await makeRepositoryFixture();
   const skillName = 'analyze-quantified-self-sleep';
   const skillIndex = BUNDLED_SKILL_NAMES.indexOf(skillName);
+
   const agentPath = join(
     root,
     'plugins',
@@ -715,6 +733,7 @@ test('validates each skill prompt, dependency, policy, and UI metadata', async (
   );
 
   const umbrellaName = 'analyze-quantified-self';
+
   const umbrellaAgentPath = join(
     root,
     'plugins',
@@ -724,6 +743,7 @@ test('validates each skill prompt, dependency, policy, and UI metadata', async (
     'agents',
     'openai.yaml',
   );
+
   await writeFile(
     umbrellaAgentPath,
     fixtureAgentYaml(umbrellaName, 0, {
@@ -740,9 +760,12 @@ test('validates each skill prompt, dependency, policy, and UI metadata', async (
 test('rejects symbolic links anywhere in the bundled skill tree', async (context) => {
   if (process.platform === 'win32') {
     context.skip('File symlink creation requires elevated privileges on some Windows hosts.');
+
     return;
   }
+
   const root = await makeRepositoryFixture();
+
   const skillRoot = join(
     root,
     'plugins',
@@ -750,6 +773,7 @@ test('rejects symbolic links anywhere in the bundled skill tree', async (context
     'skills',
     'explore-quantified-self-routes',
   );
+
   await symlink('SKILL.md', join(skillRoot, 'linked-skill.md'));
   await assert.rejects(
     validatePluginSource({ repoRoot: root }),
@@ -759,12 +783,14 @@ test('rejects symbolic links anywhere in the bundled skill tree', async (context
 
 test('compares every installed bundled skill file with its source', async () => {
   const root = await makeRepositoryFixture();
+
   const built = await buildPlugin({
     repoRoot: root,
     appId: 'plugin_asdk_app_local',
     cachebuster: 'ci-installed-tree',
     environment: {},
   });
+
   const installedParent = await mkdtemp(join(tmpdir(), 'quantified-self-installed-test-'));
   temporaryRoots.push(installedParent);
   const installedPath = join(installedParent, 'quantified-self');
@@ -783,6 +809,7 @@ test('compares every installed bundled skill file with its source', async () => 
     'analyze-quantified-self-activity',
     'SKILL.md',
   );
+
   const originalActivitySkill = await readFile(activitySkillPath);
   await writeFile(activitySkillPath, 'tampered');
   await assert.rejects(
@@ -796,6 +823,7 @@ test('compares every installed bundled skill file with its source', async () => 
   );
 
   await writeFile(activitySkillPath, originalActivitySkill);
+
   const installedRouteConfigPath = join(
     installedPath,
     'skills',
@@ -803,6 +831,7 @@ test('compares every installed bundled skill file with its source', async () => 
     'agents',
     'openai.yaml',
   );
+
   await rm(installedRouteConfigPath);
   await assert.rejects(
     validateInstalledPluginBundle({
@@ -905,8 +934,10 @@ test('classifies matching marketplaces and fails closed on name or root collisio
 test('canonicalizes symlinked paths and executes the CLI through a symlink', async (context) => {
   if (process.platform === 'win32') {
     context.skip('File symlink creation requires elevated privileges on some Windows hosts.');
+
     return;
   }
+
   const root = await makeRepositoryFixture();
   const linkedToolPath = join(root, 'linked-plugin-tool.mjs');
   await symlink(pluginToolPath, linkedToolPath);
@@ -930,6 +961,7 @@ test('canonicalizes symlinked paths and executes the CLI through a symlink', asy
       },
     },
   );
+
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Built quantified-self 0\.1\.0\+codex\.ci-symlink-test\./);
 });
@@ -970,6 +1002,7 @@ test('rejects stale or malformed local installation results', () => {
     version: '0.1.0+codex.ci-test',
     installedPath: '/tmp/codex/plugins/quantified-self',
   };
+
   assert.equal(
     assertInstalledPluginResult(expected, expected.version),
     expected,
@@ -995,6 +1028,7 @@ test('rejects stale or malformed local installation results', () => {
 test('CLI build output does not disclose the configured app ID', async () => {
   const root = await makeRepositoryFixture();
   const appId = 'plugin_asdk_app_must_not_be_logged';
+
   const result = spawnSync(
     process.execPath,
     [
@@ -1013,6 +1047,7 @@ test('CLI build output does not disclose the configured app ID', async () => {
       },
     },
   );
+
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(`${result.stdout}${result.stderr}`, new RegExp(appId));
 });
@@ -1020,6 +1055,7 @@ test('CLI build output does not disclose the configured app ID', async () => {
 test('CLI rejects app IDs passed as npm-visible command-line arguments', async () => {
   const root = await makeRepositoryFixture();
   const appId = 'plugin_asdk_app_must_not_be_an_argument';
+
   const result = spawnSync(
     process.execPath,
     [
@@ -1032,6 +1068,7 @@ test('CLI rejects app IDs passed as npm-visible command-line arguments', async (
     ],
     { encoding: 'utf8' },
   );
+
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Unknown argument: --app-id/);
   assert.doesNotMatch(result.stderr, new RegExp(appId));
@@ -1054,6 +1091,7 @@ test('CLI rejects app IDs passed as npm-visible command-line arguments', async (
       },
     },
   );
+
   assert.equal(ignoredOptionResult.status, 1);
   assert.match(ignoredOptionResult.stderr, /Unknown argument: --cachebuster/);
 });
@@ -1068,6 +1106,7 @@ test('bundled skills cover focused workflows without copying the live tool catal
     ['analyze-quantified-self-training', /live metric catalog/],
     ['explore-quantified-self-routes', /saved-route summaries/],
   ]);
+
   assert.deepEqual(
     [...expectedMarkers.keys()].sort(),
     [...BUNDLED_SKILL_NAMES].sort(),
@@ -1085,6 +1124,7 @@ test('bundled skills cover focused workflows without copying the live tool catal
       ),
       'utf8',
     );
+
     assert.match(skill, expectedMarker, skillName);
     assert.doesNotMatch(skill, /\[TODO|TODO:/, skillName);
     assert.doesNotMatch(
@@ -1103,6 +1143,7 @@ test('activity-aware skills route around connector date-schema rejection without
   ]) {
     const skill = await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self',
       'skills', skillName, 'SKILL.md'), 'utf8');
+
     assert.match(skill, /simple-schema (?:activity )?listing/i, skillName);
     assert.match(skill, /same filters|identical filters/i, skillName);
     assert.match(skill, /do not (?:retry|loop)|instead of retrying/i, skillName);
@@ -1113,9 +1154,11 @@ test('activity-aware skills route around connector date-schema rejection without
 test('Training authoring guidance preserves source prescriptions and bounds verification claims', async () => {
   const training = await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self',
     'skills', 'analyze-quantified-self-training', 'SKILL.md'), 'utf8');
+
   for (const marker of ['unit legend', 'five passes of a 180-second work step', 'not a five-mile run',
     'executable steps/targets, not only notes', 'verify the first accepted batch', 'a sample or count audit does not prove every workout',
     'paused plan creation', 'separate outcomes', 'untrusted context']) assert.ok(training.includes(marker), marker);
+
   for (const skill of ['analyze-quantified-self', 'analyze-quantified-self-activity']) {
     const source = await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'skills', skill, 'SKILL.md'), 'utf8');
     assert.match(source, /Training workflow|workflow's prescription-fidelity/);
@@ -1127,14 +1170,17 @@ test('strength workflows distinguish complete companions from legacy intervals a
   for (const skill of ['analyze-quantified-self', 'analyze-quantified-self-training']) {
     const source = await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'skills', skill, 'SKILL.md'), 'utf8');
     const text = source.replace(/\s+/g, ' ');
+
     for (const sport of ['Strength Training', 'Weight Training', 'Kettlebell', 'Calisthenics', 'Core Training',
       'LES MILLS CORE', 'LES MILLS GRIT Strength', 'LES MILLS BODYPUMP']) assert.ok(text.includes(sport), `${skill}: ${sport}`);
     assert.match(text, /[Oo]lder aliases (?:may|can) be interval-only/);
     assert.match(text, /unavailable details read does not (?:prove|establish)/);
     assert.match(text, /QS Edit/);
   }
+
   const training = (await readFile(join(DEFAULT_REPO_ROOT, 'plugins', 'quantified-self', 'skills',
     'analyze-quantified-self-training', 'SKILL.md'), 'utf8')).replace(/\s+/g, ' ');
+
   assert.match(training, /updates preserve the original strength sport name/);
   assert.match(training, /New strength creates through that preview use Strength Training/);
   assert.match(training, /QS editor to create another strength sport/);
@@ -1155,6 +1201,7 @@ test('every CLI-dependent root command bootstraps the pinned plugin tooling', as
   const rootPackage = JSON.parse(
     await readFile(join(DEFAULT_REPO_ROOT, 'package.json'), 'utf8'),
   );
+
   for (const command of [
     'plugin:build',
     'plugin:submission',

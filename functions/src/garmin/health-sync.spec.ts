@@ -67,6 +67,7 @@ function lifecycleGuards(providerIdentityPinned = true) {
 
 function tokenSnapshot(): admin.firestore.DocumentSnapshot {
   const get = vi.fn();
+
   const snapshot = {
     id: 'garmin-token-1',
     exists: true,
@@ -79,7 +80,9 @@ function tokenSnapshot(): admin.firestore.DocumentSnapshot {
       get,
     },
   } as unknown as admin.firestore.DocumentSnapshot;
+
   get.mockResolvedValue(snapshot);
+
   return snapshot;
 }
 
@@ -116,9 +119,11 @@ describe('Garmin Health callback synchronization', () => {
       .not.toHaveProperty('providerStatusCode');
     expect(JSON.stringify(getGarminHealthFailureTelemetry(new GarminHealthRequestError(700, 'private-token'), 'callback_request', 12)))
       .not.toContain('private');
+
     const hostile = Object.defineProperty(new GarminHealthRequestError(), 'statusCode', {
       get() { throw new Error('private-getter'); },
     });
+
     expect(getGarminHealthFailureTelemetry(hostile, 'callback_request', 12))
       .toMatchObject({ failureCategory: 'unclassified' });
   });
@@ -141,6 +146,7 @@ describe('Garmin Health callback synchronization', () => {
     const error = Object.assign(new Error('private-token/private-health'), {
       name: 'FirebaseError', code: 'unavailable', response: { body: 'private-provider-body' },
     });
+
     hoisted.getTokenData.mockRejectedValueOnce(error);
     const onStage = vi.fn();
     await expect(processGarminHealthQueueItem(
@@ -159,8 +165,10 @@ describe('Garmin Health callback synchronization', () => {
   it('bounds the authenticated callback and uses upload end as the revision order', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-04-29T06:00:00.000Z'));
+
     try {
       const initialGuards = lifecycleGuards();
+
       const result = await processGarminHealthQueueItem(
         queueItem(),
         tokenSnapshot(),
@@ -227,6 +235,7 @@ describe('Garmin Health callback synchronization', () => {
         observedAtMs: 1_777_424_460_000,
       },
     ];
+
     hoisted.mapGarminHealthSummaries.mockReturnValue(mappedResults);
 
     const first = await processGarminHealthQueueItem(
@@ -235,7 +244,9 @@ describe('Garmin Health callback synchronization', () => {
       'test-user',
       lifecycleGuards(),
     );
+
     const receivedAtMs = first.continuation.receivedAtMs;
+
     const resumedQueueItem = {
       ...queueItem(),
       garminHealthWriteCursor: 1,
@@ -304,6 +315,7 @@ describe('Garmin Health callback synchronization', () => {
       startTimeInSeconds: 1_760_000_000, durationInSeconds: 60, steps: 123,
       timeOffsetHeartRateSamples: { 15: 70, 60: 72, 72: 80 },
     }]);
+
     if (loggerFails) hoisted.loggerWarn.mockImplementationOnce(() => { throw new Error('synthetic logging outage'); });
 
     const result = await processGarminHealthQueueItem(queueItem(), tokenSnapshot(), 'test-user', lifecycleGuards());
@@ -319,6 +331,7 @@ describe('Garmin Health callback synchronization', () => {
         affectedSummaryCount: 1, discardedSampleCount: 1 },
     );
     const logs = JSON.stringify(hoisted.loggerWarn.mock.calls);
+
     for (const privateValue of ['private-provider-summary', 'garmin-user-1', 'test-user', 'garmin-access-token',
       'garmin-pull-token', '2025-10-09', '1760000000']) expect(logs).not.toContain(privateValue);
   });
@@ -326,14 +339,18 @@ describe('Garmin Health callback synchronization', () => {
   it('resumes unchanged normalized content and restarts when the monitoring interval grows', async () => {
     const actual = await vi.importActual<typeof import('./health')>('./health');
     hoisted.mapGarminHealthSummaries.mockImplementation(actual.mapGarminHealthSummaries);
+
     const summary = { summaryId: 'synthetic-summary', calendarDate: '2025-10-09',
       startTimeInSeconds: 1_760_000_000, durationInSeconds: 60, steps: 123,
       timeOffsetHeartRateSamples: { 15: 70, 61: 80 } };
+
     hoisted.requestGet.mockResolvedValueOnce([summary]);
     const first = await processGarminHealthQueueItem(queueItem(), tokenSnapshot(), 'test-user', lifecycleGuards());
+
     const resumedItem = { ...queueItem(), garminHealthWriteCursor: 1,
       garminHealthPayloadDigest: first.continuation.payloadDigest,
       garminHealthReceivedAtMs: first.continuation.receivedAtMs, garminHealthRecordsWritten: 1 };
+
     const changedTail = { ...summary, timeOffsetHeartRateSamples: { 15: 70, 90: 90 } };
     hoisted.requestGet.mockResolvedValueOnce([changedTail]);
 
@@ -381,14 +398,17 @@ describe('Garmin Health callback synchronization', () => {
 
   it.each([true, false])('retains safe request diagnostics and stages (identity pinned: %s)', async pinned => {
     hoisted.captureGuards.mockResolvedValue(lifecycleGuards(pinned));
+
     for (const error of [Object.assign(new Error('private-response'), { statusCode: 503 }),
       Object.assign(new Error('private-token'), { code: 'ETIMEDOUT' }), new ResponseBodyTooLargeError(10, 11),
       new DOMException('private-deadline', 'AbortError')]) {
       hoisted.requestGet.mockRejectedValueOnce(error);
       const onStage = vi.fn();
+
       const failure = await processGarminHealthQueueItem(
         queueItem(), tokenSnapshot(), 'test-user', lifecycleGuards(pinned), undefined, onStage,
       ).catch(caught => caught);
+
       expect(failure).toBeInstanceOf(GarminHealthRequestError);
       expect(onStage.mock.calls.map(([stage]) => stage)).toEqual(['token_refresh', pinned ? 'callback_request' : 'identity_request']);
       const telemetry = getGarminHealthFailureTelemetry(failure, onStage.mock.lastCall![0], 10);
