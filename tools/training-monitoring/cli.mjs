@@ -2,7 +2,9 @@ import { pathToFileURL } from 'node:url';
 import { buildTrainingMonitoring } from './definitions.mjs';
 import { applyTrainingMonitoring } from './apply.mjs';
 import { runMonitoringCli } from '../monitoring/cli.mjs';
+
 export { parseArguments, decodeMonitoringResponse } from '../monitoring/cli.mjs';
+
 export const main = args => runMonitoringCli(args, buildTrainingMonitoring, applyTrainingMonitoring);
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
