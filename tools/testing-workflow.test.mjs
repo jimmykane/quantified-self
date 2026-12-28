@@ -870,7 +870,30 @@ test('the actual Git diff permits only consistent root release versions and rout
   assert.equal(isVersionOnly(directory, code, mixed), true);
   assert.deepEqual(classify(directory, 'push', {}, mixed), { candidate: true, version_only: false, route: 'covered' });
   assert.deepEqual(prResult(mixed), { candidate: true, version_only: false, route: 'full' });
-  assert.deepEqual(prResult(mixed, code), expected);
+  const beforeRetarget = prResult(mixed, code);
+  assert.deepEqual(beforeRetarget, expected);
+  const changes = { base: { ref: { from: 'main' } } };
+  const afterRetarget = prResult(mixed, base, false, 'edited', changes);
+  assert.deepEqual(afterRetarget, { candidate: true, version_only: false, route: 'full' });
+
+  for (const [file, ids] of [['hosting-build-check.yml', ['build']], ['android-demo-apk.yml', ['apk', 'firebase-smoke']]]) {
+    const config = workflow(file);
+    const priorGithub = context('pull_request');
+    const editedGithub = context('pull_request');
+    editedGithub.event.action = 'edited';
+    editedGithub.event.changes = changes;
+    assert.ok(config.on.pull_request.types.includes('edited'));
+    assert.ok(evaluate(config.jobs.classify.if, editedGithub));
+
+    for (const id of ids) {
+      const job = config.jobs[id];
+      const before = { always: () => true, needs: { classify: { result: 'success', outputs: { version_only: String(beforeRetarget.version_only) } } } };
+      const after = { always: () => true, needs: { classify: { result: 'success', outputs: { version_only: String(afterRetarget.version_only) } } } };
+      assert.equal(evaluate(job.if, priorGithub, before), false);
+      assert.equal(evaluate(job.if, editedGithub, after), true);
+    }
+  }
+
   assert.throws(() => isVersionOnly(directory, 'a'.repeat(40), bump));
 });
 
@@ -878,6 +901,15 @@ test('ancillary PR workloads only skip after a successful exact diff classificat
   for (const [file, ids] of [['hosting-build-check.yml', ['build']], ['android-demo-apk.yml', ['apk', 'firebase-smoke']]]) {
     const config = workflow(file);
     assert.equal(config.jobs.classify.uses, './.github/workflows/_classify-version-change.yml');
+    assert.deepEqual(config.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'edited']);
+    const metadata = context('pull_request');
+    metadata.event.action = 'edited';
+    metadata.event.changes = { title: { from: 'Previous title' } };
+    assert.ok(!evaluate(config.jobs.classify.if, metadata));
+    const suffix = config.concurrency.group.match(/\$\{\{ github\.event\.action.*?\}\}/)?.[0];
+    assert.ok(suffix, 'Metadata edits must use an independent concurrency group');
+    assert.equal(evaluate(suffix, metadata), '-metadata');
+    assert.equal(evaluate(suffix, context('pull_request')), '');
 
     for (const id of ids) {
       const job = config.jobs[id];
@@ -886,6 +918,7 @@ test('ancillary PR workloads only skip after a successful exact diff classificat
       for (const [result, versionOnly, run] of [['success', 'true', false], ['success', 'false', true], ['failure', 'true', true], ['cancelled', '', true]]) {
         const extra = { always: () => true, needs: { classify: { result, outputs: { version_only: versionOnly } } } };
         assert.equal(evaluate(job.if, context('pull_request'), extra), run);
+        assert.ok(!evaluate(job.if, metadata, extra));
       }
     }
   }
@@ -1070,12 +1103,23 @@ test('CodeQL keeps branch baselines, fork/feature PR coverage and its scheduled 
   const codeql = workflow('codeql-analysis.yml');
   assert.deepEqual(codeql.on.push.branches, ['main', 'develop', 'feature/**']);
   assert.deepEqual(codeql.on.pull_request.branches, ['main', 'develop']);
-  assert.deepEqual(codeql.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'ready_for_review']);
+  assert.deepEqual(codeql.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'ready_for_review', 'edited']);
   assert.deepEqual(codeql.on.schedule, [{ cron: '0 23 * * 6' }]);
   assert.equal(codeql.on.pull_request_target, undefined);
   assert.deepEqual(Object.keys(codeql.jobs), ['classify', 'scan_route', 'analyze']);
   assert.equal(codeql.jobs.classify.uses, './.github/workflows/_classify-version-change.yml');
   assert.equal(codeql.jobs.scan_route.needs, 'classify');
+  const metadata = context('pull_request');
+  metadata.event.action = 'edited';
+  metadata.event.changes = { body: { from: 'Previous description' } };
+  const retarget = context('pull_request');
+  retarget.event.action = 'edited';
+  retarget.event.changes = { base: { ref: { from: 'develop' } } };
+  const extra = { always: () => true };
+  assert.ok(!evaluate(codeql.jobs.classify.if, metadata));
+  assert.ok(!evaluate(codeql.jobs.scan_route.if, metadata, extra));
+  assert.ok(evaluate(codeql.jobs.classify.if, retarget));
+  assert.ok(evaluate(codeql.jobs.scan_route.if, retarget, extra));
   const route = codeql.jobs.scan_route;
   assert.deepEqual(route.permissions, {});
   assert.deepEqual(route.outputs, { scan: '${{ steps.route.outputs.scan }}' });

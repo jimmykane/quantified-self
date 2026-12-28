@@ -271,7 +271,9 @@ selected routes. Skipped callers have distinct names. The version validator repe
 credential scan. The shared full gate and its deployment callers are unchanged. Hosting build checks, Android demo
 APK/smoke tests and CodeQL PR scans also skip verified version-only PRs. CodeQL continues protected-branch and scheduled
 scans. A feature-branch CodeQL push that defers a potential bump is covered by the PR scan if its complete diff includes
-other changes. Classification failures fall back to the full workload.
+other changes. Hosting, Android and CodeQL re-evaluate the diff when a PR is retargeted to a different base. Metadata-only
+edits skip their classifiers and workloads, and do not cancel an active Hosting or Android run. Classification failures fall
+back to the full workload.
 
 For PRs to `develop` that touch web build inputs beyond a verified version bump, the separate Hosting build check compiles beta and production
 from the PR merge commit. It uses synthetic pricing and release snapshots, the same bundle budgets and output

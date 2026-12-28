@@ -11,20 +11,20 @@ on:
   pull_request:
     # Targets, not source branches. Forks and other source branches still need PR scans.
     branches: [main, develop]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   schedule:
     - cron: '0 23 * * 6'
 
 jobs:
   classify:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')) }}
+    if: ${{ (github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base)) || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')) }}
     permissions:
       contents: read
     uses: ./.github/workflows/_classify-version-change.yml
 
   scan_route:
     needs: classify
-    if: ${{ always() }}
+    if: ${{ always() && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base) }}
     name: Select scan route
     runs-on: ubuntu-latest
     permissions: {}
