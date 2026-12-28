@@ -12,6 +12,7 @@ import { Agent } from 'node:https';
 import { lookup } from 'node:dns/promises';
 import fetch from 'node-fetch';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { z } from 'zod';
 import {
   getUserDeletionGuardStateInTransaction,
 } from '../shared/user-deletion-guard';
@@ -95,6 +96,8 @@ const MCP_OAUTH_CLEANUP_MAX_DOCUMENTS = 250;
 const CLIENT_METADATA_MAX_BYTES = 64 * 1024;
 const CLIENT_JWKS_MAX_BYTES = 64 * 1024;
 const CLIENT_JWKS_MAX_KEYS = 10;
+const OAUTH_STATE_MAX_LENGTH = 512;
+const CHATGPT_OAUTH_STATE_MAX_LENGTH = 4096;
 const CLIENT_ASSERTION_MAX_LENGTH = 16 * 1024;
 const CLIENT_ASSERTION_MAX_LIFETIME_MS = 10 * 60 * 1000;
 const CLIENT_ASSERTION_CLOCK_SKEW_MS = 60 * 1000;
@@ -1397,16 +1400,6 @@ function readMcpTokenTypeHint(value: unknown): McpTokenTypeHint {
     : null;
 }
 
-function readOptionalOAuthState(value: unknown): string | null {
-  if (value === undefined || value === null || value === '') {
-    return null;
-  }
-  if (typeof value !== 'string' || !/^[\x20-\x7E]{1,512}$/.test(value)) {
-    throw new McpOAuthError('invalid_request', 'state is invalid.');
-  }
-  return value;
-}
-
 export function normalizeOAuthScopes(value: unknown): McpOAuthScope[] {
   const requested = Array.isArray(value)
     ? value.map(scope => `${scope}`)
@@ -1443,7 +1436,7 @@ export function rejectRepeatedOAuthParameters(params: Record<string, unknown>): 
   }
 }
 
-function supportsChatGptDefaultScopes(clientId: string, redirectUri: string, metadata: ClientMetadata): boolean {
+function isVerifiedChatGptClient(clientId: string, redirectUri: string, metadata: ClientMetadata): boolean {
   if (
     metadata.client_id !== clientId
     || metadata.token_endpoint_auth_method !== 'private_key_jwt'
@@ -2077,14 +2070,27 @@ export function createMcpOAuthService(
         throw new McpOAuthError('invalid_client', 'redirect_uri is not registered by the client metadata document.');
       }
       const redirectHost = validateRedirectUri(redirectUri).host;
-      const useDefaultScopes = params.scope === undefined && supportsChatGptDefaultScopes(clientId, redirectUri, metadata);
+      const verifiedChatGptClient = isVerifiedChatGptClient(clientId, redirectUri, metadata);
+      const useDefaultScopes = params.scope === undefined && verifiedChatGptClient;
       let state: string | null = null;
       let codeChallenge: string;
       let audience: string;
       let scopes: McpOAuthScope[];
       try {
         rejectRepeatedOAuthParameters(params);
-        state = readOptionalOAuthState(params.state);
+
+        const parsedState = z.string()
+          .max(verifiedChatGptClient ? CHATGPT_OAUTH_STATE_MAX_LENGTH : OAUTH_STATE_MAX_LENGTH)
+          .refine(value => !/[^\x20-\x7E]/.test(value))
+          .nullish()
+          .safeParse(params.state);
+
+        if (!parsedState.success) {
+          throw new McpOAuthError('invalid_request', 'state is invalid.');
+        }
+
+        state = parsedState.data || null;
+
         if (params.response_type === undefined || params.response_type === null || params.response_type === '') {
           throw new McpOAuthError('invalid_request', 'response_type is required.');
         }
