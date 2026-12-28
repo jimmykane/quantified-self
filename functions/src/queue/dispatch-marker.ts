@@ -68,25 +68,32 @@ export async function cleanupQueueItemAfterUserDeletionGuard(
     params: CleanupQueueItemAfterUserDeletionGuardParams,
 ): Promise<void> {
     const db = admin.firestore();
+
     try {
         const collectionName = params.queueItemDocument.parent?.id;
+
         if (!collectionName) {
             logger.error(
                 `[${params.logPrefix}] Cannot determine queue collection for item ${params.queueItemId}; leaving item in place to avoid missing-doc Cloud Task retries.`,
             );
+
             return;
         }
+
         const tombstoneWritten = await markQueueItemDeletedForUserCleanup(
             collectionName,
             params.queueItemId,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
         );
+
         if (!tombstoneWritten) {
             logger.error(
                 `[${params.logPrefix}] Failed to write cleanup tombstone for queue item ${params.queueItemId}; leaving item in place to avoid missing-doc Cloud Task retries.`,
             );
+
             return;
         }
+
         await db.recursiveDelete(params.queueItemDocument);
         logger.info(
             `[${params.logPrefix}] Deleted queue item ${params.queueItemId} after deletion guard tripped before ${params.actionDescription}.`,
@@ -131,8 +138,10 @@ export async function updateQueueItemIfUserActive(
     params: UpdateQueueItemIfUserActiveParams,
 ): Promise<QueueItemUserGuardedUpdateResult> {
     const db = admin.firestore();
+
     const result = await db.runTransaction(async (transaction) => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
         } catch (error) {
@@ -143,18 +152,22 @@ export async function updateQueueItemIfUserActive(
             logger.warn(
                 `[${params.logPrefix}] Skipping ${params.actionDescription} for queue item ${params.queueItemId} because user ${params.userID} is missing or deletion is in progress.`,
             );
+
             return QueueItemUserGuardedUpdateResult.SkippedDeletedUser;
         }
 
         if (params.isCurrent) {
             const queueItemSnapshot = await transaction.get(params.queueItemDocument);
+
             const currentQueueItem = queueItemSnapshot.exists
                 ? queueItemSnapshot.data() as Record<string, unknown>
                 : null;
+
             if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
                 logger.info(
                     `[${params.logPrefix}] Skipping ${params.actionDescription} for stale queue item ${params.queueItemId}.`,
                 );
+
                 return QueueItemUserGuardedUpdateResult.NotCurrent;
             }
         }
@@ -164,10 +177,12 @@ export async function updateQueueItemIfUserActive(
             logger.info(
                 `[${params.logPrefix}] Skipping ${params.actionDescription} for queue item ${params.queueItemId} because its authority changed.`,
             );
+
             return QueueItemUserGuardedUpdateResult.NotCurrent;
         }
 
         await Promise.resolve(transaction.update(params.queueItemDocument, params.updateData));
+
         return QueueItemUserGuardedUpdateResult.Updated;
     });
 

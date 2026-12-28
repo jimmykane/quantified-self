@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { MAX_ISOLATED_HISTORY_FAILURES, MAX_OUTSTANDING_HISTORY_CHILDREN, createHistoryRun, historyProjection } from './model';
 import { advanceHistoryRun, type HistoryAdvanceDependencies } from './advance';
+
 const now = Date.parse('2026-09-14T12:00:00Z');
+
 function run() { return createHistoryRun('owner', ServiceNames.WahooAPI, { requested: true, rangePreset: '30_days', providerUserId: 'account', tokenPath: 'tokens/account', rootPath: 'tokens', credentialGeneration: 'credential', runId: '11111111-1111-4111-8111-111111111111' }, 'connection', now); }
+
 function dependencies(): HistoryAdvanceDependencies { return { execute: vi.fn(async () => ({ count: 1, nextStartMs: now + 1000, nextPage: 1, childPaths: [] })), observe: vi.fn(async () => 'processed'), classify: () => ({ kind: 'retry', message: 'Please retry.' }) }; }
+
 describe('history continuation', () => {
   it('counts completed summaries once while waiting for the rest of the recordings', async () => {
     const job = run();
@@ -75,6 +81,7 @@ describe('history continuation', () => {
     const job = createHistoryRun('owner', ServiceNames.SuuntoApp, { requested: true, importRouteHistory: true, rangePreset: '30_days',
       providerUserId: 'account', tokenPath: 'tokens/account', rootPath: 'tokens', credentialGeneration: 'credential',
       runId: '11111111-1111-4111-8111-111111111111' }, 'connection', now);
+
     for (const step of job.steps.slice(0, 3)) step.done = true;
     const routes = job.steps[3]; routes.count = 100; routes.routeAfterId = 'route-099'; routes.page = 2;
     routes.childPaths = ['routeSyncQueue/deleted'];
@@ -120,11 +127,13 @@ describe('history continuation', () => {
     const job = createHistoryRun('owner', serviceName, { requested: true, rangePreset: '30_days', providerUserId: 'account',
       tokenPath: 'tokens/account', rootPath: 'tokens', credentialGeneration: 'credential',
       runId: '11111111-1111-4111-8111-111111111111' }, 'connection', now);
+
     const step = job.steps[0]; step.childPaths = ['queue/bad']; step.nextStartMs = job.endMs + 1000;
     const deps = dependencies(); deps.observe = vi.fn(async () => ({ failedPaths: ['queue/bad'] }));
     await advanceHistoryRun(job, deps, now);
     expect(step).toMatchObject({ status: 'failed', done: true, failedChildPaths: ['queue/bad'] });
     expect(deps.execute).not.toHaveBeenCalled();
+
     if (job.steps.length > 1) {
       expect(job.processed).toBe(false);
       await advanceHistoryRun(job, deps, now + 2000);

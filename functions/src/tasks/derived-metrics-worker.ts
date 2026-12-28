@@ -53,28 +53,34 @@ export const processDerivedMetricsTask = onTaskDispatched({
             uid,
             generation: payload?.generation,
         });
+
         return;
     }
 
     const processingStart = Date.now();
     const startResult = await startDerivedMetricsProcessing(uid, Math.floor(generation));
+
     if (!startResult) {
         logger.info('[derived-metrics] Skipping build because coordinator did not grant a processing claim.', {
             uid,
             generation,
         });
+
         return;
     }
 
     const dirtyMetricKinds = startResult.dirtyMetricKinds;
     const claim = { generation: Math.floor(generation), startedAtMs: startResult.startedAtMs };
+
     if (!dirtyMetricKinds.length) {
         logger.info('[derived-metrics] No dirty metric kinds to process.', {
             uid,
             generation,
         });
+
         return;
     }
+
     const abandonAfterWriteBlock = (logContext: string) => abandonDerivedMetricsProcessingAfterWriteBlock(
         uid,
         Math.floor(generation),
@@ -86,23 +92,30 @@ export const processDerivedMetricsTask = onTaskDispatched({
     try {
         if (await isDerivedMetricsUserWriteBlocked(uid, 'task before snapshot building', { generation, dirtyMetricKinds })) {
             await abandonAfterWriteBlock('task before snapshot building');
+
             return;
         }
+
         const buildAtMs = Date.now();
         let sourceRequirements = resolveDerivedMetricSourceRequirements(dirtyMetricKinds);
+
         const trainingBuildBenchmarkSettings = sourceRequirements.needsTrainingBuildBenchmarkSettings
             ? await fetchTrainingBuildBenchmarkSettings(uid) : {};
+
         const remainingMetricKinds = dirtyMetricKinds.filter(kind => kind !== DERIVED_METRIC_KINDS.TrainingBuildComparison);
         const remainingSourceRequirements = resolveDerivedMetricSourceRequirements(remainingMetricKinds);
+
         const canReuseWorkoutInputs = dirtyMetricKinds.includes(DERIVED_METRIC_KINDS.TrainingBuildComparison)
             && (!remainingMetricKinds.length || areOnlyProjectionSensitiveMetricKinds(remainingMetricKinds))
             && !remainingSourceRequirements.needsTrainingActivityDocs;
+
         // Read completed seeds before marking this generation's snapshots building.
         const trainingBuildWorkoutSeed = canReuseWorkoutInputs ? await fetchTrainingBuildWorkoutSeed(uid, {
             nowMs: buildAtMs, sourceVersion: startResult.workoutInputsVersion,
             eventMutationVersion: startResult.eventMutationVersion,
             settingsKey: trainingBuildSettingsKey(resolveTrainingBuildBenchmarkSelections(trainingBuildBenchmarkSettings)),
         }) : null;
+
         if (trainingBuildWorkoutSeed) {
             sourceRequirements = {
                 ...remainingSourceRequirements,
@@ -110,20 +123,26 @@ export const processDerivedMetricsTask = onTaskDispatched({
                 needsTrainingBuildSleepDocs: true,
             };
         }
+
         const projectionOnlyKinds = areOnlyProjectionSensitiveMetricKinds(
             trainingBuildWorkoutSeed ? remainingMetricKinds : dirtyMetricKinds,
         );
+
         let projectionFormSnapshotSeed: Awaited<ReturnType<typeof fetchDerivedFormSnapshotSeed>> = null;
+
         // Activity-backed metrics require both normalized activities and their parent
         // event metadata. Form's daily-load seed cannot replace that join input.
         const canUseProjectionSeed = sourceRequirements.needsFormDocs
             && projectionOnlyKinds
             && !sourceRequirements.needsTrainingActivityDocs;
+
         if (canUseProjectionSeed) {
             const candidateProjectionSeed = await fetchDerivedFormSnapshotSeed(uid);
             const hasCompatibleSchema = candidateProjectionSeed?.schemaVersion === DERIVED_METRIC_SCHEMA_VERSION;
+
             const hasCompatibleBuildMutationVersion = candidateProjectionSeed?.builtFromEventMutationVersion
                 === startResult.eventMutationVersion;
+
             if (
                 candidateProjectionSeed
                 && candidateProjectionSeed.status === 'ready'
@@ -133,20 +152,26 @@ export const processDerivedMetricsTask = onTaskDispatched({
                 projectionFormSnapshotSeed = candidateProjectionSeed;
             }
         }
+
         if (await markDerivedMetricSnapshotsBuilding(uid, dirtyMetricKinds, claim) === false) {
             await abandonAfterWriteBlock('snapshot building commit rejected');
+
             return;
         }
+
         const sourceFetchStart = Date.now();
+
         // Health calendarDate follows the source-local offset. Widen the UTC
         // source windows by one calendar day and let each builder enforce its
         // exact timestamp bounds.
         const healthEndDate = new Date(
             buildAtMs + (24 * 60 * 60 * 1000),
         ).toISOString().slice(0, 10);
+
         const bodyWeightHealthStartDate = new Date(
             buildAtMs - (56 * 24 * 60 * 60 * 1000),
         ).toISOString().slice(0, 10);
+
         // Start only required, independent queries. Keep Recovery-now's bounded
         // lookback separate from Form and the two sleep envelopes distinct.
         const sourceQueries = [
@@ -184,13 +209,17 @@ export const processDerivedMetricsTask = onTaskDispatched({
                 )
                 : Promise.resolve([]),
         ] as const;
+
         // Drain all queries before failure bookkeeping/retry: event loading can
         // also warm the guarded load cache. Never leave that work detached.
         const sourceResults = await Promise.allSettled(sourceQueries);
         const failedSource = sourceResults.find(result => result.status === 'rejected');
+
         if (failedSource?.status === 'rejected') throw failedSource.reason;
+
         const [formDocs, recoveryNowDocs, trainingActivityDocs, trainingReadinessSleepDocs,
             bodyWeightHealthDocs, hasAnyBodyWeightHealthRecord, vo2HealthDocs] = await Promise.all(sourceQueries);
+
         const trainingActivities = sourceRequirements.needsTrainingActivityDocs
             ? joinTrainingActivitySources(trainingActivityDocs, formDocs, {
                 includeUnclassified: dirtyMetricKinds.includes(DERIVED_METRIC_KINDS.TrainingExplanation)
@@ -200,6 +229,7 @@ export const processDerivedMetricsTask = onTaskDispatched({
                     || dirtyMetricKinds.includes(DERIVED_METRIC_KINDS.HardPercent),
             })
             : [];
+
         const trainingBuildSleepDocs = sourceRequirements.needsTrainingBuildSleepDocs
             ? await fetchTrainingBuildSleepDocs(
                 uid,
@@ -209,13 +239,16 @@ export const processDerivedMetricsTask = onTaskDispatched({
                 trainingBuildWorkoutSeed,
             )
             : [];
+
         const sourceFetchDurationMs = Date.now() - sourceFetchStart;
         const snapshotBuildStart = Date.now();
 
         if (await isDerivedMetricsUserWriteBlocked(uid, 'task before snapshot ready write', { generation, dirtyMetricKinds })) {
             await abandonAfterWriteBlock('task before snapshot ready write');
+
             return;
         }
+
         const published = await writeDerivedMetricSnapshotsReady(uid, dirtyMetricKinds, {
             formDocs,
             recoveryNowDocs,
@@ -237,14 +270,19 @@ export const processDerivedMetricsTask = onTaskDispatched({
             formSourceEventCount: projectionFormSnapshotSeed?.sourceEventCount ?? null,
             formSourceDocCount: projectionFormSnapshotSeed?.sourceDocCount ?? null,
         });
+
         if (published === false) {
             await abandonAfterWriteBlock('snapshot ready commit rejected');
+
             return;
         }
+
         if (await isDerivedMetricsUserWriteBlocked(uid, 'task before processing completion', { generation, dirtyMetricKinds })) {
             await abandonAfterWriteBlock('task before processing completion');
+
             return;
         }
+
         const snapshotBuildAndWriteDurationMs = Date.now() - snapshotBuildStart;
         const completion = await completeDerivedMetricsProcessing(uid, Math.floor(generation), claim);
 
@@ -280,6 +318,7 @@ export const processDerivedMetricsTask = onTaskDispatched({
         const processingError = error instanceof Error
             ? error
             : new Error(`${error ?? 'unknown_derived_metrics_processing_error'}`);
+
         logger.error('[derived-metrics] Failed to process derived metrics task.', {
             uid,
             generation,
@@ -288,12 +327,14 @@ export const processDerivedMetricsTask = onTaskDispatched({
             error: processingError,
             durationMs: Date.now() - processingStart,
         });
+
         if (!await isDerivedMetricsUserWriteBlocked(uid, 'task before failure writes', { generation, dirtyMetricKinds })) {
             await markDerivedMetricSnapshotsFailed(uid, dirtyMetricKinds, processingError, claim);
             await failDerivedMetricsProcessing(uid, Math.floor(generation), processingError, dirtyMetricKinds, claim);
         } else {
             await abandonAfterWriteBlock('task before failure writes');
         }
+
         throw processingError;
     }
 }));
