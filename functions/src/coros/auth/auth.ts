@@ -8,6 +8,7 @@ const ACCESS_TOKEN_PATH = '/oauth2/accesstoken';
 function getRefreshTokenPath(): string {
   return `/oauth2/refresh-token?client_id=${config.corosapi.client_id}&client_secret=${config.corosapi.client_secret}`;
 }
+
 /**
  * Creates a configured simple-oauth2 client for COROS API
  */

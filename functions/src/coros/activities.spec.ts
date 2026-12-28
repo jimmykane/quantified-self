@@ -105,7 +105,9 @@ import {
 } from './activities';
 
 type ActivityCallableRequest = Parameters<typeof importActivityToCOROSAPI>[0];
+
 type ActivityStatusCallableRequest = Parameters<typeof getCOROSAPIWorkoutFileUploadStatus>[0];
+
 type ActivityUploadCountOptions = NonNullable<Parameters<typeof getCOROSActivityUploadStatus>[3]>;
 
 const activeUserGuard = {
@@ -121,6 +123,7 @@ function tokenSnapshot(openId = 'open-id-1') {
     exists: true,
     data: () => ({ openId }),
   };
+
   return {
     ...snapshot,
     ref: { get: vi.fn().mockResolvedValue(snapshot) },
@@ -219,6 +222,7 @@ describe('COROS asynchronous activity uploads', () => {
     'direct sport %i fingerprints and posts the same prepared FIT (GPS=%s, empty fields=%s)', async (sport, withGPS, emptyFields) => {
       const input = createCOROSActivityFITFixture({ sport, withGPS, subSport: sport === 4 ? 14 : undefined,
         withSubSport: sport === 4, emptyNativeFields: emptyFields ? 'zero' : undefined });
+
       const original = Buffer.from(input);
       const converted = prepareCOROSActivityFITUpload(input);
       await importActivityToCOROSAPI(activityRequest(input));
@@ -481,13 +485,16 @@ describe('COROS asynchronous activity uploads', () => {
   it.each([1, 2, 99, 'PRIVATE', [-1]])('does not emit a sport-failure alert for non-failed or malformed status %s', async status => {
     vi.mocked(logger.warn).mockClear();
     mocks.get.mockResolvedValueOnce(JSON.stringify({ result: '0000', data: [{ uploadId: '42', status }] }));
+
     try { await getCOROSActivityUploadStatus('test-user-id', '42', 'open-id-1'); } catch { /* Existing status policy is unchanged. */ }
+
     expect(logger.warn).not.toHaveBeenCalledWith('[COROSActivityUpload] Processing failed.', expect.anything());
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
   it.each(['init', 'status'])('keeps explicit unsupported-file result 5096 permanent during %s', async phase => {
     const response = JSON.stringify({ result: '5096', message: 'Unsupported workout data' });
+
     if (phase === 'init') mocks.post.mockResolvedValueOnce(response);
     else mocks.get.mockResolvedValueOnce(response);
 
@@ -514,6 +521,7 @@ describe('COROS asynchronous activity uploads', () => {
   it('does not send Generic with a stale credential generation after same-account reconnect', async () => {
     const snapshot = (generation: string) => ({ ...tokenSnapshot(), data: () => ({ tokenCredentialGeneration: generation }) });
     mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('original-generation'));
+
     const beforeProviderRequest = vi.fn(async () => {
       mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('changed-generation'));
     });

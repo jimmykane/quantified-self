@@ -5,8 +5,11 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as api from './api';
 
 vi.mock('../../request-helper');
+
 vi.mock('./api');
+
 vi.mock('./auth', () => ({ COROSAPIAuth: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
     firestore: () => ({
         collectionGroup: () => ({
@@ -66,6 +69,7 @@ describe('COROSAuthAdapter', () => {
                     openId: 'oid-123'
                 }
             };
+
             const result = adapter.convertTokenResponse(token, 'oid-123');
             expect(result.openId).toBe('oid-123');
         });

@@ -69,7 +69,9 @@ function redactProviderUserId(value: unknown): string | null {
   if (typeof value !== 'string' || value.trim().length === 0) {
     return null;
   }
+
   const trimmed = value.trim();
+
   return `sha256:${crypto.createHash('sha256').update(trimmed).digest('hex').slice(0, 12)}`;
 }
 
@@ -77,8 +79,10 @@ function constantTimeCredentialMatches(actual: unknown, expected: unknown): bool
   if (typeof actual !== 'string' || typeof expected !== 'string' || !actual || !expected) {
     return false;
   }
+
   const actualDigest = crypto.createHash('sha256').update(actual).digest();
   const expectedDigest = crypto.createHash('sha256').update(expected).digest();
+
   return crypto.timingSafeEqual(actualDigest, expectedDigest);
 }
 
@@ -86,9 +90,11 @@ function normalizeInt32(value: unknown, field: string): number {
   const normalized = typeof value === 'string' && /^-?\d+$/.test(value.trim())
     ? Number(value)
     : value;
+
   if (!Number.isInteger(normalized) || Number(normalized) < INT32_MIN || Number(normalized) > INT32_MAX) {
     throw new InvalidCOROSWorkoutPayloadError(`invalid_${field}`);
   }
+
   return Number(normalized);
 }
 
@@ -98,9 +104,11 @@ function normalizeOptionalInt32(value: unknown, field: string): number | undefin
 
 function normalizeCOROSIdentifier(value: unknown, field: string): string {
   const normalized = normalizeCOROSInt64Identifier(value);
+
   if (!normalized) {
     throw new InvalidCOROSWorkoutPayloadError(`invalid_${field}`);
   }
+
   return normalized;
 }
 
@@ -112,13 +120,17 @@ function normalizeOptionalCOROSIdentifier(value: unknown, field: string): string
 
 function normalizeOptionalBoundedString(value: unknown, field: string, maximumLength: number): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
+
   if (typeof value !== 'string') {
     throw new InvalidCOROSWorkoutPayloadError(`invalid_${field}`);
   }
+
   const normalized = value.trim();
+
   if (!normalized || normalized.length > maximumLength || containsASCIIControlCharacter(normalized)) {
     throw new InvalidCOROSWorkoutPayloadError(`invalid_${field}`);
   }
+
   return normalized;
 }
 
@@ -126,7 +138,9 @@ function normalizeWorkoutComponent(value: unknown): COROSWorkoutComponent {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new InvalidCOROSWorkoutPayloadError('invalid_component');
   }
+
   const component = value as Record<string, unknown>;
+
   return {
     mode: normalizeInt32(component.mode, 'component_mode'),
     subMode: normalizeInt32(component.subMode, 'component_sub_mode'),
@@ -138,24 +152,32 @@ function normalizeWorkoutSummary(value: unknown, overrideOpenId?: string): COROS
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new InvalidCOROSWorkoutPayloadError('invalid_workout');
   }
+
   const workout = value as Record<string, unknown>;
   const openId = normalizeCOROSOpenId(overrideOpenId || workout.openId);
+
   if (!openId) {
     throw new InvalidCOROSWorkoutPayloadError('invalid_open_id');
   }
+
   const rawComponents = workout.triathlonItemList;
+
   if (rawComponents !== undefined && rawComponents !== null && !Array.isArray(rawComponents)) {
     throw new InvalidCOROSWorkoutPayloadError('invalid_component_list');
   }
+
   if (Array.isArray(rawComponents) && rawComponents.length > MAX_COROS_COMPONENTS_PER_WORKOUT) {
     throw new InvalidCOROSWorkoutPayloadError('component_list_too_large');
   }
+
   const mode = normalizeInt32(workout.mode, 'mode');
   const subMode = normalizeInt32(workout.subMode, 'sub_mode');
   const compositeWorkout = isCOROSCompositeWorkout(mode, subMode);
+
   const triathlonItemList = compositeWorkout && Array.isArray(rawComponents) && rawComponents.length > 0
     ? rawComponents.map(normalizeWorkoutComponent)
     : undefined;
+
   if (compositeWorkout && !triathlonItemList) {
     throw new InvalidCOROSWorkoutPayloadError('missing_multisport_components');
   }
@@ -176,15 +198,19 @@ function normalizeWorkoutSummary(value: unknown, overrideOpenId?: string): COROS
 
 function parseWebhookBody(req: functions.https.Request): COROSWebhookPayload {
   const rawBody = (req as functions.https.Request & { rawBody?: Buffer }).rawBody;
+
   if (Buffer.isBuffer(rawBody) && rawBody.length > 0) {
     if (rawBody.length > MAX_COROS_WEBHOOK_BODY_BYTES) {
       throw new InvalidCOROSWorkoutPayloadError('body_too_large');
     }
+
     return parseCOROSJSON<COROSWebhookPayload>(rawBody);
   }
+
   if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) {
     return req.body as COROSWebhookPayload;
   }
+
   throw new InvalidCOROSWorkoutPayloadError('invalid_body');
 }
 
@@ -193,6 +219,7 @@ function countMissingFitUrls(workouts: COROSWorkoutSummary[]): number {
     if (workout.triathlonItemList) {
       return total + workout.triathlonItemList.filter(item => !item.fitUrl).length;
     }
+
     return total + (workout.fitUrl ? 0 : 1);
   }, 0);
 }
@@ -212,11 +239,14 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region('europe-west2')
 }).https.onRequest(async (req, res) => {
   if (req.method === 'GET') {
     sendWebhookResponse(res, 200, WEBHOOK_RESPONSES.success);
+
     return;
   }
+
   if (req.method !== 'POST') {
     res.set('Allow', 'GET, POST');
     sendWebhookResponse(res, 405, WEBHOOK_RESPONSES.invalidPayload);
+
     return;
   }
 
@@ -224,17 +254,21 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region('europe-west2')
     || !constantTimeCredentialMatches(req.get('Secret'), config.corosapi.client_secret)) {
     logger.warn('Rejected unauthenticated COROS workout webhook.', { provider: 'COROS' });
     sendWebhookResponse(res, 401, WEBHOOK_RESPONSES.unauthorized);
+
     return;
   }
 
   let normalizedWorkouts: COROSWorkoutSummary[];
+
   try {
     const body = parseWebhookBody(req);
+
     if (!Array.isArray(body.sportDataList)
       || body.sportDataList.length === 0
       || body.sportDataList.length > MAX_COROS_WORKOUTS_PER_WEBHOOK) {
       throw new InvalidCOROSWorkoutPayloadError('invalid_sport_data_list');
     }
+
     normalizedWorkouts = body.sportDataList.map(workout => normalizeWorkoutSummary(workout));
   } catch (error) {
     logger.warn('Rejected invalid COROS workout webhook payload.', {
@@ -242,6 +276,7 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region('europe-west2')
       reason: error instanceof InvalidCOROSWorkoutPayloadError ? error.reason : 'invalid_json',
     });
     sendWebhookResponse(res, 400, WEBHOOK_RESPONSES.invalidPayload);
+
     return;
   }
 
@@ -254,6 +289,7 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region('europe-west2')
   });
 
   let queueItems: COROSAPIWorkoutQueueItemInterface[];
+
   try {
     queueItems = await convertCOROSWorkoutsToQueueItems(normalizedWorkouts);
   } catch (error) {
@@ -262,16 +298,19 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region('europe-west2')
       reason: error instanceof InvalidCOROSWorkoutPayloadError ? error.reason : 'conversion_failed',
     });
     sendWebhookResponse(res, 400, WEBHOOK_RESPONSES.invalidPayload);
+
     return;
   }
 
   let queuedCount = 0;
   let skippedCount = 0;
+
   for (let offset = 0; offset < queueItems.length; offset += COROS_WEBHOOK_QUEUE_CONCURRENCY) {
     const queueResults = await Promise.all(
       queueItems.slice(offset, offset + COROS_WEBHOOK_QUEUE_CONCURRENCY).map(async workout => {
         try {
           await addToQueueForCOROS(workout);
+
           return { status: 'queued' as const };
         } catch (error) {
           if (isProviderQueueSkippedWithoutRetryError(error)) {
@@ -281,21 +320,26 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region('europe-west2')
               queueItemId: workout.id,
               providerUserId: redactProviderUserId(workout.openId),
             });
+
             return { status: 'skipped' as const };
           }
+
           return { status: 'failed' as const, error };
         }
       }),
     );
+
     queuedCount += queueResults.filter(result => result.status === 'queued').length;
     skippedCount += queueResults.filter(result => result.status === 'skipped').length;
     const failedResult = queueResults.find(result => result.status === 'failed');
+
     if (failedResult?.status === 'failed') {
       logger.error('Temporarily failed to queue a COROS workout webhook item.', {
         provider: 'COROS',
         errorName: failedResult.error instanceof Error ? failedResult.error.name : typeof failedResult.error,
       });
       sendWebhookResponse(res, 503, WEBHOOK_RESPONSES.unavailable);
+
       return;
     }
   }
@@ -317,14 +361,18 @@ export async function convertCOROSWorkoutsToQueueItems(
   if (workouts.length > MAX_COROS_WORKOUTS_PER_WEBHOOK) {
     throw new InvalidCOROSWorkoutPayloadError('workout_list_too_large');
   }
+
   const normalizedWorkouts = workouts.map(workout => normalizeWorkoutSummary(workout, openId));
+
   const expandedQueueItemCount = normalizedWorkouts.reduce(
     (total, workout) => total + (workout.triathlonItemList?.length || 1),
     0,
   );
+
   if (expandedQueueItemCount > MAX_COROS_QUEUE_ITEMS_PER_BATCH) {
     throw new InvalidCOROSWorkoutPayloadError('expanded_workout_list_too_large');
   }
+
   const queueItems: COROSAPIWorkoutQueueItemInterface[] = [];
 
   for (const workout of normalizedWorkouts) {
@@ -342,6 +390,7 @@ export async function convertCOROSWorkoutsToQueueItems(
           componentKey: `component:${componentIndex}:${component.mode}:${component.subMode}`,
         }));
       }
+
       continue;
     }
 
@@ -352,6 +401,7 @@ export async function convertCOROSWorkoutsToQueueItems(
       componentKey: 'root',
     }));
   }
+
   return queueItems;
 }
 
