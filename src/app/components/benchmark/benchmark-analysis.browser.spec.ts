@@ -326,7 +326,8 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
     await screenshot('13a-findings-desktop');
     await click('Metrics', '[role="tab"]');
-    await click('Distance', 'app-compact-select button');
+    await expectSettledTab('Metrics');
+    await click('Distance', '.mat-mdc-tab-body-active app-compact-select button');
     await click('Heart Rate', '[role="menuitemradio"]');
     await waitFor(() => evaluate(`document.body.innerText.includes('Findings for Heart Rate') && !!document.querySelector('.matrix-scroll') && !!document.querySelector('app-event-card-chart-panel canvas')`), 'selected desktop heart rate metric');
     await evaluate(`window.scrollTo({ top: 0, behavior: 'instant' })`);
