@@ -392,8 +392,13 @@ describe('durable history coordinator', () => {
     { service: ServiceNames.WahooAPI, collection: 'wahooAPIWorkoutQueue', tokenRoot: 'wahooAPIAccessTokens' },
     { service: ServiceNames.GarminAPI, collection: 'garminAPIActivityQueue', tokenRoot: 'garminAPITokens' },
   ];
-  const handledWorkoutCases = duplicateWorkoutQueues.flatMap(queue =>
-    ['cross_provider_duplicate', 'outbound_provider_echo'].map(skippedReason => ({ ...queue, skippedReason })));
+
+  const handledWorkoutCases = [
+    ...duplicateWorkoutQueues.flatMap(queue =>
+      ['cross_provider_duplicate', 'outbound_provider_echo'].map(skippedReason => ({ ...queue, skippedReason }))),
+    { service: ServiceNames.WahooAPI, collection: 'wahooAPIWorkoutQueue', tokenRoot: 'wahooAPIAccessTokens', skippedReason: 'wahoo_third_party_recording' },
+  ];
+
   it.each(handledWorkoutCases)('continues and finishes $service history after $skippedReason', async ({ service, collection, tokenRoot, skippedReason }) => {
     run = createHistoryRun('owner', service, { requested: true, rangePreset: '30_days', runId,
       tokenPath: `${tokenRoot}/owner/tokens/account`, rootPath: `${tokenRoot}/owner`,
@@ -455,8 +460,8 @@ describe('durable history coordinator', () => {
       steps: [{ message: 'Some Wahoo recordings were unavailable and were skipped.' }] });
   });
 
-  it('limits the missing Wahoo recording skip to Wahoo workouts and preserves connection-change skips', async () => {
-    const unavailable = { processed: true, resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable' };
+  it.each(['wahoo_recording_unavailable', 'wahoo_third_party_recording'])('limits %s skips to Wahoo workouts and preserves connection-change skips', async skippedReason => {
+    const unavailable = { processed: true, resultStatus: 'skipped', skippedReason };
     mocks.rows.set('wahooAPIWorkoutQueue/missing', unavailable);
     mocks.rows.set('suuntoAppWorkoutQueue/missing', unavailable);
     expect(await observeHistoryChildren(['suuntoAppWorkoutQueue/missing'])).toBe('skipped');

@@ -115,7 +115,8 @@ export async function observeHistoryChildren(paths: string[], runId?: string, ex
       && ['cross_provider_duplicate', 'outbound_provider_echo'].includes(data.skippedReason)) return false;
 
     if (row.ref.parent.id === WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME
-      && data?.resultStatus === 'skipped' && data.skippedReason === 'wahoo_recording_unavailable') return false;
+      && data?.resultStatus === 'skipped'
+      && ['wahoo_recording_unavailable', 'wahoo_third_party_recording'].includes(data.skippedReason)) return false;
 
     if (row.ref.parent.id === ROUTE_SYNC_QUEUE_COLLECTION_NAME
       && data?.resultStatus === 'skipped'
