@@ -31,36 +31,47 @@ const {
     const mockCreateCustomToken = vi.fn();
     const mockGetUser = vi.fn();
     const mockAuth = { listUsers: mockListUsers, createCustomToken: mockCreateCustomToken, getUser: mockGetUser };
+
     type MockCallableHandler = ((...args: unknown[]) => unknown) & { __options?: unknown };
+
     const mockOnCall = vi.fn((options: unknown, handler: unknown) => Object.assign(handler as MockCallableHandler, { __options: options }));
 
     const mockCollection = vi.fn() as any;
     const mockDoc = vi.fn();
     const mockGetAll = vi.fn();
     const mockRecursiveDelete = vi.fn().mockResolvedValue(undefined);
+
     const mockTransactionGet = vi.fn(async (ref: any) => {
         if (typeof ref?.get === 'function') {
             return ref.get();
         }
+
         const path = `${ref?.path || ''}`;
+
         if (path.startsWith('users/')) {
             return { exists: true, data: () => ({}) };
         }
+
         if (path.startsWith('userDeletionTombstones/')) {
             return { exists: false, data: () => undefined };
         }
+
         return { exists: false, data: () => undefined };
     });
+
     const mockTransactionSet = vi.fn(async (ref: any, payload: Record<string, unknown>, options?: Record<string, unknown>) => {
         if (typeof ref?.set === 'function') {
             return ref.set(payload, options);
         }
+
         return undefined;
     });
+
     const mockRunTransaction = vi.fn(async (callback: any) => callback({
         get: mockTransactionGet,
         set: mockTransactionSet,
     }));
+
     const mockFirestore = vi.fn(() => ({
         collection: mockCollection,
         collectionGroup: mockCollection,
@@ -89,42 +100,55 @@ const {
     const mockBigQueryQuery = vi.fn();
     const mockGetCloudTaskQueueDepth = vi.fn().mockResolvedValue(42);
     const mockEnqueueSportsLibReparseHeavyTask = vi.fn().mockResolvedValue(true);
+
     const mockGetCloudTaskQueueDepthForQueue = vi.fn(async (queueId: string) => {
         if (queueId === 'processWorkoutTask') {
             return 42;
         }
+
         if (queueId === 'processActivitySyncTask') {
             return 0;
         }
+
         if (queueId === 'processRouteDeliverySyncTask') {
             return 0;
         }
+
         if (queueId === 'processRouteSyncTask') {
             return 4;
         }
+
         if (queueId === 'processSleepSyncTask') {
             return 3;
         }
+
         if (queueId === 'processGarminHealthBackfillTask') {
             return 2;
         }
+
         if (queueId === 'processSportsLibReparseTask') {
             return 8;
         }
+
         if (queueId === 'processSportsLibReparseHeavyTask') {
             return 2;
         }
+
         if (queueId === 'processSportsLibRouteReparseTask') {
             return 1;
         }
+
         if (queueId === 'processDerivedMetricsIngressTask') {
             return 5;
         }
+
         if (queueId === 'processDerivedMetricsTask') {
             return 6;
         }
+
         return 0;
     });
+
     const mockGetCloudTaskQueueStatsForQueue = vi.fn(async (queueId: string) => ({
         queueId,
         pending: await mockGetCloudTaskQueueDepthForQueue(queueId),
@@ -161,7 +185,9 @@ const {
 });
 
 mockAuth.listUsers = mockListUsers;
+
 mockAuth.createCustomToken = mockCreateCustomToken;
+
 mockAuth.getUser = mockGetUser;
 
 vi.mock('../../stripe/client', () => ({

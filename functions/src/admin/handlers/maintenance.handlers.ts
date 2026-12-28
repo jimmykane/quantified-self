@@ -27,6 +27,7 @@ export const setMaintenanceMode = onAdminCall<SetMaintenanceModeRequest, SetMain
 
         // Create or get the 'maintenance' parameter group
         const groupKey = 'maintenance';
+
         if (!template.parameterGroups[groupKey]) {
             template.parameterGroups[groupKey] = {
                 description: 'Maintenance mode settings for each environment',
@@ -91,12 +92,14 @@ export const getMaintenanceStatus = onAdminCall<void, MaintenanceStatusResponse>
 
             // Get enabled value
             let enabled = false;
+
             if (enabledParam?.defaultValue && 'value' in enabledParam.defaultValue) {
                 enabled = enabledParam.defaultValue.value === 'true';
             }
 
             // Get message
             let message = '';
+
             if (messageParam?.defaultValue && 'value' in messageParam.defaultValue) {
                 message = messageParam.defaultValue.value || '';
             }

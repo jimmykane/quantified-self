@@ -72,6 +72,7 @@ describe('listUsers Cloud Function', () => {
             auth: { uid: 'user1', token: { admin: false } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         await expect((listUsers as any)(request)).rejects.toThrow('Only admins can call this function.');
     });
 
@@ -82,6 +83,7 @@ describe('listUsers Cloud Function', () => {
             { uid: 'user2', email: 'bob@test.com', displayName: 'Bob', disabled: false, metadata: { creationTime: '2024-02-01', lastSignInTime: '2024-06-02' }, customClaims: {}, providerData: [{ providerId: 'password' }] },
             { uid: 'user3', email: 'charlie@test.com', displayName: 'Charlie', disabled: true, metadata: { creationTime: '2024-03-01', lastSignInTime: '2024-06-03' }, customClaims: {}, providerData: [] },
         ];
+
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
         const request = {
@@ -151,24 +153,30 @@ describe('listUsers Cloud Function', () => {
         const eventCount = vi.fn().mockReturnValue({ get: eventCountGet });
         const routeCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 5 }) });
         const routeCount = vi.fn().mockReturnValue({ get: routeCountGet });
+
         const userSubcollections = vi.fn((name: string) => {
             if (name === 'events') {
                 return { count: eventCount };
             }
+
             if (name === 'routes') {
                 return { count: routeCount };
             }
+
             return {
                 limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true, docs: [] }) }),
             };
         });
+
         const usersDoc = vi.fn().mockReturnValue({
             collection: userSubcollections,
         });
+
         mockCollection.mockImplementation((path) => {
             if (path === 'users') {
                 return { doc: usersDoc };
             }
+
             return {
                 doc: vi.fn().mockReturnValue({
                     collection: vi.fn().mockReturnValue({
@@ -202,23 +210,28 @@ describe('listUsers Cloud Function', () => {
         const eventCount = vi.fn().mockReturnValue({ get: eventCountGet });
         const routeCountGet = vi.fn().mockRejectedValue(new Error('route count failed'));
         const routeCount = vi.fn().mockReturnValue({ get: routeCountGet });
+
         const usersDoc = vi.fn().mockReturnValue({
             collection: vi.fn((name: string) => {
                 if (name === 'events') {
                     return { count: eventCount };
                 }
+
                 if (name === 'routes') {
                     return { count: routeCount };
                 }
+
                 return {
                     limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true, docs: [] }) }),
                 };
             }),
         });
+
         mockCollection.mockImplementation((path) => {
             if (path === 'users') {
                 return { doc: usersDoc };
             }
+
             return {
                 doc: vi.fn().mockReturnValue({
                     collection: vi.fn().mockReturnValue({
@@ -240,6 +253,7 @@ describe('listUsers Cloud Function', () => {
             { uid: 'user1', email: 'alice@test.com', displayName: 'Alice', disabled: false, metadata: {}, customClaims: {}, providerData: [] },
             { uid: 'user2', email: 'bob@test.com', displayName: 'Bob', disabled: false, metadata: {}, customClaims: {}, providerData: [] },
         ];
+
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
         const request = {
@@ -259,6 +273,7 @@ describe('listUsers Cloud Function', () => {
             { uid: 'user1', email: 'alice@test.com', displayName: 'Alice', disabled: false, metadata: { creationTime: '2024-01-01' }, customClaims: {}, providerData: [{ providerId: 'google.com' }] },
             { uid: 'user2', email: 'bob@test.com', displayName: 'Bob', disabled: false, metadata: { creationTime: '2024-02-01' }, customClaims: {}, providerData: [{ providerId: 'password' }] },
         ];
+
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
         const request = {
@@ -278,6 +293,7 @@ describe('listUsers Cloud Function', () => {
             { uid: 'user1', email: 'alice@test.com', providerData: [{ providerId: 'google.com' }], metadata: {}, customClaims: {} },
             { uid: 'user2', email: 'bob@test.com', providerData: [{ providerId: 'password' }], metadata: {}, customClaims: {} },
         ];
+
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
         const request = {
@@ -332,6 +348,7 @@ describe('listUsers Cloud Function', () => {
                     })
                 };
             }
+
             // Defaut mock for enrichment
             return {
                 doc: vi.fn().mockReturnValue({
@@ -348,6 +365,7 @@ describe('listUsers Cloud Function', () => {
             { uid: 'u1', providerData: [] }, // Should match
             { uid: 'u2', providerData: [] }  // Should filter out
         ];
+
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
         const result: any = await (listUsers as any)(getAdminRequest({ filterService: 'garmin' }));
@@ -363,6 +381,7 @@ describe('listUsers Cloud Function', () => {
                     select: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockSnap) })
                 };
             }
+
             return {
                 doc: vi.fn().mockReturnValue({ collection: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) }) }) }),
                 where: vi.fn().mockReturnThis(),
@@ -382,6 +401,7 @@ describe('listUsers Cloud Function', () => {
                     select: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockSnap) })
                 };
             }
+
             return {
                 doc: vi.fn().mockReturnValue({ collection: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) }) }) }),
                 where: vi.fn().mockReturnThis(),
@@ -401,6 +421,7 @@ describe('listUsers Cloud Function', () => {
                     select: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockSnap) })
                 };
             }
+
             return {
                 doc: vi.fn().mockReturnValue({ collection: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) }) }) }),
                 where: vi.fn().mockReturnThis(),
@@ -420,6 +441,7 @@ describe('listUsers Cloud Function', () => {
             { uid: 'u1', email: 'b@test.com', metadata: { creationTime: '2024-02-01' }, providerData: [] },
             { uid: 'u2', email: 'a@test.com', metadata: { creationTime: '2024-01-01' }, providerData: [] }
         ];
+
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
         // invalid_field causes fall through to default which compares by creation date
@@ -438,6 +460,7 @@ describe('listUsers Cloud Function', () => {
             const mockUsers = [
                 { uid: 'u1', email: 'u1@test.com', displayName: 'U1', disabled: false, metadata: { creationTime: '2024-01-01', lastSignInTime: '2024-01-02' }, customClaims: {}, providerData: [] }
             ];
+
             mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
             // Mock Data for Enrichment
@@ -465,6 +488,7 @@ describe('listUsers Cloud Function', () => {
                         })
                     };
                 }
+
                 if (['garminAPITokens', 'suuntoAppAccessTokens', 'COROSAPIAccessTokens', 'wahooAPIAccessTokens'].includes(path)) {
                     // db.collection(service).doc(uid).collection('tokens').limit(1).get()
                     return {
@@ -477,6 +501,7 @@ describe('listUsers Cloud Function', () => {
                         })
                     };
                 }
+
                 return {
                     doc: vi.fn().mockReturnValue({
                         set: vi.fn().mockResolvedValue({}),
@@ -676,6 +701,7 @@ describe('listUsers Cloud Function', () => {
                 { uid: 'u2', providerData: [{ providerId: 'password' }] },
                 { uid: 'u3', providerData: [] } // Anonymous/Password fallback logic test line 360-362
             ];
+
             mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
             // Mock basic count returns (not important for this test but needed)
@@ -702,14 +728,17 @@ describe('listUsers Cloud Function', () => {
 
             const countSnap = (count: number) => ({ data: () => ({ count }) });
             const countGet = (count: number) => vi.fn().mockResolvedValue(countSnap(count));
+
             const emptyCacheDoc = {
                 get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
                 set: vi.fn().mockResolvedValue(undefined),
             };
+
             const subscriptionDoc = (uid: string, data: Record<string, unknown>) => ({
                 ref: { path: `customers/${uid}/subscriptions/sub-${uid}` },
                 data: () => data,
             });
+
             const paidHistoryDocs = [
                 ...Array.from({ length: 70 }, (_, index) => subscriptionDoc(
                     `paid-${index}`,
@@ -720,10 +749,12 @@ describe('listUsers Cloud Function', () => {
                 )),
                 subscriptionDoc('paid-0', { role: 'pro', status: 'active' }),
             ];
+
             const invalidPaidHistoryDocs = ['incomplete', 'incomplete_expired'].map((status, index) => subscriptionDoc(
                 `paid-${index}`,
                 { role: index % 2 === 0 ? 'pro' : 'basic', status }
             ));
+
             const activeSubscriptionDocs = Array.from({ length: 55 }, (_, index) => subscriptionDoc(
                 `paid-${index}`,
                 {
@@ -738,6 +769,7 @@ describe('listUsers Cloud Function', () => {
                     cancel_at_period_end: index < 4,
                 },
             ));
+
             const subscriptionWhereCalls: { field: string; value: unknown }[] = [];
 
             mockCollection.mockImplementation((path: string) => {
@@ -746,6 +778,7 @@ describe('listUsers Cloud Function', () => {
                         count: vi.fn().mockReturnValue({ get: countGet(120) }),
                         where: vi.fn((field: string) => {
                             const count = field === 'onboardingCompleted' ? 90 : 0;
+
                             return {
                                 count: vi.fn().mockReturnValue({ get: countGet(count) })
                             };
@@ -755,21 +788,26 @@ describe('listUsers Cloud Function', () => {
 
                 if (path === 'subscriptions') {
                     const conditions: { field: string; value: unknown }[] = [];
+
                     const query: any = {
                         where: vi.fn((field: string, _op: string, value: unknown) => {
                             conditions.push({ field, value });
                             subscriptionWhereCalls.push({ field, value });
+
                             return query;
                         }),
                         count: vi.fn().mockReturnValue({
                             get: vi.fn().mockImplementation(() => {
                                 const roleCondition = conditions.find(condition => condition.field === 'role');
+
                                 if (roleCondition?.value === 'pro') {
                                     return Promise.resolve(countSnap(30));
                                 }
+
                                 if (roleCondition?.value === 'basic') {
                                     return Promise.resolve(countSnap(25));
                                 }
+
                                 return Promise.resolve(countSnap(0));
                             })
                         }),
@@ -788,6 +826,7 @@ describe('listUsers Cloud Function', () => {
                             })
                         }))
                     };
+
                     return query;
                 }
 
@@ -831,14 +870,17 @@ describe('listUsers Cloud Function', () => {
 
             const countSnap = (count: number) => ({ data: () => ({ count }) });
             const countGet = (count: number) => vi.fn().mockResolvedValue(countSnap(count));
+
             const emptyCacheDoc = {
                 get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
                 set: vi.fn().mockResolvedValue(undefined),
             };
+
             const subscriptionDoc = (uid: string, data: Record<string, unknown>) => ({
                 ref: { path: `customers/${uid}/subscriptions/sub-${uid}` },
                 data: () => data,
             });
+
             const paidHistoryDocs = [
                 ...Array.from({ length: 4 }, (_, index) => subscriptionDoc(
                     `paid-${index}`,
@@ -846,6 +888,7 @@ describe('listUsers Cloud Function', () => {
                 )),
                 subscriptionDoc('failed-checkout', { role: 'pro', status: 'incomplete' }),
             ];
+
             const activeSubscriptionDocs = [
                 subscriptionDoc('active-1', { status: 'active', cancel_at_period_end: true }),
                 subscriptionDoc('active-2', { status: 'active', cancel_at_period_end: false }),
@@ -865,9 +908,11 @@ describe('listUsers Cloud Function', () => {
 
                 if (path === 'subscriptions') {
                     const conditions: { field: string; value: unknown }[] = [];
+
                     const query: any = {
                         where: vi.fn((field: string, _op: string, value: unknown) => {
                             conditions.push({ field, value });
+
                             return query;
                         }),
                         count: vi.fn().mockReturnValue({ get: countGet(0) }),
@@ -879,6 +924,7 @@ describe('listUsers Cloud Function', () => {
                             })
                         }))
                     };
+
                     return query;
                 }
 
@@ -930,6 +976,7 @@ describe('listUsers Cloud Function', () => {
             auth: { uid: 'user1', token: { admin: false } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         await expect((impersonateUser as any)(request)).rejects.toThrow('Only admins can call this function.');
     });
 
@@ -937,6 +984,7 @@ describe('listUsers Cloud Function', () => {
         mockCreateCustomToken.mockResolvedValue('mock-custom-token');
         const targetUid = 'target-user-uid';
         const adminUid = 'admin-uid';
+
         const request = {
             data: { uid: targetUid },
             auth: { uid: adminUid, token: { admin: true } },
@@ -967,6 +1015,7 @@ describe('listUsers Cloud Function', () => {
             customClaims: { admin: true }
         });
         mockCreateCustomToken.mockResolvedValue('restored-admin-token');
+
         const request = {
             auth: { uid: 'target-user-uid', token: { impersonatedBy: adminUid } },
             app: { appId: 'mock-app-id' }
@@ -1004,6 +1053,7 @@ describe('listUsers Cloud Function', () => {
             disabled: false,
             customClaims: { admin: false }
         });
+
         const request = {
             auth: { uid: 'target-user-uid', token: { impersonatedBy: adminUid } },
             app: { appId: 'mock-app-id' }
@@ -1015,6 +1065,7 @@ describe('listUsers Cloud Function', () => {
     it('should reject stopImpersonation when original admin cannot be loaded', async () => {
         const adminUid = 'admin-uid';
         mockGetUser.mockRejectedValue(new Error('not-found'));
+
         const request = {
             auth: { uid: 'target-user-uid', token: { impersonatedBy: adminUid } },
             app: { appId: 'mock-app-id' }
@@ -1031,6 +1082,7 @@ describe('listUsers Cloud Function', () => {
             customClaims: { admin: true }
         });
         mockCreateCustomToken.mockRejectedValue(new Error('token gen failed'));
+
         const request = {
             auth: { uid: 'target-user-uid', token: { impersonatedBy: adminUid } },
             app: { appId: 'mock-app-id' }

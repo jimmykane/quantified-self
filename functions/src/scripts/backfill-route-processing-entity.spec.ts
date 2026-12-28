@@ -4,24 +4,31 @@ const hoisted = vi.hoisted(() => {
     const parseUIDAllowlist = vi.fn((input?: string) => {
         if (!input) return null;
         const values = input.split(',').map(value => value.trim()).filter(Boolean);
+
         return values.length ? new Set(values) : null;
     });
+
     const parseUidAndRouteIdFromRoutePath = vi.fn((path: string) => {
         const parts = path.split('/');
+
         if (parts.length !== 4 || parts[0] !== 'users' || parts[2] !== 'routes') {
             return null;
         }
+
         return { uid: parts[1], routeId: parts[3] };
     });
+
     const runtimeDefaults = {
         enabled: false,
         scanLimit: 200,
         enqueueLimit: 100,
         uidAllowlist: [] as string[],
     };
+
     const userRoutesByUID = new Map<string, any[]>();
     const globalRouteDocs: any[] = [];
     const adminApps: any[] = [];
+
     const getUserDeletionGuardStateInTransaction = vi.fn(async () => ({
         userExists: true,
         deletionInProgress: false,
@@ -30,6 +37,7 @@ const hoisted = vi.hoisted(() => {
 
     const collection = vi.fn((path: string) => {
         const match = path.match(/^users\/([^/]+)\/routes$/);
+
         if (!match) {
             return {
                 orderBy: vi.fn().mockReturnThis(),
@@ -38,46 +46,57 @@ const hoisted = vi.hoisted(() => {
                 get: vi.fn().mockResolvedValue({ docs: [] }),
             };
         }
+
         const uid = match[1];
         let limitValue = 200;
         let startAfterId: string | null = null;
+
         const q = {
             orderBy: vi.fn().mockReturnThis(),
             limit: vi.fn((value: number) => {
                 limitValue = value;
+
                 return q;
             }),
             startAfter: vi.fn((value: string) => {
                 startAfterId = value;
+
                 return q;
             }),
             get: vi.fn(async () => {
                 const docs = userRoutesByUID.get(uid) || [];
                 const startIndex = startAfterId ? docs.findIndex(doc => doc.id === startAfterId) + 1 : 0;
+
                 return { docs: docs.slice(startIndex, startIndex + limitValue) };
             }),
         };
+
         return q;
     });
 
     let globalLimit = 200;
     let globalStartAfter: string | null = null;
+
     const resetGlobalQueryState = () => {
         globalLimit = 200;
         globalStartAfter = null;
     };
+
     const collectionGroup = vi.fn((path: string) => {
         if (path !== 'routes') {
             throw new Error(`Unexpected collectionGroup path: ${path}`);
         }
+
         const q = {
             orderBy: vi.fn().mockReturnThis(),
             limit: vi.fn((value: number) => {
                 globalLimit = value;
+
                 return q;
             }),
             startAfter: vi.fn((value: { path?: string }) => {
                 globalStartAfter = value?.path || null;
+
                 return q;
             }),
             get: vi.fn(async () => ({
@@ -86,27 +105,33 @@ const hoisted = vi.hoisted(() => {
                     .slice(0, globalLimit),
             })),
         };
+
         return q;
     });
 
     const firestoreDoc = vi.fn((path: string) => ({ path }));
+
     const runTransaction = vi.fn(async (callback: (transaction: any) => Promise<unknown>) => {
         const transaction = {
             get: vi.fn(async (ref: { get?: () => Promise<unknown> }) => {
                 if (typeof ref.get === 'function') {
                     return ref.get();
                 }
+
                 return { exists: true, data: () => ({}) };
             }),
             set: vi.fn((ref: { set?: (payload: unknown, options?: unknown) => Promise<unknown> }, payload: unknown, options?: unknown) => {
                 if (typeof ref.set === 'function') {
                     return ref.set(payload, options);
                 }
+
                 return undefined;
             }),
         };
+
         return callback(transaction);
     });
+
     const initializeApp = vi.fn();
     const loggerInfo = vi.fn();
     const loggerWarn = vi.fn();
@@ -188,10 +213,12 @@ function makeRouteDoc(
     },
 ): any {
     const processingSet = vi.fn().mockResolvedValue(undefined);
+
     const processingGet = vi.fn(async () => ({
         exists: processingState.exists,
         data: () => processingState.data || {},
     }));
+
     const routeGet = vi.fn(async () => ({
         exists: processingState.routeExists !== false,
         data: () => ({}),
@@ -206,11 +233,13 @@ function makeRouteDoc(
                 if (name !== 'metaData') {
                     return { doc: vi.fn() };
                 }
+
                 return {
                     doc: vi.fn((docId: string) => {
                         if (docId !== 'processing') {
                             throw new Error(`Unexpected metadata doc id: ${docId}`);
                         }
+
                         return {
                             path: `users/${uid}/routes/${routeId}/metaData/processing`,
                             get: processingGet,
@@ -288,6 +317,7 @@ describe('backfill-route-processing-entity script', () => {
             exists: true,
             data: { sportsLibVersion: '16.0.1', sportsLibVersionCode: 16_000_001 },
         });
+
         hoisted.globalRouteDocs.push(routeDoc);
 
         const summary = await runBackfillRouteProcessingEntity([]);
@@ -309,6 +339,7 @@ describe('backfill-route-processing-entity script', () => {
             exists: true,
             data: { sportsLibVersion: '16.0.1', sportsLibVersionCode: 16_000_001 },
         });
+
         hoisted.userRoutesByUID.set('u1', [routeDoc]);
 
         const summary = await runBackfillRouteProcessingEntity(['--execute', '--uid', 'u1']);
@@ -330,6 +361,7 @@ describe('backfill-route-processing-entity script', () => {
             exists: true,
             data: { processingEntity: 'route', sportsLibVersion: '16.0.1', sportsLibVersionCode: 16_000_001 },
         });
+
         hoisted.globalRouteDocs.push(routeDoc);
 
         const summary = await runBackfillRouteProcessingEntity(['--execute']);
@@ -340,10 +372,12 @@ describe('backfill-route-processing-entity script', () => {
 
     it('skips missing processing metadata and unexpected existing entities', async () => {
         const missingDoc = makeRouteDoc('u1', 'missing', { exists: false });
+
         const invalidDoc = makeRouteDoc('u1', 'invalid', {
             exists: true,
             data: { processingEntity: 'event' },
         });
+
         hoisted.globalRouteDocs.push(missingDoc, invalidDoc);
 
         const summary = await runBackfillRouteProcessingEntity(['--execute']);
@@ -366,10 +400,12 @@ describe('backfill-route-processing-entity script', () => {
             deletionInProgress: true,
             shouldSkip: true,
         });
+
         const routeDoc = makeRouteDoc('u1', 'r1', {
             exists: true,
             data: { sportsLibVersion: '16.0.1', sportsLibVersionCode: 16_000_001 },
         });
+
         hoisted.userRoutesByUID.set('u1', [routeDoc]);
 
         const summary = await runBackfillRouteProcessingEntity(['--execute', '--uid', 'u1']);
@@ -390,6 +426,7 @@ describe('backfill-route-processing-entity script', () => {
             exists: true,
             data: { sportsLibVersion: '16.0.1', sportsLibVersionCode: 16_000_001 },
         });
+
         hoisted.userRoutesByUID.set('u1', [routeDoc]);
 
         const summary = await runBackfillRouteProcessingEntity(['--execute', '--uid', 'u1']);

@@ -16,41 +16,55 @@ import { getUserDeletionGuardStateInTransaction, isUserDeletionTombstoneActive }
 // Full owner-handler cases use real Firestore and cleanup guards; external I/O
 // is replaced before imports so no provider, Storage or Extension can be invoked.
 vi.unmock('@sports-alliance/sports-lib');
+
 vi.unmock('firebase-functions/v1');
+
 vi.mock('../OAuth2', () => ({ getServiceConfig: (service: string) => ({ tokenCollectionName: `${service}TestTokens` }) }));
+
 vi.mock('../service-auth-lifecycle', () => ({
     SERVICE_AUTH_CLEANUP_REASONS: { AccountDeletion: 'account_deletion' },
     cleanupServiceConnectionForUser: vi.fn(async () => undefined),
 }));
+
 vi.mock('../admin/marketing/cleanup', () => ({ cleanupMarketingCampaignRecipients: vi.fn(async () => 0) }));
+
 vi.mock('../routes/rejected-original-cleanup', () => ({
     REJECTED_ROUTE_ORIGINAL_CLEANUP_COLLECTION_NAME: 'routeOriginalFileCleanup',
     cleanupRejectedRouteOriginalFilesForUser: vi.fn(async () => undefined),
 }));
+
 vi.mock('../service-disconnect-cleanup', () => ({
     SERVICE_DISCONNECT_CLEANUP_COLLECTION: 'serviceDisconnectCleanup',
     cleanupServiceDisconnectTasksForUser: vi.fn(async () => undefined),
 }));
+
 vi.mock('./data-cleanup', async importOriginal => ({
     ...await importOriginal<typeof import('./data-cleanup')>(),
     deleteAccountStorageFiles: vi.fn(async () => undefined),
     assertAccountStorageAbsent: vi.fn(async () => undefined),
 }));
+
 import { cleanupUserAccounts as cleanupUserAccountsHandler } from './cleanup';
 import * as dataCleanup from './data-cleanup';
+
 vi.unmock('firebase-admin');
+
 vi.unmock('firebase-admin/firestore');
+
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 const cleanupUserAccounts = (user: admin.auth.UserRecord) => cleanupUserAccountsHandler.run(user, { timestamp: '2026-10-23T00:00:00Z' } as never);
 
 describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', () => {
     let db: admin.firestore.Firestore;
     const owners: string[] = [];
+
     const owner = () => {
         const uid = `deletion-test-${randomUUID()}`;
         owners.push(uid);
+
         return uid;
     };
+
     const emptyIdentifiers = { suuntoUserNames: [], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [] };
     beforeAll(() => {
         if (!host || !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
@@ -63,6 +77,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             await db.recursiveDelete(db.doc(`customers/${uid}`));
             await db.recursiveDelete(db.doc(`userDeletionTombstones/${uid}`));
         }
+
         await admin.app().delete();
     });
 
@@ -72,6 +87,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await db.doc('configuration/stripeBilling').set({ owner: 'native', nativeSince: Timestamp.fromMillis(1) });
         await db.doc(`users/${uid}`).set({ synthetic: true });
         await db.doc(`customers/${uid}`).set({ stripeId: customerId });
+
         try {
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await db.doc(`customers/${uid}`).get()).exists).toBe(false);
@@ -83,6 +99,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             await db.doc('configuration/stripeBilling').delete();
             await db.recursiveDelete(db.doc(`stripeBillingAccounts/${uid}`));
             const jobs = await db.collection('stripeBillingJobs').where('uid', '==', uid).get();
+
             for (const job of jobs.docs) await db.recursiveDelete(job.ref);
         }
     }, 30_000);
@@ -103,13 +120,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await otherRow.set({ firebaseUserID: other, userName: provider });
         const remove = db.recursiveDelete.bind(db);
         let fail = true;
+
         const interruption = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             if (ref.path === legacyRow.path && fail) {
                 await legacyRow.delete(); // Fault injection: root gone, descendants still exist.
                 throw new Error('synthetic queue interruption');
             }
+
             return remove(ref, writer);
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('interruption');
             fail = false;
@@ -139,6 +159,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await child.set({ owner: uid });
         const remove = db.recursiveDelete.bind(db);
         let changed = false;
+
         const intercept = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             if (ref.path === root.path && !changed) {
                 changed = true;
@@ -147,8 +168,10 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
                 batch.set(child, { owner: other });
                 await batch.commit();
             }
+
             return remove(ref, writer);
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow();
             expect(changed).toBe(true);
@@ -164,13 +187,17 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const root = db.doc(`activitySyncQueue/${uid}-large-tree`);
         const children = root.collection('attempts');
         await root.set({ userID: uid });
+
         for (let offset = 0; offset < 5001; offset += 400) {
             const batch = db.batch();
+
             for (let index = offset; index < Math.min(offset + 400, 5001); index++) {
                 batch.set(children.doc(String(index).padStart(5, '0')), { synthetic: true });
             }
+
             await batch.commit();
         }
+
         try {
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await root.get()).exists).toBe(false);
@@ -192,13 +219,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await root.set({ userName: provider });
         await child.set({ synthetic: true });
         const remove = db.recursiveDelete.bind(db);
+
         const intercept = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             if (ref.path === root.path) {
                 await root.delete();
                 throw new Error('synthetic orphan interruption');
             }
+
             return remove(ref, writer);
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow();
             intercept.mockRestore();
@@ -220,6 +250,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await owned.set({ uid, to: `old-${email}` });
         await foreign.set({ uid: other, to: email });
         await conflict.set({ uid: other, toUids: [uid], marketing: { uid } });
+
         try {
             await cleanupUserAccounts({ uid, email } as admin.auth.UserRecord);
             expect((await owned.get()).exists).toBe(false);
@@ -232,6 +263,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const uid = owner();
         const intent = db.doc(`routeOriginalFileCleanup/${uid}`);
         await intent.set({ userID: uid, syntheticLease: true });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('remains');
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.expireAt).toBeUndefined();
@@ -250,34 +282,43 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const confirmation = mail.doc(`account_deleted_confirmation_${uid}`);
         await retained.set({ to: email, marketing: { uid: other } });
         await confirmation.set({ uid, to: email, template: { name: 'account_deleted_confirmation' } });
+
         const legacyPayloads = [
             { to: email, expireAt: Timestamp.fromMillis(Date.now() + 90 * 24 * 60 * 60 * 1000) },
             { to: email }, // Historical campaign mail without UID or TTL is intentionally out of scope.
             { to: email, uid: null, marketing: { uid: null } },
             { to: email, uid: '', marketing: { uid: '' }, toUids: [] },
         ];
+
         const legacy = legacyPayloads.map((_, index) => mail.doc(`${uid}-legacy-${index}`));
         await Promise.all(legacy.map((ref, index) => ref.set(legacyPayloads[index])));
+
         for (let offset = 0; offset < 801; offset += 400) {
             const batch = db.batch();
+
             for (let index = offset; index < Math.min(offset + 400, 801); index++) {
                 batch.set(mail.doc(`${uid}-${index}`), { to: email, marketing: { uid } });
             }
+
             await batch.commit();
         }
+
         try {
             await cleanupUserAccounts({ uid, email } as admin.auth.UserRecord);
             expect((await mail.where('marketing.uid', '==', uid).get()).empty).toBe(true);
             expect((await mail.where('to', '==', email).get()).docs.map(doc => doc.id).sort()).toEqual(
                 [retained.id, confirmation.id, ...legacy.map(ref => ref.id)].sort(),
             );
+
             for (let index = 0; index < legacy.length; index++) {
                 expect((await legacy[index].get()).data()).toEqual(legacyPayloads[index]);
             }
+
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).get('cleanupStatus')).toBe('complete');
         } finally {
             // Synthetic leaf Trigger Email records have no descendants.
             const remaining = await mail.where('to', '==', email).get();
+
             for (const doc of remaining.docs) await doc.ref.delete();
         }
     }, 30_000);
@@ -290,6 +331,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await mail.set({ to: email, marketing: { uid } });
         const makeBatch = db.batch.bind(db);
         let changed = false;
+
         const interception = vi.spyOn(db, 'batch').mockImplementation(() => {
             const batch = makeBatch();
             const commit = batch.commit.bind(batch);
@@ -298,10 +340,13 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
                     changed = true;
                     await mail.update({ 'marketing.uid': other });
                 }
+
                 return commit();
             };
+
             return batch;
         });
+
         try {
             await expect(cleanupUserAccounts({ uid, email } as admin.auth.UserRecord)).rejects.toThrow();
             expect(changed).toBe(true);
@@ -342,15 +387,19 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await db.doc(`customers/${other}/subscriptions/retained`).set({ synthetic: true });
         await db.doc(`users/${uid}`).set({ synthetic: true });
         await db.doc(`customers/${uid}/subscriptions/one/invoices/missing/lines/one`).set({ synthetic: true });
+
         for (let offset = 0; offset < 4955; offset += 400) {
             const batch = db.batch();
+
             for (let index = offset; index < Math.min(offset + 400, 4955); index++) {
                 const domain = ['healthSourceRecords', 'healthSampleChunks', 'sleepSessions', 'importReservations'][index % 4];
                 // Both intermediate documents intentionally absent.
                 batch.set(db.doc(`users/${uid}/${domain}/missing/revisions/missing/samples/${index}`), { synthetic: index });
             }
+
             await batch.commit();
         }
+
         await beginAccountDataCleanup(db, uid);
         await expect(assertAccountFirestoreRootAbsent(db, uid, 'customers')).rejects.toThrow('descendants remain');
         await deleteAccountFirestoreRoot(db, uid, 'users');
@@ -376,10 +425,12 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await db.doc(`users/${uid}/sleepSessions/one`).set({ synthetic: true });
         await db.doc(`users/${uid}/healthSourceRecords/two`).set({ synthetic: true });
         const remove = db.recursiveDelete.bind(db);
+
         const interrupted = vi.spyOn(db, 'recursiveDelete').mockImplementationOnce(async () => {
             await remove(db.doc(`users/${uid}/sleepSessions/one`));
             throw new Error('synthetic interruption');
         });
+
         await expect(deleteAccountFirestoreRoot(db, uid, 'users')).rejects.toThrow('interruption');
         interrupted.mockRestore();
         const pending = (await marker.get()).data()!;
@@ -403,9 +454,11 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const second = await beginAccountDataCleanup(db, uid);
         await expect(completeAccountDataCleanup(db, uid, first.attemptId)).rejects.toThrow('superseded');
         await expect(checkpointAccountDeletionIdentifiers(db, uid, emptyIdentifiers, first.attemptId)).rejects.toThrow('superseded');
+
         const target = await checkpointAccountDeletionTarget(db, uid, second.attemptId, {
             path: `activitySyncQueue/${uid}`, fieldName: 'userID', value: uid, providerKeyed: false,
         });
+
         await expect(completeAccountDataCleanup(db, uid, second.attemptId)).rejects.toThrow('targets remain');
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.expireAt).toBeUndefined();
         await target.delete(); // Synthetic leaf checkpoint.
@@ -426,6 +479,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const foreignLegacy = db.doc(`suuntoAppWorkoutQueue/${uid}-foreign-legacy`);
         await foreignSource.set({ userID: uid, firebaseUserID: owner(), provider: 'SuuntoApp', providerUserId: foreignProvider });
         await foreignLegacy.set({ userName: foreignProvider });
+
         try {
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await owned.get()).exists).toBe(false);
@@ -443,13 +497,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await root.collection('unknown').doc('retained').set({ synthetic: true });
         const remove = db.recursiveDelete.bind(db);
         let fail = true;
+
         const interruption = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             if (ref.path === root.path && fail) {
                 await root.delete(); // Fault injection into real account cleanup.
                 throw new Error('synthetic MCP interruption');
             }
+
             return remove(ref, writer);
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('MCP interruption');
             expect((await root.get()).exists).toBe(false);
@@ -472,9 +529,11 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         });
         const reassigned = db.doc(`activitySyncQueue/${uid}`);
         await reassigned.set({ userID: other });
+
         const checkpoint = await checkpointAccountDeletionTarget(db, uid, attempt.attemptId, {
             path: reassigned.path, fieldName: 'userID', value: uid, providerKeyed: false,
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('ownership changed');
             expect((await root.collection('unknown').get()).empty).toBe(true);
@@ -503,13 +562,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const child = root.collection('tokens').doc('missing').collection('unknown').doc('late');
         const remove = db.recursiveDelete.bind(db);
         let lateWrite = true;
+
         const writer = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             await remove(ref, writer);
+
             if (ref.path === root.path && lateWrite) {
                 lateWrite = false;
                 await child.set({ synthetic: true });
             }
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('descendants remain');
             expect((await root.collection('tokens').get()).empty).toBe(true);
@@ -528,6 +590,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const batch = db.batch();
         const owned = [];
         const foreign = [];
+
         for (let index = 0; index < 101; index++) {
             const ref = db.doc(`activitySyncQueue/${uid}-owned-${index}`);
             owned.push(ref);
@@ -537,19 +600,24 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             foreign.push(retained);
             batch.set(retained, { userID: uid, firebaseUserID: other });
         }
+
         const source = db.doc(`${WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME}/${uid}`);
         const deadLetter = db.doc(`failed_jobs/${uid}`);
         batch.set(source, { firebaseUserID: uid, wahooUserID: providerId });
         batch.set(deadLetter, { originalCollection: WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME, wahooUserID: Number(providerId) });
         await batch.commit();
+
         try {
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
+
             for (const ref of owned) {
                 expect((await ref.get()).exists).toBe(false);
                 expect((await ref.collection('unknown').get()).empty).toBe(true);
             }
+
             expect((await source.get()).exists).toBe(false);
             expect((await deadLetter.get()).exists).toBe(false);
+
             for (const ref of foreign) expect((await ref.get()).exists).toBe(true);
         } finally { for (const ref of [...owned, ...foreign, source, deadLetter]) await db.recursiveDelete(ref); }
     }, 60_000);
@@ -562,22 +630,27 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const foreign = collection.doc(`${uid}-foreign`);
         const historical = collection.doc(`${uid}-historical`);
         const batch = db.batch();
+
         for (const ref of owned) {
             batch.set(ref, { uid, email: 'synthetic@example.invalid' });
             batch.set(ref.collection('unknown').doc('child'), { synthetic: true });
         }
+
         batch.set(foreign, { uid: other, email: 'synthetic@example.invalid' });
         batch.set(historical, { email: 'synthetic@example.invalid' });
         await batch.commit();
         const remove = db.recursiveDelete.bind(db);
         let fail = true;
+
         const interruption = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             if (ref.path === owned[0].path && fail) {
                 await owned[0].delete();
                 throw new Error('synthetic tracking interruption');
             }
+
             return remove(ref, writer);
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('tracking interruption');
             expect((await owned[0].get()).exists).toBe(false);
@@ -590,10 +663,12 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect(checkpoints.docs[0].data()).not.toHaveProperty('email');
             fail = false;
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
+
             for (const ref of owned) {
                 expect((await ref.get()).exists).toBe(false);
                 expect((await ref.collection('unknown').get()).empty).toBe(true);
             }
+
             expect((await foreign.get()).get('uid')).toBe(other);
             expect((await historical.get()).exists).toBe(true);
             expect((await marker.collection('operationalTargets').get()).empty).toBe(true);
@@ -601,6 +676,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect((await db.doc(`queueCleanupTombstones/${collection.id}__${owned[0].id}`).get()).exists).toBe(false);
         } finally {
             interruption.mockRestore();
+
             for (const ref of [...owned, foreign, historical]) await remove(ref);
         }
     }, 60_000);
@@ -615,6 +691,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await db.doc(`users/${other}`).set({ synthetic: true });
         await owned.set({ userID: uid });
         await foreign.set({ userID: other });
+
         try {
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await owned.get()).exists).toBe(false);
@@ -637,13 +714,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await legacy.set({ userName: provider });
         const remove = db.recursiveDelete.bind(db);
         let fail = true;
+
         const interruption = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
             if (ref.path === history.path && fail) {
                 await history.delete();
                 throw new Error('synthetic history interruption');
             }
+
             return remove(ref, writer);
         });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('history interruption');
             expect((await legacy.get()).exists).toBe(false);
@@ -666,12 +746,15 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const reservation = sendUploadCleanupRef(path);
         const foreign = sendUploadCleanupRef(`users/${other}/activitySendSources/batch/row.fit`);
         const now = Date.now();
+
         const data = { version: 1, userID: uid, batchID: 'batch', rowID: 'row', path,
             digest: 'a'.repeat(64), cleanupAfter: Timestamp.fromMillis(now - 1),
             leaseID: 'active-cleaner', leaseUntil: Timestamp.fromMillis(now + 30 * 60_000) };
+
         await reservation.set(data);
         await foreign.set({ ...data, userID: other, path: `users/${other}/activitySendSources/batch/row.fit` });
         await db.doc(`users/${uid}/activitySendOperations/batch/rows/row`).set({ synthetic: true });
+
         try {
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('cleanup remains');
             const receipt = db.doc(`userDeletionTombstones/${uid}`);
@@ -697,14 +780,18 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const ready = new Promise<void>(resolve => { paused = resolve; });
         const resumed = new Promise<void>(resolve => { resume = resolve; });
         const checkpoint = dataCleanup.checkpointAccountDeletionIdentifiers;
+
         const spy = vi.spyOn(dataCleanup, 'checkpointAccountDeletionIdentifiers').mockImplementationOnce(async (...args) => {
             paused();
             await resumed;
+
             return checkpoint(...args);
         });
+
         const olderAttempt = cleanupUserAccounts({ uid } as admin.auth.UserRecord);
         // Attach immediately: a failure must never become an unhandled rejection.
         const olderAttemptResult = olderAttempt.then(() => null, error => error);
+
         try {
             await ready;
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
@@ -733,13 +820,18 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const readDone = new Promise<void>(resolve => { read = resolve; });
         const resumed = new Promise<void>(resolve => { resume = resolve; });
         let firstAttempt = true;
+
         const writer = db.runTransaction(async transaction => {
             const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
             if (firstAttempt) { firstAttempt = false; read(); await resumed; }
+
             if (guard.shouldSkip) return false;
             transaction.set(db.doc(`users/${uid}/healthSourceRecords/late`), { synthetic: true });
+
             return true;
         });
+
         await readDone;
         // Firestore transactions can lock reads. Write the fence concurrently,
         // then release the writer; either order must be swept/fenced safely.
@@ -748,12 +840,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await writer;
         await fence;
         await deleteAccountFirestoreRoot(db, uid, 'users');
+
         const lateWriter = await db.runTransaction(async transaction => {
             const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
             if (guard.shouldSkip) return false;
             transaction.set(db.doc(`users/${uid}/healthSourceRecords/late`), { synthetic: true });
+
             return true;
         });
+
         expect(lateWriter).toBe(false);
         await assertAccountFirestoreRootAbsent(db, uid, 'users');
     }, 30_000);

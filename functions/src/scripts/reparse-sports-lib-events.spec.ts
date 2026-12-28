@@ -13,30 +13,41 @@ const hoisted = vi.hoisted(() => {
     const resolveTargetSportsLibVersion = vi.fn();
     const resolveTargetSportsLibVersionCode = vi.fn();
     const sportsLibVersionToCode = vi.fn();
+
     const parseUIDAllowlist = vi.fn((input?: string) => {
         if (!input) return null;
         const values = input.split(',').map(v => v.trim()).filter(Boolean);
+
         return values.length ? new Set(values) : null;
     });
+
     const writeReparseStatus = vi.fn();
+
     const isReparsePersistenceSkippedForUserDeletionError = vi.fn((error: unknown) =>
         error instanceof Error && ['EventWriteSkippedForDeletedUserError', 'EventWriteSkippedForDeletedEventError'].includes(error.name));
+
     const isSportsLibReparseTerminalFailureMessage = vi.fn((errorMessage: string) =>
         errorMessage.startsWith('[sports-lib-reparse] Reparse target sports-lib version ')
         || /^Event .* was not found for user .*$/.test(errorMessage));
+
     const getSportsLibReparseFailureReason = vi.fn(() => 'REPARSE_FAILED');
+
     const getUserDeletionGuardState = vi.fn().mockResolvedValue({
         userExists: true,
         deletionInProgress: false,
         shouldSkip: false,
     });
+
     const parseUidAndEventIdFromEventPath = vi.fn((path: string) => {
         const parts = path.split('/');
+
         if (parts.length !== 4 || parts[0] !== 'users' || parts[2] !== 'events') {
             return null;
         }
+
         return { uid: parts[1], eventId: parts[3] };
     });
+
     const runtimeDefaults = {
         enabled: false,
         scanLimit: 200,
@@ -55,6 +66,7 @@ const hoisted = vi.hoisted(() => {
     let processingCursorPath: string | null = null;
     let processingEntityFilter: string | null = null;
     let processingTargetCode: number | null = null;
+
     const resetProcessingCollectionState = () => {
         processingLimit = 200;
         processingCursorCode = null;
@@ -65,6 +77,7 @@ const hoisted = vi.hoisted(() => {
 
     const collection = vi.fn((path: string) => {
         const match = path.match(/^users\/([^/]+)\/events$/);
+
         if (!match) {
             return {
                 orderBy: vi.fn().mockReturnThis(),
@@ -77,22 +90,27 @@ const hoisted = vi.hoisted(() => {
         const uid = match[1];
         let limitValue = 200;
         let startAfterId: string | null = null;
+
         const q = {
             orderBy: vi.fn().mockReturnThis(),
             limit: vi.fn((value: number) => {
                 limitValue = value;
+
                 return q;
             }),
             startAfter: vi.fn((value: string) => {
                 startAfterId = value;
+
                 return q;
             }),
             get: vi.fn(async () => {
                 const docs = userEventsByUID.get(uid) || [];
                 const startIndex = startAfterId ? docs.findIndex(doc => doc.id === startAfterId) + 1 : 0;
+
                 return { docs: docs.slice(startIndex, startIndex + limitValue) };
             }),
         };
+
         return q;
     });
 
@@ -105,22 +123,28 @@ const hoisted = vi.hoisted(() => {
             where: vi.fn((field: string, op: string, value: string | number) => {
                 if (field === 'processingEntity' && op === '==') {
                     processingEntityFilter = `${value}`;
+
                     return q;
                 }
+
                 if (field === 'sportsLibVersionCode' && op === '<' && typeof value === 'number') {
                     processingTargetCode = value;
+
                     return q;
                 }
+
                 throw new Error(`Unexpected collectionGroup where: ${field} ${op} ${value}`);
             }),
             orderBy: vi.fn().mockReturnThis(),
             limit: vi.fn((value: number) => {
                 processingLimit = value;
+
                 return q;
             }),
             startAfter: vi.fn((code: number, docRef: { path?: string }) => {
                 processingCursorCode = code;
                 processingCursorPath = docRef?.path || null;
+
                 return q;
             }),
             get: vi.fn(async () => ({
@@ -129,39 +153,49 @@ const hoisted = vi.hoisted(() => {
                         if (processingEntityFilter === null) {
                             return true;
                         }
+
                         return doc.data()?.processingEntity === processingEntityFilter;
                     })
                     .filter((doc) => {
                         if (processingTargetCode === null) {
                             return true;
                         }
+
                         const code = doc.data()?.sportsLibVersionCode;
+
                         return typeof code === 'number' && code < processingTargetCode;
                     })
                     .sort((a, b) => {
                         const codeA = a.data()?.sportsLibVersionCode ?? 0;
                         const codeB = b.data()?.sportsLibVersionCode ?? 0;
+
                         if (codeA !== codeB) {
                             return codeA - codeB;
                         }
+
                         return a.ref.path.localeCompare(b.ref.path);
                     })
                     .filter((doc) => {
                         if (processingCursorCode === null || !processingCursorPath) {
                             return true;
                         }
+
                         const code = doc.data()?.sportsLibVersionCode;
+
                         if (code > processingCursorCode) {
                             return true;
                         }
+
                         if (code < processingCursorCode) {
                             return false;
                         }
+
                         return doc.ref.path > processingCursorPath;
                     })
                     .slice(0, processingLimit),
             })),
         };
+
         return q;
     });
 
@@ -169,18 +203,22 @@ const hoisted = vi.hoisted(() => {
         if (eventRefsByPath.has(path)) {
             return eventRefsByPath.get(path);
         }
+
         const processingData = processingDocDataByPath.get(path);
+
         if (processingData) {
             return {
                 path,
                 get: vi.fn(async () => ({ exists: true, data: () => processingData })),
             };
         }
+
         return {
             path,
             get: vi.fn(async () => ({ exists: false, data: () => ({}) })),
         };
     });
+
     const firestoreSettings = vi.fn();
     const initializeApp = vi.fn();
     const loggerInfo = vi.fn();
@@ -288,16 +326,20 @@ import { parseScriptOptions, runSportsLibReparseScript } from './reparse-sports-
 
 function createEventRef(uid: string, eventId: string, eventData: Record<string, unknown> = {}): any {
     const path = `users/${uid}/events/${eventId}`;
+
     const ref = {
         path,
         get: vi.fn(async () => ({ exists: true, data: () => eventData })),
     };
+
     hoisted.eventRefsByPath.set(path, ref);
+
     return ref;
 }
 
 function makeEventDoc(uid: string, eventId: string, data: Record<string, unknown> = {}): any {
     const ref = createEventRef(uid, eventId, data);
+
     return {
         id: eventId,
         ref,
@@ -307,11 +349,14 @@ function makeEventDoc(uid: string, eventId: string, data: Record<string, unknown
 
 function createProcessingDoc(eventRef: any, data: Record<string, unknown>): any {
     const path = `${eventRef.path}/metaData/processing`;
+
     const processingData = {
         processingEntity: 'event',
         ...data,
     };
+
     hoisted.processingDocDataByPath.set(path, processingData);
+
     return {
         ref: {
             path,
@@ -344,7 +389,9 @@ describe('reparse-sports-lib-events script', () => {
             || /^Event .* was not found for user .*$/.test(errorMessage));
         hoisted.sportsLibVersionToCode.mockImplementation((version: string) => {
             if (version === '9.0.0') return 9_000_000;
+
             if (version === '9.0.1') return 9_000_001;
+
             if (version === TARGET_SPORTS_LIB_VERSION) return TARGET_SPORTS_LIB_VERSION_CODE;
             throw new Error(`Invalid sports-lib version "${version}"`);
         });
@@ -377,6 +424,7 @@ describe('reparse-sports-lib-events script', () => {
             '--limit=75',
             '--start-after=users/u1/events/e1',
         ]);
+
         expect(options.uid).toBe('u1');
         expect(options.uids).toBeUndefined();
         expect(options.limit).toBe(75);
@@ -471,6 +519,7 @@ describe('reparse-sports-lib-events script', () => {
             '--start-after',
             'ignored',
         ]);
+
         expect(summary.scanned).toBe(3);
         expect(summary.candidates).toBe(3);
         expect(hoisted.loggerWarn).toHaveBeenCalledWith('[sports-lib-reparse-script] Ignoring --start-after in multi-UID mode.');
@@ -555,6 +604,7 @@ describe('reparse-sports-lib-events script', () => {
             '--limit',
             '10',
         ]);
+
         expect(summary.scanned).toBe(1);
         expect(summary.completed).toBe(1);
     });
@@ -728,6 +778,7 @@ describe('reparse-sports-lib-events script', () => {
             path: 'invalid/path',
             get: vi.fn(async () => ({ exists: true, data: () => ({ originalFile: { path: 'x.fit' } }) })),
         };
+
         hoisted.processingDocs.push({
             ref: {
                 path: 'invalid/path/metaData/processing',
@@ -754,6 +805,7 @@ describe('reparse-sports-lib-events script', () => {
             path: 'users/u1/events/missing',
             get: vi.fn(async () => ({ exists: false, data: () => ({}) })),
         };
+
         hoisted.processingDocs.push({
             ref: {
                 path: 'users/u1/events/missing/metaData/processing',
@@ -967,6 +1019,7 @@ describe('reparse-sports-lib-events script', () => {
             });
         hoisted.reparseEventFromOriginalFiles.mockImplementationOnce(async (_uid, _eventId, options) => {
             await options.beforePersist();
+
             return {
                 status: 'completed',
                 sourceFilesCount: 1,

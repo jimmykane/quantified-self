@@ -9,7 +9,9 @@ export async function invalidateInactivityWarning(db: Firestore, uid: string, ch
         const [guard, episode] = await Promise.all([
             getUserDeletionGuardStateInTransaction(db, tx, uid), tx.get(db.doc(`users/${uid}/${INACTIVITY_COLLECTION}/state`)),
         ]);
+
         const queuedAt = timestampMillis(episode.get('queuedAt'));
+
         if (guard.shouldSkip || !['queued', 'warned'].includes(episode.get('state')) || queuedAt === null || changedAt <= queuedAt) return;
         tx.update(episode.ref, { state: 'cancelled', nextCheckAt: FieldValue.delete(), cancelledAt: FieldValue.serverTimestamp() });
     });

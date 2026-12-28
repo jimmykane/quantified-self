@@ -18,6 +18,7 @@ function getErrorCode(error: unknown): string {
     if (!error || typeof error !== 'object' || !('code' in error)) {
         return '';
     }
+
     return `${(error as { code?: unknown }).code || ''}`;
 }
 
@@ -31,15 +32,19 @@ export const setSportsLibReparseSettings = onAdminCall<
     if (typeof request.data?.enabled !== 'boolean') {
         throw new HttpsError('invalid-argument', 'enabled must be a boolean.');
     }
+
     if (request.data.confirmGlobal !== undefined && typeof request.data.confirmGlobal !== 'boolean') {
         throw new HttpsError('invalid-argument', 'confirmGlobal must be a boolean when provided.');
     }
 
     const targetValidation = validateSportsLibReparseTargetUid(request.data.targetUid);
+
     if (!targetValidation.valid) {
         throw new HttpsError('invalid-argument', targetValidation.reason);
     }
+
     const targetUid = targetValidation.targetUid;
+
     if (request.data.enabled && !targetUid && request.data.confirmGlobal !== true) {
         throw new HttpsError(
             'failed-precondition',
@@ -52,9 +57,11 @@ export const setSportsLibReparseSettings = onAdminCall<
             await admin.auth().getUser(targetUid);
         } catch (error) {
             const errorCode = getErrorCode(error);
+
             if (errorCode === 'auth/user-not-found' || errorCode === 'user-not-found') {
                 throw new HttpsError('not-found', 'The target user does not exist.');
             }
+
             logger.error('[admin/setSportsLibReparseSettings] Failed to validate target user.', {
                 targetUid,
                 errorCode: errorCode || null,
@@ -64,6 +71,7 @@ export const setSportsLibReparseSettings = onAdminCall<
     }
 
     const updatedBy = request.auth!.uid;
+
     try {
         await admin.firestore().doc(SPORTS_LIB_REPARSE_CHECKPOINT_PATH).set({
             [SPORTS_LIB_REPARSE_RUNTIME_SETTINGS_FIELD]: {

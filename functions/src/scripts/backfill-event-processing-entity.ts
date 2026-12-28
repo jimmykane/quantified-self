@@ -55,20 +55,25 @@ interface BackfillEventProcessingEntityResumeCheckpoint {
 
 function readArgValue(argv: string[], key: string): string | undefined {
     const equalsPrefix = `${key}=`;
+
     for (let i = 0; i < argv.length; i++) {
         const token = argv[i];
+
         if (token === key) {
             return argv[i + 1];
         }
+
         if (token.startsWith(equalsPrefix)) {
             return token.slice(equalsPrefix.length);
         }
     }
+
     return undefined;
 }
 
 function hasArg(argv: string[], key: string): boolean {
     const equalsPrefix = `${key}=`;
+
     return argv.some(token => token === key || token.startsWith(equalsPrefix));
 }
 
@@ -76,15 +81,19 @@ function parseIntArg(value: string | undefined, fallback: number): number {
     if (!value) {
         return fallback;
     }
+
     const parsed = Number.parseInt(value, 10);
+
     if (!Number.isFinite(parsed) || parsed <= 0) {
         return fallback;
     }
+
     return parsed;
 }
 
 function parseConcurrencyArg(value: string | undefined): number {
     const parsed = parseIntArg(value, DEFAULT_CONCURRENCY);
+
     return Math.min(Math.max(parsed, 1), MAX_CONCURRENCY);
 }
 
@@ -110,34 +119,45 @@ function resolveScopedStartAfterValue(startAfter: string | undefined, options: B
     if (!startAfter || !options.uid) {
         return startAfter;
     }
+
     const parsed = parseUidAndEventIdFromEventPath(startAfter);
+
     if (parsed && parsed.uid === options.uid) {
         return parsed.eventId;
     }
+
     return startAfter;
 }
 
 async function getEventsToInspect(options: BackfillEventProcessingEntityOptions): Promise<admin.firestore.QueryDocumentSnapshot[]> {
     const db = admin.firestore();
+
     if (options.uid) {
         let userQuery = db.collection(`users/${options.uid}/events`)
             .orderBy(admin.firestore.FieldPath.documentId())
             .limit(options.limit);
+
         const scopedStartAfter = resolveScopedStartAfterValue(options.startAfter, options);
+
         if (scopedStartAfter) {
             userQuery = userQuery.startAfter(scopedStartAfter);
         }
+
         const snapshot = await userQuery.get();
+
         return snapshot.docs;
     }
 
     let groupQuery = db.collectionGroup('events')
         .orderBy(admin.firestore.FieldPath.documentId())
         .limit(options.limit);
+
     if (options.startAfter) {
         groupQuery = groupQuery.startAfter(db.doc(options.startAfter));
     }
+
     const snapshot = await groupQuery.get();
+
     return snapshot.docs;
 }
 
@@ -145,11 +165,13 @@ function shouldLogProgress(scanned: number, total: number): boolean {
     if (total <= 0) {
         return false;
     }
+
     return scanned === 1 || scanned === total || scanned % PROGRESS_LOG_EVERY === 0;
 }
 
 export async function runBackfillEventProcessingEntity(argv: string[]): Promise<BackfillEventProcessingEntitySummary> {
     const options = parseBackfillEventProcessingEntityOptions(argv);
+
     const summary: BackfillEventProcessingEntitySummary = {
         dryRun: !options.execute,
         scanned: 0,
@@ -171,9 +193,11 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
     const scopeKey = options.uid ? `uid:${options.uid}` : 'global';
 
     let effectiveStartAfter = options.startAfter;
+
     if (!effectiveStartAfter && options.resume) {
         const checkpointSnapshot = await checkpointRef.get();
         const checkpointData = checkpointSnapshot.data() as BackfillEventProcessingEntityResumeCheckpoint | undefined;
+
         if (checkpointData?.scopeKey === scopeKey && typeof checkpointData.lastEventPath === 'string' && checkpointData.lastEventPath.length > 0) {
             effectiveStartAfter = checkpointData.lastEventPath;
             logger.info('[event-processing-entity-backfill] Resuming from checkpoint.', {
@@ -188,6 +212,7 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
         ...options,
         startAfter: resolveScopedStartAfterValue(effectiveStartAfter, options),
     });
+
     const totalEvents = eventDocs.length;
     logger.info('[event-processing-entity-backfill] Starting backfill run.', {
         dryRun: !options.execute,
@@ -201,11 +226,13 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
     const processEventDoc = async (eventDoc: admin.firestore.QueryDocumentSnapshot): Promise<void> => {
         summary.scanned++;
         const parsed = parseUidAndEventIdFromEventPath(eventDoc.ref.path);
+
         if (!parsed) {
             summary.skippedInvalid++;
             logger.warn('[event-processing-entity-backfill] Could not parse UID/eventID from event path.', {
                 eventPath: eventDoc.ref.path,
             });
+
             return;
         }
 
@@ -222,6 +249,7 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
                 const db = admin.firestore();
                 outcome = await db.runTransaction(async (transaction) => {
                     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
                     if (deletionGuard.shouldSkip) {
                         logger.info('[event-processing-entity-backfill] Skipping event because user is missing or deletion is in progress.', {
                             uid,
@@ -231,10 +259,12 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
                             userExists: deletionGuard.userExists,
                             deletionInProgress: deletionGuard.deletionInProgress,
                         });
+
                         return 'skipped_user_deletion';
                     }
 
                     const latestEventSnapshot = await transaction.get(eventDoc.ref);
+
                     if (!latestEventSnapshot.exists) {
                         logger.warn('[event-processing-entity-backfill] Skipping event because event document no longer exists.', {
                             uid,
@@ -242,10 +272,12 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
                             eventPath,
                             processingDocPath,
                         });
+
                         return 'skipped_event_missing';
                     }
 
                     const processingSnapshot = await transaction.get(processingRef);
+
                     if (!processingSnapshot.exists) {
                         logger.warn('[event-processing-entity-backfill] Skipping event without processing metadata.', {
                             uid,
@@ -253,14 +285,17 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
                             eventPath,
                             processingDocPath,
                         });
+
                         return 'skipped_missing_processing';
                     }
 
                     const processingData = processingSnapshot.data() as Record<string, unknown>;
                     existingEntity = processingData.processingEntity;
+
                     if (existingEntity === EVENT_PROCESSING_ENTITY) {
                         return 'unchanged';
                     }
+
                     if (typeof existingEntity === 'string' && existingEntity.length > 0) {
                         logger.warn('[event-processing-entity-backfill] Skipping event processing metadata with unexpected entity.', {
                             uid,
@@ -269,16 +304,19 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
                             processingDocPath,
                             processingEntity: existingEntity,
                         });
+
                         return 'skipped_invalid_entity';
                     }
 
                     transaction.set(processingRef, {
                         processingEntity: EVENT_PROCESSING_ENTITY,
                     }, { merge: true });
+
                     return 'patched';
                 });
             } else {
                 const processingSnapshot = await processingRef.get();
+
                 if (!processingSnapshot.exists) {
                     logger.warn('[event-processing-entity-backfill] Skipping event without processing metadata.', {
                         uid,
@@ -290,6 +328,7 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
                 } else {
                     const processingData = processingSnapshot.data() as Record<string, unknown>;
                     existingEntity = processingData.processingEntity;
+
                     if (existingEntity === EVENT_PROCESSING_ENTITY) {
                         outcome = 'unchanged';
                     } else if (typeof existingEntity === 'string' && existingEntity.length > 0) {
@@ -358,21 +397,26 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
     if (eventDocs.length > 0) {
         let nextIndex = 0;
         const workerCount = Math.min(options.concurrency, eventDocs.length);
+
         const workers = Array.from({ length: workerCount }, async () => {
             while (true) {
                 const currentIndex = nextIndex++;
+
                 if (currentIndex >= eventDocs.length) {
                     return;
                 }
+
                 await processEventDoc(eventDocs[currentIndex]);
             }
         });
+
         await Promise.all(workers);
     }
 
     if (options.resume && options.execute) {
         if (eventDocs.length > 0) {
             const lastEventPath = eventDocs[eventDocs.length - 1].ref.path;
+
             if (summary.failed === 0) {
                 await checkpointRef.set({
                     scopeKey,
@@ -401,11 +445,13 @@ export async function runBackfillEventProcessingEntity(argv: string[]): Promise<
     }
 
     logger.info('[event-processing-entity-backfill] Summary', summary);
+
     return summary;
 }
 
 async function main(): Promise<void> {
     const summary = await runBackfillEventProcessingEntity(process.argv.slice(2));
+
     if (shouldFailBackfillEventProcessingEntityRun(summary)) {
         process.exitCode = 1;
     }

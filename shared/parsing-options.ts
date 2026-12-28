@@ -49,6 +49,7 @@ export function createParsingOptions(
     streamTypes && streamTypes.length > 0
       ? { streams: { includeTypes: streamTypes } }
       : {};
+
   return new ActivityParsingOptions({
     generateUnitStreams: false,
     deviceInfoMode: 'changes',

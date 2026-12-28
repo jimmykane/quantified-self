@@ -5,21 +5,27 @@ const MAX_LIST_USERS_PAGE_SIZE = 50;
 
 export function toSafeNumber(value: unknown, fallback: number = 0): number {
     const parsed = Number(value);
+
     return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 export function clampSubscriptionHistoryMonths(rawMonths: unknown): number {
     const parsed = Number(rawMonths);
+
     if (!Number.isFinite(parsed)) {
         return DEFAULT_SUBSCRIPTION_HISTORY_MONTHS;
     }
+
     const normalized = Math.floor(parsed);
+
     if (normalized < 1) {
         return 1;
     }
+
     if (normalized > MAX_SUBSCRIPTION_HISTORY_MONTHS) {
         return MAX_SUBSCRIPTION_HISTORY_MONTHS;
     }
+
     return normalized;
 }
 
@@ -29,6 +35,7 @@ export function clampListUsersPageSize(rawPageSize: unknown): number {
     }
 
     const parsed = Number.parseInt(String(rawPageSize), 10);
+
     if (!Number.isFinite(parsed) || parsed < 1) {
         return DEFAULT_LIST_USERS_PAGE_SIZE;
     }
@@ -63,15 +70,19 @@ export function toEpochMillis(value: unknown): number | null {
 
     if (typeof value === 'string') {
         const numeric = Number(value);
+
         if (Number.isFinite(numeric)) {
             return normalizeEpochNumberToMillis(numeric);
         }
+
         const parsed = Date.parse(value);
+
         return Number.isNaN(parsed) ? null : parsed;
     }
 
     if (value instanceof Date) {
         const parsed = value.getTime();
+
         return Number.isNaN(parsed) ? null : parsed;
     }
 
@@ -87,24 +98,30 @@ export function toEpochMillis(value: unknown): number | null {
 
         if (typeof timestamp.toMillis === 'function') {
             const millis = timestamp.toMillis();
+
             return Number.isFinite(millis) ? millis : null;
         }
 
         if (typeof timestamp.toDate === 'function') {
             const date = timestamp.toDate();
             const millis = date.getTime();
+
             return Number.isFinite(millis) ? millis : null;
         }
 
         const rawSeconds = timestamp.seconds ?? timestamp._seconds;
+
         if (rawSeconds !== undefined && rawSeconds !== null) {
             const seconds = Number(rawSeconds);
+
             if (!Number.isFinite(seconds)) {
                 return null;
             }
+
             const rawNanos = timestamp.nanoseconds ?? timestamp._nanoseconds;
             const nanos = Number(rawNanos);
             const extraMillis = Number.isFinite(nanos) ? Math.floor(nanos / 1_000_000) : 0;
+
             return (seconds * 1000) + extraMillis;
         }
     }
@@ -116,6 +133,7 @@ export function toUtcMonthKey(epochMillis: number): string {
     const date = new Date(epochMillis);
     const year = date.getUTCFullYear();
     const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+
     return `${year}-${month}`;
 }
 
@@ -140,11 +158,13 @@ export function buildMonthlyBucketWindows(months: number, now: Date): Array<{ ke
             firstMonthStartDate.getUTCMonth() + index,
             1
         ));
+
         const nextMonthStartDate = new Date(Date.UTC(
             firstMonthStartDate.getUTCFullYear(),
             firstMonthStartDate.getUTCMonth() + index + 1,
             1
         ));
+
         const startMs = monthStartDate.getTime();
         windows.push({
             key: toUtcMonthKey(startMs),
