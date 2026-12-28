@@ -3,7 +3,7 @@ import * as admin from 'firebase-admin';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
-import { demoDurations, demoHistoryDays,
+import { demoConnectionLimit, demoDurations, demoHistoryDays,
   type DemoAccount, type DemoRequest, type DemoResponse, type DemoSelection } from '../../../shared/admin-demo';
 import { ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -13,8 +13,10 @@ import { sourceCollections } from './verification';
 
 const uidSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 
+const operation = z.enum(['populate', 'refresh', 'reset', 'remove', 'expire', 'extend', 'retry', 'verify']);
+
 const selection = z.strictObject({
-  uid: uidSchema, action: z.enum(['populate', 'refresh', 'reset', 'remove', 'expire', 'extend', 'retry', 'verify']),
+  uid: uidSchema, action: operation, retryAction: operation.optional(),
   duration: z.literal(demoDurations),
   config: z.strictObject({
     profile: z.enum(['multisport', 'runner', 'cyclist']), history: z.literal(demoHistoryDays),
@@ -102,12 +104,13 @@ async function ensureEmpty(uid: string) {
 }
 
 export async function revoke(tx: Tx, uid: string, now: number) {
-  const connections = await tx.get(owner(uid).collection('mcpConnections').limit(401));
+  const connections = await tx.get(owner(uid).collection('mcpConnections').select().limit(demoConnectionLimit + 1));
 
-  if (connections.size > 400) throw invalid('Too many connections. Review this account.');
+  if (connections.size > demoConnectionLimit) throw invalid('Too many connections. Review this account.');
 
   for (const doc of connections.docs) {
-    tx.update(doc.ref, { status: 'revoked', revokedAtMs: now, pendingAuthorizationCodeHash: FieldValue.delete(),
+    tx.update(doc.ref, { status: 'revoked', revokedAtMs: now, expireAt: FieldValue.delete(),
+      pendingAuthorizationCodeHash: FieldValue.delete(),
       pendingAuthorizationApprovedAtMs: FieldValue.delete(), pendingAuthorizationExpiresAtMs: FieldValue.delete() });
   }
 }
@@ -139,6 +142,9 @@ function proposal(input: DemoSelection, previous: DemoAccount | undefined, now: 
 
   if (action === 'retry') {
     if (previous?.state !== 'failed') throw invalid('Only failed jobs can be retried.');
+
+    // The operator's dialog chooses destructive confirmation from the operation it opened on.
+    if (input.retryAction !== previous.action) throw invalid('The failed operation changed. Reopen this account.');
 
     return { ...previous, state: 'queued', phase: 'Resuming', updated: now };
   }
@@ -173,11 +179,12 @@ function proposal(input: DemoSelection, previous: DemoAccount | undefined, now: 
 }
 
 async function list(after?: string): Promise<DemoResponse> {
-  const query = admin.firestore().collection('users').where('demoAccount.state', '!=', null)
-    .orderBy('demoAccount.state').orderBy(FieldPath.documentId());
+  // A task can finish or remove the last account between pages. Only the UID is a stable cursor.
+  const query = admin.firestore().collection('users')
+    .where('demoAccount.state', 'in', ['queued', 'writing', 'ready', 'failed', 'expired'])
+    .orderBy(FieldPath.documentId());
 
-  const cursor = after && await owner(after).get();
-  const page = await (cursor && cursor.exists && cursor.get('demoAccount') ? query.startAfter(cursor) : query).limit(51).get();
+  const page = await (after ? query.startAfter(after) : query).limit(51).get();
   const docs = page.docs.slice(0, 50);
 
   if (!docs.length) return { rows: [], next: null };

@@ -1207,7 +1207,9 @@ When adding or changing a bundled workflow:
 
 [Admin demo accounts](demo-accounts.md) can authorize a subset of `metrics:read` and `sleep:read` while ready
 and unexpired. Authorization, code exchange, refresh and bearer validation check the current owner. Expiry,
-reset and removal revoke grants. A new authorization is needed after revocation. Tool definitions, discovery,
+reset and removal revoke grants. A new authorization is needed after revocation. A demo can retain up to
+400 distinct client identities, including pending and revoked connections, to keep revocation atomic.
+At capacity, existing clients can still reauthorize. Tool definitions, discovery,
 issuer and response contracts stay the same. Readiness calculations can still write internal projections.
 
 ### Android client handoff

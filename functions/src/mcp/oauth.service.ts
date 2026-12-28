@@ -1,3 +1,4 @@
+import { canReadDemoSources, demoConnectionLimit } from '../../../shared/admin-demo';
 import * as admin from 'firebase-admin';
 import {
   createHash,
@@ -14,6 +15,7 @@ import fetch from 'node-fetch';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import {
   getUserDeletionGuardStateInTransaction,
+  type UserDeletionGuardState,
 } from '../shared/user-deletion-guard';
 
 export const MCP_OAUTH_SCOPES = {
@@ -545,8 +547,8 @@ function toMcpConnectionSummary(connection: McpConnection): McpConnectionSummary
   };
 }
 
-function demoDenied(guard: { demo?: { state: string; expires: number } }, scopes: readonly string[], now: number) {
-  return !!guard.demo && (guard.demo.state !== 'ready' || !(guard.demo.expires > now)
+function demoDenied(guard: Pick<UserDeletionGuardState, 'demo'>, scopes: readonly string[], now: number) {
+  return !!guard.demo && (!canReadDemoSources(guard.demo, now)
     || scopes.some(scope => scope !== 'metrics:read' && scope !== 'sleep:read'));
 }
 
@@ -743,6 +745,15 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         const existingConnection = documentData<McpConnection>(
           await transaction.get(pendingConnectionRef),
         );
+
+        if (guard.demo && !existingConnection) {
+          const grants = await transaction.get(pendingConnectionRef.parent.select().limit(demoConnectionLimit));
+
+          if (grants.size >= demoConnectionLimit) {
+            throw new McpOAuthError('access_denied', 'This demo cannot connect another client.', 403);
+          }
+        }
+
         if (
           existingConnection
           && existingConnection.clientId !== input.connection.clientId

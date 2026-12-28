@@ -7,6 +7,9 @@ export const demoProfiles = {
 export const demoHistoryDays = [28, 56, 112, 140] as const;
 export const demoDurations = [7, 14, 30] as const;
 
+// Keep every grant and pending authorization revocable in one Admin lifecycle transaction.
+export const demoConnectionLimit = 400;
+
 export const demoActions = {
   populate: 'Mark as demo and populate',
   refresh: 'Refresh history',
@@ -57,6 +60,10 @@ export interface DemoAccount {
   verified: number | null;
 }
 
+export function canReadDemoSources(demo: Pick<DemoAccount, 'state' | 'expires'> | undefined, now = Date.now()): boolean {
+  return !demo || (demo.state === 'ready' && Number.isSafeInteger(demo.expires) && demo.expires > now);
+}
+
 export interface DemoRow {
   uid: string;
   email: string;
@@ -66,6 +73,7 @@ export interface DemoRow {
 export interface DemoSelection {
   uid: string;
   action: DemoAction;
+  retryAction?: DemoAction;
   duration: typeof demoDurations[number];
   config: DemoConfig;
 }

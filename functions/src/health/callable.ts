@@ -3,6 +3,7 @@ import * as logger from 'firebase-functions/logger';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { HealthRangeResult } from '../../../shared/health';
 import { HealthQueryValidationError } from '../../../shared/health-query';
+import { requireSourceAccess } from '../shared/demo-access';
 import { enforceAppCheck } from '../utils';
 import { readHealthRange } from './query';
 
@@ -17,6 +18,7 @@ export const queryHealthRange = onCall({
         throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     }
     enforceAppCheck(request);
+    await requireSourceAccess(request.auth.uid);
 
     try {
         return await readHealthRange(request.auth.uid, request.data);

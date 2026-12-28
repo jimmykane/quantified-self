@@ -18,7 +18,9 @@ Use the [extension checklist](#extending-training-safely), [testing and verifica
 [Admin demo accounts](demo-accounts.md) use the existing schedule writer and Training worker with parsed
 synthetic recordings. While the server-owned demo marker exists, provisioning owns invalidation and awaits a
 single calculation before verifying Form and snapshot freshness. Schedule writes require its transaction guard
-and omit delivery reconciliation. Normal accounts use the existing trigger and delivery lifecycle. The demo
+and omit delivery reconciliation. History, goals and on-demand calculations check readiness and the access deadline.
+Demo users cannot persist library changes, template proposals, benchmarks or delivery commands. This preserves
+the verified schedule and keeps cleanup independent of owner edits. Normal accounts use the existing trigger and delivery lifecycle. The demo
 adds no planning actions, MCP tools, Assistant actions or read projections.
 
 ## Planning change review

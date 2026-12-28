@@ -1,3 +1,4 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthQueryValidationError } from '../../../shared/health-query';
 
@@ -29,6 +30,7 @@ import { queryHealthRange } from './callable';
 describe('queryHealthRange callable', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.spyOn(demoAccess, 'requireSourceAccess').mockResolvedValue();
         hoisted.readHealthRange.mockResolvedValue({ observations: [] });
     });
 
@@ -58,6 +60,7 @@ describe('queryHealthRange callable', () => {
             data,
         });
 
+        expect(demoAccess.requireSourceAccess).toHaveBeenCalledWith('owner-user');
         expect(hoisted.readHealthRange).toHaveBeenCalledWith('owner-user', data);
     });
 

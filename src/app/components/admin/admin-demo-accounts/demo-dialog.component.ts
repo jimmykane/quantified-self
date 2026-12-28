@@ -106,7 +106,12 @@ export class DemoDialogComponent {
     const preview = this.preview();
 
     if (this.busy() || !this.valid() || preview && this.requiresConsent && !this.acknowledged()) return;
-    const selection = { uid: this.target.uid, action: this.target.action, config: this.config(), duration: this.duration() };
+
+    const selection: DemoSelection = {
+      uid: this.target.uid, action: this.target.action, config: this.config(), duration: this.duration(),
+    };
+
+    if (this.retryAction) selection.retryAction = this.retryAction;
     this.busy.set(true);
     this.dialog.disableClose = true;
     this.error.set('');

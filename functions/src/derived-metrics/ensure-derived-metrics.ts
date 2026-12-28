@@ -3,6 +3,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
+import { requireSourceAccess } from '../shared/demo-access';
 import { enforceAppCheck } from '../utils';
 import {
     DERIVED_METRIC_SCHEMA_VERSION,
@@ -485,6 +486,8 @@ export const ensureDerivedMetrics = onCall({
         const payload = (request.data || {}) as EnsureDerivedMetricsRequest;
         const metricKinds = normalizeDerivedMetricKinds(payload.metricKinds);
         stage = 'freshness_check';
+        await requireSourceAccess(uid);
+
         return await ensureDerivedMetricsForUser(uid, metricKinds);
     } catch (error) {
         // Firebase logs unexpected errors itself, but sends HttpsError responses silently.

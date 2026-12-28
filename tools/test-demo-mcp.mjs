@@ -4,11 +4,10 @@ import { buildDemoGpx, demoIdToken, demoProject, demoUrl, demoUserDocument, fetc
 
 const origin = demoUrl('functions', '');
 const resource = origin + '/mcp';
-const clientId = 'https://partner.example/mcp.json';
 const redirect = 'https://partner.example/oauth/callback';
 const scopes = ['metrics:read', 'sleep:read'];
 
-export function authorization(src, requested = scopes) {
+export function authorization(src, requested = scopes, clientId = 'https://partner.example/mcp.json') {
   const { buildFirestoreMcpOAuthStore, createMcpOAuthService, createPkceChallenge } = src('mcp/oauth.service');
 
   const oauth = createMcpOAuthService({

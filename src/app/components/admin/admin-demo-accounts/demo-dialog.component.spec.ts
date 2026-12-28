@@ -1,3 +1,4 @@
+import { Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +66,28 @@ describe('Demo management', () => {
       mode: 'confirm', selection: { action: 'populate', uid: target.uid, duration: 30, config: defaultDemoConfig }, token: 'preview-1',
     });
     expect(haptics.success).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('binds a retry to the failed operation and requires fresh confirmation for removal', async () => {
+    const failed = { ...demo, state: 'failed', action: 'remove' };
+
+    const injector = Injector.create({
+      parent: TestBed.inject(Injector),
+      providers: [{ provide: MAT_DIALOG_DATA, useValue: { ...target, action: 'retry', demo: failed } }],
+    });
+
+    const retry = runInInjectionContext(injector, () => new DemoDialogComponent());
+    demoAccounts.mockResolvedValue({ email: target.email, demo: { ...failed, state: 'queued' }, token: 'retry-token' });
+    await retry.submit();
+    await retry.submit();
+    expect(demoAccounts).toHaveBeenCalledOnce();
+    expect(retry.destructive).toBe(true);
+    retry.acknowledged.set(true);
+    await retry.submit();
+    expect(demoAccounts).toHaveBeenLastCalledWith({
+      mode: 'confirm', selection: expect.objectContaining({ action: 'retry', retryAction: 'remove' }), token: 'retry-token',
+    });
     expect(close).toHaveBeenCalledWith(true);
   });
 

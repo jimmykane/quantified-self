@@ -1,3 +1,4 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ const call = queryActivityHealthRange as never as (request: unknown) => Promise<
 describe('queryActivityHealthRange callable', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.spyOn(demoAccess, 'requireSourceAccess').mockResolvedValue();
         hoisted.readActivityHealthRange.mockResolvedValue({ observations: [], complete: true });
     });
 
@@ -65,6 +67,7 @@ describe('queryActivityHealthRange callable', () => {
     it('derives the query owner exclusively from authenticated context', async () => {
         const data = { metricId: 'body_weight', startTimeMs: START_MS, endTimeMs: END_MS };
         await call({ auth: { uid: 'owner' }, app: {}, data });
+        expect(demoAccess.requireSourceAccess).toHaveBeenCalledWith('owner');
         expect(hoisted.readActivityHealthRange).toHaveBeenCalledWith('owner', data);
     });
 

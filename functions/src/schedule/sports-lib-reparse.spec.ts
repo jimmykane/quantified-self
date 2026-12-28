@@ -1102,17 +1102,17 @@ describe('scheduleSportsLibReparseScan', () => {
         expect(hoisted.enqueueSportsLibReparseTask).not.toHaveBeenCalled();
     });
 
-    it('should skip missing-source status writes when account deletion is active', async () => {
-        const eventRef = createEventRef('u1', 'e1', {});
+    it.each([false, true])('skips missing-source status during deletion or for sealed events (demo %s)', async syntheticDemo => {
+        const eventRef = createEventRef('u1', 'e1', { syntheticDemo });
         hoisted.processingDocs.push(createProcessingDoc(eventRef, {
             sportsLibVersion: '9.0.0',
             sportsLibVersionCode: 9_000_000,
         }));
         hoisted.extractSourceFiles.mockReturnValue([]);
-        hoisted.getUserDeletionGuardState.mockResolvedValueOnce({
+        hoisted.getUserDeletionGuardState.mockResolvedValue({
             userExists: true,
-            deletionInProgress: true,
-            shouldSkip: true,
+            deletionInProgress: !syntheticDemo,
+            shouldSkip: !syntheticDemo,
         });
 
         await (scheduleSportsLibReparseScan as any)({});

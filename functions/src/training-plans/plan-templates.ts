@@ -6,6 +6,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import { TRAINING_PLAN_CATALOG, scheduleTemplate, templateScheduleMode, type PlanTemplate, type TemplateScheduleOptions } from '../../../shared/training-plan-templates';
 import { type MutateTrainingScheduleRequestV1, countTrainingPlanDays, normalizeTrainingLocalDate, TRAINING_PLAN_MAX_CURRENT_WORKOUTS } from '../../../shared/training-plans';
+import { canReadDemoSources } from '../../../shared/admin-demo';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { assertTrainingMutationFitsTransaction, mutateTrainingScheduleForUser, readTrainingScheduleSnapshotInTransaction } from './persistence';
 import { TrainingScheduleMutationError } from './mutation';
@@ -31,9 +32,13 @@ function reject(message: string): never { throw new HttpsError('failed-precondit
 function rejectStalePreview(message: string): never {
   throw new HttpsError('failed-precondition', message, { requiresNewPreview: true });
 }
-export function ownerAccess(uid: string): TemplateAccess {
+
+export function ownerAccess(uid: string, readOnly = false): TemplateAccess {
   return { uid, connectionId: 'app', check: async tx => {
-    if ((await getUserDeletionGuardStateInTransaction(admin.firestore(), tx, uid)).shouldSkip) reject('Account unavailable.');
+    const guard = await getUserDeletionGuardStateInTransaction(admin.firestore(), tx, uid);
+
+    if (guard.shouldSkip || guard.demo && (!readOnly || !canReadDemoSources(guard.demo))) reject('Account unavailable.');
+
     return 'app';
   } };
 }

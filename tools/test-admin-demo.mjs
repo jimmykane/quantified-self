@@ -1,4 +1,4 @@
-import { checkDemoGrant } from './test-demo-mcp.mjs';
+import { authorization, checkDemoGrant } from './test-demo-mcp.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -66,17 +66,22 @@ export async function rehearseAdmin(directory, browser) {
     const { manage, owner } = src('demo/management');
     const { manifestRef } = src('demo/ownership');
     const { processDemo } = src('demo/worker');
-    const { defaultDemoConfig } = local('./lib/shared/admin-demo');
+    const { defaultDemoConfig, demoConnectionLimit } = local('./lib/shared/admin-demo');
     const db = admin.firestore();
     const jobs = [];
     const week = 7 * 86400000;
     let now = Date.now() - week;
     const submit = request => manage(operator.userId, request, async job => { jobs.push(job); }, now);
     const config = { ...defaultDemoConfig, history: 28, profile: 'cyclist' };
-    const plan = action => ({ mode: 'preview', selection: { uid, config, duration: 30, action } });
 
-    async function apply(action) {
-      const request = plan(action);
+    const resetConfig = { ...config, profile: 'runner', recovery: false, routes: false };
+
+    const plan = (action, retryAction) => ({
+      mode: 'preview', selection: { uid, config: action === 'reset' ? resetConfig : config, duration: 30, action, retryAction },
+    });
+
+    async function apply(action, retryAction) {
+      const request = plan(action, retryAction);
       const preview = await submit(request);
       const confirm = { ...request, mode: 'confirm', token: preview.token };
       await assert.rejects(submit({ ...confirm, selection: { ...confirm.selection, duration: 14 } }));
@@ -116,6 +121,28 @@ export async function rehearseAdmin(directory, browser) {
     });
 
     assert.equal(upload.status, 403);
+    const invoke = (handler, data) => handler.run({ data, auth: { uid }, app: { appId: 'local-rehearsal' } });
+    const dateKey = src('demo/generator').dateKey;
+
+    const health = () => invoke(src('health/callable').queryHealthRange, {
+      startDate: dateKey(now - week), endDate: dateKey(now - 86400000),
+      providers: ['GarminAPI'], metricIds: [local('./lib/shared/health').HEALTH_METRIC_IDS.Steps], sourceRecordLimit: 10,
+    });
+
+    const planHistory = () => src('training-plans/history').getTrainingScheduleHistoryForUser(uid, {
+      scope: { kind: 'plan', id: 'demo-base' }, limit: 2,
+    });
+
+    assert.equal((await health()).observations.length, 7);
+    assert.equal((await planHistory()).entries.length, 2);
+    const templates = src('training-plans/plan-template-callable').trainingPlanTemplates;
+    await assert.rejects(invoke(templates, { action: 'save', planId: 'demo-base', revision: 8 }), /Account unavailable/);
+    const library = src('training-plans/workout-library').mutateWorkoutLibraryForUser;
+    await assert.rejects(library(uid, { mutationId: 'create-1', operation: {
+      kind: 'create', itemId: 'template-1', title: 'Run', structure: {
+        version: 1, sport: 'Running', nodes: [{ kind: 'step', id: 'step-1', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] }],
+      },
+    } }), /account is unavailable/);
     const current = await manifestRef(uid).get();
     // Simulate delayed delete deliveries from an earlier generation against still-present paths.
 
@@ -130,6 +157,8 @@ export async function rehearseAdmin(directory, browser) {
 
     assert.equal((await marker(uid).get()).get('state'), 'ready');
     assert.equal((await submit({ mode: 'list' })).rows.length, 1);
+    // A previous page's last UID may no longer be a demo. It must not restart pagination.
+    assert.deepEqual(await submit({ mode: 'list', after: 'zz-removed' }), { rows: [], next: null });
     await apply('verify');
     assert.equal((await manifestRef(uid).get()).get('ledger.revision'), current.get('ledger.revision'));
     const originals = current.get('ledger.originals');
@@ -162,13 +191,47 @@ export async function rehearseAdmin(directory, browser) {
     await apply('extend');
     assert.equal((await owner(uid).get()).get('demoAccount.state'), 'failed');
     await extra.delete();
-    await apply('retry');
-    assert.equal((await owner(uid).get()).get('demoAccount.state'), 'ready');
+    await assert.rejects(submit(plan('retry')), /operation changed/);
+    await assert.rejects(submit(plan('retry', 'verify')), /operation changed/);
+    await apply('retry', 'reset');
+    const resumed = (await owner(uid).get()).get('demoAccount');
+    assert.equal(resumed.state, 'ready');
+    assert.deepEqual(resumed.config, resetConfig);
+    assert.equal(resumed.counts.events, 19);
+    assert.equal(resumed.counts.routes, 0);
+    assert.equal(resumed.counts.days, 0);
+    assert.ok((await owner(uid).collection('sleepSessions').get()).empty);
+    assert.ok((await owner(uid).collection('healthSourceRecords').get()).empty);
+    assert.ok((await owner(uid).collection('routes').get()).empty);
     assert.notEqual((await manifestRef(uid).get()).get('ledger.revision'), current.get('ledger.revision'));
+    const connections = owner(uid).collection('mcpConnections');
+    assert.equal((await connections.get()).size, 1);
+    const fill = db.batch();
+
+    for (let i = 0; i < demoConnectionLimit - 2; i++) {
+      fill.create(connections.doc('demo-' + i), { status: 'pending', pendingAuthorizationCodeHash: 'local-only' });
+    }
+
+    await fill.commit();
+    await authorization(src, ['metrics:read'], 'https://partner.example/second.json').connect(uid);
+    await assert.rejects(authorization(src, ['metrics:read'], 'https://partner.example/overflow.json').connect(uid),
+      { code: 'access_denied' });
+    const existing = authorization(src);
+    const reconnected = await existing.connect(uid);
     const expired = Date.now() - 60000;
     await owner(uid).update({ 'demoAccount.expires': expired, demoWakeAt: expired });
+    // The app must respect the deadline even if the scheduler has not yet changed the ready state.
+    await assert.rejects(existing.authenticate(reconnected.token));
+    await assert.rejects(health(), { code: 'permission-denied' });
+    await assert.rejects(planHistory(), /no longer available/);
+    await assert.rejects(invoke(src('health/activity-callable').queryActivityHealthRange, {}), { code: 'permission-denied' });
+    await assert.rejects(invoke(src('derived-metrics/ensure-derived-metrics').ensureDerivedMetrics, {}), { code: 'permission-denied' });
     await src('demo/handlers').recoverDemoAccounts.run({});
     assert.equal((await owner(uid).get()).get('demoAccount.state'), 'expired');
+    const closed = await connections.get();
+    assert.equal(closed.size, demoConnectionLimit);
+    assert.ok(closed.docs.every(doc => doc.get('status') === 'revoked' && !doc.get('pendingAuthorizationCodeHash')));
+    await assert.rejects(existing.authenticate(reconnected.token));
     await apply('remove');
     assert.equal((await marker(uid).get()).get('state'), 'removed');
     assert.ok(!(await manifestRef(uid).get()).exists);

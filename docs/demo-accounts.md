@@ -31,12 +31,12 @@ Never accept agreements on someone else's behalf, share credentials or attach pe
 | Verify data | Rebuild Training from source when recordings exist. Check source ownership, file generations, bytes, reparse and snapshot readiness. |
 | Extend access | Add the selected duration from the later of current expiry and preview time. A previously interrupted job still needs Retry. Revoked clients must authorize again. |
 | Expire now | End data access and revoke MCP grants. Scheduled expiry enforces the deadline on reads even before recovery runs. |
-| Retry | Resume the same operation and seed under a new lease. Check the failed phase first. Destructive retries require a fresh acknowledgement. |
+| Retry | Resume the same operation and seed under a new lease. Check the failed phase first. If the failed operation changes while the dialog is open, reopen the account. Destructive retries require a fresh acknowledgement. |
 | Reset and populate | Confirm removal of the prior verified season and MCP grants, then generate a fresh season with the reviewed choices. Access duration stays fixed. |
 | Remove demo and synthetic data | Confirm revocation and cleanup. Restore an ordinary Starter account with its sign-in, settings, policies and private operator history intact. |
 
 Each action requires a server preview and confirmation. During processing, failure or expiry, the account cannot
-read demo sources through Rules or MCP. Already displayed, cached or externally imported copies cannot be recalled.
+read demo sources through Rules, app callables or MCP. Already displayed, cached or externally imported copies cannot be recalled.
 Agree on partner retention before sharing access. The operator owns removal after evaluation. Expiry preserves
 the sources until confirmed removal or standard account deletion. Account deletion follows the existing tombstone,
 recursive cleanup and authorization process. Do not disable Auth or edit billing records to manage demo access.
@@ -51,7 +51,9 @@ Beta uses the production Firebase backend and must be treated as live.
 - [Admin commands](../functions/src/demo/management.ts) use the admin callable, App Check, current claims and
   an exact Auth identity. Impersonation, self-targeting, disabled, elevated, subscribed, connected and populated
   accounts are rejected. The ten-minute preview binds operator, selection, identity, seed and current marker
-  version. The confirmation transaction repeats eligibility checks. The browser has no privileged writer.
+  version. The confirmation transaction repeats eligibility checks and binds retries to the failed operation.
+  The list uses a UID cursor so a changed status or a removed demo does not shift other accounts across pages.
+  The browser has no privileged writer.
 - The owner-visible `users/{uid}.demoAccount` shows the operation and progress. `demoWakeAt` is an indexed deadline.
   Both fields are server-owned. `demoProvisioning/current` beneath that user stores the private run, lease and seed.
   Its `history`, `originals` and `demoManifests` children hold the audit record, file checkpoints and version ledger.
@@ -65,6 +67,11 @@ Beta uses the production Firebase backend and must be treated as live.
   Recursive deletion uses a version-constrained writer. Protected synthetic event and route flags keep delayed
   normal delete triggers from starting a second cleanup. Never edit the ledger to bypass a conflict. For a changed
   or missing source, keep access locked and review the current and previous run before any separately approved repair.
+  Automatic activity and route reparses skip sealed demo sources. To exercise a newer parser, provision a new
+  season after confirming the reset and its effect on existing grants.
+- The MCP connection limit is 400 stored client identities per demo, including pending and revoked records.
+  This keeps grant revocation and disabling access in one transaction. Reauthorizing an existing client reuses
+  its identity. The limit does not apply to ordinary accounts.
 - Source edits, uploads, provider authorization, checkout, gifts, Assistant spending, marketing and app analytics
   are restricted for marked users. The banner explains provider-format data. Required registration, security
   and account-deletion communications are separate from synthetic provisioning. Use no real provider credentials.
@@ -164,7 +171,7 @@ Use `--profile partner-112 --seed alex-v1 --timezone UTC` for the defaults. The 
 or more than 30 days of evaluation is rejected. Each account owns a separate approval, digest, files and grants.
 
 For an interrupted run, read `status` and use the original run ID. A caught failure releases the lease. A process
-that disappeared without releasing it can be resumed after its last five-minute lease expires.
+that disappeared without releasing it can be resumed after its last 12-minute lease expires.
 
 ```bash
 demo_account resume --confirm-uid "$DEMO_UID" --run "$DEMO_RUN"
