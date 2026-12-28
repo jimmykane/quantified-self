@@ -14,6 +14,7 @@ export interface AndroidPushRegistration {
   token: string;
   activitySync?: true;
 }
+
 export interface AndroidPushTestRequest extends PushTestRequest {
   transport: 'android';
 }
@@ -25,9 +26,11 @@ export interface AndroidEnrollmentResponse { status: 'enabled' | 'device_limit';
 export function isAndroidPushToken(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9:_-]{32,4096}$/.test(value);
 }
+
 export function isAndroidPushRegistration(value: unknown): value is AndroidPushRegistration {
   if (!value || typeof value !== 'object') return false;
   const registration = value as Partial<AndroidPushRegistration>;
+
   return registration.schemaVersion === 1 && isPushId(registration.generation) && isAndroidPushToken(registration.token)
     && (registration.activitySync === undefined || registration.activitySync === true);
 }

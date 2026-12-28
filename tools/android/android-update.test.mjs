@@ -17,6 +17,7 @@ function fakeDevice(t, output) {
     }
     process.stdout.write(${JSON.stringify(output)});
   `);
+
   return { adb: process.execPath, args: [program, '-s', 'test-device'] };
 }
 

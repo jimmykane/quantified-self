@@ -1,4 +1,5 @@
 export type EventTrainingClassification = 'standard' | 'benchmark';
+
 type EventClassificationSource = { mergeType?: unknown; isMerge?: unknown };
 
 export function classifyEventForTrainingMetrics(

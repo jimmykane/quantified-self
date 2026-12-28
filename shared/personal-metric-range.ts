@@ -2,6 +2,7 @@ export type PersonalMetricRangeTone = 'neutral' | 'positive' | 'caution' | 'nega
 
 export const HRV_PERSONAL_RANGE_OPTIONS = Object.freeze({ baselineWindowDays: 60,
   baselineMinimumObservationDays: 14, currentWindowDays: 7, currentMinimumObservationDays: 3 } as const);
+
 export const HRV_PERSONAL_RANGE_VARIANTS = ['overnight_rmssd', 'overnight_average',
   'sleep_overnight_hrv', 'sleep_session_average_hrv'] as const;
 
@@ -86,24 +87,30 @@ export function calculateHrvStability(
 ): HrvStability {
   const endDay = Date.parse(`${endDate}T00:00:00Z`);
   const result: HrvStability = { windowDays, observedNights: 0, percent: null };
+
   if (!Number.isFinite(endDay) || !Number.isFinite(endTimeMs)) return result;
 
   const startDate = new Date(endDay - (windowDays - 1) * DAY_MS).toISOString().slice(0, 10);
+
   const nights = collapsePersonalMetricObservationsByCalendarDate(observations.filter(observation =>
     /^\d{4}-\d{2}-\d{2}$/.test(observation.calendarDate)
       && observation.calendarDate >= startDate
       && observation.calendarDate <= endDate
       && observation.timestampMs <= endTimeMs
       && observation.value > 0));
+
   result.observedNights = nights.length;
   const minimumNights = windowDays === 7 ? HRV_PERSONAL_RANGE_OPTIONS.currentMinimumObservationDays : 10;
+
   if (nights.length < minimumNights) return result;
 
   const values = nights.map(night => night.value);
   const mean = average(values);
   const standardDeviation = Math.sqrt(average(values.map(value => (value - mean) ** 2)));
   const percent = 100 * standardDeviation / mean;
+
   if (Number.isFinite(percent)) result.percent = percent;
+
   return result;
 }
 
@@ -115,11 +122,14 @@ export function calculatePersonalMetricRangeTimeline(
   if (!Number.isFinite(startTimeMs) || !Number.isFinite(endTimeMs) || endTimeMs < startTimeMs
     || endTimeMs - startTimeMs > 366 * DAY_MS) return [];
   const times = new Set(observationTimes.filter(time => Number.isFinite(time) && time >= startTimeMs && time <= endTimeMs));
+
   for (let time = startTimeMs; time <= endTimeMs; time += DAY_MS) times.add(time);
   times.add(endTimeMs);
+
   return [...times].sort((a, b) => a - b).map(timestampMs => {
     const baseline = calculatePersonalMetricRange(observations, timestampMs, { ...options,
       currentWindowDays: options.baselineWindowDays, currentMinimumObservationDays: options.baselineMinimumObservationDays });
+
     return { timestampMs, normalRange: baseline.normalRange
       ? { min: Math.max(0, baseline.normalRange.min), max: baseline.normalRange.max } : null };
   });
@@ -142,9 +152,12 @@ export function calculatePersonalMetricRange(
   const currentWindowDays = positiveInteger(options.currentWindowDays);
   const currentMinimumObservationDays = positiveInteger(options.currentMinimumObservationDays);
   const baselineStartTimeMs = endTimeMs - (baselineWindowDays * DAY_MS) + 1;
+
   const dailyValues = collapsePersonalMetricObservationsByCalendarDate(observations.filter(observation =>
     observation.timestampMs >= baselineStartTimeMs && observation.timestampMs <= endTimeMs));
+
   const observationDayCount = dailyValues.length;
+
   const baseResult = {
     observationDayCount,
     requiredObservationDayCount: baselineMinimumObservationDays,
@@ -154,12 +167,14 @@ export function calculatePersonalMetricRange(
     currentAverage: null,
     normalRange: null,
   };
+
   if (observationDayCount < baselineMinimumObservationDays) {
     return { ...baseResult, tone: 'neutral', reason: 'building_baseline' };
   }
 
   const currentStartTimeMs = endTimeMs - (currentWindowDays * DAY_MS) + 1;
   const currentValues = dailyValues.filter(item => item.timestampMs >= currentStartTimeMs);
+
   if (currentValues.length < currentMinimumObservationDays) {
     return {
       ...baseResult,
@@ -173,11 +188,14 @@ export function calculatePersonalMetricRange(
   const baselineAverage = average(values);
   const standardDeviation = Math.sqrt(average(values.map(value => (value - baselineAverage) ** 2)));
   const currentAverage = average(currentValues.map(item => item.value));
+
   const normalRange = {
     min: baselineAverage - standardDeviation,
     max: baselineAverage + standardDeviation,
   };
+
   const classification = classifyPersonalMetricValue(currentAverage, baselineAverage, standardDeviation);
+
   return {
     ...classification,
     observationDayCount,
@@ -203,9 +221,12 @@ export function calculatePersonalMetricPointRange(
   const baselineWindowDays = positiveInteger(options.baselineWindowDays);
   const requiredObservationDayCount = positiveInteger(options.baselineMinimumObservationDays);
   const baselineStartTimeMs = point.timestampMs - (baselineWindowDays * DAY_MS) + 1;
+
   const dailyValues = collapsePersonalMetricObservationsByCalendarDate(observations.filter(observation =>
     observation.timestampMs >= baselineStartTimeMs && observation.timestampMs <= point.timestampMs));
+
   const pointValue = dailyValues.find(item => item.calendarDate === point.calendarDate)?.value ?? null;
+
   if (dailyValues.length < requiredObservationDayCount || pointValue === null) {
     return {
       tone: 'neutral',
@@ -217,9 +238,11 @@ export function calculatePersonalMetricPointRange(
       normalRange: null,
     };
   }
+
   const values = dailyValues.map(item => item.value);
   const baselineAverage = average(values);
   const standardDeviation = Math.sqrt(average(values.map(value => (value - baselineAverage) ** 2)));
+
   return {
     ...classifyPersonalMetricValue(pointValue, baselineAverage, standardDeviation),
     observationDayCount: dailyValues.length,
@@ -237,18 +260,22 @@ export function collapsePersonalMetricObservationsByCalendarDate(
   observations: readonly PersonalMetricRangeObservation[],
 ): PersonalMetricRangeObservation[] {
   const valuesByDate = new Map<string, PersonalMetricRangeObservation[]>();
+
   for (const observation of observations) {
     if (!Number.isFinite(observation.timestampMs) || !Number.isFinite(observation.value)) {
       continue;
     }
+
     valuesByDate.set(observation.calendarDate, [
       ...(valuesByDate.get(observation.calendarDate) || []),
       observation,
     ]);
   }
+
   return [...valuesByDate.values()].map(values => {
     const sorted = [...values].sort((left, right) => left.value - right.value);
     const middle = Math.floor(sorted.length / 2);
+
     return {
       timestampMs: Math.max(...values.map(item => item.timestampMs)),
       calendarDate: values[0].calendarDate,
@@ -269,11 +296,13 @@ function classifyPersonalMetricValue(
   standardDeviation: number,
 ): PersonalMetricRangeClassification {
   const distance = Math.abs(value - baselineAverage);
+
   const reason = standardDeviation === 0 || distance <= standardDeviation
     ? 'within_range'
     : distance <= standardDeviation * 2
       ? 'outside_range'
       : 'far_outside_range';
+
   return {
     tone: reason === 'within_range' ? 'positive' : reason === 'outside_range' ? 'caution' : 'negative',
     reason,

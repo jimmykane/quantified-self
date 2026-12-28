@@ -3,19 +3,27 @@ import { isPushId, isAutomaticPushOrigin } from './web-push';
 
 /** An explicit choice for one manual activity import on one registered device. */
 export interface HistoryNotificationTarget { installationId: string; generation: string; }
+
 export interface HistoryNotificationRequest extends HistoryNotificationTarget { origin: string; }
+
 export interface HistoryNotificationConsent extends HistoryNotificationRequest { categoryRevision: number; }
+
 export type HistoryNotificationResult = 'finished' | 'issues' | 'attention';
+
 export function supportsHistoryNotification(service: string): boolean {
   return [ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI].includes(service as ServiceNames);
 }
+
 export function isHistoryNotificationTarget(value: unknown): value is HistoryNotificationTarget {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const target = value as HistoryNotificationTarget;
+
   return Object.keys(value).length === 2 && isPushId(target.installationId) && isPushId(target.generation);
 }
+
 export function historyNotificationPath(service: string): string {
   if (!supportsHistoryNotification(service)) throw new Error('Unsupported history notification.');
+
   return `/services?serviceName=${encodeURIComponent(service)}&tool=history`;
 }
 

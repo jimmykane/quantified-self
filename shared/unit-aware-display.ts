@@ -58,6 +58,7 @@ function normalizeEnumArray<T extends string>(
   }
 
   const filteredValues = value.filter((entry): entry is T => validValues.includes(entry as T));
+
   return filteredValues.length > 0 ? filteredValues : [...fallback];
 }
 
@@ -99,6 +100,7 @@ function toDisplayText(value: unknown): string {
 export function stripTrailingDisplayUnit(displayValue: string, displayUnit: string): string {
   const value = displayValue.trim();
   const unit = displayUnit.trim();
+
   if (!value || !unit) {
     return value;
   }
@@ -158,6 +160,7 @@ export function getDefaultUserUnitSettings(): UserUnitSettingsInterface {
 
 export function normalizeUserUnitSettings(raw: unknown): UserUnitSettingsInterface {
   const defaults = getDefaultUserUnitSettings();
+
   const rawSettings = (raw && typeof raw === 'object')
     ? raw as Partial<UserUnitSettingsInterface>
     : {};
@@ -167,6 +170,7 @@ export function normalizeUserUnitSettings(raw: unknown): UserUnitSettingsInterfa
     getValidEnumValues(SpeedUnits),
     defaults.speedUnits,
   );
+
   const paceUnits = normalizeEnumArray(
     rawSettings.paceUnits,
     getValidEnumValues(PaceUnits),
@@ -233,9 +237,11 @@ export function createSwimDistanceDisplayStat(
   nominalDisplayMeters?: number | null,
 ): DataSwimDistance {
   const settings = normalizeUserUnitSettings(unitSettings);
+
   const units = settings.swimPaceUnits[0] === SwimPaceUnits.MinutesPer100Yard
     ? SwimDistanceUnits.Yards
     : SwimDistanceUnits.Meters;
+
   return units === SwimDistanceUnits.Yards && Number.isFinite(meters) && meters > 0
     && typeof nominalDisplayMeters === 'number' && Number.isFinite(nominalDisplayMeters) && nominalDisplayMeters > 0
     ? new NominalDisplaySwimDistance(meters, units, nominalDisplayMeters)
@@ -270,6 +276,7 @@ function resolveAscentDescentDisplayValue(
   }
 
   const getDisplayValue = stat.getDisplayValue as ((this: DataInterface, opts?: AscentDescentDisplayOptions) => unknown) | undefined;
+
   return getDisplayValue?.call(stat, {
     compact: options?.compactAscentDescent === true,
     locale: options?.locale,
@@ -286,6 +293,7 @@ export function resolveUnitAwareDisplayStat(
   }
 
   const normalizedUnitSettings = unitSettings ? normalizeUserUnitSettings(unitSettings) : null;
+
   const unitBasedStats = normalizedUnitSettings
     ? DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, normalizedUnitSettings)
     : [];
@@ -293,20 +301,24 @@ export function resolveUnitAwareDisplayStat(
   const preferredStat = options?.preferredType
     ? unitBasedStats.find((unitStat) => unitStat.getType?.() === options.preferredType)
     : undefined;
+
   const unitStat = preferredStat || unitBasedStats[0] || stat;
   const selectedType = unitStat?.getType?.();
+
   if (!selectedType) {
     return null;
   }
 
   const roundPace = options?.roundSwimPaceSeconds === true && unitStat instanceof DataSwimPace
     || options?.roundPaceSeconds === true && unitStat instanceof DataPace;
+
   const selectedStat = roundPace && Number.isFinite(unitStat.getValue())
     ? DynamicDataLoader.getDataInstanceFromDataType(selectedType, Math.round(unitStat.getValue())) : unitStat;
 
   const rawValue = typeof selectedStat.getValue === 'function' ? Number(selectedStat.getValue()) : null;
   const isDuration = selectedStat instanceof DataDuration;
   const ascentDescentDisplayValue = resolveAscentDescentDisplayValue(selectedStat, selectedType, options);
+
   const displayValueRaw = isDuration
     ? options?.durationMilliseconds === true
       ? selectedStat.getDisplayValue(false, true, true)
@@ -318,11 +330,14 @@ export function resolveUnitAwareDisplayStat(
     : selectedStat instanceof DataTrainingStressScore && options?.trainingStressScoreDecimals !== undefined
       ? selectedStat.getDisplayValue(options.trainingStressScoreDecimals)
       : ascentDescentDisplayValue ?? selectedStat.getDisplayValue?.();
+
   const displayUnitRaw = selectedStat.getDisplayUnit?.();
   const displayUnit = toDisplayText(displayUnitRaw).trim();
+
   const displayValue = options?.stripRepeatedUnit === true
     ? stripTrailingDisplayUnit(toDisplayText(displayValueRaw), displayUnit)
     : toDisplayText(displayValueRaw).trim();
+
   const text = displayUnit ? `${displayValue} ${displayUnit}`.trim() : displayValue;
 
   return {
@@ -344,12 +359,14 @@ export function resolveUnitAwareDisplayFromValue(
   }
 
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   if (!Number.isFinite(numericValue)) {
     return null;
   }
 
   try {
     const stat = DynamicDataLoader.getDataInstanceFromDataType(dataType, numericValue);
+
     return resolveUnitAwareDisplayStat(stat, unitSettings, options);
   } catch {
     return null;

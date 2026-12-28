@@ -13,6 +13,7 @@ test('accepts a settled free trial with a retained subscription or customer paym
   current.customer.invoice_settings.default_payment_method = 'pm_synthetic';
   assert.doesNotThrow(() => assertProTrialCheckout(current));
 });
+
 for (const [name, change] of [
   ['optional collection', { session: { payment_method_collection: 'if_required' } }],
   ['no saved payment method', { subscription: { status: 'trialing', default_payment_method: null } }],

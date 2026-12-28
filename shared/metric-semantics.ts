@@ -34,6 +34,7 @@ export interface MetricSummarySemantics {
 }
 
 const STAT_PREFIX_REGEX = /^(average|minimum|maximum)\s+/i;
+
 const INVERSE_FAMILIES = new Set<MetricSemanticsFamilyKey>([
   'pace',
   'grade_adjusted_pace',
@@ -64,30 +65,39 @@ export function resolveMetricSemanticsFamilyKey(
   if (normalized.startsWith('grade adjusted pace')) {
     return 'grade_adjusted_pace';
   }
+
   if (normalized.startsWith('effort pace')) {
     return 'effort_pace';
   }
+
   if (normalized.startsWith('swim pace')) {
     return 'swim_pace';
   }
+
   if (normalized.startsWith('pace')) {
     return 'pace';
   }
+
   if (normalized.startsWith('grade adjusted speed')) {
     return 'grade_adjusted_speed';
   }
+
   if (normalized.startsWith('speed')) {
     return 'speed';
   }
+
   if (normalized.startsWith('heart rate')) {
     return 'heart_rate';
   }
+
   if (normalized.startsWith('power')) {
     return 'power';
   }
+
   if (normalized.startsWith('cadence')) {
     return 'cadence';
   }
+
   if (normalized.startsWith('stroke rate')) {
     return 'stroke_rate';
   }
@@ -99,6 +109,7 @@ export function resolveMetricSemantics(
   dataType: string | null | undefined,
 ): MetricSemantics {
   const familyKey = resolveMetricSemanticsFamilyKey(dataType);
+
   const direction: MetricSemanticsDirection = INVERSE_FAMILIES.has(familyKey)
     ? 'inverse'
     : 'direct';
@@ -138,6 +149,7 @@ export function resolveMetricSummarySemantics(
   const isDateCategory = categoryType === ChartDataCategoryTypes.DateType;
   const subject = isDateCategory ? 'period' : 'group';
   const latestLabel = isDateCategory ? 'Latest period with data' : 'Latest group';
+
   const latestHelpText = isDateCategory
     ? 'The most recent chart period with data in this result. A period is one chart bucket, such as a day, week, or month.'
     : 'The final chart group in the current chart ordering.';

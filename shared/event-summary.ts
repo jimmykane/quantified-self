@@ -14,6 +14,7 @@ function metricValueSnapshot(value: unknown): number | string | undefined {
 function multipliedNames(values: readonly string[]): string {
   const counts = new Map<string, number>();
   values.forEach(value => counts.set(value, (counts.get(value) || 0) + 1));
+
   return [...counts].map(([value, count]) => count === 1 ? value : `${count}x ${value}`).join(', ');
 }
 
@@ -71,10 +72,12 @@ export class AppEventSummary implements EventRead {
 
   getStat<TValue = DefaultDataValue>(type: string): DataInterface<TValue> | undefined {
     const stat = this.savedStats.has(type) ? this.savedStats.get(type) as DataInterface<TValue> | undefined : this.summary.getStat<TValue>(type);
+
     if (stat && !this.observed.has(stat.getType())) {
       const value = metricValueSnapshot(stat.getValue());
       this.observed.set(stat.getType(), { stat, value, initialValue: value });
     }
+
     return stat;
   }
 
@@ -84,11 +87,13 @@ export class AppEventSummary implements EventRead {
 
   getActivityTypesAsString(): string {
     const types = this.getActivityTypesAsArray();
+
     return multipliedNames(types.map(type => ActivityTypesHelper.resolveActivityType(type) || type));
   }
 
   getDeviceNamesAsString(): string {
     const names = this.getStat<string[]>(DataDeviceNames.type)?.getValue();
+
     return Array.isArray(names) ? multipliedNames(names) : '';
   }
 
@@ -103,6 +108,7 @@ export class AppEventSummary implements EventRead {
     this.observed.forEach(({ stat, initialValue }, type) => {
       // Reading/normalizing a metric is not a source edit, and derived reads cannot add source fields.
       const value = metricValueSnapshot(stat.getValue());
+
       if (Object.prototype.hasOwnProperty.call(stats, type) && value !== initialValue) {
         stats[type] = (typeof value === 'string' ? JSON.parse(value) : value) as typeof stats[string];
       }
@@ -111,17 +117,20 @@ export class AppEventSummary implements EventRead {
       if (stat) stats[type] = stat.getValue();
       else delete stats[type];
     });
+
     return { startDate: +this.startDate, endDate: +this.endDate, type: this.sourceType, stats };
   }
 
   getReadRevision(): string {
     for (const entry of this.observed.values()) {
       const value = metricValueSnapshot(entry.stat.getValue());
+
       if (value !== entry.value) {
         entry.value = value;
         this.metricRevision++;
       }
     }
+
     return `${this.sourceRevision}:${this.metricRevision}`;
   }
 }

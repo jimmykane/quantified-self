@@ -14,6 +14,7 @@ import type { ReadinessConfidence, ReadinessLabel, ReadinessHrvPersonalRange } f
 
 import { DERIVED_METRIC_KINDS, DERIVED_METRICS_ENTRY_TYPES, normalizeDerivedMetricKindsStrict,
   type DerivedMetricKind } from './derived-metric-kinds';
+
 export { DERIVED_METRIC_KINDS, DERIVED_METRICS_COLLECTION_ID, DERIVED_METRICS_COORDINATOR_DOC_ID,
   DERIVED_METRICS_ENTRY_TYPES, isDerivedMetricKind, normalizeDerivedMetricKindsStrict,
   type DerivedMetricKind } from './derived-metric-kinds';
@@ -75,6 +76,7 @@ export const DERIVED_METRIC_SCHEMA_VERSION = 22;
 export const DERIVED_FORM_PAYLOAD_VERSION = 2;
 export const DERIVED_RECOVERY_MAX_SUPPORTED_SECONDS = 14 * 24 * 60 * 60;
 export const DERIVED_RECOVERY_QUERY_DURATION_BUFFER_SECONDS = 2 * 24 * 60 * 60;
+
 export const DERIVED_RECOVERY_LOOKBACK_WINDOW_SECONDS =
   DERIVED_RECOVERY_MAX_SUPPORTED_SECONDS + DERIVED_RECOVERY_QUERY_DURATION_BUFFER_SECONDS;
 
@@ -313,10 +315,12 @@ export interface DerivedEfficiencyTrendMetricPayload {
 }
 
 export type DerivedTrainingDiscipline = TrainingDiscipline;
+
 export type DerivedPowerCapacityDiscipline = PowerCapacityDiscipline;
 
 /** Sports whose curated Training modules can currently be shown or hidden. */
 export const TRAINING_VISIBLE_DISCIPLINES = TRAINING_DISCIPLINES;
+
 export type TrainingVisibleDiscipline = typeof TRAINING_VISIBLE_DISCIPLINES[number];
 
 export function isTrainingVisibleDiscipline(value: unknown): value is TrainingVisibleDiscipline {
@@ -324,6 +328,7 @@ export function isTrainingVisibleDiscipline(value: unknown): value is TrainingVi
 }
 
 export const TRAINING_BUILD_DURATION_WEEKS = [8, 10, 12] as const;
+
 export type TrainingBuildDurationWeeks = typeof TRAINING_BUILD_DURATION_WEEKS[number];
 
 export type TrainingBuildBenchmarkSelection =
@@ -352,14 +357,19 @@ export function normalizeTrainingVisibleDisciplines(value: unknown): TrainingVis
   if (!Array.isArray(value) || value.length === 0) {
     return null;
   }
+
   if (value.some(item => !isTrainingVisibleDiscipline(item))) {
     return null;
   }
+
   const disciplines = value as TrainingVisibleDiscipline[];
+
   if (new Set(disciplines).size !== disciplines.length) {
     return null;
   }
+
   const selected = new Set(disciplines);
+
   return TRAINING_VISIBLE_DISCIPLINES.filter(discipline => selected.has(discipline));
 }
 
@@ -383,7 +393,9 @@ export function normalizeTrainingBuildEventId(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
+
   const eventId = value.trim();
+
   if (
     !eventId
     || eventId === '.'
@@ -394,6 +406,7 @@ export function normalizeTrainingBuildEventId(value: unknown): string | null {
   ) {
     return null;
   }
+
   return eventId;
 }
 
@@ -406,15 +419,21 @@ export function normalizeTrainingBuildPeriodEndDayMs(value: unknown): number | n
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const endDayMs = typeof value === 'number' ? value : Number(value);
+
   if (!Number.isFinite(endDayMs)) {
     return null;
   }
+
   const date = new Date(endDayMs);
+
   if (!Number.isFinite(date.getTime())) {
     return null;
   }
+
   const utcDayStartMs = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+
   return Number.isFinite(utcDayStartMs) ? utcDayStartMs : null;
 }
 
@@ -422,19 +441,26 @@ export function getTrainingBuildBenchmarkSelectionKey(value: unknown): string | 
   if (!value || typeof value !== 'object') {
     return null;
   }
+
   const selection = value as Partial<TrainingBuildBenchmarkSelection>;
   const durationWeeks = Number(selection.durationWeeks);
+
   if (!TRAINING_BUILD_DURATION_WEEKS.includes(durationWeeks as TrainingBuildDurationWeeks)) {
     return null;
   }
+
   if (selection.mode === 'event') {
     const eventId = normalizeTrainingBuildEventId(selection.eventId);
+
     return eventId ? `event:${durationWeeks}:${eventId}` : null;
   }
+
   if (selection.mode === 'period') {
     const endDayMs = normalizeTrainingBuildPeriodEndDayMs(selection.endDayMs);
+
     return endDayMs === null ? null : `period:${durationWeeks}:${endDayMs}`;
   }
+
   return null;
 }
 
@@ -599,6 +625,7 @@ export function isDerivedTrainingPowerSystemsStatusReasonPair(
   if (status === 'ready') {
     return reason === null;
   }
+
   return reason !== null
     && DERIVED_TRAINING_POWER_SYSTEMS_REASONS_BY_STATUS[status].includes(reason);
 }
@@ -695,9 +722,11 @@ export interface DerivedTrainingPowerSystemsMetricPayload {
 export type DerivedTrainingPowerSystemsLegacyPolicy1Sidecar = Omit<DerivedTrainingPowerSystemsMetricPayload, 'policyVersion'> & {
   policyVersion: 1;
 };
+
 export const DERIVED_TRAINING_POWER_SYSTEMS_LEGACY_POLICY1_ACTIVITY_TYPES = [
   'Cycling', 'Road Cycling', 'Running', 'Road Running',
 ] as const;
+
 export const DERIVED_TRAINING_POWER_SYSTEMS_LEGACY_POLICY1_MAX_BYTES = 128 * 1024;
 export const DERIVED_TRAINING_POWER_SYSTEMS_MAX_SNAPSHOT_BYTES = 900 * 1024;
 
@@ -910,6 +939,7 @@ export const DERIVED_TRAINING_RECOVERY_MIN_COMPARABLE_COVERAGE = 0.5;
 export const DERIVED_TRAINING_RECOVERY_MIN_VALID_SLEEP_SECONDS = 60 * 60;
 export const DERIVED_TRAINING_RECOVERY_MAX_VALID_SLEEP_SECONDS = 16 * 60 * 60;
 export const DERIVED_TRAINING_RECOVERY_MAX_BEDTIME_VARIATION_MINUTES = 12 * 60;
+
 // Increment only when the persisted recovery-context calculation changes. This
 // lets Training rebuild the affected snapshot without invalidating unrelated metrics.
 export const DERIVED_TRAINING_BUILD_COMPARISON_RECOVERY_VERSION = 4;
@@ -918,6 +948,7 @@ export function getDerivedTrainingRecoveryMinimumComparableNights(expectedNightC
   const normalizedExpectedNightCount = Number.isFinite(expectedNightCount)
     ? Math.max(1, Math.floor(expectedNightCount))
     : 1;
+
   return Math.max(
     DERIVED_TRAINING_RECOVERY_MIN_COMPARABLE_NIGHTS,
     Math.ceil(normalizedExpectedNightCount * DERIVED_TRAINING_RECOVERY_MIN_COMPARABLE_COVERAGE),
@@ -1151,30 +1182,53 @@ export interface DerivedPowerCurveMetricPayload {
 }
 
 export type DerivedFormMetricSnapshot = DerivedMetricSnapshotBase<DerivedFormMetricPayload>;
+
 export type DerivedRecoveryNowMetricSnapshot = DerivedMetricSnapshotBase<DerivedRecoveryNowMetricPayload>;
+
 export type DerivedAcwrMetricSnapshot = DerivedMetricSnapshotBase<DerivedAcwrMetricPayload>;
+
 export type DerivedRampRateMetricSnapshot = DerivedMetricSnapshotBase<DerivedRampRateMetricPayload>;
+
 export type DerivedMonotonyStrainMetricSnapshot = DerivedMetricSnapshotBase<DerivedMonotonyStrainMetricPayload>;
+
 export type DerivedFormNowMetricSnapshot = DerivedMetricSnapshotBase<DerivedFormNowMetricPayload>;
+
 export type DerivedFormPlus7dMetricSnapshot = DerivedMetricSnapshotBase<DerivedFormPlus7dMetricPayload>;
+
 export type DerivedEasyPercentMetricSnapshot = DerivedMetricSnapshotBase<DerivedEasyPercentMetricPayload>;
+
 export type DerivedHardPercentMetricSnapshot = DerivedMetricSnapshotBase<DerivedHardPercentMetricPayload>;
+
 export type DerivedEfficiencyDelta4wMetricSnapshot = DerivedMetricSnapshotBase<DerivedEfficiencyDelta4wMetricPayload>;
+
 export type DerivedFreshnessForecastMetricSnapshot = DerivedMetricSnapshotBase<DerivedFreshnessForecastMetricPayload>;
+
 export type DerivedIntensityDistributionMetricSnapshot = DerivedMetricSnapshotBase<DerivedIntensityDistributionMetricPayload>;
+
 export type DerivedEfficiencyTrendMetricSnapshot = DerivedMetricSnapshotBase<DerivedEfficiencyTrendMetricPayload>;
+
 export type DerivedTrainingSummaryMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingSummaryMetricPayload>;
+
 export type DerivedTrainingCapacityMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingCapacityMetricPayload>;
+
 export type DerivedTrainingPowerSystemsMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingPowerSystemsMetricPayload> & {
   legacyPowerSystemsPolicy1?: DerivedTrainingPowerSystemsLegacyPolicy1Sidecar;
 };
+
 export type DerivedPowerCurveMetricSnapshot = DerivedMetricSnapshotBase<DerivedPowerCurveMetricPayload>;
+
 export type DerivedTrainingExplanationMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingExplanationMetricPayload>;
+
 export type DerivedTrainingDurabilityMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingDurabilityMetricPayload>;
+
 export type DerivedTrainingBuildComparisonMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingBuildComparisonMetricPayload>;
+
 export type DerivedTrainingReadinessMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingReadinessMetricPayload>;
+
 export type DerivedBodyWeightTrendMetricSnapshot = DerivedMetricSnapshotBase<DerivedBodyWeightTrendMetricPayload>;
+
 export type DerivedTrainingSwimPerformanceMetricSnapshot = DerivedMetricSnapshotBase<DerivedTrainingSwimPerformanceMetricPayload>;
+
 export type DerivedMetricSnapshot =
   | DerivedFormMetricSnapshot
   | DerivedRecoveryNowMetricSnapshot
@@ -1227,7 +1281,9 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
@@ -1237,9 +1293,11 @@ function normalizeDerivedFormDailyLoadEntry(
   if (Array.isArray(candidate)) {
     const dayMs = toFiniteNumber(candidate[0]);
     const load = toFiniteNumber(candidate[1]);
+
     if (dayMs === null || dayMs < 0 || load === null || load < 0) {
       return null;
     }
+
     return {
       dayMs: Math.floor(dayMs),
       load,
@@ -1253,6 +1311,7 @@ function normalizeDerivedFormDailyLoadEntry(
   const entry = candidate as Record<string, unknown>;
   const dayMs = toFiniteNumber(entry.dayMs);
   const load = toFiniteNumber(entry.load);
+
   if (dayMs === null || dayMs < 0 || load === null || load < 0) {
     return null;
   }
@@ -1271,9 +1330,11 @@ export function normalizeDerivedFormDailyLoads(
 
   entries.forEach((entry) => {
     const normalizedEntry = normalizeDerivedFormDailyLoadEntry(entry);
+
     if (!normalizedEntry) {
       return;
     }
+
     loadByDayMs.set(
       normalizedEntry.dayMs,
       (loadByDayMs.get(normalizedEntry.dayMs) || 0) + normalizedEntry.load,
@@ -1306,13 +1367,16 @@ export function normalizeDerivedFormDailyLoadsWithActivityCounts(
 ): DerivedFormDailyLoadEntryWithActivityCount[] {
   const entries = Array.isArray(dailyLoads) ? dailyLoads : [];
   const loadByDayMs = new Map<number, { load: number; activityCount: number }>();
+
   for (const candidate of entries) {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
       continue;
     }
+
     const entry = candidate as Record<string, unknown>;
     const dayMs = toFiniteNumber(entry.dayMs);
     const load = toFiniteNumber(entry.load);
+
     if (
       dayMs === null
       || dayMs < 0
@@ -1323,6 +1387,7 @@ export function normalizeDerivedFormDailyLoadsWithActivityCounts(
     ) {
       continue;
     }
+
     const normalizedDayMs = Math.floor(dayMs);
     const previous = loadByDayMs.get(normalizedDayMs);
     loadByDayMs.set(normalizedDayMs, {
@@ -1330,6 +1395,7 @@ export function normalizeDerivedFormDailyLoadsWithActivityCounts(
       activityCount: (previous?.activityCount || 0) + Number(entry.activityCount),
     });
   }
+
   return [...loadByDayMs.entries()]
     .sort((left, right) => left[0] - right[0])
     .map(([dayMs, values]) => ({ dayMs, ...values }));
@@ -1341,7 +1407,9 @@ export function resolveDerivedFormMetricPayload(
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return null;
   }
+
   const source = payload as Record<string, unknown>;
+
   if (
     source.payloadVersion !== DERIVED_FORM_PAYLOAD_VERSION
     || source.dayBoundary !== 'UTC'
@@ -1353,11 +1421,14 @@ export function resolveDerivedFormMetricPayload(
 
   const dailyLoads: DerivedFormDailyLoadEntryWithActivityCount[] = [];
   let previousDayMs = -Infinity;
+
   for (const candidate of source.dailyLoads) {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
       return null;
     }
+
     const entry = candidate as Record<string, unknown>;
+
     if (
       !Number.isSafeInteger(entry.dayMs)
       || Number(entry.dayMs) < 0
@@ -1371,6 +1442,7 @@ export function resolveDerivedFormMetricPayload(
     ) {
       return null;
     }
+
     dailyLoads.push({
       dayMs: Number(entry.dayMs),
       load: entry.load,
@@ -1384,11 +1456,13 @@ export function resolveDerivedFormMetricPayload(
     : Number.isSafeInteger(source.rangeStartDayMs)
       ? Number(source.rangeStartDayMs)
       : undefined;
+
   const rangeEndDayMs = source.rangeEndDayMs === null
     ? null
     : Number.isSafeInteger(source.rangeEndDayMs)
       ? Number(source.rangeEndDayMs)
       : undefined;
+
   if (
     rangeStartDayMs === undefined
     || rangeEndDayMs === undefined
@@ -1413,6 +1487,7 @@ export function hasMatchingDerivedFormSourceEventCount(
   sourceEventCount: unknown,
 ): boolean {
   const resolvedPayload = resolveDerivedFormMetricPayload(payload);
+
   if (
     !resolvedPayload
     || !Number.isSafeInteger(sourceEventCount)
@@ -1420,6 +1495,7 @@ export function hasMatchingDerivedFormSourceEventCount(
   ) {
     return false;
   }
+
   return resolvedPayload.dailyLoads.reduce(
     (total, entry) => total + entry.activityCount,
     0,

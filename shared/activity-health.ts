@@ -88,6 +88,7 @@ export function collapseConsecutiveWorkoutVo2Observations(
       observation.discipline || 'other',
       observation.sourceKind,
     ].join('\u0000');
+
     const group = grouped.get(key) || [];
     group.push(observation);
     grouped.set(key, group);
@@ -98,11 +99,13 @@ export function collapseConsecutiveWorkoutVo2Observations(
     group.sort((left, right) => left.observedAtMs - right.observedAtMs || left.id.localeCompare(right.id));
     group.forEach((observation) => {
       const previous = collapsed[collapsed.length - 1];
+
       const sameGroup = previous
         && previous.provider === observation.provider
         && previous.sourceAccountKey === observation.sourceAccountKey
         && previous.discipline === observation.discipline
         && previous.sourceKind === observation.sourceKind;
+
       if (sameGroup && previous.value === observation.value) {
         collapsed[collapsed.length - 1] = observation;
       } else {
