@@ -17,8 +17,10 @@ const PRICE_TYPES = new Set(['one_time', 'recurring']);
 export async function fetchPublicPricingProducts(fetchImpl) {
   fetchImpl ??= await createPublicSnapshotFetch();
   const productDocuments = await listFirestoreDocuments(PRODUCTS_URL, fetchImpl);
+
   const products = await Promise.all(productDocuments.map(async document => {
     const product = sanitizeProduct(document);
+
     if (!product.active) {
       return null;
     }
@@ -27,6 +29,7 @@ export async function fetchPublicPricingProducts(fetchImpl) {
       `${FIRESTORE_DOCUMENTS_URL}/products/${encodeURIComponent(product.id)}/prices`,
       fetchImpl,
     );
+
     const prices = priceDocuments
       .map(sanitizePrice)
       .filter(price => price.active);
@@ -44,16 +47,19 @@ export async function listFirestoreDocuments(baseUrl, fetchImpl) {
   do {
     const url = new URL(baseUrl);
     url.searchParams.set('pageSize', '100');
+
     if (pageToken) {
       url.searchParams.set('pageToken', pageToken);
     }
 
     const response = await fetchImpl(url);
+
     if (!response.ok) {
       throw new Error(`Public pricing catalog request failed with HTTP ${response.status}.`);
     }
 
     const page = await response.json();
+
     if (!isRecord(page)) {
       throw new Error('Public pricing catalog response has an invalid shape.');
     }
@@ -61,6 +67,7 @@ export async function listFirestoreDocuments(baseUrl, fetchImpl) {
     if (page.documents !== undefined && !Array.isArray(page.documents)) {
       throw new Error('Public pricing catalog documents are invalid.');
     }
+
     documents.push(...(page.documents ?? []));
     pageToken = typeof page.nextPageToken === 'string' && page.nextPageToken.length > 0
       ? page.nextPageToken
@@ -74,6 +81,7 @@ export function buildPublicPricingSnapshot(products, generatedAt = new Date().to
   if (!Array.isArray(products) || products.length === 0) {
     throw new Error('Public pricing catalog has no active products.');
   }
+
   const offers = products
     .filter(product => product.active === true && isProSubscriptionOffer(product.metadata))
     .map(product => ({
@@ -87,6 +95,7 @@ export function buildPublicPricingSnapshot(products, generatedAt = new Date().to
         })),
     }))
     .filter(product => product.prices.length > 0);
+
   if (!offers.length) {
     throw new Error('Public pricing catalog is missing an active Pro recurring price.');
   }
@@ -100,6 +109,7 @@ export function buildPublicPricingSnapshot(products, generatedAt = new Date().to
 
 export function sanitizeProduct(document) {
   const fields = firestoreFields(document);
+
   return {
     id: firestoreDocumentId(document),
     active: fields.active === true,
@@ -136,27 +146,36 @@ export function decodeFirestoreValue(value) {
   if (!isRecord(value)) {
     return undefined;
   }
+
   if ('nullValue' in value) {
     return null;
   }
+
   if (typeof value.booleanValue === 'boolean') {
     return value.booleanValue;
   }
+
   if (typeof value.integerValue === 'string' || typeof value.integerValue === 'number') {
     const parsed = Number(value.integerValue);
+
     return Number.isSafeInteger(parsed) ? parsed : undefined;
   }
+
   if (typeof value.doubleValue === 'number') {
     return Number.isFinite(value.doubleValue) ? value.doubleValue : undefined;
   }
+
   if (typeof value.stringValue === 'string') {
     return value.stringValue;
   }
+
   if (isRecord(value.mapValue)) {
     return decodeFirestoreFields(value.mapValue.fields);
   }
+
   if (isRecord(value.arrayValue)) {
     const values = value.arrayValue.values;
+
     return Array.isArray(values) ? values.map(decodeFirestoreValue).filter(item => item !== undefined) : [];
   }
 
@@ -167,6 +186,7 @@ function firestoreFields(document) {
   if (!isRecord(document) || !isRecord(document.fields)) {
     throw new Error('Public pricing catalog document is invalid.');
   }
+
   return decodeFirestoreFields(document.fields);
 }
 
@@ -174,6 +194,7 @@ function decodeFirestoreFields(fields) {
   if (!isRecord(fields)) {
     return {};
   }
+
   return Object.fromEntries(Object.entries(fields)
     .map(([key, value]) => [key, decodeFirestoreValue(value)])
     .filter(([, value]) => value !== undefined));
@@ -183,10 +204,13 @@ function firestoreDocumentId(document) {
   if (!isRecord(document) || typeof document.name !== 'string') {
     throw new Error('Public pricing catalog document does not have an ID.');
   }
+
   const id = document.name.split('/').at(-1);
+
   if (!id) {
     throw new Error('Public pricing catalog document has an invalid ID.');
   }
+
   return id;
 }
 
@@ -202,6 +226,7 @@ function pickStringValues(value, allowedKeys) {
   if (!isRecord(value)) {
     return {};
   }
+
   return Object.fromEntries(allowedKeys
     .filter(key => typeof value[key] === 'string')
     .map(key => [key, value[key]]));
@@ -211,7 +236,9 @@ function sanitizeRecurring(value) {
   if (!isRecord(value) || !RECURRING_INTERVALS.has(value.interval)) {
     return null;
   }
+
   const intervalCount = positiveIntegerOrNull(value.interval_count);
+
   return intervalCount === null
     ? { interval: value.interval }
     : { interval: value.interval, interval_count: intervalCount };
@@ -270,10 +297,12 @@ export async function main({ fetchImpl, outputPath = DEFAULT_OUTPUT_PATH } = {})
   const absoluteOutputPath = resolve(process.cwd(), outputPath);
   await mkdir(dirname(absoluteOutputPath), { recursive: true });
   await writeFile(absoluteOutputPath, `${JSON.stringify(snapshot, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+
   return snapshot;
 }
 
 const executedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : null;
+
 if (executedPath === import.meta.url) {
   main().then(snapshot => {
     console.log(`Generated public pricing snapshot for ${snapshot.products.length} active products.`);

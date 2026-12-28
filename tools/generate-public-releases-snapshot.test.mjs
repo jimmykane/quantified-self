@@ -19,6 +19,7 @@ function releaseDocument(id = 'release-1', published = true) {
     },
   };
 }
+
 const response = rows => ({ ok: true, json: async () => rows });
 
 test('allowlists public release fields, normalizes dates and rejects drafts and invalid posts', () => {
@@ -35,10 +36,13 @@ test('allowlists public release fields, normalizes dates and rejects drafts and 
 test('queries only published public fields and paginates ties with the original timestamp and document name', async () => {
   const calls = [];
   const documents = [releaseDocument('release-2'), releaseDocument('release-1')];
+
   const posts = await fetchPublicReleasePosts(async (url, options) => {
     calls.push({ url, ...options });
+
     return response(documents.length ? [{ document: documents.shift() }] : [{ readTime: '2026-11-04T12:00:00Z' }]);
   }, { pageSize: 1 });
+
   const queries = calls.map(call => JSON.parse(call.body).structuredQuery);
   assert.equal(calls[0].method, 'POST');
   assert.deepEqual(queries[0].where.fieldFilter, { field: { fieldPath: 'published' }, op: 'EQUAL', value: { booleanValue: true } });
@@ -53,15 +57,18 @@ test('queries only published public fields and paginates ties with the original 
 
 test('fails on HTTP errors, malformed responses and repeated pages instead of producing an empty snapshot', async () => {
   await assert.rejects(() => fetchPublicReleasePosts(async () => ({ ok: false, status: 403 })), /HTTP 403/);
+
   for (const rows of [{}, [{ error: { message: 'private diagnostic' } }], [{}], [{ document: releaseDocument('draft', false) }]]) {
     await assert.rejects(() => fetchPublicReleasePosts(async () => response(rows)), /invalid|unpublished/);
   }
+
   await assert.rejects(() => fetchPublicReleasePosts(async () => response([{ document: releaseDocument() }]), { pageSize: 1 }), /repeated a document/);
 });
 
 test('writes only successfully loaded public content and preserves an existing snapshot when reads fail', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'qs-public-releases-'));
   const outputPath = join(directory, 'snapshot.json');
+
   try {
     await main({ outputPath, fetchImpl: async () => response([{ document: releaseDocument() }]) });
     const saved = await readFile(outputPath, 'utf8');
