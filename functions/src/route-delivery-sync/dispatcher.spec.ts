@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER } from '../queue-utils';
 import { MAX_PENDING_TASKS } from '../shared/queue-config';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+
 vi.unmock('@sports-alliance/sports-lib');
 
 interface QueueQueryChainMock {
@@ -42,10 +43,12 @@ const {
   const mockQueueLimit = vi.fn();
   const mockQueueCollection = vi.fn();
   const mockRecursiveDelete = vi.fn();
+
   const mockFirestore = vi.fn(() => ({
     collection: mockQueueCollection,
     recursiveDelete: mockRecursiveDelete,
   }));
+
   return {
     mockLoggerInfo,
     mockLoggerError,
@@ -141,6 +144,7 @@ describe('route-delivery-sync/dispatcher', () => {
       shouldSkip: false,
     });
     mockMarkQueueItemDispatchedIfUserActive.mockResolvedValue('MARKED');
+
     const queryChain: QueueQueryChainMock = {
       where: mockQueueWhere,
       orderBy: mockQueueOrderBy,
@@ -148,6 +152,7 @@ describe('route-delivery-sync/dispatcher', () => {
       limit: mockQueueLimit,
       get: mockQueueGet,
     };
+
     mockQueueCollection.mockReturnValue(queryChain);
     mockQueueWhere.mockReturnValue(queryChain);
     mockQueueOrderBy.mockReturnValue(queryChain);
@@ -168,8 +173,11 @@ describe('route-delivery-sync/dispatcher', () => {
   const events = () => mockLoggerInfo.mock.calls.filter(([message]) => message === '[RouteQueue]');
   it.each(['enqueue', 'marker', 'guard'])('observes a %s failure once while preserving reconciliation continuation', async phase => {
     const error = new Error('PRIVATE_ERROR');
+
     if (phase === 'enqueue') mockEnqueueRouteDeliverySyncTask.mockRejectedValueOnce(error);
+
     if (phase === 'marker') mockMarkQueueItemDispatchedIfUserActive.mockRejectedValueOnce(error);
+
     if (phase === 'guard') mockGetUserDeletionGuardState.mockRejectedValueOnce(error);
     mockQueueGet.mockResolvedValue({ empty: false, docs: [{ id: 'PRIVATE_JOB',
       data: () => ({ dispatchedToCloudTask: null, dateCreated: 1, userID: 'PRIVATE_UID', savedRouteID: 'PRIVATE_ROUTE',
@@ -196,11 +204,13 @@ describe('route-delivery-sync/dispatcher', () => {
   it('paginates a stable oldest-first queue window and dispatches older undispatched items outside the first page', async () => {
     const nowMs = 1_700_000_000_000;
     const recentDispatchedAt = nowMs - (10 * 60 * 1000);
+
     const firstPageRecentDocs = Array.from({ length: 100 }, (_, index) => ({
       id: `recent-item-${index}`,
       data: () => ({ dispatchedToCloudTask: recentDispatchedAt, dateCreated: index, userID: `recent-user-${index}` }),
       ref: { path: `routeDeliverySyncQueue/recent-item-${index}` },
     }));
+
     const olderUndispatchedDoc = {
       id: 'older-undispatched-item',
       data: () => ({ dispatchedToCloudTask: null, dateCreated: 999, userID: 'older-undispatched-user' }),

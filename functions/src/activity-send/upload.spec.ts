@@ -9,41 +9,56 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(), metadata: vi.fn(), remove: vi.fn(), cleanup: vi.fn(), adopted: vi.fn(),
   storageBucket: vi.fn(), storageFile: vi.fn(), deletionGuard: vi.fn(),
 }));
+
 vi.mock('firebase-functions/v2/https', async original => ({
   ...await original<typeof import('firebase-functions/v2/https')>(), onRequest: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
   auth: () => ({ verifyIdToken: mocks.verifyIdToken }), appCheck: () => ({ verifyToken: mocks.verifyAppCheck }),
   firestore: () => ({ doc: vi.fn() }),
   storage: () => ({ bucket: mocks.storageBucket }),
 }));
+
 vi.mock('../config', () => ({ config: { debug: { bucketName: 'quantified-self-io-debug-files' } } }));
+
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardState: mocks.deletionGuard }));
+
 vi.mock('../utils', () => ({ ALLOWED_CORS_ORIGINS: [], hasProAccess: mocks.pro, shouldEnforceAppCheck: mocks.enforceAppCheck }));
+
 vi.mock('./policy', async original => ({ ...await original<typeof import('./policy')>(), decodeSendFile: mocks.decode, sendFileHash: () => 'synthetic-digest' }));
+
 vi.mock('./store', () => ({
   requireDraft: mocks.draft, describeFIT: mocks.describe, guardedSendTransaction: mocks.transaction,
   operationRef: () => ({ collection: () => ({
     where: () => ({ limit: () => ({ get: mocks.matching }) }), doc: () => ({ get: mocks.adopted }),
   }) }), batchRef: vi.fn(), publicBatch: vi.fn(),
 }));
+
 vi.mock('./source-cleanup', () => ({ queueRetiredSendSourceCleanup: mocks.cleanup }));
+
 vi.mock('./upload-cleanup', () => ({ reserveSendUploadCleanup: vi.fn(), sendUploadCleanupRef: vi.fn() }));
 
 import { uploadActivitySendFile } from './upload';
 
 const PRIVATE = 'private-user private@example.com private.fit https://private.example/file?token=private-token';
+
 function request(headers: Record<string, string> = {}) {
   const values = { authorization: 'Bearer private-token', 'X-Firebase-AppCheck': 'private-app-check',
     'X-QS-Batch': 'private-batch', 'X-QS-File': 'private-row', 'X-QS-Filename': 'private.fit', ...headers };
+
   return { method: 'POST', header: (name: string) => values[name as keyof typeof values], rawBody: Buffer.from('private-file-content') };
 }
+
 function response() {
   const res = { set: vi.fn(), status: vi.fn(), json: vi.fn() };
   res.set.mockReturnValue(res); res.status.mockReturnValue(res);
+
   return res;
 }
+
 const invoke = uploadActivitySendFile as unknown as (req: ReturnType<typeof request>, res: ReturnType<typeof response>) => Promise<void>;
 
 describe('Send file rejection diagnostics', () => {
@@ -69,6 +84,7 @@ describe('Send file rejection diagnostics', () => {
     ['source_reservation', 'transaction', 'resource-exhausted', 429],
   ] as const)('logs only fixed fields at %s and preserves the client response', async (stage, target, code, status) => {
     const error = new HttpsError(code, PRIVATE, { filename: 'private.fit', token: 'private-token' });
+
     if (target === 'decode') mocks.decode.mockImplementationOnce(() => { throw error; });
     else mocks[target].mockRejectedValueOnce(error);
     const res = response();
@@ -145,9 +161,13 @@ describe('Send file rejection diagnostics', () => {
   it.each(['account_unavailable', 'guard_failed', 'storage_failed', 'already_saved'] as const)(
     'preserves the FIT rejection when diagnostic capture reports %s', async outcome => {
       mocks.describe.mockRejectedValueOnce(new FitRecordingReviewError({ validationCheck: 'file_id_missing' }));
+
       if (outcome === 'account_unavailable') mocks.deletionGuard.mockResolvedValueOnce({ shouldSkip: true });
+
       if (outcome === 'guard_failed') mocks.deletionGuard.mockRejectedValueOnce(new Error(PRIVATE));
+
       if (outcome === 'storage_failed') mocks.save.mockRejectedValueOnce(new Error(PRIVATE));
+
       if (outcome === 'already_saved') mocks.save.mockRejectedValueOnce(Object.assign(new Error(PRIVATE), { code: 412 }));
       const res = response();
       await invoke(request(), res);
@@ -159,6 +179,7 @@ describe('Send file rejection diagnostics', () => {
       });
       expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('private');
       expect(res.status).toHaveBeenCalledWith(400);
+
       if (outcome === 'account_unavailable' || outcome === 'guard_failed') expect(mocks.save).not.toHaveBeenCalled();
     },
   );
@@ -167,6 +188,7 @@ describe('Send file rejection diagnostics', () => {
     ['storage_write', 'save'], ['storage_metadata', 'metadata'], ['source_adoption', 'transaction'],
   ] as const)('classifies unexpected %s errors without copying them', async (stage, target) => {
     const error = Object.assign(new Error(PRIVATE), { code: PRIVATE, details: { rawBody: PRIVATE } });
+
     if (target === 'transaction') mocks.transaction.mockResolvedValueOnce(false).mockRejectedValueOnce(error);
     else mocks[target].mockRejectedValueOnce(error);
     const res = response();
@@ -176,6 +198,7 @@ describe('Send file rejection diagnostics', () => {
     expect(logger.error).toHaveBeenCalledExactlyOnceWith('[ActivitySendUpload] Request rejected.', { stage, errorCode: 'unknown', httpStatus: 503 });
     expect(logger.warn).not.toHaveBeenCalled();
     expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain('private');
+
     if (target !== 'save') expect(mocks.cleanup).toHaveBeenCalledOnce();
   });
 
@@ -184,7 +207,12 @@ describe('Send file rejection diagnostics', () => {
     ['invalid_gzip', () => Buffer.from('private-file-content'), '.fit.gz', 'FIT.gz cannot be expanded within 20 MiB.'],
     ['invalid_header_size', () => Buffer.from('private-file-content'), '.fit', 'The selected file is not a complete FIT recording.'],
     ['truncated_payload', () => {
-      const fit = Buffer.alloc(16); fit[0] = 14; fit.writeUInt32LE(100, 4); fit.write('.FIT', 8, 'ascii'); return fit;
+      const fit = Buffer.alloc(16);
+      fit[0] = 14;
+      fit.writeUInt32LE(100, 4);
+      fit.write('.FIT', 8, 'ascii');
+
+      return fit;
     }, '.fit', 'The selected file is not a complete FIT recording.'],
   ] as const)('logs the actual %s reason and raw byte count without private data', async (validationReason, body, suffix, message) => {
     const actual = await vi.importActual<typeof import('./policy')>('./policy');
@@ -216,10 +244,15 @@ describe('Send file rejection diagnostics', () => {
   it.each(['missing_bearer', 'invalid_bearer', 'missing_app_check', 'invalid_app_check', 'invalid_reference'])(
     'keeps authentication and request guards unchanged: %s', async failure => {
       const headers: Record<string, string> = {};
+
       if (failure === 'missing_bearer') headers.authorization = '';
+
       if (failure === 'invalid_bearer') mocks.verifyIdToken.mockRejectedValueOnce(new Error(PRIVATE));
+
       if (failure === 'missing_app_check') headers['X-Firebase-AppCheck'] = '';
+
       if (failure === 'invalid_app_check') mocks.verifyAppCheck.mockRejectedValueOnce(new Error(PRIVATE));
+
       if (failure === 'invalid_reference') headers['X-QS-Batch'] = '../private-user';
       const res = response();
       await invoke(request(headers), res);

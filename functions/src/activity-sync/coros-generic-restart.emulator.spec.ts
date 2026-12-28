@@ -11,22 +11,30 @@ import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import { ProviderOperationError } from '../shared/provider-operation-error';
 
 const io = vi.hoisted(() => ({ download: vi.fn(), upload: vi.fn(), status: vi.fn(), fingerprint: vi.fn() }));
+
 vi.unmock('@sports-alliance/sports-lib');
+
 vi.mock('firebase-admin', async original => {
     const actual = await original<{ default: typeof admin }>();
     return { ...actual, apps: [], initializeApp: actual.default.initializeApp, firestore: actual.default.firestore,
         storage: () => ({ bucket: () => ({ file: () => ({ download: io.download }) }) }) };
 });
+
 vi.mock('../utils', async original => ({ ...await original<typeof import('../utils')>(), hasProAccess: async () => true }));
+
 vi.mock('./settings', () => ({ isActivitySyncRouteEnabledForUser: async () => true }));
+
 vi.mock('./metadata', () => ({
     setActivitySyncProcessingMetadata: vi.fn(), setActivitySyncSuccessMetadata: vi.fn(),
     setActivitySyncSkippedMetadata: vi.fn(), setActivitySyncRetryingMetadata: vi.fn(),
     setActivitySyncRetryingMetadataIfQueueItemDeferred: vi.fn(), setActivitySyncFailedMetadata: vi.fn(),
     toActivitySyncMetadataError: () => ({ code: 'synthetic', message: 'Synthetic rejection' }),
 }));
+
 vi.mock('./outbound-fingerprint', () => ({ recordActivitySyncOutboundFingerprint: io.fingerprint }));
+
 vi.mock('../coros/activities', () => ({ uploadActivityFileToCOROS: io.upload, getCOROSActivityUploadStatus: io.status }));
+
 vi.mock('../coros/account', () => ({ getActiveCOROSTokenSnapshot: async () => ({ id: 'same-coros-account' }) }));
 
 import { processActivitySyncQueueItem } from './process-queue-item';
@@ -36,6 +44,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Generic restart in 
     if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
         throw new Error('Loopback Firestore emulator required.');
     }
+
     let db: admin.firestore.Firestore;
     const account = 'same-coros-account';
     const originalID = '9223372036854775806';
@@ -60,21 +69,26 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Generic restart in 
                 retryMode: 'restart', code: 'provider-processing-failed', message: 'Synthetic rejection',
                 providerStatus: -1, providerUserId: account, providerOperationId: id, dlqContext: 'COROS_ACTIVITY_UPLOAD_FAILED',
             });
+
             if (id !== fallbackID) throw new Error('Unexpected synthetic upload ID');
+
             return { status: 'success', uploadId: id, providerUserId: account };
         });
         io.upload.mockImplementation(async (_uid, _bytes, options) => {
             expect(options.expectedProviderUserId).toBe(account);
             expect(options.reconcileUncertainPost).toBe(true);
             await options.beforeProviderRequest();
+
             return { status: 'pending', uploadId: fallbackID, providerUserId: account };
         });
     });
 
     async function readItem(ref: admin.firestore.DocumentReference) {
         const snap = await ref.get();
+
         return { ...snap.data(), id: snap.id, ref } as ActivitySyncQueueItemInterface;
     }
+
     async function seed(retryCount: number) {
         const uid = `user-${randomUUID()}`;
         await db.doc(`users/${uid}`).set({ stripeRole: 'pro' });
@@ -86,6 +100,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Generic restart in 
             outboundFingerprintID: 'original-fingerprint', destinationUploadID: originalID, destinationProviderUserID: account,
             corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest, corosSourceFIT: { sport: 41, subSport: null },
         });
+
         return readItem(ref);
     }
 
@@ -121,8 +136,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Generic restart in 
         const item = await seed(PROVIDER_MAX_RETRY_COUNT - 1);
         const outcome = await processActivitySyncQueueItem(item);
         expect(outcome, vi.mocked(logger.error).mock.calls.map(args => args.map(String).join(' ')).join('\n')).toBe(QueueResult.MovedToDLQ);
+
         const retainedState = { destinationUploadID: originalID, destinationProviderUserID: account,
             corosUploadVariant: 'original_v1', retryCount: PROVIDER_MAX_RETRY_COUNT };
+
         expect(await readItem(item.ref!)).toMatchObject({ ...retainedState, processed: true,
             resultStatus: 'manual_reconciliation_required' });
         expect((await db.doc(`failed_jobs/${item.id}`).get()).data()).toMatchObject({ ...retainedState,
