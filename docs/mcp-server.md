@@ -1289,7 +1289,10 @@ When a refresh request narrows the connection grant, previously issued access to
 Reuse of an already-rotated refresh token revokes its current grant and makes active descendant tokens unusable. A replay
 from an older grant generation cannot revoke a replacement grant or cancel a separately approved reauthorization.
 Authorization codes are single-use and expire after five minutes. A valueless OAuth `state` parameter is treated as
-omitted; otherwise `state` must be 1–512 visible ASCII characters and is echoed exactly.
+omitted; otherwise `state` must contain 1–512 printable ASCII characters and is echoed exactly. The verified ChatGPT
+CIMD client/callback pairs described above accept up to 4096 printable ASCII characters to accommodate the longer opaque
+state used by the submission portal. The same bound applies with explicit or omitted scopes. Control characters,
+non-ASCII characters, and repeated parameters are rejected. The state is returned unchanged on approval or denial.
 The token endpoint accepts UTF-8 `application/x-www-form-urlencoded` request bodies only and rejects repeated
 parameters.
 
