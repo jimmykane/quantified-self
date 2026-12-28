@@ -509,6 +509,11 @@ export async function processSuuntoHealthQueueItem(
           });
         } catch { /* Telemetry must not change provider processing. */ }
 
+        // The Health request supplies its own timeout and no caller abort signal.
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          throw Object.assign(new Error('Suunto Health request timed out.'), { code: 'ETIMEDOUT' });
+        }
+
         throw error;
       }
     };
