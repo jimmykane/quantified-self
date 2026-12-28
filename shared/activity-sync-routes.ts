@@ -22,7 +22,9 @@ export const HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS = {
 } as const;
 
 export type HistoricalManualActivityRouteId = typeof HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS[keyof typeof HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS];
+
 export type ActivityDeliveryRouteId = ActivitySyncRouteId | HistoricalManualActivityRouteId;
+
 export type ActivityDeliverySource = ServiceNames | 'manualUpload';
 
 export interface ActivitySyncRoute {
@@ -125,6 +127,7 @@ export function getHistoricalActivityRouteId(source: ActivityDeliverySource, des
     if (source === 'manualUpload') {
         return Object.values(HISTORICAL_MANUAL_ACTIVITY_ROUTES).find(route => route.destinationServiceName === destination)?.id || null;
     }
+
     return getActivitySyncRouteId(source, destination);
 }
 

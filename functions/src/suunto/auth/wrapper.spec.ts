@@ -138,6 +138,7 @@ describe('Suunto Auth Wrapper', () => {
 
         it('should throw error when OAuth connect access is denied', async () => {
             (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(false);
+
             const request = createMockRequest({
                 data: { redirectUri: 'https://app.com/callback' }
             });
@@ -179,6 +180,7 @@ describe('Suunto Auth Wrapper', () => {
                 retryAt: Date.now() + 2_000,
                 retryDeadlineAt: Date.now() + 60_000,
             };
+
             vi.mocked(oauth2.getServiceOAuth2CodeRedirectAndSaveStateToUser).mockRejectedValueOnce(
                 Object.assign(new Error('Suunto app is already being disconnected. Please retry shortly.'), {
                     name: 'ServiceDisconnectInProgressError',
@@ -203,6 +205,7 @@ describe('Suunto Auth Wrapper', () => {
                 connected: true,
                 outcome: 'connected',
             });
+
             const request = createMockRequest({
                 data: {
                     state: 'validState',
@@ -243,20 +246,25 @@ describe('Suunto Auth Wrapper', () => {
                 refresh_token: 'synthetic-refresh+/=DO-NOT-LOG',
                 client_secret: 'synthetic-client-secret+/=DO-NOT-LOG',
             };
+
             const callback = new URL('https://app.example.invalid/callback');
             const provider = new URL('https://oauth.example.invalid/token');
+
             for (const [key, value] of Object.entries(credentials)) {
                 callback.searchParams.set(key, value);
                 provider.searchParams.set(key, value);
             }
+
             provider.hash = new URLSearchParams(credentials).toString();
             const providerMessage = `OAuth exchange failed: ${provider.href}; redirect_uri=${encodeURIComponent(callback.href)}`;
+
             const error = Object.assign(new Error(providerMessage), {
                 statusCode: status,
                 data: { payload: { error: providerError, error_description: providerMessage } },
                 request: { url: provider.href },
                 response: { body: providerMessage },
             });
+
             vi.mocked(oauth2.validateOAuth2State).mockResolvedValueOnce(true);
             vi.mocked(oauth2.getAndSetServiceOAuth2AccessTokenForUser).mockRejectedValueOnce(error);
 
@@ -267,6 +275,7 @@ describe('Suunto Auth Wrapper', () => {
             expect(oauth2.getAndSetServiceOAuth2AccessTokenForUser).toHaveBeenCalledWith(
                 'testUserID', ServiceNames.SuuntoApp, callback.href, credentials.code, credentials.state,
             );
+
             if (level) {
                 expect(hoisted.logger[level]).toHaveBeenCalledTimes(1);
                 expect(hoisted.logger[level]).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
@@ -276,18 +285,22 @@ describe('Suunto Auth Wrapper', () => {
                     ...(outcome ? { terminal: false, outcome } : { errorName: 'Error' }),
                 }));
             }
+
             for (const [name, logger] of Object.entries(hoisted.logger)) {
                 if (name !== level) {
                     expect(logger).not.toHaveBeenCalled();
                 }
             }
+
             // inspect includes Error messages and nested properties that JSON.stringify can omit.
             const capturedLogs = inspect(Object.values(hoisted.logger).map(logger => logger.mock.calls), {
                 depth: null,
                 maxStringLength: null,
             });
+
             expect(capturedLogs).not.toContain(provider.href);
             expect(capturedLogs).not.toContain(callback.href);
+
             for (const value of Object.values(credentials)) {
                 expect(capturedLogs).not.toContain(value);
                 expect(capturedLogs).not.toContain(encodeURIComponent(value));
@@ -301,14 +314,18 @@ describe('Suunto Auth Wrapper', () => {
                 const sentinel = 'synthetic secret+/%=雪';
                 const percentEncoded = encodeURIComponent(sentinel);
                 const formEncoded = new URLSearchParams({ token: sentinel }).toString().slice('token='.length);
+
                 const encoded = encoding === 'form' ? formEncoded
                     : encoding === 'lowercase-percent' ? percentEncoded.replace(/%[0-9A-F]{2}/g, part => part.toLowerCase())
                     : encodeURIComponent(percentEncoded);
+
                 const providerUrl = `https://oauth.example.invalid/token?access_token=${encoded}#refresh_token=${encoded}`;
+
                 const error = Object.assign(new Error(`Provider rejected ${providerUrl}`), {
                     statusCode: 502,
                     response: { body: { error_description: providerUrl } },
                 });
+
                 expect(providerUrl).toContain(encoded);
                 expect(providerUrl).not.toContain(sentinel);
                 expect(formEncoded).not.toBe(percentEncoded);
@@ -329,9 +346,11 @@ describe('Suunto Auth Wrapper', () => {
                 });
                 expect(hoisted.logger.info).not.toHaveBeenCalled();
                 expect(hoisted.logger.error).not.toHaveBeenCalled();
+
                 const capturedLogs = inspect(Object.values(hoisted.logger).map(logger => logger.mock.calls), {
                     depth: null, maxStringLength: null, maxArrayLength: null, showHidden: true,
                 });
+
                 expect(capturedLogs).not.toContain(encoded);
                 expect(capturedLogs).not.toContain(sentinel);
                 expect(capturedLogs).not.toContain(providerUrl);
@@ -345,14 +364,17 @@ describe('Suunto Auth Wrapper', () => {
             const rawSentinel = 'synthetic-nested-secret-DO-NOT-LOG';
             const encodedSentinel = encodeURIComponent('synthetic nested+/=%雪');
             const callback = `https://app.example.invalid/callback?code=${encodedSentinel}`;
+
             const cause = Object.assign(new Error(`Nested provider failure: ${rawSentinel}`), {
                 request: { options: { url: callback, headers: { authorization: `Bearer ${rawSentinel}` } } },
                 response: { body: { tokens: [{ refresh_token: rawSentinel }] } },
             });
+
             // Non-enumerable Error.cause and stack are lost by JSON.stringify.
             const error = Object.assign(new Error('Token exchange failed'), {
                 output: { statusCode: status },
             });
+
             Object.defineProperty(error, 'cause', { value: cause, enumerable: false });
             Object.defineProperty(cause, 'cause', {
                 value: new Error(`Nested redirect: ${callback}`), enumerable: false,
@@ -375,12 +397,15 @@ describe('Suunto Auth Wrapper', () => {
                 providerStatus: status,
                 ...(level === 'error' ? { errorName: 'Error' } : { terminal: false, outcome: 'retry_later' }),
             });
+
             for (const [name, logger] of Object.entries(hoisted.logger)) {
                 if (name !== level) expect(logger).not.toHaveBeenCalled();
             }
+
             const capturedLogs = inspect(Object.values(hoisted.logger).map(logger => logger.mock.calls), {
                 depth: null, maxStringLength: null, maxArrayLength: null, showHidden: true,
             });
+
             expect(capturedLogs).not.toContain(rawSentinel);
             expect(capturedLogs).not.toContain(encodedSentinel);
             expect(capturedLogs).not.toContain(callback);
@@ -396,6 +421,7 @@ describe('Suunto Auth Wrapper', () => {
                 },
             };
             (oauth2.getAndSetServiceOAuth2AccessTokenForUser as any).mockRejectedValue(error);
+
             const request = createMockRequest({
                 data: {
                     state: 'validState',
@@ -430,6 +456,7 @@ describe('Suunto Auth Wrapper', () => {
 
         it('should throw error if state is invalid', async () => {
             (oauth2.validateOAuth2State as any).mockResolvedValue(false);
+
             const request = createMockRequest({
                 data: {
                     state: 'invalidState',
@@ -481,6 +508,7 @@ describe('Suunto Auth Wrapper', () => {
 
         it('should throw error on deauthorization failure', async () => {
             (oauth2.disconnectServiceForUser as any).mockRejectedValue(new Error('API Error'));
+
             const request = createMockRequest({
                 data: {}
             });
@@ -496,6 +524,7 @@ describe('Suunto Auth Wrapper', () => {
                 retryAt: Date.now() + 1_000,
                 retryDeadlineAt: Date.now() + 90_000,
             };
+
             (oauth2.disconnectServiceForUser as any).mockRejectedValue(
                 Object.assign(new Error('Suunto credentials are being refreshed.'), {
                     name: 'ServiceDisconnectInProgressError',

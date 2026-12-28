@@ -6,6 +6,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { Auth } from 'app/firebase/auth';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { defaultDayWorkoutControls } from '@shared/day-workout';
+import { DayWorkoutDialogComponent } from '../components/plans/day-workout-dialog.component';
 import { AppUserService } from './app.user.service';
 import { AppFunctionsService } from './app.functions.service';
 import { DayWorkoutService, type DayWorkoutEditorDraft } from './day-workout.service';
@@ -41,6 +42,7 @@ describe('DayWorkoutService owner-bound handoff', () => {
       viewCurrent = true;
       await service.open(auth.currentUser.uid, nextDate, controls.sport, { initialControls: { ...controls, localDate: nextDate }, canExecute });
       expect(open).toHaveBeenCalledOnce();
+      expect(open.mock.calls[0][0]).toBe(DayWorkoutDialogComponent);
       expect(open.mock.calls[0][1].data).toMatchObject({ ownerUid: auth.currentUser.uid, localDate: nextDate });
       expect(open.mock.calls[0][1].data).not.toHaveProperty('canExecute');
     } finally { vi.useRealTimers(); }

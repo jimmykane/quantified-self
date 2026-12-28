@@ -154,6 +154,7 @@ describe('admin authentication activity plan breakdown', () => {
             new Date('2026-08-26T12:00:00Z'),
             Promise.resolve(new Map([['inactive', 'pro' as const], ['disabled', 'pro' as const], ['admin', 'basic' as const]])),
         );
+
         expect(result.eligibleAccounts).toBe(2);
         expect(result.eligibleAccountsByPlan).toEqual({ free: 1, basic: 0, pro: 1 });
         expect(result.authActivity.last30Days).toBe(0);
@@ -162,6 +163,7 @@ describe('admin authentication activity plan breakdown', () => {
     it('classifies each activity window from the canonical subscription owner map', async () => {
         const computedAt = new Date('2026-08-26T12:00:00.000Z');
         const before = (days: number) => new Date(computedAt.getTime() - (days * 24 * 60 * 60 * 1000)).toISOString();
+
         const listUsers = async (_pageSize: number, pageToken?: string) => pageToken
             ? {
                 users: [

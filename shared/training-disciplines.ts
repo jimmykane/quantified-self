@@ -41,8 +41,11 @@ export type TrainingSportCapability =
   | 'swim-performance';
 
 export type TrainingSportIntensityPolicy = 'zones' | 'volume-only';
+
 export type TrainingSportLoadPolicy = 'recorded' | 'volume-only';
+
 export type TrainingSportDurabilityPolicy = 'supported' | 'unsupported-context' | 'omit';
+
 export type TrainingSportDistancePolicy = 'recorded' | 'omit';
 
 export type TrainingProfileMetricId =
@@ -61,6 +64,7 @@ export type TrainingProfileMetricId =
   | 'stroke-distance';
 
 export type TrainingProfileMetricAggregation = 'sum' | 'mean' | 'maximum' | 'distance-weighted-pace';
+
 export type TrainingProfileMetricUnit =
   | 'distance'
   | 'elevation'
@@ -2001,11 +2005,16 @@ export const TRAINING_SPORT_DEFINITIONS = [
 ] as const satisfies readonly TrainingSportDefinitionShape[];
 
 export type TrainingSportDefinition = typeof TRAINING_SPORT_DEFINITIONS[number];
+
 export type TrainingSportId = TrainingSportDefinition['id'];
+
 export type TrainingDiscipline = TrainingSportId;
+
 export type TrainingDestinationId = 'overview' | TrainingSportId | 'other-power';
+
 export type TrainingSportContextDefinition = TrainingSportDefinition['contexts'][number]
   & Pick<TrainingSportContextDefinitionShape, 'showElapsedTimeInSummary' | 'showElapsedTimeInComparison'>;
+
 export type TrainingSportContextId = TrainingSportContextDefinition['id'];
 
 export const TRAINING_DISCIPLINES = TRAINING_SPORT_DEFINITIONS.map(
@@ -2018,6 +2027,7 @@ export const TRAINING_SPORT_CONTEXT_IDS = TRAINING_SPORT_DEFINITIONS.flatMap(
 
 /** The frozen public MCP subset; internal Training snapshots contain all registered sports. */
 export const PUBLIC_TRAINING_DISCIPLINES = ['running', 'cycling', 'swimming'] as const;
+
 export type PublicTrainingDiscipline = typeof PUBLIC_TRAINING_DISCIPLINES[number];
 
 export type TrainingSportIdWithCapability<
@@ -2030,6 +2040,7 @@ export type TrainingSportIdWithCapability<
   : never;
 
 export type PowerCapacityDiscipline = TrainingSportIdWithCapability<'capacity'>;
+
 export const POWER_CAPACITY_DISCIPLINES = TRAINING_SPORT_DEFINITIONS
   .filter(sport => (sport.capabilities as readonly TrainingSportCapability[]).includes('capacity'))
   .map(sport => sport.id) as PowerCapacityDiscipline[];
@@ -2058,11 +2069,14 @@ assertUniqueTrainingRegistryValues(
   TRAINING_SPORT_DEFINITIONS.map(sport => sport.id),
   'sport ID',
 );
+
 assertUniqueTrainingRegistryValues(TRAINING_SPORT_CONTEXT_IDS, 'context ID');
+
 assertUniqueTrainingRegistryValues(
   TRAINING_PROFILE_METRIC_DEFINITIONS.map(metric => metric.id),
   'profile metric ID',
 );
+
 TRAINING_SPORT_DEFINITIONS.forEach((sport) => {
   assertUniqueTrainingRegistryValues(sport.capabilities, `capability in ${sport.id}`);
   sport.contexts.forEach((context) => {
@@ -2073,16 +2087,21 @@ TRAINING_SPORT_DEFINITIONS.forEach((sport) => {
 const sportDefinitionById = new Map<TrainingSportId, TrainingSportDefinition>(
   TRAINING_SPORT_DEFINITIONS.map(sport => [sport.id, sport]),
 );
+
 const contextDefinitionById = new Map<TrainingSportContextId, TrainingSportContextDefinition>(
   TRAINING_SPORT_DEFINITIONS.flatMap(sport => sport.contexts.map(context => [context.id, context] as const)),
 );
+
 const profileMetricDefinitionById = new Map<TrainingProfileMetricId, TrainingProfileMetricDefinition>(
   TRAINING_PROFILE_METRIC_DEFINITIONS.map(metric => [metric.id, metric]),
 );
+
 const contextByActivityType = new Map<ActivityType, ResolvedTrainingSportContext>();
+
 const knownActivityTypes = new Set<ActivityType>(
   Object.values(ActivityTypes).filter((value): value is ActivityType => typeof value === 'string'),
 );
+
 const aggregateActivityTypes = new Set<ActivityType>([
   ActivityTypes.Aquathlon,
   ActivityTypes.Duathlon,
@@ -2103,6 +2122,7 @@ TRAINING_SPORT_DEFINITIONS.forEach((sport) => {
       if (contextByActivityType.has(activityType)) {
         throw new Error(`Training activity type is assigned more than once: ${activityType}`);
       }
+
       contextByActivityType.set(activityType, {
         sport: sport.id,
         context: context.id,
@@ -2118,6 +2138,7 @@ TRAINING_SPORT_DEFINITIONS.forEach((sport) => {
 });
 
 const otherTrainingFallbackContext = contextByActivityType.get(ActivityTypes.Other);
+
 if (!otherTrainingFallbackContext) {
   throw new Error('Training registry is missing the Other training fallback context.');
 }
@@ -2143,6 +2164,7 @@ export function hasTrainingSportCapability(
   capability: TrainingSportCapability,
 ): boolean {
   const capabilities = getTrainingSportDefinition(sport)?.capabilities as readonly TrainingSportCapability[] | undefined;
+
   return capabilities?.includes(capability) === true;
 }
 
@@ -2168,14 +2190,19 @@ export function resolveTrainingSportContextFromActivityType(
   if (typeof value !== 'string') {
     return null;
   }
+
   const canonicalType = resolveCompatibleActivityType(value);
+
   if (typeof canonicalType !== 'string') {
     return null;
   }
+
   const exactContext = contextByActivityType.get(canonicalType);
+
   if (exactContext) {
     return exactContext;
   }
+
   return !knownActivityTypes.has(canonicalType) || aggregateActivityTypes.has(canonicalType)
     ? null
     : otherTrainingFallbackContext || null;
@@ -2184,12 +2211,15 @@ export function resolveTrainingSportContextFromActivityType(
 /** Only the provider's generic/road refinements share rolling capacity history. */
 export function resolveTrainingPowerSystemsModelActivityType(value: unknown): ActivityType | null {
   const activityType = resolveCompatibleActivityType(value);
+
   if (activityType === ActivityTypes.Cycling || activityType === RefinedTypes.RoadCycling) {
     return ActivityTypes.Cycling;
   }
+
   if (activityType === ActivityTypes.Running || activityType === RefinedTypes.RoadRunning) {
     return ActivityTypes.Running;
   }
+
   return activityType;
 }
 

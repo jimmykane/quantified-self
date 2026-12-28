@@ -65,7 +65,7 @@ async function findChrome() {
   throw new Error('Chrome or Chromium is required. Set CHROME_BIN to the browser executable.');
 }
 
-export function serveBrowserBuild(directory, { appOrigins } = {}) {
+export function serveBrowserBuild(directory, { appOrigins, spaRoutes = false } = {}) {
   const policy = appOrigins
     ? "default-src 'self'; connect-src 'self' " + appOrigins.join(' ')
       + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
@@ -86,7 +86,7 @@ export function serveBrowserBuild(directory, { appOrigins } = {}) {
       try {
         content = await readFile(file);
       } catch (error) {
-        if (!appOrigins || error.code !== 'ENOENT' || extname(pathname) || !request.headers.accept?.includes('text/html')) throw error;
+        if ((!appOrigins && !spaRoutes) || error.code !== 'ENOENT' || extname(pathname) || !request.headers.accept?.includes('text/html')) throw error;
         // A browser navigation can address an Angular route instead of a static file.
         document = join(directory, 'index.html');
         content = await readFile(document);
@@ -236,8 +236,8 @@ export async function waitForChromePort(browser, stopped, profile) {
   }
 }
 
-async function withChrome(executable, directory, profile, verify, { appOrigins, signal } = {}) {
-  const server = serveBrowserBuild(directory, { appOrigins });
+async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes } = {}) {
+  const server = serveBrowserBuild(directory, { appOrigins, spaRoutes });
   let browser;
   let page;
   let stopped;
@@ -289,7 +289,7 @@ export async function withBuiltAngularApp(directory, appOrigins, verify, signal)
   await withChrome(executable, directory, profile, verify, { appOrigins, signal });
 }
 
-export async function withAngularBrowser(entry, selector, verify) {
+export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false } = {}) {
   const executable = await findChrome();
   // Angular resolves the entry, index and tsconfig from its workspace.
   await mkdir(join(root, 'tmp'), { recursive: true });
@@ -326,7 +326,7 @@ export async function withAngularBrowser(entry, selector, verify) {
     await withChrome(executable, join(build, 'browser'), profile, async page => {
       await verify(page);
       if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
-    });
+    }, { spaRoutes });
   } finally {
     await rm(work, { recursive: true, force: true });
   }

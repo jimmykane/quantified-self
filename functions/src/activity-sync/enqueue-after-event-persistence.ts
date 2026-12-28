@@ -47,6 +47,7 @@ export async function enqueueActivitySyncAfterEventPersistence(
         sourceServiceName: params.sourceServiceName,
         eventID: params.setEventResult.eventID || params.eventID,
       });
+
       return false;
     }
 

@@ -1,4 +1,5 @@
 export type EventTrainingClassification = 'standard' | 'benchmark';
+
 type EventClassificationSource = { mergeType?: unknown; isMerge?: unknown };
 
 export function classifyEventForTrainingMetrics(
@@ -38,4 +39,9 @@ export function isBenchmarkEvent(
     eventData: EventClassificationSource | null | undefined
 ): boolean {
     return classifyEventForTrainingMetrics(eventData) === 'benchmark';
+}
+
+/** Persisted comparison types accepted by AI benchmark analysis. */
+export function isBenchmarkAnalysisEvent(eventData: EventClassificationSource | null | undefined): boolean {
+    return !!eventData && (eventData.mergeType === 'benchmark' || (eventData.isMerge === true && !eventData.mergeType));
 }

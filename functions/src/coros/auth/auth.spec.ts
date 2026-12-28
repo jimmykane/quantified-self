@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 
 const mockAuthorizationCode = vi.fn();
+
 vi.mock('simple-oauth2', () => ({
     AuthorizationCode: class {
         constructor(config: any) {

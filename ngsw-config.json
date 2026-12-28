@@ -82,6 +82,8 @@
     "/share/event/*/*",
     "/share/comparison/*/*",
     "/user/*/event/*",
+    "/user/*/event/*/benchmark",
+    "/user/*/event/*/benchmark/analysis",
     "/user/*/route/*",
     "/ai-insights",
     "!/**/*.*",

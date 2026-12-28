@@ -1,12 +1,14 @@
 {
   "node": [
     "src/app/components/app-shell-header/app-shell-header-layout.browser.spec.ts",
+    "src/app/components/benchmark/benchmark-analysis.browser.spec.ts",
     "src/app/components/dashboard/dashboard-refresh.spec.ts",
     "src/app/components/event-table/event-table.browser.spec.ts",
     "src/app/components/event/chart/event-card-chart.browser.spec.ts",
     "src/app/components/event/chart/event.card.chart.template.spec.ts",
     "src/app/components/event/event-details-layout.browser.spec.ts",
     "src/app/components/shared/compact-row/compact-row.styles.spec.ts",
+    "src/app/components/routes/routes-page.browser.spec.ts",
     "src/app/components/shared/detail-layout.browser.spec.ts",
     "src/app/components/shared/reviewer-benchmark-preview/reviewer-benchmark-rr-preview.data.spec.ts",
     "src/app/components/shared/table-date-filter/table-date-filter.browser.spec.ts",

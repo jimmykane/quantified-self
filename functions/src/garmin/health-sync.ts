@@ -33,6 +33,7 @@ function getGarminHealthPayloadDigest(
   const hash = createHash('sha256');
   hash.update('garmin-health-callback-v1\0');
   hash.update(summaryType);
+
   for (const result of healthResults) {
     hash.update('\0');
     hash.update(JSON.stringify([
@@ -42,6 +43,7 @@ function getGarminHealthPayloadDigest(
       result.input.revision.token,
     ]));
   }
+
   return hash.digest('hex');
 }
 
@@ -76,10 +78,12 @@ export function getGarminHealthFailureTelemetry(
   const base: Record<string, string | number> = {
     ...getHealthFailureTelemetry(error, stage, elapsedMs), errorCode: 'garmin_health_processing_failed',
   };
+
   try {
     if (!(error instanceof GarminHealthRequestError)) return base;
     const status = error.statusCode;
     const hasStatus = typeof status === 'number' && Number.isSafeInteger(status) && status >= 100 && status <= 599;
+
     return {
       ...base, errorName: 'GarminHealthRequestError', errorCode: 'garmin_health_request_failed',
       failureCategory: error.responseByteLimitExceeded === true ? 'response_byte_limit'
@@ -93,6 +97,7 @@ export function getGarminHealthFailureTelemetry(
 
 function requestFailure(error: unknown): GarminHealthRequestError {
   const telemetry = getHealthFailureTelemetry(error, 'unknown', 0);
+
   return new GarminHealthRequestError(
     statusCodeFromError(error),
     typeof telemetry.transportCode === 'string' ? telemetry.transportCode : undefined,
@@ -102,6 +107,7 @@ function requestFailure(error: unknown): GarminHealthRequestError {
 
 export function assertGarminHealthPermission(tokenData: Record<string, unknown>, userID: string): void {
   const permissions = tokenData.permissions;
+
   if (Array.isArray(permissions)
     && !permissions.includes('HEALTH_EXPORT')) {
     throw new GarminHealthPermissionError(userID);
@@ -110,6 +116,7 @@ export function assertGarminHealthPermission(tokenData: Record<string, unknown>,
 
 function statusCodeFromError(error: unknown): number | null {
   const statusCode = Number((error as { statusCode?: unknown } | null)?.statusCode);
+
   return Number.isInteger(statusCode) && statusCode >= 100 && statusCode <= 599
     ? statusCode
     : null;
@@ -122,7 +129,9 @@ export async function verifyLegacyGarminProviderIdentity(
   if (typeof accessToken !== 'string' || accessToken.length === 0) {
     throw new GarminHealthAccountValidationError();
   }
+
   let response: unknown;
+
   try {
     response = await requestPromise.get({
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -134,9 +143,11 @@ export async function verifyLegacyGarminProviderIdentity(
   } catch (error) {
     throw requestFailure(error);
   }
+
   const providerUserId = response && typeof response === 'object'
     ? `${(response as Record<string, unknown>).userId || ''}`.trim()
     : '';
+
   if (!providerUserId || providerUserId !== expectedProviderUserId) {
     throw new GarminHealthAccountValidationError();
   }
@@ -149,6 +160,7 @@ export function sanitizeGarminHealthErrorForTelemetry(error: unknown): Error {
     || error instanceof GarminHealthRequestError) {
     return error;
   }
+
   return new GarminHealthRequestError(statusCodeFromError(error));
 }
 
@@ -166,18 +178,22 @@ export async function refreshAndCaptureGarminHealthGuards(
     opaqueTelemetry: true,
     expectedActiveOAuthCredentialGeneration: initialGuards.rootOAuthCredentialGeneration,
   }) as unknown as Record<string, unknown>;
+
   const currentTokenSnapshot = await tokenSnapshot.ref.get();
+
   const lifecycleGuards = await captureActiveGarminHealthWriteLifecycleGuards(
     admin.firestore(),
     firebaseUserID,
     queueItem.providerUserId,
     currentTokenSnapshot,
   );
+
   if (!lifecycleGuards
     || !areGarminHealthWriteLifecycleGuardsContinuous(initialGuards, lifecycleGuards)
     || !doesGarminHealthTokenDataMatchGuard(tokenData, lifecycleGuards)) {
     throw new GarminHealthAccountValidationError();
   }
+
   return { tokenData, tokenSnapshot: currentTokenSnapshot, lifecycleGuards };
 }
 
@@ -203,26 +219,32 @@ export async function processGarminHealthQueueItem(
   const stage = (value: GarminHealthRequestStage): void => {
     try { onStage?.(value); } catch { /* Diagnostics must not change provider processing. */ }
   };
+
   if (!isGarminHealthSummaryType(queueItem.garminSummaryType)) {
     throw new GarminHealthValidationError('Garmin Health queue item has an unsupported summary family.');
   }
+
   const callback = parseTrustedGarminCallbackURL(
     queueItem.callbackURL,
     queueItem.garminSummaryType,
   );
+
   if (!callback) {
     throw new GarminHealthValidationError('Garmin Health queue item has an invalid callback URL.');
   }
 
   stage('token_refresh');
+
   const refreshed = await refreshAndCaptureGarminHealthGuards(
     queueItem,
     tokenSnapshot,
     firebaseUserID,
     initialGuards,
   );
+
   onLifecycleGuardsCaptured?.(refreshed.lifecycleGuards);
   assertGarminHealthPermission(refreshed.tokenData, firebaseUserID);
+
   if (!refreshed.lifecycleGuards.providerIdentityPinned) {
     stage('identity_request');
     await verifyLegacyGarminProviderIdentity(
@@ -232,6 +254,7 @@ export async function processGarminHealthQueueItem(
   }
 
   let payload: unknown;
+
   try {
     stage('callback_request');
     payload = await requestPromise.get({
@@ -245,19 +268,24 @@ export async function processGarminHealthQueueItem(
     });
   } catch (error) {
     const statusCode = statusCodeFromError(error);
+
     if (statusCode === 412) {
       throw new GarminHealthPermissionError(firebaseUserID);
     }
+
     throw requestFailure(error);
   }
 
   const storedReceivedAtMs = queueItem.garminHealthReceivedAtMs;
+
   const receivedAtMs = typeof storedReceivedAtMs === 'number'
     && Number.isSafeInteger(storedReceivedAtMs)
     && storedReceivedAtMs >= 0
     ? storedReceivedAtMs
     : Date.now();
+
   stage('callback_mapping');
+
   const healthResults = mapGarminHealthSummaries(
     queueItem.garminSummaryType,
     payload,
@@ -266,13 +294,17 @@ export async function processGarminHealthQueueItem(
     receivedAtMs,
     diagnostic => logger.warn('[HealthSync][Garmin] Discarded out-of-interval Daily heart-rate samples.', diagnostic),
   );
+
   stage('result_assembly');
+
   const payloadDigest = getGarminHealthPayloadDigest(
     queueItem.garminSummaryType,
     healthResults,
   );
+
   const storedCursor = queueItem.garminHealthWriteCursor;
   const resumesStoredPayload = queueItem.garminHealthPayloadDigest === payloadDigest;
+
   if (resumesStoredPayload
     && (typeof storedCursor !== 'number'
       || !Number.isSafeInteger(storedCursor)
@@ -280,14 +312,17 @@ export async function processGarminHealthQueueItem(
       || storedCursor > healthResults.length)) {
     throw new GarminHealthValidationError('Garmin Health callback cursor exceeds the normalized response.');
   }
+
   const startIndex = resumesStoredPayload ? storedCursor ?? 0 : 0;
   const finalTokenSnapshot = await refreshed.tokenSnapshot.ref.get();
+
   const finalLifecycleGuards = await captureActiveGarminHealthWriteLifecycleGuards(
     admin.firestore(),
     firebaseUserID,
     queueItem.providerUserId,
     finalTokenSnapshot,
   );
+
   if (!finalLifecycleGuards
     || !areGarminHealthWriteLifecycleGuardsContinuous(
       refreshed.lifecycleGuards,
@@ -295,6 +330,7 @@ export async function processGarminHealthQueueItem(
     )) {
     throw new GarminHealthAccountValidationError();
   }
+
   return {
     healthResults,
     lifecycleGuards: finalLifecycleGuards,

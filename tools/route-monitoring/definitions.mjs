@@ -20,18 +20,26 @@ export function buildRouteMonitoring(project, channel) {
   const sample = `jsonPayload.source="suunto" ((jsonPayload.lane="import" jsonPayload.destination="qs") OR (jsonPayload.lane="delivery" jsonPayload.destination=${choices(destinations)}))`;
   const probe = `${gen1} resource.labels.function_name="dispatchRouteDeliverySyncQueue" ${sample}`;
   const workers = `${gen2} resource.labels.service_name=${choices(['processroutesynctask', 'processroutedeliverysynctask'])} ${flow}`;
+
   function metric(key, selection, description, labels = ['lane', 'destination'], field) {
-    metrics.push({ name: `qs_route_${key}_v1`, description: `[${OWNER}] ${description}`,
+    const definition = { name: `qs_route_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: {
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: {
         bounds: field === 'durationMs' ? [0, 100, 1000, 10000, 60000, 300000, 540000]
           : field === 'ageLowerBoundMs' ? [0, 60000, 1800000, 3600000, 7200000, 86400000] : [0, 1, 5, 10, 20],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
+
   metric('committed', `${workers} jsonPayload.event="committed" jsonPayload.outcome=${choices(['success', 'skipped', 'retry', 'expected_contention', 'dead_lettered', 'manual_reconciliation'])}`, 'Worker post-commit transitions. Only success is confirmed import/delivery; ACK is not success.', ['lane', 'source', 'destination', 'mode', 'outcome']);
   metric('worker_attempts', `${workers} jsonPayload.event="worker_attempt" jsonPayload.outcome=${choices(['acknowledged', 'already_processed', 'already_failed', 'cleanup_removed', 'deferred', 'manual_reconciliation', 'dead_lettered', 'retry', 'failed', 'expected_contention'])}`, 'Whole task attempt outcomes, including payload/read failures; an ACK is not successful persistence or provider delivery.', ['lane', 'source', 'destination', 'mode', 'outcome']);
   metric('worker_latency', `${workers} jsonPayload.event="worker_attempt" jsonPayload.durationMs>=0`, 'Whole route task latency, including unpacking and initial reads.', ['lane', 'source', 'destination', 'mode'], 'durationMs');
@@ -55,11 +63,14 @@ export function buildRouteMonitoring(project, channel) {
   const sum = (period, fields = groups) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const filter = (key, resource = 'cloud_run_revision', extra = '') => `metric.type="${metricType(key)}" resource.type="${resource}" resource.labels.project_id="${project}" ${extra}`.trim();
   const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id=one_of("processRouteSyncTask", "processRouteDeliverySyncTask")`;
+
   function threshold(key, resource, count, period, fields = groups) {
     return { displayName: `${key} ${resource}`, conditionThreshold: { filter: filter(key, resource), aggregations: [sum(period, fields)], comparison: 'COMPARISON_GT',
       thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };
   }
+
   const policies = [];
+
   function policy(id, title, severity, conditions, instructions) {
     policies.push({ displayName: `QS Routes: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
@@ -70,6 +81,7 @@ export function buildRouteMonitoring(project, channel) {
         content: `${instructions}\n\n${runbook}\n\nRoute import and outbound saved-route copies only, not activities or Training workouts. Inspect fixed lane/destination/phase aggregates. Never publish UIDs, account/route/job IDs, names, geometry, original paths, tokens, provider bodies or raw errors. Do not blindly replay, purge, clear provider claims or change retries to silence alerts. Counts are observations, not unique route totals; permanent/manual-review and failure phases can overlap. Thresholds are initial values to tune from measured volume.` },
     });
   }
+
   policy('backlog', 'Sustained eligible work', 'ERROR', [threshold('overdue_samples', 'cloud_function', 2, '5400s')], 'Two positive eligible samples at least one hour old per lane/destination in 90m. This is bounded undispatched work, not native task retries or complete backlog.');
   policy('dispatch', 'Repeated dispatch failures', 'ERROR', ['cloud_function', 'cloud_run_revision'].map(resource => threshold('dispatch_failures', resource, 3, '5400s')), 'Three actual failures per lane/destination and runtime generation in 90m. Both Gen 1 webhooks/dispatcher and Gen 2 immediate enqueues are covered. Whole-run failures retain unknown destination; duplicates/skips do not count.');
   policy('processing', 'Repeated processing failures', 'ERROR', [threshold('worker_failures', 'cloud_run_revision', 10, '900s')], 'Ten failed-attempt or actual retry observations per lane/destination in 15m. Expected contention, lifecycle skips, deferrals and HTTP ACKs do not count. A generic retry attempt alone is not sufficient.');
@@ -84,6 +96,7 @@ export function buildRouteMonitoring(project, channel) {
   function chart(title, queryFilter, aggregation, unit = '1') {
     return { title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } };
   }
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Suunto route import and outbound saved-route copies to Garmin/Wahoo/COROS, NOT activity or Training delivery. HTTP ACK is not committed success. Native depth/delay includes expected retries and is diagnostic. Four bounded samples on the existing 30-minute scheduler report even when idle; counts and last-write ages are lower bounds. Missing/unknown/saturated data is not healthy zero. DLQ and manual review can overlap; never blindly resend. [Runbook](${runbook})` } },
     chart('Native queue depth — import vs delivery', native('depth'), { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_MAX', crossSeriesReducer: 'REDUCE_MAX', groupByFields: ['resource.label.queue_id'] }),
     chart('Native HTTP attempts — not committed success', native('task_attempt_count'), sum('900s', ['resource.label.queue_id', 'metric.label.response_code'])),
@@ -101,6 +114,7 @@ export function buildRouteMonitoring(project, channel) {
     chart('Original cleanup outcomes / phases', filter('original_cleanup'), sum('1800s', ['metric.label.phase', 'metric.label.outcome'])),
     chart('Original cleanup failure phases — may overlap', filter('cleanup_failures'), sum('1800s', ['metric.label.phase'])),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Routes', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

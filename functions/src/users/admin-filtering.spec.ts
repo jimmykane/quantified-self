@@ -17,6 +17,7 @@ const {
     // Mock Collection
     const mockCollection = vi.fn() as any;
     const mockGetAll = vi.fn();
+
     const mockFirestore = vi.fn(() => ({
         collection: mockCollection,
         collectionGroup: mockCollection,
@@ -37,9 +38,13 @@ mockAuth.listUsers = mockListUsers;
 
 // Mocks needed to import admin.ts successfully
 vi.mock('../stripe/client', () => ({ getStripe: vi.fn() }));
+
 vi.mock('@google-cloud/billing', () => ({ CloudBillingClient: vi.fn() }));
+
 vi.mock('@google-cloud/billing-budgets', () => ({ BudgetServiceClient: vi.fn() }));
+
 vi.mock('@google-cloud/bigquery', () => ({ BigQuery: vi.fn() }));
+
 vi.mock('../utils', () => ({
     ALLOWED_CORS_ORIGINS: ['*'],
     getCloudTaskQueueDepth: vi.fn(),
@@ -107,6 +112,7 @@ describe('listUsers Cloud Function - Service Filtering', () => {
                     })
                 };
             }
+
             return {};
         });
 
@@ -133,6 +139,7 @@ describe('listUsers Cloud Function - Service Filtering', () => {
                     })
                 };
             }
+
             return {};
         });
 
@@ -158,6 +165,7 @@ describe('listUsers Cloud Function - Service Filtering', () => {
                     })
                 };
             }
+
             return {};
         });
 
@@ -183,6 +191,7 @@ describe('listUsers Cloud Function - Service Filtering', () => {
                     })
                 };
             }
+
             return {};
         });
 
@@ -210,6 +219,7 @@ describe('listUsers Cloud Function - Service Filtering', () => {
                     })
                 };
             }
+
             return {};
         });
 

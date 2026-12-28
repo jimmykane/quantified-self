@@ -8,14 +8,17 @@ const { scripts, devDependencies } = JSON.parse(readFileSync(new URL('package.js
 
 test('every build refreshes both snapshots and requires their validated server files', () => {
   assert.match(scripts.build, /^npm run generate:public-snapshots && /);
+
   for (const configuration of ['beta', 'production']) {
     const build = `build-${configuration}`;
     assert.equal(scripts[build], `npm run generate:public-snapshots && npm run ${build}:output`);
   }
+
   for (const name of ['build', 'build-beta:output', 'build-production:output']) {
     assert.match(scripts[name], /QS_REQUIRE_PUBLIC_PRICING_SNAPSHOT=true/);
     assert.match(scripts[name], /QS_REQUIRE_PUBLIC_RELEASES_SNAPSHOT=true/);
   }
+
   assert.match(scripts['test:public-snapshots'], /public-snapshot-firestore.test.mjs/);
   assert.match(scripts['test:public-snapshots'], /generate-public-releases-snapshot.test.mjs/);
   assert.ok(devDependencies['google-auth-library']);
@@ -68,5 +71,6 @@ test('protected Hosting builds select the repo Node runtime and supply ADC befor
     assert.equal(auth.export_environment_variables, true);
     assert.equal(auth.credentials_json, undefined);
   }
+
   assert.match(readFileSync(new URL('.gitignore', root), 'utf8'), /^gha-creds-\*\.json$/m);
 });

@@ -64,6 +64,7 @@ describe('homepage before Angular starts', () => {
     const screen = page.getElementById('qs-home-startup');
     expect(page.body.classList.contains('dark-theme')).toBe(true);
     expect(screen?.classList.contains('qs-app-boot-screen--pending')).toBe(true);
+    expect(screen?.querySelector('.qs-app-boot-mark')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen?.textContent).toContain('Quantified Self');
     vi.advanceTimersByTime(2999);
     expect(screen?.isConnected).toBe(true);

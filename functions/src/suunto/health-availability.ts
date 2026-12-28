@@ -14,6 +14,7 @@ export const getSuuntoHealthSyncAvailability = onCall({
   if (!request.auth?.uid) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
+
   enforceAppCheck(request);
 
   return {

@@ -36,6 +36,7 @@ export class SuuntoAuthAdapter implements ServiceAuthAdapter {
 
     convertTokenResponse(response: AccessToken, uniqueId?: string, extraData?: any): ServiceTokenInput & { userName: string } {
         const currentDate = new Date();
+
         const userIdFromToken = resolveSuuntoProviderUserIdFromTokenResponse(
             response.token as Record<string, unknown>,
             uniqueId,
@@ -58,6 +59,7 @@ export class SuuntoAuthAdapter implements ServiceAuthAdapter {
         const uniqueId = resolveSuuntoProviderUserIdFromTokenResponse(
             token.token as Record<string, unknown>,
         );
+
         return { uniqueId };
     }
 

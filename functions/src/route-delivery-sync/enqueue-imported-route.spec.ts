@@ -167,6 +167,7 @@ describe('route-delivery-sync/enqueue-imported-route', () => {
   it('queues one delivery per enabled Suunto destination, including COROS', async () => {
     mockMetadataDocs.mockReset();
     mockMetadataDocs.mockReturnValue([]);
+
     const result = await enqueueRouteDeliverySyncJobsForImportedRoute({
       ...baseParams(),
       routeIdFilter: undefined,

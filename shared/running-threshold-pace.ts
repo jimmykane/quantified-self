@@ -11,12 +11,14 @@ export function runningThresholdSpeed(paceSeconds: number, unit: RunningPaceUnit
 
 export function parseRunningThresholdPace(text: string, unit: RunningPaceUnit): number | undefined {
   const seconds = parsePaceDurationSeconds(text);
+
   return seconds === undefined ? undefined : runningThresholdSpeed(seconds, unit);
 }
 
 /** Draft display only; callers retain the original canonical speed when text is unchanged. */
 export function displayRunningThresholdPace(speed: number, unit: RunningPaceUnit): string {
   const pace = new DataPace(convertSpeedToPace(speed));
+
   return unit === 'mi' ? new DataPaceMinutesPerMile(Math.round(pace.getValue(DataPaceMinutesPerMile.type))).getDisplayValue()
     : new DataPace(Math.round(pace.getValue())).getDisplayValue();
 }

@@ -8,6 +8,7 @@ const { basename, dirname, isAbsolute, join, relative, resolve } = require('node
 const { parseArgs } = require('node:util');
 const { cases, mcpCases, fixtureVersion } = require('./cases.cjs');
 const { runCase } = require('./evaluate.cjs');
+const { benchmarkCases } = require('./benchmark.cjs');
 const { compareReports, evaluationDigest, fixtureDigest } = require('./report.cjs');
 
 const runnerCheckout = resolve(__dirname, '../..');
@@ -53,6 +54,12 @@ function loadApi(checkout, suite) {
   const assistant = name => require(join(compiled, 'functions', 'src', 'assistant', `${name}.js`));
   const mcp = name => require(join(compiled, 'functions', 'src', 'mcp', `${name}.js`));
 
+  if (suite === 'benchmark') return {
+    ...require(join(compiled, 'shared', 'benchmark-analysis.js')),
+    ...require(join(compiled, 'shared', 'benchmark-group-evidence.js')),
+    ...assistant('benchmark-analysis-model'), model: assistant('model').ASSISTANT_MODEL_NAME,
+  };
+
   const api = {
     defaultDayWorkoutControls: require(join(compiled, 'shared', 'day-workout.js')).defaultDayWorkoutControls,
     MCP_TRAINING_METRIC_SCHEMA_VERSION: mcp('derived-output-schemas').MCP_TRAINING_METRIC_SCHEMA_VERSION,
@@ -89,7 +96,9 @@ function catalog(suite = 'app') {
 
   if (suite === 'mcp') return mcpCases;
 
-  throw new Error('Choose --suite app or --suite mcp.');
+  if (suite === 'benchmark') return benchmarkCases;
+
+  throw new Error('Choose --suite app, --suite mcp or --suite benchmark.');
 }
 
 function validateRunEnvironment(githubActions) {

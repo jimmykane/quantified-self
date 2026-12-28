@@ -34,6 +34,7 @@ function runGcloud(args: readonly string[]): string {
 function parseFunctionName(resourceName: unknown): string {
   if (typeof resourceName !== 'string') return '';
   const segments = resourceName.split('/');
+
   return segments[segments.length - 1] || '';
 }
 
@@ -41,6 +42,7 @@ function parseFunctionRegion(resourceName: unknown): string {
   if (typeof resourceName !== 'string') return '';
   const segments = resourceName.split('/');
   const locationsIndex = segments.indexOf('locations');
+
   return locationsIndex >= 0 ? segments[locationsIndex + 1] || '' : '';
 }
 
@@ -48,11 +50,13 @@ function parseStringRecordKeys(candidate: unknown): string[] {
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
     return [];
   }
+
   return Object.keys(candidate).sort();
 }
 
 function parseSecretEnvironmentVariableNames(candidate: unknown): string[] {
   if (!Array.isArray(candidate)) return [];
+
   return candidate
     .map(entry => (entry as SecretEnvironmentVariableEntry | null)?.key)
     .filter((key): key is string => typeof key === 'string' && key.length > 0)
@@ -71,7 +75,9 @@ function loadDeployedFunctions(
     `--project=${projectId}`,
     '--format=json',
   ]);
+
   const parsed = JSON.parse(output) as unknown;
+
   if (!Array.isArray(parsed)) {
     throw new DeployedSecretAuditError(
       'Google Cloud returned an unexpected Function list response.',
@@ -83,6 +89,7 @@ function loadDeployedFunctions(
     const name = parseFunctionName(entry.name);
     const region = parseFunctionRegion(entry.name);
     const state = entry.state;
+
     if (!name || !regions.includes(region) || typeof state !== 'string') {
       throw new DeployedSecretAuditError(
         'Google Cloud returned a Function with invalid identity metadata.',
@@ -104,17 +111,21 @@ function loadDeployedFunctions(
 
   const seenNames = new Set<string>();
   const duplicateNames = new Set<string>();
+
   for (const deployedFunction of deployedFunctions) {
     if (seenNames.has(deployedFunction.name)) {
       duplicateNames.add(deployedFunction.name);
     }
+
     seenNames.add(deployedFunction.name);
   }
+
   if (duplicateNames.size > 0) {
     throw new DeployedSecretAuditError(
       `Function names deployed in multiple selected regions: ${[...duplicateNames].sort().join(', ')}`,
     );
   }
+
   return deployedFunctions;
 }
 
@@ -133,6 +144,7 @@ function loadRepositoryFunctionNames(): string[] {
     log: console.log,
     warn: console.warn,
   };
+
   try {
     console.error = () => undefined;
     console.info = () => undefined;
@@ -142,6 +154,7 @@ function loadRepositoryFunctionNames(): string[] {
     // above before the Functions index is initialized.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const functionExports = require('../index') as Record<string, unknown>;
+
     return getExportedFirebaseFunctionNames(functionExports);
   } finally {
     console.error = originalConsole.error;
@@ -153,6 +166,7 @@ function loadRepositoryFunctionNames(): string[] {
 
 function main(): void {
   const options = parseDeployedSecretAuditArgs(process.argv.slice(2));
+
   const audit = createDeployedSecretEnvironmentAudit(
     loadDeployedFunctions(options.projectId, options.regions),
     loadRepositoryFunctionNames(),
@@ -164,24 +178,29 @@ function main(): void {
       + `${audit.missingDeployedFunctions.length} repository endpoint(s) not yet deployed; `
       + `${audit.unmanagedDeployedFunctions.length} deployed endpoint(s) absent from this checkout.`,
   );
+
   for (const violation of audit.violations) {
     console.info(`[SecretAudit] ${violation}.`);
   }
+
   if (audit.missingDeployedFunctions.length > 0) {
     console.info(
       `[SecretAudit] Not yet deployed: ${audit.missingDeployedFunctions.join(', ')}.`,
     );
   }
+
   if (audit.unmanagedDeployedFunctions.length > 0) {
     console.info(
       `[SecretAudit] Not managed by this checkout: ${audit.unmanagedDeployedFunctions.join(', ')}.`,
     );
   }
+
   if (audit.violations.length > 0 || audit.missingDeployedFunctions.length > 0) {
     throw new DeployedSecretAuditError(
       'The deployed Function secret environment is not clean.',
     );
   }
+
   console.info('[SecretAudit] Deployed Function secret environment is clean.');
 }
 

@@ -1,9 +1,9 @@
-import { MatCheckboxChange } from '@angular/material/checkbox';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MCP_SCOPE_CONTENT } from '../../helpers/mcp-permissions.helper';
 import { AppFunctionsService } from '../../services/app.functions.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { LoggerService } from '../../services/logger.service';
@@ -167,19 +167,51 @@ describe('McpAuthorizationComponent', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
   });
 
+  it('checks every requested permission and waits for explicit approval', async () => {
+    const scopes = Object.keys(MCP_SCOPE_CONTENT);
+    functions.call.mockResolvedValueOnce({ data: {
+      requestId: 'all-permissions', scopes,
+      clientName: 'Training client', redirectUri: 'https://client.example/callback',
+    } });
+    const fixture = TestBed.createComponent(McpAuthorizationComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-  it('starts private templates off and removes that grant with its Training parent', async () => {
+    const inputs = Array.from<HTMLInputElement>(fixture.nativeElement.querySelectorAll('input[type="checkbox"]'));
+    expect(inputs).toHaveLength(scopes.length);
+    expect(inputs.every(input => input.checked && !input.disabled)).toBe(true);
+    expect(haptics.selection).not.toHaveBeenCalled();
+    expect(functions.call).toHaveBeenCalledTimes(1);
+
+    await fixture.componentInstance.approve();
+    expect(functions.call).toHaveBeenLastCalledWith('decideMcpAuthorization', {
+      requestId: 'all-permissions', approved: true, grantedScopes: scopes,
+    });
+  });
+
+  it('lets users uncheck private templates and disables them when Training access is removed', async () => {
     functions.call.mockResolvedValueOnce({ data: { requestId: 'template-request',
       scopes: ['training-plans:read', 'private-plan-templates:read', 'training-plans:write'],
       clientName: 'Plan client', redirectUri: 'https://client.example/callback' } });
     const fixture = TestBed.createComponent(McpAuthorizationComponent);
-    fixture.detectChanges(); await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     const component = fixture.componentInstance;
-    expect(component.selectedScopes()).toEqual(['training-plans:read','training-plans:write']);
-    component.toggleScope('private-plan-templates:read', { checked: true } as MatCheckboxChange);
+    const [training, templates] = Array.from<HTMLInputElement>(fixture.nativeElement.querySelectorAll('input[type="checkbox"]'));
+    expect(templates.checked).toBe(true);
+    templates.click();
+    fixture.detectChanges();
+    expect(component.selectedScopes()).toEqual(['training-plans:read', 'training-plans:write']);
+    templates.click();
+    fixture.detectChanges();
     expect(component.selectedScopes()).toContain('private-plan-templates:read');
-    component.toggleScope('training-plans:read', { checked: false } as MatCheckboxChange);
+    training.click();
+    fixture.detectChanges();
     expect(component.selectedScopes()).toEqual([]);
+    expect(templates.checked).toBe(false);
+    expect(templates.disabled).toBe(true);
   });
 
   it('discloses Training-only consent and allows withholding it without granting activity or notes access', async () => {

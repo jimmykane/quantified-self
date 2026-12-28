@@ -71,11 +71,14 @@ async function deleteQueueDocAfterDeletionGuard(
             queueItemId,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
         );
+
         if (!tombstoneWritten) {
             recordRouteDispatchFailure('delivery', null, 'immediate', 'cleanup');
             logger.error(`[RouteDeliverySync] Failed to write cleanup tombstone for queue item ${queueItemId}; leaving item in place to avoid missing-doc Cloud Task retries.`);
+
             return;
         }
+
         await db.recursiveDelete(queueDocRef);
         logger.info(`[RouteDeliverySync] Deleted queue item ${queueItemId} for deleting user ${userID} before Cloud Task dispatch.`);
     } catch (error) {
@@ -92,6 +95,7 @@ async function canDispatchRouteDeliverySyncQueueItem(
     phase: string,
 ): Promise<boolean> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardState(db, userID);
     } catch (error) {
@@ -103,6 +107,7 @@ async function canDispatchRouteDeliverySyncQueueItem(
     }
 
     await deleteQueueDocAfterDeletionGuard(db, queueDocRef, queueItemId, userID);
+
     return false;
 }
 
@@ -142,13 +147,17 @@ export async function enqueueRouteDeliverySyncQueueItem(
     const userID = normalizeNonEmptyString(params.userID);
     const savedRouteID = normalizeNonEmptyString(params.savedRouteID);
     const sourceRevisionKey = normalizeNonEmptyString(params.sourceRevisionKey);
+
     if (!userID || !savedRouteID || !sourceRevisionKey) {
         throw new Error('userID, savedRouteID, and sourceRevisionKey are required for route delivery sync queue items.');
     }
+
     const sourceProviderUserId = normalizeNonEmptyString(params.sourceProviderUserId);
+
     const sourceLifecycleFence = params.sourceLifecycleFence
         ? parseRouteDeliverySourceLifecycleFence(params.sourceLifecycleFence)
         : null;
+
     if (params.sourceLifecycleFence && (
         !sourceLifecycleFence
         || params.sourceServiceName !== ServiceNames.SuuntoApp
@@ -160,10 +169,12 @@ export async function enqueueRouteDeliverySyncQueueItem(
     const queueItemId = await buildRouteDeliverySyncQueueItemId(params.routeId, userID, savedRouteID, sourceRevisionKey);
     const db = admin.firestore();
     const queueDocRef = db.collection(ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME).doc(queueItemId);
+
     const decision = await db.runTransaction(async (transaction): Promise<QueueInsertDecision> => {
         const existingSnapshot = await transaction.get(queueDocRef);
         await assertHistoryWrite(transaction);
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
         } catch (error) {
@@ -186,6 +197,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
                 sourceProviderUserId,
                 sourceLifecycleFence,
             );
+
             if (sourceLifecycle.status !== 'active') {
                 return {
                     enqueued: false,
@@ -197,6 +209,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
 
         if (existingSnapshot.exists) {
             const existingData = existingSnapshot.data() as Partial<RouteDeliverySyncQueueItemInterface>;
+
             if (!existingData.processed) {
                 return {
                     enqueued: false,
@@ -225,6 +238,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
         }
 
         const dateCreated = Date.now();
+
         const queueItem: RouteDeliverySyncQueueItemInterface = {
             id: queueItemId,
             dateCreated,
@@ -251,6 +265,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
         };
 
         transaction.set(queueDocRef, queueItem);
+
         return {
             enqueued: true,
             queueItemId,
@@ -266,7 +281,9 @@ export async function enqueueRouteDeliverySyncQueueItem(
                 reason: 'user_deleted_or_deleting',
             };
         }
+
         const wasTaskEnqueued = await observeRouteDispatch('delivery', params, 'enqueue', () => enqueueRouteDeliverySyncTask(queueItemId, decision.dateCreated || Date.now()));
+
         if (wasTaskEnqueued) {
             const markerResult = await observeRouteDispatch('delivery', params, 'marker', () => markRouteDeliverySyncQueueItemDispatchedIfUserActive(
                 queueDocRef,
@@ -275,6 +292,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
                 'route_delivery_sync_queue_mark_new_dispatched',
                 decision.dateCreated || 0,
             ));
+
             if (markerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {
                 return {
                     enqueued: false,
@@ -283,6 +301,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
                 };
             }
         }
+
         return {
             enqueued: true,
             queueItemId,
@@ -290,6 +309,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
     }
 
     let redispatched = false;
+
     if (decision.shouldDispatchExisting) {
         if (!(await observeRouteDispatch('delivery', params, 'guard', () => canDispatchRouteDeliverySyncQueueItem(db, queueDocRef, queueItemId, userID, 'route_delivery_sync_queue_redispatch_existing')))) {
             return {
@@ -298,7 +318,9 @@ export async function enqueueRouteDeliverySyncQueueItem(
                 reason: 'user_deleted_or_deleting',
             };
         }
+
         const wasTaskEnqueued = await observeRouteDispatch('delivery', params, 'enqueue', () => enqueueRouteDeliverySyncTask(queueItemId, decision.dateCreated || Date.now()));
+
         if (wasTaskEnqueued) {
             const markerResult = await observeRouteDispatch('delivery', params, 'marker', () => markRouteDeliverySyncQueueItemDispatchedIfUserActive(
                 queueDocRef,
@@ -307,6 +329,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
                 'route_delivery_sync_queue_mark_existing_dispatched',
                 decision.dateCreated || 0,
             ));
+
             if (markerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {
                 return {
                     enqueued: false,
@@ -314,6 +337,7 @@ export async function enqueueRouteDeliverySyncQueueItem(
                     reason: 'user_deleted_or_deleting',
                 };
             }
+
             redispatched = true;
         }
     }

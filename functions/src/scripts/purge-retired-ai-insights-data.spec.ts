@@ -14,30 +14,36 @@ function createFakeFirestore(initialPaths: Partial<Record<RetiredCollectionGroup
       [...(initialPaths[collectionGroup] ?? [])],
     ]),
   ) as Record<RetiredCollectionGroup, string[]>;
+
   const close = vi.fn().mockResolvedValue(undefined);
   const onWriteError = vi.fn();
   const bulkWriter = vi.fn(() => ({ close, onWriteError }));
+
   const recursiveDelete = vi.fn(async (ref: { path: string }) => {
     for (const collectionGroup of RETIRED_AI_INSIGHTS_COLLECTION_GROUPS) {
       remainingPaths[collectionGroup] = remainingPaths[collectionGroup]
         .filter(path => path !== ref.path);
     }
   });
+
   const getBatch = vi.fn(async (
     collectionGroup: RetiredCollectionGroup,
     batchSize: number,
   ) => {
     const paths = remainingPaths[collectionGroup].slice(0, batchSize);
     const docs = paths.map(path => ({ ref: { path } }));
+
     return {
       docs,
       empty: docs.length === 0,
       size: docs.length,
     };
   });
+
   const getCount = vi.fn(async (collectionGroup: RetiredCollectionGroup) => ({
     data: () => ({ count: remainingPaths[collectionGroup].length }),
   }));
+
   const collectionGroup = vi.fn((collectionGroupId: RetiredCollectionGroup) => ({
     count: () => ({ get: () => getCount(collectionGroupId) }),
     limit: (batchSize: number) => ({
@@ -71,6 +77,7 @@ describe('retired AI Insights data purge', () => {
       ],
       aiInsightsPromptRepairs: ['aiInsightsPromptRepairs/historical-repair'],
     });
+
     const logger = { info: vi.fn(), warn: vi.fn() };
 
     await expect(purgeRetiredAiInsightsData({
@@ -106,8 +113,10 @@ describe('retired AI Insights data purge', () => {
       { length: 5 },
       (_, index) => `users/user-${index + 1}/aiInsightsRequests/latest`,
     );
+
     const usagePath = 'users/user-1/aiInsightsUsage/period-1';
     const repairPath = 'aiInsightsPromptRepairs/historical-repair';
+
     const fake = createFakeFirestore({
       aiInsightsRequests: requestPaths,
       aiInsightsUsage: [usagePath],
@@ -152,6 +161,7 @@ describe('retired AI Insights data purge', () => {
     const fake = createFakeFirestore({
       aiInsightsRequests: ['users/user-1/aiInsightsRequests/latest'],
     });
+
     fake.recursiveDelete.mockRejectedValueOnce(new Error('delete failed'));
 
     await expect(purgeRetiredAiInsightsData({

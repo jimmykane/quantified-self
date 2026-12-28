@@ -4,6 +4,7 @@ import {
   sign as signJwt,
 } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AccessTokenRecord,
@@ -20,6 +21,8 @@ import {
   fetchClientJwksDocument,
   hasValidMcpScopeDependencies,
   hashOpaqueValue,
+  authorizationCodeClientAuthMatches,
+  authorizationConnectionClientAuthMatches,
   isPrivateAddress,
   McpConnection,
   McpOAuthAuthorizationRedirectError,
@@ -140,10 +143,7 @@ function createMemoryStore(): McpOAuthStore & {
         || code.redirectUri !== input.redirectUri
         || code.audience !== input.audience
         || code.codeChallenge !== input.codeChallenge
-        || (
-          code.clientAuth !== undefined
-          && JSON.stringify(code.clientAuth) !== JSON.stringify(input.clientAuth)
-        )
+        || !authorizationCodeClientAuthMatches(code, input.clientAuth)
       ) {
         throw new McpOAuthError('invalid_grant', 'invalid code');
       }
@@ -154,10 +154,7 @@ function createMemoryStore(): McpOAuthStore & {
       if (
         !connection
         || connection.clientId !== code.clientId
-        || (
-          connection.clientAuth !== undefined
-          && JSON.stringify(connection.clientAuth) !== JSON.stringify(input.clientAuth)
-        )
+        || !authorizationConnectionClientAuthMatches(connection, code, input.clientAuth)
         || (
           isLogicalConnection
             ? (
@@ -574,6 +571,511 @@ function clientAssertionParams(assertion: string) {
 }
 
 describe('MCP OAuth service', () => {
+  it('accepts the public ChatGPT plugin authorization scopes and retains explicit user consent', async () => {
+    const submission = JSON.parse(readFileSync(
+      new URL('../../../plugins/quantified-self/mcp.submission.json', import.meta.url),
+      'utf8',
+    ));
+
+    const server = submission.mcpServers['quantified-self'];
+    const auth = server.extensions['com.openai'].auth;
+    const requestedScopes = [...auth.baseScopes, ...auth.defaultScopes];
+
+    expect(server).toMatchObject({ type: 'streamable-http', url: 'https://quantified-self.io/mcp' });
+    expect(auth).toMatchObject({
+      type: 'oauth',
+      authorizationUrl: 'https://quantified-self.io/oauth/authorize',
+      tokenUrl: 'https://quantified-self.io/oauth/token',
+      client: { mode: 'cimd' },
+      resource: server.url,
+      baseScopes: [MCP_OAUTH_SCOPES.MetricsRead],
+    });
+    expect(requestedScopes.slice().sort()).toEqual(Object.values(MCP_OAUTH_SCOPES).sort());
+
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    const params = privateAuthorizationParams('v'.repeat(43));
+
+    const started = await service.startAuthorization({
+      ...params,
+      scope: requestedScopes.join(' '),
+      resource: auth.resource,
+    }, 'https://quantified-self.io');
+
+    expect(started.consentUrl).toContain('/mcp/authorize?request_id=');
+    expect(store.requests.get(started.requestId)).toMatchObject({ scopes: requestedScopes, status: 'pending' });
+    expect(store.connections.size).toBe(0);
+    expect(store.accessTokens.size).toBe(0);
+  });
+
+  it.each([
+    {
+      clientId: 'https://chatgpt.com/oauth/test-client/client.json',
+      redirectUri: 'https://chatgpt.com/connector/oauth/test-client',
+    },
+    {
+      clientId: 'https://chatgpt.com/oauth/client.json',
+      redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    },
+  ])('requires explicit consent when the verified ChatGPT client $clientId omits scope', async ({ clientId, redirectUri }) => {
+    const origin = 'https://quantified-self.io';
+    const store = createMemoryStore();
+    const client = { ...privateClientMetadata(), client_id: clientId, redirect_uris: [redirectUri] };
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `fallback-token-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const state = `${'a'.repeat(762)}+/=`;
+
+    const started = await service.startAuthorization({
+      ...authorizationParams(verifier),
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: undefined,
+      state,
+      ui_locales: 'en',
+    }, origin);
+
+    expect(started.consentUrl).toContain('/mcp/authorize?request_id=');
+    expect(await service.getConsentDetails(started.requestId)).toMatchObject({
+      scopes: Object.values(MCP_OAUTH_SCOPES),
+      redirectUri,
+    });
+    expect(store.requests.get(started.requestId)).toMatchObject({
+      status: 'pending',
+      requiresExplicitScopeSelection: true,
+      state,
+    });
+    expect(store.codes.size).toBe(0);
+    expect(store.connections.size).toBe(0);
+    expect(store.accessTokens.size).toBe(0);
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+    expect(store.codes.size).toBe(0);
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes: [] }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+    expect(store.codes.size).toBe(0);
+
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead];
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes,
+    });
+
+    const callback = new URL(approved.redirectUri);
+    expect(callback.searchParams.get('state')).toBe(state);
+    const code = callback.searchParams.get('code');
+
+    const exchange = {
+      grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: redirectUri,
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    await expect(service.exchangeAuthorizationCode(exchange, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+
+    const tokens = await service.exchangeAuthorizationCode({
+      ...exchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId, audience: origin, nowMs: 1000 })),
+    }, origin);
+
+    expect(tokens.scope).toBe(grantedScopes.join(' '));
+    expect(store.accessTokens.get(hashOpaqueValue(tokens.access_token))?.scopes).toEqual(grantedScopes);
+
+    const refreshed = await service.exchangeRefreshToken({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+      client_id: clientId,
+      resource: `${origin}/mcp`,
+      ...clientAssertionParams(createClientAssertion(privateKey, {
+        clientId, audience: `${origin}/oauth/token`, nowMs: 1000, jti: 'refresh',
+      })),
+    }, origin);
+
+    expect(refreshed.scope).toBe(grantedScopes.join(' '));
+    expect(refreshed.refresh_token).not.toBe(tokens.refresh_token);
+  });
+
+  it.each([
+    { name: 'another CIMD client', client: metadata() },
+    { name: 'lookalike domain', client: { ...privateClientMetadata(), client_id: 'https://chatgpt.com.example/oauth/test-client/client.json' } },
+    { name: 'unmatched callback', client: { ...privateClientMetadata(), redirect_uris: ['https://chatgpt.com/connector/oauth/another-client'] } },
+    { name: 'public client', client: { ...privateClientMetadata(), token_endpoint_auth_method: 'none' } },
+    { name: 'unbound signing keys', client: { ...privateClientMetadata(), jwks_uri: 'https://other.example/jwks.json' } },
+  ])('rejects omitted scopes from $name', async ({ client }) => {
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    await expect(service.startAuthorization({
+      ...authorizationParams('v'.repeat(43)),
+      client_id: client.client_id,
+      redirect_uri: client.redirect_uris[0],
+      scope: undefined,
+    }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_scope' });
+    await expect(service.startAuthorization({
+      ...authorizationParams('v'.repeat(43)),
+      client_id: client.client_id,
+      redirect_uri: client.redirect_uris[0],
+      state: 's'.repeat(513),
+    }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_request' });
+    expect(store.requests.size).toBe(0);
+  });
+
+  it.each([
+    {
+      clientId: 'https://chatgpt.com/oauth/test-client/client.json',
+      redirectUri: 'https://chatgpt.com/connector/oauth/test-client',
+    },
+    {
+      clientId: 'https://chatgpt.com/oauth/client.json',
+      redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    },
+  ])('negotiates the public PKCE method for a newly approved dual-method ChatGPT client $clientId', async ({ clientId, redirectUri }) => {
+    const origin = 'https://quantified-self.io';
+    const store = createMemoryStore();
+
+    const client = validateClientMetadataDocument({
+      ...privateClientMetadata(),
+      client_id: clientId,
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+    }, clientId);
+
+    const fetchClientJwks = vi.fn();
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      fetchClientJwks,
+      now: () => 1000,
+      randomToken: () => `negotiated-token-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const state = `${'a'.repeat(762)}+/=`;
+
+    const started = await service.startAuthorization({
+      ...authorizationParams(verifier), client_id: clientId, redirect_uri: redirectUri,
+      scope: undefined, state, ui_locales: 'en',
+    }, origin);
+
+    expect(store.requests.get(started.requestId)).toMatchObject({
+      allowsPublicClientExchange: true, requiresExplicitScopeSelection: true,
+      clientAuth: { method: 'private_key_jwt' },
+    });
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead];
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes,
+    });
+
+    const callback = new URL(approved.redirectUri);
+    expect(callback.searchParams.get('state')).toBe(state);
+    const code = callback.searchParams.get('code')!;
+
+    expect(store.codes.get(hashOpaqueValue(code))).toMatchObject({ allowsPublicClientExchange: true });
+
+    const exchange = {
+      grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: redirectUri,
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    await expect(service.exchangeAuthorizationCode({ ...exchange, code_verifier: 'w'.repeat(43) }, origin))
+      .rejects.toMatchObject({ code: 'invalid_grant' });
+    await expect(service.exchangeAuthorizationCode({ ...exchange, client_assertion: '' }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+    await expect(service.exchangeAuthorizationCode({ ...exchange, ...clientAssertionParams('not-a-jwt') }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client', stage: 'encoding' });
+    await expect(service.exchangeAuthorizationCode({ ...exchange, client_secret: 'unexpected-secret' }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+
+    const tokens = await service.exchangeAuthorizationCode(exchange, origin);
+
+    expect(tokens.scope).toBe(grantedScopes.join(' '));
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+    expect(store.refreshTokens.get(hashOpaqueValue(tokens.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+    expect(fetchClientJwks).not.toHaveBeenCalled();
+    await expect(service.exchangeAuthorizationCode(exchange, origin)).rejects.toMatchObject({ code: 'invalid_grant' });
+
+    const refresh = { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId, resource: `${origin}/mcp` };
+
+    await expect(service.exchangeRefreshToken({ ...refresh, ...clientAssertionParams('unexpected-assertion') }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+
+    const rotated = await service.exchangeRefreshToken(refresh, origin);
+
+    expect(rotated.scope).toBe(grantedScopes.join(' '));
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+    expect(fetchClientJwks).not.toHaveBeenCalled();
+  });
+
+  it('pins the signed method for dual-method ChatGPT refreshes and only replaces it after another approved code exchange', async () => {
+    const origin = 'https://quantified-self.io';
+    const client = { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] };
+    const store = createMemoryStore();
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `negotiated-signed-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const requestedScopes = [MCP_OAUTH_SCOPES.MetricsRead];
+    const authorization = { ...privateAuthorizationParams(verifier), scope: requestedScopes.join(' ') };
+    const started = await service.startAuthorization(authorization, origin);
+
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes: requestedScopes,
+    });
+
+    const exchange = {
+      grant_type: 'authorization_code', code: new URL(approved.redirectUri).searchParams.get('code'),
+      client_id: client.client_id, redirect_uri: client.redirect_uris[0], code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    const signed = await service.exchangeAuthorizationCode({
+      ...exchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'exchange' })),
+    }, origin);
+
+    const refresh = { grant_type: 'refresh_token', refresh_token: signed.refresh_token, client_id: client.client_id, resource: `${origin}/mcp` };
+    expect(store.refreshTokens.get(hashOpaqueValue(signed.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+    await expect(service.exchangeRefreshToken(refresh, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+
+    const rotated = await service.exchangeRefreshToken({
+      ...refresh,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'refresh' })),
+    }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+
+    const next = await service.startAuthorization(authorization, origin);
+
+    const approvedNext = await service.decideAuthorization({
+      uid: 'user-1', requestId: next.requestId, approved: true, grantedScopes: requestedScopes,
+    });
+
+    expect(store.connections.values().next().value?.clientAuth?.method).toBe('private_key_jwt');
+
+    const publicTokens = await service.exchangeAuthorizationCode({
+      ...exchange, code: new URL(approvedNext.redirectUri).searchParams.get('code'),
+    }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(publicTokens.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+    await expect(service.authenticateBearer(rotated.access_token, `${origin}/mcp`))
+      .rejects.toMatchObject({ code: 'invalid_grant', reason: 'superseded_grant' });
+    await expect(service.exchangeRefreshToken({
+      ...refresh,
+      refresh_token: rotated.refresh_token,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'superseded' })),
+    }, origin)).rejects.toMatchObject({ code: 'invalid_grant' });
+  });
+
+  it('replaces an existing public ChatGPT grant with a fresh signed grant after metadata becomes private-only', async () => {
+    const origin = 'https://quantified-self.io';
+    const client = { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] };
+    const store = createMemoryStore();
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => validateClientMetadataDocument(client, client.client_id),
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `signed-reauthorization-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead];
+    const authorization = { ...privateAuthorizationParams(verifier), scope: grantedScopes.join(' ') };
+    const started = await service.startAuthorization(authorization, origin);
+
+    expect(store.requests.get(started.requestId)?.allowsPublicClientExchange).toBe(true);
+
+    const approved = await service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes });
+
+    const exchange = {
+      grant_type: 'authorization_code', code: new URL(approved.redirectUri).searchParams.get('code'),
+      client_id: client.client_id, redirect_uri: client.redirect_uris[0], code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    const publicTokens = await service.exchangeAuthorizationCode(exchange, origin);
+
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+
+    client.token_endpoint_auth_methods_supported = ['private_key_jwt'];
+
+    const refresh = { grant_type: 'refresh_token', client_id: client.client_id, resource: `${origin}/mcp` };
+    const rotated = await service.exchangeRefreshToken({ ...refresh, refresh_token: publicTokens.refresh_token }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+
+    const reauthorization = await service.startAuthorization(authorization, origin);
+
+    expect(store.requests.get(reauthorization.requestId)?.allowsPublicClientExchange).toBeUndefined();
+
+    const approvedSigned = await service.decideAuthorization({
+      uid: 'user-1', requestId: reauthorization.requestId, approved: true, grantedScopes,
+    });
+
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+
+    const signedExchange = { ...exchange, code: new URL(approvedSigned.redirectUri).searchParams.get('code') };
+
+    await expect(service.exchangeAuthorizationCode(signedExchange, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+
+    const signedTokens = await service.exchangeAuthorizationCode({
+      ...signedExchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'upgrade' })),
+    }, origin);
+
+    expect(store.connections.values().next().value?.clientAuth?.method).toBe('private_key_jwt');
+    expect(store.refreshTokens.get(hashOpaqueValue(signedTokens.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+    await expect(service.authenticateBearer(rotated.access_token, `${origin}/mcp`))
+      .rejects.toMatchObject({ code: 'invalid_grant', reason: 'superseded_grant' });
+    await expect(service.exchangeRefreshToken({ ...refresh, refresh_token: rotated.refresh_token }, origin))
+      .rejects.toMatchObject({ code: 'invalid_grant' });
+    await expect(service.exchangeRefreshToken({ ...refresh, refresh_token: signedTokens.refresh_token }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+  });
+
+  it.each([
+    { name: 'private-only metadata', client: { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['private_key_jwt'] } },
+    { name: 'lookalike client', client: { ...privateClientMetadata(), client_id: 'https://chatgpt.com.example/oauth/test-client/client.json',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] } },
+    { name: 'unmatched callback', client: { ...privateClientMetadata(), redirect_uris: ['https://chatgpt.com/connector/oauth/another-client'],
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] } },
+    { name: 'unbound signing keys', client: { ...privateClientMetadata(), jwks_uri: 'https://other.example/jwks.json',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] } },
+  ])('does not negotiate public authentication for $name', async ({ client }) => {
+    const origin = 'https://quantified-self.io';
+    const store = createMemoryStore();
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      now: () => 1000,
+      randomToken: () => `private-only-token-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+
+    const started = await service.startAuthorization({
+      ...authorizationParams(verifier), client_id: client.client_id, redirect_uri: client.redirect_uris[0],
+    }, origin);
+
+    expect(store.requests.get(started.requestId)?.allowsPublicClientExchange).toBeUndefined();
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes: [MCP_OAUTH_SCOPES.MetricsRead],
+    });
+
+    const code = new URL(approved.redirectUri).searchParams.get('code')!;
+
+    expect(store.codes.get(hashOpaqueValue(code))?.allowsPublicClientExchange).toBeUndefined();
+    await expect(service.exchangeAuthorizationCode({
+      grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: client.redirect_uris[0],
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    }, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+    expect(store.accessTokens.size).toBe(0);
+  });
+
+  it('accepts and echoes the bounded ChatGPT state on denial with explicit scopes', async () => {
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    const state = `${'s'.repeat(4092)} +/=`;
+
+    const started = await service.startAuthorization({
+      ...privateAuthorizationParams('v'.repeat(43)), state,
+    }, 'https://quantified-self.io');
+
+    expect(store.requests.get(started.requestId)?.state).toBe(state);
+
+    const denied = await service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: false });
+    const callback = new URL(denied.redirectUri);
+    expect(callback.searchParams.get('state')).toBe(state);
+    expect(callback.searchParams.get('error')).toBe('access_denied');
+    expect(store.codes.size).toBe(0);
+  });
+
+  it.each(['s'.repeat(4097), 's\n', 's\u0000', 's\u2603', ['first', 'second']])(
+    'rejects oversized, non-printable or repeated ChatGPT state', async state => {
+      const store = createMemoryStore();
+
+      const service = createMcpOAuthService({
+        store,
+        fetchClientMetadata: async () => privateClientMetadata(),
+        now: () => 1000,
+        randomToken: () => 'request-id',
+      });
+
+      await expect(service.startAuthorization({
+        ...privateAuthorizationParams('v'.repeat(43)), state,
+      }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_request' });
+      expect(store.requests.size).toBe(0);
+    },
+  );
+
+  it.each(['', null, 'unsupported:scope'])('rejects explicitly invalid ChatGPT scopes (%s)', async scope => {
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    await expect(service.startAuthorization({
+      ...privateAuthorizationParams('v'.repeat(43)), scope,
+    }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_scope' });
+    expect(store.requests.size).toBe(0);
+  });
+
   it.each(['authorization_code', 'refresh_token'])('retains safe rejection reasons for the %s token grant', async grantType => {
     const service = createMcpOAuthService({
       store: createMemoryStore(), now: () => 1000,
@@ -752,14 +1254,27 @@ describe('MCP OAuth service', () => {
     }, metadata().client_id)).toThrow(expect.objectContaining({
       code: 'invalid_client',
     }));
+    expect(() => validateClientMetadataDocument({
+      ...metadata(),
+      token_endpoint_auth_methods_supported: 'none',
+    }, metadata().client_id)).toThrow(expect.objectContaining({
+      code: 'invalid_client',
+    }));
+    expect(() => validateClientMetadataDocument({
+      ...metadata(),
+      token_endpoint_auth_methods_supported: ['private_key_jwt'],
+    }, metadata().client_id)).toThrow(expect.objectContaining({
+      code: 'invalid_client',
+    }));
   });
 
   it('accepts the current ChatGPT confidential-client and Claude public-client metadata shapes', () => {
-    const chatGpt = privateClientMetadata();
-    expect(validateClientMetadataDocument({
-      ...chatGpt,
+    const chatGpt = {
+      ...privateClientMetadata(),
       token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
-    }, chatGpt.client_id)).toEqual(chatGpt);
+    };
+
+    expect(validateClientMetadataDocument(chatGpt, chatGpt.client_id)).toEqual(chatGpt);
 
     const claudeClientId = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
     expect(validateClientMetadataDocument({
@@ -1275,7 +1790,31 @@ describe('MCP OAuth service', () => {
     )).rejects.toMatchObject({
       code: 'invalid_client',
       stage: 'parameters',
+      assertionParameters: {
+        assertionTypePresent: false,
+        assertionTypeMatches: false,
+        assertionPresent: false,
+        assertionIsString: false,
+        assertionEmpty: false,
+        assertionTooLong: false,
+        clientSecretPresent: false,
+      },
     } satisfies Partial<McpOAuthClientAuthenticationError>);
+
+    const invalidAssertionParameters = [
+      { params: { client_assertion_type: 'private-type-canary', client_assertion: 'private-assertion-canary' },
+        expected: { assertionTypePresent: true, assertionTypeMatches: false, assertionPresent: true, assertionIsString: true } },
+      { params: clientAssertionParams(''), expected: { assertionTypeMatches: true, assertionEmpty: true } },
+      { params: { ...clientAssertionParams(''), client_assertion: 123 }, expected: { assertionPresent: true, assertionIsString: false } },
+      { params: clientAssertionParams('s'.repeat(16 * 1024 + 1)), expected: { assertionTooLong: true } },
+      { params: { client_secret: 'private-secret-canary' }, expected: { assertionPresent: false, clientSecretPresent: true } },
+    ];
+
+    for (const { params, expected } of invalidAssertionParameters) {
+      await expect(service.exchangeAuthorizationCode({ ...baseExchange, ...params }, 'https://quantified-self.io'))
+        .rejects.toMatchObject({ code: 'invalid_client', stage: 'parameters', assertionParameters: expected });
+      expect(fetchClientJwks).not.toHaveBeenCalled();
+    }
 
     for (const [assertion, stage] of [
       [createClientAssertion(privateKey, {

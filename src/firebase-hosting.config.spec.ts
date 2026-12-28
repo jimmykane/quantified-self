@@ -445,7 +445,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-28');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -510,12 +510,15 @@ describe('Firebase Hosting configuration', () => {
     expect(matchesAnyHostingSource(sources, '/admin/queues/workout')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/admin/queues/route-reparse')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1')).toBe(true);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark')).toBe(true);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark/analysis')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/share/event/user-1/event-1')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/share/comparison/user-1/event-1')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/tools/compare/saved')).toBe(true);
 
     expect(matchesAnyHostingSource(sources, '/admin/missing')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/extra')).toBe(false);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark/extra')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/share/event/user-1/event-1/extra')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/definitely-missing')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/integrations/garmin')).toBe(false);
@@ -615,7 +618,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-28');
     // Approved corrections preserve manual Health permissions and link existing account tools.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
@@ -691,6 +694,7 @@ describe('Firebase Hosting configuration', () => {
     // Benchmark R–R help covers source-separated summaries, linked plots and the original-timing boundary.
     // R–R & HRV summaries and plots cover ordinary events and multisport legs; paired-stat deltas remain benchmark-only.
     // Saved comparisons also explains cached R–R statistics, the detail dialog and unloaded draft rows.
+    // Getting Started no longer refers to the removed comparison-page Explore more of QS link.
     // Help also documents Poincaré pairs, flagged-point inspection and preserved adjacency.
     // Poincaré help also covers the responsive square plot and browser-supported fullscreen controls.
     // Artifact help explains QS-specific flags and why values differ across platforms.
@@ -716,7 +720,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-27');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-28');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
     // Retention copy identifies protected paid access without naming plans.

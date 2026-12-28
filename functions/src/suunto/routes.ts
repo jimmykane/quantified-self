@@ -113,6 +113,7 @@ function isUserDeletionGuardReadError(error: unknown): boolean {
 
 async function assertSuuntoRouteUploadUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -127,6 +128,7 @@ async function assertSuuntoRouteUploadUserActive(userID: string, phase: string):
         phase,
       );
     }
+
     return;
   }
 
@@ -144,6 +146,7 @@ async function incrementUploadedRoutesCountIfUserActive(userID: string, incremen
 
   return db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -152,12 +155,14 @@ async function incrementUploadedRoutesCountIfUserActive(userID: string, incremen
 
     if (deletionGuard.shouldSkip) {
       logger.warn(`Skipping Suunto uploadedRoutesCount update because user ${userID} is missing or deletion is in progress.`);
+
       return false;
     }
 
     transaction.set(userServiceMetaDocumentSnapshot, {
       uploadedRoutesCount: FieldValue.increment(incrementBy),
     }, { merge: true });
+
     return true;
   });
 }
@@ -170,16 +175,19 @@ function getSuuntoProviderRouteId(result: unknown): string | undefined {
   const value = (result as { id?: unknown; routeId?: unknown; routeID?: unknown }).id
     || (result as { routeId?: unknown }).routeId
     || (result as { routeID?: unknown }).routeID;
+
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 function getStatusCode(error: unknown): number | undefined {
   const directStatusCode = (error as any)?.statusCode;
+
   if (typeof directStatusCode === 'number') {
     return directStatusCode;
   }
 
   const responseStatusCode = (error as any)?.response?.statusCode;
+
   return typeof responseStatusCode === 'number' ? responseStatusCode : undefined;
 }
 
@@ -216,8 +224,10 @@ function toSuuntoRouteProviderOperationError(
 
   const statusCode = getStatusCode(error);
   const refreshFailure = extractRefreshFailureDetails(error);
+
   const temporaryAuthFailure = refreshFailure.isTerminalAuthFailure
     && !isTerminalRefreshFailureForService(ServiceNames.SuuntoApp, refreshFailure);
+
   const common = {
     serviceName: ServiceNames.SuuntoApp,
     operation: 'route_create' as const,
@@ -300,6 +310,7 @@ function toSuuntoRouteProviderOperationError(
         dlqContext: 'SUUNTO_AUTH_REQUIRED',
       });
     }
+
     if (error.code === 'permission-denied') {
       return new ProviderOperationError({
         ...common,
@@ -310,6 +321,7 @@ function toSuuntoRouteProviderOperationError(
         dlqContext: 'SUUNTO_PERMISSION_REQUIRED',
       });
     }
+
     if (error.code === 'unavailable' || error.code === 'resource-exhausted' || error.code === 'deadline-exceeded') {
       return new ProviderOperationError({
         ...common,
@@ -338,6 +350,7 @@ function toSuuntoRouteProviderOperationError(
 
 function selectSuuntoRouteUploadFailure(failures: unknown[]): unknown {
   const providerFailures = failures.filter(isProviderOperationError);
+
   return providerFailures.find(error => error.dlqContext === 'SUUNTO_ROUTE_CREATE_AMBIGUOUS')
     || failures.find(error => !isProviderOperationError(error))
     || providerFailures.find(error => error.disposition === 'retryable')
@@ -358,6 +371,7 @@ function selectSuuntoRouteUploadFailure(failures: unknown[]): unknown {
 function createSuuntoRoutePartialAcceptanceError(failures: unknown[]): ProviderOperationError {
   const selectedFailure = selectSuuntoRouteUploadFailure(failures);
   const selectedProviderFailure = isProviderOperationError(selectedFailure) ? selectedFailure : null;
+
   return new ProviderOperationError({
     serviceName: ServiceNames.SuuntoApp,
     operation: 'route_create',
@@ -376,15 +390,18 @@ function toSuuntoRouteHttpsError(error: ProviderOperationError): HttpsError {
   if (error.disposition === 'auth_required') {
     return new HttpsError('unauthenticated', error.message);
   }
+
   if (error.disposition === 'permission_required') {
     return new HttpsError('permission-denied', error.message);
   }
+
   if (error.disposition === 'retryable') {
     return new HttpsError(
       error.code === 'resource-exhausted' ? 'resource-exhausted' : 'unavailable',
       error.message,
     );
   }
+
   return new HttpsError('failed-precondition', error.message);
 }
 
@@ -405,11 +422,13 @@ export async function createSuuntoRouteUploadContext(userID: string): Promise<Su
   const tokenRefs = tokenQuerySnapshots.docs
     .map((tokenSnapshot) => {
       const providerUserId = getSuuntoProviderUserIdFromTokenLike(tokenSnapshot.data());
+
       if (!providerUserId) {
         logger.warn('[SuuntoRoutes] Skipping token without provider user identity', {
           userID,
           tokenId: tokenSnapshot.id,
         });
+
         return null;
       }
 
@@ -436,9 +455,11 @@ async function getLatestSuuntoTokenSnapshot(
   tokenRef: SuuntoRouteUploadTokenRef,
 ): Promise<admin.firestore.DocumentSnapshot> {
   const snapshot = await tokenRef.ref.get();
+
   if (!snapshot.exists) {
     throw new HttpsError('unauthenticated', 'Authentication failed. Please re-connect your Suunto account.');
   }
+
   return snapshot;
 }
 
@@ -447,26 +468,31 @@ function getSuuntoTokenRefsForReadOperation(
   providerUserId?: string | null,
 ): SuuntoRouteUploadTokenRef[] {
   const normalizedProviderUserId = normalizeSuuntoProviderUserId(providerUserId);
+
   if (!normalizedProviderUserId) {
     return context.tokenRefs;
   }
 
   const matchingTokenRefs = context.tokenRefs.filter(tokenRef => tokenRef.providerUserId === normalizedProviderUserId);
+
   return matchingTokenRefs;
 }
 
 function normalizeSuuntoRouteSummary(value: unknown): SuuntoRouteSummary | null {
   const providerUserId = normalizeSuuntoProviderUserId((value as { providerUserId?: unknown } | null)?.providerUserId);
+
   const providerSourceKey = typeof (value as { providerSourceKey?: unknown } | null)?.providerSourceKey === 'string'
     && (value as { providerSourceKey: string }).providerSourceKey.trim().length > 0
     ? (value as { providerSourceKey: string }).providerSourceKey.trim()
     : null;
+
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
 
   const route = value as Record<string, unknown>;
   const id = typeof route.id === 'string' && route.id.trim() ? route.id.trim() : null;
+
   if (!id || !providerUserId || !providerSourceKey) {
     return null;
   }
@@ -487,9 +513,12 @@ function assertSuuntoRouteReadAuthorized(payload: unknown): void {
   // parsing errors or ambiguous successful write responses.
   if (typeof payload === 'string') {
     if (payload.length > 8192 || !payload.trimStart().startsWith('{')) return;
+
     try { payload = JSON.parse(payload); } catch { return; }
   }
+
   const code = (payload as { code?: unknown } | null)?.code;
+
   if (code === 401 || code === 403) {
     throw Object.assign(new Error('Suunto route read authorization was rejected.'), { statusCode: code });
   }
@@ -503,6 +532,7 @@ async function executeSuuntoRouteReadOperation<T>(
   providerUserId?: string | null,
 ): Promise<T> {
   const tokenRefs = getSuuntoTokenRefsForReadOperation(context, providerUserId);
+
   if (tokenRefs.length === 0) {
     throw new HttpsError('unauthenticated', 'Authentication failed. Please re-connect your Suunto account.');
   }
@@ -513,12 +543,14 @@ async function executeSuuntoRouteReadOperation<T>(
   for (const tokenRef of tokenRefs) {
     try {
       const latestTokenSnapshot = await getLatestSuuntoTokenSnapshot(tokenRef);
+
       return await executeWithTokenRetry(
         latestTokenSnapshot,
         async (accessToken) => {
           await assertSuuntoRouteUploadUserActive(userID, `before_${operationName}`);
           const result = await operation(accessToken);
           assertSuuntoRouteReadAuthorized(result);
+
           return result;
         },
         `${operationName} for user ${userID}`,
@@ -527,14 +559,17 @@ async function executeSuuntoRouteReadOperation<T>(
       if (isUserDeletionGuardReadError(error) || error instanceof SuuntoRouteUploadSkippedForDeletedUserError) {
         throw error;
       }
+
       if (error instanceof HttpsError && error.code === 'unauthenticated') {
         authFailures++;
         lastError = error;
         continue;
       }
+
       if (getStatusCode(error) === 401) {
         authFailures++;
       }
+
       lastError = error;
       logger.warn(`[SuuntoRoutes] ${operationName} failed for token ${tokenRef.id}`, {
         userID,
@@ -568,10 +603,12 @@ export async function listSuuntoRoutes(
   for (const tokenRef of routeContext.tokenRefs) {
     try {
       const latestTokenSnapshot = await getLatestSuuntoTokenSnapshot(tokenRef);
+
       const result = await executeWithTokenRetry(
         latestTokenSnapshot,
         async (accessToken) => {
           await assertSuuntoRouteUploadUserActive(userID, 'before_list_suunto_routes');
+
           const result = await requestPromise.get({
             headers: {
               'Authorization': toSuuntoAuthorizationHeader(accessToken),
@@ -581,7 +618,9 @@ export async function listSuuntoRoutes(
             url: 'https://cloudapi.suunto.com/v2/route',
             ...(options ? { timeout: options.timeout, maxResponseBytes: options.maxResponseBytes } : {}),
           });
+
           assertSuuntoRouteReadAuthorized(result);
+
           return result;
         },
         `list_suunto_routes for user ${userID}`,
@@ -603,6 +642,7 @@ export async function listSuuntoRoutes(
         providerUserId: tokenRef.providerUserId,
         providerSourceKey: tokenRef.sourceKey,
       }));
+
       // A history checkpoint must not advance past silently discarded records.
       // Validate the entire source before admitting any of its routes.
       if (options?.requireCompleteListing && normalizedRoutes.some(route => route === null)) {
@@ -628,16 +668,20 @@ export async function listSuuntoRoutes(
       if (isUserDeletionGuardReadError(error) || error instanceof SuuntoRouteUploadSkippedForDeletedUserError) {
         throw error;
       }
+
       failedProviderUserIds.add(tokenRef.providerUserId);
       failedProviderSourceKeys.add(tokenRef.sourceKey);
+
       if (error instanceof HttpsError && error.code === 'unauthenticated') {
         authFailures++;
         lastError = error;
         continue;
       }
+
       if (getStatusCode(error) === 401) {
         authFailures++;
       }
+
       lastError = error;
       logger.warn('[SuuntoRoutes] list_suunto_routes failed for token', {
         userID,
@@ -674,10 +718,13 @@ export async function exportSuuntoRouteAsGPX(
   } = {},
 ): Promise<string> {
   const normalizedProviderRouteId = `${providerRouteId || ''}`.trim();
+
   if (!normalizedProviderRouteId) {
     throw new HttpsError('invalid-argument', 'Suunto route id is required.');
   }
+
   const routeContext = options.context || await createSuuntoRouteUploadContext(userID);
+
   const result = await executeSuuntoRouteReadOperation(userID, routeContext, 'export_suunto_route', async (accessToken) => (
     requestPromise.get({
       headers: {
@@ -690,6 +737,7 @@ export async function exportSuuntoRouteAsGPX(
   ), options.providerUserId);
 
   const gpxContent = typeof result === 'string' ? result : `${result || ''}`;
+
   if (!gpxContent.trim()) {
     throw new HttpsError('internal', 'Suunto route export returned an empty GPX payload.');
   }
@@ -715,12 +763,14 @@ export async function uploadGPXRouteToSuuntoApp(
 
   for (const [tokenIndex, tokenRef] of uploadContext.tokenRefs.entries()) {
     let result: any;
+
     try {
       const latestTokenSnapshot = await getLatestSuuntoTokenSnapshot(tokenRef);
       result = await executeWithTokenRetry(
         latestTokenSnapshot,
         async (accessToken) => {
           await assertSuuntoRouteUploadUserActive(userID, 'before_provider_upload');
+
           try {
             return await requestPromise.post({
               headers: {
@@ -750,6 +800,7 @@ export async function uploadGPXRouteToSuuntoApp(
           });
         }
       }
+
       logger.info('[SuuntoRoutes] Route upload response received.', {
         userID,
         providerUserId: tokenRef.providerUserId,
@@ -765,11 +816,13 @@ export async function uploadGPXRouteToSuuntoApp(
       const isProviderRequestFailure = e instanceof SuuntoRouteProviderRequestError;
       const providerRequestError = isProviderRequestFailure ? e.providerError : e;
       const refreshFailure = extractRefreshFailureDetails(e);
+
       const shouldNormalize = isProviderRequestFailure
         || isProviderOperationError(e)
         || isTerminalServiceAuthError(e)
         || refreshFailure.isTerminalAuthFailure
         || e instanceof HttpsError;
+
       const normalizedError = shouldNormalize
         ? toSuuntoRouteProviderOperationError(providerRequestError, tokenRef.providerUserId)
         : null;
@@ -808,13 +861,16 @@ export async function uploadGPXRouteToSuuntoApp(
 
     successCount++;
     const providerRouteId = getSuuntoProviderRouteId(result);
+
     if (providerRouteId) {
       providerRouteIds.push(providerRouteId);
     }
+
     deliveries.push({
       providerUserId: tokenRef.providerUserId,
       providerRouteId: providerRouteId || null,
     });
+
     if (tokenIndex < uploadContext.tokenRefs.length - 1) {
       await onProviderAccepted?.({
         providerRouteId: providerRouteIds[0],
@@ -833,14 +889,17 @@ export async function uploadGPXRouteToSuuntoApp(
       complete,
       deliveries: [...deliveries],
     });
+
     try {
       await incrementUploadedRoutesCountIfUserActive(userID, successCount);
     } catch (e: unknown) {
       logger.error('Could not update uploadedRoutes count', e);
     }
+
     if (complete) {
       return { status: 'success', successCount, providerRouteIds, deliveries };
     }
+
     // A caller without a durable receipt (the direct route-upload callable)
     // must never retry a batch after any account has accepted the route.
     throw createSuuntoRoutePartialAcceptanceError(failures);
@@ -876,21 +935,26 @@ export const importRouteToSuuntoApp = onCall({
     await assertSuuntoRouteUploadUserActive(userID, 'before_manual_route_parsing');
     const gpxContent = await getSuuntoManualRouteGPXContent(request.data as SuuntoRouteUploadRequest);
     await uploadGPXRouteToSuuntoApp(userID, gpxContent);
+
     return { status: 'success' };
   } catch (error) {
     if (error instanceof Error && error.name === 'TokenUseSkippedForPendingDisconnectError') {
       throw new HttpsError('failed-precondition', 'Suunto disconnect is pending.');
     }
+
     if (error instanceof HttpsError) {
       throw error;
     }
+
     if (isUserDeletionGuardReadError(error)) {
       logger.error('[importRouteToSuuntoApp] Could not verify account deletion state', { userID, error });
       throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
     }
+
     if (error instanceof SuuntoRouteUploadSkippedForDeletedUserError) {
       throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
     }
+
     if (isProviderOperationError(error)) {
       throw toSuuntoRouteHttpsError(error);
     }
@@ -901,18 +965,23 @@ export const importRouteToSuuntoApp = onCall({
       statusCode,
       errorName: error instanceof Error ? error.name : typeof error,
     });
+
     if (statusCode === 401) {
       throw new HttpsError('unauthenticated', 'Authentication failed. Please re-connect your Suunto account.');
     }
+
     if (statusCode === 429) {
       throw new HttpsError('resource-exhausted', 'Suunto is rate-limiting route uploads. Please retry shortly.');
     }
+
     if (statusCode !== undefined && statusCode >= 500) {
       throw new HttpsError('unavailable', 'Suunto is temporarily unavailable. Please retry.');
     }
+
     if (statusCode !== undefined) {
       throw new HttpsError('failed-precondition', 'Suunto rejected the route upload.');
     }
+
     throw new HttpsError('internal', 'Upload failed due to service errors.');
   }
 });
@@ -932,16 +1001,19 @@ async function getSuuntoManualRouteGPXContent(payload: SuuntoRouteUploadRequest)
         maxOutputLength: MAX_ROUTE_UPLOAD_BYTES,
         maxOutputLengthLabel: '20MB',
       });
+
       return exportManualRouteAsGPX(await parseManualRouteUpload(gpxPayload, 'gpx'));
     } catch (error) {
       if (error instanceof RouteProcessingHttpStatusError) {
         throw new HttpsError('invalid-argument', error.message);
       }
+
       throw error;
     }
   }
 
   const inputFormat = getManualRouteInputFormat(payload.filename, 'Suunto');
   const routeFile = await parseManualRouteUpload(sourcePayload, inputFormat);
+
   return exportManualRouteAsGPX(routeFile);
 }

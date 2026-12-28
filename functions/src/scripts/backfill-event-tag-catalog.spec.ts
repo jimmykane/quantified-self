@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ ensure: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
   firestore: Object.assign(() => ({}), { FieldPath: { documentId: () => '__name__' } }),
   apps: [],
 }));
+
 vi.mock('../events/event-tag-catalog', async importOriginal => ({
   ...await importOriginal<typeof import('../events/event-tag-catalog')>(),
   ensureEventTagCatalogEntries: mocks.ensure,
@@ -23,17 +25,25 @@ function fakeDb() {
     },
     beta: { third: { tags: ['Swim'] } },
   };
+
   const users = ['alpha', 'beta'];
+
   return {
     collection: () => ({
       orderBy: () => ({
         limit: (limit: number) => {
           let cursor = '';
+
           const query = {
-            startAfter: (value: string) => { cursor = value; return query; },
+            startAfter: (value: string) => {
+                cursor = value;
+
+                return query;
+            },
             get: async () => ({ docs: users.filter(uid => uid > cursor).slice(0, limit)
               .map(id => ({ id })) }),
           };
+
           return query;
         },
       }),
@@ -77,9 +87,11 @@ describe('event tag catalog backfill', () => {
 
   it('scans canonical and legacy fields, deduplicates, and resumes after one user', async () => {
     const db = fakeDb();
+
     const first = await backfillEventTagCatalog(db as never, {
       execute: false, limitUsers: 1,
     });
+
     expect(first).toMatchObject({ dryRun: true, usersScanned: 1, tagFieldsRead: 3,
       uniqueTags: 3, missingEntries: 3, nextStartAfter: 'alpha', complete: false });
     expect(mocks.ensure).toHaveBeenCalledWith(db, 'alpha', ['Race', 'Recovery', 'Older'], true);
@@ -87,6 +99,7 @@ describe('event tag catalog backfill', () => {
     const second = await backfillEventTagCatalog(db as never, {
       execute: true, limitUsers: 1, startAfter: first.nextStartAfter || undefined,
     });
+
     expect(second).toMatchObject({ dryRun: false, usersScanned: 1, uniqueTags: 1,
       nextStartAfter: null, complete: true });
     expect(mocks.ensure).toHaveBeenCalledWith(db, 'beta', ['Swim'], false);

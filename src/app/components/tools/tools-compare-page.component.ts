@@ -1272,6 +1272,7 @@ export class ToolsComparePageComponent implements OnInit {
   private buildBenchmarkFlowConfig(item: ComparisonListItem, user: User) {
     return {
       comparisonOwnerUid: user.uid,
+      isCurrent: () => !this.destroyRef.destroyed && this.currentUser()?.uid === user.uid,
       event: item.event,
       persistEvent: item.event,
       user,
@@ -1636,10 +1637,6 @@ export class ToolsComparePageComponent implements OnInit {
       this.snackBar.open('Could not open comparison tags.', undefined, { duration: 3000 });
       this.hapticsService.error();
     }
-  }
-
-  async exploreQs(): Promise<void> {
-    await this.router.navigate(['/help'], { fragment: 'getting-started' });
   }
 
   async completeAccountSetup(): Promise<void> {

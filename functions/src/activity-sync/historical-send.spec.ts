@@ -13,6 +13,7 @@ const { queryGet, bulkGet, queryStartAfter, fileMetadata, fileDownload, queueGet
 }));
 
 vi.mock('firebase-functions/logger', () => ({ error: vi.fn(), info: vi.fn() }));
+
 vi.mock('firebase-admin/firestore', () => ({ FieldPath: { documentId: () => '__name__' } }));
 
 vi.mock('firebase-admin', () => {
@@ -36,10 +37,12 @@ vi.mock('firebase-admin', () => {
 });
 
 vi.mock('./process-queue-item', () => ({ getDestinationConnectionStatus: destinationStatus }));
+
 vi.mock('./queue', () => ({
   buildActivitySyncQueueItemId: vi.fn(async (route: string, owner: string, event: string) => `${route}-${owner}-${event}`),
   enqueueActivitySyncQueueItem: enqueue,
 }));
+
 vi.mock('./metadata', () => ({
   getActivitySyncMetadataDocId: (routeId: string) => `activitySync_${routeId}`,
   setActivitySyncQueuedMetadata: queuedMetadata,
@@ -52,6 +55,7 @@ import { ACTIVITY_SYNC_ROUTES, getHistoricalActivityRouteId } from '../../../sha
 
 const source = ACTIVITY_SYNC_ROUTES.GarminAPI_to_SuuntoApp.sourceServiceName;
 const destination = ACTIVITY_SYNC_ROUTES.GarminAPI_to_SuuntoApp.destinationServiceName;
+
 const eventRefForSource = (selectedSource = source) => ({
   collection: () => ({
     doc: (name: string) => ({ path: `users/user-1/events/event-1/metaData/${name}`, get: async () => name === selectedSource
@@ -61,7 +65,9 @@ const eventRefForSource = (selectedSource = source) => ({
       : { exists: false, data: () => undefined } }),
   }),
 });
+
 const eventRef = eventRefForSource();
+
 const eventSnapshot = {
   id: 'event-1',
   data: () => ({ startDate: Date.parse('2026-01-02T00:00:00.000Z'), originalFiles: [{
@@ -69,6 +75,7 @@ const eventSnapshot = {
   }] }),
   ref: eventRef,
 };
+
 const request = {
   version: 2 as const,
   action: 'preview' as 'preview' | 'send',
@@ -106,8 +113,10 @@ describe('historical activity send pages', () => {
 
   it.each(Object.values(ACTIVITY_SYNC_ROUTES))('explicitly sends saved $sourceServiceName activities to $destinationServiceName', async route => {
     queryGet.mockResolvedValue({ size: 1, docs: [{ ...eventSnapshot, ref: eventRefForSource(route.sourceServiceName) }] });
+
     const result = await runHistoricalSendPage('user-1', { ...request, action: 'send',
       sources: [route.sourceServiceName], destinationServiceName: route.destinationServiceName });
+
     expect(result.queued).toBe(1);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       sourceServiceName: route.sourceServiceName, destinationServiceName: route.destinationServiceName,
@@ -120,16 +129,21 @@ describe('historical activity send pages', () => {
 
   it('checks fifty events and all four sources in six bounded bulk reads without individual Firestore reads', async () => {
     const destination = ACTIVITY_SYNC_ROUTES.GarminAPI_to_COROSAPI.destinationServiceName;
+
     const sources = [source, ACTIVITY_SYNC_ROUTES.SuuntoApp_to_COROSAPI.sourceServiceName,
       ACTIVITY_SYNC_ROUTES.WahooAPI_to_COROSAPI.sourceServiceName, 'manualUpload'] as const;
+
     const individualGet = vi.fn(() => { throw new Error('Unexpected individual preview read'); });
+
     const docs = Array.from({ length: 50 }, (_, index) => {
       const id = `event-${index.toString().padStart(2, '0')}`;
       const root = `users/user-1/events/${id}`;
+
       return { id, data: () => ({ startDate: Date.parse('2026-01-02T00:00:00Z'),
         originalFiles: [{ path: `${root}/original.fit`, generation: '42' }] }),
         ref: { collection: () => ({ doc: (name: string) => ({ path: `${root}/metaData/${name}`, get: individualGet }) }) } };
     });
+
     queryGet.mockResolvedValue({ size: docs.length, docs });
     let activeReads = 0;
     let maxActiveReads = 0;
@@ -137,6 +151,7 @@ describe('historical activity send pages', () => {
       maxActiveReads = Math.max(maxActiveReads, ++activeReads);
       await Promise.resolve();
       activeReads -= 1;
+
       return refs.map(ref => ({ ref,
         exists: ref.path.endsWith(`/metaData/${source}`),
         data: () => ref.path.endsWith(`/metaData/${source}`) ? { activityFileID: 'source-file' } : undefined,
@@ -265,6 +280,7 @@ describe('historical activity send pages', () => {
         path: 'users/user-1/events/event-1/original.fit', generation: '42',
       }] }),
     };
+
     queryGet.mockResolvedValueOnce({ size: 1, docs: [manualEvent] });
     const manualRequest = { ...request, sources: ['manualUpload' as const] };
     const preview = await runHistoricalSendPage('user-1', manualRequest);
@@ -286,6 +302,7 @@ describe('historical activity send pages', () => {
       ...eventSnapshot,
       id: `event-${`${index}`.padStart(2, '0')}`,
     }));
+
     queryGet.mockResolvedValueOnce({ size: 50, docs: events });
     const first = await runHistoricalSendPage('user-1', request);
     expect(first.scanned).toBe(50);

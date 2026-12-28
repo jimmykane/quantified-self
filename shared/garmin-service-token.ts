@@ -15,6 +15,7 @@ function toTimestampMs(value: unknown): number {
 
     if (typeof (value as { toDate?: unknown } | null)?.toDate === 'function') {
         const date = (value as { toDate: () => Date }).toDate();
+
         return Number.isFinite(date.getTime()) ? date.getTime() : 0;
     }
 
@@ -23,11 +24,13 @@ function toTimestampMs(value: unknown): number {
         && typeof (value as { nanoseconds?: unknown } | null)?.nanoseconds === 'number'
     ) {
         const timestamp = value as { seconds: number; nanoseconds: number };
+
         return (timestamp.seconds * 1000) + Math.round(timestamp.nanoseconds / 1000000);
     }
 
     if (typeof value === 'string') {
         const date = new Date(value);
+
         return Number.isFinite(date.getTime()) ? date.getTime() : 0;
     }
 
@@ -40,6 +43,7 @@ export function getGarminProviderUserIdFromTokenLike(tokenLike: unknown): string
     }
 
     const token = tokenLike as { providerUserId?: unknown; userID?: unknown };
+
     return normalizeNonEmptyString(token.providerUserId) || normalizeNonEmptyString(token.userID);
 }
 
@@ -49,6 +53,7 @@ export function getGarminPermissionsFromTokenLike(tokenLike: unknown): string[] 
     }
 
     const permissions = (tokenLike as { permissions?: unknown }).permissions;
+
     if (!Array.isArray(permissions)) {
         return [];
     }
@@ -69,6 +74,7 @@ export function getMissingGarminPermissionsForTokenLike(
     }
 
     const grantedPermissions = new Set(getGarminPermissionsFromTokenLike(tokenLike));
+
     return requiredPermissions.filter(permission => !grantedPermissions.has(permission));
 }
 

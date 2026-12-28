@@ -5,10 +5,16 @@ import { createPublicSnapshotFetch, FIRESTORE_DOCUMENTS_URL } from './public-sna
 test('authenticates every snapshot request with refreshable ADC and preserves query bodies', async () => {
   const calls = [];
   let refreshes = 0;
+
   const request = await createPublicSnapshotFetch({
     auth: { getClient: async () => ({ getRequestHeaders: async () => ({ Authorization: `Bearer synthetic-${++refreshes}` }) }) },
-    fetchImpl: async (url, options) => { calls.push({ url, options }); return { ok: true }; },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+
+      return { ok: true };
+    },
   });
+
   await request(`${FIRESTORE_DOCUMENTS_URL}/products?pageSize=100`);
   await request(`${FIRESTORE_DOCUMENTS_URL}:runQuery`, {
     method: 'POST', body: '{"structuredQuery":{}}',
@@ -24,13 +30,24 @@ test('authenticates every snapshot request with refreshable ADC and preserves qu
 
 test('never sends credentials to another host, project or private document path', async () => {
   let calls = 0;
+
   const request = await createPublicSnapshotFetch({
-    auth: { getClient: async () => ({ getRequestHeaders: async () => { calls++; return {}; } }) },
+    auth: {
+      getClient: async () => ({
+        getRequestHeaders: async () => {
+          calls++;
+
+          return {};
+        }
+      })
+    },
     fetchImpl: async () => { throw new Error('must not fetch'); },
   });
+
   for (const url of ['https://example.com/', `${FIRESTORE_DOCUMENTS_URL}/users`, FIRESTORE_DOCUMENTS_URL.replace('quantified-self-io', 'other-project') + '/products']) {
     await assert.rejects(() => request(url), /outside the allowed/);
   }
+
   assert.equal(calls, 0);
   await assert.rejects(() => request(`${FIRESTORE_DOCUMENTS_URL}/products`, { method: 'DELETE' }), /outside the allowed/);
   await assert.rejects(() => request(`${FIRESTORE_DOCUMENTS_URL}:runQuery`), /outside the allowed/);
@@ -40,9 +57,11 @@ test('fails closed without logging credential-provider or HTTP exception details
   await assert.rejects(() => createPublicSnapshotFetch({ auth: { getClient: async () => { throw new Error('synthetic-private-detail'); } } }), {
     message: 'Public snapshots require Application Default Credentials with Firestore read access.',
   });
+
   const request = await createPublicSnapshotFetch({
     auth: { getClient: async () => ({ getRequestHeaders: async () => { throw new Error('synthetic-private-detail'); } }) },
   });
+
   await assert.rejects(() => request(`${FIRESTORE_DOCUMENTS_URL}/products`), {
     message: 'Could not authenticate public snapshots with Application Default Credentials.',
   });

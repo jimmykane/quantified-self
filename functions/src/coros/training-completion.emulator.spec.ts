@@ -11,6 +11,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
   { timeout: 30_000 },
   () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback required');
     const db = new Firestore({ projectId: 'demo-training-coros-completion' });
     const users: string[] = [];
@@ -19,6 +20,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     const account = 'coros-account';
     const marker = '123456789';
     const user = () => db.collection('users').doc(uid);
+
     const retain = (overrides: Partial<{
       account: string;
       tokenDocumentId: string;
@@ -68,6 +70,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         lastAcceptedAtMs: 1,
         updatedAtMs: 1,
       };
+
       await user().collection(DELIVERY_LEDGER).doc(id).set(ledger);
     }
 
@@ -114,6 +117,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         await db.recursiveDelete(db.collection('COROSAPIAccessTokens').doc(id));
         await db.recursiveDelete(db.collection('userDeletionTombstones').doc(id));
       }
+
       await db.terminate();
     });
 
@@ -145,6 +149,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     it('defers a candidate link during staged restore and retries against the published plan', async () => {
       const lock = user().collection('trainingPlanState').doc('current')
         .collection('planDeletionLocks').doc('_bulk_restore');
+
       await lock.set({ test: true });
       await expect(retain()).rejects.toThrow('plan restore is in progress');
       expect((await user().collection('trainingWorkoutCompletions').doc('workout').get()).exists).toBe(false);
@@ -232,9 +237,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     it.each(['upsert', 'remove', 'older_date', 'active_lease'] as const)(
       'handles an earlier accepted workout with a pending COROS journal (%s)', async scenario => {
         const workoutRef = user().collection('scheduledWorkouts').doc('workout');
+
         if (scenario === 'older_date') await workoutRef.update({ localDate: '2026-09-18' });
         const ledgerRef = user().collection(DELIVERY_LEDGER).doc('delivery');
         const original = (await ledgerRef.get()).data() as DeliveryLedgerV1;
+
         const attempt = {
           id: randomUUID(), kind: scenario === 'remove' ? 'remove' : 'upsert',
           deliveryId: 'delivery', generation: 1, connectionGeneration: 'connection', destinationKey,
@@ -242,6 +249,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
           workout: scenario === 'remove' ? null : (await workoutRef.get()).data(), artifact: original.actual,
           progress: { version: 1, step: 'batch-request', state: 'started' }, batchId: randomUUID(),
         };
+
         const journal = ledgerRef.collection('attempts').doc(attempt.id);
         await journal.set({ state: 'uncertain' });
         await ledgerRef.update({ status: 'needs_attention', attempt, issues: ['Unconfirmed batch.'],
@@ -259,6 +267,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
             lastAcceptedAtMs: original.lastAcceptedAtMs,
           });
         }
+
         expect((await journal.get()).data()).toEqual({ state: 'uncertain' });
       },
     );
@@ -320,8 +329,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     it('keeps the first exact event when the same marker is reused by another event', async () => {
       expect(await retain()).toMatchObject({ linkedWorkoutIds: ['workout'] });
       await user().collection('events').doc('other-event').set({ test: true });
+
       const second = await retainCOROSTrainingCompletion(db, uid, 'other-event', account, account, null,
         marker, 'root', [{ id: 'other-activity', startTimeMs: Date.parse('2026-09-17T07:00:00Z') }]);
+
       expect(second).toEqual({ retained: true, linkedWorkoutIds: [] });
       expect((await user().collection('trainingWorkoutCompletions').doc('workout').get()).data())
         .toMatchObject({ eventId: 'event', activityId: 'activity' });
@@ -391,6 +402,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         linkedAtMs: 1,
         updatedAtMs: 1,
       };
+
       await user().collection('trainingWorkoutCompletions').doc('workout').set(completion);
       expect(await retain()).toEqual({ retained: true, linkedWorkoutIds: [] });
       expect((await user().collection('events').doc('event').collection('trainingCompletionEvidence').doc('coros').get()).data())

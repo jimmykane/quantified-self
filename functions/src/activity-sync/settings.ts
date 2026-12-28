@@ -18,6 +18,7 @@ export async function isActivitySyncRouteEnabledForUser(userID: string, routeId:
     const serviceSyncSettings = asRecord(settingsData?.serviceSyncSettings);
     const activitySyncRoutes = asRecord(serviceSyncSettings?.activitySyncRoutes);
     const routeSettings = asRecord(activitySyncRoutes?.[routeId]);
+
     return routeSettings?.enabled === true;
 }
 
@@ -26,6 +27,7 @@ export async function isActivitySyncRouteBlockedByReconnectRequiredForUser(
     routeId: ActivitySyncRouteId,
 ): Promise<boolean> {
     const route = ACTIVITY_SYNC_ROUTES[routeId];
+
     if (!route) {
         return false;
     }
@@ -34,8 +36,10 @@ export async function isActivitySyncRouteBlockedByReconnectRequiredForUser(
         route.sourceServiceName,
         route.destinationServiceName,
     ]));
+
     const unavailableChecks = await Promise.all(
         serviceNames.map((serviceName) => isServiceUnavailableForSyncForUser(userID, serviceName)),
     );
+
     return unavailableChecks.some((unavailable) => unavailable);
 }

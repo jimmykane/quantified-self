@@ -16,6 +16,7 @@ const REFINED_RUNNING_TYPES = new Set<ActivityTypes>([
   CompatibleTrainingActivityTypes.CrosscountryRunning,
   CompatibleTrainingActivityTypes.ObstacleRacing,
 ]);
+
 const REFINED_CYCLING_TYPES = new Set<ActivityTypes>([
   CompatibleTrainingActivityTypes.RoadCycling,
   CompatibleTrainingActivityTypes.GravelCycling,
@@ -32,6 +33,7 @@ const REFINED_CYCLING_TYPES = new Set<ActivityTypes>([
   CompatibleTrainingActivityTypes.LesMillsSPRINT,
   CompatibleTrainingActivityTypes.LesMillsTheTrip,
 ]);
+
 const WALKING_HIKING_TYPES = new Set<ActivityTypes>([
   ActivityTypes.Walking,
   ActivityTypes.NordicWalking,
@@ -43,18 +45,22 @@ const WALKING_HIKING_TYPES = new Set<ActivityTypes>([
 
 export function isActivityTypeInFilterFamily(value: unknown, family: ActivityTypeFilterFamily): boolean {
   const type = resolveCompatibleActivityType(value);
+
   if (!type) return false;
   const group = ActivityTypesHelper.getActivityGroupForActivityType(type);
+
   if (family === 'running') {
     return group === ActivityTypeGroups.RunningGroup
       || group === ActivityTypeGroups.TrailRunningGroup
       || REFINED_RUNNING_TYPES.has(type);
   }
+
   if (family === 'cycling') {
     return group === ActivityTypeGroups.CyclingGroup
       || group === ActivityTypeGroups.MountainBikingGroup
       || REFINED_CYCLING_TYPES.has(type);
   }
+
   return String(group) === WALKING_ACTIVITY_TYPE_GROUP || WALKING_HIKING_TYPES.has(type);
 }
 

@@ -25,6 +25,7 @@ function createUserDeletionGuardCollectionMock(collectionName: string) {
             doc: vi.fn((id: string) => ({ path: `${collectionName}/${id}` })),
         };
     }
+
     return null;
 }
 
@@ -75,6 +76,7 @@ describe('getQueueStats Cloud Function', () => {
                         ref: { parent: { parent: { id: 'uid-default-failed' } } }
                     }
                 ];
+
                 return {
                     where: vi.fn().mockReturnValue({
                         get: vi.fn().mockResolvedValue({ docs })
@@ -98,7 +100,9 @@ describe('getQueueStats Cloud Function', () => {
                         docs: []
                     })
                 };
+
                 failedJobsMock.where = vi.fn().mockReturnValue(failedJobsMock);
+
                 return failedJobsMock;
             }
 
@@ -136,19 +140,24 @@ describe('getQueueStats Cloud Function', () => {
             if (typeof ref?.get === 'function') {
                 return ref.get();
             }
+
             const path = `${ref?.path || ''}`;
+
             if (path.startsWith('users/')) {
                 return { exists: true, data: () => ({}) };
             }
+
             if (path.startsWith('userDeletionTombstones/')) {
                 return { exists: false, data: () => undefined };
             }
+
             return { exists: false, data: () => undefined };
         });
         mockTransactionSet.mockImplementation(async (ref: any, payload: Record<string, unknown>, options?: Record<string, unknown>) => {
             if (typeof ref?.set === 'function') {
                 return ref.set(payload, options);
             }
+
             return undefined;
         });
         mockRunTransaction.mockImplementation(async (callback: any) => callback({
@@ -170,10 +179,13 @@ describe('getQueueStats Cloud Function', () => {
         const providerCollections = [...ingestionCollections, 'activitySyncQueue', 'routeDeliverySyncQueue', 'routeSyncQueue', 'sleepSyncQueue'];
         const boundaryRows = [0, 3, 4, 7, 8, 9, 10, 19, 20].map(retryCount => ({ processed: false, retryCount }));
         const rows = [...boundaryRows, { processed: true, retryCount: 10, resultStatus: 'success' }];
+
         type Filter = { field: string; op: string; value: unknown };
+
         mockCollection.mockImplementation((name: string) => {
             if (!providerCollections.includes(name)) return fallback(name);
             let documents: Array<Record<string, unknown>> = rows;
+
             if (name === 'sleepSyncQueue') {
                 documents = ['GarminAPI', 'SuuntoApp', 'COROSAPI'].flatMap(provider => rows.map(row => ({ ...row, provider })));
             } else if (name === 'activitySyncQueue') {
@@ -183,21 +195,28 @@ describe('getQueueStats Cloud Function', () => {
                     { deliveryMode: 'direct', sourceServiceName: 'manualUpload' },
                 ].flatMap(source => rows.map(row => ({ ...row, ...source })));
             }
+
             const buildQuery = (filters: Filter[]) => ({
                 where: (field: string, op: string, value: unknown) => buildQuery([...filters, { field, op, value }]),
                 orderBy: () => buildQuery(filters),
                 limit: () => buildQuery(filters),
                 count: () => ({ get: async () => ({ data: () => ({ count: documents.filter(row => filters.every(filter => {
                     const actual = row[filter.field];
+
                     if (filter.op === '==') return actual === filter.value;
+
                     if (typeof actual !== 'number' || typeof filter.value !== 'number') return false;
+
                     if (filter.op === '<') return actual < filter.value;
+
                     if (filter.op === '>=') return actual >= filter.value;
+
                     if (filter.op === '>') return actual > filter.value;
                     throw new Error(`Unexpected operator ${filter.op}`);
                 })).length }) }) }),
                 get: async () => ({ empty: true, docs: [] }),
             });
+
             return buildQuery([]);
         });
 
@@ -215,13 +234,16 @@ describe('getQueueStats Cloud Function', () => {
             expect(lane).toMatchObject({ pending: 24, succeeded: 3, stuck: 3 });
             expect(lane?.advanced?.retryHistogram).toEqual({ '0-3': 6, '4-7': 6, '8-9': 6, '10-19': 6 });
         }
+
         for (const lane of [result.routeSync, result.routeDeliverySync]) {
             expect(lane).toMatchObject({ pending: 8, succeeded: 1, stuck: 1 });
             expect(lane?.advanced?.retryHistogram).toEqual({ '0-3': 2, '4-7': 2, '8-9': 2, '10-19': 2 });
         }
+
         expect(result.activitySync?.breakdowns?.historical).toMatchObject({ pending: 8, stuck: 1 });
         expect(result.activitySync?.breakdowns?.manualUploads).toMatchObject({ pending: 8, stuck: 1 });
         expect(result.activitySync?.breakdowns?.directFiles).toMatchObject({ pending: 16, stuck: 2 });
+
         for (const provider of result.sleepSync?.providers || []) {
             expect(provider).toMatchObject({ pending: 8, succeeded: 1, stuck: 1 });
         }
@@ -231,12 +253,15 @@ describe('getQueueStats Cloud Function', () => {
         const fallback = mockCollection.getMockImplementation()!;
         const nowMs = Date.now();
         const ageMs = 8 * 86400000 + 11 * 3600000;
+
         const limit = vi.fn(() => ({ get: vi.fn().mockResolvedValue({ empty: false,
             docs: [{ data: () => ({ dateCreated: nowMs - ageMs }) }] }) }));
+
         const where = vi.fn((field: string, _op: string, value: boolean) => ({
             count: () => ({ get: async () => ({ data: () => ({ count: field === 'failed' ? 1 : value ? 17 : 3 }) }) }),
             orderBy: () => ({ limit }),
         }));
+
         mockCollection.mockImplementation((name: string) => name === 'connectionHistoryImports' ? { where } : fallback(name));
         const result = await getQueueStats(request);
         expect(result.connectionHistory).toEqual({ pending: 3, finished: 17, failed: 1, maxLagMs: expect.any(Number) });
@@ -300,8 +325,10 @@ describe('getQueueStats Cloud Function', () => {
                         ]
                     })
                 };
+
                 // Make where chainable
                 failedJobsMock.where = vi.fn().mockReturnValue(failedJobsMock);
+
                 return failedJobsMock;
             }
 
@@ -358,12 +385,14 @@ describe('getQueueStats Cloud Function', () => {
                         ref: { parent: { parent: { id: 'uid-failed' } } }
                     }
                 ];
+
                 return {
                     where: vi.fn().mockReturnValue({
                         get: vi.fn().mockResolvedValue({ docs })
                     })
                 };
             }
+
             return mockQuery;
         });
 
@@ -546,15 +575,19 @@ describe('getQueueStats Cloud Function', () => {
     it('includes enabled state for reparse Cloud Tasks queues', async () => {
         mockGetCloudTaskQueueStatsForQueue.mockImplementation(async (queueId: string) => {
             const pending = await mockGetCloudTaskQueueDepthForQueue(queueId);
+
             if (queueId === 'processSportsLibReparseTask') {
                 return expectedQueueStats(queueId, pending, 'PAUSED', false);
             }
+
             if (queueId === 'processSportsLibReparseHeavyTask') {
                 return expectedQueueStats(queueId, pending, 'DISABLED', false);
             }
+
             if (queueId === 'processSportsLibRouteReparseTask') {
                 return expectedQueueStats(queueId, pending, 'RUNNING', true);
             }
+
             return expectedQueueStats(queueId, pending);
         });
 
@@ -625,6 +658,7 @@ describe('getQueueStats Cloud Function', () => {
     it('classifies current, historical, and superseded reparse outcomes', async () => {
         const defaultCollectionImplementation = mockCollection.getMockImplementation();
         expect(defaultCollectionImplementation).toBeDefined();
+
         const currentTargetFailureDocs = [{
             id: 'current-job',
             data: () => ({
@@ -636,6 +670,7 @@ describe('getQueueStats Cloud Function', () => {
                 updatedAt: 300,
             }),
         }];
+
         const recentOutcomeDocs = [
             {
                 id: 'historical-job',
@@ -665,6 +700,7 @@ describe('getQueueStats Cloud Function', () => {
             if (collectionName !== 'sportsLibReparseJobs') {
                 return defaultCollectionImplementation!(collectionName);
             }
+
             const makeQuery = (filters: Array<[string, unknown]> = []): any => ({
                 where: vi.fn((field: string, _operator: unknown, value: unknown) =>
                     makeQuery([...filters, [field, value]])),
@@ -679,6 +715,7 @@ describe('getQueueStats Cloud Function', () => {
                         : recentOutcomeDocs,
                 })),
             });
+
             return makeQuery();
         });
 
@@ -761,7 +798,9 @@ describe('getQueueStats Cloud Function', () => {
                     }),
                     get: vi.fn().mockResolvedValue({ size: 0, docs: [] }),
                 };
+
                 failedJobsMock.where = vi.fn().mockReturnValue(failedJobsMock);
+
                 return failedJobsMock;
             }
 
@@ -828,6 +867,7 @@ describe('getQueueStats Cloud Function', () => {
             if (queueId === 'processDerivedMetricsIngressTask') {
                 throw new Error('Ingress queue unavailable');
             }
+
             return {
                 queueId,
                 pending: await mockGetCloudTaskQueueDepthForQueue(queueId),
@@ -879,7 +919,9 @@ describe('getQueueStats Cloud Function', () => {
                         docs: []
                     })
                 };
+
                 failedJobsMock.where = vi.fn().mockReturnValue(failedJobsMock);
+
                 return failedJobsMock;
             }
 
@@ -920,42 +962,57 @@ describe('getQueueStats Cloud Function', () => {
 
             const historical = has('deliveryMode', '==', 'historical');
             const manualUpload = has('sourceServiceName', '==', 'manualUpload');
+
             if (has('deliveryMode', '==', 'direct')) return 0;
+
             if (historical || manualUpload) {
                 const counts = historical
                     ? { pending: 3, succeeded: 2, stuck: 1, manualReconciliationRequired: 1 }
                     : { pending: 1, succeeded: 1, stuck: 0, manualReconciliationRequired: 0 };
+
                 if (has('resultStatus', '==', 'success')) return counts.succeeded;
+
                 if (has('resultStatus', '==', 'manual_reconciliation_required')) return counts.manualReconciliationRequired;
+
                 if (has('processed', '==', false) && has('retryCount', '>=', 20)) return counts.stuck;
+
                 if (has('processed', '==', false) && has('retryCount', '<', 20)) return counts.pending;
+
                 return 0;
             }
 
             if (has('successProcessedAt', '>')) {
                 return 1;
             }
+
             if (has('resultStatus', '==', 'success')) {
                 return 2;
             }
+
             if (has('resultStatus', '==', 'manual_reconciliation_required')) {
                 return 6;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 20)) {
                 return 1;
             }
+
             if (has('retryCount', '>=', 10) && has('retryCount', '<', 20)) {
                 return 0;
             }
+
             if (has('processed', '==', false) && has('retryCount', '<', 4)) {
                 return 3;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 4) && has('retryCount', '<', 8)) {
                 return 1;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 8) && has('retryCount', '<', 10)) {
                 return 0;
             }
+
             if (has('processed', '==', false) && has('retryCount', '<', 20)) {
                 return 4;
             }
@@ -994,9 +1051,11 @@ describe('getQueueStats Cloud Function', () => {
 
             if (collectionName === 'failed_jobs') {
                 const filters: Array<{ field: string; op: string; value: unknown }> = [];
+
                 const failedJobsMock: any = {
                     where: vi.fn((field: string, op: string, value: unknown) => {
                         filters.push({ field, op, value });
+
                         return failedJobsMock;
                     }),
                     count: vi.fn(() => ({
@@ -1022,6 +1081,7 @@ describe('getQueueStats Cloud Function', () => {
                         docs: [],
                     }),
                 };
+
                 return failedJobsMock;
             }
 
@@ -1030,6 +1090,7 @@ describe('getQueueStats Cloud Function', () => {
                     data: () => ({ count: 5 })
                 })
             });
+
             return {
                 where: vi.fn().mockReturnThis(),
                 orderBy: vi.fn().mockReturnThis(),
@@ -1077,27 +1138,35 @@ describe('getQueueStats Cloud Function', () => {
             if (has('processedAt', '>')) {
                 return 3;
             }
+
             if (has('resultStatus', '==', 'success')) {
                 return 2;
             }
+
             if (has('resultStatus', '==', 'skipped')) {
                 return 5;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 20)) {
                 return 1;
             }
+
             if (has('retryCount', '>=', 10) && has('retryCount', '<', 20)) {
                 return 0;
             }
+
             if (has('processed', '==', false) && has('retryCount', '<', 4)) {
                 return 4;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 4) && has('retryCount', '<', 8)) {
                 return 2;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 8) && has('retryCount', '<', 10)) {
                 return 1;
             }
+
             if (has('processed', '==', false) && has('retryCount', '<', 20)) {
                 return 7;
             }
@@ -1135,9 +1204,11 @@ describe('getQueueStats Cloud Function', () => {
 
             if (collectionName === 'failed_jobs') {
                 const filters: Array<{ field: string; op: string; value: unknown }> = [];
+
                 const failedJobsMock: any = {
                     where: vi.fn((field: string, op: string, value: unknown) => {
                         filters.push({ field, op, value });
+
                         return failedJobsMock;
                     }),
                     count: vi.fn(() => ({
@@ -1160,6 +1231,7 @@ describe('getQueueStats Cloud Function', () => {
                         docs: [],
                     }),
                 };
+
                 return failedJobsMock;
             }
 
@@ -1168,6 +1240,7 @@ describe('getQueueStats Cloud Function', () => {
                     data: () => ({ count: 5 })
                 })
             });
+
             return {
                 where: vi.fn().mockReturnThis(),
                 orderBy: vi.fn().mockReturnThis(),
@@ -1210,30 +1283,39 @@ describe('getQueueStats Cloud Function', () => {
             if (has('successProcessedAt', '>')) {
                 return 4;
             }
+
             if (has('resultStatus', '==', 'success')) {
                 return 6;
             }
+
             if (has('resultStatus', '==', 'skipped')) {
                 return 3;
             }
+
             if (has('resultStatus', '==', 'manual_reconciliation_required')) {
                 return 4;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 20)) {
                 return 2;
             }
+
             if (has('retryCount', '>=', 10) && has('retryCount', '<', 20)) {
                 return 0;
             }
+
             if (has('processed', '==', false) && has('retryCount', '<', 4)) {
                 return 5;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 4) && has('retryCount', '<', 8)) {
                 return 2;
             }
+
             if (has('processed', '==', false) && has('retryCount', '>=', 8) && has('retryCount', '<', 10)) {
                 return 1;
             }
+
             if (has('processed', '==', false) && has('retryCount', '<', 20)) {
                 return 8;
             }
@@ -1271,9 +1353,11 @@ describe('getQueueStats Cloud Function', () => {
 
             if (collectionName === 'failed_jobs') {
                 const filters: Array<{ field: string; op: string; value: unknown }> = [];
+
                 const failedJobsMock: any = {
                     where: vi.fn((field: string, op: string, value: unknown) => {
                         filters.push({ field, op, value });
+
                         return failedJobsMock;
                     }),
                     count: vi.fn(() => ({
@@ -1296,6 +1380,7 @@ describe('getQueueStats Cloud Function', () => {
                         docs: [],
                     }),
                 };
+
                 return failedJobsMock;
             }
 
@@ -1304,6 +1389,7 @@ describe('getQueueStats Cloud Function', () => {
                     data: () => ({ count: 5 })
                 })
             });
+
             return {
                 where: vi.fn().mockReturnThis(),
                 orderBy: vi.fn().mockReturnThis(),
@@ -1367,9 +1453,11 @@ describe('getQueueStats Cloud Function', () => {
                 if (filter.op === '==') {
                     return (doc as Record<string, unknown>)[filter.field] === filter.value;
                 }
+
                 if (filter.op === 'in' && Array.isArray(filter.value)) {
                     return (filter.value as unknown[]).includes((doc as Record<string, unknown>)[filter.field]);
                 }
+
                 return true;
             })
         );
@@ -1460,12 +1548,15 @@ describe('getQueueStats Cloud Function', () => {
                 { data: () => ({ context: 'ACTIVITY_SYNC_PERMANENT_FAILURE', originalCollection: 'activitySyncQueue', error: 'timeout' }) }
             ]
         });
+
         const whereLimit = vi.fn().mockReturnValue({
             get: whereOrderedGet,
         });
+
         const whereOrderBy = vi.fn().mockReturnValue({
             limit: whereLimit,
         });
+
         const whereDirectGet = vi.fn().mockResolvedValue({
             size: 999,
             docs: [],
@@ -1484,7 +1575,9 @@ describe('getQueueStats Cloud Function', () => {
                     orderBy: whereOrderBy,
                     get: whereDirectGet,
                 };
+
                 failedJobsMock.where = vi.fn().mockReturnValue(failedJobsMock);
+
                 return failedJobsMock;
             }
 
@@ -1525,12 +1618,15 @@ describe('getQueueStats Cloud Function', () => {
                 { data: () => ({ context: 'ROUTE_PARSE_FAILED', originalCollection: 'routeSyncQueue', error: 'Bad GPX' }) }
             ]
         });
+
         const limit = vi.fn().mockReturnValue({
             get: orderedGet,
         });
+
         const orderBy = vi.fn().mockReturnValue({
             limit,
         });
+
         const directGet = vi.fn().mockResolvedValue({
             size: 999,
             docs: [],
@@ -1549,7 +1645,9 @@ describe('getQueueStats Cloud Function', () => {
                     orderBy,
                     get: directGet,
                 };
+
                 failedJobsMock.where = vi.fn().mockReturnValue(failedJobsMock);
+
                 return failedJobsMock;
             }
 
@@ -1606,6 +1704,7 @@ describe('getQueueStats Cloud Function', () => {
             auth: { uid: 'user1', token: { admin: false } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         await expect((getQueueStats as any)(request)).rejects.toThrow('Only admins can call this function.');
     });
 
@@ -1613,9 +1712,11 @@ describe('getQueueStats Cloud Function', () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -1627,6 +1728,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockEnqueueSportsLibReparseHeavyTask.mockResolvedValueOnce(true);
@@ -1653,6 +1755,7 @@ describe('getQueueStats Cloud Function', () => {
 
     it('should atomically reject duplicate heavy retry claims once the job is pending', async () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
+
         const jobGet = vi.fn()
             .mockResolvedValueOnce({
                 exists: true,
@@ -1662,11 +1765,14 @@ describe('getQueueStats Cloud Function', () => {
                 exists: true,
                 data: () => ({ status: 'pending', uid: 'uid-1' }),
             });
+
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -1675,6 +1781,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockEnqueueSportsLibReparseHeavyTask.mockResolvedValue(true);
@@ -1696,9 +1803,11 @@ describe('getQueueStats Cloud Function', () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -1715,6 +1824,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockEnqueueSportsLibReparseHeavyTask.mockResolvedValueOnce(true);
@@ -1758,6 +1868,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
 
@@ -1788,6 +1899,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
 
@@ -1800,6 +1912,7 @@ describe('getQueueStats Cloud Function', () => {
 
     it('should delete claimed heavy retry job when deletion starts before enqueue', async () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
+
         const jobRef = {
             path: 'sportsLibReparseJobs/job-1',
             get: vi.fn().mockResolvedValue({
@@ -1808,16 +1921,20 @@ describe('getQueueStats Cloud Function', () => {
             }),
             set: jobSet,
         };
+
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => jobRef),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockGetAll.mockResolvedValue([
@@ -1841,9 +1958,11 @@ describe('getQueueStats Cloud Function', () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -1856,6 +1975,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockGetAll.mockRejectedValueOnce(new Error('guard unavailable'));
@@ -1878,6 +1998,7 @@ describe('getQueueStats Cloud Function', () => {
 
     it('should delete claimed heavy retry job when deletion starts after enqueue failure', async () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
+
         const jobRef = {
             path: 'sportsLibReparseJobs/job-1',
             get: vi.fn().mockResolvedValue({
@@ -1886,16 +2007,20 @@ describe('getQueueStats Cloud Function', () => {
             }),
             set: jobSet,
         };
+
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => jobRef),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockGetAll
@@ -1926,9 +2051,11 @@ describe('getQueueStats Cloud Function', () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -1940,6 +2067,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockEnqueueSportsLibReparseHeavyTask.mockResolvedValueOnce(false);
@@ -1965,9 +2093,11 @@ describe('getQueueStats Cloud Function', () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -1984,6 +2114,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockEnqueueSportsLibReparseHeavyTask.mockResolvedValueOnce(false);
@@ -2007,9 +2138,11 @@ describe('getQueueStats Cloud Function', () => {
         const jobSet = vi.fn().mockResolvedValue(undefined);
         mockCollection.mockImplementation((collectionName: string) => {
             const guardCollection = createUserDeletionGuardCollectionMock(collectionName);
+
             if (guardCollection) {
                 return guardCollection;
             }
+
             if (collectionName === 'sportsLibReparseJobs') {
                 return {
                     doc: vi.fn(() => ({
@@ -2021,19 +2154,24 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
         mockTransactionGet.mockImplementation(async (ref: any) => {
             if (typeof ref?.get === 'function') {
                 return ref.get();
             }
+
             const path = `${ref?.path || ''}`;
+
             if (path === 'users/deleted-user') {
                 return { exists: false, data: () => undefined };
             }
+
             if (path === 'userDeletionTombstones/deleted-user') {
                 return { exists: false, data: () => undefined };
             }
+
             return { exists: true, data: () => ({}) };
         });
 
@@ -2057,6 +2195,7 @@ describe('getQueueStats Cloud Function', () => {
                     })),
                 };
             }
+
             throw new Error(`Unexpected collection ${collectionName}`);
         });
 

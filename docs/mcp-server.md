@@ -1100,6 +1100,25 @@ explicit build generates three ignored files: the cache-busted `.codex-plugin/pl
 must come from `QS_CHATGPT_APP_ID` or the ignored `.local/quantified-self-plugin.json`; it is never committed, placed in
 the manifest template, or printed by the tooling. OAuth tokens and client secrets are not accepted or stored.
 
+For a public ChatGPT plugin submission, use [`mcp.submission.json`](../plugins/quantified-self/mcp.submission.json) as
+`mcp.json` at the root of the upload ZIP. It declares the hosted HTTPS server, CIMD authentication, and explicit OAuth
+scope requests. `baseScopes` requests `metrics:read` on every authorization; `defaultScopes` lists the other supported
+permissions for initial consent. The submission portal may omit `scope` even when those fields are configured.
+For that omission only, the authorization server offers all supported scopes to the resource owner when the fetched
+CIMD metadata belongs to ChatGPT's documented stable or callback-specific client/callback pair and binds
+`private_key_jwt` RS256 to `https://chatgpt.com/oauth/jwks.json`. Other clients and explicitly invalid scope values
+continue to fail. The user must submit an explicit selection on the normal consent screen; the fallback request
+cannot use the legacy approval path that omits the selection. The consent screen allows users to remove independent
+grants, including location and write permissions, before approving. Refreshing existing credentials cannot widen
+grants. Keep the two scope lists aligned with `MCP_OAUTH_SCOPES`; the OAuth service tests check the full set, the
+pending approval boundary, client authentication, and issuance of only the explicitly selected scopes.
+Use the public manifest, skills, icon and review metadata for the submission ZIP and omit the generated account-bound
+`.app.json`. If the public configuration changes, upload the revised ZIP to the existing draft and reconnect for tool
+discovery. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi` under the separately
+approved Functions release. This order ensures that fallback requests require an explicit selection as soon as the
+HTTP endpoint starts accepting them. Both deployments must complete before reconnecting. Registered tool schemas, scope names and the repository-local plugin
+build remain unchanged.
+
 The bundled skills divide ownership deliberately:
 
 | Skill | Responsibility | Primary permission |
@@ -1232,6 +1251,7 @@ The server implements OAuth authorization code with PKCE S256 and refresh-token 
   additionally requires `measurements:read`, while Weight and normalized Sleep keep their existing contracts;
 - `sleep:read` for redacted sleep sessions and sleep summaries;
 - `training-plans:read` for current authored plans/workouts, complete instructions and existing sanitized service sync summaries;
+- `private-plan-templates:read`, dependent on `training-plans:read`, for the user's saved whole-plan templates;
 - `training-plans:write`, dependent on `training-plans:read`, for previewed, native-approval-gated safe plan/workout lifecycle changes;
 - `training-delivery:write`, dependent on `training-plans:read`, for previewed, native-approval-gated plan/workout provider delivery controls;
 - `timeline-notes:read` for full private Timeline note titles/details, category, fixed calendar dates and captured timezone;
@@ -1270,7 +1290,10 @@ When a refresh request narrows the connection grant, previously issued access to
 Reuse of an already-rotated refresh token revokes its current grant and makes active descendant tokens unusable. A replay
 from an older grant generation cannot revoke a replacement grant or cancel a separately approved reauthorization.
 Authorization codes are single-use and expire after five minutes. A valueless OAuth `state` parameter is treated as
-omitted; otherwise `state` must be 1–512 visible ASCII characters and is echoed exactly.
+omitted; otherwise `state` must contain 1–512 printable ASCII characters and is echoed exactly. The verified ChatGPT
+CIMD client/callback pairs described above accept up to 4096 printable ASCII characters to accommodate the longer opaque
+state used by the submission portal. The same bound applies with explicit or omitted scopes. Control characters,
+non-ASCII characters, and repeated parameters are rejected. The state is returned unchanged on approval or denial.
 The token endpoint accepts UTF-8 `application/x-www-form-urlencoded` request bodies only and rejects repeated
 parameters.
 
@@ -1281,8 +1304,10 @@ rejections, or ERROR for server failures. Fields are limited to a coarse
 `elapsedMs`, HTTP status and, on failure, the OAuth error code and a fixed internal reason. Refresh reuse has the
 explicit `refresh_token_reuse` reason and `connectionRevoked: true` only after the revocation transaction commits;
 false is not a statement that the connection is currently active, and unexpected failures use null for unknown state.
-Private assertion failures retain their fixed
-authentication stage in this same event rather than producing a duplicate warning.
+Private assertion failures retain their fixed authentication stage in this same event rather than producing a duplicate
+warning. At the `parameters` stage, `assertionParameters` contains only Boolean indicators of the presence and correctness
+of the assertion type, the presence, string type, emptiness and length-bound violation of the assertion, and whether a
+client secret parameter is present. The response remains the same generic `invalid_client` error.
 Firebase's logger attaches the request trace automatically. Compare handler duration with the correlated Cloud Run
 request latency and instance-start logs to distinguish OAuth work from cold-start delay; handler duration alone does
 not include container startup. Never log tokens, codes, assertions, parameter values, error descriptions, raw user
@@ -1290,14 +1315,24 @@ agents, client/account/connection identifiers or request bodies. These diagnosti
 rotation/replay protection, scopes, consent, tools or the registered contract; no app rescan or plugin sync is needed.
 
 Token-endpoint discovery advertises both `none` and `private_key_jwt`, while PKCE S256 remains mandatory for every
-authorization-code client. Public CIMD clients such as Claude use `none`. Confidential CIMD clients such as ChatGPT
-may select `private_key_jwt`; their metadata must publish `token_endpoint_auth_method: "private_key_jwt"`,
-`token_endpoint_auth_signing_alg: "RS256"`, and a public HTTPS `jwks_uri`. The selected method and key location are
-bound into the authorization request, code, connection, and rotating refresh family. A later metadata change therefore
-cannot downgrade a newly issued confidential grant to public-client authentication. For a pre-binding code or refresh
-record, its first token exchange performs one authoritative CIMD lookup before any authentication decision: a current
-public client remains public, while a current confidential client must supply its private assertion and its rotated
-replacement is upgraded to the private binding. Malformed legacy bindings fail closed.
+authorization-code client. Public CIMD clients such as Claude use `none`. For private-key clients, the legacy singular
+metadata preference is `token_endpoint_auth_method: "private_key_jwt"` with `token_endpoint_auth_signing_alg: "RS256"`
+and a public HTTPS `jwks_uri`. It remains binding for clients without an explicitly allowed alternate method.
+When a client publishes the plural methods list, its legacy or default method must also be advertised.
+
+ChatGPT's current CIMD metadata advertises `token_endpoint_auth_methods_supported: ["none", "private_key_jwt"]` and
+the singular private-key preference. For a freshly created request from an exact verified ChatGPT client/callback pair
+with both methods explicitly advertised and the expected RS256 JWKS binding, the server records the permitted public
+PKCE exchange alongside the private preference in the authorization request and code. The user must explicitly select
+the scopes. At token exchange, an otherwise valid approved code can use `none` if both assertion parameters and the
+client secret are absent. A supplied assertion parameter requires successful private-key authentication; a partial,
+invalid or replayed assertion is rejected. The selected method is stored on the active connection and each rotating
+refresh family. A newly approved, current logical authorization code can replace a grant and select either advertised
+method; the previous grant is superseded. A fresh verified ChatGPT authorization requiring `private_key_jwt` can also
+replace a public grant when `none` is no longer advertised. Earlier private codes without this permission and existing
+private refresh grants continue to require their recorded signed binding, even when client metadata changes. For a pre-binding code or refresh
+record, the first exchange resolves the authoritative CIMD legacy preference; malformed legacy bindings fail closed.
+Deploy `decideMcpAuthorization` before `mcpApi` so the approved code preserves the recorded method choice.
 
 Private assertions use the RFC 7523 client-assertion parameters. The server verifies an RS256 signature using only the
 bound JWKS URI, requires `iss` and `sub` to equal the exact CIMD client ID, accepts only the advertised issuer or exact
@@ -3311,6 +3346,6 @@ existing pending MCP contract.
 
 Licensed catalog and private-template summaries and details carry optional public attribution: original title and author, source and licence links, adaptation description, retained publisher notice, and an indicator for personal copies. Use `get_training_plan_attribution` with a dated plan reference when presenting licensed plan content. It returns the snapshot or null and requires current Training read consent. The read checks the owner, connection, and plan creation time and does not grant access to the originating private template. The existing enrolled-plan schema stays frozen. Show credit with the content in Assistant and external clients. Percentage cues in the Tredict edition are coaching notes; the example athlete's bpm values are never used.
 
-With `training-plans:read`, use `list_training_plan_templates` with `source: catalog` and follow `nextCursor`. Use `get_training_plan_template` and follow `nextOffset` to inspect a specific edition, zero-based days, canonical prescriptions, explicit rest days and phases. Template details include authored phase descriptions. The summary identifies the scheduling mode for catalog and private editions. Fixed schedules need only the anchor and date. The optional long-session weekday and training-day pattern apply to flexible schedules. Selecting `source: private` additionally requires the independent `private-plan-templates:read` grant. OAuth initially leaves that permission unchecked. Assistant has a separate switch for its current conversation.
+With `training-plans:read`, use `list_training_plan_templates` with `source: catalog` and follow `nextCursor`. Use `get_training_plan_template` and follow `nextOffset` to inspect a specific edition, zero-based days, canonical prescriptions, explicit rest days and phases. Template details include authored phase descriptions. The summary identifies the scheduling mode for catalog and private editions. Fixed schedules need only the anchor and date. The optional long-session weekday and training-day pattern apply to flexible schedules. Selecting `source: private` also requires `private-plan-templates:read`. When requested, this permission starts checked on the MCP approval screen. Users can uncheck it and keep Training plan access. The built-in Assistant has a separate switch for the current conversation.
 
 With Training changes access, `preview_training_plan_enrollment` fits the exact edition to a start or finish date. Show the dates, overlaps and paused lifecycle, then obtain approval before `apply_training_plan_enrollment`. The result includes a plan reference for existing plan reads, adjustment and activation. Activation has its own review identifying the active plan it will pause. The Assistant model can prepare the preview. Only the app’s Apply action can confirm it. Date changes, access changes and expired reviews require a fresh preview. See [Training implementation](training-workspace.md#whole-plan-templates-and-enrollment).

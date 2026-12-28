@@ -122,16 +122,19 @@ function hasWahooWorkoutsWriteScope(scope: unknown): boolean {
 
 function normalizeIdentifier(value: unknown): string | undefined {
   const normalized = `${value || ''}`.trim();
+
   return normalized.length > 0 ? normalized : undefined;
 }
 
 function normalizeWahooUploadToken(value: unknown): string | undefined {
   const token = normalizeIdentifier(value);
+
   return token && WAHOO_UPLOAD_TOKEN_PATTERN.test(token) ? token : undefined;
 }
 
 function normalizeWahooWorkoutId(value: unknown): string | undefined {
   const workoutId = normalizeIdentifier(value);
+
   return workoutId && WAHOO_WORKOUT_ID_PATTERN.test(workoutId) ? workoutId : undefined;
 }
 
@@ -139,10 +142,13 @@ function resolveExpectedWahooWorkoutType(value: unknown): WahooWorkoutType | nul
   if (value === undefined || value === null) {
     return null;
   }
+
   const workoutType = getWahooWorkoutTypeById(value);
+
   if (!workoutType) {
     throw new HttpsError('invalid-argument', 'Invalid expected Wahoo workout type.');
   }
+
   return workoutType;
 }
 
@@ -183,6 +189,7 @@ function toWahooActivityUploadResult(
         { dlqContext: 'WAHOO_ACTIVITY_UPLOAD_INVALID_RESPONSE' },
       );
     }
+
     return {
       status: 'success',
       message: 'Activity uploaded to Wahoo.',
@@ -193,12 +200,14 @@ function toWahooActivityUploadResult(
   }
 
   const providerMessage = getWahooProviderErrorMessage(payload.error);
+
   if (status === 'duplicate' || (status === 'error' && isWahooDuplicateMessage(providerMessage))) {
     logger.info('Wahoo reported a duplicate activity upload', {
       operation,
       status,
       ...(providerMessage ? { providerMessage } : {}),
     });
+
     return toDuplicateWahooActivityUploadResult(payload, expectedWorkoutType);
   }
 
@@ -208,9 +217,11 @@ function toWahooActivityUploadResult(
       status,
       ...(providerMessage ? { providerMessage } : {}),
     });
+
     const message = providerMessage
       ? `Wahoo could not process this activity: ${providerMessage}`
       : 'Wahoo could not process this activity.';
+
     throw new HttpsError('failed-precondition', message, {
       retryMode: 'restart',
       providerOperation: `activity_upload_${operation}`,
@@ -238,14 +249,18 @@ function toWahooActivityUploadResult(
 
 function normalizeFilename(value: unknown): string | undefined {
   const filename = `${value || ''}`.trim().replace(/[\\/]/g, '_').slice(0, 200);
+
   return filename.length > 0 ? filename : undefined;
 }
 
 function normalizeTimeZone(value: unknown): string | undefined {
   const timeZone = `${value || ''}`.trim().slice(0, 100);
+
   if (!timeZone) return undefined;
+
   try {
     Intl.DateTimeFormat('en-US', { timeZone });
+
     return timeZone;
   } catch {
     return undefined;
@@ -254,6 +269,7 @@ function normalizeTimeZone(value: unknown): string | undefined {
 
 async function assertWahooActivityUploadUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -266,9 +282,11 @@ async function assertWahooActivityUploadUserActive(userID: string, phase: string
 
 async function assertWahooActivityUploadProviderActionAllowed(userID: string, phase: string): Promise<void> {
   await assertWahooActivityUploadUserActive(userID, phase);
+
   if (await isServiceDisconnectPendingForUser(userID, SERVICE_NAME)) {
     throw new ProviderPendingDisconnectError(userID, ServiceNames.WahooAPI, phase);
   }
+
   await assertWahooConnectionAvailable(userID);
 }
 
@@ -279,32 +297,41 @@ function toWahooHttpsError(error: unknown): never {
       { name: 'WahooReconnectRequiredError' },
     );
   }
+
   if (isWahooRefreshBackoffError(error)) {
     throw new HttpsError('unavailable', 'Wahoo token refresh is temporarily paused. Please retry later.', {
       retryAt: error.retryAt,
     });
   }
+
   if (isWahooRefreshContentionError(error)) {
     throw new HttpsError('unavailable', 'Wahoo credentials are being refreshed. Please retry shortly.');
   }
+
   if (error instanceof WahooAPITransportError) {
     throw new HttpsError('unavailable', 'Wahoo is temporarily unavailable. Please retry.');
   }
+
   if (!(error instanceof WahooAPIRequestError)) throw error;
+
   if (error.statusCode === 401) {
     throw new HttpsError('unauthenticated', 'Reconnect Wahoo before sending activities.');
   }
+
   if (error.statusCode === 403) {
     throw new HttpsError('permission-denied', 'Reconnect Wahoo and allow workout access before sending activities.');
   }
+
   if (error.statusCode === 429) {
     throw new HttpsError('resource-exhausted', 'Wahoo is rate-limiting uploads. Please retry shortly.', {
       retryAfterSeconds: error.resetAfterSeconds,
     });
   }
+
   if (error.statusCode === 408 || error.statusCode >= 500) {
     throw new HttpsError('unavailable', 'Wahoo is temporarily unavailable. Please retry.');
   }
+
   const providerMessage = getWahooProviderErrorMessage(error);
   throw new HttpsError(
     'failed-precondition',
@@ -315,6 +342,7 @@ function toWahooHttpsError(error: unknown): never {
 function getAmbiguousWahooActivityUploadError(error: unknown): ProviderOperationError | null {
   if (error instanceof WahooAPITransportError && error.requestStarted === false) return null;
   const statusCode = error instanceof WahooAPIRequestError ? error.statusCode : undefined;
+
   if (
     !(error instanceof WahooAPITransportError)
     && statusCode !== 408
@@ -357,33 +385,43 @@ async function withWahooWorkoutWriteToken<T>(
 
   const execute = async (forceRefresh: boolean): Promise<T> => {
     const currentTokenSnapshot = await getActiveWahooTokenSnapshot(userID, providerUserId);
+
     const token = await getTokenData(
       currentTokenSnapshot,
       ServiceNames.WahooAPI,
       forceRefresh,
     ) as WahooAPIAuth2ServiceTokenInterface;
+
     if (normalizeWahooUserID(token.wahooUserID) !== providerUserId) {
       throw new HttpsError('unauthenticated', 'Reconnect Wahoo before sending activities.');
     }
+
     if (!hasWahooWorkoutsWriteScope(token.scope)) {
       throw new WahooWorkoutWriteScopeRequiredError();
     }
+
     await assertWahooActivityUploadProviderActionAllowed(userID, 'before_provider_request');
+
     const accountGuard = await captureWahooActiveAccountGuard(
       userID,
       providerUserId,
       token.accessToken,
     );
+
     let providerPreparationCompleted = false;
     let providerRequestStarted = false;
+
     try {
       let preparation: { expectedWorkoutTypeId?: number | null } | undefined;
+
       if (hooks.beforeProviderRequest) {
         preparation = await hooks.beforeProviderRequest() || undefined;
         providerPreparationCompleted = true;
         await assertWahooActivityUploadProviderActionAllowed(userID, 'after_pre_request_write');
       }
+
       await assertWahooActiveAccountGuardCurrent(userID, accountGuard);
+
       if (hooks.onProviderRequestStarting) {
         await hooks.onProviderRequestStarting();
         // Fingerprint promotion is an awaited Firestore transaction. A
@@ -392,7 +430,9 @@ async function withWahooWorkoutWriteToken<T>(
         // irreversible provider request.
         await assertWahooActiveAccountGuardCurrent(userID, accountGuard);
       }
+
       providerRequestStarted = true;
+
       try {
         return await operation(token.accessToken, preparation);
       } finally {
@@ -416,6 +456,7 @@ async function withWahooWorkoutWriteToken<T>(
           });
         }
       }
+
       throw error;
     }
   };
@@ -426,6 +467,7 @@ async function withWahooWorkoutWriteToken<T>(
     if (error instanceof WahooAPIRequestError && error.statusCode === 401) {
       return execute(true);
     }
+
     throw error;
   }
 }
@@ -465,6 +507,7 @@ function toWahooActivityTypeCorrectionError(
       expectedWorkoutTypeId,
     );
   }
+
   if (isProviderOperationError(error)) {
     throw new WahooActivityTypeCorrectionError({
       serviceName: ServiceNames.WahooAPI,
@@ -479,15 +522,19 @@ function toWahooActivityTypeCorrectionError(
       dlqContext: error.dlqContext,
     }, expectedWorkoutTypeId);
   }
+
   const callableCode = error instanceof HttpsError ? error.code : undefined;
+
   const rawLifecycleStatusCode = error && typeof error === 'object'
     ? (error as { statusCode?: unknown }).statusCode
     : undefined;
+
   const lifecycleStatusCode = typeof rawLifecycleStatusCode === 'number'
     && Number.isFinite(rawLifecycleStatusCode)
     && rawLifecycleStatusCode > 0
     ? rawLifecycleStatusCode
     : undefined;
+
   if (
     isWahooReconnectRequiredError(error)
     || isTerminalServiceAuthError(error)
@@ -505,6 +552,7 @@ function toWahooActivityTypeCorrectionError(
       dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_AUTH_RECONCILIATION_REQUIRED',
     }, expectedWorkoutTypeId);
   }
+
   if (error instanceof WahooWorkoutWriteScopeRequiredError || callableCode === 'permission-denied') {
     throw new WahooActivityTypeCorrectionError({
       serviceName: ServiceNames.WahooAPI,
@@ -517,10 +565,12 @@ function toWahooActivityTypeCorrectionError(
       dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_PERMISSION_RECONCILIATION_REQUIRED',
     }, expectedWorkoutTypeId);
   }
+
   const retryableCallableError = callableCode === 'aborted'
     || callableCode === 'deadline-exceeded'
     || callableCode === 'resource-exhausted'
     || callableCode === 'unavailable';
+
   if (
     isWahooRefreshBackoffError(error)
     || isWahooRefreshContentionError(error)
@@ -545,11 +595,14 @@ function toWahooActivityTypeCorrectionError(
       dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_RETRY_EXHAUSTED',
     }, expectedWorkoutTypeId);
   }
+
   const statusCode = error instanceof WahooAPIRequestError ? error.statusCode : undefined;
+
   const retryable = error instanceof WahooAPITransportError
     || statusCode === 408
     || statusCode === 429
     || (statusCode !== undefined && statusCode >= 500);
+
   if (retryable) {
     throw new WahooActivityTypeCorrectionError({
       serviceName: ServiceNames.WahooAPI,
@@ -566,6 +619,7 @@ function toWahooActivityTypeCorrectionError(
       dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_RETRY_EXHAUSTED',
     }, expectedWorkoutTypeId);
   }
+
   if (statusCode === 401 || statusCode === 403) {
     throw new WahooActivityTypeCorrectionError({
       serviceName: ServiceNames.WahooAPI,
@@ -583,6 +637,7 @@ function toWahooActivityTypeCorrectionError(
         : 'WAHOO_ACTIVITY_TYPE_CORRECTION_PERMISSION_RECONCILIATION_REQUIRED',
     }, expectedWorkoutTypeId);
   }
+
   if (error instanceof WahooAPIRequestError) {
     const providerMessage = getWahooProviderErrorMessage(error);
     throw new WahooActivityTypeCorrectionError({
@@ -599,12 +654,15 @@ function toWahooActivityTypeCorrectionError(
       dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_REJECTED',
     }, expectedWorkoutTypeId);
   }
+
   const accountUnavailable = error instanceof WahooActivityUploadSkippedForDeletedUserError;
+
   if (!accountUnavailable) {
     logger.error('Could not complete a Wahoo activity type correction after upload acceptance.', {
       error: getWahooErrorLogDetails(error),
     });
   }
+
   throw new WahooActivityTypeCorrectionError({
     serviceName: ServiceNames.WahooAPI,
     operation: 'activity_upload_status',
@@ -628,10 +686,13 @@ async function correctCompletedWahooActivityType(params: {
   expectedWorkoutType: WahooWorkoutType | null;
 }): Promise<void> {
   const expectedWorkoutType = params.expectedWorkoutType;
+
   if (!expectedWorkoutType) {
     return;
   }
+
   const workoutId = normalizeWahooWorkoutId(params.workoutId);
+
   if (!workoutId) {
     throw new WahooActivityTypeCorrectionError({
       serviceName: ServiceNames.WahooAPI,
@@ -663,6 +724,7 @@ async function correctCompletedWahooActivityType(params: {
     });
   } catch (error) {
     logWahooActivityUploadRequestError(error, 'status');
+
     if (!params.uploadId) {
       throw new ProviderOperationError({
         serviceName: ServiceNames.WahooAPI,
@@ -674,6 +736,7 @@ async function correctCompletedWahooActivityType(params: {
         dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_DUPLICATE_NO_RESUME_ID',
       });
     }
+
     return toWahooActivityTypeCorrectionError(error, params.uploadId, expectedWorkoutType.id);
   }
 }
@@ -681,10 +744,13 @@ async function correctCompletedWahooActivityType(params: {
 function logWahooActivityUploadRequestError(error: unknown, operation: 'upload' | 'status'): void {
   if (!(error instanceof WahooAPIRequestError)) return;
   const logDetails = getWahooErrorLogDetails(error);
+
   if (isWahooDuplicateError(error)) {
     logger.info('Wahoo identified the activity upload as a duplicate', { operation, ...logDetails });
+
     return;
   }
+
   logger.warn('Wahoo activity upload request failed', { operation, ...logDetails });
 }
 
@@ -696,32 +762,40 @@ export async function uploadActivityFileToWahoo(
   if (fileBuffer.length === 0) {
     throw new HttpsError('invalid-argument', 'File content is empty.');
   }
+
   if (fileBuffer.length > MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES) {
     throw new HttpsError('invalid-argument', `Cannot upload activity because the size is greater than ${MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES_LABEL}.`);
   }
 
   const configuredExpectedWorkoutType = resolveExpectedWahooWorkoutType(options.expectedWorkoutTypeId);
+
   let acceptedUpload: {
     result: WahooActivityUploadResult;
     workoutId?: unknown;
     expectedWorkoutType: WahooWorkoutType | null;
   };
+
   try {
     acceptedUpload = await withWahooWorkoutWriteToken(userID, async (accessToken, preparation) => {
       const expectedWorkoutType = preparation?.expectedWorkoutTypeId !== undefined
         ? resolveExpectedWahooWorkoutType(preparation.expectedWorkoutTypeId)
         : configuredExpectedWorkoutType;
+
       const form = new URLSearchParams();
       form.set('workout_file_upload[file]', `data:application/vnd.fit;base64,${fileBuffer.toString('base64')}`);
       const filename = normalizeFilename(options.filename);
       const timeZone = normalizeTimeZone(options.timeZone);
+
       if (filename) form.set('workout_file_upload[filename]', filename);
+
       if (timeZone) form.set('workout_file_upload[time_zone]', timeZone);
+
       const { data } = await requestWahooAPI<WahooWorkoutFileUploadPayload>(
         accessToken,
         '/v1/workout_file_uploads',
         { method: 'POST', form },
       );
+
       return {
         result: toWahooActivityUploadResult(data || {}, 'upload', expectedWorkoutType),
         workoutId: data?.workout_id,
@@ -730,13 +804,17 @@ export async function uploadActivityFileToWahoo(
     }, options);
   } catch (error) {
     logWahooActivityUploadRequestError(error, 'upload');
+
     if (isWahooDuplicateError(error)) {
       return toDuplicateWahooActivityUploadResult({});
     }
+
     const ambiguousUploadError = getAmbiguousWahooActivityUploadError(error);
+
     if (ambiguousUploadError) {
       throw ambiguousUploadError;
     }
+
     return toWahooHttpsError(error);
   }
 
@@ -754,6 +832,7 @@ export async function uploadActivityFileToWahoo(
       expectedWorkoutType: acceptedUpload.expectedWorkoutType,
     });
   }
+
   return acceptedUpload.result;
 }
 
@@ -764,18 +843,22 @@ export async function getWahooActivityUploadStatus(
   expectedProviderUserId?: string,
 ): Promise<WahooActivityUploadResult> {
   const token = normalizeWahooUploadToken(uploadId);
+
   if (!token) {
     throw new HttpsError('invalid-argument', 'Invalid Wahoo upload identifier.');
   }
+
   const expectedWorkoutType = resolveExpectedWahooWorkoutType(expectedWorkoutTypeId);
 
   let acceptedUpload: { result: WahooActivityUploadResult; workoutId?: unknown };
+
   try {
     acceptedUpload = await withWahooWorkoutWriteToken(userID, async (accessToken) => {
       const { data } = await requestWahooAPI<WahooWorkoutFileUploadPayload>(
         accessToken,
         `/v1/workout_file_uploads/${encodeURIComponent(token)}`,
       );
+
       return {
         result: toWahooActivityUploadResult(
           { ...(data || {}), token: data?.token || token },
@@ -787,6 +870,7 @@ export async function getWahooActivityUploadStatus(
     }, { expectedProviderUserId });
   } catch (error) {
     logWahooActivityUploadRequestError(error, 'status');
+
     return toWahooHttpsError(error);
   }
 
@@ -804,6 +888,7 @@ export async function getWahooActivityUploadStatus(
       expectedWorkoutType,
     });
   }
+
   return acceptedUpload.result;
 }
 
@@ -811,24 +896,31 @@ function toUploadBuffer(value: unknown): Buffer {
   if (typeof value !== 'string' || value.length === 0) {
     throw new HttpsError('invalid-argument', 'File content missing.');
   }
+
   if (value.length > MAX_BASE64_ACTIVITY_UPLOAD_LENGTH
     || value.length % 4 !== 0
     || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
     throw new HttpsError('invalid-argument', 'File content is not valid base64.');
   }
+
   const fileBuffer = Buffer.from(value, 'base64');
+
   if (fileBuffer.length === 0) {
     throw new HttpsError('invalid-argument', 'File content is empty.');
   }
+
   return fileBuffer;
 }
 
 async function requireWahooActivityUploadAccess(request: { auth?: { uid: string } | null }): Promise<string> {
   enforceAppCheck(request as unknown as Parameters<typeof enforceAppCheck>[0]);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
+
   if (!(await hasProAccess(request.auth.uid))) {
     throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
+
   return request.auth.uid;
 }
 
@@ -836,12 +928,14 @@ function throwWahooActivityCallableError(error: unknown): never {
   if (error instanceof UserDeletionGuardReadError) {
     throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
   }
+
   if (
     error instanceof ActivitySyncOutboundFingerprintSkippedForDeletedUserError
     || error instanceof WahooActivityUploadSkippedForDeletedUserError
   ) {
     throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
   }
+
   if (error instanceof WahooActivityTypeCorrectionPendingDisconnectError) {
     throw new HttpsError('failed-precondition', error.message, {
       retryMode: 'resume',
@@ -849,9 +943,11 @@ function throwWahooActivityCallableError(error: unknown): never {
       expectedWorkoutTypeId: error.expectedWorkoutTypeId,
     });
   }
+
   if (!isProviderOperationError(error)) {
     throw error;
   }
+
   const correctionResumeDetails = error instanceof WahooActivityTypeCorrectionError
     && error.providerOperationId
     ? {
@@ -860,12 +956,15 @@ function throwWahooActivityCallableError(error: unknown): never {
       expectedWorkoutTypeId: error.expectedWorkoutTypeId,
     }
     : undefined;
+
   if (error.disposition === 'auth_required') {
     throw new HttpsError('unauthenticated', error.message, correctionResumeDetails);
   }
+
   if (error.disposition === 'permission_required') {
     throw new HttpsError('permission-denied', error.message, correctionResumeDetails);
   }
+
   if (error.disposition === 'retryable') {
     throw new HttpsError(
       error.code === 'resource-exhausted' ? 'resource-exhausted' : 'unavailable',
@@ -882,6 +981,7 @@ function throwWahooActivityCallableError(error: unknown): never {
       },
     );
   }
+
   throw new HttpsError('failed-precondition', error.message, correctionResumeDetails);
 }
 
@@ -895,6 +995,7 @@ export const importActivityToWahooAPI = onCall({
   const userID = await requireWahooActivityUploadAccess(request);
   const fileBuffer = toUploadBuffer(request.data?.file);
   let outboundFingerprint: ActivitySyncOutboundFingerprintRecord | null = null;
+
   try {
     return await uploadActivityFileToWahoo(userID, fileBuffer, {
       filename: request.data?.filename,
@@ -907,12 +1008,14 @@ export const importActivityToWahooAPI = onCall({
           provisional: true,
         });
         const expectedWorkoutType = resolveWahooWorkoutType(outboundFingerprint.activityTypes);
+
         return { expectedWorkoutTypeId: expectedWorkoutType?.id ?? null };
       },
       onProviderRequestStarting: async () => {
         if (!outboundFingerprint) {
           throw new Error('Missing provisional Wahoo outbound fingerprint.');
         }
+
         await markActivitySyncOutboundFingerprintProviderRequestStarted({
           userID,
           destinationServiceName: ServiceNames.WahooAPI,
@@ -950,11 +1053,14 @@ export const getWahooAPIWorkoutFileUploadStatus = onCall({
   maxInstances: 10,
 }, async (request) => {
   const userID = await requireWahooActivityUploadAccess(request);
+
   try {
     const uploadId = normalizeWahooUploadToken(request.data?.uploadId);
+
     if (!uploadId) {
       throw new HttpsError('invalid-argument', 'Invalid Wahoo upload identifier.');
     }
+
     return await getWahooActivityUploadStatus(
       userID,
       uploadId,

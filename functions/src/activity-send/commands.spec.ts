@@ -6,30 +6,39 @@ const mocks = vi.hoisted(() => ({
   appCheck: vi.fn(), pro: vi.fn(), account: vi.fn(), draft: vi.fn(), transaction: vi.fn(),
   operation: vi.fn(), source: vi.fn(), stop: vi.fn(),
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('../utils', () => ({
   ALLOWED_CORS_ORIGINS: [], enforceAppCheck: mocks.appCheck, hasProAccess: mocks.pro,
   PRO_REQUIRED_MESSAGE: 'Service sync is a Pro feature. Please upgrade to Pro.', enqueueActivitySyncTask: vi.fn(),
 }));
+
 vi.mock('./lifecycle', () => ({ reconcileStoppedSend: mocks.stop }));
+
 vi.mock('./store', () => ({
   providerAccount: mocks.account, requireDraft: mocks.draft, guardedSendTransaction: mocks.transaction,
   operationRef: () => ({ get: mocks.operation, collection: () => ({ doc: () => ({ get: mocks.source }) }) }),
   batchRef: vi.fn(), publicBatch: vi.fn(), describeSavedFIT: vi.fn(),
 }));
+
 vi.mock('../activity-sync/historical-send', () => ({ eligibleOriginal: vi.fn() }));
+
 vi.mock('../activity-sync/historical-manual-original', () => ({ isStorageObjectMissing: vi.fn() }));
+
 vi.mock('../activity-sync/queue', () => ({ buildActivitySyncQueueItemId: vi.fn() }));
 
 import { activitySendCommand } from './commands';
 
 const PRIVATE = 'private@example.com private-user private.fit https://private.example?token=private-token';
 const create = { version: 1, batchId: 'private-batch', action: 'create', provider: 'suunto', source: 'saved' };
+
 function request(data: unknown = create, authenticated = true) {
   return { data, ...(authenticated ? { auth: { uid: 'private-user' } } : {}),
     rawRequest: { headers: { authorization: 'Bearer private-token' } },
   } as Parameters<typeof activitySendCommand.run>[0];
 }
+
 function expectSafeLogs() {
   expect(JSON.stringify([...vi.mocked(logger.warn).mock.calls, ...vi.mocked(logger.error).mock.calls])).not.toContain('private');
 }

@@ -184,6 +184,7 @@ describe('garmin route sending', () => {
     requestHelperMocks.post.mockResolvedValueOnce({ courseId: 9001 });
 
     const context = await createGarminRouteSendContext('user-1');
+
     const result = await sendRouteToGarminConnect(
       'user-1',
       'route-1',
@@ -279,6 +280,7 @@ describe('garmin route sending', () => {
     garminTokenDocsByUser.set('garminAPITokens:user-1', [
       createTokenSnapshot('token-1', 'garmin-user-1'),
     ]);
+
     const beforeProviderRequest = vi.fn().mockRejectedValue(Object.assign(
       new Error('Garmin disconnect is pending.'),
       { name: 'TokenUseSkippedForPendingDisconnectError' },
@@ -328,6 +330,7 @@ describe('garmin route sending', () => {
     requestHelperMocks.put.mockResolvedValueOnce('');
 
     const context = await createGarminRouteSendContext('user-1');
+
     const result = await sendRouteToGarminConnect(
       'user-1',
       'route-1',
@@ -350,6 +353,7 @@ describe('garmin route sending', () => {
     routeDeliveryMetadataByKey.set(`user-1:route-1:${ServiceNames.GarminAPI}:garmin-user-1`, {
       providerRouteId: 'course-42',
     });
+
     const beforeProviderRequest = vi.fn().mockRejectedValue(Object.assign(
       new Error('Garmin disconnect is pending.'),
       { name: 'TokenUseSkippedForPendingDisconnectError' },
@@ -381,6 +385,7 @@ describe('garmin route sending', () => {
     requestHelperMocks.put.mockResolvedValueOnce('');
 
     const context = await createGarminRouteSendContext('user-1');
+
     const result = await sendRouteToGarminConnect(
       'user-1',
       'route-1',
@@ -473,6 +478,7 @@ describe('garmin route sending', () => {
     requestHelperMocks.post.mockResolvedValueOnce({ courseId: 'course-84' });
 
     const context = await createGarminRouteSendContext('user-1');
+
     const result = await sendRouteToGarminConnect(
       'user-1',
       'route-1',
@@ -733,9 +739,11 @@ describe('garmin route sending', () => {
     garminTokenDocsByUser.set('garminAPITokens:user-1', [
       createTokenSnapshot('token-1', 'garmin-user-1'),
     ]);
+
     const deletionError = Object.assign(new Error('Account deletion started'), {
       name: 'TokenRefreshSkippedForDeletedUserError',
     });
+
     tokenMocks.getTokenData.mockRejectedValueOnce(deletionError);
     const context = await createGarminRouteSendContext('user-1');
 

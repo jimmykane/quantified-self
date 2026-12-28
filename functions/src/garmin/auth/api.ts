@@ -15,10 +15,13 @@ export async function getGarminUserId(accessToken: string): Promise<string> {
                 Authorization: `Bearer ${accessToken}`,
             },
         });
+
         const userData = typeof userResponse === 'string' ? JSON.parse(userResponse) : userResponse;
+
         if (userData && userData.userId) {
             return userData.userId;
         }
+
         throw new Error('User ID not found in response');
     } catch (e: any) {
         logger.error(`Failed to fetch Garmin User ID: ${e}`);
@@ -44,10 +47,13 @@ export async function getGarminPermissions(accessToken: string): Promise<string[
                     Authorization: `Bearer ${accessToken}`,
                 },
             });
+
             const permissionsData = typeof permissionsResponse === 'string' ? JSON.parse(permissionsResponse) : permissionsResponse;
+
             if (permissionsData && Array.isArray(permissionsData.permissions)) {
                 return permissionsData.permissions;
             }
+
             return [];
         } catch (e: any) {
             const statusCode = e.statusCode || (e.output && e.output.statusCode);
@@ -59,10 +65,12 @@ export async function getGarminPermissions(accessToken: string): Promise<string[
                 delayMs *= 2; // Exponential backoff: 1s, 2s, 4s
             } else {
                 logger.error(`Failed to fetch Garmin Permissions after ${attempt + 1} attempts: ${e}`);
+
                 return [];
             }
         }
     }
+
     return [];
 }
 

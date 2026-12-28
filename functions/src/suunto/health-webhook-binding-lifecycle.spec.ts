@@ -7,6 +7,7 @@ const PROVIDER_ACCOUNT_DIGEST = createHash('sha256').update('provider-1').digest
 const hoisted = vi.hoisted(() => {
   const state: Record<string, Record<string, unknown> | undefined> = {};
   const bindingRef = { path: 'suuntoHealthWebhookAccountBindings/digest' };
+
   const tokenRef = {
     path: 'suuntoAppAccessTokens/user-1/tokens/provider-1',
     get: vi.fn(async () => ({
@@ -16,20 +17,26 @@ const hoisted = vi.hoisted(() => {
       data: () => state.token,
     })),
   };
+
   const tokenSnapshot = {
     id: 'provider-1',
     ref: tokenRef,
     data: () => state.token,
   };
+
   const tokenRootRef = {
     path: 'suuntoAppAccessTokens/user-1',
     collection: vi.fn(() => ({ doc: vi.fn(() => tokenRef) })),
   };
+
   const serviceMetaRef = { path: 'users/user-1/meta/SuuntoApp' };
+
   const userRef = {
     collection: vi.fn(() => ({ doc: vi.fn(() => serviceMetaRef) })),
   };
+
   const transactionSet = vi.fn();
+
   const transactionGet = vi.fn(async (ref: unknown) => {
     const key = ref === bindingRef
       ? 'binding'
@@ -40,14 +47,18 @@ const hoisted = vi.hoisted(() => {
           : ref === serviceMetaRef
             ? 'serviceMeta'
             : null;
+
     if (!key) throw new Error('Unexpected transaction read.');
     const data = state[key];
+
     return { exists: data !== undefined, data: () => data };
   });
+
   const db = {
     collection: vi.fn((name: string) => ({
       doc: vi.fn(() => {
         if (name === 'suuntoHealthWebhookAccountBindings') return bindingRef;
+
         if (name === 'users') return userRef;
         throw new Error(`Unexpected collection ${name}`);
       }),
@@ -57,6 +68,7 @@ const hoisted = vi.hoisted(() => {
       set: transactionSet,
     })),
   };
+
   return {
     bindingRef,
     db,
@@ -75,19 +87,23 @@ const hoisted = vi.hoisted(() => {
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardStateInTransaction: hoisted.deletionGuard,
 }));
+
 vi.mock('../service-token-store', () => ({
   getServiceTokenRootDocumentRef: vi.fn(() => hoisted.tokenRootRef),
   SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD: 'disconnectOperationGeneration',
   doesServiceDisconnectOperationPermitTokenUse: vi.fn((data?: Record<string, unknown>) =>
     !data?.disconnectOperationGeneration),
 }));
+
 vi.mock('../service-disconnect-pending-state', () => ({
   isServiceDisconnectPendingData: vi.fn((data?: Record<string, unknown>) =>
     data?.disconnectState === 'disconnect_pending'),
 }));
+
 vi.mock('../tokens', () => ({
   getTokenData: (...args: unknown[]) => hoisted.getTokenData(...args),
 }));
+
 import {
   areSuuntoWebhookWriteLifecycleGuardsContinuous,
   captureActiveSuuntoWebhookWriteLifecycleGuards,
@@ -226,9 +242,11 @@ describe('Suunto Health webhook account binding lifecycle', () => {
     )).resolves.toBe('current');
 
     expect(hoisted.getTokenData).not.toHaveBeenCalled();
+
     const tokenGeneration = hoisted.transactionSet.mock.calls.find(
       ([ref]) => ref === hoisted.tokenRef,
     )?.[1]?.tokenCredentialGeneration;
+
     expect(tokenGeneration).toEqual(expect.any(String));
     expect(hoisted.transactionSet).toHaveBeenCalledWith(
       hoisted.tokenRootRef,
@@ -321,6 +339,7 @@ describe('Suunto Health webhook account binding lifecycle', () => {
         ...providerVerifiedCredential,
         accessToken: 'replacement-access-token',
       };
+
       return {
         id: 'provider-1',
         ref: hoisted.tokenRef,
@@ -572,6 +591,7 @@ describe('Suunto Health webhook account binding lifecycle', () => {
         expectedFields: { activeOAuthCredentialGeneration: 'root-generation-1' },
       }],
     };
+
     const rotatedCredential = {
       ...initial,
       requiredExistingTokenCredential: { accessToken: 'new-access', credentialGeneration: 'generation-1' },
@@ -604,10 +624,12 @@ describe('Suunto Health webhook account binding lifecycle', () => {
         },
       }],
     };
+
     const rotatedCredential = {
       ...initial,
       requiredExistingTokenCredential: { accessToken: 'new-access', credentialGeneration: 'generation-1' },
     };
+
     const replacedConnection = {
       ...rotatedCredential,
       additionalRequiredDocumentFieldValues: [{

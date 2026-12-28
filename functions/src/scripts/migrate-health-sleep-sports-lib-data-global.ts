@@ -8,6 +8,7 @@ const LOG_PREFIX = '[sports-lib-health-sleep-global-migration]';
 async function main(): Promise<void> {
     const summary = await runSportsLibDataGlobalMigration(process.argv.slice(2));
     process.stdout.write(`${LOG_PREFIX} Summary ${JSON.stringify(summary)}\n`);
+
     if (hasBlockingSportsLibDataGlobalMigrationResult(summary)) process.exitCode = 1;
 }
 

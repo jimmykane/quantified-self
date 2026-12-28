@@ -610,7 +610,7 @@ describe('ToolsComparePageComponent', () => {
     expect(hapticsServiceMock.warning).toHaveBeenCalled();
   });
 
-  it('renders the saved comparisons panel before upload controls when the saved route is focused', async () => {
+  it('shows the saved comparisons panel and hides upload controls on the saved route', async () => {
     component.showSavedComparisonsFirst.set(true);
     userSubject.next(new User('user-1'));
     await Promise.resolve();
@@ -620,6 +620,8 @@ describe('ToolsComparePageComponent', () => {
     const panel = fixture.nativeElement.querySelector('.comparison-panel');
     expect(panel.firstElementChild.classList.contains('saved-panel')).toBe(true);
     expect(panel.lastElementChild.classList.contains('upload-panel')).toBe(true);
+    expect(panel.lastElementChild.hidden).toBe(true);
+    expect(panel.firstElementChild.hidden).toBe(false);
     expect(fixture.nativeElement.querySelector('a[href="/tools/compare/saved"]').getAttribute('aria-selected')).toBe('true');
     expect(fixture.nativeElement.querySelector('a[href="/tools/compare"]').getAttribute('aria-selected')).toBe('false');
     expect(text).not.toContain('Previous comparisons');
@@ -676,12 +678,14 @@ describe('ToolsComparePageComponent', () => {
     expectDraft();
     expect(harness.routeDebugElement!.componentInstance).toBe(workspace);
     expect(harness.routeNativeElement!.querySelector('.comparison-panel')?.firstElementChild).toBe(originalSaved);
+    expect(originalUpload?.hasAttribute('hidden')).toBe(true);
     expect(harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]')).toBe(originalTabs);
     expect(comparisonServiceMock.getBenchmarkComparisonPage).toHaveBeenCalledTimes(initialRequestCount);
     await clickSection('/tools/compare');
     expectDraft();
     expect(harness.routeDebugElement!.componentInstance).toBe(workspace);
     expect(harness.routeNativeElement!.querySelector('.comparison-panel')?.firstElementChild).toBe(originalUpload);
+    expect(originalUpload?.hasAttribute('hidden')).toBe(false);
     expect(harness.routeNativeElement!.querySelector('nav[mat-tab-nav-bar]')).toBe(originalTabs);
     expect(comparisonServiceMock.getBenchmarkComparisonPage).toHaveBeenCalledTimes(initialRequestCount);
     expect(analyticsServiceMock.logToolCompareView).toHaveBeenLastCalledWith('new', true);
@@ -878,10 +882,13 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     expect(component.needsAccountSetup()).toBe(true);
+
     const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
     expect(input.disabled).toBe(true);
+
     const setupButton = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
-      .find(button => button.textContent?.includes('Finish account setup'));
+      .find(button => button.textContent?.includes('Finish account setup') && !button.closest('[hidden]'));
+
     expect(setupButton).toBeTruthy();
     setupButton.click();
     await fixture.whenStable();
@@ -895,21 +902,13 @@ describe('ToolsComparePageComponent', () => {
     expect(comparisonServiceMock.createComparison).not.toHaveBeenCalled();
   });
 
-  it('offers optional QS help after a saved comparison and navigates only when selected', async () => {
+  it('omits the Explore more of QS link when comparisons exist', async () => {
     userSubject.next(new User('user-1'));
     await Promise.resolve();
-    fixture.detectChanges();
-    const exploreButton = () => (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
-      .find(button => button.textContent?.includes('Explore more of QS'));
-    expect(exploreButton()).toBeUndefined();
     component.comparisons.set([makeComparisonEvent('first-comparison')]);
     fixture.detectChanges();
-    expect(exploreButton()).toBeTruthy();
-    expect(routerNavigateSpy).not.toHaveBeenCalled();
-    exploreButton()!.click();
-    await fixture.whenStable();
-    expect(routerNavigateSpy).toHaveBeenCalledWith(['/help'], { fragment: 'getting-started' });
-    expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+
+    expect(fixture.nativeElement.textContent).not.toContain('Explore more of QS');
   });
 
   it('shows file-specific guidance when recordings are selected', async () => {
@@ -1676,16 +1675,16 @@ describe('ToolsComparePageComponent', () => {
     expect(sharedTableControls).toContain('.facet-filter-field');
   });
 
-  it('keeps saved comparison bulk actions inside the visible scroll area', () => {
+  it('keeps saved comparison bulk actions within the horizontal scroller and allows page scrolling', () => {
     const styles = readFileSync('src/app/components/tools/tools-compare-page.component.scss', 'utf8');
+    const tableShellStyles = styles.match(/\.comparison-table-shell\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
     const selectionToolbarStyles = styles.match(/\.comparison-selection-toolbar\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
 
     expect(styles).toContain('max-width: 100%;');
     expect(styles).toContain('min-width: 0;');
     expect(styles).toContain('overflow: auto;');
-    expect(styles).toContain('overscroll-behavior: contain;');
-    expect(styles).toContain('scrollbar-gutter: stable;');
-    expect(styles).toContain('-webkit-overflow-scrolling: touch;');
+    expect(tableShellStyles).not.toContain('max-height');
+    expect(tableShellStyles).not.toContain('overscroll-behavior: contain');
     expect(selectionToolbarStyles).toContain('position: sticky;');
     expect(selectionToolbarStyles).toContain('left: 0;');
     expect(selectionToolbarStyles).toContain('width: 100%;');

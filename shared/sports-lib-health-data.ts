@@ -179,6 +179,7 @@ function formatSportsLibScalarValue(
 ): HealthMetricSportsLibDisplay | null {
   try {
     const display = resolveUnitAwareDisplayStat(new dataClass(value as never), unitSettings, options);
+
     return display ? { value: display.value, unit: display.unit } : null;
   } catch {
     return null;
@@ -214,12 +215,14 @@ export function formatCanonicalSleepMetricSportsLibValue(
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
+
   return prototype === Object.prototype || prototype === null;
 }
 
 function assertExactKeys(value: Record<string, unknown>, expected: readonly string[], context: string): void {
   const keys = Object.keys(value).sort();
   const expectedKeys = [...expected].sort();
+
   if (keys.length !== expectedKeys.length || keys.some((key, index) => key !== expectedKeys[index])) {
     throw new SportsLibDataValidationError(`${context} has unknown or missing fields.`);
   }
@@ -243,8 +246,10 @@ function decodeScalarJson(
   if (!isPlainRecord(value)) {
     throw new SportsLibDataValidationError(`${context} must be canonical Sports Lib JSON.`);
   }
+
   assertExactKeys(value, [dataClass.type], context);
   const scalar = value[dataClass.type];
+
   if (!isScalar(scalar)) {
     throw new SportsLibDataValidationError(`${context} must contain a finite scalar.`);
   }
@@ -252,15 +257,19 @@ function decodeScalarJson(
   try {
     const instance = dataClass.fromJSON(value as DataJSONInterface);
     const decoded = instance.getValue();
+
     if (!isScalar(decoded) || !scalarsEqual(decoded, scalar)) {
       throw new Error('Sports Lib scalar did not round-trip exactly.');
     }
+
     const roundTripJson = instance.toJSON() as Record<string, unknown>;
+
     if (!isPlainRecord(roundTripJson)
       || Object.keys(roundTripJson).length !== 1
       || !scalarsEqual(roundTripJson[dataClass.type], scalar)) {
       throw new Error('Sports Lib JSON did not round-trip exactly.');
     }
+
     return decoded;
   } catch {
     throw new SportsLibDataValidationError(`${context} failed strict Sports Lib rehydration.`);
@@ -275,12 +284,15 @@ function encodeScalarJson(
   if (!isScalar(value)) {
     throw new SportsLibDataValidationError(`${context} must be a finite scalar.`);
   }
+
   try {
     const json = new dataClass(value as never).toJSON();
     const decoded = decodeScalarJson(dataClass, json, context);
+
     if (!scalarsEqual(decoded, value)) {
       throw new Error('Sports Lib scalar changed during serialization.');
     }
+
     return json;
   } catch (error) {
     if (error instanceof SportsLibDataValidationError) throw error;
@@ -297,15 +309,20 @@ function decodeEnvelope<TKey extends string>(
   if (!isPlainRecord(value)) {
     throw new SportsLibDataValidationError(`${context} must be a versioned object.`);
   }
+
   assertExactKeys(value, ['schemaVersion', 'metrics'], context);
+
   if (value.schemaVersion !== SPORTS_LIB_DATA_SCHEMA_VERSION) {
     throw new SportsLibDataValidationError(`${context} has an unsupported schema version.`);
   }
+
   if (!isPlainRecord(value.metrics)) {
     throw new SportsLibDataValidationError(`${context}.metrics must be an object.`);
   }
+
   const metrics = value.metrics;
   const metricKeys = Object.keys(metrics);
+
   if (metricKeys.length === 0 || metricKeys.some(key => !allowedKeys.has(key))) {
     throw new SportsLibDataValidationError(`${context}.metrics contains no known metrics or an unknown metric.`);
   }
@@ -313,6 +330,7 @@ function decodeEnvelope<TKey extends string>(
   return metricKeys.reduce<Partial<Record<TKey, HealthScalar>>>((decoded, key) => {
     const typedKey = key as TKey;
     decoded[typedKey] = decodeScalarJson(classes[typedKey], metrics[key], `${context}.${key}`);
+
     return decoded;
   }, {});
 }
@@ -330,27 +348,34 @@ function assertLegacyScalar(
 export function encodeHealthMetricSportsLibData(entry: HealthMetricEntry): HealthMetricEntry {
   if (entry.kind !== 'value' || !entry.canonical) return entry;
   const definition = HEALTH_METRIC_CATALOG[entry.metricId];
+
   if (entry.normalizationStatus !== HEALTH_NORMALIZATION_STATUSES.Canonical
     || entry.valueType !== definition.valueType) {
     throw new SportsLibDataValidationError(`Health metric ${entry.metricId} has conflicting canonical semantics.`);
   }
+
   if (entry.canonical.unit !== definition.canonicalUnit) {
     throw new SportsLibDataValidationError(`Health metric ${entry.metricId} has a non-canonical unit.`);
   }
+
   const dataClass = HEALTH_SPORTS_LIB_CLASSES[entry.metricId];
+
   const metrics: SportsLibDataEnvelope<'value' | 'goal'>['metrics'] = {
     value: encodeScalarJson(dataClass, entry.canonical.value, `Health metric ${entry.metricId}.value`),
   };
+
   if (entry.goal?.canonical) {
     if (entry.goal.canonical.unit !== definition.canonicalUnit) {
       throw new SportsLibDataValidationError(`Health metric ${entry.metricId} goal has a non-canonical unit.`);
     }
+
     metrics.goal = encodeScalarJson(
       dataClass,
       entry.goal.canonical.value,
       `Health metric ${entry.metricId}.goal`,
     );
   }
+
   return {
     ...entry,
     sportsLibData: {
@@ -364,45 +389,58 @@ export function decodeHealthMetricSportsLibData(entry: HealthMetricEntry): Healt
   if (!isHealthMetricId(entry.metricId)) {
     throw new SportsLibDataValidationError('A Health metric has an unknown canonical identity.');
   }
+
   if (entry.kind !== 'value' && entry.kind !== 'sleep_reference') {
     throw new SportsLibDataValidationError('A Health metric has an unknown entry kind.');
   }
+
   if (entry.kind === 'sleep_reference') {
     if (Object.prototype.hasOwnProperty.call(entry, 'sportsLibData')) {
       throw new SportsLibDataValidationError('A Health sleep reference cannot contain Sports Lib scalar JSON.');
     }
+
     return entry;
   }
+
   if (entry.sportsLibData === undefined) return entry;
   const dataClass = HEALTH_SPORTS_LIB_CLASSES[entry.metricId];
   const definition = HEALTH_METRIC_CATALOG[entry.metricId];
+
   if (entry.normalizationStatus !== HEALTH_NORMALIZATION_STATUSES.Canonical
     || entry.valueType !== definition.valueType) {
     throw new SportsLibDataValidationError(`Health metric ${entry.metricId} has conflicting canonical semantics.`);
   }
+
   const decoded = decodeEnvelope(
     entry.sportsLibData,
     HEALTH_ENVELOPE_KEYS,
     { value: dataClass, goal: dataClass },
     `Health metric ${entry.metricId}.sportsLibData`,
   );
+
   if (decoded.value === undefined) {
     throw new SportsLibDataValidationError(`Health metric ${entry.metricId} is missing its canonical value.`);
   }
+
   if (entry.goal?.canonical && decoded.goal === undefined) {
     throw new SportsLibDataValidationError(`Health metric ${entry.metricId} is missing its canonical goal.`);
   }
+
   assertLegacyScalar(entry.canonical?.value, decoded.value, `Health metric ${entry.metricId}.value`);
+
   if (entry.canonical && entry.canonical.unit !== definition.canonicalUnit) {
     throw new SportsLibDataValidationError(`Health metric ${entry.metricId} has a conflicting legacy unit.`);
   }
 
   let goal = entry.goal;
+
   if (decoded.goal !== undefined) {
     assertLegacyScalar(entry.goal?.canonical?.value, decoded.goal, `Health metric ${entry.metricId}.goal`);
+
     if (entry.goal?.canonical && entry.goal.canonical.unit !== definition.canonicalUnit) {
       throw new SportsLibDataValidationError(`Health metric ${entry.metricId} goal has a conflicting legacy unit.`);
     }
+
     goal = {
       ...entry.goal,
       canonical: { value: decoded.goal, unit: definition.canonicalUnit },
@@ -414,7 +452,9 @@ export function decodeHealthMetricSportsLibData(entry: HealthMetricEntry): Healt
     canonical: { value: decoded.value, unit: definition.canonicalUnit },
     goal,
   };
+
   delete decodedEntry.sportsLibData;
+
   return decodedEntry;
 }
 
@@ -454,6 +494,7 @@ export function encodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(se
       `Sleep metric ${SLEEP_SPORTS_LIB_METRIC_FIELDS.Duration}`,
     ),
   };
+
   setSleepMetric(metrics, SLEEP_SPORTS_LIB_METRIC_FIELDS.InBedDuration, session.inBedDurationSeconds);
   setSleepMetric(metrics, SLEEP_SPORTS_LIB_METRIC_FIELDS.DeepDuration, session.stageDurationsSeconds?.[SLEEP_STAGES.Deep]);
   setSleepMetric(metrics, SLEEP_SPORTS_LIB_METRIC_FIELDS.LightDuration, session.stageDurationsSeconds?.[SLEEP_STAGES.Light]);
@@ -482,12 +523,14 @@ export function encodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(se
 
 export function decodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(session: T): T {
   if (session.sportsLibData === undefined) return session;
+
   const decoded = decodeEnvelope(
     session.sportsLibData,
     SLEEP_ENVELOPE_KEYS,
     SLEEP_SPORTS_LIB_CLASSES,
     'Sleep session sportsLibData',
   );
+
   if (decoded.duration === undefined) {
     throw new SportsLibDataValidationError('Sleep session is missing its canonical duration.');
   }
@@ -511,12 +554,15 @@ export function decodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(se
     maximumSpo2: session.vitals?.maxSpo2Percent,
     averageRespiration: session.vitals?.averageRespirationBrpm,
   };
+
   for (const field of Object.values(SLEEP_SPORTS_LIB_METRIC_FIELDS)) {
     const legacyValue = legacyValues[field];
+
     if (legacyValue !== undefined && legacyValue !== null && decoded[field] === undefined) {
       throw new SportsLibDataValidationError(`Sleep metric ${field} is missing from Sports Lib JSON.`);
     }
   }
+
   for (const [field, decodedValue] of Object.entries(decoded)) {
     assertLegacyScalar(
       legacyValues[field as SleepSportsLibMetricField],
@@ -526,16 +572,23 @@ export function decodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(se
   }
 
   const stageDurationsSeconds = { ...(session.stageDurationsSeconds || {}) };
+
   if (decoded.deepDuration !== undefined) stageDurationsSeconds[SLEEP_STAGES.Deep] = decoded.deepDuration as number;
+
   if (decoded.lightDuration !== undefined) stageDurationsSeconds[SLEEP_STAGES.Light] = decoded.lightDuration as number;
+
   if (decoded.remDuration !== undefined) stageDurationsSeconds[SLEEP_STAGES.Rem] = decoded.remDuration as number;
+
   if (decoded.awakeDuration !== undefined) stageDurationsSeconds[SLEEP_STAGES.Awake] = decoded.awakeDuration as number;
+
   if (decoded.unmeasurableDuration !== undefined) stageDurationsSeconds[SLEEP_STAGES.Unmeasurable] = decoded.unmeasurableDuration as number;
+
   if (decoded.unknownDuration !== undefined) stageDurationsSeconds[SLEEP_STAGES.Unknown] = decoded.unknownDuration as number;
 
   const score = decoded.score === undefined
     ? session.score
     : { ...session.score, value: decoded.score as number };
+
   const hasDecodedVitals = [
     decoded.averageHeartRate,
     decoded.minimumHeartRate,
@@ -546,16 +599,26 @@ export function decodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(se
     decoded.maximumSpo2,
     decoded.averageRespiration,
   ].some(value => value !== undefined);
+
   let vitals = session.vitals;
+
   if (hasDecodedVitals) {
     const normalizedVitals = { ...(session.vitals || {}) };
+
     if (decoded.averageHeartRate !== undefined) normalizedVitals.averageHeartRateBpm = decoded.averageHeartRate as number;
+
     if (decoded.minimumHeartRate !== undefined) normalizedVitals.minimumHeartRateBpm = decoded.minimumHeartRate as number;
+
     if (decoded.restingHeartRate !== undefined) normalizedVitals.restingHeartRateBpm = decoded.restingHeartRate as number;
+
     if (decoded.averageHrv !== undefined) normalizedVitals.averageHrvMs = decoded.averageHrv as number;
+
     if (decoded.overnightHrv !== undefined) normalizedVitals.overnightHrvMs = decoded.overnightHrv as number;
+
     if (decoded.hrvSampleCount !== undefined) normalizedVitals.hrvSampleCount = decoded.hrvSampleCount as number;
+
     if (decoded.maximumSpo2 !== undefined) normalizedVitals.maxSpo2Percent = decoded.maximumSpo2 as number;
+
     if (decoded.averageRespiration !== undefined) normalizedVitals.averageRespirationBrpm = decoded.averageRespiration as number;
     vitals = normalizedVitals;
   }
@@ -570,7 +633,9 @@ export function decodeSleepSessionSportsLibData<T extends SleepMetricCarrier>(se
     score,
     vitals,
   };
+
   delete decodedSession.sportsLibData;
+
   return decodedSession;
 }
 

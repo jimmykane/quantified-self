@@ -8,6 +8,8 @@ import { COROS_API_REQUEST_TIMEOUT_MS } from './constants';
 import { createCOROSActivityFITFixture } from '../../test-utils/coros-activity-fit';
 import { prepareCOROSActivityFITUpload } from './activity-fit';
 import { sessionlessFixture } from '../../test-utils/fit-activity-session';
+import { isSendWindowOpen } from '../activity-send/policy';
+import { ProviderOperationError } from '../shared/provider-operation-error';
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(),
@@ -103,7 +105,9 @@ import {
 } from './activities';
 
 type ActivityCallableRequest = Parameters<typeof importActivityToCOROSAPI>[0];
+
 type ActivityStatusCallableRequest = Parameters<typeof getCOROSAPIWorkoutFileUploadStatus>[0];
+
 type ActivityUploadCountOptions = NonNullable<Parameters<typeof getCOROSActivityUploadStatus>[3]>;
 
 const activeUserGuard = {
@@ -119,6 +123,7 @@ function tokenSnapshot(openId = 'open-id-1') {
     exists: true,
     data: () => ({ openId }),
   };
+
   return {
     ...snapshot,
     ref: { get: vi.fn().mockResolvedValue(snapshot) },
@@ -217,6 +222,7 @@ describe('COROS asynchronous activity uploads', () => {
     'direct sport %i fingerprints and posts the same prepared FIT (GPS=%s, empty fields=%s)', async (sport, withGPS, emptyFields) => {
       const input = createCOROSActivityFITFixture({ sport, withGPS, subSport: sport === 4 ? 14 : undefined,
         withSubSport: sport === 4, emptyNativeFields: emptyFields ? 'zero' : undefined });
+
       const original = Buffer.from(input);
       const converted = prepareCOROSActivityFITUpload(input);
       await importActivityToCOROSAPI(activityRequest(input));
@@ -479,13 +485,16 @@ describe('COROS asynchronous activity uploads', () => {
   it.each([1, 2, 99, 'PRIVATE', [-1]])('does not emit a sport-failure alert for non-failed or malformed status %s', async status => {
     vi.mocked(logger.warn).mockClear();
     mocks.get.mockResolvedValueOnce(JSON.stringify({ result: '0000', data: [{ uploadId: '42', status }] }));
+
     try { await getCOROSActivityUploadStatus('test-user-id', '42', 'open-id-1'); } catch { /* Existing status policy is unchanged. */ }
+
     expect(logger.warn).not.toHaveBeenCalledWith('[COROSActivityUpload] Processing failed.', expect.anything());
     expect(mocks.post).not.toHaveBeenCalled();
   });
 
   it.each(['init', 'status'])('keeps explicit unsupported-file result 5096 permanent during %s', async phase => {
     const response = JSON.stringify({ result: '5096', message: 'Unsupported workout data' });
+
     if (phase === 'init') mocks.post.mockResolvedValueOnce(response);
     else mocks.get.mockResolvedValueOnce(response);
 
@@ -512,14 +521,65 @@ describe('COROS asynchronous activity uploads', () => {
   it('does not send Generic with a stale credential generation after same-account reconnect', async () => {
     const snapshot = (generation: string) => ({ ...tokenSnapshot(), data: () => ({ tokenCredentialGeneration: generation }) });
     mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('original-generation'));
+
     const beforeProviderRequest = vi.fn(async () => {
       mocks.getActiveCOROSTokenSnapshot.mockResolvedValue(snapshot('changed-generation'));
     });
+
+    const beforeProviderDispatch = vi.fn();
     await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
-      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest,
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest, beforeProviderDispatch,
     })).rejects.toMatchObject({ disposition: 'auth_required', providerUserId: 'open-id-1' });
     expect(beforeProviderRequest).toHaveBeenCalledTimes(1);
+    expect(beforeProviderDispatch).not.toHaveBeenCalled();
     expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it.each(['stop', 'expiry'])('rechecks the Send window after the post-callback credential lookup (%s)', async closure => {
+    const operation = { state: 'confirmed', stopped: false, expiresAt: Date.now() + 60_000 };
+    const closedCode = closure === 'stop' ? 'send_stopped' : 'send_source_expired';
+
+    const assertSendOpen = vi.fn(async () => {
+      if (!isSendWindowOpen(operation)) {
+        throw new ProviderOperationError({ serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init',
+          disposition: 'permanent', code: closedCode, message: 'Send window closed.' });
+      }
+    });
+
+    const beforeProviderRequest = vi.fn(async () => {
+      await assertSendOpen();
+      mocks.getActiveCOROSTokenSnapshot.mockImplementationOnce(async () => {
+        if (closure === 'stop') operation.stopped = true;
+        else operation.expiresAt = Date.now() - 1;
+
+        return tokenSnapshot();
+      });
+    });
+
+    const beforeProviderDispatch = vi.fn(assertSendOpen);
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderRequest, beforeProviderDispatch,
+    })).rejects.toMatchObject({ disposition: 'permanent', code: closedCode });
+    expect(mocks.getActiveCOROSTokenSnapshot).toHaveBeenCalledTimes(4);
+    expect(beforeProviderRequest).toHaveBeenCalledOnce();
+    expect(beforeProviderDispatch).toHaveBeenCalledOnce();
+    expect(assertSendOpen).toHaveBeenCalledTimes(2);
+    expect(mocks.post).not.toHaveBeenCalled();
+  });
+
+  it('runs the final dispatch guard after every definitive token refresh before another POST', async () => {
+    const beforeProviderDispatch = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new ProviderOperationError({
+      serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
+      code: 'send_stopped', message: 'Send window closed.',
+    }));
+
+    mocks.post.mockResolvedValueOnce(JSON.stringify({ result: '5006', message: 'Invalid authorization' }));
+    await expect(uploadActivityFileToCOROS('test-user-id', Buffer.from('fit-data'), {
+      expectedProviderUserId: 'open-id-1', reconcileUncertainPost: true, beforeProviderDispatch,
+    })).rejects.toMatchObject({ code: 'send_stopped' });
+    expect(beforeProviderDispatch).toHaveBeenCalledTimes(2);
+    expect(mocks.getTokenData).toHaveBeenCalledTimes(2);
+    expect(mocks.post).toHaveBeenCalledTimes(1);
   });
 
   it('retains the upload operation when COROS returns an unknown status', async () => {

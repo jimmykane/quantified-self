@@ -61,9 +61,11 @@ function logRouteQueueResult(notificationId: string, queueItemId: string, outcom
 
 function getRequestHeader(req: functions.https.Request, headerName: string): string | null {
   const headerValue = typeof req.get === 'function' ? req.get(headerName) : req.headers[headerName.toLowerCase()];
+
   if (Array.isArray(headerValue)) {
     return asString(headerValue[0]);
   }
+
   return asString(headerValue);
 }
 
@@ -76,6 +78,7 @@ function getJsonRouteNotification(body: unknown): {
 } {
   const payload = asRecord(body);
   const route = asRecord(payload.route);
+
   return {
     userName: asString(payload.username),
     routeId: asString(route.id),
@@ -91,6 +94,7 @@ async function updateSuuntoRouteImportMeta(
   providerStatesBySourceKey: Record<string, SuuntoRouteImportProviderState>,
 ): Promise<void> {
   const completedAt = Date.now();
+
   const routeImportStatesByProviderSourceKey = Object.values(providerStatesBySourceKey)
     .sort((left, right) => left.sourceKey.localeCompare(right.sourceKey))
     .map((providerState) => ({
@@ -105,6 +109,7 @@ async function updateSuuntoRouteImportMeta(
         ? { didLastRouteImport: completedAt }
         : {}),
     }));
+
   const completedProviderCount = routeImportStatesByProviderSourceKey
     .filter(providerState => providerState.failureCount === 0)
     .length;
@@ -131,21 +136,27 @@ export const insertSuuntoAppRouteToQueue = functions.region('europe-west2').runW
   secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppRouteToQueue,
 }).https.onRequest(async (req, res) => {
   const signature = getRequestHeader(req, 'X-HMAC-SHA256-Signature');
+
   if (!verifySuuntoWebhookSignature(req.rawBody, signature)) {
     logger.warn('Invalid Suunto route webhook signature');
     res.status(403).send();
+
     return;
   }
 
   const { userName, routeId, routeName, routeCreatedAt, routeModifiedAt } = getJsonRouteNotification(req.body);
+
   if (!userName || !routeId) {
     logger.warn('Suunto route webhook missing username or route.id');
     res.status(200).send();
+
     return;
   }
+
   if (userName.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
     logger.warn('Dropping signed Suunto route webhook with invalid provider account identifier.');
     res.status(200).send();
+
     return;
   }
 
@@ -153,21 +164,28 @@ export const insertSuuntoAppRouteToQueue = functions.region('europe-west2').runW
   const notificationId = createHash('sha256')
     .update(JSON.stringify(['suunto-route', userName, routeId, routeModifiedAt]))
     .digest('hex');
+
   const failedQueueItemIds: string[] = [];
   let phase = 'binding_lookup';
+
   try {
     const firebaseUserIDs = await resolveActiveSuuntoWebhookUserIDs(
       admin.firestore(),
       userName,
     );
+
     if (firebaseUserIDs.length === 0) {
       logger.info('Skipping Suunto route webhook without an active bound connection.', { notificationId });
       res.status(200).send();
+
       return;
     }
+
     phase = 'enqueue';
+
     const queueResults = await Promise.allSettled(firebaseUserIDs.map(async firebaseUserID => {
       const queueItemId = await buildRouteSyncQueueItemId(ServiceNames.SuuntoApp, userName, routeId, firebaseUserID);
+
       try {
         const result = await enqueueRouteSyncQueueItem({
           sourceServiceName: ServiceNames.SuuntoApp,
@@ -179,25 +197,33 @@ export const insertSuuntoAppRouteToQueue = functions.region('europe-west2').runW
           manual: false,
           firebaseUserID,
         });
+
         logRouteQueueResult(notificationId, queueItemId, result.reason === 'user_deleted_or_deleting' ? 'skipped'
           : result.enqueued ? 'enqueued' : result.redispatched ? 'redispatched' : 'already_pending');
+
         return 'queued' as const;
       } catch (error) {
         if (isProviderQueueSkippedWithoutRetryError(error)) {
           logRouteQueueResult(notificationId, queueItemId, 'skipped');
+
           return 'skipped' as const;
         }
+
         failedQueueItemIds.push(queueItemId);
         throw error;
       }
     }));
+
     const failedResult = queueResults.find(
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
+
     if (failedResult) throw failedResult.reason;
+
     const queuedConnectionCount = queueResults.filter(
       result => result.status === 'fulfilled' && result.value === 'queued',
     ).length;
+
     logger.info('Fanned out signed Suunto route webhook.', {
       notificationId,
       statusCode: 200,
@@ -213,8 +239,10 @@ export const insertSuuntoAppRouteToQueue = functions.region('europe-west2').runW
         notificationId,
       });
       res.status(200).send();
+
       return;
     }
+
     const cause = error instanceof UserDeletionGuardReadError ? error.originalError : error;
     const code = asRecord(cause).code;
     logger.error('[SuuntoRouteWebhook] Notification failed', {
@@ -251,6 +279,7 @@ export const addSuuntoAppRoutesToQueue = onCall({
 
   const context = await createSuuntoRouteUploadContext(userID);
   const routeListResult = await listSuuntoRoutes(userID, context);
+
   const summary: SuuntoRouteCatchUpResponse = {
     queuedCount: 0,
     skippedCount: 0,
@@ -258,8 +287,10 @@ export const addSuuntoAppRoutesToQueue = onCall({
     failedProviderCount: routeListResult.failedProviderSourceKeys.length,
     totalCount: routeListResult.routes.length,
   };
+
   const providerStatesBySourceKey = routeListResult.successfulProviderSourceKeys.reduce<Record<string, SuuntoRouteImportProviderState>>((result, sourceKey) => {
     const tokenRef = context.tokenRefs.find(item => item.sourceKey === sourceKey);
+
     if (!tokenRef) {
       return result;
     }
@@ -272,6 +303,7 @@ export const addSuuntoAppRoutesToQueue = onCall({
       failureCount: 0,
       totalCount: 0,
     };
+
     return result;
   }, {});
 
@@ -290,6 +322,7 @@ export const addSuuntoAppRoutesToQueue = onCall({
         totalCount: 0,
       };
     }
+
     providerStatesBySourceKey[providerSourceKey].totalCount++;
 
     try {
@@ -303,6 +336,7 @@ export const addSuuntoAppRoutesToQueue = onCall({
         manual: true,
         firebaseUserID: userID,
       });
+
       if (result.enqueued) {
         summary.queuedCount++;
         providerStatesBySourceKey[providerSourceKey].queuedCount++;
@@ -316,6 +350,7 @@ export const addSuuntoAppRoutesToQueue = onCall({
         providerStatesBySourceKey[providerSourceKey].skippedCount++;
         continue;
       }
+
       logger.error('[SuuntoRouteSync] Failed to queue route during manual catch-up', {
         userID,
         providerUserId: route.providerUserId,
@@ -328,5 +363,6 @@ export const addSuuntoAppRoutesToQueue = onCall({
   }
 
   await updateSuuntoRouteImportMeta(userID, summary, providerStatesBySourceKey);
+
   return summary;
 });

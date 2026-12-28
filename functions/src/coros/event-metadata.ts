@@ -32,9 +32,11 @@ export class COROSEventMetaData {
       // Preserve that legacy shape only until they are re-enqueued with a stable component key.
       serviceFITFileURI: this.queueItem.componentKey ? undefined : this.queueItem.FITFileURI,
     };
+
     for (const [field, value] of Object.entries(optionalMetadata)) {
       if (value !== undefined && value !== null && value !== '') metadata[field] = value;
     }
+
     return metadata;
   }
 }

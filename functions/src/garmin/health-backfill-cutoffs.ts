@@ -8,15 +8,19 @@ import type { GarminHealthSummaryType } from './health-summary-types';
 
 // A long pause must recheck availability, including retries of the same run.
 export const GARMIN_HEALTH_BACKFILL_CUTOFF_MAX_AGE_MS = 60 * 60 * 1_000;
+
 type Cutoffs = ConnectionHistoryRun['garminHealthBackfillCutoffs'];
 
 /** Permission callbacks do not rotate OAuth generations; retain their own authority. */
 export function garminHealthPermissionsRevision(tokenData: Record<string, unknown>): string | null {
   const permissions = tokenData.permissions;
+
   if (permissions != null && (!Array.isArray(permissions) || permissions.some(value => typeof value !== 'string'))) return null;
   const changedAt = tokenData.permissionsLastChangedAt;
+
   if (changedAt != null && ((typeof changedAt !== 'number' && typeof changedAt !== 'string')
     || (typeof changedAt === 'string' && !changedAt.trim()) || !Number.isFinite(Number(changedAt)) || Number(changedAt) < 0)) return null;
+
   return createHash('sha256').update(JSON.stringify([
     permissions == null ? null : [...new Set(permissions as string[])].sort(),
     changedAt == null ? null : Number(changedAt),
@@ -43,13 +47,16 @@ export function knownUnavailableGarminHealthMinimum(
   nowMs = Date.now(),
 ): number | null {
   const cutoff = cutoffs?.[family];
+
   // Equality retains the inclusive final second; overlapping ranges still ask Garmin.
   if (!cutoff || !isFreshCutoff(cutoff, permissionsRevision, nowMs) || rangeEndMs >= cutoff.minimumStartMs) return null;
+
   return cutoff.minimumStartMs;
 }
 
 function matchesExecution(item: SleepSyncQueueItemInterface): boolean {
   const execution = currentHistoryExecution();
+
   return !!execution && !!item.connectionHistoryRunId && execution.runId === item.connectionHistoryRunId
     && execution.userID === item.userID && execution.serviceName === ServiceNames.GarminAPI
     && execution.providerUserId === item.providerUserId;
@@ -69,6 +76,7 @@ export async function readGarminHealthCutoffRun(transaction: admin.firestore.Tra
   const execution = currentHistoryExecution()!;
   const ref = admin.firestore().collection(CONNECTION_HISTORY_COLLECTION).doc(execution.runId);
   const run = (await transaction.get(ref)).data() as ConnectionHistoryRun | undefined;
+
   if (!run || run.processed || run.id !== execution.runId || run.userID !== item.userID
     || run.serviceName !== ServiceNames.GarminAPI || run.providerUserId !== item.providerUserId
     || run.tokenPath !== execution.tokenPath
@@ -76,6 +84,7 @@ export async function readGarminHealthCutoffRun(transaction: admin.firestore.Tra
     || run.credentialGeneration !== item.garminHealthRootOAuthCredentialGeneration
     || run.connectionGeneration !== item.garminHealthConnectionStateGeneration
     || item.rangeStartMs! < run.startMs || item.rangeEndMs! > run.endMs) return null;
+
   return { ref, cutoffs: run.garminHealthBackfillCutoffs };
 }
 
@@ -91,8 +100,10 @@ export function rememberGarminHealthMinimum(
 ): void {
   const nowMs = Date.now();
   const cutoff = { minimumStartMs, observedAtMs, permissionsRevision: permissionsRevision ?? undefined };
+
   if (!isFreshCutoff(cutoff, currentPermissionsRevision, nowMs)) return;
   const previous = run.cutoffs?.[family];
+
   if (previous && isFreshCutoff(previous, currentPermissionsRevision, nowMs)
     && (previous.observedAtMs > observedAtMs
       // Simultaneous observations prefer the boundary that requests more history.

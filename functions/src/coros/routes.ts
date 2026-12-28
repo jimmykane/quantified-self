@@ -85,6 +85,7 @@ function getCOROSBaseUrl(): string {
 
 function sanitizeMultipartValue(value: unknown, fallback = ''): string {
   const normalized = `${value ?? ''}`.replace(/[\r\n]+/g, ' ').trim();
+
   return normalized || fallback;
 }
 
@@ -92,20 +93,25 @@ function getCOROSRouteName(routeFile: RouteFileInterface, fallbackName?: unknown
   const routeName = routeFile.getRoutes()
     .map(route => sanitizeMultipartValue(route.name))
     .find(Boolean);
+
   const fileName = sanitizeMultipartValue(routeFile.name);
+
   const fallback = sanitizeMultipartValue(fallbackName, 'Quantified Self route')
     .replace(/\.(?:fit|gpx)$/i, '');
+
   return (routeName || fileName || fallback || 'Quantified Self route').slice(0, MAX_COROS_ROUTE_NAME_LENGTH);
 }
 
 function getRouteMetric(routeFile: RouteFileInterface, type: string): number | null {
   const value = routeFile.getStats().get(type)?.getValue?.();
+
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function getRouteCreatedAtSeconds(routeFile: RouteFileInterface): number {
   const createdAt = routeFile.createdAt;
   const time = createdAt instanceof Date ? createdAt.getTime() : Number.NaN;
+
   return Math.floor((Number.isFinite(time) ? time : Date.now()) / 1000);
 }
 
@@ -135,6 +141,7 @@ export function resolveCOROSRouteType(
     || activityType.includes('velo')
     || activityType.includes('spin')
   ));
+
   return isCycling ? COROS_BIKE_ROUTE_TYPE : COROS_RUNNING_ROUTE_TYPE;
 }
 
@@ -155,7 +162,9 @@ export function createCOROSRouteId(
     .update('\0')
     .update(gpxContent)
     .digest('hex');
+
   const routeId = BigInt(`0x${digest.slice(0, 16)}`) & ((1n << 63n) - 1n);
+
   return `${routeId === 0n ? 1n : routeId}`;
 }
 
@@ -202,9 +211,12 @@ function buildCOROSRouteMultipartBody(params: {
   appendMultipartField(parts, boundary, 'distance', params.distance.toFixed(2));
   appendMultipartField(parts, boundary, 'timestamp', params.timestamp);
   appendMultipartField(parts, boundary, 'language', 'en-US');
+
   if (params.duration !== undefined) appendMultipartField(parts, boundary, 'duration', params.duration);
+
   if (params.elevationGain !== undefined) appendMultipartField(parts, boundary, 'elevationGain', params.elevationGain.toFixed(2));
   parts.push(Buffer.from(`--${boundary}--\r\n`));
+
   return { body: Buffer.concat(parts), contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
@@ -223,6 +235,7 @@ function parseCOROSRouteResponse(rawResponse: unknown): COROSRouteResponse {
       });
     }
   }
+
   if (rawResponse && typeof rawResponse === 'object') return rawResponse as COROSRouteResponse;
   throw new ProviderOperationError({
     serviceName: ServiceNames.COROSAPI,
@@ -236,6 +249,7 @@ function parseCOROSRouteResponse(rawResponse: unknown): COROSRouteResponse {
 
 function statusCodeFromError(error: unknown): number | undefined {
   const statusCode = Number((error as { statusCode?: unknown } | null)?.statusCode);
+
   return Number.isFinite(statusCode) ? statusCode : undefined;
 }
 
@@ -246,6 +260,7 @@ function toCOROSRouteRequestError(
 ): ProviderOperationError {
   if (isProviderOperationError(error)) return error;
   const statusCode = statusCodeFromError(error);
+
   if (isTerminalServiceAuthError(error) || statusCode === 401) {
     return new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI,
@@ -259,6 +274,7 @@ function toCOROSRouteRequestError(
       dlqContext: 'COROS_ROUTE_UPLOAD_AUTH_REQUIRED',
     });
   }
+
   if (statusCode === 403) {
     return new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI,
@@ -272,10 +288,12 @@ function toCOROSRouteRequestError(
       dlqContext: 'COROS_ROUTE_UPLOAD_PERMISSION_REQUIRED',
     });
   }
+
   const retryable = statusCode === 408
     || statusCode === 429
     || (statusCode !== undefined && statusCode >= 500)
     || isTransientProviderTransportError(error);
+
   return new ProviderOperationError({
     serviceName: ServiceNames.COROSAPI,
     operation: 'route_upload',
@@ -300,6 +318,7 @@ function toCOROSRouteResultError(
   providerRouteId: string,
 ): ProviderOperationError {
   const providerCode = `${response.result || ''}`.trim() || 'unknown';
+
   const common = {
     serviceName: ServiceNames.COROSAPI,
     operation: 'route_upload' as const,
@@ -307,6 +326,7 @@ function toCOROSRouteResultError(
     providerUserId,
     providerOperationId: providerRouteId,
   };
+
   if (providerCode === '5006' || providerCode === '5010') {
     return new ProviderOperationError({
       ...common,
@@ -316,6 +336,7 @@ function toCOROSRouteResultError(
       dlqContext: 'COROS_ROUTE_UPLOAD_AUTH_REQUIRED',
     });
   }
+
   if (providerCode === '30009') {
     return new ProviderOperationError({
       ...common,
@@ -325,6 +346,7 @@ function toCOROSRouteResultError(
       dlqContext: 'COROS_ROUTE_UPLOAD_PERMISSION_REQUIRED',
     });
   }
+
   return new ProviderOperationError({
     ...common,
     disposition: 'permanent',
@@ -353,12 +375,15 @@ function assertCOROSRouteUploadRolloutAccess(userID: string): void {
 async function assertCOROSRouteUploadAllowed(userID: string, phase: string): Promise<void> {
   assertCOROSRouteUploadRolloutAccess(userID);
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
     throw new UserDeletionGuardReadError(userID, `coros_route_upload:${phase}`, error);
   }
+
   if (deletionGuard.shouldSkip) throw new COROSRouteUploadSkippedForDeletedUserError(userID, phase);
+
   if (await isServiceDisconnectPendingForUser(userID, SERVICE_NAME)) {
     throw new ProviderPendingDisconnectError(userID, ServiceNames.COROSAPI, phase);
   }
@@ -372,29 +397,37 @@ async function withActiveCOROSRouteToken<T>(
   await assertCOROSRouteUploadAllowed(userID, 'before_token_lookup');
   const selectedSnapshot = await getActiveCOROSTokenSnapshot(userID, expectedProviderUserId);
   const providerUserId = selectedSnapshot.id;
+
   if (expectedProviderUserId && providerUserId !== expectedProviderUserId) {
     throw new HttpsError('unauthenticated', 'The selected COROS account changed before the route could be sent.');
   }
 
   const execute = async (forceRefresh: boolean): Promise<T> => {
     const currentSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
+
     if (currentSnapshot.id !== providerUserId) {
       throw new HttpsError('unauthenticated', 'The selected COROS account changed before the route could be sent.');
     }
+
     let token: COROSAPIAuth2ServiceTokenInterface;
+
     try {
       token = await getTokenData(currentSnapshot, ServiceNames.COROSAPI, forceRefresh) as COROSAPIAuth2ServiceTokenInterface;
     } catch (error) {
       if (isTerminalServiceAuthError(error)) throw new HttpsError('unauthenticated', 'Reconnect COROS before sending routes.');
       throw error;
     }
+
     const openId = normalizeCOROSOpenId(token.openId || providerUserId);
+
     if (!openId || openId !== providerUserId) throw new HttpsError('unauthenticated', 'Reconnect COROS before sending routes.');
     await assertCOROSRouteUploadAllowed(userID, 'before_provider_request');
     const finalSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
+
     if (finalSnapshot.id !== providerUserId) {
       throw new HttpsError('unauthenticated', 'The selected COROS account changed before the route could be sent.');
     }
+
     return operation(token, providerUserId);
   };
 
@@ -404,6 +437,7 @@ async function withActiveCOROSRouteToken<T>(
     if (statusCodeFromError(error) === 401 || (isProviderOperationError(error) && error.providerCode === '5006')) {
       return execute(true);
     }
+
     throw error;
   }
 }
@@ -411,6 +445,7 @@ async function withActiveCOROSRouteToken<T>(
 export async function createCOROSRouteSendContext(userID: string): Promise<COROSRouteSendContext> {
   await assertCOROSRouteUploadAllowed(userID, 'before_context');
   const snapshot = await getActiveCOROSTokenSnapshot(userID);
+
   return { providerUserId: snapshot.id };
 }
 
@@ -424,11 +459,15 @@ export async function uploadGPXRouteToCOROS(params: {
   expectedProviderUserId?: string;
 }): Promise<COROSRouteUploadResult> {
   const gpxBytes = Buffer.byteLength(params.gpxContent, 'utf8');
+
   if (gpxBytes === 0) throw new HttpsError('invalid-argument', 'Generated GPX route content is empty.');
+
   if (gpxBytes > MAX_COROS_ROUTE_BYTES) {
     throw new HttpsError('invalid-argument', 'Cannot upload route because the converted GPX file is greater than 20MB.');
   }
+
   const distance = getRouteMetric(params.routeFile, DataDistance.type);
+
   if (distance === null || distance <= 0) {
     throw new HttpsError('invalid-argument', 'This route is missing distance data required by COROS.');
   }
@@ -440,8 +479,10 @@ export async function uploadGPXRouteToCOROS(params: {
       params.stableRouteKey,
       params.gpxContent,
     );
+
     const duration = getRouteMetric(params.routeFile, DataDuration.type);
     const elevationGain = getRouteMetric(params.routeFile, DataAscent.type);
+
     const multipart = buildCOROSRouteMultipartBody({
       openId: providerUserId,
       openUserId: createCOROSOpenUserId(params.userID),
@@ -456,6 +497,7 @@ export async function uploadGPXRouteToCOROS(params: {
     });
 
     let response: COROSRouteResponse;
+
     try {
       response = parseCOROSRouteResponse(await requestPromise.post({
         url: `${getCOROSBaseUrl()}/coros/route/push`,
@@ -469,8 +511,10 @@ export async function uploadGPXRouteToCOROS(params: {
     }
 
     const resultCode = `${response.result || ''}`.trim();
+
     if (resultCode === COROS_SUCCESS_CODE || resultCode === COROS_DUPLICATE_ROUTE_CODE) {
       const duplicate = resultCode === COROS_DUPLICATE_ROUTE_CODE;
+
       return {
         status: 'success',
         providerRouteId,
@@ -479,6 +523,7 @@ export async function uploadGPXRouteToCOROS(params: {
         message: duplicate ? 'Route already exists in COROS.' : 'Route uploaded to COROS.',
       };
     }
+
     throw toCOROSRouteResultError(response, providerUserId, providerRouteId);
   });
 }
@@ -511,6 +556,7 @@ export async function uploadRouteToCOROS(
   const inputFormat = getManualRouteInputFormat(filename, 'COROS', 'FIT or GPX');
   const routeFile = await parseManualRouteUpload(fileBuffer, inputFormat);
   const gpxContent = await exportManualRouteAsGPX(routeFile);
+
   return uploadGPXRouteToCOROS({
     userID,
     gpxContent,
@@ -522,26 +568,34 @@ export async function uploadRouteToCOROS(
 
 function toCallableError(error: unknown): never {
   if (error instanceof HttpsError) throw error;
+
   if (error instanceof UserDeletionGuardReadError) {
     throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
   }
+
   if (error instanceof COROSRouteUploadSkippedForDeletedUserError) {
     throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
   }
+
   if (error instanceof ProviderPendingDisconnectError) {
     throw new HttpsError('failed-precondition', 'COROS is being disconnected. Please retry after reconnecting.');
   }
+
   if (!isProviderOperationError(error)) {
     logger.warn('[COROSRouteUpload] Unexpected route upload failure', {
       errorName: error instanceof Error ? error.name : typeof error,
     });
     throw new HttpsError('unavailable', 'COROS route uploads are temporarily unavailable. Please retry.');
   }
+
   if (error.disposition === 'auth_required') throw new HttpsError('unauthenticated', error.message);
+
   if (error.disposition === 'permission_required') throw new HttpsError('permission-denied', error.message);
+
   if (error.disposition === 'retryable') {
     throw new HttpsError(error.code === 'resource-exhausted' ? 'resource-exhausted' : 'unavailable', error.message);
   }
+
   throw new HttpsError(error.code === 'invalid-argument' ? 'invalid-argument' : 'failed-precondition', error.message);
 }
 
@@ -552,11 +606,15 @@ export const importRouteToCOROSAPI = onCall({
   cors: ALLOWED_CORS_ORIGINS,
 }, async (request): Promise<COROSRouteUploadResult> => {
   enforceAppCheck(request);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'User must be authenticated.');
+
   if (!(await hasProAccess(request.auth.uid))) throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
+
   try {
     assertCOROSRouteUploadRolloutAccess(request.auth.uid);
     const payload = request.data as COROSRouteUploadRequest;
+
     return await uploadRouteToCOROS(
       request.auth.uid,
       decodeManualRouteUpload(payload?.file),

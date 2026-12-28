@@ -6,8 +6,11 @@ import * as api from './api';
 import * as crypto from 'crypto';
 
 vi.mock('../../request-helper');
+
 vi.mock('./api');
+
 vi.mock('./auth', () => ({ GarminAPIAuth: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
     firestore: () => ({
         collectionGroup: () => ({
@@ -61,6 +64,7 @@ describe('GarminAuthAdapter', () => {
                     user: 'u1'
                 }
             };
+
             const extraData = { permissions: ['READ', 'WRITE'] };
             const result: any = adapter.convertTokenResponse(token, 'u1', extraData);
             expect(result.permissions).toEqual(['READ', 'WRITE']);
@@ -76,6 +80,7 @@ describe('GarminAuthAdapter', () => {
                     user: 'u1'
                 }
             };
+
             const result: any = adapter.convertTokenResponse(token, 'u1');
             expect(result.permissions).toBeUndefined();
         });

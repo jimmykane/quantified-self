@@ -274,12 +274,14 @@ describe('Wahoo activity type mapping', () => {
 
   it('keeps an explicit inventory of every current unmapped Sports Lib type', () => {
     const mappedActivityTypes = getMappedWahooActivityTypes();
+
     const unmappedActivityTypes = ActivityTypesHelper.getActivityTypesAsUniqueArray()
       .filter(activityType => !mappedActivityTypes.has(activityType as never));
 
     const installedNames = new Set(ActivityTypesHelper.getActivityTypesAsUniqueArray());
     expect(unmappedActivityTypes).toEqual(EXPECTED_UNMAPPED_ACTIVITY_TYPES
       .filter(activityType => installedNames.has(activityType)));
+
     for (const activityType of unmappedActivityTypes) {
       expect(resolveWahooWorkoutType(activityType)).toBeNull();
     }

@@ -148,6 +148,7 @@ describe('coros/queue', () => {
         [regularWorkout({ openId: 'untrusted-response-open-id' })],
         'pinned-open-id',
       );
+
       expect(result.openId).toBe('pinned-open-id');
     });
 
@@ -246,6 +247,7 @@ describe('coros/queue', () => {
         mode: 8,
         subMode: index % 2,
       }));
+
       await expect(convertCOROSWorkoutsToQueueItems([
         regularWorkout({
           mode: 13,
@@ -303,6 +305,7 @@ describe('coros/queue', () => {
         secret: 'test-coros-client-secret',
         ...Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value])),
       };
+
       return {
         body,
         method,
@@ -386,6 +389,7 @@ describe('coros/queue', () => {
 
     it('preserves unquoted 64-bit COROS IDs from the raw request body', async () => {
       const response = createResponse();
+
       const rawBody = Buffer.from(JSON.stringify({
         sportDataList: [regularWorkout({
           labelId: '__LABEL_ID__',
@@ -444,6 +448,7 @@ describe('coros/queue', () => {
           resolve({ id: 'queue-id' });
         });
       }));
+
       const request = insertCOROSAPIWorkoutDataToQueue(createRequest({
         body: {
           sportDataList: Array.from({ length: 12 }, (_, index) => regularWorkout({
@@ -495,12 +500,14 @@ describe('coros/queue', () => {
 
     it('logs safe metadata and counts recoverable missing FIT URLs', async () => {
       const response = createResponse();
+
       const requestBody = {
         sportDataList: [
           regularWorkout({ fitUrl: 'https://oss.coros.com/fit/sensitive.fit' }),
           regularWorkout({ labelId: '418173315956375554', fitUrl: undefined }),
         ],
       };
+
       await insertCOROSAPIWorkoutDataToQueue(
         createRequest({ body: requestBody }) as never,
         response as never,
@@ -521,11 +528,13 @@ describe('coros/queue', () => {
           missingFitUrlCount: 1,
         }),
       );
+
       const serializedLogs = [
         ...vi.mocked(logger.info).mock.calls,
         ...vi.mocked(logger.warn).mock.calls,
         ...vi.mocked(logger.error).mock.calls,
       ].map(call => JSON.stringify(call)).join('\n');
+
       expect(serializedLogs).not.toContain('https://oss.coros.com/fit/sensitive.fit');
       expect(serializedLogs).not.toContain('open-id-123');
     });

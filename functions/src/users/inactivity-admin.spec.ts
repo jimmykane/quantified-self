@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inactivityAdminRequest } from './inactivity-admin';
+
 describe('inactivity admin request boundary', () => {
     it.each(['queued', 'warned', 'cancelled', 'pending-deletion'])('accepts the bounded %s view', view => {
         expect(inactivityAdminRequest({ view, afterUid: 'synthetic-user' })).toEqual({ view, afterUid: 'synthetic-user' });

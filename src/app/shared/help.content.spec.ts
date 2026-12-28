@@ -17,6 +17,12 @@ import { ROUTE_USAGE_LIMITS, USAGE_LIMITS } from '../../../shared/limits';
 
 
 describe('help.content', () => {
+  it('discloses the confirmed COROS fallback for saved Send and automatic delivery', () => {
+    const help = HELP_SECTIONS.map(section => section.content).join('\n');
+    expect(help).toContain('For saved activities sent to COROS, QS may retry an eligible recording once as **Generic** after COROS confirms processing failed');
+    expect(help).toContain('Automatic sync and confirmed **Send activities** batches of saved activities');
+    expect(help).toContain('Local-file sends and direct uploads are excluded');
+  });
   it('explains monthly Assistant allowances and the grace-period behavior', () => {
     const help = HELP_SECTIONS.map(section => section.content).join('\n');
     expect(help).toContain('Starter: up to **20** requests per calendar month');
@@ -132,7 +138,7 @@ describe('help.content', () => {
     expect(content).toContain('**Open comparison tool**');
     expect(content).toContain('Your existing plan stays the same');
     expect(content).toContain('Opening a Saved comparisons link takes you back to that list after setup');
-    expect(content).toContain('**Explore more of QS**');
+    expect(content).not.toContain('**Explore more of QS**');
     expect(content).toContain('not required account setup');
     expect(content).toContain('optional and start unchecked');
     expect(content).toContain('does not start a payment, upload, or provider connection');
@@ -2944,8 +2950,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('older saved activities can still be sent');
     expect(serviceConnectionsSection?.content).toContain('COROS FIT activity uploads in Services are asynchronous and use per-file status');
     expect(serviceConnectionsSection?.content).toContain('Background activity delivery retries a confirmed COROS processing failure');
-    expect(serviceConnectionsSection?.content).toContain('Automatic sync may retry an eligible single-session activity once as **Generic**');
-    expect(serviceConnectionsSection?.content).toContain('This fallback does not apply to manual sends or direct uploads');
+    expect(serviceConnectionsSection?.content).toContain('Automatic sync and confirmed **Send activities** batches of saved activities may retry an eligible single-session activity once as **Generic**');
+    expect(serviceConnectionsSection?.content).toContain('Local-file sends and direct uploads are excluded');
     expect(serviceConnectionsSection?.content).toContain('Pending uploads are checked without sending the file again');
     expect(serviceConnectionsSection?.content).toContain('An explicit unsupported-file rejection is not retried');
     expect(serviceConnectionsSection?.content).toContain('short provider upload pacing');

@@ -75,6 +75,7 @@ export const getGarminAPIAuthRequestTokenRedirectURI = functions
   }
 
   const redirectURI = data.redirectUri;
+
   if (!redirectURI) {
     throw new functions.https.HttpsError('invalid-argument', 'Missing redirect_uri');
   }
@@ -88,6 +89,7 @@ export const getGarminAPIAuthRequestTokenRedirectURI = functions
       data.importHistoryRange,
       ...(data.androidReturn === true ? [false, true] as const : [] as const),
     );
+
     return {
       redirect_uri: url,
     };
@@ -99,11 +101,14 @@ export const getGarminAPIAuthRequestTokenRedirectURI = functions
       });
       throw new functions.https.HttpsError('unavailable', e.message, e.details);
     }
+
     logger.error('Error getting Garmin redirect URI:', e);
     const status = e.statusCode || 500;
+
     if (status === 502) {
       throw new functions.https.HttpsError('unavailable', 'Garmin service is temporarily unavailable');
     }
+
     throw new functions.https.HttpsError('internal', 'Internal Server Error');
   }
 });
@@ -137,6 +142,7 @@ export const requestAndSetGarminAPIAccessToken = functions
   }
 
   const { state, code, redirectUri, handoffId } = data;
+
   if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Invalid Android handoff.');
   }
@@ -163,15 +169,19 @@ export const requestAndSetGarminAPIAccessToken = functions
       serviceName: SERVICE_NAME,
       providerStatus: status,
     });
+
     if (isOAuthFlowContextMismatchError(e)) {
       throw new functions.https.HttpsError('permission-denied', 'Invalid OAuth state');
     }
+
     if (status === 403) {
       throw new functions.https.HttpsError('permission-denied', 'Garmin rejected the authorization request');
     }
+
     if (status === 502) {
       throw new functions.https.HttpsError('unavailable', 'Garmin service is temporarily unavailable');
     }
+
     throw new functions.https.HttpsError('internal', 'Could not get access token for user');
   }
 });
@@ -205,12 +215,14 @@ export const deauthorizeGarminAPI = functions
 
   try {
     await disconnectServiceForUser(userID, SERVICE_NAME);
+
     return { success: true };
   } catch (e: unknown) {
     if (isServiceDisconnectInProgressError(e)) {
       logger.warn(`Garmin disconnect is waiting for another connection operation for user ${userID}.`);
       throw new functions.https.HttpsError('unavailable', e.message, e.details);
     }
+
     logger.error('Error deauthorizing Garmin:', e);
     throw new functions.https.HttpsError('internal', 'Bad request or internal error');
   }
@@ -227,6 +239,7 @@ export const receiveGarminAPIDeregistration = functions
   if (!req.body.deregistrations || !Array.isArray(req.body.deregistrations)) {
     logger.warn('Invalid deregistration payload', req.body);
     res.status(200).send();
+
     return;
   }
 
@@ -239,6 +252,7 @@ export const receiveGarminAPIDeregistration = functions
 
   for (const deregistration of deregistrations) {
     const garminUserId = deregistration.userId;
+
     if (!garminUserId) {
       skippedCount++;
       continue;
@@ -260,8 +274,10 @@ export const receiveGarminAPIDeregistration = functions
 
       for (const tokenDoc of tokenQuerySnapshot.docs) {
         const firebaseUserID = tokenDoc.ref.parent.parent?.id;
+
         if (firebaseUserID) {
           logger.info(`Processing deregistration for Firebase User ${firebaseUserID} (Garmin ID: ${garminUserId})`);
+
           try {
             await cleanupServiceTokenById(
               firebaseUserID,
@@ -302,6 +318,7 @@ export const receiveGarminAPIUserPermissions = functions
   if (!req.body.userPermissionsChange || !Array.isArray(req.body.userPermissionsChange)) {
     logger.warn('Invalid user permissions payload', req.body);
     res.status(200).send();
+
     return;
   }
 

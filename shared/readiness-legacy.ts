@@ -2,6 +2,7 @@
 import { normalizeSleepProvider, type SleepProvider } from './sleep';
 
 export type ReadinessLabel = 'Ready' | 'Mixed' | 'Recover';
+
 export type ReadinessConfidence = 'high' | 'medium' | 'low';
 
 export interface ReadinessSleepEvidencePoint {
@@ -71,8 +72,10 @@ interface WeightedReadinessSignal {
 }
 
 export const READINESS_TOTAL_SIGNAL_COUNT = 4 as const;
+
 // Formula version remains stable; source interpretation is versioned separately.
 export const READINESS_FORMULA_VERSION = 3 as const;
+
 /** Internal snapshot freshness; not part of the registered MCP formula contract. */
 export const READINESS_EVIDENCE_VERSION = 1 as const;
 export const READINESS_SLEEP_MAX_AGE_MS = 48 * 60 * 60 * 1000;
@@ -106,9 +109,11 @@ export function buildReadinessEvaluation(input: {
   nowMs?: number;
 }): ReadinessEvaluation | null {
   const nowMs = toFiniteNumber(input.nowMs) ?? Date.now();
+
   const sleepPoints = (input.sleepPoints || [])
     .filter((point) => {
       const pointTime = resolveReadinessSleepPointTime(point);
+
       return pointTime > 0
         && pointTime <= nowMs
         && pointTime >= nowMs - READINESS_SLEEP_LOOKBACK_MS
@@ -116,15 +121,19 @@ export function buildReadinessEvaluation(input: {
         && isValidSleepDate(point.sleepDate);
     })
     .sort(compareReadinessSleepEvidence);
+
   const latestSleepCandidate = sleepPoints[sleepPoints.length - 1] || null;
+
   const latestSleepAgeMs = latestSleepCandidate
     ? nowMs - resolveReadinessSleepPointTime(latestSleepCandidate)
     : Number.POSITIVE_INFINITY;
+
   const latestSleep = latestSleepCandidate
     && latestSleepAgeMs >= 0
     && latestSleepAgeMs <= READINESS_SLEEP_MAX_AGE_MS
     ? latestSleepCandidate
     : null;
+
   const baselineSleep = latestSleep
     ? sleepPoints.filter(point => (
       point.id !== latestSleep.id
@@ -137,23 +146,28 @@ export function buildReadinessEvaluation(input: {
   const form = toFiniteNumber(input.form);
   const rampRate = toFiniteNumber(input.rampRate);
   const sleepScore = resolveSleepScore(latestSleep);
+
   const hrv = resolveRatioEvidence(
     latestSleep?.averageHrvMs,
     baselineSleep.filter(point => (point.hrvSourceKey ?? null) === (latestSleep?.hrvSourceKey ?? null))
       .map(point => point.averageHrvMs),
   );
+
   const averageHeartRate = resolveRatioEvidence(
     latestSleep?.averageHeartRateBpm,
     baselineSleep.map(point => point.averageHeartRateBpm),
   );
+
   const minimumHeartRate = resolveRatioEvidence(
     latestSleep?.minimumHeartRateBpm,
     baselineSleep.map(point => point.minimumHeartRateBpm),
   );
+
   const overnightHeartRateRatio = combineReadinessOvernightHeartRateRatios(
     averageHeartRate.ratio,
     minimumHeartRate.ratio,
   );
+
   const scoreContext = calculateReadinessScore({
     form,
     rampRate,
@@ -161,9 +175,11 @@ export function buildReadinessEvaluation(input: {
     hrvRatio: hrv.ratio,
     overnightHeartRateRatio,
   });
+
   if (!scoreContext) {
     return null;
   }
+
   const baselineEvidenceCount = baselineSleep.filter(point => (
     toPositiveFiniteNumber(point.averageHrvMs) !== null
     || toPositiveFiniteNumber(point.averageHeartRateBpm) !== null
@@ -210,26 +226,33 @@ export function calculateReadinessScore(input: {
   const overnightHeartRateRatio = toPositiveFiniteNumber(input.overnightHeartRateRatio);
   const signals: WeightedReadinessSignal[] = [];
   const loadScore = resolveLoadReadinessScore(form, rampRate);
+
   if (loadScore !== null) {
     signals.push({ score: loadScore, weight: 40 });
   }
+
   if (sleepScore !== null) {
     signals.push({ score: clamp(sleepScore, 0, 100), weight: 25 });
   }
+
   if (hrvRatio !== null) {
     signals.push({ score: clamp(50 + ((hrvRatio - 1) * 100), 0, 100), weight: 20 });
   }
+
   if (overnightHeartRateRatio !== null) {
     signals.push({ score: clamp(50 + ((1 - overnightHeartRateRatio) * 100), 0, 100), weight: 15 });
   }
+
   if (!signals.length) {
     return null;
   }
 
   const availableWeight = signals.reduce((total, signal) => total + signal.weight, 0);
+
   const score = Math.round(
     signals.reduce((total, signal) => total + (signal.score * signal.weight), 0) / availableWeight,
   );
+
   return {
     score,
     availableSignalCount: signals.length,
@@ -249,6 +272,7 @@ export function combineReadinessOvernightHeartRateRatios(
       READINESS_OVERNIGHT_HEART_RATE_MINIMUM_RATIO,
       READINESS_OVERNIGHT_HEART_RATE_MAXIMUM_RATIO,
     );
+
   const boundedMinimumRatio = minimumHeartRateRatio === null
     ? null
     : clamp(
@@ -256,10 +280,12 @@ export function combineReadinessOvernightHeartRateRatios(
       READINESS_OVERNIGHT_HEART_RATE_MINIMUM_RATIO,
       READINESS_OVERNIGHT_HEART_RATE_MAXIMUM_RATIO,
     );
+
   if (boundedAverageRatio !== null && boundedMinimumRatio !== null) {
     return (boundedAverageRatio * READINESS_OVERNIGHT_HEART_RATE_AVERAGE_WEIGHT)
       + (boundedMinimumRatio * READINESS_OVERNIGHT_HEART_RATE_MINIMUM_WEIGHT);
   }
+
   return boundedAverageRatio ?? boundedMinimumRatio;
 }
 
@@ -281,6 +307,7 @@ function resolveLoadReadinessScore(form: number | null, rampRate: number | null)
   if (form === null && rampRate === null) {
     return null;
   }
+
   let score = form === null
     ? 65
     : form <= -30 ? 10
@@ -289,24 +316,31 @@ function resolveLoadReadinessScore(form: number | null, rampRate: number | null)
           : form < 8 ? 65
             : form <= 20 ? 90
               : 75;
+
   if (rampRate !== null && rampRate >= 5) {
     score -= 15;
   } else if (rampRate !== null && rampRate >= 2) {
     score -= 7;
   }
+
   return clamp(score, 0, 100);
 }
 
 function resolveSleepScore(point: ReadinessSleepEvidencePoint | null): number | null {
   const recordedScore = toFiniteNumber(point?.score);
+
   if (recordedScore !== null) {
     return clamp(recordedScore, 0, 100);
   }
+
   const totalSeconds = toFiniteNumber(point?.totalSeconds);
+
   if (totalSeconds === null || totalSeconds <= 0) {
     return null;
   }
+
   const hours = totalSeconds / 3600;
+
   return clamp(100 - (Math.abs(hours - 8) * 20), 0, 100);
 }
 
@@ -315,13 +349,16 @@ export function resolveRatioEvidence(
   baselineValues: readonly unknown[],
 ): ReadinessRatioEvidence {
   const latestValue = toPositiveFiniteNumber(value);
+
   const baseline = baselineValues
     .map(toPositiveFiniteNumber)
     .filter((candidate): candidate is number => candidate !== null)
     .sort((left, right) => left - right);
+
   const baselineMedian = baseline.length
     ? resolveMedian(baseline)
     : null;
+
   return {
     latestValue,
     baselineMedian,
@@ -337,6 +374,7 @@ export function resolveRatioEvidence(
 
 function resolveMedian(values: readonly number[]): number {
   const middle = Math.floor(values.length / 2);
+
   return values.length % 2
     ? values[middle]
     : (values[middle - 1] + values[middle]) / 2;
@@ -349,18 +387,23 @@ export function resolveReadinessConfidence(
   if (availableWeight >= 85 && baselineEvidenceCount >= 5) {
     return 'high';
   }
+
   if (availableWeight >= 60) {
     return 'medium';
   }
+
   return 'low';
 }
 
 function isValidSleepDate(value: unknown): boolean {
   const sleepDate = typeof value === 'string' ? value.trim() : '';
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(sleepDate)) {
     return false;
   }
+
   const dayMs = Date.parse(`${sleepDate}T00:00:00.000Z`);
+
   return Number.isFinite(dayMs) && new Date(dayMs).toISOString().slice(0, 10) === sleepDate;
 }
 
@@ -372,11 +415,14 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function toPositiveFiniteNumber(value: unknown): number | null {
   const numericValue = toFiniteNumber(value);
+
   return numericValue !== null && numericValue > 0 ? numericValue : null;
 }

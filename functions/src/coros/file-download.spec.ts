@@ -2,6 +2,7 @@ import { Readable } from 'stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fetchMock = vi.fn();
+
 vi.mock('node-fetch', () => ({ default: (...args: unknown[]) => fetchMock(...args) }));
 
 import {
@@ -15,6 +16,7 @@ function fitPayload(size = 16): Buffer {
   const payload = Buffer.alloc(size);
   payload[0] = 12;
   payload.write('.FIT', 8, 'ascii');
+
   return payload;
 }
 

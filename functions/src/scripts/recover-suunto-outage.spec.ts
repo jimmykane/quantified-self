@@ -19,16 +19,19 @@ const hoisted = vi.hoisted(() => {
     const loggerError = vi.fn();
     const deleteField = vi.fn(() => ({ __delete__: true }));
     const timestampFromMillis = vi.fn((millis: number) => ({ millis, toMillis: () => millis }));
+
     const getUserDeletionGuardState = vi.fn(async () => ({
         userExists: true,
         deletionInProgress: false,
         shouldSkip: false,
     }));
+
     const getUserDeletionGuardStateInTransaction = vi.fn(async () => ({
         userExists: true,
         deletionInProgress: false,
         shouldSkip: false,
     }));
+
     const addSleepSyncQueueItem = vi.fn(async () => undefined);
     const getTokenData = vi.fn(async () => ({ access_token: 'redacted' }));
     const addToQueueForSuunto = vi.fn(async (_input: unknown) => true);
@@ -43,6 +46,7 @@ const hoisted = vi.hoisted(() => {
     const requestGet = vi.fn(async () => []);
     const googleAuthGetAccessToken = vi.fn(async () => 'test-access-token');
     const googleAuthGetProjectId = vi.fn(async () => 'test-project');
+
     const googleAuthConstructor = vi.fn(() => ({
         getAccessToken: googleAuthGetAccessToken,
         getProjectId: googleAuthGetProjectId,
@@ -52,17 +56,21 @@ const hoisted = vi.hoisted(() => {
         if (value === null || value === undefined) {
             return { nullValue: null };
         }
+
         if (typeof value === 'string') {
             return { stringValue: value };
         }
+
         if (typeof value === 'boolean') {
             return { booleanValue: value };
         }
+
         if (typeof value === 'number') {
             return Number.isInteger(value)
                 ? { integerValue: `${value}` }
                 : { doubleValue: value };
         }
+
         if (Array.isArray(value)) {
             return {
                 arrayValue: {
@@ -70,9 +78,11 @@ const hoisted = vi.hoisted(() => {
                 },
             };
         }
+
         if (value instanceof Date) {
             return { timestampValue: value.toISOString() };
         }
+
         if (value && typeof value === 'object') {
             return {
                 mapValue: {
@@ -80,12 +90,14 @@ const hoisted = vi.hoisted(() => {
                 },
             };
         }
+
         return { stringValue: `${value}` };
     }
 
     function toFirestoreRestFields(data: Record<string, unknown>): Record<string, Record<string, unknown>> {
         return Object.entries(data).reduce<Record<string, Record<string, unknown>>>((accumulator, [key, value]) => {
             accumulator[key] = toFirestoreRestValue(value);
+
             return accumulator;
         }, {});
     }
@@ -95,6 +107,7 @@ const hoisted = vi.hoisted(() => {
         const [, rawPath = ''] = url.pathname.split('/documents/');
         const path = decodeURIComponent(rawPath);
         const data = pitrDocs.get(path);
+
         if (!data) {
             return {
                 ok: false,
@@ -108,6 +121,7 @@ const hoisted = vi.hoisted(() => {
                 }),
             };
         }
+
         return {
             ok: true,
             status: 200,
@@ -161,15 +175,18 @@ const hoisted = vi.hoisted(() => {
         async get(): Promise<any> {
             if (this.path.startsWith(`${SUUNTO_TOKEN_ROOT}/`) && this.path.endsWith('/tokens')) {
                 const prefix = `${this.path}/`;
+
                 const docs = Array.from(currentDocs.entries())
                     .filter(([path]) => path.startsWith(prefix))
                     .map(([path, data]) => makeSnapshot(new FakeDocRef(path, this), data));
+
                 return {
                     docs,
                     size: docs.length,
                     empty: docs.length === 0,
                 };
             }
+
             return {
                 docs: [],
                 size: 0,
@@ -207,6 +224,7 @@ const hoisted = vi.hoisted(() => {
         const userRef = new FakeDocRef(`users/${uid}`);
         const metaCollectionRef = new FakeCollectionRef(`users/${uid}/meta`, userRef);
         const ref = new FakeDocRef(`users/${uid}/meta/${SUUNTO_SERVICE_NAME}`, metaCollectionRef);
+
         return {
             id: SUUNTO_SERVICE_NAME,
             ref,
@@ -219,6 +237,7 @@ const hoisted = vi.hoisted(() => {
         const userRef = new FakeDocRef(`users/${uid}`);
         const metaCollectionRef = new FakeCollectionRef(`users/${uid}/meta`, userRef);
         const ref = new FakeDocRef(`users/${uid}/meta/${serviceName}`, metaCollectionRef);
+
         return {
             id: serviceName,
             ref,
@@ -228,35 +247,45 @@ const hoisted = vi.hoisted(() => {
     }
 
     const collection = vi.fn((path: string) => new FakeCollectionRef(path));
+
     const collectionGroup = vi.fn((path: string) => {
         let limitValue = 200;
         let startAfterPath: string | null = null;
+
         const query = {
             where: vi.fn(() => query),
             orderBy: vi.fn(() => query),
             limit: vi.fn((value: number) => {
                 limitValue = value;
+
                 return query;
             }),
             startAfter: vi.fn((doc: { ref?: { path?: string } }) => {
                 startAfterPath = doc?.ref?.path || null;
+
                 return query;
             }),
             get: vi.fn(async () => {
                 if (path !== 'meta') {
                     return { docs: [], size: 0, empty: true };
                 }
+
                 const orderedDocs = [...metaDocs]
                     .sort((a, b) => `${a.ref.path}`.localeCompare(`${b.ref.path}`));
+
                 const startIndex = startAfterPath
                     ? orderedDocs.findIndex(doc => doc.ref.path === startAfterPath) + 1
                     : 0;
+
                 const docs = orderedDocs.slice(startIndex, startIndex + limitValue);
+
                 return { docs, size: docs.length, empty: docs.length === 0 };
             }),
         };
+
         return query;
     });
+
     const runTransaction = vi.fn(async (callback: (transaction: any) => Promise<unknown>) => {
         const transaction = {
             get: vi.fn(async (ref: FakeDocRef) => makeSnapshot(ref, currentDocs.get(ref.path))),
@@ -265,21 +294,27 @@ const hoisted = vi.hoisted(() => {
                 currentDocs.set(ref.path, payload);
             }),
         };
+
         return callback(transaction);
     });
+
     const getAll = vi.fn(async (...args: any[]) => {
         const maybeOptions = args[args.length - 1];
         const hasReadOptions = maybeOptions && typeof maybeOptions === 'object' && !('path' in maybeOptions);
         const refs = (hasReadOptions ? args.slice(0, -1) : args) as FakeDocRef[];
         const usePitr = Boolean(hasReadOptions && 'readTime' in maybeOptions);
+
         return refs.map((ref) => {
             const metaDoc = metaDocs.find(doc => doc.ref.path === ref.path);
+
             const data = usePitr
                 ? pitrDocs.get(ref.path)
                 : (currentDocs.get(ref.path) || metaDoc?.data());
+
             return makeSnapshot(ref, data);
         });
     });
+
     const firestoreFn = vi.fn(() => ({
         collection,
         collectionGroup,
@@ -743,6 +778,7 @@ describe('recover-suunto-outage restore flow', () => {
     it('paginates affected reconnect-required meta docs instead of only scanning the first page', async () => {
         addAffectedMeta('u1', 'suuntoUser1');
         addAffectedMeta('u2', 'suuntoUser2');
+
         for (const [uid, providerUserId] of [
             ['u1', 'suuntoUser1'],
             ['u2', 'suuntoUser2'],
@@ -772,6 +808,7 @@ describe('recover-suunto-outage restore flow', () => {
     it('reads explicit user meta directly so targeted recovery does not need the global meta collection-group index', async () => {
         addAffectedMeta('u1', 'suuntoUser1');
         addAffectedMeta('u2', 'suuntoUser2');
+
         for (const [uid, providerUserId] of [
             ['u1', 'suuntoUser1'],
             ['u2', 'suuntoUser2'],
@@ -806,6 +843,7 @@ describe('recover-suunto-outage restore flow', () => {
             lastDisconnectedAt: disconnectedAtMs,
         }));
         addAffectedMeta('u2', 'suuntoUser2');
+
         for (const [uid, providerUserId] of [
             ['u1', 'suuntoUser1'],
             ['u2', 'suuntoUser2'],
@@ -1012,9 +1050,11 @@ describe('recover-suunto-outage source backfill flow', () => {
             dedupeKey: expect.stringContaining('suunto-outage-sleep:u1:suuntoUser:'),
         }));
         expect(hoisted.addToQueueForSuunto).toHaveBeenCalledTimes(2);
+
         for (const [input] of hoisted.addToQueueForSuunto.mock.calls) {
             expect(input).not.toHaveProperty('activityNotificationOrigin');
         }
+
         expect(hoisted.addToQueueForSuunto).toHaveBeenCalledWith({
             userName: 'suuntoUser',
             workoutID: 'workout-1',

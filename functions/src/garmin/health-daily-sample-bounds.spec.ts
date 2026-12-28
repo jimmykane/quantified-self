@@ -24,7 +24,9 @@ function map(payload: unknown[], diagnostic = vi.fn()) {
   const results = mapGarminHealthSummaries(
     'dailies', payload, 'synthetic-account', REVISION_ORDER, RECEIVED_AT_MS, diagnostic,
   );
+
   for (const result of results) validateHealthSourceRecordInput(result.input);
+
   return results;
 }
 
@@ -55,6 +57,7 @@ describe('Garmin Daily heart-rate sample interval normalization', () => {
 
   it.each([0, 60, 86_400])('retains scalar metrics when every sample exceeds duration %s', duration => {
     const diagnostic = vi.fn();
+
     const [result] = map([daily({
       durationInSeconds: duration,
       timeOffsetHeartRateSamples: { [duration + 1]: 70, [duration + 15]: 71 },
@@ -108,10 +111,12 @@ describe('Garmin Daily heart-rate sample interval normalization', () => {
 
   it('retains last-response revision ordering and counts diagnostics once per callback', () => {
     const diagnostic = vi.fn();
+
     const results = map([
       daily({ timeOffsetHeartRateSamples: { 15: 70, 61: 80 } }),
       daily({ steps: 456, timeOffsetHeartRateSamples: { 15: 72, 61: 80, 62: 81 } }),
     ], diagnostic);
+
     expect(results).toHaveLength(1);
     expect(results[0].input.sampleSeries[0].canonicalValues).toEqual([72]);
     expect(results[0].input.metrics[0]).toMatchObject({ canonical: { value: 456 } });
@@ -129,9 +134,11 @@ describe('Garmin Daily heart-rate sample interval normalization', () => {
   it('stress-tests 512 deterministic mixed windows against the shared writer contract', () => {
     let seed = 0x51a7;
     const random = () => (seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0);
+
     for (let index = 0; index < 512; index++) {
       const duration = random() % 86_401;
       const samples: Record<string, number> = { 0: 60, [duration]: 61, [duration + 1]: 62 };
+
       for (let point = 0; point < 64; point++) samples[random() % 172_801] = (random() % 300) + 1;
       const diagnostic = vi.fn();
       const [result] = map([daily({ durationInSeconds: duration, timeOffsetHeartRateSamples: samples })], diagnostic);
@@ -162,6 +169,7 @@ describe('Garmin Daily heart-rate sample interval normalization', () => {
       summaryId: `synthetic-daily-${index}`, startTimeInSeconds: START_SECONDS + index,
       timeOffsetHeartRateSamples: index % 2 ? { 15: 70 } : { 15: 70, 61: 80 },
     }));
+
     const diagnostic = vi.fn();
     const results = map(summaries, diagnostic);
     expect(results).toHaveLength(10_000);
