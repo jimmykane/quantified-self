@@ -1,7 +1,11 @@
 export type AdminSubscriptionGiftRole = 'basic' | 'pro';
+
 export type AdminSubscriptionGiftCadence = 'monthly' | 'yearly' | 'unknown';
+
 export type AdminSubscriptionGiftSubscriptionStatus = 'active' | 'trialing';
+
 export type AdminSubscriptionGiftOperationStatus = 'applying' | 'succeeded' | 'failed' | 'needs_review';
+
 export type AdminSubscriptionGiftNotificationStatus = 'not_requested' | 'queued' | 'delivered' | 'failed';
 
 export interface PreviewAdminSubscriptionGiftRequest {
