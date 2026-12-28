@@ -1123,8 +1123,8 @@ under the separately approved Functions release when both change. Complete both 
 
 Run `npm run plugin:submission` to build and validate `tmp/plugin-submission/quantified-self-<version>-submission.zip`.
 The command uses the isolated pinned plugin tooling and the `zip` and `unzip` command-line utilities. It validates
-source skills, portable listing and review metadata, the hosted MCP configuration, the icon, and the final ZIP's
-inventory and content. It does not configure or install a local ChatGPT account. The same source produces the same
+source skills, portable listing and review metadata, the hosted MCP configuration, complete PNG icon structure and
+image data, and the final ZIP's inventory and content. It does not configure or install a local ChatGPT account. The same source produces the same
 archive on repeated builds. The demo recording URL and reviewer login details are managed in the private review
 fields in OpenAI Platform. An existing saved demo URL is preserved when the scalar field is omitted. For a local
 archive that needs to supply a new recording URL, provide `QS_PLUGIN_DEMO_RECORDING_URL` through the local environment.
@@ -1135,7 +1135,8 @@ archives on plugin-related PRs to `develop` or `main` and after corresponding pu
 manually from GitHub Actions. Download the ZIP from the successful run's artifact. The plugin version comes from
 `plugin.template.json` independently of the web app version. Update its semantic version and the release notes when
 changing public package content. The workflow checks that the version increases against the previous `main` package
-on release PRs and pushes when the package sources, icon, public generator or shared plugin registry module change.
+on release PRs and pushes when the package sources, icon, public generator, icon validator or shared plugin registry
+module change.
 The workflow does not contact the OpenAI portal or deploy any Functions or Hosting.
 
 For metadata, icon or skill updates, use the existing plugin listing in OpenAI Platform to upload the new ZIP,

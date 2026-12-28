@@ -11,6 +11,7 @@ import {
   assertSafeChild,
   validatePluginSource,
 } from './plugin-tool.mjs';
+import { validateIcon } from './png-icon.mjs';
 
 const PLUGIN_DIRECTORY = 'plugins/quantified-self';
 const ICON_SOURCE = 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png';
@@ -148,15 +149,6 @@ function validateMcpConfiguration(config) {
   assert.equal(new Set(scopes).size, scopes.length, 'MCP scopes must be unique.');
 }
 
-function validateIcon(icon) {
-  assert.ok(icon.length >= 24 && icon.length <= 5 * 1024 * 1024, 'Public plugin icon must be at most 5 MiB.');
-  assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'Public plugin icon must be PNG.');
-  assert.equal(icon.subarray(12, 16).toString(), 'IHDR');
-  const width = icon.readUInt32BE(16);
-  const height = icon.readUInt32BE(20);
-  assert.ok(width === height && width >= 256 && width <= 4096, 'Public plugin icon must be square and at least 256 px.');
-}
-
 async function collectSkills(repoRoot, files) {
   await validatePluginSource({ repoRoot });
 
@@ -193,6 +185,7 @@ function checkReleaseVersion(repoRoot, baseRef, version) {
     ICON_SOURCE,
     'tools/quantified-self-plugin/submission-tool.mjs',
     'tools/quantified-self-plugin/plugin-tool.mjs',
+    'tools/quantified-self-plugin/png-icon.mjs',
   ], { cwd: repoRoot });
 
   if (result.status === 0) {

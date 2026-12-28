@@ -4,8 +4,10 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { crc32, deflateSync } from 'node:zlib';
 import { BUNDLED_SKILL_NAMES, DEFAULT_REPO_ROOT } from './plugin-tool.mjs';
 import { assertReleaseVersionAdvanced, buildPublicSubmission } from './submission-tool.mjs';
+import { validateIcon } from './png-icon.mjs';
 
 const PLUGIN_PATH = 'plugins/quantified-self';
 const ICON_SOURCE = 'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png';
@@ -197,4 +199,96 @@ test('requires a new release version when only the public manifest generator cha
   const source = JSON.parse(await readFile(join(repoRoot, template), 'utf8'));
   assert.equal(readZipJson(result.archivePath, 'plugin.json').description, source.description);
   assert.equal(result.version, source.version);
+});
+
+test('rejects a listing PNG truncated after its valid dimensions', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const iconPath = join(repoRoot, ICON_SOURCE);
+  const icon = await readFile(iconPath);
+  await writeFile(iconPath, icon.subarray(0, 24));
+
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /PNG/);
+  await assert.rejects(readdir(join(repoRoot, 'tmp/plugin-submission')), { code: 'ENOENT' });
+});
+
+
+test('rejects PNG image data with a bad checksum or an invalid compressed stream', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const iconPath = join(repoRoot, ICON_SOURCE);
+  const icon = await readFile(iconPath);
+  const typeOffset = icon.indexOf(Buffer.from('IDAT'));
+  assert.ok(typeOffset >= 12);
+  const dataLength = icon.readUInt32BE(typeOffset - 4);
+  assert.ok(dataLength > 0);
+  const dataEnd = typeOffset + 4 + dataLength;
+  icon[typeOffset + 4] = 0;
+  await writeFile(iconPath, icon);
+
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /bad IDAT checksum/);
+
+  // A correct chunk checksum cannot compensate for a broken zlib stream.
+  icon.writeUInt32BE(crc32(icon.subarray(typeOffset, dataEnd)), dataEnd);
+  await writeFile(iconPath, icon);
+  await assert.rejects(buildPublicSubmission({ repoRoot }), /invalid compressed image data/);
+  await assert.rejects(readdir(join(repoRoot, 'tmp/plugin-submission')), { code: 'ENOENT' });
+});
+
+function pngChunk(type, contents) {
+  const encoded = Buffer.alloc(contents.length + 12);
+  encoded.writeUInt32BE(contents.length);
+  encoded.write(type, 4, 'ascii');
+  contents.copy(encoded, 8);
+  encoded.writeUInt32BE(crc32(encoded.subarray(4, encoded.length - 4)), encoded.length - 4);
+
+  return encoded;
+}
+
+test('validates a complete Adam7 PNG and rejects incomplete or invalid scanline data', () => {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(256, 0);
+  header.writeUInt32BE(256, 4);
+  header[8] = 8;
+  header[9] = 6;
+  header[12] = 1;
+  const passes = [[32, 32], [32, 32], [64, 32], [64, 64], [128, 64], [128, 128], [256, 128]];
+  const pixels = Buffer.alloc(passes.reduce((total, [width, height]) => total + height * (width * 4 + 1), 0));
+
+  const encode = data => Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(data)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+
+  assert.doesNotThrow(() => validateIcon(encode(pixels)));
+  assert.throws(() => validateIcon(encode(pixels.subarray(0, -1))), /image data does not match/);
+  assert.throws(() => validateIcon(encode(pixels).subarray(0, -12)), /missing its IEND/);
+  pixels[0] = 5;
+  assert.throws(() => validateIcon(encode(pixels)), /invalid scanline filter/);
+});
+
+
+test('validates filtered packed palette indices against the actual palette', () => {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(256, 0);
+  header.writeUInt32BE(256, 4);
+  header[8] = 2;
+  header[9] = 3;
+  const palette = Buffer.from([0, 0, 0, 255, 255, 255]);
+  const pixels = Buffer.alloc(256 * 65);
+  pixels[0] = 1; // Sub filter: the remaining first-row bytes inherit 0x55.
+  pixels[1] = 0x55;
+  pixels[65] = 2; // Up filter: the second row inherits the first row.
+
+  const encode = () => Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    pngChunk('IHDR', header),
+    pngChunk('PLTE', palette),
+    pngChunk('IDAT', deflateSync(pixels)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+
+  assert.doesNotThrow(() => validateIcon(encode()));
+  pixels[1] = 0x80;
+  assert.throws(() => validateIcon(encode()), /outside its color palette/);
 });
