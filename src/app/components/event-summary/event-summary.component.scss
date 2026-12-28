@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../styles/breakpoints' as bp;
+@use '../benchmark/benchmark-beta-label';
 
 :host {
   display: block;
@@ -104,6 +105,23 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-0-5);
+}
+
+.event-ai-analysis-button {
+  @include mat.button-overrides((outlined-container-height: 36px, outlined-horizontal-padding: var(--space-3), outlined-label-text-size: var(--mat-sys-label-medium-size)));
+  white-space: nowrap;
+}
+
+.event-ai-analysis-mobile { display: none; }
+
+@include bp.max-768 {
+  .event-ai-analysis-desktop { display: none; }
+  .event-ai-analysis-mobile {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    min-height: var(--qs-tap-min);
+  }
 }
 
 .event-summary-actions ::ng-deep .mat-mdc-icon-button {

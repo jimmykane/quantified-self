@@ -339,6 +339,21 @@ describe('AppEventService', () => {
         expect(mocks.getEventFromJSON).not.toHaveBeenCalled();
     });
 
+    it('observes only the server-confirmed saved result in the private event metadata', () => {
+        const metadata$ = new Subject<{ result?: { requestId: string } } | undefined>();
+        vi.mocked(docData).mockReturnValueOnce(metadata$);
+        const states: boolean[] = [];
+        const subscription = service.observeSavedBenchmarkAnalysis('owner', 'comparison').subscribe(saved => states.push(saved));
+        expect(doc).toHaveBeenCalledWith(mockFirestore, 'users', 'owner', 'events', 'comparison', 'metaData', 'benchmarkAnalysis');
+        expect(docData).toHaveBeenCalledWith(vi.mocked(doc).mock.results.at(-1)?.value, { waitForServer: true });
+        metadata$.next(undefined);
+        metadata$.next({});
+        metadata$.next({ result: { requestId: 'analysis' } });
+        expect(states).toEqual([false, false, true]);
+        subscription.unsubscribe();
+        expect(metadata$.observed).toBe(false);
+    });
+
     describe('watchHasAnyPowerCurveEventForActivityTypes', () => {
         beforeEach(() => {
             (collection as Mock).mockReturnValue('events-collection');

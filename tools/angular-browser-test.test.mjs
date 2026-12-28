@@ -29,6 +29,27 @@ test('serves direct Angular navigations with loopback connections while missing 
   assert.equal((await fetch(origin + '/user/demo/event/run')).status, 404);
 });
 
+test('serves opted-in fixture routes without permitting additional connection origins', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'qs-browser-routing-fixture-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(join(directory, 'index.html'), '<title>Fixture</title>');
+  const server = serveBrowserBuild(directory, { spaRoutes: true });
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const navigation = { headers: { Accept: 'text/html' } };
+  const route = await fetch(origin + '/user/demo/event/run/benchmark/analysis', navigation);
+  assert.equal(route.status, 200);
+  assert.equal(route.headers.get('content-security-policy'), "connect-src 'self'");
+  assert.equal(await route.text(), '<title>Fixture</title>');
+  assert.equal((await fetch(origin + '/missing.js', navigation)).status, 404);
+  assert.equal((await fetch(origin + '/user/demo/event/run/benchmark')).status, 404);
+});
+
 test('reads the published DevTools port and stops collecting startup diagnostics once ready', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'qs-browser-startup-test-'));
   t.after(() => rm(profile, { recursive: true, force: true }));

@@ -1,4 +1,5 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
+import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from './helpers/benchmark-report-route.helper';
 import {
   LEGACY_WORKOUT_DATA_COMPARISON_PATHS,
   WORKOUT_DATA_COMPARISON_PATH,
@@ -131,6 +132,8 @@ export const CLIENT_RENDERED_APP_ROUTES = [
   'share/event/:userID/:eventID',
   'share/comparison/:userID/:eventID',
   'user/:userID/event/:eventID',
+  BENCHMARK_REPORT_PATH,
+  BENCHMARK_ANALYSIS_PATH,
   'user/:userID/route/:routeID',
   'ai-insights',
 ] as const;

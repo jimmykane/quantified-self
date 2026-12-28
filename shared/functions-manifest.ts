@@ -150,6 +150,7 @@ export const FUNCTIONS_MANIFEST = {
     },
     cancelAssistantChat: { name: 'cancelAssistantChat', region: 'europe-west2', clientTimeoutMs: 20_000 },
     generateDayWorkout: { name: 'generateDayWorkout', region: 'europe-west2', clientTimeoutMs: 190_000 },
+    generateBenchmarkAnalysis: { name: 'generateBenchmarkAnalysis', region: 'europe-west2', clientTimeoutMs: 190_000 },
     getAssistantQuotaStatus: { name: 'getAssistantQuotaStatus', region: 'europe-west2' },
     getAssistantConversation: { name: 'getAssistantConversation', region: 'europe-west2' },
     resetAssistantConversation: { name: 'resetAssistantConversation', region: 'europe-west2' },

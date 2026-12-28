@@ -39,3 +39,8 @@ export function isBenchmarkEvent(
 ): boolean {
     return classifyEventForTrainingMetrics(eventData) === 'benchmark';
 }
+
+/** Persisted comparison types accepted by AI benchmark analysis. */
+export function isBenchmarkAnalysisEvent(eventData: EventClassificationSource | null | undefined): boolean {
+    return !!eventData && (eventData.mergeType === 'benchmark' || (eventData.isMerge === true && !eventData.mergeType));
+}
