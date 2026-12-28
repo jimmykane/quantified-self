@@ -5,9 +5,18 @@ export const hostedFirebaseProjectNumber = '242713487388';
 
 const androidAppIdPattern = new RegExp('^1:' + hostedFirebaseProjectNumber + ':android:[a-f0-9]+$');
 const webClientIdPattern = new RegExp('^' + hostedFirebaseProjectNumber + '-[0-9a-z]+\\.apps\\.googleusercontent\\.com$');
+const androidApiKeyPattern = /^AIza[0-9A-Za-z_-]{35}$/;
+
+function parseMatchingString(value, pattern) {
+  if (Object(value) === value || String(value) !== value) {
+    return null;
+  }
+
+  return pattern.test(value) ? value : null;
+}
 
 export function isHostedAndroidAppId(appId) {
-  return typeof appId === 'string' && androidAppIdPattern.test(appId);
+  return parseMatchingString(appId, androidAppIdPattern) !== null;
 }
 
 export function parseHostedAndroidSdkConfig(sdk, packageName, expectedAppId) {
@@ -21,20 +30,20 @@ export function parseHostedAndroidSdkConfig(sdk, packageName, expectedAppId) {
     && (expectedAppId === undefined || entry.client_info.mobilesdk_app_id === expectedAppId));
 
   const [client] = clients;
-  const androidAppId = client?.client_info.mobilesdk_app_id;
-  const androidApiKey = client?.api_key?.[0]?.current_key;
+  const androidAppId = parseMatchingString(client?.client_info.mobilesdk_app_id, androidAppIdPattern);
+  const androidApiKey = parseMatchingString(client?.api_key?.[0]?.current_key, androidApiKeyPattern);
   const oauth = Array.isArray(client?.oauth_client) ? client.oauth_client : [];
   const webIds = new Set(oauth.filter(entry => entry?.client_type === 3).map(entry => entry.client_id));
-  const [googleServerClientId] = webIds;
+  const [webClientId] = webIds;
+  const googleServerClientId = parseMatchingString(webClientId, webClientIdPattern);
 
   const googleAndroidSigners = oauth
     .filter(entry => entry?.client_type === 1 && entry.android_info?.package_name === packageName)
     .map(entry => normalizeCertificateFingerprint(entry.android_info.certificate_hash))
     .filter(sha1 => /^[a-f0-9]{40}$/.test(sha1));
 
-  if (clients.length !== 1 || !isHostedAndroidAppId(androidAppId)
-      || typeof androidApiKey !== 'string' || !/^AIza[0-9A-Za-z_-]{35}$/.test(androidApiKey)
-      || webIds.size !== 1 || typeof googleServerClientId !== 'string' || !webClientIdPattern.test(googleServerClientId)
+  if (clients.length !== 1 || androidAppId === null || androidApiKey === null
+      || webIds.size !== 1 || googleServerClientId === null
       || !googleAndroidSigners.length) {
     throw new Error('Firebase SDK configuration needs the package and its Android and web Google OAuth clients.');
   }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
-  hostedFirebaseProjectId, hostedFirebaseProjectNumber, parseHostedAndroidSdkConfig,
+  hostedFirebaseProjectId, hostedFirebaseProjectNumber, isHostedAndroidAppId, parseHostedAndroidSdkConfig,
 } from './android-firebase-config.mjs';
 import { readReleaseInputs } from './android-release.mjs';
 
@@ -61,6 +61,31 @@ test('rejects the wrong Firebase project, app, package signer, or ambiguous OAut
     client_type: 3, client_id: `${hostedFirebaseProjectNumber}-otherfixture.apps.googleusercontent.com`,
   });
   assert.throws(() => parseHostedAndroidSdkConfig(ambiguous, packageName), /Android and web Google OAuth clients/);
+});
+
+test('requires primitive strings for the hosted Firebase and OAuth identifiers', () => {
+  const invalidValues = valid => [Object(valid), { toString: () => valid }, Symbol(valid), 123, null, undefined];
+  assert.equal(isHostedAndroidAppId(androidAppId), true);
+
+  for (const value of invalidValues(androidAppId)) {
+    assert.equal(isHostedAndroidAppId(value), false);
+
+    const sdk = sdkConfig();
+    sdk.client[0].client_info.mobilesdk_app_id = value;
+    assert.throws(() => parseHostedAndroidSdkConfig(sdk, packageName), /Android and web Google OAuth clients/);
+  }
+
+  for (const value of invalidValues(androidApiKey)) {
+    const sdk = sdkConfig();
+    sdk.client[0].api_key[0].current_key = value;
+    assert.throws(() => parseHostedAndroidSdkConfig(sdk, packageName), /Android and web Google OAuth clients/);
+  }
+
+  for (const value of invalidValues(googleServerClientId)) {
+    const sdk = sdkConfig();
+    sdk.client[0].oauth_client[1].client_id = value;
+    assert.throws(() => parseHostedAndroidSdkConfig(sdk, packageName), /Android and web Google OAuth clients/);
+  }
 });
 
 function releaseFixture(t) {
