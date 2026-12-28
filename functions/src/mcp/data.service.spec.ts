@@ -304,34 +304,43 @@ describe('MCP data service', () => {
   it('encrypts Training references and rejects cross-user, connection and kind replay', async () => {
     const doc = { id:'private-plan', data: { schemaVersion:1, name:'Private plan', lifecycle:'active',
       startLocalDate:'2026-09-01', endLocalDate:'2026-09-30', revision:1,workoutCount:0,createdAtMs:1,updatedAtMs:1 } };
+
     dependencies.trainingReads = { state: async () => ({ revision:1, activePlanId:null }),
       snapshot: async (_uid, read) => read({ get: async () => doc, page: async () => [doc], units: async () => null }) };
     const service = createMcpDataService(dependencies);
     const base = { uid:'owner', connectionId:'connection', scopes:['training-plans:read'] };
     const list = await service.readTrainingPlans({ ...base, tool:'list_training_plans', arguments:{} });
+
     if (!('plans' in list)) throw Error('Expected plan list');
     const planRef = list.plans[0].planRef;
     expect(Buffer.from(planRef,'base64url').toString()).not.toMatch(/private-plan|owner|Private plan/);
     await expect(service.readTrainingPlans({ ...base, tool:'get_training_plan', arguments:{ planRef } })).resolves.toHaveProperty('plan');
+
     for (const patch of [{uid:'another'}, {connectionId:'another'}, {scopes:[]}]) {
       await expect(service.readTrainingPlans({ ...base, ...patch, tool:'get_training_plan', arguments:{planRef} })).rejects.toMatchObject({code:'invalid_request'});
     }
+
     await expect(service.readTrainingPlans({ ...base, tool:'get_planned_workout', arguments:{workoutRef:planRef} })).rejects.toMatchObject({code:'invalid_request'});
   });
 
   async function descriptionFixture() {
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([activityDocument()]);
+
     const reads = { activeOwner: vi.fn().mockResolvedValue(true),
       fetchActivity: vi.fn().mockResolvedValue({ id: 'activity-1', data: { eventID: 'event-1', description: 'Wrong activity text' } }),
       fetchEvent: vi.fn().mockResolvedValue({ id: 'event-1', data: { description: 'Parent context\nFelt tired 🏃',
         name: 'private-name', creator: 'private-device', sourceKey: 'private-source', notes: 'private-notes' } }),
     };
+
     dependencies.activityDescriptionReads = reads;
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({ uid: 'user-1', connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io' });
+
     const input = { uid: 'user-1', connectionId: 'connection-1',
       scopes: ['activity-details:read', 'activity-descriptions:read'], activityRef: listed.activities[0].activityRef };
+
     return { reads, service, input };
   }
 
@@ -343,6 +352,7 @@ describe('MCP data service', () => {
     expect(reads.fetchActivity).toHaveBeenCalledWith('user-1', 'activity-1');
     expect(reads.fetchEvent).toHaveBeenCalledWith('user-1', 'event-1');
     expect(reads.activeOwner).toHaveBeenCalledTimes(2);
+
     for (const description of [undefined, null, '', '  keep whitespace  ', 'a'.repeat(65_536)]) {
       reads.fetchEvent.mockResolvedValue({ id: 'event-1', data: { description } } as never);
       expect((await service.getActivityDescription(input)).description).toBe(description ?? null);
@@ -351,11 +361,13 @@ describe('MCP data service', () => {
 
   it('denies description reads before database work for missing grants and replayed or tampered references', async () => {
     const { reads, service, input } = await descriptionFixture();
+
     for (const change of [{ scopes: [] }, { scopes: ['activity-details:read'] },
       { scopes: ['activity-descriptions:read'] }, { uid: 'other-owner' }, { connectionId: 'other-connection' },
       { activityRef: input.activityRef.slice(0, -8) + 'tampered' }]) {
       await expect(service.getActivityDescription({ ...input, ...change })).rejects.toMatchObject({ code: 'invalid_request' });
     }
+
     expect(reads.activeOwner).not.toHaveBeenCalled();
     expect(reads.fetchActivity).not.toHaveBeenCalled();
     expect(reads.fetchEvent).not.toHaveBeenCalled();
@@ -363,22 +375,27 @@ describe('MCP data service', () => {
 
   it('fails closed for stale parent bindings, missing documents, malformed or oversized text and backend errors', async () => {
     const { reads, service, input } = await descriptionFixture();
+
     for (const activity of [null, { id: 'different', data: { eventID: 'event-1' } },
       { id: 'activity-1', data: { eventID: 'other-event' } }]) {
       reads.fetchActivity.mockResolvedValue(activity as never);
       await expect(service.getActivityDescription(input)).rejects.toMatchObject({ code: 'detail_not_available' });
     }
+
     expect(reads.fetchEvent).not.toHaveBeenCalled();
     reads.fetchActivity.mockResolvedValue({ id: 'activity-1', data: { eventID: 'event-1' } } as never);
+
     for (const event of [null, { id: 'different', data: { description: 'private' } },
       { id: 'event-1', data: { description: { text: 'private' } } }]) {
       reads.fetchEvent.mockResolvedValue(event as never);
       await expect(service.getActivityDescription(input)).rejects.toMatchObject({ code: 'detail_not_available' });
     }
+
     for (const description of ['a'.repeat(65_537), '🏃'.repeat(16_385), '\u0000'.repeat(30_000)]) {
       reads.fetchEvent.mockResolvedValue({ id: 'event-1', data: { description } } as never);
       await expect(service.getActivityDescription(input)).rejects.toMatchObject({ code: 'query_too_large' });
     }
+
     reads.fetchEvent.mockRejectedValue(new Error('private description and backend path'));
     await expect(service.getActivityDescription(input)).rejects.toMatchObject({ code: 'temporarily_unavailable',
       message: 'The activity description could not be read safely. Try again later.' });
@@ -410,21 +427,26 @@ describe('MCP data service', () => {
       category: 'other', title: 'Private context', startDate: '2026-07-01', endDate: '2026-07-02',
       timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1,
     } }));
+
     dependencies.timelineNotesReads = { activeOwner: vi.fn().mockResolvedValue(true),
       fetchPage: vi.fn(async (_uid, _range, phase, _size, position) => phase === 'ongoing' ? []
         : documents.slice(position ? documents.findIndex(doc => doc.id === position.id) + 1 : 0)),
     };
     const service = createMcpDataService(dependencies);
+
     const input = { uid: 'owner', connectionId: 'connection', scopes: ['timeline-notes:read'],
       startDate: '2026-07-01', endDate: '2026-07-02', limit: 1 };
+
     const first = await service.queryTimelineNotes(input);
     const cursor = first.nextCursor!;
     expect(Buffer.from(cursor, 'base64url').toString()).not.toMatch(/Private|2026|000000|closed/);
     expect((await service.queryTimelineNotes({ ...input, cursor })).scanComplete).toBe(true);
+
     for (const change of [{ uid: 'other' }, { connectionId: 'other' }, { endDate: '2026-07-03' },
       { cursor: `${cursor.slice(0, 10)}${cursor[10] === 'A' ? 'B' : 'A'}${cursor.slice(11)}` }]) {
       await expect(service.queryTimelineNotes({ ...input, cursor, ...change })).rejects.toMatchObject({ code: 'invalid_request' });
     }
+
     vi.mocked(dependencies.timelineNotesReads.fetchPage).mockRejectedValue(new Error('private note text and owner identity'));
     await expect(service.queryTimelineNotes(input)).rejects.toMatchObject({ code: 'temporarily_unavailable',
       message: 'Timeline notes could not be read safely. Try again later.' });
@@ -466,6 +488,7 @@ describe('MCP data service', () => {
       bucket: 'project.appspot.com',
       startDate: new Date(),
     };
+
     expect(resolveMcpActivitySourcePath(
       'user-1',
       'event-1',
@@ -503,6 +526,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -617,12 +641,14 @@ describe('MCP data service', () => {
   it('reads normalized event tags and filters tagged activities without exposing event fields', async () => {
     const raceActivity = activityDocument({ eventID: 'event-race' });
     raceActivity.id = 'activity-race';
+
     const recoveryActivity = activityDocument({
       eventID: 'event-recovery',
       eventStartDate: new Date('2026-07-01T07:00:00.000Z'),
       startDate: Date.parse('2026-07-01T07:00:00.000Z'),
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
     });
+
     recoveryActivity.id = 'activity-recovery';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       raceActivity,
@@ -649,6 +675,7 @@ describe('MCP data service', () => {
     ]);
 
     const service = createMcpDataService(dependencies);
+
     const result = await service.queryActivitiesWithTags({
         uid: 'user-1',
         connectionId: 'connection-1',
@@ -693,6 +720,7 @@ describe('MCP data service', () => {
       appBaseUrl: 'https://quantified-self.io',
       tags: ['RACE', 'recovery'],
     });
+
     expect(anyResult.activities.map(activity => activity.tags)).toEqual([
       ['Race', 'Long Run'],
       ['Recovery'],
@@ -706,6 +734,7 @@ describe('MCP data service', () => {
       startDate: Date.parse('2026-07-01T07:00:00.000Z'),
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
@@ -737,6 +766,7 @@ describe('MCP data service', () => {
       startDate: Date.parse('2026-07-01T07:00:00.000Z'),
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
@@ -769,6 +799,7 @@ describe('MCP data service', () => {
       eventID: 'event-running',
       type: ActivityTypes.Running,
     });
+
     runningActivity.id = 'activity-running';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       runningActivity,
@@ -813,6 +844,7 @@ describe('MCP data service', () => {
       startDate: Date.parse('2026-07-01T07:00:00.000Z'),
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
@@ -823,6 +855,7 @@ describe('MCP data service', () => {
       { id: 'event-2', data: { tags: ['Race'] } },
     ]);
     const service = createMcpDataService(dependencies);
+
     const input = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -831,6 +864,7 @@ describe('MCP data service', () => {
       tagMatch: 'any' as const,
       limit: 1,
     };
+
     const first = await service.queryActivitiesWithTags(input);
 
     expect(first.nextCursor).toEqual(expect.any(String));
@@ -905,12 +939,14 @@ describe('MCP data service', () => {
       activityDocument({ startDate: startTimeMs }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     });
+
     vi.mocked(dependencies.fetchActivityDetailDocument).mockResolvedValue({
       id: 'activity-1',
       data: {
@@ -959,6 +995,7 @@ describe('MCP data service', () => {
       routeDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -966,11 +1003,13 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     const routes = await service.listRoutes({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
     });
+
     expect(activities.activities[0]).toMatchObject({
       activityType: ActivityTypes.Cycling,
       jumpCount: 2,
@@ -1016,11 +1055,13 @@ describe('MCP data service', () => {
         }],
       },
     });
+
     const jumps = await service.listActivityJumps({
       uid: 'user-1',
       connectionId: 'connection-1',
       activityRef: activities.activities[0].activityRef,
     });
+
     expect(jumps.items[0]).toMatchObject({
       distanceMeters: 2,
       score: 60,
@@ -1037,6 +1078,7 @@ describe('MCP data service', () => {
     const context = {event: {id: 'event-1', data: {originalFile: {path: 'users/user-1/events/event-1/original.fit'}}}, activities: [activity]};
     vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValue(context);
     const cache = new ActivitySampleCache();
+
     const reads = {
       cache, activeOwner: vi.fn().mockResolvedValue(true),
       sourceVersions: vi.fn(async (_uid: string, _event: string, files: readonly import('../../../shared/app-event.interface').OriginalFileMetaData[]) => files.map(file => ({...file, generation: '123'}))),
@@ -1045,7 +1087,9 @@ describe('MCP data service', () => {
         activities: [{...activity.data, streams: {[DataHeartRate.type]: [100, null, 0, 140, 150]}, laps: [], intensityZones: [], events: []}],
       } as never)),
     };
+
     dependencies.activitySamplesReads = reads;
+
     return {service, input: {...input, scopes: ['activity-details:read'], metrics: ['hr'], limit: 2}, reads, context};
   }
 
@@ -1065,6 +1109,7 @@ describe('MCP data service', () => {
         originalFile: {...context.event.data.originalFile, generation},
       }},
     });
+
     try {
       await expect(service.getActivitySamples(input)).rejects.toMatchObject({code: 'detail_not_available'});
       await expect(service.getActivityChartData(input)).rejects.toMatchObject({code: 'detail_not_available'});
@@ -1082,6 +1127,7 @@ describe('MCP data service', () => {
         originalFile: {...context.event.data.originalFile, ...(generation === undefined ? {} : {generation})},
       }},
     });
+
     try {
       await service.getActivitySamples(input);
       expect(reads.sourceVersions.mock.calls[0][2][0].generation).toBe(generation?.trim());
@@ -1092,6 +1138,7 @@ describe('MCP data service', () => {
 
   it('reads sample pages through the shared owner context and existing parser rate limit with real opaque cursors', async () => {
     const {service, input, reads} = await samplesFixture();
+
     try {
       const first = await service.getActivitySamples(input);
       expect(first.series[0].values).toEqual([100, null]); expect(first.nextCursor!.length).toBeLessThanOrEqual(512);
@@ -1101,9 +1148,11 @@ describe('MCP data service', () => {
       expect(dependencies.consumeActivityChartRateLimit).toHaveBeenCalledWith('user-1', 'connection-1');
       expect(dependencies.downloadActivityChartSource).toHaveBeenCalledWith('user-1', 'event-1', expect.objectContaining({generation: '123'}), expect.any(Number));
       expect(dependencies.buildActivityChartData).not.toHaveBeenCalled();
+
       for (const change of [{scopes: []}, {uid: 'other'}, {connectionId: 'other'}, {cursor: first.nextCursor!.slice(0, -8) + 'tampered'}]) {
         await expect(service.getActivitySamples({...input, cursor: first.nextCursor!, ...change})).rejects.toMatchObject({code: 'invalid_request'});
       }
+
       const otherConnection = await service.listActivities({uid: input.uid, connectionId: 'other', appBaseUrl: 'https://quantified-self.io'});
       await expect(service.getActivitySamples({...input, connectionId: 'other', activityRef: otherConnection.activities[0].activityRef, cursor: first.nextCursor!}))
         .rejects.toMatchObject({code: 'invalid_request'});
@@ -1113,14 +1162,17 @@ describe('MCP data service', () => {
 
   it('rejects changed, missing or oversized sample parents and sanitizes storage and parser errors', async () => {
     const {service, input, reads, context} = await samplesFixture();
+
     try {
       const first = await service.getActivitySamples(input);
+
       for (const value of [null, {...context, event: {...context.event, id: 'other'}}, {...context, activities: []},
         {...context, activities: Array(101).fill(context.activities[0])},
         {...context, activities: [{...context.activities[0], data: {...context.activities[0].data, eventID: 'other'}}]}]) {
         vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValueOnce(value);
         await expect(service.getActivitySamples({...input, cursor: first.nextCursor!})).rejects.toMatchObject({code: 'detail_not_available'});
       }
+
       vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValueOnce({
         ...context, event: {...context.event, data: {originalFiles: [context.event.data.originalFile, {bucket: 'missing-path'}]}},
       });
@@ -1143,6 +1195,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1150,6 +1203,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValue({
       event: {
         id: 'event-1',
@@ -1187,6 +1241,7 @@ describe('MCP data service', () => {
           generation: '123',
         });
         await chartDependencies.loadSource(context.sourceFiles[0], 1024);
+
         return {
           activityType: ActivityTypes.Cycling,
           xAxis: 'elapsed_time' as const,
@@ -1203,6 +1258,7 @@ describe('MCP data service', () => {
       metrics: ['heart_rate'],
       xAxis: 'elapsed_time',
     });
+
     expect(result).toMatchObject({
       activityType: ActivityTypes.Cycling,
       xAxis: 'elapsed_time',
@@ -1220,6 +1276,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1227,6 +1284,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValue({
       event: {
         id: 'event-1',
@@ -1266,6 +1324,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1273,6 +1332,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     vi.mocked(dependencies.fetchActivityChartContext).mockResolvedValue({
       event: {
         id: 'event-1',
@@ -1338,18 +1398,22 @@ describe('MCP data service', () => {
   it.each([0, undefined])('deduplicates Stamina and EnergySense aliases using only canonical persisted data (%s)', async value => {
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([activityDocument()]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1', connectionId: 'connection-1', appBaseUrl: 'https://quantified-self.io',
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'), endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     const stats = { ...(value === undefined ? {} : { Stamina: value }), 'EnergySense Endurance': 99 };
     vi.mocked(dependencies.fetchActivityMetricDocument).mockResolvedValue({
       id: 'activity-1', data: { eventID: 'event-1', stats },
     });
+
     const result = await service.getActivityMetrics({
       uid: 'user-1', connectionId: 'connection-1', activityRef: listed.activities[0].activityRef,
       metrics: ['Stamina', 'energysense endurance', 'Suunto EnergySense Endurance'],
     });
+
     expect(dependencies.fetchActivityMetricDocument).toHaveBeenCalledExactlyOnceWith('user-1', 'activity-1', ['Stamina']);
     expect(result).toMatchObject({ selectedMetricCount: 1, availableMetricCount: value === undefined ? 0 : 1,
       metrics: [{ type: 'Stamina', value: value ?? null, available: value !== undefined, unit: '%' }],
@@ -1362,6 +1426,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1369,6 +1434,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     const activityRef = activities.activities[0].activityRef;
     vi.mocked(dependencies.fetchActivityMetricDocument).mockResolvedValue({
       id: 'activity-1',
@@ -1433,12 +1499,14 @@ describe('MCP data service', () => {
         },
       },
     });
+
     const strokeRate = await service.getActivityMetrics({
       uid: 'user-1',
       connectionId: 'connection-1',
       activityRef,
       metrics: [DataStrokeRateAvg.type],
     });
+
     expect(strokeRate.metrics).toEqual([expect.objectContaining({
       type: DataStrokeRateAvg.type,
       unit: 'spm',
@@ -1516,12 +1584,14 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     });
+
     vi.mocked(dependencies.fetchActivityOverviewDocument).mockResolvedValue(
       activityDocument({
         stats: {
@@ -1603,12 +1673,14 @@ describe('MCP data service', () => {
       activityDocument({ type: ActivityTypes.Rowing }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     });
+
     expect(listed.activities[0].stats).toMatchObject({
       averageCadenceRpm: null,
       maximumCadenceRpm: null,
@@ -1647,12 +1719,14 @@ describe('MCP data service', () => {
       activityDocument({ type: ActivityTypes.Rowing }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     });
+
     vi.mocked(dependencies.fetchActivityDetailDocument).mockResolvedValue({
       id: 'activity-1',
       data: {
@@ -1694,6 +1768,7 @@ describe('MCP data service', () => {
       }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1738,8 +1813,10 @@ describe('MCP data service', () => {
   it('projects corrected source lap statistics without exposing private matching evidence', async () => {
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([activityDocument()]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({ uid: 'user-1', connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io', limit: 1 });
+
     const start = Date.parse('2026-07-01T08:00:00.000Z');
     vi.mocked(dependencies.fetchActivityDetailDocument).mockResolvedValue({ id: 'activity-1', data: {
       eventID: 'event-1', type: ActivityTypes.Running,
@@ -1748,8 +1825,10 @@ describe('MCP data service', () => {
         sourceWindow: { ActivityId: 3, privateMatchingEvidence: 'private-evidence' },
       }],
     } });
+
     const result = await service.listActivityLaps({ uid: 'user-1', connectionId: 'connection-1',
       activityRef: listed.activities[0].activityRef });
+
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ startTimeMs: start, endTimeMs: start + 440_000,
       stats: { durationSeconds: 439.9, distanceMeters: 1000 } });
@@ -1762,12 +1841,14 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     });
+
     vi.mocked(dependencies.fetchActivityOverviewDocument).mockResolvedValue(
       activityDocument({
         stats: {
@@ -1791,12 +1872,14 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     });
+
     expect(listed.activities[0].activityRef).toEqual(expect.any(String));
 
     const first = activityDocument({
@@ -1809,6 +1892,7 @@ describe('MCP data service', () => {
         sourceKey: 'private-first-source',
       },
     });
+
     const second = activityDocument({
       eventID: 'event-2',
       type: ActivityTypes.Running,
@@ -1818,7 +1902,9 @@ describe('MCP data service', () => {
         [DataAscent.type]: 300,
       },
     });
+
     second.id = 'activity-2';
+
     const cycling = activityDocument({
       eventID: 'event-3',
       type: ActivityTypes.Cycling,
@@ -1828,7 +1914,9 @@ describe('MCP data service', () => {
         [DataAscent.type]: 400,
       },
     });
+
     cycling.id = 'activity-3';
+
     const outsideRange = activityDocument({
       eventID: 'event-4',
       eventStartDate: Date.parse('2026-07-05T08:00:00.000Z'),
@@ -1839,6 +1927,7 @@ describe('MCP data service', () => {
         [DataAscent.type]: 500,
       },
     });
+
     outsideRange.id = 'activity-4';
     vi.mocked(dependencies.fetchActivityRankingDocuments).mockResolvedValue([
       {
@@ -1939,10 +2028,12 @@ describe('MCP data service', () => {
         descentCorrection: { value: 14, sourceValue: 300, private: 'PRIVATE_DESCENT_CORRECTION' },
         id: `activity-${family.indexOf(types[0])}`,
       }]);
+
       const result = await createMcpDataService(dependencies).rankActivitiesByMetric({
         uid: 'user-1', connectionId: 'connection-1', metric: DataAscent.type,
         activityGroup: 'indoor_sports_group', order: 'highest', limit: 25,
       });
+
       const queries = vi.mocked(dependencies.fetchActivityRankingDocuments).mock.calls;
       expect(queries.flatMap(query => query[4])).toEqual(family);
       expect(queries.every(query => query[4].length <= 20 && query[5] === 25)).toBe(true);
@@ -1988,6 +2079,7 @@ describe('MCP data service', () => {
     it('shares the ranking record budget and pagination across every expanded family query', async () => {
       vi.mocked(dependencies.fetchActivityRankingDocuments).mockImplementation(async (_uid, _start, _end, _metric, types, limit, cursor) => {
         const offset = typeof cursor === 'number' ? cursor : 0;
+
         return Array.from({ length: Math.min(limit, 1_100 - offset) }, (_, index) => ({
           data: { type: types[0], stats: { [DataAscent.type]: 12 } },
           id: `activity-${types[0]}-${offset + index}`, cursor: offset + index + 1,
@@ -2074,6 +2166,7 @@ describe('MCP data service', () => {
         providerPayload: 'private-provider-data',
       },
     });
+
     mountainBikeActivity.id = 'activity-mtb-1';
     vi.mocked(dependencies.fetchActivityRankingDocuments).mockResolvedValue([
       mountainBikeActivity,
@@ -2179,6 +2272,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const result = await service.findActivitiesNearLocation({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2231,6 +2325,7 @@ describe('MCP data service', () => {
       }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const first = await service.findActivitiesNearLocation({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2359,6 +2454,7 @@ describe('MCP data service', () => {
       },
       featureType: 'place',
     });
+
     const result = await createMcpDataService(dependencies)
       .findActivitiesNearLocation({
         uid: 'user-1',
@@ -2387,7 +2483,9 @@ describe('MCP data service', () => {
         },
       },
     });
+
     zeroAndPartial.id = 'activity-zero';
+
     const outOfRange = activityDocument({
       eventID: 'event-range',
       stats: {
@@ -2401,7 +2499,9 @@ describe('MCP data service', () => {
         },
       },
     });
+
     outOfRange.id = 'activity-range';
+
     const nonFiniteAndMissing = activityDocument({
       eventID: 'event-non-finite',
       stats: {
@@ -2411,7 +2511,9 @@ describe('MCP data service', () => {
         },
       },
     });
+
     nonFiniteAndMissing.id = 'activity-non-finite';
+
     const missingAndValidEnd = activityDocument({
       eventID: 'event-valid-end',
       stats: {
@@ -2421,6 +2523,7 @@ describe('MCP data service', () => {
         },
       },
     });
+
     missingAndValidEnd.id = 'activity-valid-end';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       zeroAndPartial,
@@ -2468,6 +2571,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2475,6 +2579,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     const activityRef = activities.activities[0].activityRef;
 
     await expect(service.listActivityLaps({
@@ -2505,12 +2610,14 @@ describe('MCP data service', () => {
         }],
       },
     });
+
     const firstPage = await service.listActivityLaps({
       uid: 'user-1',
       connectionId: 'connection-1',
       activityRef,
       limit: 1,
     });
+
     expect(firstPage.items).toHaveLength(1);
     expect(firstPage.nextCursor).toEqual(expect.any(String));
     await expect(service.listActivityLaps({
@@ -2522,6 +2629,7 @@ describe('MCP data service', () => {
     })).rejects.toMatchObject<McpDataError>({
       code: 'invalid_request',
     });
+
     const secondPage = await service.listActivityLaps({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2529,6 +2637,7 @@ describe('MCP data service', () => {
       cursor: firstPage.nextCursor!,
       limit: 1,
     });
+
     expect(secondPage.items).toEqual([
       expect.objectContaining({
         index: 1,
@@ -2543,6 +2652,7 @@ describe('MCP data service', () => {
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
     ]);
+
     const trainingImpactReads = {
       activeOwner: vi.fn().mockResolvedValue(true),
       fetchActivities: vi.fn().mockResolvedValue([{
@@ -2577,13 +2687,16 @@ describe('MCP data service', () => {
         },
       }),
     };
+
     dependencies.trainingImpactReads = trainingImpactReads;
     const service = createMcpDataService(dependencies);
+
     const listed = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
     });
+
     const activityRef = listed.activities[0].activityRef;
 
     await expect(service.getTrainingImpact({
@@ -2622,6 +2735,7 @@ describe('MCP data service', () => {
     );
 
     vi.clearAllMocks();
+
     for (const change of [
       { uid: 'other-user' },
       { connectionId: 'other-connection' },
@@ -2635,6 +2749,7 @@ describe('MCP data service', () => {
         ...change,
       })).rejects.toMatchObject({ code: 'invalid_request' });
     }
+
     expect(trainingImpactReads.activeOwner).not.toHaveBeenCalled();
     expect(trainingImpactReads.fetchActivities).not.toHaveBeenCalled();
     expect(trainingImpactReads.fetchEvents).not.toHaveBeenCalled();
@@ -2648,12 +2763,14 @@ describe('MCP data service', () => {
       startDate: Date.parse('2026-07-01T07:00:00.000Z'),
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
       secondActivity,
     ]);
     const service = createMcpDataService(dependencies);
+
     const originalInput = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2662,6 +2779,7 @@ describe('MCP data service', () => {
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
       limit: 1,
     };
+
     const firstPage = await service.listActivities(originalInput);
 
     expect(firstPage.nextCursor).toEqual(expect.any(String));
@@ -2719,7 +2837,9 @@ describe('MCP data service', () => {
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
       type: ActivityTypes.Running,
     });
+
     runningActivity.id = 'activity-2';
+
     const olderRunningActivity = activityDocument({
       eventID: 'event-3',
       eventStartDate: new Date('2026-07-01T06:00:00.000Z'),
@@ -2727,6 +2847,7 @@ describe('MCP data service', () => {
       endDate: Date.parse('2026-07-01T07:00:00.000Z'),
       type: ActivityTypes.Running,
     });
+
     olderRunningActivity.id = 'activity-3';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
@@ -2734,6 +2855,7 @@ describe('MCP data service', () => {
       olderRunningActivity,
     ]);
     const service = createMcpDataService(dependencies);
+
     const input = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2741,6 +2863,7 @@ describe('MCP data service', () => {
       activityTypes: ['run'],
       limit: 1,
     };
+
     const firstPage = await service.listActivities(input);
 
     expect(firstPage).toMatchObject({
@@ -2792,12 +2915,15 @@ describe('MCP data service', () => {
 
   it('keeps activity-list cursors bounded with the maximum type-filter count', async () => {
     const service = createMcpDataService(dependencies);
+
     const activityTypes = service.listActivityTypes().activityTypes
       .slice(0, 20)
       .map(entry => entry.activityType);
+
     const latestActivity = activityDocument({
       type: activityTypes[0],
     });
+
     const secondActivity = activityDocument({
       eventID: 'event-2',
       eventStartDate: new Date('2026-07-01T07:00:00.000Z'),
@@ -2805,6 +2931,7 @@ describe('MCP data service', () => {
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
       type: activityTypes[0],
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       latestActivity,
@@ -2830,12 +2957,14 @@ describe('MCP data service', () => {
       startDate: Date.parse('2026-03-29T10:00:00.000Z'),
       endDate: Date.parse('2026-03-29T11:00:00.000Z'),
     });
+
     const secondActivity = activityDocument({
       eventID: 'event-2',
       eventStartDate: new Date('2026-03-29T09:00:00.000Z'),
       startDate: Date.parse('2026-03-29T09:00:00.000Z'),
       endDate: Date.parse('2026-03-29T10:00:00.000Z'),
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.now).mockReturnValue(
       Date.parse('2026-03-29T12:00:00.000Z'),
@@ -2845,6 +2974,7 @@ describe('MCP data service', () => {
       secondActivity,
     ]);
     const service = createMcpDataService(dependencies);
+
     const input = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2853,6 +2983,7 @@ describe('MCP data service', () => {
       timeZone: ' Europe/Helsinki ',
       limit: 1,
     };
+
     const firstPage = await service.listActivities(input);
     const expectedStartTimeMs = Date.parse('2026-03-28T22:00:00.000Z');
     const expectedEndTimeMs = Date.parse('2026-03-29T20:59:59.999Z');
@@ -2912,6 +3043,7 @@ describe('MCP data service', () => {
 
   it('validates relative activity period inputs before reading Firestore', async () => {
     const service = createMcpDataService(dependencies);
+
     const baseInput = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -2995,18 +3127,21 @@ describe('MCP data service', () => {
       startDate: Date.parse('2026-07-01T07:00:00.000Z'),
       endDate: Date.parse('2026-07-01T08:00:00.000Z'),
     });
+
     secondActivity.id = 'activity-2';
     vi.mocked(dependencies.fetchActivityDocuments).mockResolvedValue([
       activityDocument(),
       secondActivity,
     ]);
     const service = createMcpDataService(dependencies);
+
     const unboundedInput = {
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
       limit: 1,
     };
+
     const firstPage = await service.listActivities(unboundedInput);
 
     expect(firstPage.activities).toEqual([
@@ -3071,6 +3206,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3078,6 +3214,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     vi.mocked(dependencies.fetchActivityDetailDocument).mockResolvedValue({
       id: 'activity-1',
       data: {
@@ -3139,6 +3276,7 @@ describe('MCP data service', () => {
       activityDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const activities = await service.listActivities({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3146,6 +3284,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     });
+
     vi.mocked(dependencies.fetchActivityDetailDocument).mockResolvedValue({
       id: 'activity-1',
       data: {
@@ -3218,6 +3357,7 @@ describe('MCP data service', () => {
       }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const listInput = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3225,6 +3365,7 @@ describe('MCP data service', () => {
       startTimeMs: Date.parse('2026-07-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-07-02T00:00:00.000Z'),
     };
+
     await expect(service.listActivities(listInput)).rejects.toMatchObject<McpDataError>({
       code: 'query_too_large',
     });
@@ -3257,18 +3398,23 @@ describe('MCP data service', () => {
       importedAt: new Date('2026-07-01T09:00:00.000Z'),
       activityTypes: [ActivityTypes.Running],
     });
+
     runningRoute.id = 'route-2';
+
     const matchingRoute = routeDocument({
       name: 'Ridge run',
       importedAt: new Date('2026-07-01T08:00:00.000Z'),
       activityTypes: [ActivityTypes.Running],
     });
+
     matchingRoute.id = 'route-3';
+
     const olderMatchingRoute = routeDocument({
       name: 'Ridge trail',
       importedAt: new Date('2026-07-01T07:00:00.000Z'),
       activityTypes: [ActivityTypes.Running],
     });
+
     olderMatchingRoute.id = 'route-4';
     vi.mocked(dependencies.fetchRouteDocuments).mockResolvedValue([
       routeDocument(),
@@ -3277,6 +3423,7 @@ describe('MCP data service', () => {
       olderMatchingRoute,
     ]);
     const service = createMcpDataService(dependencies);
+
     const input = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3285,6 +3432,7 @@ describe('MCP data service', () => {
       search: 'ridge',
       limit: 1,
     };
+
     const firstPage = await service.listRoutes(input);
 
     expect(firstPage).toMatchObject({
@@ -3339,19 +3487,24 @@ describe('MCP data service', () => {
 
   it('keeps maximum saved-route filters in a bounded cursor', async () => {
     const service = createMcpDataService(dependencies);
+
     const activityTypes = service.listActivityTypes().activityTypes
       .slice(0, 20)
       .map(entry => entry.activityType);
+
     const search = '😀'.repeat(60);
+
     const matchingRoute = routeDocument({
       name: search,
       activityTypes: [activityTypes[0]],
     });
+
     const olderRoute = routeDocument({
       name: search,
       importedAt: new Date('2026-07-01T09:00:00.000Z'),
       activityTypes: [activityTypes[0]],
     });
+
     olderRoute.id = 'route-2';
     vi.mocked(dependencies.fetchRouteDocuments).mockResolvedValue([
       matchingRoute,
@@ -3388,6 +3541,7 @@ describe('MCP data service', () => {
       routeDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const routes = await service.listRoutes({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3450,6 +3604,7 @@ describe('MCP data service', () => {
         },
       },
     });
+
     const geometry = await service.getRouteGeometry({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3511,6 +3666,7 @@ describe('MCP data service', () => {
       },
     });
     const service = createMcpDataService(dependencies);
+
     const result = await service.findRoutesNearLocation({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3549,6 +3705,7 @@ describe('MCP data service', () => {
       routeDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const result = await service.findRoutesNearLocation({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3584,6 +3741,7 @@ describe('MCP data service', () => {
       }),
       id: `route-${index}`,
     }));
+
     vi.mocked(dependencies.fetchRouteDocuments).mockResolvedValue(routeDocuments);
     vi.mocked(dependencies.fetchRouteDocument).mockImplementation(
       async (_uid, routeId) => ({
@@ -3605,6 +3763,7 @@ describe('MCP data service', () => {
       }),
     );
     const service = createMcpDataService(dependencies);
+
     const result = await service.findRoutesNearLocation({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -3640,6 +3799,7 @@ describe('MCP data service', () => {
       }),
       id: `route-${index}`,
     }));
+
     vi.mocked(dependencies.fetchRouteDocuments).mockResolvedValue(routeDocuments);
     vi.mocked(dependencies.fetchRouteDocument).mockImplementation(
       async (_uid, routeId) => ({
@@ -3661,6 +3821,7 @@ describe('MCP data service', () => {
         },
       }),
     );
+
     const result = await createMcpDataService(dependencies)
       .findRoutesNearLocation({
         uid: 'user-1',
@@ -3697,10 +3858,12 @@ describe('MCP data service', () => {
       }),
       id: `route-${index}`,
     }));
+
     const points = Array.from({ length: 5_000 }, (_, index) => ({
       latitudeDegrees: 38.5 + (index * 0.000001),
       longitudeDegrees: -120.2,
     }));
+
     const encodedPolyline = encodeRoutePolyline5(points);
     vi.mocked(dependencies.fetchRouteDocuments).mockResolvedValue(routeDocuments);
     vi.mocked(dependencies.fetchRouteDocument).mockImplementation(
@@ -3722,6 +3885,7 @@ describe('MCP data service', () => {
         },
       }),
     );
+
     const result = await createMcpDataService(dependencies)
       .findRoutesNearLocation({
         uid: 'user-1',
@@ -3759,6 +3923,7 @@ describe('MCP data service', () => {
       }),
       id: `route-${index}`,
     }));
+
     vi.mocked(dependencies.fetchRouteDocuments).mockResolvedValue(routeDocuments);
     vi.mocked(dependencies.fetchRouteDocument).mockImplementation(
       async (_uid, routeId) => ({
@@ -3810,11 +3975,13 @@ describe('MCP data service', () => {
       routeDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const routes = await service.listRoutes({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
     });
+
     vi.mocked(dependencies.fetchRouteDocument).mockResolvedValue({
       id: 'route-1',
       data: {
@@ -3886,11 +4053,13 @@ describe('MCP data service', () => {
       routeDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const routes = await service.listRoutes({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
     });
+
     const routeRef = routes.routes[0].routeRef;
 
     await expect(service.getRouteGeometry({
@@ -4010,11 +4179,13 @@ describe('MCP data service', () => {
       routeDocument(),
     ]);
     const service = createMcpDataService(dependencies);
+
     const routes = await service.listRoutes({
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
     });
+
     const routeRef = routes.routes[0].routeRef;
     vi.mocked(dependencies.fetchRouteDocument).mockResolvedValue({
       id: 'route-1',
@@ -4182,6 +4353,7 @@ describe('MCP data service', () => {
       uid: 'user-1',
       limit: 50,
     });
+
     const discoveredTypes = result.eventMetrics.map(metric => metric.type);
 
     expect(discoveredTypes).not.toEqual(expect.arrayContaining([
@@ -4227,6 +4399,7 @@ describe('MCP data service', () => {
       [DataActivityTypes.type]: [ActivityTypes.Cycling],
       [DataMetabolicCalories.type]: 412,
     };
+
     vi.mocked(dependencies.fetchEventDocuments).mockResolvedValue([{
       id: 'fit-1',
       data: {
@@ -4339,6 +4512,7 @@ describe('MCP data service', () => {
       DataGradeMax.type,
       DataGradeAvg.type,
     ];
+
     vi.mocked(dependencies.fetchEventDocuments).mockResolvedValue([{
       id: 'legacy-dive-1',
       data: {
@@ -4363,11 +4537,14 @@ describe('MCP data service', () => {
     ));
 
     const service = createMcpDataService(dependencies);
+
     const metricBatches = [
       terrainSummaryMetricTypes.slice(0, 4),
       terrainSummaryMetricTypes.slice(4),
     ];
+
     const results = [];
+
     for (const metricTypes of metricBatches) {
       results.push(await service.queryMetrics({
         uid: 'user-1',
@@ -4410,6 +4587,7 @@ describe('MCP data service', () => {
       [DataActivityTypes.type]: [ActivityTypes.OpenWaterSwimming],
       [DataCadence.type]: 32,
     };
+
     vi.mocked(dependencies.fetchMetricDiscoveryDocuments).mockResolvedValue([{
       id: 'open-water-1',
       data: {
@@ -4544,10 +4722,12 @@ describe('MCP data service', () => {
         [DataSpeedAvg.type]: 4, [DataActivityTypes.type]: [ActivityTypes.Running] },
     } }]);
     const construct = vi.spyOn(DynamicDataLoader, 'getDataInstanceFromDataType');
+
     try {
       const result = await createMcpDataService(dependencies).queryMetric({ uid: 'user-1', metric: DataDistance.type,
         aggregation: 'total', groupBy: 'date', interval: 'daily', timeZone: 'UTC',
         startTimeMs: Date.parse('2024-04-01T00:00:00Z'), endTimeMs: Date.parse('2024-04-02T00:00:00Z') });
+
       expect(result.aggregation.buckets[0].aggregateValue).toBe(5000);
       expect(construct.mock.calls.filter(([type, value]) => type === DataDistance.type && value === 5000)).toHaveLength(1);
       const [json, id, instances] = vi.mocked(dependencies.importEvent).mock.calls[0];
@@ -4646,6 +4826,7 @@ describe('MCP data service', () => {
 
   it('rejects measurement and excessive selectors before multi-metric reads', async () => {
     const service = createMcpDataService(dependencies);
+
     const input = {
       uid: 'user-1',
       startTimeMs: Date.parse('2024-04-01T00:00:00.000Z'),
@@ -4725,6 +4906,7 @@ describe('MCP data service', () => {
     const catalog = await service.listMetrics({
       uid: 'user-1',
     });
+
     expect(catalog.eventMetrics.map(metric => metric.type)).toContain(
       DataDistance.type,
     );
@@ -4912,6 +5094,7 @@ describe('MCP data service', () => {
       interval: 'month',
       timeZone: 'UTC',
     });
+
     expect(empty).toMatchObject({
       measurementCount: 0,
       points: [],
@@ -4982,6 +5165,7 @@ describe('MCP data service', () => {
         () => {
           const index = nextEventIndex;
           nextEventIndex += 1;
+
           return {
             id: `event-${index}`,
             data: {},
@@ -5068,6 +5252,7 @@ describe('MCP data service', () => {
       },
       cursor: `cursor-${index}`,
     }));
+
     const secondPage = [{
       id: 'event-25',
       data: {
@@ -5077,6 +5262,7 @@ describe('MCP data service', () => {
       },
       cursor: 'cursor-25',
     }];
+
     vi.mocked(dependencies.fetchEventDocuments)
       .mockResolvedValueOnce(firstPage)
       .mockResolvedValueOnce(secondPage);
@@ -5125,6 +5311,7 @@ describe('MCP data service', () => {
     DERIVED_METRIC_KINDS.TrainingBuildComparison,
   ])('reports old intensity policies as stale in the %s catalog entry', async metricKind => {
     const service = createMcpDataService(dependencies);
+
     for (const intensityPolicyVersion of [undefined, 0, 1, 2]) {
       vi.mocked(dependencies.fetchDerivedSnapshotMetadataDocuments).mockResolvedValueOnce([{
         id: metricKind,
@@ -5140,6 +5327,7 @@ describe('MCP data service', () => {
       expect(JSON.stringify(result)).not.toContain('intensityPolicyVersion');
       expect(JSON.stringify(result)).not.toContain('hidden');
     }
+
     expect(dependencies.fetchDerivedSnapshot).not.toHaveBeenCalled();
   });
 
@@ -5164,6 +5352,7 @@ describe('MCP data service', () => {
               },
             }];
           }
+
           if (metricKind === DERIVED_METRIC_KINDS.FormNow) {
             return [{
               id: metricKind,
@@ -5178,6 +5367,7 @@ describe('MCP data service', () => {
               },
             }];
           }
+
           if (metricKind === DERIVED_METRIC_KINDS.RampRate) {
             return [{
               id: metricKind,
@@ -5192,6 +5382,7 @@ describe('MCP data service', () => {
               },
             }];
           }
+
           if (metricKind === DERIVED_METRIC_KINDS.RecoveryNow) {
             return [{
               id: metricKind,
@@ -5204,6 +5395,7 @@ describe('MCP data service', () => {
               },
             }];
           }
+
           if (metricKind === DERIVED_METRIC_KINDS.Acwr) {
             return [{
               id: metricKind,
@@ -5217,15 +5409,18 @@ describe('MCP data service', () => {
               },
             }];
           }
+
           return [];
         },
       ));
 
     const service = createMcpDataService(dependencies);
+
     const readiness = await service.listTrainingMetrics({
       uid: 'user-1',
       search: 'readiness',
     });
+
     const all = await service.listTrainingMetrics({
       uid: 'user-1',
     });
@@ -5317,6 +5512,7 @@ describe('MCP data service', () => {
         },
         activityLabel: 'Private label',
     };
+
     const redactedPayload = redactDerivedPayload(payload);
 
     expect(redactedPayload).toEqual({
@@ -5353,6 +5549,7 @@ describe('MCP data service', () => {
   it('keeps exact durability supporting-workout start times in the workspace only', async () => {
     const durabilityDayMs = Date.parse('2026-07-01T00:00:00.000Z');
     const nextDurabilityDayMs = durabilityDayMs + (24 * 60 * 60 * 1000);
+
     const coverage = {
       candidateActivityCount: 0,
       evidenceActivityCount: 0,
@@ -5362,6 +5559,7 @@ describe('MCP data service', () => {
       eligibilityRatio: null,
       exclusions: [],
     };
+
     const window = (periodDays: 28 | 7) => ({
       periodDays,
       windowStartDayMs: durabilityDayMs,
@@ -5369,6 +5567,7 @@ describe('MCP data service', () => {
       coverage,
       summaries: [],
     });
+
     const scope = (
       scopeId: 'running' | 'cycling' | 'pool-swimming' | 'open-water-swimming',
       recentSupportingEvents: unknown[] = [],
@@ -5380,6 +5579,7 @@ describe('MCP data service', () => {
       weeks: Array.from({ length: 12 }, () => window(7)),
       recentSupportingEvents,
     });
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockResolvedValue({
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -5419,6 +5619,7 @@ describe('MCP data service', () => {
       'user-1',
       DERIVED_METRIC_KINDS.TrainingDurability,
     );
+
     const payload = MCP_DERIVED_PAYLOAD_SCHEMAS[DERIVED_METRIC_KINDS.TrainingDurability]
       .parse(result.payload);
 
@@ -5444,9 +5645,11 @@ describe('MCP data service', () => {
       latestEasyPercent: 16.67, latestModeratePercent: 33.33, latestHardPercent: 50,
     } : { dayBoundary: 'UTC', latestWeekStartMs: 1, value: 50,
       trend8Weeks: [{ weekStartMs: 1, value: 50, eventId: 'private-identity' }] };
+
     const snapshot = { status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, updatedAtMs: 1,
       sourceEventCount: 1, payload: { ...payload, intensityPolicyVersion: 1,
         coverageWeeks: [{ privateProvider: 'must-not-leak' }], privateUserId: 'must-not-leak' } };
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockResolvedValue(snapshot);
     const service = createMcpDataService(dependencies);
     const result = await service.getTrainingMetric('user-1', kind);
@@ -5490,6 +5693,7 @@ describe('MCP data service', () => {
       'motorized-activities': ['atv', 'general'],
       'other-training': ['other-training', 'general'],
     } as const;
+
     const window = (discipline: typeof TRAINING_DISCIPLINES[number]) => ({
       periodDays: 28,
       windowStartDayMs: 1,
@@ -5514,6 +5718,7 @@ describe('MCP data service', () => {
         privateContextNote: 'must-not-leak',
       }],
     });
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockResolvedValue({
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -5538,8 +5743,10 @@ describe('MCP data service', () => {
       'user-1',
       DERIVED_METRIC_KINDS.TrainingSummary,
     );
+
     const parsed = MCP_DERIVED_PAYLOAD_SCHEMAS[DERIVED_METRIC_KINDS.TrainingSummary]
       .parse(result.payload);
+
     const serialized = JSON.stringify(result.payload);
 
     expect(parsed.disciplines.map(item => item.discipline))
@@ -5556,6 +5763,7 @@ describe('MCP data service', () => {
 
   it('projects the versioned internal Form payload without exact activity counts', () => {
     const dayMs = Date.UTC(2026, 8, 29);
+
     const projected = projectDerivedMetricPayloadForMcp(
       DERIVED_METRIC_KINDS.Form,
       {
@@ -5601,6 +5809,7 @@ describe('MCP data service', () => {
       'user-1',
       DERIVED_METRIC_KINDS.Form,
     );
+
     expect(result.payload).toEqual({
       dayBoundary: 'UTC',
       rangeStartDayMs: dayMs,
@@ -5644,6 +5853,7 @@ describe('MCP data service', () => {
         ],
       }],
     };
+
     const projected = projectDerivedMetricPayloadForMcp(
       DERIVED_METRIC_KINDS.TrainingBuildComparison,
       {
@@ -5660,9 +5870,11 @@ describe('MCP data service', () => {
         })),
       },
     );
+
     const projectedBuild = projected as {
       disciplines: Array<{ discipline: string }>;
     };
+
     const serialized = JSON.stringify(projected);
 
     expect(serialized).not.toContain('contexts');
@@ -5711,6 +5923,7 @@ describe('MCP data service', () => {
       trainingStressScore,
       loadSharePercent: trainingStressScore === null ? null : 10,
     }));
+
     const coverage = {
       totalCount: 23,
       loadedCount: 20,
@@ -5718,6 +5931,7 @@ describe('MCP data service', () => {
       unclassifiedCount: 1,
       ratio: 20 / 23,
     };
+
     const windowMetrics = {
       parentEventCount: 23,
       parentLoadEventCount: 20,
@@ -5737,12 +5951,14 @@ describe('MCP data service', () => {
         longestSessionDurationSeconds: 3_600,
       })),
     };
+
     const window = {
       ...windowMetrics,
       periodDays: 28,
       windowStartDayMs: 1,
       windowEndDayMs: 2,
     };
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockResolvedValue({
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -5774,6 +5990,7 @@ describe('MCP data service', () => {
       'user-1',
       DERIVED_METRIC_KINDS.TrainingExplanation,
     );
+
     const payload = MCP_DERIVED_PAYLOAD_SCHEMAS[DERIVED_METRIC_KINDS.TrainingExplanation]
       .parse(result.payload);
 
@@ -5944,6 +6161,7 @@ describe('MCP data service', () => {
       'user-1',
       DERIVED_METRIC_KINDS.TrainingCapacity,
     );
+
     const serialized = JSON.stringify(result.payload);
 
     expect(result.payload).toEqual({
@@ -6008,6 +6226,7 @@ describe('MCP data service', () => {
           },
         }],
     };
+
     const redactedPayload = redactDerivedPayload(payload);
 
     expect(redactedPayload).toMatchObject({
@@ -6081,20 +6300,26 @@ describe('MCP data service', () => {
   it('calculates current readiness with Dashboard-parity load, HRV, and overnight-HR evidence', async () => {
     const nowTimeMs = Date.parse('2026-07-27T12:00:00.000Z');
     const asOfDayMs = Date.parse('2026-07-27T00:00:00.000Z');
+
     const dailyLoads = [
       { dayMs: Date.parse('2026-07-18T00:00:00.000Z'), load: 100, activityCount: 1 },
       { dayMs: Date.parse('2026-07-20T00:00:00.000Z'), load: 40, activityCount: 1 },
       { dayMs: Date.parse('2026-07-25T00:00:00.000Z'), load: 80, activityCount: 1 },
     ];
+
     const loadPoints = buildTrainingLoadPoints(dailyLoads, asOfDayMs);
     const latestLoad = loadPoints[loadPoints.length - 1];
+
     const priorLoad = loadPoints.find(
       point => point.dayMs === asOfDayMs - (7 * 24 * 60 * 60 * 1000),
     );
+
     const form = Math.round(latestLoad.formSameDay * 10_000) / 10_000;
+
     const rampRate = Math.round(
       (latestLoad.ctl - (priorLoad?.ctl || 0)) * 10_000,
     ) / 10_000;
+
     const sleepInputs = [{
       id: 'baseline-private-1',
       sleepDate: '2026-07-23',
@@ -6124,6 +6349,7 @@ describe('MCP data service', () => {
       averageHeartRate: 49,
       minimumHeartRate: 40,
     }];
+
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(
       sleepInputs.map((input, index) => ({
         ...sleepDocument({
@@ -6149,6 +6375,7 @@ describe('MCP data service', () => {
         id: input.id,
       })),
     );
+
     const formSnapshot = {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -6163,6 +6390,7 @@ describe('MCP data service', () => {
         excludesMergedEvents: true,
       },
     };
+
     const formNowSnapshot = {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -6175,6 +6403,7 @@ describe('MCP data service', () => {
         trend8Weeks: [],
       },
     };
+
     const rampRateSnapshot = {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -6189,6 +6418,7 @@ describe('MCP data service', () => {
         trend8Weeks: [],
       },
     };
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockImplementation(
       async (_uid, metricKind) => ({
         [DERIVED_METRIC_KINDS.Form]: formSnapshot,
@@ -6201,6 +6431,7 @@ describe('MCP data service', () => {
       uid: 'user-1',
       timeZone: 'Europe/Helsinki',
     });
+
     const expectedSignals = buildReadinessSignals({
       form,
       rampRate,
@@ -6301,6 +6532,7 @@ describe('MCP data service', () => {
         if (metricKind === DERIVED_METRIC_KINDS.Form) {
           return null;
         }
+
         if (metricKind === DERIVED_METRIC_KINDS.FormNow) {
           return {
             status: 'ready',
@@ -6315,6 +6547,7 @@ describe('MCP data service', () => {
             },
           };
         }
+
         return {
           status: 'ready',
           schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -6381,6 +6614,7 @@ describe('MCP data service', () => {
             },
           };
         }
+
         if (metricKind === DERIVED_METRIC_KINDS.FormNow) {
           return {
             status: 'ready',
@@ -6395,6 +6629,7 @@ describe('MCP data service', () => {
             },
           };
         }
+
         if (metricKind === DERIVED_METRIC_KINDS.RampRate) {
           return {
             status: 'ready',
@@ -6411,6 +6646,7 @@ describe('MCP data service', () => {
             },
           };
         }
+
         return null;
       },
     );
@@ -6605,13 +6841,16 @@ describe('MCP data service', () => {
     const { buildTrainingReadinessMetricPayload } = await import('../derived-metrics/derived-metrics.service');
     const now = Date.parse('2026-07-27T12:00:00Z');
     const day = 86400000;
+
     const documents = Array.from({ length: 60 }, (_, index) => {
       const end = now - (59 - index) * day - 4 * 3600000;
+
       return { ...sleepDocument({ sleepDate: new Date(end).toISOString().slice(0, 10),
         startTimeMs: end - 8 * 3600000, endTimeMs: end, durationSeconds: 28800,
         vitals: { averageHrvMs: index < 46 ? 45 : index === 59 ? 32 : 31, averageHeartRateBpm: 60 },
       }), id: `night-${index}` };
     });
+
     vi.mocked(dependencies.now).mockReturnValue(now);
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(documents);
     const service = createMcpDataService(dependencies);
@@ -6642,13 +6881,16 @@ describe('MCP data service', () => {
     const { buildTrainingReadinessMetricPayload } = await import('../derived-metrics/derived-metrics.service');
     const now = Date.parse('2026-07-27T12:00:00Z');
     const day = 86400000;
+
     const documents = (high: boolean) => Array.from({ length: 60 }, (_, index) => {
       const end = now - (59 - index) * day - 4 * 3600000;
+
       return { ...sleepDocument({ sleepDate: new Date(end).toISOString().slice(0, 10),
         startTimeMs: end - 8 * 3600000, endTimeMs: end, durationSeconds: 28800,
         vitals: { averageHrvMs: high && index >= 53 ? 90 : 40, averageHeartRateBpm: 60 },
       }), id: `night-${index}` };
     });
+
     vi.mocked(dependencies.now).mockReturnValue(now);
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(documents(false));
     const service = createMcpDataService(dependencies);
@@ -6671,15 +6913,19 @@ describe('MCP data service', () => {
   it('withholds current HRV when the latest provider night is split into multiple fragments', async () => {
     const now = Date.parse('2026-09-28T09:00:00Z');
     const day = 86400000;
+
     const source = { provider: SLEEP_PROVIDERS.SuuntoApp,
       sourceSessionKey: 'private-session', providerUserId: 'private-provider-user' };
+
     const baseline = Array.from({ length: 15 }, (_, index) => {
       const endTimeMs = now - (15 - index) * day - (2 * 3600000);
+
       return { ...sleepDocument({ source, sleepDate: new Date(endTimeMs).toISOString().slice(0, 10),
         startTimeMs: endTimeMs - 8 * 3600000, endTimeMs, durationSeconds: 28800,
         timezoneOffsetSeconds: 3 * 3600, vitals: { averageHrvMs: 34 },
       }), id: `baseline-${index}` };
     });
+
     const fragments = [{ id: 'part-1', start: '2026-09-27T18:57:00Z', end: '2026-09-27T23:54:00Z', hrv: 29 },
       { id: 'part-2', start: '2026-09-28T00:01:00Z', end: '2026-09-28T04:00:00Z', hrv: 40 }]
       .map(fragment => ({ ...sleepDocument({ source, sleepDate: '2026-09-28',
@@ -6687,6 +6933,7 @@ describe('MCP data service', () => {
         durationSeconds: (Date.parse(fragment.end) - Date.parse(fragment.start)) / 1000,
         timezoneOffsetSeconds: 3 * 3600, vitals: { averageHrvMs: fragment.hrv },
       }), id: fragment.id }));
+
     vi.mocked(dependencies.now).mockReturnValue(now);
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue([...baseline, ...fragments]);
 
@@ -6703,10 +6950,12 @@ describe('MCP data service', () => {
   it('keeps QS-calculated HR behind Health and Sleep grants, out of legacy and ordinary Sleep tools', async () => {
     const end = Date.parse('2026-07-27T06:00:00Z');
     vi.mocked(dependencies.now).mockReturnValue(end + 3600000);
+
     const docs = Array.from({ length: 4 }, (_, i) => ({ ...sleepDocument({
       sleepDate: new Date(end - i * 86400000).toISOString().slice(0, 10), startTimeMs: end - i * 86400000 - 28800000,
       endTimeMs: end - i * 86400000, vitals: null,
     }), id: `night-${i}` }));
+
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(docs);
     vi.mocked(dependencies.fetchSleepDocuments).mockResolvedValue(docs);
     dependencies.supplementReadinessDocuments = vi.fn(async (_uid, input) => input.map((d, i) => ({ ...d, data: { ...d.data,
@@ -6737,12 +6986,14 @@ describe('MCP data service', () => {
     const endTimeMs = Date.parse('2026-07-27T06:00:00Z');
     const original = sleepDocument({sleepDate: '2026-07-27', startTimeMs: endTimeMs - 28800000, endTimeMs, vitals: null});
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue([original]);
+
     const record: NightlyHrvRecord = {userID: 'user-1', schemaVersion: 1, kind: 'interval_summary',
       source: {provider: 'GarminAPI', accountKey: await nightlyHealthAccountKey('user-1', 'GarminAPI', 'private-provider-user')},
       calendarDate: '2026-07-27', startTimeMs: endTimeMs - 28800000, endTimeMs,
       metrics: [{kind: 'value', metricId: 'heart_rate_variability', valueType: 'number', aggregation: 'average',
         semanticVariant: 'overnight_rmssd', origin: 'provider_summary', recordingMethod: 'provider_calculated',
         normalizationStatus: 'canonical', canonical: {value: 44, unit: 'ms'}}]};
+
     dependencies.supplementSleepDocuments = vi.fn((uid, docs) => supplementNightlyHrvSleepDocuments(uid, docs, async () => ({records: [record]})));
     const service = createMcpDataService(dependencies);
     const without = await service.getDailyReport({uid: 'user-1', timeZone: 'UTC', scopes: ['metrics:read', 'sleep:read']});
@@ -6754,13 +7005,16 @@ describe('MCP data service', () => {
     expect(JSON.stringify(withHealth)).not.toContain('private-provider-user');
     expect(JSON.stringify(withHealth)).not.toContain('SourceKey');
     vi.mocked(dependencies.fetchSleepDocuments).mockResolvedValue([original]);
+
     const vitals = await service.listSleepVitals({uid: 'user-1', startTimeMs: endTimeMs - 86400000, endTimeMs,
       scopes: ['health:read', 'sleep:read']});
+
     expect(vitals.vitals).toContainEqual(expect.objectContaining({type: 'overnightHrvMs', sessionCount: 1}));
   });
 
   it('returns one bounded daily report with safe sleep HRV, heart rate, and live readiness', async () => {
     const nowTimeMs = Date.parse('2026-07-27T12:00:00.000Z');
+
     const nights = [{
       id: 'baseline-private-1',
       sleepDate: '2026-07-24',
@@ -6798,6 +7052,7 @@ describe('MCP data service', () => {
       averageHeartRate: 49,
       minimumHeartRate: 40,
     }];
+
     vi.mocked(dependencies.now).mockReturnValue(nowTimeMs);
     vi.mocked(dependencies.fetchReadinessSleepDocuments).mockResolvedValue(
       nights.map((night, index) => ({
@@ -7004,10 +7259,13 @@ describe('MCP data service', () => {
       }),
       id,
     });
+
     const baselineDates = ['2026-07-24', '2026-07-25', '2026-07-26'];
     const baselineHrv = [40, 50, 60];
+
     const documents = baselineDates.map((sleepDate, index) => {
       const endTimeMs = Date.parse(`${sleepDate}T06:00:00.000Z`);
+
       return nightlyDocument(
         `baseline-${index}`,
         sleepDate,
@@ -7018,6 +7276,7 @@ describe('MCP data service', () => {
         44,
       );
     });
+
     documents.push(
       nightlyDocument(
         'latest-a',
@@ -7216,6 +7475,7 @@ describe('MCP data service', () => {
         endTimeMs: Date.parse('2026-07-27T10:00:00.000Z'),
       }),
     ]);
+
     const readinessSnapshot = {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -7245,6 +7505,7 @@ describe('MCP data service', () => {
         }],
       },
     };
+
     const trainingSummarySnapshot = {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -7325,6 +7586,7 @@ describe('MCP data service', () => {
         }],
       },
     };
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockImplementation(
       async (_uid, metricKind) => (
         metricKind === DERIVED_METRIC_KINDS.TrainingSummary
@@ -7416,17 +7678,21 @@ describe('MCP data service', () => {
       DERIVED_METRIC_KINDS.TrainingSummary,
     );
     trainingSummarySnapshot.payload.intensityPolicyVersion = 0;
+
     const legacyIntensitySummary = await createMcpDataService(dependencies)
       .getDailyBriefing({ uid: 'user-1', timeZone: 'Europe/Helsinki' });
+
     expect(legacyIntensitySummary.trainingSummary).toMatchObject({ status: 'not_ready', current28d: null });
     trainingSummarySnapshot.payload.intensityPolicyVersion = 1;
     expect(JSON.stringify(result)).not.toContain('intensityPolicyVersion');
     trainingSummarySnapshot.payload.excludesMergedEvents = false;
+
     const summaryIncludingMergedEvents = await createMcpDataService(dependencies)
       .getDailyBriefing({
         uid: 'user-1',
         timeZone: 'Europe/Helsinki',
       });
+
     expect(summaryIncludingMergedEvents.trainingSummary).toMatchObject({
       status: 'not_ready',
       current28d: null,
@@ -7582,6 +7848,7 @@ describe('MCP data service', () => {
 
   it('withholds stale or partial Training Summary snapshots from the daily briefing', async () => {
     const staleSummaryDayMs = Date.parse('2026-07-26T00:00:00.000Z');
+
     const summaryWindow = {
       periodDays: 28,
       windowStartDayMs: staleSummaryDayMs - (27 * 24 * 60 * 60 * 1000),
@@ -7593,11 +7860,13 @@ describe('MCP data service', () => {
       hardSeconds: 0,
       contexts: [],
     };
+
     vi.mocked(dependencies.fetchDerivedSnapshot).mockImplementation(
       async (_uid, metricKind) => {
         if (metricKind === DERIVED_METRIC_KINDS.TrainingReadiness) {
           return null;
         }
+
         return {
           status: 'ready',
           schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -7623,6 +7892,7 @@ describe('MCP data service', () => {
       uid: 'user-1',
       timeZone: 'UTC',
     });
+
     expect(stale.trainingSummary).toEqual({
       status: 'stale',
       dayBoundary: 'UTC',
@@ -7639,6 +7909,7 @@ describe('MCP data service', () => {
         if (metricKind === DERIVED_METRIC_KINDS.TrainingReadiness) {
           return null;
         }
+
         return {
           status: 'ready',
           schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
@@ -7655,10 +7926,12 @@ describe('MCP data service', () => {
         };
       },
     );
+
     const partial = await createMcpDataService(dependencies).getDailyBriefing({
       uid: 'user-1',
       timeZone: 'UTC',
     });
+
     expect(partial.trainingSummary).toEqual({
       status: 'not_ready',
       dayBoundary: 'UTC',
@@ -7781,11 +8054,14 @@ describe('MCP data service', () => {
       hrvSamples: [{ value: 41, timestampMs: 1_712_000_000_000 }],
       providerFields: { coros: { private: true } },
     });
+
     secondarySession.id = 'sleep-2';
+
     const napSession = sleepDocument({
       isNap: true,
       vitals: { restingHeartRateBpm: 44 },
     });
+
     napSession.id = 'sleep-3';
     vi.mocked(dependencies.fetchSleepDocuments).mockResolvedValue([
       sleepDocument(),
@@ -7932,6 +8208,7 @@ describe('MCP data service', () => {
       endTimeMs: Date.parse('2024-04-02T04:00:00.000Z'),
       vitals: { hrvSampleCount: 97 },
     });
+
     secondSession.id = 'sleep-2';
     vi.mocked(dependencies.fetchSleepDocuments).mockResolvedValue([
       sleepDocument({ vitals: { hrvSampleCount: 96 } }),
@@ -7969,6 +8246,7 @@ describe('MCP data service', () => {
         averageRespirationBrpm: 13,
       },
     });
+
     vi.mocked(dependencies.now).mockReturnValue(
       Date.parse('2024-04-02T12:00:00.000Z'),
     );
@@ -7978,6 +8256,7 @@ describe('MCP data service', () => {
     ]);
 
     const service = createMcpDataService(dependencies);
+
     const input = {
       uid: 'user-1',
       startTimeMs: Date.parse('2024-04-01T00:00:00.000Z'),
@@ -7985,6 +8264,7 @@ describe('MCP data service', () => {
       groupBy: 'day' as const,
       timeZone: 'UTC',
     };
+
     const [summary, trend, report] = await Promise.all([
       service.querySleepSummary(input),
       service.getSleepTrend(input),
@@ -8034,6 +8314,7 @@ describe('MCP data service', () => {
         averageRespirationBrpm: 14,
       },
     });
+
     secondSession.id = 'sleep-2';
     vi.mocked(dependencies.fetchSleepDocuments).mockResolvedValue([
       sleepDocument({
@@ -8124,6 +8405,7 @@ describe('MCP data service', () => {
       }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const range = {
       startTimeMs: Date.parse('2024-03-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2024-05-01T00:00:00.000Z'),
@@ -8134,6 +8416,7 @@ describe('MCP data service', () => {
       connectionId: 'connection-1',
       ...range,
     });
+
     const summary = await service.querySleepSummary({
       uid: 'user-1',
       ...range,
@@ -8177,6 +8460,7 @@ describe('MCP data service', () => {
       }),
     ]);
     const service = createMcpDataService(dependencies);
+
     const range = {
       startTimeMs: Date.parse('2024-03-01T00:00:00.000Z'),
       endTimeMs: Date.parse('2024-05-01T00:00:00.000Z'),
@@ -8187,6 +8471,7 @@ describe('MCP data service', () => {
       connectionId: 'connection-1',
       ...range,
     });
+
     const summary = await service.querySleepSummary({
       uid: 'user-1',
       ...range,
@@ -8242,7 +8527,9 @@ describe('MCP data service', () => {
       startTimeMs: Number.MAX_SAFE_INTEGER - 1,
       endTimeMs: Number.MAX_SAFE_INTEGER,
     });
+
     impossibleTime.id = 'impossible-time';
+
     const suuntoLocalWakeDate = sleepDocument({
       source: {
         provider: SLEEP_PROVIDERS.SuuntoApp,
@@ -8254,7 +8541,9 @@ describe('MCP data service', () => {
       endTimeMs: Date.parse('2024-03-31T23:30:00.000Z'),
       timezoneOffsetSeconds: 2 * 60 * 60,
     });
+
     suuntoLocalWakeDate.id = 'suunto-local-wake-date';
+
     const legacySuuntoLocalWakeDate = sleepDocument({
       source: {
         provider: SLEEP_PROVIDERS.SuuntoApp,
@@ -8267,6 +8556,7 @@ describe('MCP data service', () => {
       timezoneOffsetSeconds: null,
       providerFields: { suunto: { timestamp: '2024-03-30T22:00:00.000+02:00' } },
     });
+
     legacySuuntoLocalWakeDate.id = 'legacy-suunto-local-wake-date';
     vi.mocked(dependencies.fetchSleepDocuments).mockResolvedValue([
       sleepDocument({ sleepDate: undefined }),
@@ -8307,6 +8597,7 @@ describe('MCP data service', () => {
       endTimeMs: Date.parse('2024-04-01T04:00:00.000Z'),
       id: 'sleep-1',
     }), 'utf8').toString('base64url');
+
     await expect(createMcpDataService(dependencies).listSleepSessions({
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -8355,6 +8646,7 @@ describe('MCP data service', () => {
       })),
     );
     const service = createMcpDataService(dependencies);
+
     const firstPage = await service.listSleepSessions({
       uid: 'user-1',
       connectionId: 'connection-1',

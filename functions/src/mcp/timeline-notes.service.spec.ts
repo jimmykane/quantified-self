@@ -3,29 +3,37 @@ import { queryMcpTimelineNotes, McpTimelineNotesInput, McpTimelineNotesReads,
   MCP_TIMELINE_NOTES_SCHEMA, MCP_TIMELINE_NOTES_LIMITS } from './timeline-notes.service';
 
 const now = Date.parse('2026-09-09T00:30:00Z');
+
 const input: McpTimelineNotesInput = { uid: 'owner', connectionId: 'connection', scopes: ['timeline-notes:read'],
   startDate: '2026-09-01', endDate: '2026-09-30' };
+
 const codec = {
   encode: (value: Record<string, unknown>, uid: string, connectionId: string) => Buffer.from(JSON.stringify({ value, uid, connectionId })).toString('base64url'),
   decode: (value: string, uid: string, connectionId: string) => {
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString());
+
     if (uid !== parsed.uid || connectionId !== parsed.connectionId) throw new Error();
+
     return parsed.value;
   },
 };
+
 function note(index = 1, overrides: Record<string, unknown> = {}) {
   return { id: index.toString(16).padStart(64, '0'), data: { category: 'sickness', title: `Context ${index}`,
     details: 'Full private text', startDate: '2026-09-01', endDate: '2026-09-02', timeZone: 'UTC',
     revision: 1, createdAtMs: 1, updatedAtMs: 1, showOnCharts: false, color: 'red',
     neighboringSecret: 'never-return-this', ...overrides } };
 }
+
 function reads(closed = [note()], ongoing: ReturnType<typeof note>[] = []): McpTimelineNotesReads {
   return { activeOwner: vi.fn().mockResolvedValue(true), fetchPage: vi.fn(async (_uid, _range, phase, size, position) => {
     const docs = phase === 'closed' ? closed : ongoing;
     const start = position ? docs.findIndex(doc => doc.id === position.id) + 1 : 0;
+
     return docs.slice(start, start + size);
   }) };
 }
+
 describe('MCP full Timeline notes projection', () => {
   it('requires its independent permission before any account or note reads', async () => {
     const source = reads();
@@ -47,6 +55,7 @@ describe('MCP full Timeline notes projection', () => {
       note(1, { startDate: '2020-01-01', endDate: input.startDate }),
       note(2, { startDate: input.endDate, endDate: '2027-01-01' }),
     ]), codec, now);
+
     expect(result.notes).toHaveLength(2);
     expect(result.notes[0].startDate).toBe('2020-01-01');
   });
@@ -63,12 +72,14 @@ describe('MCP full Timeline notes projection', () => {
     const source = reads(Array.from({ length: 65 }, (_, i) => note(i + 1)), [note(66, { endDate: null }), note(67, { endDate: null })]);
     let cursor: string | undefined;
     const titles: string[] = [];
+
     do {
       const result = await queryMcpTimelineNotes({ ...input, limit, cursor }, source, codec, now);
       titles.push(...result.notes.map(item => item.title));
       expect(result.scanComplete).toBe(result.nextCursor === null);
       cursor = result.nextCursor ?? undefined;
     } while (cursor);
+
     expect(titles).toEqual(Array.from({ length: 67 }, (_, i) => `Context ${i + 1}`));
   });
   it('bounds scans of invalid records and resumes beyond them', async () => {

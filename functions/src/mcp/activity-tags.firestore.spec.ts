@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocumentReference, Firestore } from 'firebase-admin/firestore';
 
 const { firestoreMock } = vi.hoisted(() => ({ firestoreMock: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: firestoreMock }));
 
 import {
@@ -16,8 +17,10 @@ describe('MCP activity-tag Firestore adapter', () => {
     const db = new Firestore({ projectId: 'demo-activity-tag-query' });
     firestoreMock.mockReturnValue(db);
     const set = vi.spyOn(DocumentReference.prototype, 'set');
+
     const getAll = vi.spyOn(db, 'getAll').mockImplementation(async (...arguments_) => {
       const references = arguments_.slice(0, -1) as DocumentReference[];
+
       return references.map(reference => ({
         exists: true,
         id: reference.id,
@@ -51,6 +54,7 @@ describe('MCP activity-tag Firestore adapter', () => {
   it('skips missing parent events and avoids an empty Firestore read', async () => {
     const db = new Firestore({ projectId: 'demo-activity-tag-query' });
     firestoreMock.mockReturnValue(db);
+
     const getAll = vi.spyOn(db, 'getAll').mockResolvedValue([
       { exists: false, id: 'event-1' },
     ] as never);
