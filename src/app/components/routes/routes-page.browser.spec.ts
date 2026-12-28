@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { it } from 'vitest';
+import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
+
+it('scrolls saved route rows with the page and keeps wide columns keyboard accessible', async () => {
+  await withAngularBrowser(new URL('./routes-page.browser.ts', import.meta.url), 'app-routes-page-browser-fixture', async ({ send, evaluate, url, version }) => {
+    for (const [width, dark] of [[390, true], [1280, false]] as const) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: width < 500, deviceScaleFactor: 1 });
+      await send('Page.navigate', { url });
+      await waitFor(() => evaluate('document.querySelectorAll(".route-table-row").length === 25'), '25 saved route rows');
+      await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
+      await send('Emulation.setTouchEmulationEnabled', { enabled: width < 500, maxTouchPoints: 1 });
+
+      const layout = await evaluate(`(() => {
+        const shell = document.querySelector('.route-table-shell');
+        shell.scrollIntoView({ block: 'start' });
+        const rect = shell.getBoundingClientRect();
+        return {
+          height: shell.clientHeight, contentHeight: shell.scrollHeight,
+          width: shell.clientWidth, contentWidth: shell.scrollWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          pageTop: document.scrollingElement.scrollTop,
+          x: rect.left + 140, y: rect.top + 180,
+        };
+      })()`);
+
+      assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
+      assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
+      assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
+
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: layout.x, y: layout.y, deltaX: 0, deltaY: 400 });
+      await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${layout.pageTop}`), 'vertical page movement over route rows');
+      assert.equal(await evaluate('document.querySelector(".route-table-shell").scrollTop'), 0);
+
+      if (width < 500) {
+        const pageTop = await evaluate('document.scrollingElement.scrollTop');
+
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: layout.x, y: 650 }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: layout.x, y: 420 }] });
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${pageTop}`), 'vertical touch scrolling over route rows');
+      }
+
+      await evaluate('document.querySelector(".route-table-shell").focus(); true');
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+      await waitFor(() => evaluate('document.querySelector(".route-table-shell").scrollLeft > 0'), 'horizontal keyboard scrolling');
+      console.log(`${version} verified page-owned route scrolling at ${width}px`);
+    }
+  });
+}, 90_000);

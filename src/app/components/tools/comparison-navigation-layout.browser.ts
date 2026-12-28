@@ -30,15 +30,19 @@ const user = new User('synthetic-comparison-owner');
 const start = Date.UTC(2026, 8, 16, 10);
 const end = start + 3600000;
 
-const event = EventImporterJSON.getEventFromJSON({
-  name: 'Synthetic GPS comparison', startDate: start, endDate: end, srcFileType: FileType.FIT,
-  description: '', isMerge: true, privacy: Privacy.Private, stats: {}, activities: [],
-}).setID('comparison');
+const events = Array.from({ length: 25 }, (_, comparisonIndex) => {
+  const event = EventImporterJSON.getEventFromJSON({
+    name: 'Synthetic GPS comparison ' + (comparisonIndex + 1), startDate: start, endDate: end, srcFileType: FileType.FIT,
+    description: '', isMerge: true, privacy: Privacy.Private, stats: {}, activities: [],
+  }).setID('comparison-' + comparisonIndex);
 
-event.addActivities(['Synthetic watch A', 'Synthetic watch B'].map((name, index) => EventImporterJSON.getActivityFromJSON({
-  id: `recording-${index}`, name: null, type: ActivityTypes.Running, startDate: start, endDate: end,
-  powerMeter: false, trainer: false, stats: {}, streams: [], laps: [], creator: { name, devices: [] }, intensityZones: [], events: [],
-})));
+  event.addActivities(['Synthetic watch A', 'Synthetic watch B'].map((name, index) => EventImporterJSON.getActivityFromJSON({
+    id: `recording-${comparisonIndex}-${index}`, name: null, type: ActivityTypes.Running, startDate: start, endDate: end,
+    powerMeter: false, trainer: false, stats: {}, streams: [], laps: [], creator: { name, devices: [] }, intensityZones: [], events: [],
+  })));
+
+  return event;
+});
 
 const requests = signal(0);
 const routeData = { toolsCompareAuth: { authResolved: true, signedIn: true } };
@@ -66,11 +70,11 @@ class ComparisonNavigationLayoutBrowserFixture {
     { provide: AppUserService, useValue: { profileReadState: signal({ status: 'ready', uid: user.uid, profileExists: true }) } },
     { provide: AppToolsComparisonService, useValue: {
       validateFiles: () => null,
-      getBenchmarkComparisonCount: () => of(1),
+      getBenchmarkComparisonCount: () => of(events.length),
       getBenchmarkComparisonPage: () => {
         requests.update(value => value + 1);
 
-        return of({ events: [event], nextCursor: null, hasMore: false }).pipe(delay(700));
+        return of({ events, nextCursor: null, hasMore: false }).pipe(delay(700));
       },
     } },
     { provide: AppAnalyticsService, useValue: { logToolCompareView: () => undefined, logToolCompareFileSelection: () => undefined, logToolCompareSavedAction: () => undefined } },

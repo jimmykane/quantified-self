@@ -694,6 +694,7 @@ describe('Firebase Hosting configuration', () => {
     // Benchmark R–R help covers source-separated summaries, linked plots and the original-timing boundary.
     // R–R & HRV summaries and plots cover ordinary events and multisport legs; paired-stat deltas remain benchmark-only.
     // Saved comparisons also explains cached R–R statistics, the detail dialog and unloaded draft rows.
+    // Getting Started no longer refers to the removed comparison-page Explore more of QS link.
     // Help also documents Poincaré pairs, flagged-point inspection and preserved adjacency.
     // Poincaré help also covers the responsive square plot and browser-supported fullscreen controls.
     // Artifact help explains QS-specific flags and why values differ across platforms.
