@@ -252,7 +252,7 @@ Open **Plans → Browse plans** to see seven Quantified Self programs and a four
 
 Choose **Save to my templates** in a plan’s actions to keep its planned workouts, rest days and phases for reuse. Find that copy in **Browse plans → My templates**. Use **Adjust with Assistant** when your available days change or you miss training. Review each proposed edit before applying it. The usual Assistant quota applies.
 
-Assistant and connected MCP apps can browse catalog editions with Training read access. Turn on **Private plan templates** separately to share your saved templates. Adding a dated copy or activating one also requires Training changes access and approval.
+Assistant and connected MCP apps can browse catalog editions with Training read access. When an MCP app requests **Read my private plan templates**, the box starts checked. Uncheck it before approving to keep your saved templates private. In Assistant, turn on **Read my private plan templates** separately for the current chat. Adding a dated copy or activating one also requires Training changes access and approval.
 
 See the public [Training Plans overview](/features/training-plans) for a walkthrough, interactive sample calendar, and read-only workout profiles. Choose a sample workout to inspect its steps and targets. The samples use synthetic workouts and never load account data or save changes.
 
