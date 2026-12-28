@@ -151,3 +151,50 @@ test('requires a strictly increased public package version for a changed release
   assert.throws(() => assertReleaseVersionAdvanced('0.3.1', '0.3.1'), /Increase the plugin template version/);
   assert.throws(() => assertReleaseVersionAdvanced('1.0.0', '0.10.0'), /Increase the plugin template version/);
 });
+
+test('requires a new release version when only the public manifest generator changes', async context => {
+  const repoRoot = await makeSubmissionFixture(context);
+  const generatorPath = 'tools/quantified-self-plugin/submission-tool.mjs';
+  const generator = await readFile(join(DEFAULT_REPO_ROOT, generatorPath), 'utf8');
+  const previousGenerator = generator.replace('description: template.description,', "description: 'Previous public description',");
+  assert.notEqual(previousGenerator, generator);
+  const fixtureGenerator = join(repoRoot, generatorPath);
+  await mkdir(dirname(fixtureGenerator), { recursive: true });
+  await writeFile(fixtureGenerator, previousGenerator);
+
+  const git = (...args) => execFileSync('git', args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+  }).trim();
+
+  git('init', '--quiet', '--template=', '--initial-branch=fixture');
+  git('config', 'user.name', 'Plugin fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  git('add', '--', '.');
+  const releaseBase = git('commit-tree', git('write-tree'), '-m', 'Previous public package');
+  git('update-ref', 'HEAD', releaseBase);
+
+  await writeFile(fixtureGenerator, generator);
+  git('add', '--', generatorPath);
+  const changedGenerator = git('commit-tree', git('write-tree'), '-p', releaseBase, '-m', 'Change generated description');
+  git('update-ref', 'HEAD', changedGenerator);
+  assert.equal(git('diff', '--name-only', releaseBase, 'HEAD'), generatorPath);
+
+  await assert.rejects(buildPublicSubmission({ repoRoot, releaseBase }), /Increase the plugin template version/);
+  await assert.rejects(readdir(join(repoRoot, 'tmp/plugin-submission')), { code: 'ENOENT' });
+
+  const template = `${PLUGIN_PATH}/plugin.template.json`;
+  await editJson(join(repoRoot, template), data => {
+    const [major, minor, patch] = data.version.split('.').map(Number);
+    data.version = `${major}.${minor}.${patch + 1}`;
+  });
+  git('add', '--', template);
+  const changedVersion = git('commit-tree', git('write-tree'), '-p', changedGenerator, '-m', 'Increase package version');
+  git('update-ref', 'HEAD', changedVersion);
+
+  const result = await buildPublicSubmission({ repoRoot, releaseBase });
+  const source = JSON.parse(await readFile(join(repoRoot, template), 'utf8'));
+  assert.equal(readZipJson(result.archivePath, 'plugin.json').description, source.description);
+  assert.equal(result.version, source.version);
+});

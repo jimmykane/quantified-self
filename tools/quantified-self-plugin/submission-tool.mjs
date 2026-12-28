@@ -187,9 +187,13 @@ export function assertReleaseVersionAdvanced(previousVersion, nextVersion) {
 function checkReleaseVersion(repoRoot, baseRef, version) {
   assert.match(baseRef, /^[a-f0-9]{40}$/, 'Release base must be an exact Git commit SHA.');
 
-  const result = spawnSync('git', ['diff', '--quiet', baseRef, 'HEAD', '--', PLUGIN_DIRECTORY, ICON_SOURCE], {
-    cwd: repoRoot,
-  });
+  const result = spawnSync('git', [
+    'diff', '--quiet', baseRef, 'HEAD', '--',
+    PLUGIN_DIRECTORY,
+    ICON_SOURCE,
+    'tools/quantified-self-plugin/submission-tool.mjs',
+    'tools/quantified-self-plugin/plugin-tool.mjs',
+  ], { cwd: repoRoot });
 
   if (result.status === 0) {
     return;

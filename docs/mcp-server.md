@@ -1135,7 +1135,8 @@ archives on plugin-related PRs to `develop` or `main` and after corresponding pu
 manually from GitHub Actions. Download the ZIP from the successful run's artifact. The plugin version comes from
 `plugin.template.json` independently of the web app version. Update its semantic version and the release notes when
 changing public package content. The workflow checks that the version increases against the previous `main` package
-on release PRs and pushes. The workflow does not contact the OpenAI portal or deploy any Functions or Hosting.
+on release PRs and pushes when the package sources, icon, public generator or shared plugin registry module change.
+The workflow does not contact the OpenAI portal or deploy any Functions or Hosting.
 
 For metadata, icon or skill updates, use the existing plugin listing in OpenAI Platform to upload the new ZIP,
 verify the preserved reviewer access, demo, connection and review information, and submit for review. Wait for
