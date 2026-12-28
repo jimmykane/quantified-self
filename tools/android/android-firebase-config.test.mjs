@@ -34,10 +34,12 @@ test('shares the same Firebase client settings for release builds and beta provi
   const otherClient = structuredClone(sdk.client[0]);
   otherClient.client_info.android_client_info.package_name = 'io.quantifiedself.otherfixture';
   sdk.client.unshift(otherClient);
+
   const expected = {
     googleAndroidSigners: [signerSha1],
     firebase: { projectId: hostedFirebaseProjectId, androidAppId, androidApiKey, googleServerClientId },
   };
+
   assert.deepEqual(parseHostedAndroidSdkConfig(sdk, packageName), expected);
   assert.deepEqual(parseHostedAndroidSdkConfig(sdk, packageName, androidAppId), expected);
 });
@@ -69,6 +71,7 @@ function releaseFixture(t) {
   writeFileSync(join(folder, 'firebase.json'), JSON.stringify(sdkConfig()));
   writeFileSync(join(folder, 'keystore-fixture'), '');
   writeFileSync(join(folder, 'passphrase-fixture'), '');
+
   return {
     folder,
     environment: {
@@ -107,6 +110,7 @@ test('rejects release signing inputs in Git checkouts and symlinks into them', t
   const checkoutFile = fileURLToPath(import.meta.url);
   const symbolicLink = join(folder, 'symlink-into-checkout');
   symlinkSync(checkoutFile, symbolicLink);
+
   for (const passwordFile of [checkoutFile, '../symlink-into-checkout']) {
     assert.throws(() => readReleaseInputs({ ...environment, QS_RELEASE_KEYSTORE_PASSWORD_FILE: passwordFile }),
       /QS_RELEASE_KEYSTORE_PASSWORD_FILE must point to a file outside Git checkouts/);

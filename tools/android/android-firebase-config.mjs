@@ -19,12 +19,14 @@ export function parseHostedAndroidSdkConfig(sdk, packageName, expectedAppId) {
 
   const clients = sdk.client.filter(entry => entry?.client_info?.android_client_info?.package_name === packageName
     && (expectedAppId === undefined || entry.client_info.mobilesdk_app_id === expectedAppId));
+
   const [client] = clients;
   const androidAppId = client?.client_info.mobilesdk_app_id;
   const androidApiKey = client?.api_key?.[0]?.current_key;
   const oauth = Array.isArray(client?.oauth_client) ? client.oauth_client : [];
   const webIds = new Set(oauth.filter(entry => entry?.client_type === 3).map(entry => entry.client_id));
   const [googleServerClientId] = webIds;
+
   const googleAndroidSigners = oauth
     .filter(entry => entry?.client_type === 1 && entry.android_info?.package_name === packageName)
     .map(entry => normalizeCertificateFingerprint(entry.android_info.certificate_hash))
