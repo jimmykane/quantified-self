@@ -14,6 +14,7 @@ import { enqueueRouteDeliverySyncQueueItem } from './queue';
 import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
 import { hasSuccessfulRouteDeliveryMetadataForRevision } from './delivery-metadata';
 import { RouteDeliverySourceLifecycleFence } from './source-lifecycle';
+
 export { buildRouteDeliverySourceRevisionKey } from './revision';
 
 export interface EnqueueRouteDeliverySyncJobsForImportedRouteParams {
@@ -41,6 +42,7 @@ function getRoutesForSource(
 ): RouteDeliverySyncRoute[] {
     if (routeIdFilter) {
         const route = ROUTE_DELIVERY_SYNC_ROUTES[routeIdFilter];
+
         return route ? [route] : [];
     }
 
@@ -80,6 +82,7 @@ export async function enqueueRouteDeliverySyncJobsForImportedRoute(
 
     for (const route of routes) {
         const allowlistConfigError = getRouteDeliverySyncRouteAllowlistConfigError(route.id);
+
         if (allowlistConfigError) {
             incrementSkippedReason(skippedByReason, 'allowlist_misconfigured');
             continue;
@@ -100,6 +103,7 @@ export async function enqueueRouteDeliverySyncJobsForImportedRoute(
             .doc(params.userID)
             .collection('routes')
             .doc(params.savedRouteID);
+
         if (params.skipExistingSuccessfulDeliveryCheck !== true && await hasSuccessfulRouteDeliveryMetadataForRevision({
             routeRef,
             routeId: route.id,

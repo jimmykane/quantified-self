@@ -54,6 +54,7 @@ function createRequest(params: {
     if (value !== undefined) {
       acc[key.toLowerCase()] = value;
     }
+
     return acc;
   }, {});
 
@@ -68,6 +69,7 @@ function createRequest(params: {
 
 function createSignedJsonRequest(body: unknown, signatureOverride?: string | null) {
   const rawBody = Buffer.from(JSON.stringify(body));
+
   const signature = signatureOverride === undefined
     ? createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '').update(rawBody).digest('hex')
     : signatureOverride || undefined;
@@ -98,6 +100,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
 
   it('queues valid JSON WORKOUT_CREATED notifications', async () => {
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'WORKOUT_CREATED',
       username: 'johndoe123',
@@ -124,6 +127,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
   it('fans out shared-account workout notifications to every active owner', async () => {
     hoisted.resolvedUserIDs = ['firebase-user-1', 'firebase-user-2'];
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'WORKOUT_CREATED',
       username: 'shared-suunto-user',
@@ -154,6 +158,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       .mockResolvedValueOnce({ id: 'queue-1' })
       .mockRejectedValueOnce(new Error('queue unavailable'));
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'WORKOUT_CREATED',
       username: 'shared-suunto-user',
@@ -171,6 +176,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
     ['missing', null],
   ])('rejects JSON workout notifications with %s HMAC signatures', async (_caseName, signature) => {
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'WORKOUT_CREATED',
       username: 'johndoe123',
@@ -187,6 +193,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
 
   it('acknowledges signed non-workout JSON notifications without queueing', async () => {
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'SUUNTO_247_SLEEP_CREATED',
       username: 'johndoe123',
@@ -218,6 +225,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
 
   it('keeps accepting legacy Basic form notifications', async () => {
     const response = createResponse();
+
     const request = createRequest({
       body: {
         username: 'legacy-user',
@@ -245,6 +253,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
 
   it('routes typed legacy Basic form notifications through legacy auth', async () => {
     const response = createResponse();
+
     const request = createRequest({
       body: {
         type: 'WORKOUT_CREATED',
@@ -271,6 +280,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
   it('returns 500 when JSON workout queue insertion fails', async () => {
     hoisted.addToQueueForSuunto.mockRejectedValueOnce(new Error('queue failed'));
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'WORKOUT_CREATED',
       username: 'johndoe123',
@@ -291,8 +301,10 @@ describe('insertSuuntoAppActivityToQueue', () => {
     const notConnectedError = Object.assign(new Error('not connected'), {
       name: errorName,
     });
+
     hoisted.addToQueueForSuunto.mockRejectedValueOnce(notConnectedError);
     const response = createResponse();
+
     const request = createSignedJsonRequest({
       type: 'WORKOUT_CREATED',
       username: 'orphan-user',

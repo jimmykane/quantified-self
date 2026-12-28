@@ -11,6 +11,7 @@ const {
 } = vi.hoisted(() => {
   const transactionSet = vi.fn();
   const transactionGet = vi.fn();
+
   return {
     mockTransactionSet: transactionSet,
     mockTransactionGet: transactionGet,
@@ -173,6 +174,7 @@ describe('activity-sync/metadata', () => {
 
   it('does not replace success with late queue or worker metadata writes', async () => {
     mockTransactionGet.mockResolvedValue({ exists: true, data: () => ({ status: 'success' }) });
+
     const params = {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
       userID: 'user-1', eventID: 'event-1',

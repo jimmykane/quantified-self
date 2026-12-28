@@ -204,12 +204,14 @@ describe('importRouteToSuuntoApp', () => {
         });
         disconnectPendingMocks.isServiceDisconnectPendingForUser.mockResolvedValue(false);
         const admin = await import('firebase-admin');
+
         const setMock = (admin.firestore() as any)
             .collection('users')
             .doc('test-user-id')
             .collection('meta')
             .doc('SuuntoApp')
             .set;
+
         (admin.firestore() as any).runTransaction.mockImplementation(
             async (runner: (transaction: { set: (...args: any[]) => unknown }) => unknown) => runner({ set: setMock }),
         );
@@ -221,6 +223,7 @@ describe('importRouteToSuuntoApp', () => {
             exists: true,
             data: () => ({ userName: 'suunto-user' }),
         };
+
         const context = {
             tokenRefs: [{
                 id: 'token1',
@@ -230,6 +233,7 @@ describe('importRouteToSuuntoApp', () => {
             }],
             userNames: ['suunto-user'],
         };
+
         requestMocks.get.mockResolvedValue('<gpx>route</gpx>');
 
         const result = await exportSuuntoRouteAsGPX(
@@ -253,6 +257,7 @@ describe('importRouteToSuuntoApp', () => {
         }));
 
         const compressedBase64 = Buffer.from(zlib.gzipSync(gpxContent)).toString('base64');
+
         const request = createMockRequest({
             data: { file: compressedBase64 }
         });
@@ -415,6 +420,7 @@ describe('importRouteToSuuntoApp', () => {
             info: loggerMocks.info.mock.calls,
             warn: loggerMocks.warn.mock.calls,
         });
+
         expect(loggedOutput).not.toContain(providerError);
     });
 
@@ -435,6 +441,7 @@ describe('importRouteToSuuntoApp', () => {
             info: loggerMocks.info.mock.calls,
             warn: loggerMocks.warn.mock.calls,
         });
+
         expect(loggedOutput).not.toContain(providerError);
     });
 
@@ -445,12 +452,14 @@ describe('importRouteToSuuntoApp', () => {
             data: () => ({ accessToken: 'stale-access-token' }),
             ref: { update: vi.fn() },
         };
+
         const secondSnapshot = {
             id: 'token1',
             exists: true,
             data: () => ({ accessToken: 'fresh-access-token' }),
             ref: { update: vi.fn() },
         };
+
         const tokenRefGetMock = vi.fn()
             .mockResolvedValueOnce(firstSnapshot)
             .mockResolvedValueOnce(secondSnapshot);
@@ -463,6 +472,7 @@ describe('importRouteToSuuntoApp', () => {
         const context = {
             tokenRefs: [{ id: 'token1', ref: { get: tokenRefGetMock }, providerUserId: 'suunto-user' }],
         };
+
         await uploadGPXRouteToSuuntoApp('test-user-id', '<gpx>first</gpx>', context as any);
         await uploadGPXRouteToSuuntoApp('test-user-id', '<gpx>second</gpx>', context as any);
 
@@ -494,10 +504,12 @@ describe('importRouteToSuuntoApp', () => {
                 }),
             },
         });
+
         const context = {
             tokenRefs: [createTokenRef('token-1'), createTokenRef('token-2')],
             userNames: ['suunto-token-1', 'suunto-token-2'],
         };
+
         requestMocks.post.mockResolvedValueOnce(JSON.stringify({ id: 'route-1' }));
         const persistenceError = new Error('receipt write failed');
         const onProviderAccepted = vi.fn().mockRejectedValueOnce(persistenceError);
@@ -533,10 +545,12 @@ describe('importRouteToSuuntoApp', () => {
                 }),
             },
         });
+
         const context = {
             tokenRefs: [createTokenRef('token-1'), createTokenRef('token-2')],
             userNames: ['suunto-token-1', 'suunto-token-2'],
         };
+
         requestMocks.post
             .mockResolvedValueOnce(JSON.stringify({ id: 'route-1' }))
             .mockResolvedValueOnce(JSON.stringify({ id: 'route-2' }));
@@ -585,10 +599,12 @@ describe('importRouteToSuuntoApp', () => {
                 }),
             },
         });
+
         const context = {
             tokenRefs: [createTokenRef('token-1'), createTokenRef('token-2')],
             userNames: ['suunto-token-1', 'suunto-token-2'],
         };
+
         requestMocks.post
             .mockResolvedValueOnce(JSON.stringify({ id: 'route-1' }))
             .mockResolvedValueOnce(JSON.stringify({ error: 'route import failed' }));
@@ -638,10 +654,12 @@ describe('importRouteToSuuntoApp', () => {
                 }),
             },
         });
+
         const context = {
             tokenRefs: [createTokenRef('token-1'), createTokenRef('token-2')],
             userNames: ['suunto-token-1', 'suunto-token-2'],
         };
+
         requestMocks.post
             .mockResolvedValueOnce(JSON.stringify({ id: 'route-1' }))
             .mockResolvedValueOnce(JSON.stringify({ error: 'route import failed' }));
@@ -734,6 +752,7 @@ describe('importRouteToSuuntoApp', () => {
             tokensMocks.getTokenData.mockResolvedValueOnce({ accessToken: 'token' });
             requestMocks.post.mockRejectedValueOnce(Object.assign(new Error('rejected'), { statusCode: 403 }));
         }
+
         tokensMocks.getTokenData.mockRejectedValueOnce(Object.assign(new Error('Response Error: 403 Forbidden'), {
             isBoom: true, output: { statusCode: 403 }, data: { payload: { message: 'private provider detail' } },
         }));
@@ -938,6 +957,7 @@ describe('importRouteToSuuntoApp', () => {
         (admin.firestore() as any).runTransaction.mockRejectedValueOnce(new Error('Firestore error'));
 
         const compressedBase64 = Buffer.from(zlib.gzipSync(gpxContent)).toString('base64');
+
         const request = createMockRequest({
             data: { file: compressedBase64 }
         });

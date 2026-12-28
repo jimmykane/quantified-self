@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
   const serviceWhere = vi.fn(() => ({ limit }));
   const userWhere = vi.fn(() => ({ where: serviceWhere }));
   const collectionGroup = vi.fn(() => ({ where: userWhere }));
+
   return {
     tokenQueryGet,
     limit,
@@ -23,20 +24,26 @@ const mocks = vi.hoisted(() => {
 vi.mock('firebase-admin', () => ({
   firestore: () => ({ collectionGroup: mocks.collectionGroup }),
 }));
+
 vi.mock('../utils', () => ({
   generateIDFromParts: vi.fn(),
   hasProAccess: mocks.hasProAccess,
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: mocks.deletionGuard,
 }));
+
 vi.mock('../service-disconnect-pending', () => ({
   isServiceDisconnectPendingForUser: mocks.disconnectPending,
 }));
+
 vi.mock('./queue-store', () => ({ upsertWahooWorkoutQueueItem: vi.fn() }));
+
 vi.mock('./account', () => ({
   getActiveWahooTokenSnapshot: mocks.getActiveWahooTokenSnapshot,
 }));
+
 vi.mock('./refresh-recovery', () => ({
   isWahooReconnectRequiredError: (error: unknown) => (
     (error as { name?: unknown } | null)?.name === 'WahooReconnectRequiredError'

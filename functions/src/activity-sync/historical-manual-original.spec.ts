@@ -20,6 +20,7 @@ function fitPayload(): Buffer {
   const fit = Buffer.alloc(14);
   fit[0] = 12;
   fit.write('.FIT', 8, 'ascii');
+
   return fit;
 }
 

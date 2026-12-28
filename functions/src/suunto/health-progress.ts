@@ -19,8 +19,10 @@ export interface SuuntoHealthProgress {
 
 export function isValidSuuntoHealthProgress(queue: SleepSyncQueueItemInterface): boolean {
   const progress = queue.suuntoHealthProgress;
+
   if (progress === undefined) return true;
   const day = 86_400_000;
+
   return queue.type === 'suunto_health_poll' && queue.provider === 'SuuntoApp'
     && !!progress && typeof progress === 'object' && !Array.isArray(progress)
     && Object.keys(progress).length === 7
@@ -48,14 +50,18 @@ export async function checkpointSuuntoHealthProgress(
     || next.authorityDigest !== getSuuntoWebhookWriteLifecycleAuthorityDigest(guards)) {
     throw new Error('Invalid Suunto Health progress transition.');
   }
+
   const db = admin.firestore();
   const continuationRevision = randomUUID();
+
   try {
     return await db.runTransaction(async transaction => {
       if ((await getUserDeletionGuardStateInTransaction(db, transaction, userID)).shouldSkip) return 'deleted';
       const snapshot = await transaction.get(queue.ref!);
+
       if (!snapshot.exists) return 'superseded';
       const current = snapshot.data() as SleepSyncQueueItemInterface;
+
       if (current.processed || current.userID !== userID
         || current.type !== queue.type || current.provider !== queue.provider
         || current.providerUserId !== queue.providerUserId
@@ -68,16 +74,20 @@ export async function checkpointSuuntoHealthProgress(
       // Read the exact token plus binding/root/connection fields in this same
       // transaction. A disconnect cannot create new work after this fence.
       const token = await transaction.get(guards.requiredExistingDocumentRef);
+
       if (!token.exists || !areTokenCredentialSnapshotsEqual(
         getTokenCredentialSnapshot(token.data()), guards.requiredExistingTokenCredential,
       )) return 'lifecycle_changed';
+
       for (const guard of [guards.requiredDocumentFieldValues, ...guards.additionalRequiredDocumentFieldValues]) {
         const document = await transaction.get(guard.documentRef);
         const data = document.exists ? document.data() : undefined;
+
         if (!data || Object.entries(guard.expectedFields).some(([key, value]) => data[key] !== value)) {
           return 'lifecycle_changed';
         }
       }
+
       transaction.update(queue.ref!, {
         suuntoHealthProgress: next,
         queueRevision: continuationRevision,
@@ -86,6 +96,7 @@ export async function checkpointSuuntoHealthProgress(
         providerOperationStartedAt: null,
         ...clearRevisionProcessingLeaseUpdate(),
       });
+
       return { continuationRevision };
     });
   } catch {

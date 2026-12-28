@@ -50,26 +50,36 @@ vi.mock('@sports-alliance/sports-lib', async (importOriginal) => {
     EventImporterFIT: { getFromArrayBuffer: mocks.parseFIT },
   };
 });
+
 vi.mock('./file-download', () => ({ downloadWahooFITFile: mocks.downloadFIT }));
+
 vi.mock('../queue/user-deletion-skip', () => ({ shouldSkipQueueWorkForDeletedUser: mocks.deletionSkip }));
+
 vi.mock('../service-disconnect-pending', () => ({ isServiceDisconnectPendingForUser: mocks.disconnectPending }));
+
 vi.mock('../queue/provider-event-id', () => ({ resolveProviderImportEventID: mocks.resolveEventID }));
+
 vi.mock('../utils', () => ({
   hasProAccess: mocks.hasProAccess,
   setEvent: mocks.setEvent,
 }));
+
 vi.mock('../activity-sync/enqueue-after-event-persistence', () => ({
   enqueueActivitySyncAfterEventPersistence: mocks.enqueueActivitySyncAfterEventPersistence,
 }));
+
 vi.mock('../activity-sync/outbound-fingerprint', () => ({
   isActivitySyncOutboundEcho: mocks.isActivitySyncOutboundEcho,
 }));
+
 vi.mock('../suunto/guide-completion', () => ({
   fitActivityReferencesFromEvent: mocks.fitActivityReferencesFromEvent,
 }));
+
 vi.mock('./training-completion', () => ({
   retainWahooTrainingCompletion: mocks.retainWahooTrainingCompletion,
 }));
+
 vi.mock('../queue-utils', () => ({
   markQueueItemSkipped: mocks.markSkipped,
   deferQueueItemForPendingDisconnect: mocks.deferPending,
@@ -77,17 +87,20 @@ vi.mock('../queue-utils', () => ({
   deferQueueItemForReconnectRequiredIfCurrentUserActive: mocks.deferReconnectGuarded,
   QueueResult: { Processed: 'processed' },
 }));
+
 vi.mock('./account', () => ({
   getActiveWahooTokenSnapshot: mocks.getActiveWahooTokenSnapshot,
   captureWahooActiveAccountGuard: mocks.captureWahooActiveAccountGuard,
   assertWahooActiveAccountGuardCurrent: mocks.assertWahooActiveAccountGuardCurrent,
   assertWahooActiveAccountGuardCurrentInTransaction: mocks.assertWahooActiveAccountGuardCurrentInTransaction,
 }));
+
 vi.mock('./refresh-recovery', () => ({
   isWahooReconnectRequiredError: (error: unknown) => (
     (error as { name?: unknown } | null)?.name === 'WahooReconnectRequiredError'
   ),
 }));
+
 vi.mock('./queue-store', () => ({
   claimWahooWorkoutQueueRevision: mocks.claimRevision,
   completeWahooWorkoutQueueRevision: mocks.completeRevision,
@@ -628,11 +641,13 @@ describe('processWahooWorkoutQueueItem', () => {
     const eventTransaction = { id: 'event-transaction' };
     mocks.resolveEventID.mockImplementationOnce(async (input) => {
       await input.assertWriteAuthorizationInTransaction({}, reservationTransaction);
+
       return 'event-1';
     });
     mocks.setEvent.mockImplementationOnce(async (...args) => {
       const options = args[8];
       await options.assertWriteAuthorizationInTransaction({}, eventTransaction);
+
       return {
         eventID: 'event-1',
         savedOriginalFiles: [],

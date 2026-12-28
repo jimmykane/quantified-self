@@ -41,12 +41,15 @@ export interface WahooAPIRequestOptions {
 function parseResetHeader(value: string | null): number | null {
   if (!value?.trim()) return null;
   const parsed = Number(value.split(',')[0]?.trim());
+
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
 async function parseResponseBody(response: { text(): Promise<string> }): Promise<unknown> {
   const text = await response.text();
+
   if (!text) return null;
+
   try {
     return JSON.parse(text);
   } catch {
@@ -62,16 +65,20 @@ export async function requestWahooAPI<T>(
   const options = typeof methodOrOptions === 'string' ? { method: methodOrOptions } : methodOrOptions;
   const method = options.method || 'GET';
   let cooldownSeconds: number;
+
   try {
     cooldownSeconds = await getWahooRateLimitCooldownSeconds();
   } catch {
     throw new WahooAPITransportError('Wahoo API cooldown could not be checked. Please retry.', false);
   }
+
   if (cooldownSeconds > 0) {
     throw new WahooAPIRequestError('Wahoo API quota cooldown is active.', 429, cooldownSeconds);
   }
+
   let response;
   let body: unknown;
+
   try {
     ({ response, body } = await withWahooRequestTimeout(WAHOO_API_REQUEST_TIMEOUT_MS, async (signal) => {
       const result = await fetch(`${WAHOO_API_BASE_URL}${path}`, {
@@ -84,15 +91,19 @@ export async function requestWahooAPI<T>(
         body: options.form?.toString(),
         signal,
       });
+
       return { response: result, body: await parseResponseBody(result) };
     }));
   } catch (error) {
     if (error instanceof WahooRequestTimeoutError) throw new WahooAPITransportError('Wahoo API request timed out.');
     throw new WahooAPITransportError('Wahoo API request failed.');
   }
+
   let resetAfterSeconds = parseResetHeader(response.headers.get('x-ratelimit-reset'));
+
   if (response.status === 429) {
     resetAfterSeconds = normalizeWahooRateLimitResetSeconds(resetAfterSeconds);
+
     try {
       resetAfterSeconds = await extendWahooRateLimitCooldown(resetAfterSeconds);
     } catch {
@@ -100,13 +111,17 @@ export async function requestWahooAPI<T>(
       // could not be saved. Do not turn a rejected POST into an uncertain upload.
       try { logger.error('[WahooAPI] Failed to persist application quota cooldown.'); } catch { /* Diagnostic only. */ }
     }
+
     const numericQuota = (header: string): number[] | null => {
       const value = response.headers.get(header);
+
       if (!value?.trim()) return null;
       const parts = value.split(',').map((part: string) => Number(part.trim()));
+
       return parts.length === 3 && parts.every((part: number) => Number.isSafeInteger(part) && part >= 0)
         ? parts : null;
     };
+
     try {
       logger.warn('[WahooAPI] Application API quota exceeded; shared cooldown requested.', {
         retryAfterSeconds: resetAfterSeconds,
@@ -115,6 +130,7 @@ export async function requestWahooAPI<T>(
       });
     } catch { /* Diagnostics must not erase a definitive quota rejection. */ }
   }
+
   if (!response.ok) {
     throw new WahooAPIRequestError(
       `Wahoo API ${method} ${path} failed with ${response.status}`,
@@ -123,6 +139,7 @@ export async function requestWahooAPI<T>(
       body,
     );
   }
+
   return {
     data: body as T,
     rateLimit: {
@@ -136,7 +153,9 @@ export async function requestWahooAPI<T>(
 export async function getWahooUserID(accessToken: string): Promise<string> {
   const { data } = await requestWahooAPI<{ id?: number | string }>(accessToken, '/v1/user');
   const userID = `${data?.id ?? ''}`.trim();
+
   if (!userID) throw new Error('Wahoo user ID was missing from /v1/user');
+
   return userID;
 }
 

@@ -8,8 +8,10 @@ export async function hasSuccessfulRouteDeliveryMetadataForRevision(params: {
     sourceRevisionKey: string;
 }): Promise<boolean> {
     const metadataSnapshot = await params.routeRef.collection('metaData').get();
+
     return metadataSnapshot.docs.some(docSnapshot => {
         const data = docSnapshot.data();
+
         return data?.serviceName === params.destinationServiceName
             && data?.status === 'success'
             && data?.routeSyncRouteId === params.routeId

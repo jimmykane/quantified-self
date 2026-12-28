@@ -12,6 +12,7 @@ describe('activity-sync Wahoo route registry', () => {
       ACTIVITY_SYNC_ROUTES[ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_WahooAPI],
       ACTIVITY_SYNC_ROUTES[ACTIVITY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI],
     ];
+
     const wahooServiceName = routes[0].destinationServiceName;
 
     for (const route of routes) {

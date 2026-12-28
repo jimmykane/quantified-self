@@ -23,11 +23,13 @@ function normalizeErrorMessage(message: string): string {
 
 function normalizeErrorCode(code: unknown): string {
     const codeString = `${code || ''}`.trim();
+
     return codeString.length > 0 ? codeString : 'unknown';
 }
 
 function normalizeErrorMessageText(message: unknown): string {
     const messageString = `${message || ''}`.trim();
+
     return messageString.length > 0 ? messageString : 'Unknown error';
 }
 
@@ -96,6 +98,7 @@ async function setActivitySyncMetadata(
 
     await db.runTransaction(async (transaction) => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
         } catch (error) {
@@ -104,11 +107,13 @@ async function setActivitySyncMetadata(
 
         if (deletionGuard.shouldSkip) {
             logger.warn(`[ActivitySyncMetadata] Skipping ${status} metadata for user ${params.userID}, event ${params.eventID}, route ${params.routeId} because the user is missing or deletion is in progress.`);
+
             return;
         }
 
         if (params.requireEventExists) {
             const eventRef = db.collection('users').doc(params.userID).collection('events').doc(params.eventID);
+
             if (!(await transaction.get(eventRef)).exists) return;
         }
 
@@ -254,26 +259,32 @@ export async function setActivitySyncRetryingMetadataIfQueueItemDeferred(
 
     return db.runTransaction(async (transaction) => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
         } catch (error) {
             throw new UserDeletionGuardReadError(params.userID, 'activity_sync_metadata:retrying_if_deferred', error);
         }
+
         if (deletionGuard.shouldSkip) {
             logger.warn(`[ActivitySyncMetadata] Skipping guarded retrying metadata for user ${params.userID}, event ${params.eventID}, route ${params.routeId} because the user is missing or deletion is in progress.`);
+
             return false;
         }
 
         if (params.requireEventExists) {
             const eventRef = db.collection('users').doc(params.userID).collection('events').doc(params.eventID);
+
             if (!(await transaction.get(eventRef)).exists) return false;
         }
 
         const queueSnapshot = await transaction.get(params.queueItemRef);
         const queueData = queueSnapshot.data() as Record<string, unknown> | undefined;
+
         if (!queueSnapshot.exists || queueData?.deferredReason !== params.deferredReason) {
             return false;
         }
+
         if ((await transaction.get(metadataRef)).data()?.status === 'success') {
             return false;
         }
@@ -287,6 +298,7 @@ export async function setActivitySyncRetryingMetadataIfQueueItemDeferred(
             lastError: params.error,
             updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
+
         return true;
     });
 }

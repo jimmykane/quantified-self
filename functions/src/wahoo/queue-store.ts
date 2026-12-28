@@ -41,6 +41,7 @@ const PROCESSING_LEASE_MS = 10 * 60 * 1000;
 
 function revisionTime(value: unknown): number {
   const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
@@ -62,6 +63,7 @@ function isNewerRevision(
   const existingRevision = revisionTime(existing.summaryUpdatedAt);
   const existingSummaryID = `${existing.workoutSummaryID || ''}`.trim();
   const incomingSummaryID = `${incoming.workoutSummaryID || ''}`.trim();
+
   return incomingRevision > existingRevision
     || (incomingRevision === existingRevision
       && existingSummaryID.length > 0
@@ -87,10 +89,13 @@ async function deleteWahooWorkoutQueueItemBeforeDispatch(
       queueItemID,
       QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
     );
+
     if (!tombstoneWritten) {
       logger.error(`Failed to write cleanup tombstone for Wahoo queue item ${queueItemID}; leaving item in place to avoid missing-doc Cloud Task retries.`);
+
       return;
     }
+
     await admin.firestore().recursiveDelete(queueItemDocument);
     logger.info(`Deleted Wahoo queue item ${queueItemID} before dispatch recovery because the owning user is missing or deletion is in progress.`);
   } catch (error) {
@@ -104,18 +109,23 @@ async function advanceWahooWorkoutQueueDispatchRecoveryGeneration(
 ): Promise<WahooAPIWorkoutQueueItemInterface | null> {
   const db = admin.firestore();
   const attemptedGeneration = wahooDispatchRecoveryGeneration(queueItem);
+
   const result = await db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, queueItem.firebaseUserID!);
     } catch (error) {
       throw new UserDeletionGuardReadError(queueItem.firebaseUserID!, 'wahoo_queue_dispatch_recovery_generation', error);
     }
+
     if (deletionGuard.shouldSkip) return { status: 'skipped_deleted_user' as const };
 
     const snapshot = await transaction.get(queueItemDocument);
+
     if (!snapshot.exists) return { status: 'not_current' as const };
     const current = snapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface>;
+
     if (!hasSameRevision(current, queueItem)
       || (current as { processed?: boolean }).processed === true
       || current.dispatchedToCloudTask !== null && current.dispatchedToCloudTask !== undefined) {
@@ -123,6 +133,7 @@ async function advanceWahooWorkoutQueueDispatchRecoveryGeneration(
     }
 
     const currentGeneration = wahooDispatchRecoveryGeneration(current as WahooAPIWorkoutQueueItemInterface);
+
     if (currentGeneration > attemptedGeneration) {
       return {
         status: 'advanced' as const,
@@ -132,6 +143,7 @@ async function advanceWahooWorkoutQueueDispatchRecoveryGeneration(
 
     const nextGeneration = Math.max(currentGeneration, attemptedGeneration) + 1;
     transaction.update(queueItemDocument, { dispatchRecoveryGeneration: nextGeneration });
+
     return {
       status: 'advanced' as const,
       queueItem: Object.assign({}, queueItem, current, {
@@ -144,9 +156,12 @@ async function advanceWahooWorkoutQueueDispatchRecoveryGeneration(
 
   if (result.status === 'skipped_deleted_user') {
     await deleteWahooWorkoutQueueItemBeforeDispatch(queueItemDocument, queueItem.id);
+
     return null;
   }
+
   if (result.status === 'not_current') return null;
+
   return result.queueItem;
 }
 
@@ -160,18 +175,24 @@ export async function upsertWahooWorkoutQueueItem(
   const db = admin.firestore();
   const ref = db.collection(WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME).doc(input.id);
   const now = Date.now();
+
   const legacyHistoryRevision = input.fromHistory === true && !input.connectionHistoryRunId && !currentHistoryExecution()
     ? legacyHistoryLeaseOwner : undefined;
+
   const historyRevision = legacyHistoryRevision ? { queueRevision: legacyHistoryRevision }
     : input.connectionHistoryRunId ? { queueRevision: input.queueRevision || randomUUID() } : {};
+
   const result = await db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, input.firebaseUserID!);
     } catch (error) {
       throw new UserDeletionGuardReadError(input.firebaseUserID!, 'wahoo_queue_upsert', error);
     }
+
     if (deletionGuard.shouldSkip) return { queued: false, dateCreated: now };
+
     if (assertWriteAuthorizationInTransaction) {
       await assertWriteAuthorizationInTransaction(transaction);
     }
@@ -184,10 +205,12 @@ export async function upsertWahooWorkoutQueueItem(
     if (existing?.firebaseUserID && existing.firebaseUserID !== input.firebaseUserID) {
       throw new Error('Wahoo queue ownership is still changing. Retry after connection cleanup.');
     }
+
     // A cached history page must not downgrade a newer summary or its download URL.
     if (existing && revisionTime(input.summaryUpdatedAt) < revisionTime(existing.summaryUpdatedAt)) {
       return { queued: false, dateCreated: Number(existing.dateCreated || now) };
     }
+
     const reimportLegacy = existing && legacyHistoryRevision && input.firebaseUserID
       && existing.firebaseUserID === input.firebaseUserID && existing.queueRevision !== legacyHistoryRevision
       && isReimportableCompletedActivity(existing);
@@ -202,11 +225,16 @@ export async function upsertWahooWorkoutQueueItem(
     })) {
       if ((existing as Record<string, unknown>).processed !== true) {
         const refreshed: Partial<WahooAPIWorkoutQueueItemInterface> = {};
+
         if (existing.FITFileURI !== input.FITFileURI) refreshed.FITFileURI = input.FITFileURI;
+
         if (input.workoutToken && existing.workoutToken !== input.workoutToken) refreshed.workoutToken = input.workoutToken;
+
         if (input.planID && existing.planID !== input.planID) refreshed.planID = input.planID;
+
         if (Object.keys(refreshed).length) transaction.update(ref, refreshed);
       }
+
       return { queued: false, dateCreated: Number(existing.dateCreated || now) };
     }
 
@@ -227,6 +255,7 @@ export async function upsertWahooWorkoutQueueItem(
       expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
       ...(existing ? getActiveRevisionProcessingLease(existing, now) || {} : {}),
     });
+
     return { queued: true, dateCreated: now };
   });
 
@@ -242,15 +271,19 @@ export async function upsertWahooWorkoutQueueItem(
     totalRetryCount: 0,
     dispatchedToCloudTask: null,
   } as WahooAPIWorkoutQueueItemInterface;
+
   const taskCreated = await enqueueWorkoutTaskWithDispatchRecovery({
     serviceName: SERVICE_NAME,
     queueItem: queueItemForDispatch,
     advanceDispatchRecoveryGeneration: (queueItem) => advanceWahooWorkoutQueueDispatchRecoveryGeneration(ref, queueItem),
   });
+
   if (!taskCreated) {
     logger.warn('Wahoo queue item remains available for scheduled dispatch', { queueItemId: input.id });
+
     return { ref, queued: true };
   }
+
   const markerWritten = await markWorkoutTaskDispatchedWithRetry({
     serviceName: SERVICE_NAME,
     queueItemId: input.id,
@@ -267,6 +300,7 @@ export async function upsertWahooWorkoutQueueItem(
         && hasSameRevision(current as Partial<WahooAPIWorkoutQueueItemInterface>, queueItemForDispatch),
     })) === QueueItemUserGuardedUpdateResult.Updated,
   });
+
   return { ref, queued: markerWritten };
 }
 
@@ -276,6 +310,7 @@ export async function claimWahooWorkoutQueueRevision(
 ): Promise<WahooQueueClaimResult> {
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
   const now = Date.now();
+
   return admin.firestore().runTransaction(async (transaction) => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(
       admin.firestore(),
@@ -296,6 +331,7 @@ export async function claimWahooWorkoutQueueRevision(
     const current = currentData as Partial<WahooAPIWorkoutQueueItemInterface>;
     const activeOwner = `${current.processingOwner || ''}`.trim();
     const leaseExpiresAt = Number(current.processingLeaseExpiresAt || 0);
+
     if (activeOwner && activeOwner !== processingOwner && leaseExpiresAt > now) {
       return { status: 'busy' };
     }
@@ -317,8 +353,10 @@ export async function isClaimedWahooWorkoutQueueRevisionCurrent(
 ): Promise<boolean> {
   if (!queueItem.ref) return false;
   const snapshot = await queueItem.ref.get();
+
   if (!snapshot.exists) return false;
   const current = snapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface>;
+
   return current.processingOwner === processingOwner
     && current.processingRevision === queueItem.summaryUpdatedAt
     && Number(current.processingLeaseExpiresAt || 0) > Date.now();
@@ -355,6 +393,7 @@ export async function completeWahooWorkoutQueueRevision(
 ): Promise<QueueResult.Processed> {
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
   const now = Date.now();
+
   const completed = await admin.firestore().runTransaction(async (transaction) => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(
       admin.firestore(),
@@ -362,10 +401,13 @@ export async function completeWahooWorkoutQueueRevision(
       queueItem.firebaseUserID!,
       now,
     );
+
     if (deletionGuard.shouldSkip) return false;
     const snapshot = await transaction.get(queueItem.ref!);
+
     if (!snapshot.exists) return false;
     const current = snapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface>;
+
     if (current.processingOwner !== processingOwner) return false;
 
     if (hasSameRevision(current, queueItem)) {
@@ -385,6 +427,7 @@ export async function completeWahooWorkoutQueueRevision(
         ...additionalData,
         ...clearRevisionProcessingLeaseUpdate(),
       });
+
       return true;
     }
 
@@ -395,13 +438,16 @@ export async function completeWahooWorkoutQueueRevision(
       dispatchedToCloudTask: null,
       ...clearRevisionProcessingLeaseUpdate(),
     });
+
     return false;
   });
+
   // This helper also releases pre-persistence stale/expired claims. A committed
   // processed flag alone is not proof that an event was imported.
   if (completed === true && (importPersisted || additionalData.resultStatus === 'skipped')) {
     recordImportCompletion(queueItem.ref.parent?.id, additionalData);
   }
+
   return QueueResult.Processed;
 }
 
@@ -413,19 +459,25 @@ export async function failWahooWorkoutQueueRevision(
   retryMode: 'increment' | 'record_confirmation' | 'defer_confirmation' = 'increment',
 ): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Deferred | QueueResult.Failed> {
   await currentHistoryExecution()?.beforeRequest();
+
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
+
   try {
     const result = await admin.firestore().runTransaction(async (transaction) => {
       await assertHistoryWrite(transaction);
+
       const deletionGuard = await getUserDeletionGuardStateInTransaction(
         admin.firestore(),
         transaction,
         queueItem.firebaseUserID!,
       );
+
       if (deletionGuard.shouldSkip) return QueueResult.Processed;
       const snapshot = await transaction.get(queueItem.ref!);
+
       if (!snapshot.exists) return QueueResult.Processed;
       const current = snapshot.data() as WahooAPIWorkoutQueueItemInterface;
+
       if (current.processingOwner !== processingOwner) return QueueResult.Processed;
 
       if (!hasSameRevision(current, queueItem)) {
@@ -434,6 +486,7 @@ export async function failWahooWorkoutQueueRevision(
           dispatchedToCloudTask: null,
           ...clearRevisionProcessingLeaseUpdate(),
         });
+
         return QueueResult.Processed;
       }
 
@@ -461,6 +514,7 @@ export async function failWahooWorkoutQueueRevision(
 
       const retryCount = Number(current.retryCount || 0) + 1;
       const totalRetryCount = Number(current.totalRetryCount || 0) + 1;
+
       const errors = [...(Array.isArray(current.errors) ? current.errors : []), {
         error: error.message,
         atRetryCount: totalRetryCount,
@@ -482,12 +536,14 @@ export async function failWahooWorkoutQueueRevision(
           context: isActivityIdentityConflict(error) ? error.code : 'MAX_RETRY_REACHED',
           expireAt: getExpireAtTimestamp(TTL_CONFIG.FAILED_JOBS_IN_DAYS),
         };
+
         delete failedItem.processingOwner;
         delete failedItem.processingRevision;
         delete failedItem.processingLeaseExpiresAt;
         Object.assign(failedItem, review?.fields);
         transaction.set(admin.firestore().collection('failed_jobs').doc(queueItem.id), failedItem);
         transaction.delete(queueItem.ref!);
+
         return QueueResult.MovedToDLQ;
       }
 
@@ -501,14 +557,18 @@ export async function failWahooWorkoutQueueRevision(
 
       return reserveConfirmation ? QueueResult.Deferred : QueueResult.RetryIncremented;
     });
+
     if (result === QueueResult.MovedToDLQ) {
       recordImportCommit(queueItem.ref.parent?.id, 'dead_lettered');
+
       if (review) await review.capture(queueItem.ref, admin.firestore().collection('failed_jobs').doc(queueItem.id));
     }
+
     return result;
   } catch (transactionError) {
     if (transactionError instanceof HistoryLifecycleChangedError) throw transactionError;
     logger.error(`Could not update Wahoo retry state for ${queueItem.id}`, transactionError);
+
     return QueueResult.Failed;
   }
 }

@@ -3,14 +3,19 @@ import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ACTIVITY_SYNC_ROUTES, HISTORICAL_MANUAL_ACTIVITY_ROUTES } from '../../../shared/activity-sync-routes';
 import { activityDeliveryFields, activityDeliveryFailureOutcome, recordActivityDeliveryAttempt, recordActivityDeliveryCommit, recordActivityDeliveryCompletion, recordActivityDeliveryDispatch, recordActivityDeliverySample } from './monitoring';
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const item = { routeId: 'GarminAPI_to_WahooAPI', sourceServiceName: ServiceNames.GarminAPI, destinationServiceName: ServiceNames.WahooAPI, ref: { parent: { id: 'activitySyncQueue' } }, userID: 'PRIVATE', eventID: 'PRIVATE', destinationUploadID: 'PRIVATE', errors: ['PRIVATE'] };
+
 describe('recorded activity delivery telemetry', () => {
     beforeEach(() => vi.clearAllMocks());
     it.each([...Object.values(ACTIVITY_SYNC_ROUTES), ...Object.values(HISTORICAL_MANUAL_ACTIVITY_ROUTES)])('covers fixed labels for $id', route => {
         const labels = activityDeliveryFields({ routeId: route.id, sourceServiceName: route.sourceServiceName, destinationServiceName: route.destinationServiceName,
             deliveryMode: (route.sourceServiceName as string) === 'manualUpload' ? 'historical' : 'automatic' });
+
         expect(Object.values(labels)).not.toContain('unknown');
     });
     it('normalizes automatic, historical and manual-upload routes without retaining identities', () => {

@@ -9,12 +9,16 @@ export function readWahooFITTrainingReference(
 ): FITWahooWorkoutReference | null {
   if (activities.length !== 1) return null;
   const activity = activities[0];
+
   if (!activity.id || activity.id.length > 1500 || activity.id.includes('/')
     || !Number.isSafeInteger(activity.startTimeMs) || activity.startTimeMs! < 0) return null;
+
   try {
     const evidence = readFITWorkoutReferences(input);
+
     if (evidence.status !== 'ok' || evidence.wahooWorkouts.length !== 1 || evidence.sessions.length !== 1) return null;
     const reference = evidence.wahooWorkouts[0];
+
     return reference.startTimeUnixMs === evidence.sessions[0].startTimeUnixMs
       && reference.startTimeUnixMs === activity.startTimeMs ? reference : null;
   } catch {

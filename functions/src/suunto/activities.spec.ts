@@ -227,6 +227,7 @@ function createMockRequest(overrides: Partial<{
 function createStatusCodeError(message: string, statusCode: number) {
     const error: any = new Error(message);
     error.statusCode = statusCode;
+
     return error;
 }
 
@@ -263,12 +264,14 @@ describe('importActivityToSuuntoApp', () => {
             shouldSkip: false,
         });
         const admin = await import('firebase-admin');
+
         const setMock = (admin.firestore() as any)
             .collection('users')
             .doc('test-user-id')
             .collection('meta')
             .doc('SuuntoApp')
             .set;
+
         (admin.firestore() as any).runTransaction.mockImplementation(
             async (runner: (transaction: {
                 get: (...args: any[]) => unknown;
@@ -363,6 +366,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it('paces transient Suunto status retries ten seconds apart', async () => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.post.mockResolvedValue({
@@ -414,10 +418,12 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should not write a direct-upload echo receipt without a connected Suunto account', async () => {
         const admin = await import('firebase-admin');
+
         const tokenQueryGet = admin.firestore()
             .collection('suuntoapp-access-tokens')
             .doc('test-user-id')
             .collection('tokens').get as ReturnType<typeof vi.fn>;
+
         tokenQueryGet.mockResolvedValueOnce({ size: 0, empty: true, docs: [] });
 
         const request = createMockRequest({
@@ -443,6 +449,7 @@ describe('importActivityToSuuntoApp', () => {
         requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'test-workout-key' });
 
         const fileContent = Buffer.from('fake-fit-file-content');
+
         const request = createMockRequest({
             data: { file: fileContent.toString('base64') }
         });
@@ -503,6 +510,7 @@ describe('importActivityToSuuntoApp', () => {
         requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'retry-workout-key' });
 
         const fileContent = Buffer.from('retry-data');
+
         const request = createMockRequest({
             data: { file: fileContent.toString('base64') }
         });
@@ -532,6 +540,7 @@ describe('importActivityToSuuntoApp', () => {
         requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'blob-retry-workout-key' });
 
         const fileContent = Buffer.from('blob-retry-data');
+
         const request = createMockRequest({
             data: { file: fileContent.toString('base64') }
         });
@@ -574,6 +583,7 @@ describe('importActivityToSuuntoApp', () => {
         requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'blob-header-retry-workout-key' });
 
         const fileContent = Buffer.from('blob-header-retry-data');
+
         const request = createMockRequest({
             data: { file: fileContent.toString('base64') }
         });
@@ -589,6 +599,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should continue polling after transient status 500 and then succeed', async () => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
 
@@ -607,6 +618,7 @@ describe('importActivityToSuuntoApp', () => {
                 .mockResolvedValueOnce({ status: 'PROCESSED', workoutKey: 'status-retry-workout-key' });
 
             const fileContent = Buffer.from('status-retry-data');
+
             const request = createMockRequest({
                 data: { file: fileContent.toString('base64') }
             });
@@ -627,6 +639,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should cap transient status polling retries by actual request budget', async () => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
 
@@ -640,6 +653,7 @@ describe('importActivityToSuuntoApp', () => {
             requestMocks.get.mockRejectedValue(createStatusCodeError('Internal Server Error', 500));
 
             const fileContent = Buffer.from('status-budget-data');
+
             const request = createMockRequest({
                 data: { file: fileContent.toString('base64') }
             });
@@ -648,6 +662,7 @@ describe('importActivityToSuuntoApp', () => {
                 code: 'unavailable',
                 message: 'Suunto activity upload is temporarily unavailable. Please retry.'
             });
+
             await vi.runAllTimersAsync();
             await rejection;
             expect(requestMocks.get).toHaveBeenCalledTimes(5);
@@ -672,6 +687,7 @@ describe('importActivityToSuuntoApp', () => {
         requestMocks.get.mockRejectedValue(permanentError);
 
         const fileContent = Buffer.from('status-permanent-error-data');
+
         const request = createMockRequest({
             data: { file: fileContent.toString('base64') }
         });
@@ -692,6 +708,7 @@ describe('importActivityToSuuntoApp', () => {
             .mockRejectedValueOnce(createStatusCodeError('Internal Server Error', 500));
 
         const fileContent = Buffer.from('provider-down');
+
         const request = createMockRequest({
             data: { file: fileContent.toString('base64') }
         });
@@ -705,6 +722,7 @@ describe('importActivityToSuuntoApp', () => {
     it('should preserve Suunto rate limiting as resource exhausted for direct uploads', async () => {
         tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
         requestMocks.post.mockRejectedValue(createStatusCodeError('Too Many Requests', 429));
+
         const request = createMockRequest({
             data: { file: Buffer.from('rate-limited').toString('base64') },
         });
@@ -760,6 +778,7 @@ describe('importActivityToSuuntoApp', () => {
         ['transport reset', () => Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })],
     ])('should resume the issued upload after an ambiguous blob PUT failure: %s', async (_name, createError) => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.post.mockResolvedValue({
@@ -820,6 +839,7 @@ describe('importActivityToSuuntoApp', () => {
         tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
         requestMocks.post.mockRejectedValue(createStatusCodeError('Not Found', 404));
         requestMocks.get.mockRejectedValue(createStatusCodeError('Not Found', 404));
+
         if (phase === 'status') {
             const admin = await import('firebase-admin');
             (admin.firestore() as any).collection('suuntoAppAccessTokens').doc('test-user-id')
@@ -862,6 +882,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should persist issued upload identifiers before sending the activity blob', async () => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.post.mockResolvedValue({
@@ -879,6 +900,7 @@ describe('importActivityToSuuntoApp', () => {
                         uploadHeaders: {},
                     },
                 });
+
                 return {};
             });
             requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'workout-key' });
@@ -886,6 +908,7 @@ describe('importActivityToSuuntoApp', () => {
             const uploadPromise = uploadActivityFileToSuunto('test-user-id', Buffer.from('data'), {
                 persistUploadStateBeforeBlob,
             });
+
             await vi.runAllTimersAsync();
             await expect(uploadPromise).resolves.toMatchObject({
                 status: 'success',
@@ -901,6 +924,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it.each([401, 403])('refreshes only the status poll after HTTP %s without repeating initialization or blob delivery', async statusCode => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData
                 .mockResolvedValueOnce({ accessToken: 'initial-access-token' })
@@ -1060,14 +1084,17 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should not replay the persisted signed blob when the existing upload is already processed', async () => {
         vi.useFakeTimers();
+
         try {
             const admin = await import('firebase-admin');
+
             const tokenDocumentGet = (admin.firestore() as any)
                 .collection('suuntoAppAccessTokens')
                 .doc('test-user-id')
                 .collection('tokens')
                 .doc('token1')
                 .get;
+
             tokenDocumentGet.mockResolvedValueOnce({
                 exists: true,
                 id: 'token1',
@@ -1078,6 +1105,7 @@ describe('importActivityToSuuntoApp', () => {
             requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'resumed-workout-key' });
 
             const loadFile = vi.fn().mockResolvedValue(Buffer.from('data'));
+
             const uploadPromise = resumeSuuntoActivityBlobUpload('test-user-id', loadFile, {
                 uploadId: 'persisted-upload-id',
                 providerUserId: 'token1',
@@ -1086,6 +1114,7 @@ describe('importActivityToSuuntoApp', () => {
                     uploadHeaders: { 'x-ms-blob-type': 'BlockBlob' },
                 },
             });
+
             await vi.runAllTimersAsync();
             await expect(uploadPromise).resolves.toMatchObject({
                 status: 'success',
@@ -1105,14 +1134,17 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should replay the exact persisted signed blob when the existing upload is still new', async () => {
         vi.useFakeTimers();
+
         try {
             const admin = await import('firebase-admin');
+
             const tokenDocumentGet = (admin.firestore() as any)
                 .collection('suuntoAppAccessTokens')
                 .doc('test-user-id')
                 .collection('tokens')
                 .doc('token1')
                 .get;
+
             tokenDocumentGet
                 .mockResolvedValueOnce({
                     exists: true,
@@ -1131,6 +1163,7 @@ describe('importActivityToSuuntoApp', () => {
                 .mockResolvedValueOnce({ status: 'PROCESSED', workoutKey: 'resumed-workout-key' });
 
             const loadFile = vi.fn().mockResolvedValue(Buffer.from('data'));
+
             const uploadPromise = resumeSuuntoActivityBlobUpload('test-user-id', loadFile, {
                 uploadId: 'persisted-upload-id',
                 providerUserId: 'token1',
@@ -1139,6 +1172,7 @@ describe('importActivityToSuuntoApp', () => {
                     uploadHeaders: { 'x-ms-blob-type': 'BlockBlob' },
                 },
             });
+
             await vi.runAllTimersAsync();
             await expect(uploadPromise).resolves.toMatchObject({
                 status: 'success',
@@ -1171,6 +1205,7 @@ describe('importActivityToSuuntoApp', () => {
         }) },
     ])('preserves status resume identifiers after a temporary refresh failure ($scenario)', async ({ refreshFailure }) => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData
                 .mockResolvedValueOnce({ accessToken: 'initial-access-token' })
@@ -1186,6 +1221,7 @@ describe('importActivityToSuuntoApp', () => {
 
             const uploadPromise = uploadActivityFileToSuunto('test-user-id', Buffer.from('data'))
                 .catch(error => error);
+
             await vi.runAllTimersAsync();
             await expect(uploadPromise).resolves.toMatchObject({
                 name: 'ProviderOperationError',
@@ -1213,7 +1249,9 @@ describe('importActivityToSuuntoApp', () => {
             providerUserId: 'token1',
             dlqContext: 'AUTH_RECONNECT_REQUIRED',
         });
+
         tokensMocks.getTokenData.mockRejectedValueOnce(terminalAuthError);
+
         const request = createMockRequest({
             data: { file: Buffer.from('terminal-auth-data').toString('base64') },
         });
@@ -1229,12 +1267,14 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should preserve direct resume identifiers when authentication interrupts status polling', async () => {
         const admin = await import('firebase-admin');
+
         const tokenDocumentGet = (admin.firestore() as any)
             .collection('suuntoAppAccessTokens')
             .doc('test-user-id')
             .collection('tokens')
             .doc('token1')
             .get;
+
         tokenDocumentGet.mockResolvedValueOnce({
             exists: true,
             id: 'token1',
@@ -1247,6 +1287,7 @@ describe('importActivityToSuuntoApp', () => {
             providerUserId: 'token1',
             dlqContext: 'AUTH_RECONNECT_REQUIRED',
         }));
+
         const request = createMockRequest({
             data: {
                 resumeUploadId: 'direct-resume-upload-id',
@@ -1312,6 +1353,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should return resumable identifiers when a direct blob upload has an ambiguous outcome', async () => {
         vi.useFakeTimers();
+
         try {
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.post.mockResolvedValue({
@@ -1320,6 +1362,7 @@ describe('importActivityToSuuntoApp', () => {
                 headers: {},
             });
             requestMocks.put.mockRejectedValue(createStatusCodeError('Gateway Timeout', 504));
+
             const request = createMockRequest({
                 data: { file: Buffer.from('direct-resume-data').toString('base64') },
             });
@@ -1332,6 +1375,7 @@ describe('importActivityToSuuntoApp', () => {
                     resumeProviderUserId: 'token1',
                 },
             });
+
             await vi.runAllTimersAsync();
             await rejection;
         } finally {
@@ -1376,6 +1420,7 @@ describe('importActivityToSuuntoApp', () => {
         const result = await importActivityToSuuntoApp(createMockRequest({
             data: { resumeUploadId: 'pending-id', resumeProviderUserId: 'token1', supportsPendingStatus: true },
         }) as Parameters<typeof importActivityToSuuntoApp>[0]);
+
         expect(result.status).toBe(providerResult.status === 'NEW' ? 'pending' : providerResult.status === 'PROCESSED' ? 'success' : 'info');
         expect(requestMocks.get).toHaveBeenCalledTimes(1);
         expect(requestMocks.post).not.toHaveBeenCalled();
@@ -1397,14 +1442,17 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should resume a direct upload from callable identifiers without initializing or sending the blob again', async () => {
         vi.useFakeTimers();
+
         try {
             const admin = await import('firebase-admin');
+
             const tokenDocumentGet = (admin.firestore() as any)
                 .collection('suuntoAppAccessTokens')
                 .doc('test-user-id')
                 .collection('tokens')
                 .doc('token1')
                 .get;
+
             tokenDocumentGet.mockResolvedValueOnce({
                 exists: true,
                 id: 'token1',
@@ -1412,6 +1460,7 @@ describe('importActivityToSuuntoApp', () => {
             });
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'resumed-workout-key' });
+
             const request = createMockRequest({
                 data: {
                     resumeUploadId: 'direct-resume-upload-id',
@@ -1439,14 +1488,17 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should not replace a resumed direct upload while Suunto reports NEW', async () => {
         vi.useFakeTimers();
+
         try {
             const admin = await import('firebase-admin');
+
             const tokenDocumentGet = (admin.firestore() as any)
                 .collection('suuntoAppAccessTokens')
                 .doc('test-user-id')
                 .collection('tokens')
                 .doc('token1')
                 .get;
+
             tokenDocumentGet.mockResolvedValueOnce({
                 exists: true,
                 id: 'token1',
@@ -1454,6 +1506,7 @@ describe('importActivityToSuuntoApp', () => {
             });
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.get.mockResolvedValue({ status: 'NEW' });
+
             const request = createMockRequest({
                 data: {
                     file: Buffer.from('direct-resume-data').toString('base64'),
@@ -1463,6 +1516,7 @@ describe('importActivityToSuuntoApp', () => {
             });
 
             const uploadPromise = importActivityToSuuntoApp(request as any);
+
             const rejection = expect(uploadPromise).rejects.toMatchObject({
                 code: 'unavailable',
                 details: {
@@ -1471,6 +1525,7 @@ describe('importActivityToSuuntoApp', () => {
                     resumeProviderUserId: 'token1',
                 },
             });
+
             await vi.runAllTimersAsync();
             await rejection;
 
@@ -1484,14 +1539,17 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should not replace a resumed direct upload when Suunto omits the provider status', async () => {
         vi.useFakeTimers();
+
         try {
             const admin = await import('firebase-admin');
+
             const tokenDocumentGet = (admin.firestore() as any)
                 .collection('suuntoAppAccessTokens')
                 .doc('test-user-id')
                 .collection('tokens')
                 .doc('token1')
                 .get;
+
             tokenDocumentGet.mockResolvedValueOnce({
                 exists: true,
                 id: 'token1',
@@ -1499,6 +1557,7 @@ describe('importActivityToSuuntoApp', () => {
             });
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
             requestMocks.get.mockResolvedValue({});
+
             const request = createMockRequest({
                 data: {
                     file: Buffer.from('direct-resume-data').toString('base64'),
@@ -1508,6 +1567,7 @@ describe('importActivityToSuuntoApp', () => {
             });
 
             const uploadPromise = importActivityToSuuntoApp(request as any);
+
             const rejection = expect(uploadPromise).rejects.toMatchObject({
                 code: 'unavailable',
                 details: {
@@ -1516,6 +1576,7 @@ describe('importActivityToSuuntoApp', () => {
                     resumeProviderUserId: 'token1',
                 },
             });
+
             await vi.runAllTimersAsync();
             await rejection;
 
@@ -1604,6 +1665,7 @@ describe('importActivityToSuuntoApp', () => {
         tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
         requestMocks.post.mockImplementationOnce(async options => {
             options.onResponseMetadata({ statusCode: 200, contentType: 'application/json' });
+
             return { headers: {} };
         });
 
@@ -1623,10 +1685,12 @@ describe('importActivityToSuuntoApp', () => {
         requestMocks.post
             .mockImplementationOnce(async options => {
                 options.onResponseMetadata({ statusCode: 200, contentType: 'application/json' });
+
                 return {};
             })
             .mockImplementationOnce(async options => {
                 options.onResponseMetadata({ statusCode: 200, contentType: 'application/json' });
+
                 return { id: 'recovered-id', url: 'https://storage.suunto.com/file', headers: {} };
             });
         requestMocks.put.mockResolvedValueOnce({});
@@ -1670,6 +1734,7 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should handle polling response missing status', async () => {
         vi.useFakeTimers();
+
         try {
             // Setup Mocks
             tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'fake-access-token' });
@@ -1707,6 +1772,7 @@ describe('importActivityToSuuntoApp', () => {
         tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'private-access-token' });
         requestMocks.post.mockImplementationOnce(async options => {
             options.onResponseMetadata({ statusCode: 201, contentType: 'application/json' });
+
             return { id: 'safe-upload-id', url: 'https://storage.suunto.com/file?sig=private-signature',
                 headers: { Authorization: 'private-header' } };
         });
@@ -1733,14 +1799,17 @@ describe('importActivityToSuuntoApp', () => {
         tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'private-access-token' });
         requestMocks.post.mockImplementationOnce(async options => {
             options.onResponseMetadata({ statusCode: 200, contentType: 'application/json; charset=utf-8' });
+
             return body;
         });
         await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('private-fit'))).rejects.toMatchObject({
             disposition: 'retryable', retryMode: 'restart', code: 'unavailable', dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
+
         const diagnostics = vi.mocked(logger.warn).mock.calls.find(([message]) => (
             message === '[SuuntoActivityUpload] Initialization response validation failed.'
         ))?.[1];
+
         expect(diagnostics).toEqual({ statusCode: 200, contentTypeCategory: 'application/json', responseType,
             uploadIdType, uploadUrlType, uploadHeadersType: 'undefined', uploadIdValid, uploadUrlValid,
             providerUserIdValid: true, requestElapsedMs: expect.any(Number) });
@@ -1753,15 +1822,18 @@ describe('importActivityToSuuntoApp', () => {
         tokensMocks.getTokenData.mockResolvedValue({ accessToken: 'private-access-token' });
         requestMocks.post.mockImplementationOnce(async options => {
             options.onResponseMetadata({ statusCode: 200, contentType: 'private-content-type' });
+
             return { headers: { Authorization: 'private-credential' }, arbitrary: 'private-content' };
         });
         vi.mocked(logger.warn).mockImplementationOnce(() => { throw new Error('Diagnostic failure'); });
         await expect(uploadActivityFileToSuunto('test-user-id', Buffer.from('private-fit'))).rejects.toMatchObject({
             disposition: 'retryable', retryMode: 'restart', dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
+
         const diagnostics = vi.mocked(logger.warn).mock.calls.find(([message]) => (
             message === '[SuuntoActivityUpload] Initialization response validation failed.'
         ))?.[1];
+
         expect(diagnostics).toMatchObject({ contentTypeCategory: 'other', uploadHeadersType: 'object' });
         expect(JSON.stringify(diagnostics)).not.toContain('private');
         expect(requestMocks.put).not.toHaveBeenCalled();
@@ -1805,6 +1877,7 @@ describe('importActivityToSuuntoApp', () => {
             expect(e.code).toBe('unavailable');
             expect(e.message).toBe('Suunto activity upload is temporarily unavailable. Please retry.');
         }
+
         await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
             code: 'unavailable',
         });
@@ -1858,9 +1931,11 @@ describe('importActivityToSuuntoApp', () => {
                 providerMessage: 'Suunto processing failed: Unsupported FIT file format',
             }),
         );
+
         const providerFailureLog = vi.mocked(logger.error).mock.calls.find(
             ([summary]) => summary === '[SuuntoActivityUpload] Provider operation failed permanently.',
         );
+
         expect(providerFailureLog?.[1]).not.toHaveProperty('message');
     });
 
@@ -1886,12 +1961,14 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should resume an existing upload without initializing or uploading the FIT again', async () => {
         const admin = await import('firebase-admin');
+
         const tokenDocumentGet = (admin.firestore() as any)
             .collection('suuntoAppAccessTokens')
             .doc('test-user-id')
             .collection('tokens')
             .doc('token1')
             .get;
+
         tokenDocumentGet.mockResolvedValueOnce({
             exists: true,
             id: 'token1',
@@ -1923,9 +2000,11 @@ describe('importActivityToSuuntoApp', () => {
     it('should count a resumed queue upload only once for the same upload ID', async () => {
         const admin = await import('firebase-admin');
         const queueItemRef = {} as any;
+
         const queueItemData: Record<string, unknown> = {
             destinationUploadID: 'existing-upload-id',
         };
+
         const transaction = {
             get: vi.fn(async () => ({
                 exists: true,
@@ -1936,6 +2015,7 @@ describe('importActivityToSuuntoApp', () => {
                 Object.assign(queueItemData, updateData);
             }),
         };
+
         (admin.firestore() as any).runTransaction.mockImplementation(
             async (runner: (transactionArg: typeof transaction) => unknown) => runner(transaction),
         );
@@ -1962,6 +2042,7 @@ describe('importActivityToSuuntoApp', () => {
     it('should not count a completed upload after the queue item has been replaced with another upload', async () => {
         const admin = await import('firebase-admin');
         const queueItemRef = {} as any;
+
         const transaction = {
             get: vi.fn(async () => ({
                 exists: true,
@@ -1970,6 +2051,7 @@ describe('importActivityToSuuntoApp', () => {
             set: vi.fn(),
             update: vi.fn(),
         };
+
         (admin.firestore() as any).runTransaction.mockImplementation(
             async (runner: (transactionArg: typeof transaction) => unknown) => runner(transaction),
         );
@@ -1986,19 +2068,23 @@ describe('importActivityToSuuntoApp', () => {
 
     it('should count a resumed direct upload only once for the same upload ID', async () => {
         vi.useFakeTimers();
+
         try {
             const admin = await import('firebase-admin');
+
             const tokenDocumentGet = (admin.firestore() as any)
                 .collection('suuntoAppAccessTokens')
                 .doc('test-user-id')
                 .collection('tokens')
                 .doc('token1')
                 .get;
+
             const tokenDocumentSnapshot = {
                 exists: true,
                 id: 'token1',
                 data: () => ({}),
             };
+
             tokenDocumentGet
                 .mockResolvedValueOnce(tokenDocumentSnapshot)
                 .mockResolvedValueOnce(tokenDocumentSnapshot);
@@ -2006,6 +2092,7 @@ describe('importActivityToSuuntoApp', () => {
             requestMocks.get.mockResolvedValue({ status: 'PROCESSED', workoutKey: 'resumed-workout-key' });
 
             const serviceMetaData: Record<string, unknown> = {};
+
             const transaction = {
                 get: vi.fn(async () => ({
                     exists: true,
@@ -2015,9 +2102,11 @@ describe('importActivityToSuuntoApp', () => {
                     Object.assign(serviceMetaData, updateData);
                 }),
             };
+
             (admin.firestore() as any).runTransaction.mockImplementation(
                 async (runner: (transactionArg: typeof transaction) => unknown) => runner(transaction),
             );
+
             const request = createMockRequest({
                 data: {
                     file: Buffer.from('direct-resume-data').toString('base64'),
