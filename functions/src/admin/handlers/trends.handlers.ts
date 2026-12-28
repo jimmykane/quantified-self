@@ -81,6 +81,7 @@ export const getSubscriptionHistoryTrend = onAdminCall<GetSubscriptionHistoryTre
             proPlannedCancellations: 0,
             proNet: 0
         }));
+
         const bucketByKey = new Map<string, SubscriptionHistoryTrendBucket>();
         buckets.forEach(bucket => {
             bucketByKey.set(bucket.key, bucket);
@@ -89,13 +90,17 @@ export const getSubscriptionHistoryTrend = onAdminCall<GetSubscriptionHistoryTre
         newSubscriptionSnapshot.docs.forEach(doc => {
             const subscription = doc.data() as Record<string, unknown>;
             const createdAtMillis = toEpochMillis(subscription.created);
+
             if (createdAtMillis === null || createdAtMillis < rangeStartMs || createdAtMillis >= rangeEndMs) {
                 return;
             }
+
             const bucket = bucketByKey.get(toUtcMonthKey(createdAtMillis));
+
             if (bucket) {
                 bucket.newSubscriptions += 1;
                 const role = `${subscription.role || ''}`.toLowerCase();
+
                 if (role === SUBSCRIPTION_ROLE_BASIC) {
                     bucket.basicNewSubscriptions += 1;
                 } else if (role === SUBSCRIPTION_ROLE_PRO) {
@@ -107,17 +112,23 @@ export const getSubscriptionHistoryTrend = onAdminCall<GetSubscriptionHistoryTre
         plannedCancellationSnapshot.docs.forEach(doc => {
             const subscription = doc.data() as Record<string, unknown>;
             const status = `${subscription.status || ''}`.toLowerCase();
+
             if (subscription.cancel_at_period_end !== true || !ACTIVE_SUBSCRIPTION_STATUS_SET.has(status)) {
                 return;
             }
+
             const periodEndMillis = toEpochMillis(subscription.current_period_end);
+
             if (periodEndMillis === null || periodEndMillis < rangeStartMs || periodEndMillis >= rangeEndMs) {
                 return;
             }
+
             const bucket = bucketByKey.get(toUtcMonthKey(periodEndMillis));
+
             if (bucket) {
                 bucket.plannedCancellations += 1;
                 const role = `${subscription.role || ''}`.toLowerCase();
+
                 if (role === SUBSCRIPTION_ROLE_BASIC) {
                     bucket.basicPlannedCancellations += 1;
                 } else if (role === SUBSCRIPTION_ROLE_PRO) {
@@ -208,6 +219,7 @@ export const getUserGrowthTrend = onAdminCall<GetUserGrowthTrendRequest, UserGro
             registeredUsers: 0,
             onboardedUsers: 0
         }));
+
         const bucketByKey = new Map<string, UserGrowthTrendBucket>();
         buckets.forEach(bucket => {
             bucketByKey.set(bucket.key, bucket);
@@ -216,16 +228,19 @@ export const getUserGrowthTrend = onAdminCall<GetUserGrowthTrendRequest, UserGro
         userSnapshot.docs.forEach(doc => {
             const user = doc.data() as Record<string, unknown>;
             const creationDateMillis = toEpochMillis(user.creationDate);
+
             if (creationDateMillis === null || creationDateMillis < rangeStartMs || creationDateMillis >= rangeEndMs) {
                 return;
             }
 
             const bucket = bucketByKey.get(toUtcMonthKey(creationDateMillis));
+
             if (!bucket) {
                 return;
             }
 
             bucket.registeredUsers += 1;
+
             if (user.onboardingCompleted === true) {
                 bucket.onboardedUsers += 1;
             }
@@ -235,6 +250,7 @@ export const getUserGrowthTrend = onAdminCall<GetUserGrowthTrendRequest, UserGro
             (accu, bucket) => {
                 accu.registeredUsers += bucket.registeredUsers;
                 accu.onboardedUsers += bucket.onboardedUsers;
+
                 return accu;
             },
             {

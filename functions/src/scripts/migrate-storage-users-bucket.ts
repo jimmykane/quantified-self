@@ -9,7 +9,9 @@ const MAX_PAGE_SIZE = 1000;
 const DEFAULT_EVENT_PAGE_SIZE = 500;
 
 type AdminStorage = ReturnType<typeof admin.storage>;
+
 type StorageBucket = ReturnType<AdminStorage['bucket']>;
+
 type StorageFile = ReturnType<StorageBucket['file']>;
 
 interface ParsedStorageLocation {
@@ -58,15 +60,19 @@ export interface StorageUsersBucketMigrationSummary {
 
 function readArgValue(argv: string[], key: string): string | undefined {
     const equalsPrefix = `${key}=`;
+
     for (let i = 0; i < argv.length; i++) {
         const token = argv[i];
+
         if (token === key) {
             return argv[i + 1];
         }
+
         if (token.startsWith(equalsPrefix)) {
             return token.slice(equalsPrefix.length);
         }
     }
+
     return undefined;
 }
 
@@ -74,7 +80,9 @@ function parseCommaList(value: string | undefined): string[] | undefined {
     if (!value) {
         return undefined;
     }
+
     const values = value.split(',').map(item => item.trim()).filter(Boolean);
+
     return values.length > 0 ? values : undefined;
 }
 
@@ -82,10 +90,13 @@ function parsePositiveInt(value: string | undefined, fallback: number, fieldName
     if (!value) {
         return fallback;
     }
+
     const parsed = Number.parseInt(value, 10);
+
     if (!Number.isFinite(parsed) || parsed <= 0) {
         throw new Error(`${fieldName} must be a positive integer.`);
     }
+
     return parsed;
 }
 
@@ -93,18 +104,23 @@ function parseOptionalPositiveInt(value: string | undefined, fieldName: string):
     if (!value) {
         return undefined;
     }
+
     return parsePositiveInt(value, 1, fieldName);
 }
 
 function normalizeStoragePrefix(value: string): string {
     const normalized = value.trim().replace(/^\/+/, '');
+
     if (!normalized) {
         return DEFAULT_PREFIX;
     }
+
     const withTrailingSlash = normalized.endsWith('/') ? normalized : `${normalized}/`;
+
     if (!withTrailingSlash.startsWith('users/')) {
         throw new Error('Storage migration prefix must be under users/.');
     }
+
     return withTrailingSlash;
 }
 
@@ -117,11 +133,13 @@ function parseStorageLocation(value: string | undefined, fieldName: string): Par
     const withoutScheme = trimmed.startsWith('gs://') ? trimmed.slice('gs://'.length) : trimmed;
     const [bucket, ...pathParts] = withoutScheme.split('/');
     const normalizedBucket = bucket.trim();
+
     if (!normalizedBucket) {
         throw new Error(`${fieldName} is invalid.`);
     }
 
     const prefix = pathParts.join('/').trim();
+
     return {
         bucket: normalizedBucket,
         ...(prefix ? { prefix: normalizeStoragePrefix(prefix) } : {}),
@@ -130,12 +148,15 @@ function parseStorageLocation(value: string | undefined, fieldName: string): Par
 
 export function parseStorageUsersBucketMigrationOptions(argv: string[]): StorageUsersBucketMigrationOptions {
     const sourceLocation = parseStorageLocation(readArgValue(argv, '--source-bucket'), '--source-bucket');
+
     const targetLocation = parseStorageLocation(
         readArgValue(argv, '--target-bucket') || DEFAULT_TARGET_BUCKET,
         '--target-bucket',
     );
+
     const uid = readArgValue(argv, '--uid')?.trim() || undefined;
     const uids = uid ? undefined : parseCommaList(readArgValue(argv, '--uids'));
+
     const pageSize = Math.min(
         parsePositiveInt(readArgValue(argv, '--page-size'), DEFAULT_PAGE_SIZE, '--page-size'),
         MAX_PAGE_SIZE,
@@ -162,9 +183,11 @@ export function parseStorageUsersBucketMigrationOptions(argv: string[]): Storage
 
 function extractUserIDFromStoragePath(path: string): string | null {
     const parts = path.split('/');
+
     if (parts.length < 2 || parts[0] !== 'users' || !parts[1]) {
         return null;
     }
+
     return parts[1];
 }
 
@@ -182,10 +205,13 @@ function normalizeNextQuery(nextQuery: unknown, pageSize: number): Record<string
     if (!nextQuery || typeof nextQuery !== 'object') {
         return null;
     }
+
     const query = nextQuery as Record<string, unknown>;
+
     if (Object.keys(query).length === 0) {
         return null;
     }
+
     return {
         ...query,
         autoPaginate: false,
@@ -200,6 +226,7 @@ async function listSourceUserObjects(
 ): Promise<{ objects: ListedSourceObject[]; userIDs: Set<string> }> {
     const objects: ListedSourceObject[] = [];
     const userIDs = new Set<string>();
+
     let query: Record<string, unknown> | null = {
         prefix: options.prefix,
         autoPaginate: false,
@@ -222,6 +249,7 @@ async function listSourceUserObjects(
             }
 
             const name = typeof file.name === 'string' ? file.name : '';
+
             if (!name || name.endsWith('/')) {
                 continue;
             }
@@ -230,6 +258,7 @@ async function listSourceUserObjects(
             objects.push({ name, file });
 
             const userID = extractUserIDFromStoragePath(name);
+
             if (userID) {
                 userIDs.add(userID);
             }
@@ -238,6 +267,7 @@ async function listSourceUserObjects(
         if (!query) {
             break;
         }
+
         query = normalizeNextQuery(nextQuery, options.pageSize);
     }
 
@@ -250,6 +280,7 @@ async function objectExists(
     cache: Map<string, Promise<boolean>>,
 ): Promise<boolean> {
     let existsPromise = cache.get(path);
+
     if (!existsPromise) {
         existsPromise = bucket.file(path).exists()
             .then(([exists]) => exists)
@@ -258,10 +289,12 @@ async function objectExists(
                     path,
                     errorMessage: (error as Error)?.message || `${error}`,
                 });
+
                 return false;
             });
         cache.set(path, existsPromise);
     }
+
     return existsPromise;
 }
 
@@ -280,9 +313,11 @@ async function migrateListedObjects(
         }
 
         const targetFile = targetBucket.file(sourceObject.name);
+
         try {
             if (!options.overwrite) {
                 const [targetExists] = await targetFile.exists();
+
                 if (targetExists) {
                     summary.skippedExistingObjects++;
                     targetReadyPaths.add(sourceObject.name);
@@ -316,12 +351,14 @@ function collectSourceBucketPaths(
 
     const collect = (sourceFile: unknown): void => {
         const sourceFileRecord = asRecord(sourceFile);
+
         if (!sourceFileRecord || sourceFileRecord.bucket !== sourceBucket) {
             return;
         }
 
         affected = true;
         const path = normalizeStoragePath(sourceFileRecord.path);
+
         if (path) {
             paths.add(path);
         }
@@ -345,6 +382,7 @@ function buildBucketRewritePayload(
 ): Record<string, unknown> {
     const payload: Record<string, unknown> = {};
     const originalFile = asRecord(eventData.originalFile);
+
     if (originalFile?.bucket === sourceBucket) {
         payload.originalFile = {
             ...originalFile,
@@ -354,13 +392,16 @@ function buildBucketRewritePayload(
 
     if (Array.isArray(eventData.originalFiles)) {
         let changed = false;
+
         const originalFiles = eventData.originalFiles.map((sourceFile) => {
             const sourceFileRecord = asRecord(sourceFile);
+
             if (!sourceFileRecord || sourceFileRecord.bucket !== sourceBucket) {
                 return sourceFile;
             }
 
             changed = true;
+
             return {
                 ...sourceFileRecord,
                 bucket: targetBucket,
@@ -384,6 +425,7 @@ async function isTargetReadyForPath(
     if (targetReadyPaths.has(path)) {
         return true;
     }
+
     return objectExists(targetBucket, path, targetExistsCache);
 }
 
@@ -402,11 +444,13 @@ async function patchFirestoreMetadataForUser(
         let query = db.collection(`users/${uid}/events`)
             .orderBy(admin.firestore.FieldPath.documentId())
             .limit(options.eventPageSize);
+
         if (lastDoc) {
             query = query.startAfter(lastDoc);
         }
 
         const snapshot = await query.get();
+
         if (snapshot.empty) {
             break;
         }
@@ -415,11 +459,13 @@ async function patchFirestoreMetadataForUser(
             summary.firestoreEventsScanned++;
             const eventData = eventDoc.data() as Record<string, unknown>;
             const sourceBucketPaths = collectSourceBucketPaths(eventData, options.sourceBucket);
+
             if (!sourceBucketPaths.affected) {
                 continue;
             }
 
             summary.firestoreEventsAffected++;
+
             const readiness = await Promise.all(
                 sourceBucketPaths.paths.map(path => isTargetReadyForPath(
                     path,
@@ -428,6 +474,7 @@ async function patchFirestoreMetadataForUser(
                     targetExistsCache,
                 )),
             );
+
             if (sourceBucketPaths.paths.length === 0 || readiness.some(isReady => !isReady)) {
                 summary.firestoreEventsSkippedMissingTarget++;
                 logger.warn('[storage-users-bucket-migration] Skipping event metadata patch because target source object is missing', {
@@ -440,6 +487,7 @@ async function patchFirestoreMetadataForUser(
             }
 
             summary.firestoreEventsEligible++;
+
             if (!options.execute) {
                 continue;
             }
@@ -479,6 +527,7 @@ async function patchFirestoreMetadata(
         : options.uids && options.uids.length > 0
             ? options.uids
             : Array.from(userIDsFromStorage).sort();
+
     const targetExistsCache = new Map<string, Promise<boolean>>();
 
     for (const uid of userIDs) {
@@ -498,6 +547,7 @@ export async function runStorageUsersBucketMigrationScript(
     argv: string[],
 ): Promise<StorageUsersBucketMigrationSummary> {
     const options = parseStorageUsersBucketMigrationOptions(argv);
+
     const summary: StorageUsersBucketMigrationSummary = {
         dryRun: !options.execute,
         sourceBucket: options.sourceBucket,
@@ -532,11 +582,13 @@ export async function runStorageUsersBucketMigrationScript(
     await patchFirestoreMetadata(listed.userIDs, targetBucket, targetReadyPaths, options, summary);
 
     logger.info('[storage-users-bucket-migration] Summary', summary);
+
     return summary;
 }
 
 async function main(): Promise<void> {
     const summary = await runStorageUsersBucketMigrationScript(process.argv.slice(2));
+
     if (!summary.dryRun && (summary.failedObjects > 0 || summary.firestoreEventsFailed > 0)) {
         process.exitCode = 1;
     }

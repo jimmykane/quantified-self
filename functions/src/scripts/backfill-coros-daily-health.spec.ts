@@ -22,6 +22,7 @@ describe('backfill-coros-daily-health', () => {
 
     it('clamps the range to the documented three-month COROS lookback', () => {
         const nowMs = Date.UTC(2026, 6, 24, 12, 0, 0);
+
         const range = resolveCorosSleepBackfillRange({
             startMs: Date.UTC(2025, 0, 1),
             endMs: Date.UTC(2026, 6, 30),

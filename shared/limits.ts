@@ -62,5 +62,6 @@ export const GRACE_PERIOD_MILLISECONDS = GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000
 
 export function calculateGracePeriodEnd(start: Date | number): Date {
     const startMilliseconds = start instanceof Date ? start.getTime() : start;
+
     return new Date(startMilliseconds + GRACE_PERIOD_MILLISECONDS);
 }

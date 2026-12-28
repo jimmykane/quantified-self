@@ -70,6 +70,7 @@ function writeRealtimeProgressLine(payload: Record<string, unknown>): void {
 
 function extractFirestoreIndexUrl(errorMessage: string): string | undefined {
     const match = errorMessage.match(/https:\/\/console\.firebase\.google\.com\/\S+/);
+
     return match?.[0];
 }
 
@@ -81,6 +82,7 @@ async function writeReparseStatusUnlessUserDeleted(
 ): Promise<boolean> {
     try {
         await writeReparseStatus(uid, eventId, payload);
+
         return true;
     } catch (error) {
         if (isReparsePersistenceSkippedForUserDeletionError(error)) {
@@ -89,14 +91,17 @@ async function writeReparseStatusUnlessUserDeleted(
                 eventId,
                 phase,
             });
+
             return false;
         }
+
         throw error;
     }
 }
 
 async function assertUserDeletionAllowed(uid: string, eventId: string, phase: string): Promise<void> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardState(admin.firestore(), uid);
     } catch (error) {
@@ -120,11 +125,13 @@ async function assertUserDeletionAllowed(uid: string, eventId: string, phase: st
 async function shouldSkipForUserDeletion(uid: string, eventId: string, phase: string): Promise<boolean> {
     try {
         await assertUserDeletionAllowed(uid, eventId, phase);
+
         return false;
     } catch (error) {
         if (error instanceof SportsLibReparseScriptSkippedForUserDeletionError) {
             return true;
         }
+
         throw error;
     }
 }
@@ -133,24 +140,31 @@ function parseIntArg(value: string | undefined, fallback: number): number {
     if (!value) {
         return fallback;
     }
+
     const parsed = Number.parseInt(value, 10);
+
     if (!Number.isFinite(parsed) || parsed <= 0) {
         return fallback;
     }
+
     return parsed;
 }
 
 function readArgValue(argv: string[], key: string): string | undefined {
     const equalsPrefix = `${key}=`;
+
     for (let i = 0; i < argv.length; i++) {
         const token = argv[i];
+
         if (token === key) {
             return argv[i + 1];
         }
+
         if (token.startsWith(equalsPrefix)) {
             return token.slice(equalsPrefix.length);
         }
     }
+
     return undefined;
 }
 
@@ -158,10 +172,12 @@ export function parseScriptOptions(argv: string[]): ScriptOptions {
     const execute = argv.includes('--execute');
     const uid = readArgValue(argv, '--uid');
     const cliUIDAllowlist = parseUIDAllowlist(readArgValue(argv, '--uids'));
+
     const constantUIDAllowlist = SPORTS_LIB_REPARSE_RUNTIME_DEFAULTS.uidAllowlist
         && SPORTS_LIB_REPARSE_RUNTIME_DEFAULTS.uidAllowlist.length > 0
         ? new Set(SPORTS_LIB_REPARSE_RUNTIME_DEFAULTS.uidAllowlist)
         : null;
+
     const effectiveUIDAllowlist = uid ? null : (cliUIDAllowlist || constantUIDAllowlist);
     const limit = parseIntArg(readArgValue(argv, '--limit'), SPORTS_LIB_REPARSE_RUNTIME_DEFAULTS.scanLimit);
     const startAfter = readArgValue(argv, '--start-after');
@@ -177,14 +193,18 @@ export function parseScriptOptions(argv: string[]): ScriptOptions {
 
 async function getEventsToInspect(options: ScriptOptions): Promise<admin.firestore.QueryDocumentSnapshot[]> {
     const db = admin.firestore();
+
     if (options.uid) {
         let userQuery = db.collection(`users/${options.uid}/events`)
             .orderBy(admin.firestore.FieldPath.documentId())
             .limit(options.limit);
+
         if (options.startAfter) {
             userQuery = userQuery.startAfter(options.startAfter);
         }
+
         const snapshot = await userQuery.get();
+
         return snapshot.docs;
     }
 
@@ -200,10 +220,12 @@ async function getEventsToInspect(options: ScriptOptions): Promise<admin.firesto
             if (remainingLimit <= 0) {
                 break;
             }
+
             const snapshot = await db.collection(`users/${uid}/events`)
                 .orderBy(admin.firestore.FieldPath.documentId())
                 .limit(remainingLimit)
                 .get();
+
             docs.push(...snapshot.docs);
             remainingLimit -= snapshot.docs.length;
         }
@@ -218,28 +240,35 @@ function resolveProcessingStartAfterPath(startAfter?: string): string | undefine
     if (!startAfter) {
         return undefined;
     }
+
     if (startAfter.endsWith('/metaData/processing')) {
         return isEventProcessingMetadataDocPath(startAfter) ? startAfter : undefined;
     }
+
     const parsedEventPath = parseUidAndEventIdFromEventPath(startAfter);
+
     if (parsedEventPath) {
         return `${startAfter}/metaData/processing`;
     }
+
     return undefined;
 }
 
 function isEventProcessingMetadataDocPath(path: string): boolean {
     const processingMetadataSuffix = '/metaData/processing';
+
     if (!path.endsWith(processingMetadataSuffix)) {
         return false;
     }
 
     const eventPath = path.slice(0, -processingMetadataSuffix.length);
+
     return parseUidAndEventIdFromEventPath(eventPath) !== null;
 }
 
 async function getGlobalProcessingDocsToInspect(options: ScriptOptions, targetSportsLibVersionCode: number): Promise<admin.firestore.QueryDocumentSnapshot[]> {
     const db = admin.firestore();
+
     let groupQuery = db.collectionGroup('metaData')
         .where('processingEntity', '==', EVENT_PROCESSING_ENTITY)
         .where('sportsLibVersionCode', '<', targetSportsLibVersionCode)
@@ -248,18 +277,21 @@ async function getGlobalProcessingDocsToInspect(options: ScriptOptions, targetSp
         .limit(options.limit);
 
     const processingStartAfterPath = resolveProcessingStartAfterPath(options.startAfter);
+
     if (options.startAfter && !processingStartAfterPath) {
         logger.warn('[sports-lib-reparse-script] Ignoring --start-after. Expected event path or processing metadata path.', {
             startAfter: options.startAfter,
         });
     } else if (processingStartAfterPath) {
         const startAfterSnapshot = await db.doc(processingStartAfterPath).get();
+
         if (!startAfterSnapshot.exists) {
             logger.warn('[sports-lib-reparse-script] Ignoring --start-after because processing doc was not found.', {
                 processingStartAfterPath,
             });
         } else {
             const startAfterCode = startAfterSnapshot.data()?.sportsLibVersionCode;
+
             if (typeof startAfterCode === 'number' && Number.isFinite(startAfterCode)) {
                 groupQuery = groupQuery.startAfter(startAfterCode, db.doc(processingStartAfterPath));
             } else {
@@ -270,7 +302,9 @@ async function getGlobalProcessingDocsToInspect(options: ScriptOptions, targetSp
             }
         }
     }
+
     const snapshot = await groupQuery.get();
+
     return snapshot.docs;
 }
 
@@ -278,6 +312,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
     const options = parseScriptOptions(argv);
     const targetSportsLibVersion = resolveTargetSportsLibVersion();
     const targetSportsLibVersionCode = resolveTargetSportsLibVersionCode();
+
     const summary: ScriptSummary = {
         dryRun: !options.execute,
         targetSportsLibVersion,
@@ -294,6 +329,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
     if (!admin.apps.length) {
         admin.initializeApp();
     }
+
     configureFirestoreIgnoreUndefinedProperties();
 
     const processEventCandidate = async (
@@ -302,8 +338,10 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
         eventData: Record<string, unknown>,
     ): Promise<void> => {
         const sourceFiles = extractSourceFiles(eventData);
+
         if (sourceFiles.length === 0) {
             summary.skippedNoSourceFiles++;
+
             if (options.execute) {
                 await writeReparseStatusUnlessUserDeleted(uid, eventId, {
                     status: 'skipped',
@@ -314,10 +352,12 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                     terminalFailureAt: admin.firestore.FieldValue.delete(),
                 }, 'no_source_files');
             }
+
             return;
         }
 
         summary.candidates++;
+
         if (!options.execute) {
             return;
         }
@@ -327,19 +367,25 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
         }
 
         let progressOutcome: 'completed' | 'skipped_non_activity_sources' | 'skipped_no_source_files' | 'failed' | 'skipped_user_deletion' = 'failed';
+
         try {
             const status = await admin.firestore().doc(`users/${uid}/events/${eventId}/metaData/reparseStatus`).get();
+
             if (await hasUnchangedNonActivitySources(status.data(), sourceFiles)) {
                 progressOutcome = 'skipped_non_activity_sources';
                 summary.skippedNonActivitySources++;
+
                 return;
             }
+
             summary.parsedEvents++;
+
             const result = await reparseEventFromOriginalFiles(uid, eventId, {
                 mode: 'reimport',
                 targetSportsLibVersion,
                 beforePersist: () => assertUserDeletionAllowed(uid, eventId, 'before_persist'),
             });
+
             if (result.status === 'skipped') {
                 if (result.reason === SPORTS_LIB_REPARSE_SKIP_REASON_NO_ORIGINAL_FILES) {
                     progressOutcome = 'skipped_no_source_files';
@@ -348,6 +394,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                     progressOutcome = 'skipped_non_activity_sources';
                     summary.skippedNonActivitySources++;
                 }
+
                 await writeReparseStatusUnlessUserDeleted(uid, eventId, {
                     status: 'skipped',
                     reason: result.reason,
@@ -381,8 +428,10 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                     uid,
                     eventId,
                 });
+
                 return;
             }
+
             summary.failed++;
             const errorMessage = (error as Error)?.message || `${error}`;
             const firestoreIndexUrl = extractFirestoreIndexUrl(errorMessage);
@@ -393,9 +442,11 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                 ...(firestoreIndexUrl ? { firestoreIndexUrl } : {}),
             });
             const terminalFailure = isSportsLibReparseTerminalFailureMessage(errorMessage);
+
             const failureReason = terminalFailure
                 ? getSportsLibReparseFailureReason(errorMessage)
                 : 'REPARSE_FAILED';
+
             await writeReparseStatusUnlessUserDeleted(uid, eventId, {
                 status: 'failed',
                 reason: failureReason,
@@ -418,23 +469,29 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                 skippedNoSourceFiles: summary.skippedNoSourceFiles,
                 skippedNonActivitySources: summary.skippedNonActivitySources,
             };
+
             writeRealtimeProgressLine(progressPayload);
             logger.info('[sports-lib-reparse-script] Progress', progressPayload);
         }
     };
 
     const shouldRunScopedEventQuery = !!options.uid || !!(options.uids && options.uids.length > 0);
+
     if (shouldRunScopedEventQuery) {
         const eventDocs = await getEventsToInspect(options);
+
         for (const eventDoc of eventDocs) {
             summary.scanned++;
             const parsedPath = parseUidAndEventIdFromEventPath(eventDoc.ref.path);
+
             if (!parsedPath) {
                 continue;
             }
+
             const { uid, eventId } = parsedPath;
 
             let needsReparse = false;
+
             try {
                 needsReparse = await shouldEventBeReparsed(eventDoc.ref, targetSportsLibVersion);
             } catch (error) {
@@ -444,6 +501,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                 });
                 continue;
             }
+
             if (!needsReparse) {
                 continue;
             }
@@ -452,17 +510,21 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
         }
     } else {
         const processingDocs = await getGlobalProcessingDocsToInspect(options, targetSportsLibVersionCode);
+
         for (const processingDoc of processingDocs) {
             summary.scanned++;
+
             if (!isEventProcessingMetadataDocPath(processingDoc.ref.path)) {
                 logger.warn('[sports-lib-reparse-script] Skipping metadata doc outside event processing path.', {
                     processingDocPath: processingDoc.ref.path,
                 });
                 continue;
             }
+
             const processingData = processingDoc.data() as Record<string, unknown>;
             const rawVersion = processingData.sportsLibVersion;
             const rawVersionCode = processingData.sportsLibVersionCode;
+
             if (typeof rawVersion !== 'string' || typeof rawVersionCode !== 'number' || !Number.isFinite(rawVersionCode)) {
                 logger.warn('[sports-lib-reparse-script] Invalid processing metadata; skipping doc.', {
                     processingDocPath: processingDoc.ref.path,
@@ -473,6 +535,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
             }
 
             let computedVersionCode: number;
+
             try {
                 computedVersionCode = sportsLibVersionToCode(rawVersion);
             } catch (error) {
@@ -484,6 +547,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                 });
                 continue;
             }
+
             if (computedVersionCode !== rawVersionCode) {
                 logger.warn('[sports-lib-reparse-script] Mismatched processing metadata version/code; skipping doc.', {
                     processingDocPath: processingDoc.ref.path,
@@ -495,6 +559,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
             }
 
             const eventRef = processingDoc.ref.parent.parent;
+
             if (!eventRef) {
                 logger.warn('[sports-lib-reparse-script] Could not resolve parent event from processing metadata path.', {
                     processingDocPath: processingDoc.ref.path,
@@ -503,6 +568,7 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
             }
 
             const parsedPath = parseUidAndEventIdFromEventPath(eventRef.path);
+
             if (!parsedPath) {
                 logger.warn('[sports-lib-reparse-script] Could not parse UID/eventID from processing metadata parent path.', {
                     processingDocPath: processingDoc.ref.path,
@@ -510,9 +576,11 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
                 });
                 continue;
             }
+
             const { uid, eventId } = parsedPath;
 
             const eventSnapshot = await eventRef.get();
+
             if (!eventSnapshot.exists) {
                 logger.warn('[sports-lib-reparse-script] Skipping stale processing metadata because parent event is missing.', {
                     processingDocPath: processingDoc.ref.path,
@@ -526,11 +594,13 @@ export async function runSportsLibReparseScript(argv: string[]): Promise<ScriptS
     }
 
     logger.info('[sports-lib-reparse-script] Summary', summary);
+
     return summary;
 }
 
 async function main(): Promise<void> {
     const summary = await runSportsLibReparseScript(process.argv.slice(2));
+
     if (!summary.dryRun && summary.failed > 0) {
         process.exitCode = 1;
     }

@@ -2,7 +2,9 @@ import { validateFunctionSecretBindings } from '../secret-bindings-check';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 
 process.env.GCLOUD_PROJECT ||= 'secret-bindings-check';
+
 process.env.FIREBASE_CONFIG ||= JSON.stringify({ projectId: process.env.GCLOUD_PROJECT });
+
 // Validation needs the complete registry even when a developer's shell has
 // inherited an optimized FUNCTION_TARGET from runtime startup diagnostics.
 process.env.FUNCTIONS_CONTROL_API = 'true';
@@ -15,6 +17,7 @@ const violations = validateFunctionSecretBindings(functionExports, FUNCTION_SECR
 
 if (violations.length > 0) {
   console.error('Function Secret Manager binding check failed:');
+
   for (const violation of violations) console.error(`- ${violation}`);
   process.exitCode = 1;
 } else {

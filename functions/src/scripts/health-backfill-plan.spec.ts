@@ -7,6 +7,7 @@ import {
 
 const now = Date.parse('2026-09-07T10:00:00Z');
 const args = ['--project', 'test-project', '--provider', 'all', '--end', '2026-09-06'];
+
 describe('existing-user Health backfill planning', () => {
   it('defaults to a bounded dry run with a stable inclusive end', () => {
     expect(parseBackfillOptions(args, now)).toMatchObject({ execute: false, maxUsers: 5, maxJobs: 25, endMs: Date.parse('2026-09-06T23:59:59Z') });
@@ -27,6 +28,7 @@ describe('existing-user Health backfill planning', () => {
       .toBe(Date.parse('2026-10-07T11:43:17.638Z'));
     expect(() => parseBackfillOptions([...base, flag], now)).toThrow();
     expect(() => parseBackfillOptions([...args, '--uid=owner', flag], now)).toThrow();
+
     for (const value of ['invalid', '2026-10-07', '2026-02-30T00:00:00.000Z']) {
       expect(() => parseBackfillOptions([...base, '--uid=owner', `--override-cooldown-until=${value}`], now)).toThrow();
     }

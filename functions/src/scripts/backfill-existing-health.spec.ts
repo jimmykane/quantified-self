@@ -5,7 +5,9 @@ import { BackfillDependencies, runExistingHealthBackfill } from './backfill-exis
 import { BackfillOptions, buildHealthBackfillJobs, CHECKPOINT_COLLECTION, digest, parseBackfillOptions, PROVIDERS } from './health-backfill-plan';
 
 vi.mock('firebase-admin', () => ({ firestore: { FieldPath: { documentId: () => '__name__' } } }));
+
 const hooks = vi.hoisted(() => ({ bindingAllowed: true }));
+
 vi.mock('../suunto/health-webhook-binding-lifecycle', () => ({
   captureCurrentSuuntoWebhookWriteLifecycleGuards: async (db: MemoryDB, uid: string) => hooks.bindingAllowed ? {
     requiredDocumentFieldValues: { documentRef: db.ref(`users/${uid}`), expectedFields: { active: true } },
@@ -14,14 +16,17 @@ vi.mock('../suunto/health-webhook-binding-lifecycle', () => ({
 }));
 
 type Row = Record<string, unknown>;
+
 interface MemorySnapshot {
   exists: boolean; id: string; ref: MemoryRef; data(): Row | undefined;
 }
+
 interface MemoryRef {
   path: string; id: string; parent: MemoryQuery;
   collection(name: string): MemoryQuery;
   get(): Promise<MemorySnapshot>;
 }
+
 interface MemoryQuery {
   id: string; path: string; parent?: MemoryRef | null;
   doc(id: string): MemoryRef;
@@ -33,12 +38,14 @@ interface MemoryQuery {
   count(): { get(): Promise<{ data(): { count: number } }> };
   get(): Promise<{ docs: MemorySnapshot[]; size: number; empty: boolean }>;
 }
+
 interface MemoryTransaction {
   get(ref: MemoryRef): Promise<MemorySnapshot>;
   set(ref: MemoryRef, data: Row, options?: { merge?: boolean }): void;
   create(ref: MemoryRef, data: Row): void;
   update(ref: MemoryRef, data: Row): void;
 }
+
 class MemoryDB {
   rows = new Map<string, Row>();
   writes: Array<{ path: string; data: Row }> = [];
@@ -53,6 +60,7 @@ class MemoryDB {
       get: async () => {
         this.beforeGet?.(path);
         const data = this.rows.get(path);
+
         return { exists: !!data, id: path.split('/').at(-1)!, ref: this.ref(path), data: () => data && { ...data } };
       },
     };
@@ -65,50 +73,77 @@ class MemoryDB {
       doc: (id: string) => this.ref(`${path}/${id}`),
       where: (key: string, op: string, value: unknown) => {
         if (op !== '==') throw new Error('Unsupported operator in test');
+
         return this.query(path, group, [...filters, [key, value]], cap, after, fields);
       },
       limit: (n: number) => this.query(path, group, filters, n, after, fields),
       orderBy: () => query,
       startAfter: (doc: MemorySnapshot) => this.query(path, group, filters, cap, doc.ref.path, fields),
-      select: (...mask: string[]) => { this.projections.push(mask); return this.query(path, group, filters, cap, after, mask); },
-      count: () => ({ get: async () => { const count = (await query.get()).size; return { data: () => ({ count }) }; } }),
+      select: (...mask: string[]) => {
+        this.projections.push(mask);
+
+        return this.query(path, group, filters, cap, after, mask);
+      },
+      count: () => ({
+        get: async () => {
+          const count = (await query.get()).size;
+
+          return { data: () => ({ count }) };
+        }
+      }),
       get: async () => {
         const rows = [...this.rows].filter(([p, data]) => {
           const parent = p.split('/').slice(0, -1).join('/');
+
           return (group ? parent.split('/').at(-1) === path : parent === path)
             && p > after && filters.every(([key, value]) => data[key] === value);
         }).sort(([a], [b]) => a.localeCompare(b)).slice(0, cap);
+
         const docs = rows.map(([p, data]) => ({
           exists: true, id: p.split('/').at(-1)!, ref: this.ref(p),
           data: () => fields ? Object.fromEntries(fields.filter(f => data[f] !== undefined).map(f => [f, data[f]])) : { ...data },
         }));
+
         return { docs, size: docs.length, empty: !docs.length };
       },
     };
+
     Object.defineProperty(query, 'parent', { get: () => path.includes('/') ? this.ref(path.split('/').slice(0, -1).join('/')) : null });
+
     return query;
   }
   getAll(...refs: Array<MemoryRef | { fieldMask: string[] }>) {
     const options = refs.find(ref => 'fieldMask' in ref);
+
     if (options && 'fieldMask' in options) this.projections.push(options.fieldMask);
+
     return Promise.all(refs.filter((ref): ref is MemoryRef => 'get' in ref).map(ref => ref.get()));
   }
   async runTransaction<T>(fn: (tx: MemoryTransaction) => Promise<T>) {
     this.beforeTransaction?.();
     const staged: Array<{ path: string; data: Row; merge: boolean; create?: boolean }> = [];
+
     const tx: MemoryTransaction = {
-      get: ref => { if (staged.length) throw new Error('Read after write'); return ref.get(); },
+      get: ref => {
+        if (staged.length) throw new Error('Read after write');
+
+        return ref.get();
+      },
       set: (ref, data, options) => { staged.push({ path: ref.path, data, merge: options?.merge === true }); },
       create: (ref, data) => { staged.push({ path: ref.path, data, merge: false, create: true }); },
       update: (ref, data) => { staged.push({ path: ref.path, data, merge: true }); },
     };
+
     const result = await fn(tx);
+
     if (this.failCheckpointAfterEnqueue && staged.some(row => row.data.submittedAtMs)) throw new Error('ambiguous checkpoint failure');
+
     for (const row of staged) {
       if (row.create && this.rows.has(row.path)) throw new Error('already exists');
       this.rows.set(row.path, row.merge ? { ...this.rows.get(row.path), ...row.data } : row.data);
       this.writes.push(row);
     }
+
     return result;
   }
 }
@@ -121,6 +156,7 @@ let deps: BackfillDependencies;
 let enqueue: ReturnType<typeof vi.fn>;
 let roles: Record<string, Row>;
 let options: BackfillOptions;
+
 function connect(name: keyof typeof ROOTS, uid = 'owner', account = 'provider-account') {
   db.rows.set(`users/${uid}`, { active: true });
   db.rows.set(`${ROOTS[name]}/${uid}`, { activeOAuthCredentialGeneration: 'generation' });
@@ -135,8 +171,11 @@ function connect(name: keyof typeof ROOTS, uid = 'owner', account = 'provider-ac
     accessToken: 'secret-access', refreshToken: 'secret-refresh',
   });
 }
+
 function execute(extra: Partial<BackfillOptions> = {}) { return runExistingHealthBackfill({ ...options, execute: true, ...extra }, deps); }
+
 function queueRows() { return [...db.rows].filter(([path]) => path.startsWith('sleepSyncQueue/')); }
+
 function checkpointRows() { return [...db.rows].filter(([path]) => path.includes(`/${CHECKPOINT_COLLECTION}/`) && path.includes('/jobs/')); }
 
 beforeEach(() => {
@@ -145,15 +184,19 @@ beforeEach(() => {
   enqueue = vi.fn(async input => {
     const { createHash } = await import('node:crypto');
     const queueId = createHash('sha256').update([input.provider, input.type, input.providerUserId, input.dedupeKey].join(':')).digest('hex');
+
     for (const g of input.requiredDocumentFieldValues) {
       const snapshot = await g.documentRef.get();
+
       if (!snapshot.exists || Object.entries(g.expectedFields).some(([key, value]) => snapshot.data()[key] !== value)) throw new Error('stale admission');
     }
+
     if (!db.rows.has(`sleepSyncQueue/${queueId}`)) {
       const payload = { ...input };
       delete payload.requiredDocumentFieldValues;
       db.rows.set(`sleepSyncQueue/${queueId}`, { ...payload, processed: false });
     }
+
     return db.ref(`sleepSyncQueue/${queueId}`);
   });
   deps = {
@@ -175,11 +218,13 @@ describe('existing-user Health backfill runner', () => {
     connect('garmin'); connect('suunto'); connect('coros');
     expect(await execute()).toMatchObject({ jobsSubmitted: 7, failed: 0 });
     expect(new Set(enqueue.mock.calls.map(([job]) => job.type))).toEqual(new Set(['garmin_health_backfill', 'suunto_health_poll', 'coros_poll']));
+
     for (const [input] of enqueue.mock.calls) {
       expect(input).toMatchObject({ preserveExisting: true, dispatchImmediately: false });
       expect(input.healthTrigger).toBe(input.type === 'coros_poll' ? undefined : 'backfill');
       expect(input.requiredDocumentFieldValues.length).toBeGreaterThan(3);
     }
+
     expect(JSON.stringify(db.writes)).not.toMatch(/secret-access|secret-refresh|provider-account/);
   });
   it('resumes a bounded run without overwriting an existing cursor', async () => {
@@ -231,6 +276,7 @@ describe('existing-user Health backfill runner', () => {
         lastBackfillEndMs: options.endMs, lastBackfillQueuedAtMs: options.endMs,
         healthBackfillWindowsTotal: input.garminHealthBackfillWindowsTotal,
       });
+
       return actual(input);
     });
     expect(await execute()).toMatchObject({ jobsSubmitted: 1, failed: 0 });
@@ -280,11 +326,13 @@ describe('existing-user Health backfill runner', () => {
     const statePath = `users/owner/sleepSyncState/${PROVIDERS.garmin}`;
     const campaign = digest(['test-project', PROVIDERS.garmin, options.startMs, options.endMs]);
     const job = buildHealthBackfillJobs(PROVIDERS.garmin, 'owner', 'provider-account', options.startMs, options.endMs, campaign)[0];
+
     const progress = {
       healthBackfillStatus: observation === 'pending' ? 'running' : observation === 'success' ? 'complete' : 'failed',
       healthBackfillWindowsCompleted: observation === 'success' ? 10 : 9,
       healthBackfillWindowsTotal: 10,
     };
+
     let injected = false;
     db.beforeTransaction = () => {
       if (injected) return;
@@ -294,6 +342,7 @@ describe('existing-user Health backfill runner', () => {
         ...job.input, processed: observation !== 'pending', resultStatus: observation,
       });
     };
+
     expect(await execute()).toMatchObject({ jobsSubmitted: 0, skipped: { queue_already_submitted_or_terminal: 1 } });
     expect(enqueue).not.toHaveBeenCalled();
     expect(db.rows.get(statePath)).toMatchObject(progress);
@@ -338,7 +387,9 @@ describe('existing-user Health backfill runner', () => {
     connect('garmin');
     enqueue.mockImplementationOnce(async input => {
       db.rows.set('userDeletionTombstones/owner', {});
+
       for (const path of db.rows.keys()) if (path.startsWith('users/owner/')) db.rows.delete(path);
+
       return db.ref(`sleepSyncQueue/${input.dedupeKey}`);
     });
     const result = await execute();
@@ -378,6 +429,7 @@ describe('existing-user Health backfill runner', () => {
         submittedAtMs: now - 1000, observation: 'success',
       });
     };
+
     expect(await execute()).toMatchObject({ jobsSubmitted: 0, skipped: { checkpoint_already_submitted_or_unknown: 1 } });
     expect(enqueue).not.toHaveBeenCalled();
   });
@@ -419,17 +471,27 @@ describe('existing-user Health backfill runner', () => {
     const until = now + 1000;
     const statePath = 'users/owner/sleepSyncState/GarminAPI';
     db.rows.set(statePath, { nextBackfillAllowedAtMs: scenario === 'mismatch' ? until + 1 : until });
+
     if (scenario === 'changed') db.beforeTransaction = () => { db.rows.get(statePath)!.nextBackfillAllowedAtMs = until + 1; };
+
     if (scenario === 'pending') db.rows.set('sleepSyncQueue/other', { userID: 'owner', provider: PROVIDERS.garmin, type: 'garmin_health_backfill', processed: false });
+
     if (scenario === 'lease') db.rows.set(`${statePath}/${CHECKPOINT_COLLECTION}/control`, { leaseUntilMs: now + 1000 });
+
     if (scenario === 'deletion') db.beforeTransaction = () => { db.rows.set('userDeletionTombstones/owner', {}); };
+
     if (scenario === 'disconnect') db.beforeTransaction = () => { db.rows.get('garminAPITokens/owner')!.disconnectState = 'disconnecting'; };
+
     if (scenario === 'pro') roles.owner = {};
+
     if (scenario === 'permissions') db.rows.get('garminAPITokens/owner/tokens/provider-account')!.permissions = [];
+
     if (scenario === 'backpressure') db.rows.set('sleepSyncQueue/unrelated', { processed: false });
+
     const reason = ({ mismatch: 'history_cooldown', changed: 'history_cooldown', pending: 'other_history_work_pending',
       lease: 'another_script_running', deletion: 'connection_changed', disconnect: 'connection_changed', pro: 'pro_required',
       permissions: 'health_history_permission_missing', backpressure: 'queue_backpressure' })[scenario];
+
     expect(await execute({ uid: 'owner', providers: ['garmin'], overrideCooldownUntilMs: until, maxPending: 1 }))
       .toMatchObject({ jobsSubmitted: 0, skipped: { [reason!]: 1 } });
     expect(enqueue).not.toHaveBeenCalled();

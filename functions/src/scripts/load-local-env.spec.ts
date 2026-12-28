@@ -5,11 +5,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadLocalFunctionEnvironment } from './load-local-env';
 
 const directories: string[] = [];
+
 const directory = () => {
   const value = mkdtempSync(join(tmpdir(), 'qs-external-env-'));
   directories.push(value);
+
   return value;
 };
+
 afterEach(() => directories.splice(0).forEach(value => rmSync(value, { recursive: true, force: true })));
 
 describe('external local Function environment loader', () => {

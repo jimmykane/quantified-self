@@ -105,6 +105,7 @@ class FakeCollectionReference {
 
     where(field: string, operator: string, value: unknown): this {
         this.filters.push({ field, operator, value });
+
         return this;
     }
 
@@ -114,26 +115,33 @@ class FakeCollectionReference {
 
     limit(value: number): this {
         this.limitCount = value;
+
         return this;
     }
 
     async get(): Promise<{ docs: FakeDocumentSnapshot[]; empty: boolean; size: number }> {
         const prefix = `${this.path}/`;
+
         let docs = [...this.store.entries()]
             .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
             .map(([path, value]) => new FakeDocumentSnapshot(path.slice(prefix.length), value));
+
         for (const filter of this.filters) {
             docs = docs.filter(document => {
                 const fieldValue = document.data()?.[filter.field];
+
                 if (filter.operator === 'in' && Array.isArray(filter.value)) {
                     return filter.value.includes(fieldValue);
                 }
+
                 return true;
             });
         }
+
         if (this.limitCount !== null) {
             docs = docs.slice(0, this.limitCount);
         }
+
         return { docs, empty: docs.length === 0, size: docs.length };
     }
 }
@@ -164,6 +172,7 @@ class FakeFirestore {
                 if (this.store.has(reference.path)) {
                     throw new Error(`Document already exists: ${reference.path}`);
                 }
+
                 this.store.set(reference.path, { ...value });
             },
         });
@@ -223,9 +232,11 @@ const operationId = '00000000-0000-4000-8000-000000000001';
 const secondOperationId = '00000000-0000-4000-8000-000000000002';
 
 const handlers = await import('./handlers/subscription-gifts.handlers');
+
 const previewGift = handlers.previewAdminSubscriptionGift as unknown as (
     request: CallableRequest<PreviewAdminSubscriptionGiftRequest>,
 ) => Promise<PreviewAdminSubscriptionGiftResponse>;
+
 const grantGift = handlers.grantAdminSubscriptionGift as unknown as (
     request: CallableRequest<GrantAdminSubscriptionGiftRequest>,
 ) => Promise<GrantAdminSubscriptionGiftResponse>;
@@ -282,6 +293,7 @@ describe('admin subscription gift callables', () => {
                     })),
                 },
             });
+
             return currentSubscription;
         });
         mockGetAdminBillingStripe.mockResolvedValue({
@@ -365,6 +377,7 @@ describe('admin subscription gift callables', () => {
             id: 'sub_second_live',
             metadata: { firebaseUID: 'target-user', role: 'pro' },
         });
+
         mockStripeList.mockImplementation(async () => ({
             object: 'list',
             data: [currentSubscription, secondSubscription],
@@ -513,6 +526,7 @@ describe('admin subscription gift callables', () => {
     it('applies an absolute trial end without proration or plan, tax, and cancellation parameters', async () => {
         currentSubscription = buildSubscription({ cancel_at_period_end: true });
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const response = await grantGift(callableRequest({
             uid: 'target-user',
             months: 1,
@@ -583,6 +597,7 @@ describe('admin subscription gift callables', () => {
 
     it('keeps notification optional and does not queue mail when disabled', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 3 }));
+
         const response = await grantGift(callableRequest({
             uid: 'target-user',
             months: 3,
@@ -639,6 +654,7 @@ describe('admin subscription gift callables', () => {
 
     it('deduplicates Stripe updates and mail when the same successful operation is retried', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -669,6 +685,7 @@ describe('admin subscription gift callables', () => {
         }))).notificationStatus).toBe('queued');
 
         currentSubscription = buildSubscription();
+
         const secondRequest = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -702,6 +719,7 @@ describe('admin subscription gift callables', () => {
 
     it('does not resend a queued notification after its deterministic mail receipt expires', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -732,6 +750,7 @@ describe('admin subscription gift callables', () => {
 
     it('retries a failed notification with a new bounded mail attempt and deduplicates delivery', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -742,13 +761,16 @@ describe('admin subscription gift callables', () => {
         });
 
         expect((await grantGift(request)).notificationStatus).toBe('queued');
+
         const [firstMailPath, firstMail] = [...db.store.entries()]
             .find(([path]) => path.startsWith('mail/'))!;
+
         const legacyMail: Record<string, unknown> = {
             ...firstMail,
             toUids: ['target-user'],
             delivery: { state: 'ERROR' },
         };
+
         delete legacyMail.uid;
         db.store.set(firstMailPath, legacyMail);
 
@@ -794,6 +816,7 @@ describe('admin subscription gift callables', () => {
 
     it.each(['PENDING', 'PROCESSING', 'RETRY', 'SUCCESS'])('preserves legacy %s gift mail without resending', async state => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -802,14 +825,17 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         expect((await grantGift(request)).notificationStatus).toBe('queued');
 
         const [mailPath, mail] = [...db.store.entries()].find(([path]) => path.startsWith('mail/'))!;
+
         const legacyMail: Record<string, unknown> = {
             ...mail,
             toUids: ['target-user'],
             delivery: { ...(mail.delivery as Record<string, unknown>), state },
         };
+
         delete legacyMail.uid;
         db.store.set(mailPath, legacyMail);
 
@@ -836,6 +862,7 @@ describe('admin subscription gift callables', () => {
             type: 'StripeInvalidRequestError',
             statusCode: 400,
         });
+
         const response = await grantGift(callableRequest({
             uid: 'target-user',
             months: 1,
@@ -848,6 +875,7 @@ describe('admin subscription gift callables', () => {
         expect(response.status).toBe('failed');
 
         const secondPreview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const second = await grantGift(callableRequest({
             uid: 'target-user',
             months: 1,
@@ -856,11 +884,13 @@ describe('admin subscription gift callables', () => {
             operationId: secondOperationId,
             previewVersion: secondPreview.previewVersion,
         }));
+
         expect(second.status).toBe('succeeded');
     });
 
     it('keeps a definitive failed operation terminal when its response is retried', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -869,6 +899,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({
             type: 'StripeInvalidRequestError',
             statusCode: 400,
@@ -900,6 +931,7 @@ describe('admin subscription gift callables', () => {
 
     it('keeps a failure terminal when acquisition re-reads a concurrent finalization', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -908,6 +940,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({
             type: 'StripeInvalidRequestError',
             statusCode: 400,
@@ -928,6 +961,7 @@ describe('admin subscription gift callables', () => {
                 leaseExpiresAt: undefined,
             });
             db.store.set(lockPath, { status: 'idle', operationId });
+
             return currentSubscription;
         });
 
@@ -951,6 +985,7 @@ describe('admin subscription gift callables', () => {
         resultCode,
     }) => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -959,6 +994,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({
             type: 'StripeInvalidRequestError',
             statusCode: 400,
@@ -1021,6 +1057,7 @@ describe('admin subscription gift callables', () => {
 
     it('moves an expired same-operation lease to review when the target becomes ineligible', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1029,6 +1066,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({
             type: 'StripeInvalidRequestError',
             statusCode: 400,
@@ -1065,6 +1103,7 @@ describe('admin subscription gift callables', () => {
 
     it('moves an expired same-operation lease to review when fresh eligibility cannot be rebuilt', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1073,6 +1112,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({
             type: 'StripeInvalidRequestError',
             statusCode: 400,
@@ -1123,6 +1163,7 @@ describe('admin subscription gift callables', () => {
     it('marks ambiguous Stripe outcomes for review and blocks new grants', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
         mockStripeUpdate.mockRejectedValueOnce({ type: 'StripeConnectionError' });
+
         const first = await grantGift(callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1131,6 +1172,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         }));
+
         expect(first.status).toBe('needs_review');
 
         const nextPreview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
@@ -1147,6 +1189,7 @@ describe('admin subscription gift callables', () => {
     it('returns the exact server-stored request needed to resume a locked operation', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 3 }));
         mockStripeUpdate.mockRejectedValueOnce({ type: 'StripeConnectionError' });
+
         const request = callableRequest({
             uid: 'target-user',
             months: 3,
@@ -1155,6 +1198,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         expect((await grantGift(request)).status).toBe('needs_review');
 
         const reopened = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
@@ -1261,6 +1305,7 @@ describe('admin subscription gift callables', () => {
 
     it('does not overwrite another operation lock when returning a terminal failure', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const request = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1269,6 +1314,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({
             type: 'StripeInvalidRequestError',
             statusCode: 400,
@@ -1300,6 +1346,7 @@ describe('admin subscription gift callables', () => {
 
     it('reconciles an ambiguous retry when Stripe shows the stored operation was applied', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const grantRequest = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1308,6 +1355,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({ type: 'StripeConnectionError' });
         expect((await grantGift(grantRequest)).status).toBe('needs_review');
 
@@ -1336,6 +1384,7 @@ describe('admin subscription gift callables', () => {
 
     it('keeps an applied ambiguous retry in review when protected subscription settings changed', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const grantRequest = callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1344,6 +1393,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         mockStripeUpdate.mockRejectedValueOnce({ type: 'StripeConnectionError' });
         expect((await grantGift(grantRequest)).status).toBe('needs_review');
 
@@ -1412,12 +1462,14 @@ describe('admin subscription gift callables', () => {
 
     it('fails and releases a new operation when the subscription item list becomes truncated after locking', async () => {
         const preview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
+
         const truncated = buildSubscription({
             items: {
                 ...currentSubscription.items,
                 has_more: true,
             },
         });
+
         mockStripeRetrieve
             .mockResolvedValueOnce(currentSubscription)
             .mockResolvedValueOnce(truncated);
@@ -1455,6 +1507,7 @@ describe('admin subscription gift callables', () => {
             operationId,
             previewVersion: preview.previewVersion,
         });
+
         const response = await grantGift(request);
 
         expect(response.status).toBe('succeeded');
@@ -1476,6 +1529,7 @@ describe('admin subscription gift callables', () => {
 
         const nextPreview = await previewGift(callableRequest({ uid: 'target-user', months: 1 }));
         expect(nextPreview.resumableOperation).toBeNull();
+
         const nextGift = await grantGift(callableRequest({
             uid: 'target-user',
             months: 1,
@@ -1484,6 +1538,7 @@ describe('admin subscription gift callables', () => {
             operationId: secondOperationId,
             previewVersion: nextPreview.previewVersion,
         }));
+
         expect(nextGift.status).toBe('succeeded');
         expect(mockStripeUpdate).toHaveBeenCalledTimes(2);
     });

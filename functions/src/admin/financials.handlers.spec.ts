@@ -44,6 +44,7 @@ describe('getFinancialStats Cloud Function', () => {
                     add: vi.fn()
                 };
             }
+
             return {
                 get: vi.fn().mockResolvedValue({ docs: [] }),
                 doc: vi.fn(),

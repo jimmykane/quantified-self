@@ -321,6 +321,7 @@ function findAssistantAnalyticalPromptWorkflow(
 ): AssistantAnalyticalPromptWorkflow | null {
   const normalizedPrompt = normalizeExamplePrompt(prompt);
   let workflowId: AssistantAnalyticalPromptWorkflowId | null = null;
+
   if (isCyclingLoadSleepHrvComparisonPrompt(normalizedPrompt)) {
     workflowId = 'cycling-load-sleep-hrv-comparison';
   } else if (isLateSessionCyclingPowerDeclinePrompt(normalizedPrompt)) {
@@ -332,6 +333,7 @@ function findAssistantAnalyticalPromptWorkflow(
   } else if (isTwoHourEnduranceRoutePrompt(normalizedPrompt)) {
     workflowId = 'two-hour-endurance-route-suitability';
   }
+
   return workflowId
     ? ASSISTANT_ANALYTICAL_PROMPT_WORKFLOWS.find(
         workflow => workflow.id === workflowId,
@@ -343,12 +345,15 @@ export function findAssistantPromptExample(
   prompt: string,
 ): AssistantPublishedPromptExample | null {
   const normalizedPrompt = normalizeExamplePrompt(prompt);
+
   const exactExample = ASSISTANT_PROMPT_EXAMPLES.find(
     example => normalizeExamplePrompt(example.prompt) === normalizedPrompt,
   );
+
   if (exactExample) {
     return exactExample;
   }
+
   return isMtbRecordJumpPrompt(normalizedPrompt)
     ? ASSISTANT_PROMPT_EXAMPLES.find(example => example.id === 'biggest-mtb-jump') || null
     : null;
@@ -363,21 +368,25 @@ export function findAssistantPromptWorkflow(
   prompt: string,
 ): AssistantPromptWorkflow | null {
   const normalizedPrompt = normalizeExamplePrompt(prompt);
+
   // The fixed comparison workflows deliberately expose only their bounded
   // analysis tools. A combined workout recommendation needs the broader live
   // readiness, completed-activity, and planning reads instead.
   if (/\b(?:suggest|recommend|propose|create|add|schedule)\b[\s\S]{0,100}\b(?:workout|session|ride|run)\b/u.test(normalizedPrompt)) {
     return null;
   }
+
   if (
     isMtbRecordJumpPrompt(normalizedPrompt)
     && isJumpDetailOrLocationPrompt(normalizedPrompt)
   ) {
     return ASSISTANT_RECORD_MTB_JUMP_LOCATION_WORKFLOW;
   }
+
   if (isRecentJumpPrompt(normalizedPrompt)) {
     return ASSISTANT_RECENT_JUMP_DETAILS_WORKFLOW;
   }
+
   return findAssistantAnalyticalPromptWorkflow(prompt)
     || findAssistantPromptExample(prompt);
 }

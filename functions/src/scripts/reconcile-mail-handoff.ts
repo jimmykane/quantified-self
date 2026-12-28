@@ -16,16 +16,22 @@ async function main() {
         project: { type: 'string' }, 'confirm-project': { type: 'string' }, file: { type: 'string' },
         from: { type: 'string' }, until: { type: 'string' }, owner: { type: 'string' }, apply: { type: 'boolean' },
     } });
+
     const { project, file, from, until, owner, apply = false } = values;
+
     if (!project || !/^[a-z][a-z0-9-]+$/.test(project) || !file || !from || !until || (owner !== 'native' && owner !== 'extension')
         || (apply && project !== values['confirm-project'])) throw new Error('Explicit handoff arguments are required.');
+
     const candidates = candidateFile.parse(JSON.parse(readFileSync(file, 'utf8'))).map(({ id, seconds, nanoseconds }) =>
         ({ id, revision: new Timestamp(seconds, nanoseconds) }));
+
     const app = initializeApp({ projectId: project, credential: applicationDefault() });
+
     try {
         const result = await reconcileMailHandoff(getFirestore(app), candidates, {
             owner, from: Timestamp.fromDate(new Date(from)), until: Timestamp.fromDate(new Date(until)), apply,
         });
+
         console.log(JSON.stringify(result));
     } finally { await deleteApp(app); }
 }

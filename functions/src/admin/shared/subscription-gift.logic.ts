@@ -9,6 +9,7 @@ import type {
 export const ADMIN_SUBSCRIPTION_GIFT_MIN_MONTHS = 1;
 export const ADMIN_SUBSCRIPTION_GIFT_MAX_MONTHS = 12;
 export const ADMIN_SUBSCRIPTION_GIFT_MAX_TRIAL_MONTHS = 24;
+
 export const ADMIN_SUBSCRIPTION_GIFT_METADATA = {
     type: 'qs_gift_type',
     operationId: 'qs_gift_operation_id',
@@ -75,11 +76,13 @@ export function addUtcCalendarMonthsClamped(unixSeconds: number, months: number)
     if (!Number.isSafeInteger(unixSeconds) || unixSeconds <= 0) {
         throw new Error('A positive Unix timestamp is required.');
     }
+
     if (!Number.isSafeInteger(months) || months < ADMIN_SUBSCRIPTION_GIFT_MIN_MONTHS) {
         throw new Error('A positive integer month count is required.');
     }
 
     const source = new Date(unixSeconds * 1000);
+
     const targetMonthStart = new Date(Date.UTC(
         source.getUTCFullYear(),
         source.getUTCMonth() + months,
@@ -88,11 +91,14 @@ export function addUtcCalendarMonthsClamped(unixSeconds: number, months: number)
         source.getUTCMinutes(),
         source.getUTCSeconds(),
     ));
+
     const clampedDay = Math.min(
         source.getUTCDate(),
         utcDaysInMonth(targetMonthStart.getUTCFullYear(), targetMonthStart.getUTCMonth()),
     );
+
     targetMonthStart.setUTCDate(clampedDay);
+
     return Math.floor(targetMonthStart.getTime() / 1000);
 }
 
@@ -100,6 +106,7 @@ export function maximumGiftTrialEndSeconds(billingCycleAnchorSeconds: number): n
     if (!Number.isSafeInteger(billingCycleAnchorSeconds) || billingCycleAnchorSeconds <= 0) {
         throw new Error('A positive billing-cycle anchor timestamp is required.');
     }
+
     return addUtcCalendarMonthsClamped(
         billingCycleAnchorSeconds,
         ADMIN_SUBSCRIPTION_GIFT_MAX_TRIAL_MONTHS,
@@ -110,24 +117,29 @@ function resolveCurrentPaidPeriodEnd(subscription: Stripe.Subscription): number 
     const itemPeriodEnds = subscription.items.data
         .map(item => requireUnixSeconds(item.current_period_end))
         .filter((value): value is number => value !== null);
+
     if (itemPeriodEnds.length === 0) {
         throw new SubscriptionGiftEligibilityError(
             'missing-period',
             'The subscription does not have a current paid-period end.',
         );
     }
+
     return Math.max(...itemPeriodEnds);
 }
 
 function resolveCadence(subscription: Stripe.Subscription): AdminSubscriptionGiftCadence {
     const recurring = subscription.items.data[0]?.price.recurring;
     const intervalCount = recurring?.interval_count ?? 1;
+
     if (recurring?.interval === 'month' && intervalCount === 1) {
         return 'monthly';
     }
+
     if (recurring?.interval === 'year' && intervalCount === 1) {
         return 'yearly';
     }
+
     return 'unknown';
 }
 
@@ -135,6 +147,7 @@ function objectId(value: string | { id: string } | null | undefined): string | n
     if (!value) {
         return null;
     }
+
     return typeof value === 'string' ? value : value.id;
 }
 
@@ -153,6 +166,7 @@ function sortedMetadata(
     excludeGiftMetadata = false,
 ): Array<[string, string]> {
     const giftKeys = new Set<string>(Object.values(ADMIN_SUBSCRIPTION_GIFT_METADATA));
+
     return Object.entries(metadata || {})
         .filter(([key]) => !excludeGiftMetadata || !giftKeys.has(key))
         .sort(([left], [right]) => left.localeCompare(right));
@@ -224,13 +238,16 @@ export function buildEligibleSubscriptionGiftSnapshot(
 ): EligibleSubscriptionGiftSnapshot {
     const current = buildCurrentSubscriptionGiftState(subscription, role);
     const billingCycleAnchor = requireUnixSeconds(subscription.billing_cycle_anchor);
+
     if (billingCycleAnchor === null) {
         throw new SubscriptionGiftEligibilityError(
             'missing-anchor',
             'The subscription does not have a valid billing-cycle anchor.',
         );
     }
+
     const targetAccessEnd = addUtcCalendarMonthsClamped(current.currentAccessEndSeconds, months);
+
     if (targetAccessEnd > maximumGiftTrialEndSeconds(billingCycleAnchor)) {
         throw new SubscriptionGiftEligibilityError(
             'trial-too-long',
@@ -255,42 +272,49 @@ export function buildCurrentSubscriptionGiftState(
             'Only active or trialing subscriptions are eligible.',
         );
     }
+
     if (subscription.schedule) {
         throw new SubscriptionGiftEligibilityError(
             'subscription-schedule',
             'Subscriptions managed by a Subscription Schedule are not eligible.',
         );
     }
+
     if (subscription.pending_update) {
         throw new SubscriptionGiftEligibilityError(
             'pending-update',
             'Subscriptions with a pending billing update are not eligible.',
         );
     }
+
     if ((subscription.billing_schedules || []).length > 0) {
         throw new SubscriptionGiftEligibilityError(
             'billing-schedule',
             'Subscriptions with billing schedules are not eligible.',
         );
     }
+
     if (subscription.billing_mode?.type === 'flexible') {
         throw new SubscriptionGiftEligibilityError(
             'flexible-billing',
             'Flexible-billing subscriptions are not eligible.',
         );
     }
+
     if (subscription.pause_collection) {
         throw new SubscriptionGiftEligibilityError(
             'paused',
             'Paused subscriptions are not eligible.',
         );
     }
+
     if (subscription.cancel_at !== null && subscription.cancel_at !== undefined && !isPeriodEndCancellation(subscription)) {
         throw new SubscriptionGiftEligibilityError(
             'custom-cancellation',
             'Subscriptions with a custom cancellation date require manual review.',
         );
     }
+
     if (subscription.items.has_more) {
         throw new SubscriptionGiftEligibilityError(
             'incomplete-items',
@@ -301,6 +325,7 @@ export function buildCurrentSubscriptionGiftState(
     const paidPeriodEnd = resolveCurrentPaidPeriodEnd(subscription);
     const trialEnd = requireUnixSeconds(subscription.trial_end);
     const currentAccessEnd = Math.max(paidPeriodEnd, trialEnd || 0);
+
     const status: AdminSubscriptionGiftSubscriptionStatus = subscription.status === 'active'
         ? 'active'
         : 'trialing';
@@ -351,12 +376,15 @@ export function stripeGiftOutcomeIsAmbiguous(error: unknown): boolean {
     if (!error || typeof error !== 'object') {
         return true;
     }
+
     const stripeError = error as {
         type?: unknown;
         statusCode?: unknown;
     };
+
     const type = typeof stripeError.type === 'string' ? stripeError.type : '';
     const statusCode = typeof stripeError.statusCode === 'number' ? stripeError.statusCode : null;
+
     if (
         type === 'StripeInvalidRequestError'
         || type === 'StripeAuthenticationError'
@@ -365,6 +393,7 @@ export function stripeGiftOutcomeIsAmbiguous(error: unknown): boolean {
     ) {
         return false;
     }
+
     return statusCode === null || statusCode >= 500 || statusCode === 409
         || type === 'StripeConnectionError'
         || type === 'StripeAPIError';
