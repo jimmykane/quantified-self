@@ -53,13 +53,16 @@ export type MergeOperationClaim =
   };
 
 const MERGE_OPERATION_SCHEMA_VERSION = 1;
+
 // Firestore TTL deletes only this document. Keep operation records as leaf
 // documents and never add feature-owned subcollections beneath them.
 const MERGE_OPERATION_COLLECTION = 'eventMergeOperations';
 const MERGE_OPERATION_LEASE_GRACE_MS = 60 * 1000;
+
 const MERGE_OPERATION_LEASE_MS = (
   ACTIVITY_PROCESSING_HTTPS_RUNTIME_OPTIONS.timeoutSeconds * 1000
 ) + MERGE_OPERATION_LEASE_GRACE_MS;
+
 const SAFE_DOCUMENT_ID_MAX_LENGTH = 128;
 
 interface MergeOperationRequestIdentity {
@@ -78,12 +81,14 @@ function isNonNegativeInteger(value: unknown): value is number {
 
 function isValidFirestoreTimestamp(value: unknown): value is Timestamp {
   const toMillis = (value as { toMillis?: unknown } | null)?.toMillis;
+
   if (typeof toMillis !== 'function') {
     return false;
   }
 
   try {
     const milliseconds = toMillis.call(value);
+
     return typeof milliseconds === 'number'
       && Number.isFinite(milliseconds)
       && milliseconds > 0;
@@ -96,9 +101,12 @@ function hasValidOperationStatusState(value: Record<string, unknown>): boolean {
   const hasOwnerToken = typeof value.ownerToken === 'string'
     && value.ownerToken.length > 0
     && value.ownerToken.length <= 128;
+
   const hasNoOwnerToken = value.ownerToken === null;
+
   const hasLease = isNonNegativeInteger(value.leaseExpiresAtMs)
     && value.leaseExpiresAtMs > 0;
+
   const hasNoLease = value.leaseExpiresAtMs === 0;
 
   if (value.status === 'processing') {
@@ -107,12 +115,14 @@ function hasValidOperationStatusState(value: Record<string, unknown>): boolean {
       && value.response === null
       && value.lastErrorCode === null;
   }
+
   if (value.status === 'completed') {
     return hasNoOwnerToken
       && hasNoLease
       && value.response !== null
       && value.lastErrorCode === null;
   }
+
   if (value.status === 'retryable') {
     return hasNoOwnerToken
       && hasNoLease
@@ -121,12 +131,14 @@ function hasValidOperationStatusState(value: Record<string, unknown>): boolean {
       && value.lastErrorCode.length > 0
       && value.lastErrorCode.length <= 64;
   }
+
   return false;
 }
 
 function hasControlCharacters(value: string): boolean {
   return Array.from(value).some((character) => {
     const codePoint = character.codePointAt(0) || 0;
+
     return codePoint <= 0x1f || codePoint === 0x7f;
   });
 }
@@ -145,9 +157,11 @@ function asMergeEventResponse(value: unknown): MergeEventResponse | null {
   if (!isRecord(value) || !isSafeMergeDocumentId(value.eventId)) {
     return null;
   }
+
   if (value.mergeType !== 'benchmark' && value.mergeType !== 'multi') {
     return null;
   }
+
   if (
     !isNonNegativeInteger(value.sourceEventsCount)
     || !isNonNegativeInteger(value.sourceFilesCount)
@@ -155,9 +169,11 @@ function asMergeEventResponse(value: unknown): MergeEventResponse | null {
   ) {
     return null;
   }
+
   if (value.uploadLimit !== null && !isNonNegativeInteger(value.uploadLimit)) {
     return null;
   }
+
   if (value.uploadCountAfterWrite !== null && !isNonNegativeInteger(value.uploadCountAfterWrite)) {
     return null;
   }
@@ -177,6 +193,7 @@ function asOperationRecord(value: unknown): MergeOperationRecord | null {
   if (!isRecord(value)) {
     return null;
   }
+
   if (
     value.schemaVersion !== MERGE_OPERATION_SCHEMA_VERSION
     || (value.status !== 'processing' && value.status !== 'completed' && value.status !== 'retryable')
@@ -212,6 +229,7 @@ function asConsistentCompletedResponse(
   operation: MergeOperationRecord,
 ): MergeEventResponse | null {
   const response = asMergeEventResponse(operation.response);
+
   if (
     !response
     || response.eventId !== operation.resultEventId
@@ -220,6 +238,7 @@ function asConsistentCompletedResponse(
   ) {
     return null;
   }
+
   return response;
 }
 
@@ -233,6 +252,7 @@ function resultEventDocumentPath(userID: string, resultEventId: string): string 
 
 function safeErrorCode(error: unknown): string {
   const code = `${(error as { code?: unknown } | null)?.code || 'unknown'}`.trim();
+
   return code.slice(0, 64) || 'unknown';
 }
 
@@ -248,6 +268,7 @@ function newProcessingRecord(
   },
 ): MergeOperationRecord {
   const serverTimestamp = FieldValue.serverTimestamp();
+
   return {
     schemaVersion: MERGE_OPERATION_SCHEMA_VERSION,
     status: 'processing',
@@ -271,6 +292,7 @@ export function buildMergeRequestFingerprint(eventIDs: string[], mergeType: Merg
     eventIDs: [...eventIDs].sort(),
     mergeType,
   });
+
   return createHash('sha256')
     .update(`mergeEvents:v${MERGE_OPERATION_SCHEMA_VERSION}:${canonicalRequest}`)
     .digest('hex');
@@ -287,6 +309,7 @@ export async function claimMergeOperation(input: {
   const operationRef = db.doc(operationDocumentPath(input.userID, input.requestFingerprint));
   const preflightSnapshot = await operationRef.get();
   const preflightRecord = asOperationRecord(preflightSnapshot.data());
+
   const requestIdentity: MergeOperationRequestIdentity = {
     requestFingerprint: input.requestFingerprint,
     mergeType: input.mergeType,
@@ -296,22 +319,28 @@ export async function claimMergeOperation(input: {
   if (preflightSnapshot.exists && !preflightRecord) {
     throw new HttpsError('internal', 'Stored merge operation state is invalid.');
   }
+
   if (preflightRecord) {
     assertOperationMatchesRequest(preflightRecord, requestIdentity);
   }
 
   let missingCompletedResultEventId: string | null = null;
+
   if (preflightRecord?.status === 'completed') {
     const completedResponse = asConsistentCompletedResponse(preflightRecord);
+
     if (!completedResponse) {
       throw new HttpsError('internal', 'Stored completed merge response is invalid.');
     }
+
     const resultSnapshot = await db
       .doc(resultEventDocumentPath(input.userID, completedResponse.eventId))
       .get();
+
     if (resultSnapshot.exists) {
       return { kind: 'completed', response: completedResponse };
     }
+
     missingCompletedResultEventId = completedResponse.eventId;
   }
 
@@ -337,23 +366,29 @@ export async function claimMergeOperation(input: {
     undefined,
     (_incomingData, existingData) => {
       const existing = asOperationRecord(existingData);
+
       if (existingData && !existing) {
         throw new HttpsError('internal', 'Stored merge operation state is invalid.');
       }
+
       if (existing) {
         assertOperationMatchesRequest(existing, requestIdentity);
       }
 
       if (existing?.status === 'completed') {
         const completedResponse = asConsistentCompletedResponse(existing);
+
         if (!completedResponse) {
           throw new HttpsError('internal', 'Stored completed merge response is invalid.');
         }
+
         const completedResultIsMissing = completedResponse
           && missingCompletedResultEventId === completedResponse.eventId
           && existing.attemptCount === preflightRecord?.attemptCount;
+
         if (completedResponse && !completedResultIsMissing) {
           decision = { kind: 'completed', response: completedResponse };
+
           return existing;
         }
       }
@@ -363,6 +398,7 @@ export async function claimMergeOperation(input: {
         && existing.leaseExpiresAtMs > nowMs
       ) {
         decision = { kind: 'in-progress' };
+
         return existing;
       }
 
@@ -373,6 +409,7 @@ export async function claimMergeOperation(input: {
         resultEventId,
         ownerToken,
       };
+
       return newProcessingRecord(existing, {
         requestFingerprint: input.requestFingerprint,
         mergeType: input.mergeType,
@@ -387,6 +424,7 @@ export async function claimMergeOperation(input: {
   if (!decision) {
     throw new HttpsError('internal', 'Could not claim merge operation.');
   }
+
   return decision;
 }
 
@@ -401,6 +439,7 @@ export async function completeMergeOperation(input: {
 
   const operationRef = admin.firestore()
     .doc(operationDocumentPath(input.userID, input.claim.requestFingerprint));
+
   let resolvedResponse: MergeEventResponse | null = null;
 
   await setEventDocumentIfUserActive(
@@ -411,9 +450,11 @@ export async function completeMergeOperation(input: {
     undefined,
     (_incomingData, existingData) => {
       const existing = asOperationRecord(existingData);
+
       if (!existing) {
         throw new HttpsError('internal', 'Merge operation disappeared before completion.');
       }
+
       assertOperationMatchesRequest(existing, {
         requestFingerprint: input.claim.requestFingerprint,
         mergeType: input.response.mergeType,
@@ -422,12 +463,16 @@ export async function completeMergeOperation(input: {
 
       if (existing.status === 'completed') {
         const completedResponse = asConsistentCompletedResponse(existing);
+
         if (!completedResponse) {
           throw new HttpsError('internal', 'Stored completed merge response is invalid.');
         }
+
         resolvedResponse = completedResponse;
+
         return existing;
       }
+
       if (
         existing.ownerToken !== input.claim.ownerToken
         || existing.resultEventId !== input.claim.resultEventId
@@ -437,6 +482,7 @@ export async function completeMergeOperation(input: {
 
       const serverTimestamp = FieldValue.serverTimestamp();
       resolvedResponse = input.response;
+
       return {
         ...existing,
         status: 'completed',
@@ -454,6 +500,7 @@ export async function completeMergeOperation(input: {
   if (!resolvedResponse) {
     throw new HttpsError('internal', 'Could not resolve the completed merge response.');
   }
+
   return resolvedResponse;
 }
 
@@ -475,9 +522,11 @@ export async function markMergeOperationRetryable(input: {
     undefined,
     (_incomingData, existingData) => {
       const existing = asOperationRecord(existingData);
+
       if (existingData && !existing) {
         throw new HttpsError('internal', 'Stored merge operation state is invalid.');
       }
+
       if (existing) {
         assertOperationMatchesRequest(existing, {
           requestFingerprint: input.claim.requestFingerprint,
@@ -485,17 +534,21 @@ export async function markMergeOperationRetryable(input: {
           sourceEventsCount: input.sourceEventsCount,
         });
       }
+
       if (existing?.status === 'completed') {
         if (!asConsistentCompletedResponse(existing)) {
           throw new HttpsError('internal', 'Stored completed merge response is invalid.');
         }
+
         return existing;
       }
+
       if (existing && existing.ownerToken !== input.claim.ownerToken) {
         return existing;
       }
 
       const serverTimestamp = FieldValue.serverTimestamp();
+
       return {
         schemaVersion: MERGE_OPERATION_SCHEMA_VERSION,
         status: 'retryable',

@@ -224,6 +224,7 @@ function createRequest(
 function createRouteFile(routeNames: Array<string | null> = ['Original segment']) {
   let id: string | null = null;
   const routes = routeNames.map((name, index) => ({ id: `segment-${index + 1}`, name }));
+
   return {
     name: 'Original route file',
     getID: () => id,
@@ -446,9 +447,11 @@ describe('sendRoutesToService', () => {
         outcome: 'returned_in_band',
       }),
     );
+
     const providerFailureLog = vi.mocked(logger.warn).mock.calls.find(
       ([summary]) => summary === '[sendRoutesToService] Destination provider failure returned in-band.',
     );
+
     expect(providerFailureLog?.[1]).not.toHaveProperty('message');
   });
 
@@ -1320,6 +1323,7 @@ describe('sendRoutesToService', () => {
       });
       storagePayloads.set(`users/user-1/routes/${routeId}/original.gpx`, Buffer.from('<gpx></gpx>'));
     }
+
     suuntoRouteMocks.uploadGPXRouteToSuuntoApp.mockImplementationOnce(async (
       _userID: string,
       _gpxContent: string,
@@ -1333,6 +1337,7 @@ describe('sendRoutesToService', () => {
           providerRouteId: 'suunto-route-accepted',
         }],
       });
+
       return {
         status: 'success',
         successCount: 1,
