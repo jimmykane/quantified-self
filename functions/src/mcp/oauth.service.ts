@@ -101,6 +101,8 @@ const CHATGPT_OAUTH_STATE_MAX_LENGTH = 4096;
 const CLIENT_ASSERTION_MAX_LENGTH = 16 * 1024;
 const CLIENT_ASSERTION_MAX_LIFETIME_MS = 10 * 60 * 1000;
 const CLIENT_ASSERTION_CLOCK_SKEW_MS = 60 * 1000;
+const CHATGPT_CLIENT_JWKS_URI = 'https://chatgpt.com/oauth/jwks.json';
+
 const PRIVATE_KEY_JWT_ASSERTION_TYPE =
   'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
 const NON_PUBLIC_IPV4_ADDRESSES = new BlockList();
@@ -232,13 +234,26 @@ export const MCP_OAUTH_CLIENT_AUTHENTICATION_STAGES = [
 export type McpOAuthClientAuthenticationStage =
   typeof MCP_OAUTH_CLIENT_AUTHENTICATION_STAGES[number];
 
+interface McpOAuthAssertionParameterDiagnostics {
+  assertionTypePresent: boolean;
+  assertionTypeMatches: boolean;
+  assertionPresent: boolean;
+  assertionIsString: boolean;
+  assertionEmpty: boolean;
+  assertionTooLong: boolean;
+  clientSecretPresent: boolean;
+}
+
 /**
  * A private-client authentication failure that is safe to classify in logs.
  * The stage is an internal fixed vocabulary: it never contains a JWT, client
  * identifier, authorization code, token, or request-supplied value.
  */
 export class McpOAuthClientAuthenticationError extends McpOAuthError {
-  constructor(readonly stage: McpOAuthClientAuthenticationStage) {
+  constructor(
+    readonly stage: McpOAuthClientAuthenticationStage,
+    readonly assertionParameters?: McpOAuthAssertionParameterDiagnostics,
+  ) {
     super('invalid_client', 'The client authentication is invalid.');
     this.name = 'McpOAuthClientAuthenticationError';
   }
@@ -268,6 +283,7 @@ export interface ClientMetadata {
   grant_types?: string[];
   response_types?: string[];
   token_endpoint_auth_method?: string;
+  token_endpoint_auth_methods_supported?: string[];
   token_endpoint_auth_signing_alg?: string;
   jwks_uri?: string;
 }
@@ -298,6 +314,7 @@ export interface AuthorizationRequestRecord {
   state: string | null;
   scopes: McpOAuthScope[];
   requiresExplicitScopeSelection?: true;
+  allowsPublicClientExchange?: true;
   audience: string;
   clientAuth?: ClientTokenEndpointAuth;
   createdAtMs: number;
@@ -316,6 +333,7 @@ export interface AuthorizationCodeRecord {
   scopes: McpOAuthScope[];
   audience: string;
   clientAuth?: ClientTokenEndpointAuth;
+  allowsPublicClientExchange?: true;
   createdAtMs: number;
   expiresAtMs: number;
 }
@@ -527,6 +545,55 @@ function clientAuthBindingsMatch(
         && storedAuth.signingAlg === presented.signingAlg
       )
     );
+}
+
+function isVerifiedChatGptAuthorizationCode(code: AuthorizationCodeRecord): boolean {
+  const binding = readStoredClientTokenEndpointAuth(code.clientAuth);
+
+  return binding?.method === 'private_key_jwt'
+    && binding.jwksUri === CHATGPT_CLIENT_JWKS_URI
+    && isChatGptClientCallbackPair(code.clientId, code.redirectUri);
+}
+
+function authorizationCodeAllowsPublicClientExchange(code: AuthorizationCodeRecord): boolean {
+  return code.allowsPublicClientExchange === true && isVerifiedChatGptAuthorizationCode(code);
+}
+
+export function authorizationCodeClientAuthMatches(
+  code: AuthorizationCodeRecord,
+  presented: ClientTokenEndpointAuth,
+): boolean {
+  return clientAuthBindingsMatch(code.clientAuth, presented)
+    || (presented.method === 'none' && authorizationCodeAllowsPublicClientExchange(code));
+}
+
+export function authorizationConnectionClientAuthMatches(
+  connection: McpConnection,
+  code: AuthorizationCodeRecord,
+  presented: ClientTokenEndpointAuth,
+): boolean {
+  if (clientAuthBindingsMatch(connection.clientAuth, presented)) {
+    return true;
+  }
+
+  const previousBinding = readStoredClientTokenEndpointAuth(connection.clientAuth);
+
+  // Only an independently approved, current logical authorization code can
+  // choose a new method. Refreshes always require their stored grant binding.
+  if (
+    code.connectionId !== buildMcpLogicalConnectionId(code.clientId)
+    || !isVerifiedChatGptAuthorizationCode(code)
+    || previousBinding === undefined
+    || previousBinding === null
+  ) {
+    return false;
+  }
+
+  if (previousBinding.method === 'none' && presented.method === 'private_key_jwt') {
+    return clientAuthBindingsMatch(code.clientAuth, presented);
+  }
+
+  return code.allowsPublicClientExchange === true && authorizationCodeClientAuthMatches(code, previousBinding);
 }
 
 function isSupersededLegacyConnection(
@@ -827,7 +894,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           || code.redirectUri !== input.redirectUri
           || code.audience !== input.audience
           || code.codeChallenge !== input.codeChallenge
-          || !clientAuthBindingsMatch(code.clientAuth, input.clientAuth)
+          || !authorizationCodeClientAuthMatches(code, input.clientAuth)
         ) {
           throw new McpOAuthError('invalid_grant', 'The authorization code is invalid or expired.', 400, 'invalid_or_expired_authorization_code');
         }
@@ -850,7 +917,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         if (
           !connection
           || connection.clientId !== code.clientId
-          || !clientAuthBindingsMatch(connection.clientAuth, input.clientAuth)
+          || !authorizationConnectionClientAuthMatches(connection, code, input.clientAuth)
           || !validConnectionState
         ) {
           throw new McpOAuthError('invalid_grant', 'The MCP connection is no longer available.', 400, 'unavailable_connection');
@@ -1437,15 +1504,14 @@ export function rejectRepeatedOAuthParameters(params: Record<string, unknown>): 
 }
 
 function isVerifiedChatGptClient(clientId: string, redirectUri: string, metadata: ClientMetadata): boolean {
-  if (
-    metadata.client_id !== clientId
-    || metadata.token_endpoint_auth_method !== 'private_key_jwt'
-    || metadata.token_endpoint_auth_signing_alg !== 'RS256'
-    || metadata.jwks_uri !== 'https://chatgpt.com/oauth/jwks.json'
-  ) {
-    return false;
-  }
+  return metadata.client_id === clientId
+    && metadata.token_endpoint_auth_method === 'private_key_jwt'
+    && metadata.token_endpoint_auth_signing_alg === 'RS256'
+    && metadata.jwks_uri === CHATGPT_CLIENT_JWKS_URI
+    && isChatGptClientCallbackPair(clientId, redirectUri);
+}
 
+function isChatGptClientCallbackPair(clientId: string, redirectUri: string): boolean {
   if (clientId === 'https://chatgpt.com/oauth/client.json') {
     return redirectUri === 'https://chatgpt.com/connector_platform_oauth_redirect';
   }
@@ -1562,6 +1628,10 @@ export function validateClientMetadataDocument(
       && typeof metadata.token_endpoint_auth_method !== 'string'
     )
     || (
+      metadata.token_endpoint_auth_methods_supported !== undefined
+      && !isBoundedStringArray(metadata.token_endpoint_auth_methods_supported, 20)
+    )
+    || (
       metadata.token_endpoint_auth_signing_alg !== undefined
       && typeof metadata.token_endpoint_auth_signing_alg !== 'string'
     )
@@ -1590,6 +1660,14 @@ export function validateClientMetadataDocument(
       'The token endpoint authentication method is not supported.',
     );
   }
+
+  if (
+    metadata.token_endpoint_auth_methods_supported !== undefined
+    && !metadata.token_endpoint_auth_methods_supported.includes(authMethod)
+  ) {
+    throw new McpOAuthError('invalid_client', 'The client authentication preference is not advertised.');
+  }
+
   if (authMethod === 'private_key_jwt') {
     if (
       metadata.token_endpoint_auth_signing_alg !== 'RS256'
@@ -1604,7 +1682,7 @@ export function validateClientMetadataDocument(
     parseClientJwksUrl(metadata.jwks_uri);
   }
 
-  return {
+  const validatedMetadata: ClientMetadata = {
     client_id: metadata.client_id,
     client_name: metadata.client_name.trim(),
     redirect_uris: [...metadata.redirect_uris],
@@ -1618,6 +1696,12 @@ export function validateClientMetadataDocument(
       : {}),
     ...(metadata.jwks_uri !== undefined ? { jwks_uri: metadata.jwks_uri } : {}),
   };
+
+  if (metadata.token_endpoint_auth_methods_supported) {
+    validatedMetadata.token_endpoint_auth_methods_supported = [...metadata.token_endpoint_auth_methods_supported];
+  }
+
+  return validatedMetadata;
 }
 
 async function fetchBoundedPublicJsonDocument(
@@ -1915,7 +1999,17 @@ async function authenticateTokenEndpointClient(
     || assertion.length < 1
     || assertion.length > CLIENT_ASSERTION_MAX_LENGTH
   ) {
-    throw rejectClientAuthentication('parameters');
+    const parsedAssertion = z.string().safeParse(assertion);
+
+    throw new McpOAuthClientAuthenticationError('parameters', {
+      assertionTypePresent: assertionType !== undefined,
+      assertionTypeMatches: assertionType === PRIVATE_KEY_JWT_ASSERTION_TYPE,
+      assertionPresent: assertion !== undefined,
+      assertionIsString: parsedAssertion.success,
+      assertionEmpty: parsedAssertion.success && parsedAssertion.data.length === 0,
+      assertionTooLong: parsedAssertion.success && parsedAssertion.data.length > CLIENT_ASSERTION_MAX_LENGTH,
+      clientSecretPresent: params.client_secret !== undefined,
+    });
   }
 
   const segments = assertion.split('.');
@@ -2072,6 +2166,11 @@ export function createMcpOAuthService(
       const redirectHost = validateRedirectUri(redirectUri).host;
       const verifiedChatGptClient = isVerifiedChatGptClient(clientId, redirectUri, metadata);
       const useDefaultScopes = params.scope === undefined && verifiedChatGptClient;
+
+      const allowsPublicClientExchange = verifiedChatGptClient
+        && metadata.token_endpoint_auth_methods_supported?.includes('none') === true
+        && metadata.token_endpoint_auth_methods_supported.includes('private_key_jwt');
+
       let state: string | null = null;
       let codeChallenge: string;
       let audience: string;
@@ -2147,8 +2246,12 @@ export function createMcpOAuthService(
         status: 'pending',
       };
 
-      if (useDefaultScopes) {
+      if (useDefaultScopes || allowsPublicClientExchange) {
         record.requiresExplicitScopeSelection = true;
+      }
+
+      if (allowsPublicClientExchange) {
+        record.allowsPublicClientExchange = true;
       }
 
       await store.saveAuthorizationRequest(record);
@@ -2242,6 +2345,11 @@ export function createMcpOAuthService(
         createdAtMs: nowMs,
         expiresAtMs: nowMs + AUTHORIZATION_CODE_LIFETIME_MS,
       };
+
+      if (request.allowsPublicClientExchange === true) {
+        codeRecord.allowsPublicClientExchange = true;
+      }
+
       await store.approveAuthorization({
         uid: input.uid,
         requestId,
@@ -2298,10 +2406,19 @@ export function createMcpOAuthService(
       ) {
         throw new McpOAuthError('invalid_grant', 'The authorization code is invalid or expired.', 400, 'invalid_or_expired_authorization_code');
       }
-      const clientAuth = await resolveStoredClientAuth(
+
+      const storedClientAuth = await resolveStoredClientAuth(
         storedCode.clientAuth,
         clientId,
       );
+
+      const usePublicClientAuth = authorizationCodeAllowsPublicClientExchange(storedCode)
+        && params.client_assertion === undefined
+        && params.client_assertion_type === undefined
+        && params.client_secret === undefined;
+
+      const clientAuth: ClientTokenEndpointAuth = usePublicClientAuth ? { method: 'none' } : storedClientAuth;
+
       await authenticateTokenEndpointClient(
         params,
         clientId,

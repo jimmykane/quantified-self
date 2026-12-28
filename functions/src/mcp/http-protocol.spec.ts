@@ -228,6 +228,31 @@ describe('MCP Function protocol compatibility', () => {
     expectPrivateTokenLogs();
   });
 
+  it('logs only fixed assertion parameter indicators and preserves the generic client error', async () => {
+    const assertionParameters = {
+      assertionTypePresent: true,
+      assertionTypeMatches: false,
+      assertionPresent: true,
+      assertionIsString: true,
+      assertionEmpty: false,
+      assertionTooLong: false,
+      clientSecretPresent: true,
+    };
+
+    exchangeAuthorizationCode.mockRejectedValueOnce(new McpOAuthClientAuthenticationError('parameters', assertionParameters));
+
+    const response = await tokenRequest(new URLSearchParams({ ...tokenParams, grant_type: 'authorization_code',
+      client_assertion: 'private-assertion-canary', client_assertion_type: 'private-type-canary',
+      client_secret: 'private-secret-canary' }).toString());
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_client', error_description: 'The client authentication is invalid.' });
+    expect(warn).toHaveBeenCalledExactlyOnceWith('[MCP OAuth] Token request rejected', expect.objectContaining({
+      reason: 'invalid_client_authentication', stage: 'parameters', assertionParameters,
+    }));
+    expectPrivateTokenLogs();
+  });
+
   it('logs unexpected token failures as ERROR and preserves the generic 503 response', async () => {
     exchangeRefreshToken.mockRejectedValueOnce(new Error('private-backend-canary'));
     const response = await tokenRequest();
