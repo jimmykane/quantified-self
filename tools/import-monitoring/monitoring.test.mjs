@@ -138,7 +138,7 @@ test('both provisioners reject malformed inventories and entries before any clou
   for (const [build, apply] of provisioners) {
     for (const key of ['dashboards', 'alertPolicies', 'metrics']) {
       for (const invalid of [null, [], 'PRIVATE_INVENTORY', 1, true,
-        ...[null, [], 'PRIVATE_ENTRY', 1, true, {}, { name: null }, { name: 1 }, { name: '' }, { name: ' ' }]
+        ...[null, [], 'PRIVATE_ENTRY', 1, true, {}, { name: null }, { name: 1 }, { name: '' }, { name: ' ' }, { name: Object('boxed-name') }]
           .map(item => ({ [key]: [item] }))]) {
         const source = transport(true);
 
@@ -179,6 +179,23 @@ test('empty API inventories remain valid, while malformed later pages fail befor
         return method === 'GET' && url.endsWith(`/${key}`) ? { ...response, nextPageToken: 'next' } : response;
       }), { message: 'Malformed monitoring inventory.' });
       assert.ok(source.calls.some(call => call.url.endsWith('?pageToken=next')));
+      assert.ok(source.calls.every(call => call.method === 'GET'));
+    }
+  }
+});
+
+test('both provisioners reject non-string page tokens before any cloud write', async () => {
+  for (const [build, apply] of provisioners) {
+    for (const token of [null, 1, true, [], {}, Object('next')]) {
+      const source = transport(true);
+
+      const request = async (method, url, body) => {
+        const response = await source.request(method, url, body);
+
+        return method === 'GET' && url.endsWith('/metrics') ? { ...response, nextPageToken: token } : response;
+      };
+
+      await assert.rejects(apply(build(project, channel), request), { message: 'Malformed inventory page token.' });
       assert.ok(source.calls.every(call => call.method === 'GET'));
     }
   }

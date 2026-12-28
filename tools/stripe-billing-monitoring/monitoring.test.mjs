@@ -27,6 +27,10 @@ test('preview uses no cloud credentials and invalid targets fail closed', () => 
   const result = spawnSync(process.execPath, ['tools/stripe-billing-monitoring/cli.mjs', `--project=${project}`], { encoding: 'utf8', env: { PATH: '/nonexistent' } });
   assert.equal(result.status, 0); assert.equal(JSON.parse(result.stdout).metrics.length, EVENTS.length);
   assert.throws(() => buildStripeBillingMonitoring('bad"project', undefined));
+
+  for (const invalid of [Object(project), null, undefined, 1]) {
+    assert.throws(() => buildStripeBillingMonitoring(invalid, undefined), { message: 'Explicit valid project ID required.' });
+  }
 });
 
 test('shared apply preserves unrelated resources and reapplies without duplicates', async () => {

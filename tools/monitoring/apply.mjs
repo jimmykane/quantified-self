@@ -1,8 +1,32 @@
-import { validateTarget } from './target.mjs';
+import isObjectLike from 'lodash-es/isObjectLike.js';
+import { readPrimitiveString, validateTarget } from './target.mjs';
 
 const logging = 'https://logging.googleapis.com/v2';
 const monitoring = 'https://monitoring.googleapis.com';
-const isInventoryObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isInventoryObject = value => isObjectLike(value) && !Array.isArray(value);
+
+function decodeInventoryPage(page, key) {
+  if (!isInventoryObject(page)) throw new Error('Malformed monitoring inventory.');
+
+  const entries = page[key];
+
+  if (entries !== undefined && (!Array.isArray(entries) || entries.some(item => {
+    if (!isInventoryObject(item)) return true;
+
+    const name = readPrimitiveString(item.name);
+
+    return name === undefined || !name.trim();
+  }))) {
+    throw new Error('Malformed monitoring inventory.');
+  }
+
+  const rawToken = page.nextPageToken;
+  const token = readPrimitiveString(rawToken);
+
+  if (rawToken !== undefined && token === undefined) throw new Error('Malformed inventory page token.');
+
+  return { entries: entries ?? [], token };
+}
 
 /** Injected transport makes every provisioning test offline. No deletion operations. */
 /** Shared provisioning for two explicit, separately owned monitoring bundles. */
@@ -28,18 +52,11 @@ export async function applyOwnedMonitoring(bundle, request, owner) {
     const items = []; const seen = new Set(); let token;
 
     do {
-      const page = await request('GET', `${url}${token ? `?pageToken=${encodeURIComponent(token)}` : ''}`);
+      const response = await request('GET', `${url}${token ? `?pageToken=${encodeURIComponent(token)}` : ''}`);
+      const page = decodeInventoryPage(response, key);
 
-      if (!isInventoryObject(page) || (page[key] !== undefined
-          && (!Array.isArray(page[key]) || page[key].some(item => !isInventoryObject(item)
-            || typeof item.name !== 'string' || !item.name.trim())))) {
-        throw new Error('Malformed monitoring inventory.');
-      }
-
-      items.push(...(page[key] || []));
-      token = page.nextPageToken;
-
-      if (token !== undefined && typeof token !== 'string') throw new Error('Malformed inventory page token.');
+      items.push(...page.entries);
+      token = page.token;
 
       if (token && seen.has(token)) throw new Error('Repeated inventory page token.');
       seen.add(token);

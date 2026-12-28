@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import isObjectLike from 'lodash-es/isObjectLike.js';
+import isNumber from 'lodash-es/isNumber.js';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -56,7 +58,9 @@ function matches(filter, entry) {
       return actual !== undefined;
     }
 
-    return actual !== undefined && values.some(expected => op === '=' ? actual === expected : typeof actual === 'number' && (op === '>' ? actual > expected : actual >= expected));
+    const numericActual = !isObjectLike(actual) && isNumber(actual) ? actual : undefined;
+
+    return actual !== undefined && values.some(expected => op === '=' ? actual === expected : numericActual !== undefined && (op === '>' ? numericActual > expected : numericActual >= expected));
   }
 
   function conjunction() {
@@ -94,6 +98,13 @@ const entry = (event, fields = {}, service = SERVICES[0]) => ({
 });
 
 const selected = (key, log) => matches(metric(key).filter, log);
+
+test('synthetic numeric comparisons preserve primitive numbers and reject coercion', () => {
+  const cases = [[900000, true], [899999, false], [Infinity, true], [-Infinity, false], [NaN, false],
+    ['900000', false], [Object(900000), false]];
+
+  for (const [value, expected] of cases) assert.equal(matches('value>=900000', { value }), expected);
+});
 
 test('separate ownership, fixed labels, all four Gen 2 endpoints and native coordinator queue', () => {
   const config = bundle(); assert.equal(config.metrics.length, 14); assert.equal(config.policies.length, 6);
