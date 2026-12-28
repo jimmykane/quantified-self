@@ -58,6 +58,7 @@ const SUUNTO_BLOB_UPLOAD_URL_MAX_LENGTH = 8000;
 const SUUNTO_BLOB_HEADER_NAME_PATTERN = /^[A-Za-z0-9-]{1,100}$/;
 const SUUNTO_BLOB_HEADER_VALUE_MAX_LENGTH = 2000;
 const SUUNTO_BLOB_HEADER_LIMIT = 50;
+
 const SUUNTO_EXPLICIT_CONTENT_REJECTION_PATTERNS = [
   /\bunsupported\s+(?:activity|file|fit|payload|workout)\b/i,
   /\b(?:activity|file|fit|payload|workout)\s+(?:is\s+)?unsupported\b/i,
@@ -67,16 +68,19 @@ const SUUNTO_EXPLICIT_CONTENT_REJECTION_PATTERNS = [
 
 function getStatusCode(error: unknown): number | undefined {
   const directStatusCode = (error as { statusCode?: unknown } | null)?.statusCode;
+
   if (typeof directStatusCode === 'number') {
     return directStatusCode;
   }
 
   const responseStatusCode = (error as { response?: { statusCode?: unknown } } | null)?.response?.statusCode;
+
   return typeof responseStatusCode === 'number' ? responseStatusCode : undefined;
 }
 
 function getSuuntoErrorMessage(error: unknown): string | undefined {
   const errorPayload = (error as any)?.error;
+
   if (typeof errorPayload === 'string') {
     return errorPayload;
   }
@@ -98,11 +102,13 @@ function getSuuntoErrorMessage(error: unknown): string | undefined {
 
 function normalizeSuuntoUploadId(value: unknown): string | null {
   const uploadId = `${value || ''}`.trim();
+
   return SUUNTO_UPLOAD_ID_PATTERN.test(uploadId) ? uploadId : null;
 }
 
 function normalizeSuuntoProviderUserId(value: unknown): string | null {
   const providerUserId = `${value || ''}`.trim();
+
   return providerUserId
     && providerUserId.length <= SUUNTO_PROVIDER_USER_ID_MAX_LENGTH
     && !providerUserId.includes('/')
@@ -112,11 +118,14 @@ function normalizeSuuntoProviderUserId(value: unknown): string | null {
 
 function normalizeSuuntoBlobUploadUrl(value: unknown): string | null {
   const rawUrl = `${value || ''}`.trim();
+
   if (!rawUrl || rawUrl.length > SUUNTO_BLOB_UPLOAD_URL_MAX_LENGTH) {
     return null;
   }
+
   try {
     const parsedUrl = new URL(rawUrl);
+
     return parsedUrl.protocol === 'https:' && !parsedUrl.username && !parsedUrl.password
       ? rawUrl
       : null;
@@ -136,10 +145,13 @@ function suuntoInitializationDiagnostics(
 ) {
   const fields = response && typeof response === 'object' && !Array.isArray(response)
     ? response as Record<string, unknown> : {};
+
   const mediaType = metadata?.contentType?.split(';', 1)[0].trim().toLowerCase();
+
   const contentTypeCategory = !mediaType ? 'missing'
     : ['application/json', 'application/problem+json', 'text/html', 'text/plain'].includes(mediaType)
       ? mediaType : 'other';
+
   return {
     statusCode: metadata?.statusCode ?? null,
     contentTypeCategory,
@@ -159,28 +171,35 @@ function normalizeSuuntoBlobHeaders(value: unknown): Record<string, string> {
   }
 
   const normalizedHeaders: Record<string, string> = {};
+
   for (const [name, rawValue] of Object.entries(value).slice(0, SUUNTO_BLOB_HEADER_LIMIT)) {
     if (!SUUNTO_BLOB_HEADER_NAME_PATTERN.test(name)) {
       continue;
     }
+
     if (typeof rawValue !== 'string' && typeof rawValue !== 'number' && typeof rawValue !== 'boolean') {
       continue;
     }
+
     const headerValue = `${rawValue}`.trim();
+
     if (headerValue && headerValue.length <= SUUNTO_BLOB_HEADER_VALUE_MAX_LENGTH) {
       normalizedHeaders[name] = headerValue;
     }
   }
+
   return normalizedHeaders;
 }
 
 function isLikelyPermanentSuunto500(error: unknown): boolean {
   const statusCode = getStatusCode(error);
+
   if (statusCode !== 500) {
     return false;
   }
 
   const message = getSuuntoErrorMessage(error);
+
   if (!message) {
     return false;
   }
@@ -194,6 +213,7 @@ function isExplicitSuuntoContentRejectionMessage(message: string): boolean {
 
 function isRetryableSuuntoTransientError(error: unknown, retryOnInternalServerError = false): boolean {
   const statusCode = getStatusCode(error);
+
   if (statusCode === undefined) {
     return isTransientProviderTransportError(error);
   }
@@ -219,6 +239,7 @@ export class SuuntoActivityUploadSkippedForDeletedUserError extends Error {
 
 async function assertSuuntoActivityUploadUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -233,6 +254,7 @@ async function assertSuuntoActivityUploadUserActive(userID: string, phase: strin
         phase,
       );
     }
+
     return;
   }
 
@@ -252,6 +274,7 @@ async function incrementUploadedActivitiesCountIfUserActive(
   if (!countContext) {
     return false;
   }
+
   return recordSuccessfulActivityUpload({
     userID,
     serviceName: ServiceNames.SuuntoApp,
@@ -355,11 +378,13 @@ export class SuuntoActivityUploadStatePersistenceError extends Error {
     public readonly providerUserId: string,
   ) {
     super('Could not persist Suunto activity upload state before sending the activity blob.');
+
     const errorLike = originalError as {
       code?: unknown;
       status?: unknown;
       statusCode?: unknown;
     } | null;
+
     this.code = errorLike?.code;
     this.status = errorLike?.status;
     this.statusCode = errorLike?.statusCode;
@@ -396,13 +421,17 @@ function toSuuntoProviderOperationError(
 
   const terminalAuthError = isTerminalServiceAuthError(error) ? error : null;
   const refreshFailure = extractRefreshFailureDetails(error);
+
   // The OAuth SDK reports a local refresh timeout in output.statusCode.
   const statusCode = getStatusCode(error) ?? terminalAuthError?.statusCode
     ?? (refreshFailure.statusCode === 504 ? 504 : undefined);
+
   const isTemporarilyRetryableAuthFailure = refreshFailure.isTerminalAuthFailure
     && !isTerminalRefreshFailureForService(ServiceNames.SuuntoApp, refreshFailure);
+
   const providerMessage = getSuuntoErrorMessage(error);
   const message = providerMessage || (error instanceof Error ? error.message : `${error || 'Suunto operation failed.'}`);
+
   const common = {
     serviceName: ServiceNames.SuuntoApp,
     operation: context.operation,
@@ -453,6 +482,7 @@ function toSuuntoProviderOperationError(
   const retryInitialization401 = statusCode === 401
     && context.operation === 'activity_upload_init'
     && context.retryQueuedInitializationAfterRefresh;
+
   if (statusCode === 401 && !retryInitialization401) {
     return new ProviderOperationError({
       ...common,
@@ -498,6 +528,7 @@ function toSuuntoProviderOperationError(
   }
 
   const httpsCode = error instanceof HttpsError ? error.code : undefined;
+
   if (httpsCode === 'unauthenticated') {
     return new ProviderOperationError({
       ...common,
@@ -508,6 +539,7 @@ function toSuuntoProviderOperationError(
       dlqContext: 'SUUNTO_AUTH_REQUIRED',
     });
   }
+
   if (httpsCode === 'permission-denied') {
     return new ProviderOperationError({
       ...common,
@@ -518,6 +550,7 @@ function toSuuntoProviderOperationError(
       dlqContext: 'SUUNTO_PERMISSION_REQUIRED',
     });
   }
+
   if (httpsCode === 'unavailable' || httpsCode === 'deadline-exceeded' || httpsCode === 'resource-exhausted') {
     return new ProviderOperationError({
       ...common,
@@ -530,6 +563,7 @@ function toSuuntoProviderOperationError(
   }
 
   const internalFailure = statusCode === undefined && httpsCode === undefined;
+
   return new ProviderOperationError({
     ...common,
     disposition: 'permanent',
@@ -549,6 +583,7 @@ function toSuuntoProcessingStatusError(
 ): ProviderOperationError {
   const message = `Suunto processing failed: ${providerMessage || 'Unknown provider error'}`;
   const permanent = isExplicitSuuntoContentRejectionMessage(providerMessage);
+
   return new ProviderOperationError({
     serviceName: ServiceNames.SuuntoApp,
     operation: 'activity_upload_status',
@@ -586,12 +621,14 @@ async function pollSuuntoActivityUploadStatus(
     if (statusRequestAttempts > 0 && pollDelayMs > 0) {
       await sleep(pollDelayMs);
     }
+
     await assertSuuntoActivityUploadUserActive(userID, 'before_status_poll');
 
     try {
       // Status retries stay in this outer loop so every provider request uses
       // the same poll interval instead of the shorter generic transport retry.
       statusRequestAttempts++;
+
       const statusJson = await requestPromise.get({
         headers: {
           'Authorization': toSuuntoAuthorizationHeader(accessToken),
@@ -616,6 +653,7 @@ async function pollSuuntoActivityUploadStatus(
 
       if (status === 'ERROR' && providerMessage.toLowerCase() === 'already exists') {
         logger.info('Activity already exists in Suunto.', { userID, providerUserId, uploadId });
+
         return {
           status: 'info',
           code: 'ALREADY_EXISTS',
@@ -643,6 +681,7 @@ async function pollSuuntoActivityUploadStatus(
           providerUserId,
         };
       }
+
       if (status === 'ERROR') {
         throw toSuuntoProcessingStatusError(providerMessage, providerUserId, uploadId);
       }
@@ -650,6 +689,7 @@ async function pollSuuntoActivityUploadStatus(
       if (isProviderOperationError(error) || shouldPreserveServiceLifecycleError(error)) {
         throw error;
       }
+
       if (isRetryableSuuntoTransientError(error, true) && statusRequestAttempts < maxAttempts) {
         logger.warn('Transient Suunto activity status request failed; continuing current upload.', {
           userID,
@@ -661,6 +701,7 @@ async function pollSuuntoActivityUploadStatus(
         });
         continue;
       }
+
       throw toSuuntoProviderOperationError(error, {
         operation: 'activity_upload_status',
         retryMode: 'resume',
@@ -684,6 +725,7 @@ async function countSuccessfulSuuntoActivityUpload(userID: string, result: Suunt
   if (result.status !== 'success' || !result.uploadId) {
     return;
   }
+
   try {
     await incrementUploadedActivitiesCountIfUserActive(userID, { uploadId: result.uploadId });
   } catch (error: unknown) {
@@ -712,6 +754,7 @@ function logSuuntoActivityProviderFailure(userID: string, error: ProviderOperati
     serviceName: error.serviceName,
     ...toProviderOperationLogDetails(error),
   };
+
   if (error.disposition === 'retryable') {
     logger.warn('[SuuntoActivityUpload] Retryable provider operation failure.', details);
   } else {
@@ -726,6 +769,7 @@ function getValidatedSuuntoBlobContinuation(
 ): SuuntoActivityBlobContinuation {
   const uploadUrl = normalizeSuuntoBlobUploadUrl(continuation?.uploadUrl);
   const uploadHeaders = normalizeSuuntoBlobHeaders(continuation?.uploadHeaders);
+
   if (!uploadUrl) {
     throw new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
@@ -739,6 +783,7 @@ function getValidatedSuuntoBlobContinuation(
       dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_INVALID_CONTINUATION',
     });
   }
+
   return { uploadUrl, uploadHeaders };
 }
 
@@ -752,7 +797,9 @@ async function putSuuntoActivityBlob(
     state.providerUserId,
     state.uploadId,
   );
+
   await assertSuuntoActivityUploadUserActive(userID, 'before_blob_upload');
+
   try {
     await withSuuntoTransientRetry(
       `Upload activity blob ${state.uploadId} for provider user ${state.providerUserId}`,
@@ -789,6 +836,7 @@ export async function resumeSuuntoActivityBlobUpload(
 ): Promise<SuuntoActivityUploadResult> {
   const uploadId = normalizeSuuntoUploadId(state.uploadId);
   const providerUserId = normalizeSuuntoProviderUserId(state.providerUserId);
+
   if (!uploadId || !providerUserId) {
     throw new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
@@ -802,26 +850,32 @@ export async function resumeSuuntoActivityBlobUpload(
       dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_INVALID_CONTINUATION',
     });
   }
+
   const normalizedState: SuuntoActivityUploadInitializationState = {
     uploadId,
     providerUserId,
     blobContinuation: getValidatedSuuntoBlobContinuation(state.blobContinuation, providerUserId, uploadId),
   };
+
   const currentStatus = await getSuuntoActivityUploadStatusInternal(
     userID,
     uploadId,
     providerUserId,
     { maxAttempts: 1, pollDelayMs: 0 },
   );
+
   if (currentStatus.status !== 'pending') {
     return currentStatus;
   }
+
   if (currentStatus.providerStatus === 'NEW') {
     const fileBuffer = typeof fileBufferOrLoader === 'function'
       ? await fileBufferOrLoader()
       : fileBufferOrLoader;
+
     await putSuuntoActivityBlob(userID, fileBuffer, normalizedState);
   }
+
   return getSuuntoActivityUploadStatus(userID, uploadId, providerUserId);
 }
 
@@ -851,12 +905,14 @@ async function pollSuuntoActivityUploadStatusWithToken(
     if (shouldPreserveServiceLifecycleError(error) || error instanceof HttpsError) {
       throw error;
     }
+
     const normalizedError = toSuuntoProviderOperationError(error, {
       operation: 'activity_upload_status',
       retryMode: 'resume',
       providerUserId,
       uploadId,
     });
+
     logSuuntoActivityProviderFailure(userID, normalizedError);
     throw normalizedError;
   }
@@ -881,11 +937,13 @@ async function getSuuntoActivityUploadStatusInternal(
 ): Promise<SuuntoActivityUploadResult> {
   const normalizedUploadId = normalizeSuuntoUploadId(uploadId);
   const normalizedProviderUserId = normalizeSuuntoProviderUserId(providerUserId);
+
   if (!normalizedUploadId || !normalizedProviderUserId) {
     throw new HttpsError('invalid-argument', 'Invalid Suunto upload resume identifiers.');
   }
 
   await assertSuuntoActivityUploadUserActive(userID, 'before_token_lookup');
+
   const tokenSnapshot = await admin.firestore()
     .collection(SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME)
     .doc(userID)
@@ -921,26 +979,32 @@ export async function uploadActivityFileToSuunto(
   }
 
   const selectedTokens = options.expectedProviderUserId ? tokenQuerySnapshots.docs.filter(token => token.id === options.expectedProviderUserId) : tokenQuerySnapshots.docs;
+
   if (!selectedTokens.length) throw new HttpsError('unauthenticated', 'The reviewed Suunto account is no longer connected.');
+
   for (const tokenQueryDocumentSnapshot of selectedTokens) {
     const providerUserId = tokenQueryDocumentSnapshot.id;
     let initializationResponseMetadata: requestPromise.ResponseMetadata | null = null;
     let initializationRequestStartedAtMs = Date.now();
+
     try {
       const initializedUpload = await executeWithTokenRetry(
         tokenQueryDocumentSnapshot,
         async (accessToken, _token, afterRefresh) => {
           await assertSuuntoActivityUploadUserActive(userID, 'before_init_upload');
+
           if (options.beforeProviderRequest) {
             await options.beforeProviderRequest();
             await assertSuuntoActivityUploadUserActive(userID, 'after_pre_request_write');
           }
+
           try {
             return await withSuuntoTransientRetry(
               `Init activity upload for token ${tokenQueryDocumentSnapshot.id} for user ${userID}`,
               async () => {
                 initializationRequestStartedAtMs = Date.now();
                 initializationResponseMetadata = null;
+
                 return requestPromise.post({
                   onResponseMetadata: (metadata: requestPromise.ResponseMetadata) => {
                     initializationResponseMetadata = metadata;
@@ -976,6 +1040,7 @@ export async function uploadActivityFileToSuunto(
       const uploadId = normalizeSuuntoUploadId(initializedUpload?.id);
       const providerUserIdForUpload = normalizeSuuntoProviderUserId(providerUserId);
       const uploadUrl = normalizeSuuntoBlobUploadUrl(initializedUpload?.url);
+
       if (!uploadId || !providerUserIdForUpload || !uploadUrl) {
         try {
           logger.warn('[SuuntoActivityUpload] Initialization response validation failed.', {
@@ -983,6 +1048,7 @@ export async function uploadActivityFileToSuunto(
             providerUserIdValid: !!providerUserIdForUpload,
           });
         } catch { /* Diagnostics must preserve the original validation failure. */ }
+
         // Initialization alone sends no FIT bytes. An unusable provider reply
         // can therefore use the existing bounded restart policy, unlike a
         // failure after blob delivery. Invalid local account identity stays terminal.
@@ -1006,6 +1072,7 @@ export async function uploadActivityFileToSuunto(
           uploadHeaders: normalizeSuuntoBlobHeaders(initializedUpload.headers),
         },
       };
+
       logger.info('Suunto activity upload initialized.', {
         userID,
         providerUserId: providerUserIdForUpload,
@@ -1015,6 +1082,7 @@ export async function uploadActivityFileToSuunto(
 
       if (options.persistUploadStateBeforeBlob) {
         let persisted: boolean;
+
         try {
           persisted = await options.persistUploadStateBeforeBlob(uploadState);
         } catch (error: unknown) {
@@ -1024,6 +1092,7 @@ export async function uploadActivityFileToSuunto(
             providerUserIdForUpload,
           );
         }
+
         if (!persisted) {
           throw new SuuntoActivityUploadStatePersistenceSkippedError(userID, uploadId);
         }
@@ -1044,11 +1113,13 @@ export async function uploadActivityFileToSuunto(
       if (shouldPreserveServiceLifecycleError(error)) {
         throw error;
       }
+
       const normalizedError = toSuuntoProviderOperationError(error, {
         operation: 'activity_upload_init',
         retryMode: 'restart',
         providerUserId,
       });
+
       logSuuntoActivityProviderFailure(userID, normalizedError);
       throw normalizedError;
     }
@@ -1065,9 +1136,11 @@ function toSuuntoActivityCallableError(error: ProviderOperationError): HttpsErro
     && (error.disposition === 'auth_required' || error.disposition === 'permission_required')
     && !!error.providerOperationId
     && !!error.providerUserId;
+
   const callableRetryMode = error.retryMode === 'resume' || canResumeAfterConnectionRecovery
     ? 'resume'
     : error.retryMode;
+
   const details = {
     retryMode: callableRetryMode,
     ...(callableRetryMode === 'resume' && error.providerOperationId && error.providerUserId
@@ -1077,6 +1150,7 @@ function toSuuntoActivityCallableError(error: ProviderOperationError): HttpsErro
       }
       : {}),
   };
+
   switch (error.disposition) {
     case 'retryable':
       return new HttpsError(
@@ -1103,6 +1177,7 @@ function decodeSuuntoActivityUpload(value: unknown): Buffer {
     logger.error('No file provided');
     throw new HttpsError('invalid-argument', 'File content missing');
   }
+
   if (
     value.length > MAX_BASE64_ACTIVITY_UPLOAD_LENGTH
     || value.length % 4 !== 0
@@ -1112,13 +1187,16 @@ function decodeSuuntoActivityUpload(value: unknown): Buffer {
   }
 
   const fileBuffer = Buffer.from(value, 'base64');
+
   if (fileBuffer.length === 0) {
     logger.error('File content is empty');
     throw new HttpsError('invalid-argument', 'File content is empty');
   }
+
   if (fileBuffer.length > MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES) {
     throw new HttpsError('invalid-argument', `Cannot upload activity because the size is greater than ${MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES_LABEL}`);
   }
+
   return fileBuffer;
 }
 
@@ -1127,25 +1205,32 @@ function getSuuntoActivityCallableResumeState(data: unknown): SuuntoActivityUplo
     resumeUploadId?: unknown;
     resumeProviderUserId?: unknown;
   } | null;
+
   const rawUploadId = requestData?.resumeUploadId;
   const rawProviderUserId = requestData?.resumeProviderUserId;
+
   if (rawUploadId !== undefined && rawUploadId !== null && typeof rawUploadId !== 'string') {
     throw new HttpsError('invalid-argument', 'Suunto resume identifiers must be strings.');
   }
+
   if (rawProviderUserId !== undefined && rawProviderUserId !== null && typeof rawProviderUserId !== 'string') {
     throw new HttpsError('invalid-argument', 'Suunto resume identifiers must be strings.');
   }
+
   const uploadId = `${rawUploadId || ''}`.trim();
   const providerUserId = `${rawProviderUserId || ''}`.trim();
+
   if (!uploadId && !providerUserId) {
     return null;
   }
+
   if (
     !normalizeSuuntoUploadId(uploadId)
     || !normalizeSuuntoProviderUserId(providerUserId)
   ) {
     throw new HttpsError('invalid-argument', 'Both Suunto resume identifiers are required.');
   }
+
   return { uploadId, providerUserId };
 }
 
@@ -1209,6 +1294,7 @@ export const importActivityToSuuntoApp = onCall({
   const supportsPendingStatus = request.data?.supportsPendingStatus === true;
   const statusPollOptions = supportsPendingStatus ? { maxAttempts: 1, pollDelayMs: 0 } : undefined;
   let fileBuffer: Buffer | null = null;
+
   if (!resumeState) {
     fileBuffer = decodeSuuntoActivityUpload(request.data?.file);
     const size = fileBuffer.length;
@@ -1226,7 +1312,9 @@ export const importActivityToSuuntoApp = onCall({
         });
       },
     });
+
     let result: SuuntoActivityUploadResult;
+
     if (resumeState) {
       result = await getSuuntoActivityUploadStatusInternal(
         userID, resumeState.uploadId, resumeState.providerUserId, statusPollOptions,
@@ -1234,33 +1322,41 @@ export const importActivityToSuuntoApp = onCall({
     } else {
       result = await startDirectUpload(fileBuffer as Buffer);
     }
+
     if (result.status === 'pending') {
       if (!supportsPendingStatus || !['NEW', 'PROCESSING'].includes(result.providerStatus || '')) {
         throw toPendingSuuntoActivityUploadError(result);
       }
+
       logger.info('[SuuntoActivityUpload] Activity is still processing; client status check required.', {
         uploadId: result.uploadId,
         providerStatus: result.providerStatus,
       });
     }
+
     await countSuccessfulSuuntoActivityUpload(userID, result);
+
     return toSuuntoActivityCallableResult(result);
   } catch (error: unknown) {
     if (error instanceof Error && error.name === 'TokenUseSkippedForPendingDisconnectError') {
       throw new HttpsError('failed-precondition', 'Suunto disconnect is pending.');
     }
+
     if (error instanceof UserDeletionGuardReadError) {
       throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
     }
+
     if (
       error instanceof ActivitySyncOutboundFingerprintSkippedForDeletedUserError
       || error instanceof SuuntoActivityUploadSkippedForDeletedUserError
     ) {
       throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
     }
+
     if (isProviderOperationError(error)) {
       throw toSuuntoActivityCallableError(error);
     }
+
     throw error;
   }
 });

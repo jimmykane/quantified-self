@@ -47,15 +47,18 @@ function sha256(value: Buffer | string): string {
 
 function finiteRounded(value: unknown, precision = 1): number | null {
   const numericValue = Number(value);
+
   if (!Number.isFinite(numericValue)) {
     return null;
   }
+
   return Math.round(numericValue / precision) * precision;
 }
 
 function epochSecond(value: unknown): number | null {
   const date = value instanceof Date ? value : new Date(`${value || ''}`);
   const timestamp = date.getTime();
+
   return Number.isFinite(timestamp) ? Math.round(timestamp / 1000) : null;
 }
 
@@ -67,6 +70,7 @@ interface SemanticFingerprintResult {
 async function buildSemanticFingerprint(fileBuffer: Buffer): Promise<SemanticFingerprintResult> {
   try {
     const event = await EventImporterFIT.getFromArrayBuffer(toArrayBuffer(fileBuffer), createParsingOptions());
+
     const activities = event.getActivities().map(activity => ({
       start: epochSecond(activity.startDate),
       end: epochSecond(activity.endDate),
@@ -74,7 +78,9 @@ async function buildSemanticFingerprint(fileBuffer: Buffer): Promise<SemanticFin
       duration: finiteRounded(activity.getDuration()?.getValue?.()),
       distance: finiteRounded(activity.getDistance()?.getValue?.()),
     }));
+
     let activityTypes: string[] = [];
+
     try {
       const parsedActivityTypes = event.getActivityTypesAsArray();
       activityTypes = Array.isArray(parsedActivityTypes)
@@ -88,6 +94,7 @@ async function buildSemanticFingerprint(fileBuffer: Buffer): Promise<SemanticFin
         fallback: 'provider_inference',
       });
     }
+
     if (activities.length === 0 || activities.every(activity => activity.start === null)) {
       return { fingerprintId: null, activityTypes };
     }
@@ -97,6 +104,7 @@ async function buildSemanticFingerprint(fileBuffer: Buffer): Promise<SemanticFin
       eventEnd: epochSecond(event.endDate),
       activities,
     })}`);
+
     return {
       fingerprintId: `${SEMANTIC_FINGERPRINT_VERSION}-${semanticDigest}`,
       activityTypes,
@@ -108,6 +116,7 @@ async function buildSemanticFingerprint(fileBuffer: Buffer): Promise<SemanticFin
       ...getActivityParserDiagnostics(error, fileBuffer, 'fit'),
       fallback: 'exact_only',
     });
+
     return { fingerprintId: null, activityTypes: [] };
   }
 }
@@ -115,6 +124,7 @@ async function buildSemanticFingerprint(fileBuffer: Buffer): Promise<SemanticFin
 export async function buildActivitySyncOutboundFingerprintIds(fileBuffer: Buffer): Promise<ActivitySyncOutboundFingerprintIds> {
   const exactFingerprintId = `${EXACT_FINGERPRINT_VERSION}-${sha256(fileBuffer)}`;
   const semanticFingerprint = await buildSemanticFingerprint(fileBuffer);
+
   return {
     exactFingerprintId,
     fingerprintIds: semanticFingerprint.fingerprintId
@@ -139,6 +149,7 @@ export function getActivitySyncOutboundFingerprintDocumentId(
   const destinationNamespace = sha256(
     `${DESTINATION_NAMESPACE_VERSION}\0${destinationServiceName}`,
   ).slice(0, 16);
+
   return `${destinationNamespace}-${fingerprintId}`;
 }
 
@@ -155,20 +166,24 @@ export async function recordActivitySyncOutboundFingerprint(params: {
   provisional?: boolean;
 }): Promise<ActivitySyncOutboundFingerprintRecord> {
   const fingerprints = await buildActivitySyncOutboundFingerprintIds(params.fileBuffer);
+
   const record: ActivitySyncOutboundFingerprintRecord = {
     ...fingerprints,
     operationId: crypto.randomUUID(),
   };
+
   const db = admin.firestore();
   const collection = fingerprintCollection(params.userID);
   const recordedAt = Date.now();
   await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(params.userID, 'activity_sync_outbound_fingerprint_transaction', error);
     }
+
     if (deletionGuard.shouldSkip) {
       throw new ActivitySyncOutboundFingerprintSkippedForDeletedUserError(params.userID);
     }
@@ -179,15 +194,19 @@ export async function recordActivitySyncOutboundFingerprint(params: {
         fingerprintId,
       ),
     ));
+
     const snapshots = params.provisional === true
       ? await Promise.all(refs.map(ref => transaction.get(ref)))
       : [];
+
     for (let index = 0; index < fingerprints.fingerprintIds.length; index += 1) {
       const fingerprintId = fingerprints.fingerprintIds[index];
       const existingData = snapshots[index]?.data() || {};
+
       const hasLiveProviderReceipt = params.provisional === true
         && (toEpochMs(existingData.providerRequestStartedAt) || 0) > 0
         && (toEpochMs(existingData.expireAt) || 0) > recordedAt;
+
       transaction.set(refs[index], {
         version: 1,
         destinationServiceName: params.destinationServiceName,
@@ -211,6 +230,7 @@ export async function recordActivitySyncOutboundFingerprint(params: {
       }, { merge: true });
     }
   });
+
   return record;
 }
 
@@ -226,24 +246,31 @@ export async function markActivitySyncOutboundFingerprintProviderRequestStarted(
 }): Promise<void> {
   const db = admin.firestore();
   const collection = fingerprintCollection(params.userID);
+
   const refs = params.record.fingerprintIds.map(fingerprintId => collection.doc(
     getActivitySyncOutboundFingerprintDocumentId(params.destinationServiceName, fingerprintId),
   ));
+
   const providerRequestStartedAt = Date.now();
   await db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
+
     if (deletionGuard.shouldSkip) {
       throw new ActivitySyncOutboundFingerprintSkippedForDeletedUserError(params.userID);
     }
+
     const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+
     if (snapshots.some(snapshot => {
       const pending = snapshot.data()?.pendingOperationIds;
+
       return !snapshot.exists
         || !Array.isArray(pending)
         || !pending.includes(params.record.operationId);
     })) {
       throw new Error('The outbound activity fingerprint operation is no longer current.');
     }
+
     for (let index = 0; index < refs.length; index += 1) {
       const data = snapshots[index].data() || {};
       const hasProviderReceipt = (toEpochMs(data.providerRequestStartedAt) || 0) > 0;
@@ -275,16 +302,22 @@ export async function completeActivitySyncOutboundFingerprintProviderRequest(par
   const collection = fingerprintCollection(params.userID);
   await db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
+
     if (deletionGuard.shouldSkip) return;
+
     const refs = params.record.fingerprintIds.map(fingerprintId => collection.doc(
       getActivitySyncOutboundFingerprintDocumentId(params.destinationServiceName, fingerprintId),
     ));
+
     const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+
     for (let index = 0; index < snapshots.length; index += 1) {
       const starting = snapshots[index].data()?.providerRequestStartingOperationIds;
+
       if (!snapshots[index].exists || !Array.isArray(starting) || !starting.includes(params.record.operationId)) {
         continue;
       }
+
       transaction.set(refs[index], {
         providerRequestStartingOperationIds: FieldValue.arrayRemove(params.record.operationId),
         providerRequestReceiptPending: FieldValue.delete(),
@@ -303,28 +336,38 @@ export async function rollbackActivitySyncOutboundFingerprint(params: {
   const collection = fingerprintCollection(params.userID);
   await db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
+
     if (deletionGuard.shouldSkip) return;
+
     const refs = params.record.fingerprintIds.map(fingerprintId => collection.doc(
       getActivitySyncOutboundFingerprintDocumentId(params.destinationServiceName, fingerprintId),
     ));
+
     const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+
     for (let index = 0; index < snapshots.length; index += 1) {
       const data = snapshots[index].data() || {};
+
       const originalPending = Array.isArray(data.pendingOperationIds)
         ? data.pendingOperationIds
         : [];
+
       const originalStarting = Array.isArray(data.providerRequestStartingOperationIds)
         ? data.providerRequestStartingOperationIds
         : [];
+
       const pending = originalPending.filter((value: unknown) => value !== params.record.operationId);
       const starting = originalStarting.filter((value: unknown) => value !== params.record.operationId);
       const removedPending = pending.length !== originalPending.length;
       const removedStarting = starting.length !== originalStarting.length;
+
       if (!snapshots[index].exists || (!removedPending && !removedStarting)) continue;
       const hasProviderReceipt = (toEpochMs(data.providerRequestStartedAt) || 0) > 0;
+
       const shouldDelete = (!hasProviderReceipt || data.providerRequestReceiptPending === true)
         && pending.length === 0
         && starting.length === 0;
+
       if (shouldDelete) {
         // Fingerprint documents never have descendants.
         transaction.delete(refs[index]);
@@ -344,11 +387,15 @@ export async function rollbackActivitySyncOutboundFingerprint(params: {
 
 function toEpochMs(value: unknown): number | null {
   if (value instanceof Date) return value.getTime();
+
   if (value && typeof value === 'object' && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
     const timestamp = Number((value as { toMillis: () => unknown }).toMillis());
+
     return Number.isFinite(timestamp) ? timestamp : null;
   }
+
   const timestamp = Number(value);
+
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
@@ -360,15 +407,19 @@ export async function isActivitySyncOutboundEcho(params: {
 }): Promise<boolean> {
   const fingerprints = await buildActivitySyncOutboundFingerprintIds(params.fileBuffer);
   const collection = fingerprintCollection(params.userID);
+
   const snapshots = await Promise.all(fingerprints.fingerprintIds.map(id => collection.doc(
     getActivitySyncOutboundFingerprintDocumentId(params.sourceServiceName, id),
   ).get()));
+
   const now = Date.now();
+
   return snapshots.some(snapshot => {
     if (!snapshot.exists) return false;
     const data = snapshot.data() || {};
     const expireAt = toEpochMs(data.expireAt);
     const providerRequestStartedAt = toEpochMs(data.providerRequestStartedAt);
+
     return data.version === 1
       && data.destinationServiceName === params.sourceServiceName
       && providerRequestStartedAt !== null

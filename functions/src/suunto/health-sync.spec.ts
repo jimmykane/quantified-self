@@ -86,16 +86,20 @@ async function drainWindows(item: SleepSyncQueueItemInterface) {
   const snapshot = tokenSnapshot();
   const records = new Map<string, Awaited<ReturnType<typeof processSuuntoHealthQueueItem>>['healthResults'][number]>();
   const attemptCounts: number[] = [];
+
   for (let attempts = 0; attempts < 57; attempts++) {
     const before = hoisted.requestGet.mock.calls.length;
     const result = await processSuuntoHealthQueueItem(item, snapshot, 'staged-user', currentAuthorityGuards(snapshot));
     attemptCounts.push(hoisted.requestGet.mock.calls.length - before);
+
     for (const record of result.healthResults) records.set(record.input.sourceRecordKey, record);
+
     if (!result.continuation) return { healthResults: [...records.values()], attemptCounts };
     expect(result.continuation.nextStartMs).toBeGreaterThan(item.suuntoHealthProgress?.nextStartMs ?? item.rangeStartMs!);
     item = { ...item, suuntoHealthProgress: { ...result.continuation,
       recordsWritten: 0, recordsUnchanged: 0, recordsStale: 0, lastObservedAtMs: 0 } };
   }
+
   throw Error('Continuation did not finish');
 }
 
@@ -114,6 +118,7 @@ function tokenProjection(accessToken: string): Record<string, unknown> {
 function tokenReturnProjection(): Record<string, unknown> {
   const projection = { ...hoisted.tokenData };
   delete projection.tokenCredentialGeneration;
+
   return projection;
 }
 
@@ -135,6 +140,7 @@ function currentAuthorityGuards(
 ): SuuntoWebhookWriteLifecycleGuards {
   const credential = getTokenCredentialSnapshot(hoisted.tokenData);
   const ref = (path: string) => ({ path }) as admin.firestore.DocumentReference;
+
   return {
     requiredExistingDocumentRef: snapshot.ref,
     requiredExistingTokenCredential: credential,
@@ -192,6 +198,7 @@ describe('Suunto Health provider sync', () => {
     const error = Object.assign(new Error('private-account/private-token/private-health'), {
       code, details: 'private-details', cause: new Error('private-cause'),
     });
+
     expect(getSuuntoHealthFailureTelemetry(error, 'health_write', 42)).toEqual({
       errorCode: 'suunto_health_processing_failed', errorName: 'Error', failureCategory: 'rpc_error',
       failureStage: 'health_write', processingElapsedMs: 42, rpcStatusCode: code,
@@ -217,6 +224,7 @@ describe('Suunto Health provider sync', () => {
       expect(output).toMatchObject({ errorName: 'UnknownError', processingElapsedMs: 0 });
       expect(JSON.stringify(output)).not.toContain('private');
     }
+
     expect(getSuuntoHealthFailureTelemetry(new TypeError('private'), 'health_write', -1))
       .toMatchObject({ errorName: 'TypeError', processingElapsedMs: 0 });
     expect(getSuuntoHealthFailureTelemetry(new Error(), 'unknown', 9_999_999).processingElapsedMs).toBe(1_800_000);
@@ -229,14 +237,17 @@ describe('Suunto Health provider sync', () => {
   it.each([0, 1, 2])('reports the failing feed %s and preserves an allowlisted transport code', async index => {
     const stages: string[] = [];
     hoisted.requestGet.mockReset();
+
     for (let i = 0; i < index; i++) hoisted.requestGet.mockResolvedValueOnce([]);
     hoisted.requestGet.mockRejectedValueOnce(Object.assign(new Error('private-url-and-body'), { code: 'ECONNRESET' }));
     const snapshot = tokenSnapshot();
     let caught: unknown;
+
     try {
       await processSuuntoHealthQueueItem(queueItem(), snapshot, 'staged-user', currentAuthorityGuards(snapshot), undefined,
         stage => stages.push(stage));
     } catch (error) { caught = error; }
+
     expect(stages.at(-1)).toBe(['activity_request', 'statistics_request', 'recovery_request'][index]);
     expect(getSuuntoHealthRequestTelemetry(caught)).toMatchObject({ transportCode: 'ECONNRESET' });
     expect(JSON.stringify(caught)).not.toContain('private');
@@ -315,13 +326,16 @@ describe('Suunto Health provider sync', () => {
     const path = `/247samples/${feed === 'statistics' ? 'daily-activity-statistics' : feed}`;
     hoisted.requestGet.mockReset().mockImplementation(async options => {
       options.onResponseMetadata({ statusCode: 200, responseBytes: 128, contentType: 'private-content-type', token: 'private-token' });
+
       return new URL(options.url).pathname === path ? payload : [];
     });
     const snapshot = tokenSnapshot();
     let failure: unknown;
+
     try {
       await processSuuntoHealthQueueItem(queueItem(), snapshot, 'staged-user', currentAuthorityGuards(snapshot));
     } catch (error) { failure = error; }
+
     expect(failure).toBeInstanceOf(SuuntoHealthValidationError);
     expect(getSuuntoHealthFailureTelemetry(failure, `${feed}_mapping`, 1))
       .toMatchObject({ failureCategory: 'validation_error', validationCode: 'expected_array' });
@@ -341,6 +355,7 @@ describe('Suunto Health provider sync', () => {
     const payload = { toJSON: () => { throw new Error('Must not serialize private Health data'); } };
     hoisted.requestGet.mockReset().mockImplementation(async options => {
       options.onResponseMetadata({ ...metadata, contentType: 'private-content-type' });
+
       return payload;
     });
     const snapshot = tokenSnapshot();
@@ -406,6 +421,7 @@ describe('Suunto Health provider sync', () => {
       `https://cloudapi.suunto.com/247samples/daily-activity-statistics?startdate=${encodeURIComponent(new Date(requestStartMs).toISOString())}&enddate=${encodeURIComponent(new Date(requestEndMs - 1).toISOString())}`,
       `https://cloudapi.suunto.com/247samples/recovery?from=${requestStartMs}&to=${requestEndMs - 1}`,
     ]);
+
     for (const [options] of hoisted.requestGet.mock.calls) {
       expect(options).toEqual(expect.objectContaining({
         maxResponseBytes: 4 * 1024 * 1024,
@@ -417,10 +433,12 @@ describe('Suunto Health provider sync', () => {
 
   it('does not fail a valid pull when telemetry collection throws', async () => {
     const snapshot = tokenSnapshot();
+
     const result = await processSuuntoHealthQueueItem(
       queueItem(), snapshot, 'staged-user', currentAuthorityGuards(snapshot),
       undefined, undefined, () => { throw new Error('telemetry unavailable'); },
     );
+
     expect(result.healthResults).toHaveLength(3);
     expect(hoisted.requestGet).toHaveBeenCalledTimes(3);
   });
@@ -453,6 +471,7 @@ describe('Suunto Health provider sync', () => {
       hoisted.connectionStateGeneration = 'connection-generation-2';
       await options.beforeRefreshRequest?.();
       refreshRequestStarted = true;
+
       return tokenReturnProjection();
     });
     const snapshot = tokenSnapshot();
@@ -486,19 +505,25 @@ describe('Suunto Health provider sync', () => {
     const width = suuntoHistoryWindowDays('health') * day;
     const start = START_MS + day / 2;
     const boundary = start + width;
+
     const samples = [boundary - day / 4, boundary + day / 4].map((timestamp, index) => ({
       timestamp: new Date(timestamp).toISOString(), entryData: { HR: 50 + index * 10 },
     }));
+
     hoisted.requestGet.mockReset().mockImplementation(async ({ url }) => url.includes('/activity?') ? samples : []);
     const snapshot = tokenSnapshot();
+
     for (const rangeStartMs of [start, boundary]) {
       const result = await processSuuntoHealthQueueItem({ ...queueItem(), rangeStartMs, rangeEndMs: rangeStartMs + width },
         snapshot, 'staged-user', currentAuthorityGuards(snapshot));
+
       expect(result.continuation).toBeNull();
       expect(result.healthResults).toHaveLength(1);
       expect(result.healthResults[0].input.sampleSeries[0].nativeValues).toEqual([50, 60]);
     }
+
     expect(hoisted.requestGet).toHaveBeenCalledTimes(6);
+
     for (const [options] of hoisted.requestGet.mock.calls) {
       const query = new URL(options.url).searchParams;
       const from = query.has('from') ? Number(query.get('from')) : Date.parse(query.get('startdate')!);
@@ -542,12 +567,15 @@ describe('Suunto Health provider sync', () => {
     const dayMs = 86_400_000;
     hoisted.requestGet.mockReset().mockImplementation(async ({ url }: { url: string }) => {
       const request = new URL(url);
+
       if (!request.pathname.endsWith(`/${feed}`)) return [];
       const from = Number(request.searchParams.get('from'));
       const to = Number(request.searchParams.get('to'));
+
       if (limit === 'bytes' && to - from + 1 > 6 * dayMs) {
         throw new ResponseBodyTooLargeError(4 * 1024 * 1024, 4 * 1024 * 1024 + 1);
       }
+
       return Array.from({ length: Math.floor((to - from + 1) / 60_000) }, (_, index) => ({
         timestamp: new Date(from + index * 60_000 + offset * 3_600_000).toISOString()
           .replace('Z', `${offset < 0 ? '-' : '+'}${String(Math.abs(offset)).padStart(2, '0')}:00`),
@@ -556,14 +584,18 @@ describe('Suunto Health provider sync', () => {
     });
     const result = await drainWindows({ ...queueItem(), rangeEndMs: START_MS + 7 * dayMs });
     expect(result.healthResults).toHaveLength(offset === 0 ? 7 : 8);
+
     for (const record of result.healthResults) {
       expect(record.input.sampleSeries[0].nativeValues).toHaveLength(1440);
       expect(record.input.endTimeMs - record.input.startTimeMs).toBe(dayMs);
     }
+
     const feedCalls = hoisted.requestGet.mock.calls.filter(([options]) =>
       new URL(options.url).pathname.endsWith(`/${feed}`));
+
     expect(feedCalls).toHaveLength(3); // rejected parent, then two bounded children
     expect(hoisted.requestGet).toHaveBeenCalledTimes(feed === 'activity' ? 7 : 9);
+
     for (const [options] of hoisted.requestGet.mock.calls) {
       expect(options.maxResponseBytes).toBe(4 * 1024 * 1024);
     }
@@ -573,16 +605,20 @@ describe('Suunto Health provider sync', () => {
     const dayMs = 86_400_000;
     hoisted.requestGet.mockReset().mockImplementation(async ({ url }: { url: string }) => {
       const request = new URL(url);
+
       if (!request.pathname.endsWith('/daily-activity-statistics')) return [];
       const start = Date.parse(request.searchParams.get('startdate')!);
       const end = Date.parse(request.searchParams.get('enddate')!);
+
       if (limit === 'bytes' && end - start > 6 * dayMs) {
         throw new ResponseBodyTooLargeError(4 * 1024 * 1024, 4 * 1024 * 1024 + 1);
       }
+
       const samples = end - start > 6 * dayMs ? Array(65).fill(null)
         : Array.from({ length: 9 }, (_, i) => ({
           TimeISO8601: new Date(START_MS + (i - 1) * dayMs).toISOString(), Value: i,
         }));
+
       return [{ Name: 'stepcount', Aggregation: 'sum', Sources: [{ Name: 'watch', Samples: samples }] }];
     });
     const result = await drainWindows({ ...queueItem(), rangeEndMs: START_MS + 7 * dayMs });
@@ -592,11 +628,13 @@ describe('Suunto Health provider sync', () => {
 
   it.each(['samples', 'bytes'])('fails closed at the minimum target instead of truncating an oversized %s response', async limit => {
     hoisted.requestGet.mockReset();
+
     if (limit === 'bytes') {
       hoisted.requestGet.mockRejectedValue(new ResponseBodyTooLargeError(4 * 1024 * 1024, 4 * 1024 * 1024 + 1));
     } else {
       hoisted.requestGet.mockResolvedValue(Array(SUUNTO_HEALTH_MAX_RAW_SAMPLE_ROWS + 1).fill(null));
     }
+
     const snapshot = tokenSnapshot();
     await expect(processSuuntoHealthQueueItem(
       { ...queueItem(), rangeEndMs: START_MS + 4 * 86_400_000 }, snapshot, 'staged-user',
@@ -622,7 +660,9 @@ describe('Suunto Health provider sync', () => {
     hoisted.requestGet.mockReset().mockImplementationOnce(async () => {
       if (change === 'deletion') hoisted.userDeleting = true;
       else hoisted.connectionStateGeneration = 'connection-generation-2';
+
       if (limit === 'bytes') throw new ResponseBodyTooLargeError(4 * 1024 * 1024, 4 * 1024 * 1024 + 1);
+
       return Array(SUUNTO_HEALTH_MAX_RAW_SAMPLE_ROWS + 1).fill(null);
     });
     const snapshot = tokenSnapshot();
@@ -639,9 +679,12 @@ describe('Suunto Health provider sync', () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
     hoisted.requestGet.mockReset().mockImplementationOnce(async () => {
       clock.mockReturnValue(now + 4 * 60_000);
+
       if (limit === 'bytes') throw new ResponseBodyTooLargeError(4 * 1024 * 1024, 4 * 1024 * 1024 + 1);
+
       return Array(SUUNTO_HEALTH_MAX_RAW_SAMPLE_ROWS + 1).fill(null);
     });
+
     try {
       const snapshot = tokenSnapshot();
       await expect(processSuuntoHealthQueueItem(
@@ -657,11 +700,14 @@ describe('Suunto Health provider sync', () => {
   it.each(['samples', 'bytes'])('completes a dense 28-day range exceeding 64 total pulls using bounded %s continuations', async limit => {
     hoisted.requestGet.mockReset().mockImplementation(async ({ url }: { url: string }) => {
       const request = new URL(url);
+
       if (!request.pathname.endsWith('/recovery')) return [];
       const span = Number(request.searchParams.get('to')) + 1 - Number(request.searchParams.get('from'));
+
       if (limit === 'bytes' && span > 4 * 86_400_000) {
         throw new ResponseBodyTooLargeError(4 * 1024 * 1024, 4 * 1024 * 1024 + 1);
       }
+
       return span > 4 * 86_400_000 ? Array(SUUNTO_HEALTH_MAX_RAW_SAMPLE_ROWS + 1).fill(null) : [];
     });
     const result = await drainWindows({ ...queueItem(), rangeEndMs: START_MS + 28 * 86_400_000 });
@@ -672,9 +718,11 @@ describe('Suunto Health provider sync', () => {
 
   it('rejects malformed or reconnected continuation authority before provider I/O', async () => {
     const snapshot = tokenSnapshot();
+
     const item = { ...queueItem(), rangeEndMs: START_MS + 7 * 86_400_000,
       suuntoHealthProgress: { nextStartMs: END_MS, targetWindowMs: 86_400_000, authorityDigest: 'f'.repeat(64),
         recordsWritten: 1, recordsUnchanged: 0, recordsStale: 0, lastObservedAtMs: 0 } };
+
     await expect(processSuuntoHealthQueueItem(item, snapshot, 'staged-user', currentAuthorityGuards(snapshot)))
       .rejects.toMatchObject({ name: 'SuuntoHealthAccountValidationError' });
     await expect(processSuuntoHealthQueueItem({ ...item,
@@ -685,6 +733,7 @@ describe('Suunto Health provider sync', () => {
 
   it('fails closed when accumulated result bytes exceed the memory budget', async () => {
     const byteLength = vi.spyOn(Buffer, 'byteLength').mockReturnValue(17 * 1024 * 1024);
+
     try {
       const snapshot = tokenSnapshot();
       await expect(processSuuntoHealthQueueItem(
@@ -769,6 +818,7 @@ describe('Suunto Health provider sync', () => {
         await options?.beforeRefreshRequest?.();
         hoisted.tokenData = tokenProjection('refreshed-access-token');
       }
+
       return tokenReturnProjection();
     });
     const snapshot = tokenSnapshot();
@@ -810,12 +860,14 @@ describe('Suunto Health provider sync', () => {
     const initialGuards = currentAuthorityGuards(snapshot);
 
     let caught: unknown;
+
     try {
       await processSuuntoHealthQueueItem(queueItem(), snapshot, 'staged-user', initialGuards,
         undefined, undefined, onRequest);
     } catch (error) {
       caught = error;
     }
+
     expect(caught).toBeInstanceOf(SuuntoHealthRequestError);
     expect(onRequest).toHaveBeenCalledWith(expect.objectContaining({
       feed: 'activity', outcome: 'failed', durationMs: expect.any(Number),
@@ -865,7 +917,9 @@ describe('Suunto Health provider sync', () => {
   it.each(['disconnect', 'reconnect', 'deletion'])('blocks Health 403 recovery when %s starts', async change => {
     hoisted.requestGet.mockReset().mockImplementationOnce(async () => {
       if (change === 'deletion') hoisted.userDeleting = true;
+
       if (change === 'reconnect') hoisted.connectionStateGeneration = 'replacement-connection';
+
       if (change === 'disconnect') hoisted.tokenRootData = {
         ...hoisted.tokenRootData, disconnectState: 'pending', serviceDisconnectOperationGeneration: 'disconnect-1',
       };
@@ -873,6 +927,7 @@ describe('Suunto Health provider sync', () => {
     });
     hoisted.getTokenData.mockImplementation(async (_snapshot, _serviceName, forceRefresh, options) => {
       if (forceRefresh) await options.beforeRefreshRequest();
+
       return tokenReturnProjection();
     });
     const snapshot = tokenSnapshot();
@@ -952,13 +1007,17 @@ describe('Suunto Health provider sync', () => {
       url: 'https://example.invalid?token=private-token',
       headers: { Authorization: 'private-credential' },
     });
+
     hoisted.requestGet.mockReset();
+
     if (refresh) {
       hoisted.requestGet.mockRejectedValueOnce({ statusCode: 401 });
     }
+
     hoisted.requestGet.mockRejectedValueOnce(providerError);
     const snapshot = tokenSnapshot();
     let caught: unknown;
+
     try {
       await processSuuntoHealthQueueItem(queueItem(), snapshot, 'staged-user', currentAuthorityGuards(snapshot));
     } catch (error) {
@@ -993,6 +1052,7 @@ describe('Suunto Health provider sync', () => {
   it('stops before the next feed when deletion starts between provider requests', async () => {
     hoisted.requestGet.mockReset().mockImplementationOnce(async () => {
       hoisted.userDeleting = true;
+
       return [{
         timestamp: '2026-08-26T12:00:00.000Z',
         entryData: { HR: 60 },
@@ -1013,6 +1073,7 @@ describe('Suunto Health provider sync', () => {
   it('stops before the next feed when the connection generation changes', async () => {
     hoisted.requestGet.mockReset().mockImplementationOnce(async () => {
       hoisted.connectionStateGeneration = 'connection-generation-2';
+
       return [{
         timestamp: '2026-08-26T12:00:00.000Z',
         entryData: { HR: 60 },
@@ -1035,6 +1096,7 @@ describe('Suunto Health provider sync', () => {
       hoisted.tokenRootData = {
         activeOAuthCredentialGeneration: 'credential-generation-3',
       };
+
       return [{
         timestamp: '2026-08-26T12:00:00.000Z',
         entryData: { HR: 60 },
@@ -1059,6 +1121,7 @@ describe('Suunto Health provider sync', () => {
         disconnectState: 'pending',
         serviceDisconnectOperationGeneration: 'disconnect-generation-1',
       };
+
       return [{
         timestamp: '2026-08-26T12:00:00.000Z',
         entryData: { HR: 60 },
@@ -1082,6 +1145,7 @@ describe('Suunto Health provider sync', () => {
       .mockResolvedValueOnce([])
       .mockImplementationOnce(async () => {
         hoisted.connectionStateGeneration = 'connection-generation-2';
+
         return [];
       });
     const snapshot = tokenSnapshot();

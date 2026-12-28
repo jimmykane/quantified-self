@@ -26,6 +26,7 @@ const {
   const mockTransactionGet = vi.fn();
   const mockTransactionSet = vi.fn();
   const mockTransactionUpdate = vi.fn((ref: { update?: (data: unknown) => Promise<void> }, data: unknown) => ref.update?.(data));
+
   const mockRunTransaction = vi.fn(async (runner: (transaction: {
     get: typeof mockTransactionGet;
     set: typeof mockTransactionSet;
@@ -37,15 +38,18 @@ const {
     set: mockTransactionSet,
     update: mockTransactionUpdate,
   }));
+
   const mockDoc = vi.fn(() => ({
     parent: { id: 'activitySyncQueue' },
     get: mockGet,
     set: mockSet,
     update: mockUpdate,
   }));
+
   const mockCollection = vi.fn(() => ({
     doc: mockDoc,
   }));
+
   return {
     mockGet,
     mockSet,

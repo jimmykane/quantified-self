@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fetchMock = vi.fn();
 const cooldownMock = vi.fn();
 const extendCooldownMock = vi.fn();
+
 vi.mock('node-fetch', () => ({ default: (...args: unknown[]) => fetchMock(...args) }));
+
 vi.mock('../rate-limit', async importOriginal => ({
   ...await importOriginal<typeof import('../rate-limit')>(),
   getWahooRateLimitCooldownSeconds: (...args: unknown[]) => cooldownMock(...args),

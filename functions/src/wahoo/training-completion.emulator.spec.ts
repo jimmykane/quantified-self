@@ -17,6 +17,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
   { timeout: 30_000 },
   () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback required');
     const db = new Firestore({ projectId: 'demo-training-wahoo-completion' });
     const users: string[] = [];
@@ -27,12 +28,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     let uid: string;
     let destinationKey: string;
     const user = () => db.collection('users').doc(uid);
+
     const accountGuard = () => ({
       providerUserId: account,
       connectionStateGeneration: 'connection',
       activeCredentialGeneration: 'credential',
       credential: null,
     });
+
     const retain = (overrides: Partial<{
       eventId: string;
       workoutId: string;
@@ -92,6 +95,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         lastAcceptedAtMs: 1,
         updatedAtMs: 1,
       };
+
       await user().collection(DELIVERY_LEDGER).doc(id).set(ledger);
     }
 
@@ -139,6 +143,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         await db.recursiveDelete(db.collection('wahooAPIAccessTokens').doc(id));
         await db.recursiveDelete(db.collection('userDeletionTombstones').doc(id));
       }
+
       await db.terminate();
     });
 
@@ -176,6 +181,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
 
     it.each([...WAHOO_SPORT_FIXTURES.map(row => row.sport), ActivityTypes.StrengthTraining])('links %s by exact owned Plan/Workout/token, never sport/title inference', async sport => {
       const ref = user().collection('scheduledWorkouts').doc('workout');
+
       if (sport === ActivityTypes.StrengthTraining) {
         const details = wahooFixtureStrengthDetails('workout');
         await ref.update({ structure: projectStrengthWorkoutToV1(details), title: 'Synthetic timed strength' });
@@ -183,6 +189,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       } else {
         await ref.update({ 'structure.sport': sport });
       }
+
       expect((await retain({ workoutToken: `qs-workout-${'b'.repeat(43)}` })).linkedWorkoutIds).toEqual([]);
       expect((await user().collection('trainingWorkoutCompletions').doc('workout').get()).exists).toBe(false);
       expect((await retain()).linkedWorkoutIds).toEqual(['workout']);
@@ -195,6 +202,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     it('defers a candidate link while a plan restore is staged, then links after publication', async () => {
       const lock = user().collection('trainingPlanState').doc('current')
         .collection('planDeletionLocks').doc('_bulk_restore');
+
       await lock.set({ test: true });
       await expect(retain()).rejects.toThrow('plan restore is in progress');
       expect((await user().collection('trainingWorkoutCompletions').doc('workout').get()).exists).toBe(false);
@@ -339,6 +347,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         ...(generation ? { 'actual.ids.planGeneration': String(generation), wahooPlanGeneration: generation } : {}),
       });
     }
+
     const retainFIT = (options: Parameters<typeof wahooTrainingFitFixture>[0] = {}) => retainWahooTrainingCompletion(
       db, uid, 'event', accountGuard(), '1001', null, null, '999',
       [{ id: 'activity', startTimeMs: Date.parse('2026-09-17T07:00:00Z') }], Date.parse('2026-09-17T08:00:00Z'),
@@ -353,9 +362,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     it.each(['wrong-generation', 'malformed-generation', 'original-external-id'])(
       'refuses FIT completion for a renewed Plan with %s', async reason => {
         await seedFITSource(1);
+
         const patch = reason === 'wrong-generation' ? { wahooPlanGeneration: 2 }
           : reason === 'malformed-generation' ? { 'actual.ids.planGeneration': '01' }
             : { 'actual.ids.externalId': wahooIdentities(destinationKey, 'workout').externalId };
+
         await user().collection(DELIVERY_LEDGER).doc('delivery').update(patch);
         expect((await retainFIT({ workoutId: null })).linkedWorkoutIds).toEqual([]);
       });

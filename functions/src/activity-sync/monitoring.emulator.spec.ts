@@ -6,8 +6,11 @@ import * as logger from 'firebase-functions/logger';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { observeActivityDeliveryQueue } from './monitoring-probe';
 import { isActivitySyncRouteUserAllowlisted } from './allowlist';
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
+
 vi.mock('./allowlist', () => ({ isActivitySyncRouteUserAllowlisted: vi.fn(() => true) }));
+
 vi.unmock('@sports-alliance/sports-lib');
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observations in isolated Firestore', () => {
@@ -18,14 +21,17 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
         db = new Firestore({ projectId: `demo-delivery-monitor-${randomUUID().slice(0, 8)}` });
     });
     afterEach(async () => { await db.terminate(); });
+
     async function seed(id = 'qa', destination = 'WahooAPI', source = 'GarminAPI', historical = false) {
         const user = db.collection('users').doc(id);
         await user.set({ private: 'PRIVATE_OWNER' });
+
         for (const [service, root] of [[ServiceNames.GarminAPI, 'garminAPITokens'], [ServiceNames.SuuntoApp, 'suuntoAppAccessTokens'], [ServiceNames.WahooAPI, 'wahooAPIAccessTokens'], [ServiceNames.COROSAPI, 'COROSAPIAccessTokens']]) {
             await user.collection('meta').doc(service).set({ connectionState: 'connected' });
             await db.doc(`${root}/${id}`).set({ private: 'PRIVATE_ROOT' });
             await db.doc(`${root}/${id}/tokens/account`).set({ serviceName: service, accessToken: 'PRIVATE_TOKEN' });
         }
+
         const routeId = `${source}_to_${destination}`;
         await user.collection('config').doc('settings').set({ serviceSyncSettings: { activitySyncRoutes: { [routeId]: { enabled: true } } } });
         const ref = db.collection('activitySyncQueue').doc(id);
@@ -33,12 +39,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
             destinationServiceName: ServiceNames[destination as keyof typeof ServiceNames], deliveryMode: historical ? 'historical' : 'automatic', userID: id,
             manual: historical, processed: false, retryCount: 0, dateCreated: 1, dispatchedToCloudTask: null,
             originalFile: { path: 'PRIVATE_ORIGINAL' }, errors: ['PRIVATE_ERROR'] });
+
         return ref;
     }
+
     function sample(destination = 'wahoo') { return vi.mocked(logger.info).mock.calls.find(([, fields]) => fields.event === 'queue_sample' && fields.destination === destination)?.[1]; }
+
     it('emits all three idle destination heartbeats without provider traffic', async () => {
         await observeActivityDeliveryQueue(db, vi.fn(), 0);
         expect(logger.info).toHaveBeenCalledTimes(3);
+
         for (const destination of ['suunto', 'wahoo', 'coros']) expect(sample(destination)).toMatchObject({ dueSample: 0, unknownSample: 0, ageLowerBoundMs: 0 });
     });
     it.each([['SuuntoApp', 'suunto'], ['WahooAPI', 'wahoo'], ['COROSAPI', 'coros']])('observes %s without mutating documents or logging payloads', async (destination, label) => {
@@ -76,11 +86,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
     });
     it('future historical work, pending polls, ordinary retries and parked records are not overdue backlog', async () => {
         const now = Date.now();
+
         for (const [id, fields] of [
             ['future', { dateCreated: now + 60_000 }], ['retry', { retryCount: 1 }],
             ['poll', { destinationUploadID: 'PRIVATE_UPLOAD', retryCount: 2, dispatchedToCloudTask: now + 900_000 }],
             ['deferred', { resultStatus: 'deferred' }], ['claim', { dispatchedToCloudTask: Number.MAX_SAFE_INTEGER - 1, providerOperationStartedAt: now }],
         ] as const) { const ref = await seed(id); await ref.update(fields); }
+
         await observeActivityDeliveryQueue(db, async () => true, 0, now);
         expect(sample()).toMatchObject({ dueSample: 0, unknownSample: 0, excludedSample: 5 });
     });
@@ -118,14 +130,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
         const before = await ref.get(); await observeActivityDeliveryQueue(db, async () => true, 0, before.updateTime!.toMillis() + 1_000);
         expect(sample()).toMatchObject({ dueSample: 1, ageLowerBoundMs: 1_000 });
         vi.clearAllMocks(); const run = db.runTransaction.bind(db);
-        vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (...args) => { await ref.update({ dateCreated: 3 }); return run(...args); });
+        vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (...args) => {
+          await ref.update({ dateCreated: 3 });
+
+          return run(...args);
+        });
         await observeActivityDeliveryQueue(db, async () => true, 0);
         expect(sample()).toMatchObject({ dueSample: 0, excludedSample: 1 });
     });
     it('unknown data and saturation remain explicit, capped at twenty rows plus look-ahead', async () => {
         const batch = db.batch();
+
         for (let i = 0; i < 100; i++) batch.set(db.doc(`activitySyncQueue/legacy-${i}`), { processed: false, dateCreated: 1, retryCount: 0, routeId: 'PRIVATE_UNKNOWN' });
         await batch.commit(); await observeActivityDeliveryQueue(db, vi.fn(), 0);
+
         for (const [, fields] of vi.mocked(logger.info).mock.calls) {
             expect(fields).toMatchObject({ truncated: true, unknownSample: 20 });
             expect(fields).not.toHaveProperty('dueSample');
@@ -133,6 +151,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
     });
     it('does not publish healthy zeroes when excluded retained records fill the bounded sample', async () => {
         const batch = db.batch();
+
         for (let i = 0; i < 21; i++) batch.set(db.doc(`activitySyncQueue/excluded-${i}`), {
             userID: 'deleted-owner', routeId: 'GarminAPI_to_WahooAPI', sourceServiceName: ServiceNames.GarminAPI,
             destinationServiceName: ServiceNames.WahooAPI, processed: true, resultStatus: 'manual_reconciliation_required',
@@ -142,15 +161,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
         await observeActivityDeliveryReview(db);
         const samples = vi.mocked(logger.info).mock.calls.map(([, fields]) => fields);
         expect(samples).toHaveLength(6);
+
         for (const sample of samples.filter(s => s.reviewKind === 'manual_reconciliation')) {
             expect(sample).toMatchObject({ event: 'review_sample', truncated: true, unknownSample: 0 });
             expect(sample).not.toHaveProperty('overdueSample');
             expect(sample).not.toHaveProperty('ageLowerBoundMs');
         }
+
         expect(samples.find(s => s.reviewKind === 'manual_reconciliation' && s.destination === 'wahoo')).toMatchObject({ sampled: 20, excludedSample: 20 });
+
         for (const sample of samples.filter(s => s.reviewKind === 'dead_letter')) {
             expect(sample).toMatchObject({ truncated: false, overdueSample: 0, ageLowerBoundMs: 0 });
         }
+
         expect((await db.collection('activitySyncQueue').get()).size).toBe(21);
     });
     it('excludes retained failures during destination reconnect or missing credentials, without requiring the source connection', async () => {
@@ -160,10 +183,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('activity delivery observa
         await queue.update({ processed: true, resultStatus: 'manual_reconciliation_required', manualReconciliationRequiredAt: Date.now() });
         await db.doc('garminAPITokens/review-connection').delete();
         await db.doc('users/review-connection/config/settings').set({});
+
         const observe = async () => {
             vi.clearAllMocks(); await observeActivityDeliveryReview(db, future);
+
             return vi.mocked(logger.info).mock.calls.find(([, fields]) => fields.destination === 'wahoo' && fields.reviewKind === 'manual_reconciliation')?.[1];
         };
+
         const before = await queue.get();
         expect(await observe()).toMatchObject({ overdueSample: 1 });
         await db.doc(`users/review-connection/meta/${ServiceNames.WahooAPI}`).update({ connectionState: 'reconnect_required' });

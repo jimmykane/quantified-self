@@ -45,6 +45,7 @@ export class WahooAuthAdapter implements ServiceAuthAdapter {
   convertTokenResponse(response: AccessToken, uniqueId?: string): ServiceTokenInput & { wahooUserID: string } {
     const now = Date.now();
     const expiresInSeconds = Number(response.token.expires_in || 0);
+
     return {
       serviceName: this.serviceName,
       accessToken: `${response.token.access_token || ''}`,

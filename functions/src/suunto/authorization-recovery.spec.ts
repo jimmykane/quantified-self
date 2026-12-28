@@ -11,9 +11,11 @@ describe('Suunto resource authorization recovery classification', () => {
   });
   it('preserves only the existing invalid_grant exception and ignores unrelated statuses', () => {
     expect(isSuuntoOAuthRejection({ error: { error: 'invalid_grant' } })).toBe(true);
+
     for (const statusCode of [400, 404, 429, 500, undefined, '403']) {
       expect(isSuuntoOAuthRejection({ statusCode })).toBe(false);
     }
+
     expect(isSuuntoOAuthRejection(null)).toBe(false);
     expect(isSuuntoOAuthRejection({ statusCode: 403, providerCode: 'subscription_key_rejected' })).toBe(false);
   });

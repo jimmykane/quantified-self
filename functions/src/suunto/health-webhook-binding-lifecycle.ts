@@ -39,6 +39,7 @@ import { SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH } from './health';
  * account identity through a forced provider refresh.
  */
 export type SuuntoWebhookBindingStatus = 'created' | 'current' | 'unverified' | 'inactive';
+
 export type SuuntoWebhookWriteLifecycleGuards = Required<Pick<
   SleepLifecycleWriterDependencies,
   | 'requiredExistingDocumentRef'
@@ -57,6 +58,7 @@ function expectedFieldsEqual(
   right: Readonly<Record<string, unknown>>,
 ): boolean {
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+
   return [...keys].every(key => Object.is(left[key], right[key]));
 }
 
@@ -71,10 +73,13 @@ function parseLifecycleGeneration(value: unknown): ParsedLifecycleGeneration {
   if (value === undefined || value === null) {
     return { kind: 'missing', value: null };
   }
+
   if (typeof value !== 'string') {
     return { kind: 'malformed', value: null };
   }
+
   const normalized = value.trim();
+
   return normalized
     && normalized === value
     && normalized.length <= MAX_SUUNTO_LIFECYCLE_GENERATION_LENGTH
@@ -95,13 +100,16 @@ export function areSuuntoWebhookWriteLifecycleGuardsContinuous(
     initial.requiredDocumentFieldValues,
     ...initial.additionalRequiredDocumentFieldValues,
   ];
+
   const currentAuthorities = [
     current.requiredDocumentFieldValues,
     ...current.additionalRequiredDocumentFieldValues,
   ];
+
   return initialAuthorities.length === currentAuthorities.length
     && initialAuthorities.every((guard, index) => {
       const currentGuard = currentAuthorities[index];
+
       return currentGuard?.documentRef.path === guard.documentRef.path
         && expectedFieldsEqual(guard.expectedFields, currentGuard.expectedFields);
     });
@@ -109,7 +117,9 @@ export function areSuuntoWebhookWriteLifecycleGuardsContinuous(
 
 function authorityDigestValue(value: unknown): unknown {
   if (value === undefined) return { type: 'undefined' };
+
   if (value === null) return { type: 'null' };
+
   return { type: typeof value, value };
 }
 
@@ -133,6 +143,7 @@ export function getSuuntoWebhookWriteLifecycleAuthorityDigest(
         authorityDigestValue(guard.expectedFields[fieldName]),
       ]),
   }));
+
   return crypto.createHash('sha256')
     .update(JSON.stringify(authorities))
     .digest('hex');
@@ -154,6 +165,7 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
   const bindingRef = getSuuntoHealthWebhookAccountBindingRef(db, providerUserId, userID);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, ServiceNames.SuuntoApp);
   const tokenRef = tokenRootRef.collection('tokens').doc(providerUserId);
+
   const serviceMetaRef = db.collection('users').doc(userID)
     .collection('meta').doc(ServiceNames.SuuntoApp);
 
@@ -166,18 +178,23 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
         transaction.get(serviceMetaRef),
         getUserDeletionGuardStateInTransaction(db, transaction, userID, nowMs),
       ]);
+
     const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
     const tokenRootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
     const serviceMeta = serviceMetaSnapshot.data() as Record<string, unknown> | undefined;
+
     const tokenCredentialGeneration = parseLifecycleGeneration(
       tokenData?.tokenCredentialGeneration,
     );
+
     const rootOAuthCredentialGeneration = parseLifecycleGeneration(
       tokenRootData?.[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD],
     );
+
     const connectionStateGeneration = parseLifecycleGeneration(
       serviceMeta?.connectionStateGeneration,
     );
+
     if (deletionGuard.shouldSkip
       || !tokenSnapshot.exists
       || tokenData?.userName !== providerUserId
@@ -206,6 +223,7 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
     }
 
     const current = parseSuuntoHealthWebhookAccountBinding(bindingSnapshot.data());
+
     const hasCurrentAuthorizedBinding = current?.schemaVersion
       === SUUNTO_HEALTH_WEBHOOK_ACCOUNT_BINDING_SCHEMA_VERSION
       && doesSuuntoHealthWebhookBindingMatch(
@@ -214,10 +232,13 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
         providerUserId,
         tokenCredentialGeneration.value,
       );
+
     const requiresIndependentProviderVerification = tokenCredentialGeneration.kind === 'valid'
       && rootOAuthCredentialGeneration.kind === 'missing';
+
     const canMigrateLegacyLifecycle = Boolean(options.authorizationSource)
       || (hasCurrentAuthorizedBinding && !requiresIndependentProviderVerification);
+
     const requiresLifecycleMigration = !serviceMetaSnapshot.exists
       || !tokenRootSnapshot.exists
       || serviceMeta?.connectionState !== SERVICE_CONNECTION_STATES.Connected
@@ -234,6 +255,7 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
     const nextRootOAuthCredentialGeneration = rootOAuthCredentialGeneration.value || crypto.randomUUID();
     const nextConnectionStateGeneration = connectionStateGeneration.value || crypto.randomUUID();
     const bindingAuthorizationSource = current?.authorizationSource || options.authorizationSource;
+
     if (!bindingAuthorizationSource) return 'unverified';
 
     if (requiresLifecycleMigration) {
@@ -242,11 +264,13 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
           tokenCredentialGeneration: nextTokenCredentialGeneration,
         }, { merge: true });
       }
+
       if (rootOAuthCredentialGeneration.kind === 'missing') {
         transaction.set(tokenRootRef, {
           [ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD]: nextRootOAuthCredentialGeneration,
         }, { merge: true });
       }
+
       if (!serviceMetaSnapshot.exists
         || serviceMeta?.connectionState !== SERVICE_CONNECTION_STATES.Connected
         || connectionStateGeneration.kind === 'missing') {
@@ -260,10 +284,12 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
     if (options.verifiedTokenPatch) {
       transaction.set(tokenRef, options.verifiedTokenPatch, { merge: true });
     }
+
     if (hasCurrentAuthorizedBinding
       && current.tokenCredentialGeneration === nextTokenCredentialGeneration) {
       return 'current';
     }
+
     transaction.set(
       bindingRef,
       buildSuuntoHealthWebhookAccountBinding(
@@ -273,6 +299,7 @@ async function evaluateSuuntoHealthWebhookAccountBinding(
         bindingAuthorizationSource,
       ),
     );
+
     return hasCurrentAuthorizedBinding ? 'current' : 'created';
   });
 }
@@ -290,6 +317,7 @@ async function ensureSuuntoWebhookAccountBindingForProviderVerifiedTokenInternal
 ): Promise<SuuntoWebhookBindingStatus> {
   const providerUserId = tokenSnapshot.id.trim();
   const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
+
   if (!providerUserId
     || providerUserId !== tokenSnapshot.id
     || providerUserId.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH
@@ -312,6 +340,7 @@ async function ensureSuuntoWebhookAccountBindingForProviderVerifiedTokenInternal
       allowLifecycleMigration: options.forceProviderVerification !== true,
     },
   );
+
   if (existingStatus === 'inactive'
     || (existingStatus === 'current' && !options.forceProviderVerification)) {
     return existingStatus;
@@ -328,6 +357,7 @@ async function ensureSuuntoWebhookAccountBindingForProviderVerifiedTokenInternal
       allowSupersededSnapshotRetry: false,
     },
   );
+
   if (typeof refreshedToken.userName !== 'string'
     || refreshedToken.userName !== providerUserId) {
     return 'unverified';
@@ -340,6 +370,7 @@ async function ensureSuuntoWebhookAccountBindingForProviderVerifiedTokenInternal
   // older provider proof authorize a replacement credential.
   const refreshedTokenSnapshot = await tokenSnapshot.ref.get();
   const refreshedTokenData = refreshedTokenSnapshot.data() as Record<string, unknown> | undefined;
+
   if (!refreshedTokenSnapshot.exists
     || refreshedTokenSnapshot.id !== providerUserId
     || refreshedTokenData?.userName !== providerUserId
@@ -393,9 +424,11 @@ export async function captureActiveSuuntoWebhookWriteLifecycleGuards(
     || providerUserId.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
     return null;
   }
+
   const expectedCredential = getTokenCredentialSnapshot(
     tokenSnapshot.data() as Record<string, unknown> | undefined,
   );
+
   return captureSuuntoWebhookWriteLifecycleGuards(
     db,
     userID,
@@ -421,12 +454,14 @@ export async function captureCurrentSuuntoWebhookWriteLifecycleGuards(
     || providerUserId.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
     return null;
   }
+
   const validation = await captureSuuntoWebhookWriteLifecycleValidation(
     db,
     userID,
     providerUserId,
     nowMs,
   );
+
   return validation.status === 'current' ? validation.guards : null;
 }
 
@@ -445,6 +480,7 @@ export async function validateCurrentSuuntoWebhookWriteLifecycle(
     || providerUserId.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
     return { status: 'inactive' };
   }
+
   return captureSuuntoWebhookWriteLifecycleValidation(
     db,
     userID,
@@ -467,6 +503,7 @@ async function captureSuuntoWebhookWriteLifecycleGuards(
     nowMs,
     expectedCredential,
   );
+
   return validation.status === 'current' ? validation.guards : null;
 }
 
@@ -480,6 +517,7 @@ async function captureSuuntoWebhookWriteLifecycleValidation(
   const bindingRef = getSuuntoHealthWebhookAccountBindingRef(db, providerUserId, userID);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, ServiceNames.SuuntoApp);
   const tokenRef = tokenRootRef.collection('tokens').doc(providerUserId);
+
   const serviceMetaRef = db.collection('users').doc(userID)
     .collection('meta').doc(ServiceNames.SuuntoApp);
 
@@ -492,23 +530,29 @@ async function captureSuuntoWebhookWriteLifecycleValidation(
         transaction.get(serviceMetaRef),
         getUserDeletionGuardStateInTransaction(db, transaction, userID, nowMs),
       ]);
+
     const binding = parseSuuntoHealthWebhookAccountBinding(bindingSnapshot.data());
     const tokenData = liveTokenSnapshot.data() as Record<string, unknown> | undefined;
     const tokenRootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
     const serviceMeta = serviceMetaSnapshot.data() as Record<string, unknown> | undefined;
     const liveCredential = getTokenCredentialSnapshot(tokenData);
+
     const tokenCredentialGeneration = parseLifecycleGeneration(
       tokenData?.tokenCredentialGeneration,
     );
+
     const rootOAuthCredentialGeneration = parseLifecycleGeneration(
       tokenRootData?.[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD],
     );
+
     const connectionStateGeneration = parseLifecycleGeneration(
       serviceMeta?.connectionStateGeneration,
     );
+
     if (deletionGuard.shouldSkip) {
       return { status: 'user_deleted_or_deleting' };
     }
+
     if (!bindingSnapshot.exists
       || !liveTokenSnapshot.exists
       || !tokenRootSnapshot.exists
@@ -587,6 +631,7 @@ export async function resolveActiveSuuntoWebhookUserIDs(
     providerUserId,
     candidateUserIDs,
   );
+
   const statuses = await Promise.all(bindingUserIDs.map(async userID => ({
     userID,
     status: await evaluateSuuntoHealthWebhookAccountBinding(
@@ -596,6 +641,7 @@ export async function resolveActiveSuuntoWebhookUserIDs(
       nowMs,
     ),
   })));
+
   return statuses
     .filter(({ status }) => status === 'current')
     .map(({ userID }) => userID);

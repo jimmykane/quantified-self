@@ -4,6 +4,7 @@ import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '../../../shared/route-delivery-sy
 import * as logger from 'firebase-functions/logger';
 import { withHistoryExecution } from '../connection-history/context';
 import { HistoryLifecycleChangedError, type HistoryExecution } from '../connection-history/execution';
+
 vi.unmock('@sports-alliance/sports-lib');
 
 const {
@@ -30,6 +31,7 @@ const {
   const mockTransactionGet = vi.fn();
   const mockTransactionSet = vi.fn();
   const mockTransactionUpdate = vi.fn((ref: { update?: (data: unknown) => Promise<void> }, data: unknown) => ref.update?.(data));
+
   const mockRunTransaction = vi.fn(async (runner: (transaction: {
     get: typeof mockTransactionGet;
     set: typeof mockTransactionSet;
@@ -39,15 +41,18 @@ const {
     set: mockTransactionSet,
     update: mockTransactionUpdate,
   }));
+
   const mockDoc = vi.fn(() => ({
     parent: { id: 'routeDeliverySyncQueue' },
     get: mockGet,
     set: mockSet,
     update: mockUpdate,
   }));
+
   const mockCollection = vi.fn(() => ({
     doc: mockDoc,
   }));
+
   return {
     mockGet,
     mockSet,
@@ -239,6 +244,7 @@ describe('route-delivery-sync/queue', () => {
         exists: true,
         data: () => ({ processed: false, dispatchedToCloudTask: null, dateCreated: 1700000000000 }),
       });
+
     const sourceLifecycleFence = {
       connectionStateGeneration: 'connection-generation-1',
       tokenCredentialGeneration: 'token-generation-1',

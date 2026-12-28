@@ -98,6 +98,7 @@ async function deferClaimedWahooQueueItemForPendingDisconnect(
 function toArrayBuffer(payload: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(payload.byteLength);
   copy.set(payload);
+
   return copy.buffer;
 }
 
@@ -105,24 +106,31 @@ export async function processWahooWorkoutQueueItem(
   queueItem: WahooAPIWorkoutQueueItemInterface,
 ): Promise<QueueResult> {
   const userID = `${queueItem.firebaseUserID || ''}`.trim();
+
   if (!userID || await shouldSkipQueueWorkForDeletedUser(userID, ServiceNames.WahooAPI, queueItem.id, 'before_token_refresh')) {
     return markQueueItemSkipped(queueItem, undefined, 'user_deleted_or_deleting');
   }
+
   if (await isServiceDisconnectPendingForUser(userID, ServiceNames.WahooAPI)) {
     return deferQueueItemForPendingDisconnect(queueItem, undefined, {}, {
       userID,
       serviceName: ServiceNames.WahooAPI,
     });
   }
+
   const processingOwner = crypto.randomUUID();
   const claimResult: WahooQueueClaimResult = await claimWahooWorkoutQueueRevision(queueItem, processingOwner);
+
   if (claimResult === 'superseded') return QueueResult.Processed;
+
   if (claimResult === 'busy') {
     logger.info('Skipped duplicate Wahoo task while another worker owns the current revision', {
       queueItemId: queueItem.id,
     });
+
     return QueueResult.Processed;
   }
+
   let conflictSource: ProviderWorkoutConflictSource | undefined;
   let conflictAccountGuard: WahooActiveAccountGuard | undefined;
   let reservationRequest: ProviderImportEventIDRequest | undefined;
@@ -135,21 +143,25 @@ export async function processWahooWorkoutQueueItem(
         skippedReason: 'pro_access_required',
       });
     }
+
     const activeToken = await getActiveWahooTokenSnapshot(userID, queueItem.wahooUserID);
     const accountGuard = await captureWahooActiveAccountGuard(userID, queueItem.wahooUserID);
 
     const fitFile = await downloadWahooFITFile(queueItem.FITFileURI);
     const event = await EventImporterFIT.getFromArrayBuffer(toArrayBuffer(fitFile), createParsingOptions());
     event.name = event.startDate.toJSON();
+
     if (await shouldSkipQueueWorkForDeletedUser(userID, ServiceNames.WahooAPI, queueItem.id, 'before_event_write')) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
         resultStatus: 'skipped',
         skippedReason: 'user_deleted_or_deleting',
       });
     }
+
     if (!(await isClaimedWahooWorkoutQueueRevisionCurrent(queueItem, processingOwner))) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner);
     }
+
     if (await isActivitySyncOutboundEcho({
       userID,
       sourceServiceName: ServiceNames.WahooAPI,
@@ -159,11 +171,13 @@ export async function processWahooWorkoutQueueItem(
         userID,
         queueItemId: queueItem.id,
       });
+
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
         resultStatus: 'skipped',
         skippedReason: 'outbound_provider_echo',
       });
     }
+
     // Event-ID resolution persists a provider-identity reservation. Guard it
     // separately from the later event write so neither durable mutation can
     // be attributed to an account that was replaced during parsing.
@@ -199,15 +213,18 @@ export async function processWahooWorkoutQueueItem(
       queueItem.edited,
       queueItem.fitnessAppID,
     );
+
     // Event-id migration can also outlive a disconnect/reconnect. Prove this
     // inbound item still belongs to the same connection immediately before
     // the event and original-file persistence transaction.
     if (!(await isClaimedWahooWorkoutQueueRevisionCurrent(queueItem, processingOwner))) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner);
     }
+
     await assertWahooActiveAccountGuardCurrent(userID, accountGuard);
     conflictAccountGuard = accountGuard;
     conflictSource = { bytes: fitFile, format: 'fit' };
+
     const setEventResult = await setEvent(
       userID,
       eventID,
@@ -229,6 +246,7 @@ export async function processWahooWorkoutQueueItem(
         },
       },
     );
+
     await notifyNewActivityAfterPersistence(userID, ServiceNames.WahooAPI, queueItem, setEventResult,
       event.startDate, event.endDate, activeToken.data()?.dateCreated);
     await retainWahooTrainingCompletion(
@@ -244,6 +262,7 @@ export async function processWahooWorkoutQueueItem(
       undefined,
       fitFile,
     );
+
     const skippedAfterDeletionStarted = await enqueueActivitySyncAfterEventPersistence({
       userID,
       eventID,
@@ -253,12 +272,14 @@ export async function processWahooWorkoutQueueItem(
       setEventResult,
       sourceFileData: Buffer.from(fitFile),
     });
+
     if (skippedAfterDeletionStarted) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
         resultStatus: 'skipped',
         skippedReason: 'user_deleted_or_deleting',
       });
     }
+
     return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {}, true);
   } catch (caughtError) {
     let error = caughtError;
@@ -297,29 +318,37 @@ export async function processWahooWorkoutQueueItem(
 
     if (isActivityIdentityConflict(error)) {
       const guard = conflictAccountGuard;
+
       const review = guard && createProviderConflictReview(error, conflictSource, queueItem, userID, async transaction => {
         await assertWahooActiveAccountGuardCurrentInTransaction(transaction, userID, guard);
+
         return true;
       });
+
       return review ? failWahooWorkoutQueueRevision(queueItem, processingOwner, error, review)
         : failWahooWorkoutQueueRevision(queueItem, processingOwner, error);
     }
+
     if (isWahooReconnectRequiredError(error)) {
       return deferClaimedWahooQueueItemForReconnect(queueItem, userID, processingOwner);
     }
+
     if (isPendingDisconnectError(error)) {
       return deferClaimedWahooQueueItemForPendingDisconnect(queueItem, userID, processingOwner);
     }
+
     if (isWahooAccountUnavailableError(error)) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
         resultStatus: 'skipped',
         skippedReason: 'provider_not_connected',
       });
     }
+
     logger.error('Wahoo activity processing failed', {
       queueItemId: queueItem.id,
       error: getWahooErrorLogDetails(error),
     });
+
     return failWahooWorkoutQueueRevision(queueItem, processingOwner, getWahooRetryError(error));
   }
 }

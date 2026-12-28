@@ -3,17 +3,22 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 
 const mocks = vi.hoisted(() => {
   const tokenQueryGet = vi.fn();
+
   const tokenCollection = {
     limit: vi.fn(() => ({ get: tokenQueryGet })),
   };
+
   const tokenRoot = {
     collection: vi.fn(() => tokenCollection),
   };
+
   const rootCollection = {
     doc: vi.fn(() => tokenRoot),
   };
+
   const firestoreCollection = vi.fn(() => rootCollection);
   const firestore = vi.fn(() => ({ collection: firestoreCollection }));
+
   return {
     callableOptions: new Map<unknown, { memory?: string; maxInstances?: number }>(),
     enforceAppCheck: vi.fn(),
@@ -145,6 +150,7 @@ describe('Wahoo Auth Wrapper', () => {
       retryAt: Date.now() + 2_000,
       retryDeadlineAt: Date.now() + 60_000,
     };
+
     mocks.getServiceOAuth2CodeRedirectAndSaveStateToUser.mockRejectedValueOnce(
       Object.assign(new Error('Wahoo API is already being disconnected. Please retry shortly.'), {
         name: 'ServiceDisconnectInProgressError',
@@ -302,6 +308,7 @@ describe('Wahoo Auth Wrapper', () => {
       retryAt: Date.now() + 1_000,
       retryDeadlineAt: Date.now() + 90_000,
     };
+
     mocks.disconnectServiceForUser.mockRejectedValue(
       Object.assign(new Error('Wahoo credentials are being refreshed.'), {
         name: 'ServiceDisconnectInProgressError',

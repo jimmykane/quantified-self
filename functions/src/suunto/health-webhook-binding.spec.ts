@@ -25,6 +25,7 @@ function createBindingStore() {
   const queryGet = vi.fn(async () => ({ docs: querySnapshots }));
   const queryLimit = vi.fn(() => ({ get: queryGet }));
   const queryWhere = vi.fn(() => ({ limit: queryLimit }));
+
   const collection = {
     doc: vi.fn((id: string) => ({
       id,
@@ -36,11 +37,13 @@ function createBindingStore() {
     })),
     where: queryWhere,
   };
+
   const db = {
     collection: vi.fn((name: string) => {
       if (name !== SUUNTO_HEALTH_WEBHOOK_ACCOUNT_BINDINGS_COLLECTION_NAME) {
         throw new Error(`Unexpected collection ${name}`);
       }
+
       return collection;
     }),
   };
@@ -56,12 +59,15 @@ function createBindingStore() {
     ),
   ): TestSnapshot => {
     const ref = getSuuntoHealthWebhookAccountBindingRef(db as never, providerUserId, userID);
+
     const snapshot = {
       exists: true,
       id: ref.id,
       data: () => data,
     };
+
     snapshotsByID.set(ref.id, snapshot);
+
     return snapshot;
   };
 
@@ -121,12 +127,14 @@ describe('Suunto webhook account bindings', () => {
   it('resolves every matching binding from the bounded server-owned digest index', async () => {
     const first = store.setBinding('suunto-account-1', 'firebase-user-1');
     const second = store.setBinding('suunto-account-1', 'firebase-user-2');
+
     const copiedBinding = buildSuuntoHealthWebhookAccountBinding(
       'firebase-user-3',
       'suunto-account-1',
       'generation-3',
       SUUNTO_WEBHOOK_BINDING_AUTHORIZATION_SOURCES.ProviderRefresh,
     );
+
     store.setQuerySnapshots([
       second,
       {

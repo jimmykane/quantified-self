@@ -8,6 +8,7 @@ import { getNextAllowedHistoryImportDate } from '../history';
 import { SERVICE_NAME } from './constants';
 
 vi.mock('../connection-history/manual-activity', () => ({ startManualActivityHistory: vi.fn() }));
+
 vi.mock('firebase-functions/v2/https', async importOriginal => ({
   ...await importOriginal<typeof import('firebase-functions/v2/https')>(),
   onCall: (_options: unknown, handler: unknown) => handler,
@@ -19,6 +20,7 @@ const firestoreMocks = vi.hoisted(() => {
   const transactionSet = vi.fn();
   const transaction = { get: transactionGet, set: transactionSet };
   const runTransaction = vi.fn(async (runner: (value: typeof transaction) => unknown) => runner(transaction));
+
   const firestore = {
     collection: vi.fn(() => ({
       doc: vi.fn(() => ({
@@ -27,6 +29,7 @@ const firestoreMocks = vi.hoisted(() => {
     })),
     runTransaction,
   };
+
   return { metaRef, transactionGet, transactionSet, runTransaction, firestore };
 });
 
@@ -51,18 +54,23 @@ const historyMocks = vi.hoisted(() => ({
 vi.mock('firebase-admin', () => ({
   firestore: () => firestoreMocks.firestore,
 }));
+
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { delete: () => 'delete-field' },
 }));
+
 vi.mock('../history', () => ({ getNextAllowedHistoryImportDate: vi.fn() }));
+
 vi.mock('../service-disconnect-pending', () => ({
   isServiceDisconnectPendingForUser: historyMocks.isDisconnectPendingForUser,
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: deletionGuardMocks.getState,
   getUserDeletionGuardStateInTransaction: deletionGuardMocks.getStateInTransaction,
   UserDeletionGuardReadError: class UserDeletionGuardReadError extends Error {},
 }));
+
 vi.mock('./refresh-recovery', () => ({
   assertWahooConnectionAvailable: historyMocks.assertWahooConnectionAvailable,
   isWahooReconnectRequiredError: (error: unknown) => (
@@ -79,7 +87,9 @@ vi.mock('./refresh-recovery', () => ({
     )
   ),
 }));
+
 vi.mock('../tokens', () => ({ getTokenData: historyMocks.getTokenData }));
+
 vi.mock('../utils', () => ({
   ALLOWED_CORS_ORIGINS: [],
   enforceAppCheck: vi.fn(),
@@ -87,13 +97,16 @@ vi.mock('../utils', () => ({
   hasProAccess: vi.fn(),
   PRO_REQUIRED_MESSAGE: 'Pro required',
 }));
+
 vi.mock('./auth/api', () => ({
   requestWahooAPI: historyMocks.requestWahooAPI,
   WahooAPIRequestError: class WahooAPIRequestError extends Error {},
 }));
+
 vi.mock('./queue-store', () => ({
   upsertWahooWorkoutQueueItem: historyMocks.upsertWahooWorkoutQueueItem,
 }));
+
 vi.mock('./account', () => ({
   getActiveWahooTokenSnapshot: historyMocks.getActiveWahooTokenSnapshot,
   captureWahooActiveAccountGuard: historyMocks.captureWahooActiveAccountGuard,
@@ -249,6 +262,7 @@ describe('finishWahooHistoryLease', () => {
   it('keeps the original automatic cooldown anchor across pages and retries', async () => {
     const connectedAt = Date.parse('2026-07-18T00:00:00Z');
     const execution = { cooldownStartedAtMs: connectedAt, inTransaction: vi.fn() } as unknown as HistoryExecution;
+
     for (const count of [4, 8]) {
       await withHistoryExecution(execution, () => finishWahooHistoryLease('user-1', 'lease-1', new Date('2026-06-19'), new Date(connectedAt), count, true));
       expect(firestoreMocks.transactionSet).toHaveBeenLastCalledWith(firestoreMocks.metaRef,
@@ -322,7 +336,9 @@ describe('importWahooHistory account fencing', () => {
 
   describe('manual history callable', () => {
     const data = { startDate: '2026-07-10T21:00:00.000Z', endDate: '2026-07-18T20:59:59.999Z', background: true };
+
     type TestRequest = { auth: { uid: string } | null; app: { appId: string }; data: unknown };
+
     const request = (): TestRequest => ({ auth: { uid: 'user-1' }, app: { appId: 'test-app' }, data: { ...data } });
     const invoke = addWahooAPIHistoryToQueue as unknown as (request: TestRequest) => Promise<unknown>;
 
@@ -332,6 +348,7 @@ describe('importWahooHistory account fencing', () => {
       input.auth = { ...input.auth, token: kind === 'impersonated' ? { impersonatedBy: 'admin' } : {} };
       input.rawRequest = { get: () => kind === 'unsupported site' ? 'https://evil.example' : kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' };
       input.data = { ...input.data, background: kind !== 'legacy', notification: { ...target, ...(kind === 'forged origin' ? { origin: 'https://quantified-self.io' } : {}) } };
+
       if (kind === 'valid' || kind === 'beta') {
         await invoke(input);
         expect(vi.mocked(startManualActivityHistory).mock.calls[0][4]).toEqual({ ...target, origin: kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' });
@@ -376,8 +393,11 @@ describe('importWahooHistory account fencing', () => {
 
     it.each(['app-check', 'auth', 'pro'])('requires %s before background admission', async guard => {
       const input = request();
+
       if (guard === 'app-check') vi.mocked(enforceAppCheck).mockImplementation(() => { throw new HttpsError('unauthenticated', 'App Check required'); });
+
       if (guard === 'auth') input.auth = null;
+
       if (guard === 'pro') vi.mocked(hasProAccess).mockResolvedValue(false);
       await expect(invoke(input)).rejects.toMatchObject({ code: guard === 'pro' ? 'permission-denied' : 'unauthenticated' });
       expect(startManualActivityHistory).not.toHaveBeenCalled();
@@ -433,13 +453,16 @@ describe('importWahooHistory account fencing', () => {
     historyMocks.requestWahooAPI.mockResolvedValueOnce({ data: {
       workouts: Array.from({ length: size }, (_, i) => workout(i + 1, '2026-07-18T10:00:00.000Z')), total: 201,
     } });
+
     const result = await importWahooHistory('user-1', start, end, {
       execution, singlePage: true, page: 2,
     });
+
     expect(result).toMatchObject({ pagesFetched: 1, successCount: allFailed ? 0 : 1, skippedCount: allFailed ? 100 : 1 });
     expect(result.nextPage).toBe(allFailed ? 3 : undefined);
     expect(historyMocks.upsertWahooWorkoutQueueItem).toHaveBeenCalledTimes(allFailed ? 0 : 1);
     expect(execution.onQueued).toHaveBeenCalledTimes(allFailed ? 0 : 1);
+
     if (!allFailed) expect(execution.onQueued).toHaveBeenCalledWith('wahooAPIWorkoutQueue/wahoo-user-1-2');
     expect(historyMocks.requestWahooAPI).toHaveBeenCalledOnce();
   });
@@ -475,8 +498,10 @@ describe('importWahooHistory account fencing', () => {
   it('binds every history queue write to the captured Wahoo account transactionally', async () => {
     const queueTransaction = { get: vi.fn(async () => ({ data: () =>
       firestoreMocks.transactionSet.mock.calls.find(([, data]) => typeof data.historyImportLeaseOwner === 'string')?.[1] })) };
+
     historyMocks.upsertWahooWorkoutQueueItem.mockImplementationOnce(async (_item, _dispatch, authorize) => {
       await authorize(queueTransaction);
+
       return { queued: true };
     });
 
@@ -512,9 +537,11 @@ describe('importWahooHistory account fencing', () => {
     const accountChanged = Object.assign(new Error('account changed during queue write'), {
       code: 'unauthenticated',
     });
+
     historyMocks.upsertWahooWorkoutQueueItem.mockImplementationOnce(async (_item, _dispatch, authorize) => {
       historyMocks.assertWahooActiveAccountGuardCurrentInTransaction.mockRejectedValueOnce(accountChanged);
       await authorize({});
+
       return { queued: true };
     });
     historyMocks.assertWahooActiveAccountGuardCurrent

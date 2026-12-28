@@ -84,6 +84,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function getAffectedActivityRouteIds(serviceName: ServiceNames): ActivitySyncRouteId[] {
   const normalizedServiceName = normalizeServiceName(serviceName);
+
   return Object.values(ACTIVITY_SYNC_ROUTES)
     .filter((route) => (
       normalizeServiceName(route.sourceServiceName) === normalizedServiceName ||
@@ -94,6 +95,7 @@ function getAffectedActivityRouteIds(serviceName: ServiceNames): ActivitySyncRou
 
 function getAffectedRouteDeliveryRouteIds(serviceName: ServiceNames): RouteDeliverySyncRouteId[] {
   const normalizedServiceName = normalizeServiceName(serviceName);
+
   return Object.values(ROUTE_DELIVERY_SYNC_ROUTES)
     .filter((route) => (
       normalizeServiceName(route.sourceServiceName) === normalizedServiceName ||
@@ -107,13 +109,17 @@ export function getDisabledServiceSyncSettingsUpdate(
   serviceName: ServiceNames,
 ): DisabledServiceSyncSettingsUpdate {
   const activitySyncRoutes: Partial<Record<ActivitySyncRouteId, { enabled: false }>> = {};
+
   for (const routeId of getAffectedActivityRouteIds(serviceName)) {
     activitySyncRoutes[routeId] = { enabled: false };
   }
+
   const routeDeliverySyncRoutes: Partial<Record<RouteDeliverySyncRouteId, { enabled: false }>> = {};
+
   for (const routeId of getAffectedRouteDeliveryRouteIds(serviceName)) {
     routeDeliverySyncRoutes[routeId] = { enabled: false };
   }
+
   return {
     ...(Object.keys(activitySyncRoutes).length > 0 ? { activitySyncRoutes } : {}),
     ...(Object.keys(routeDeliverySyncRoutes).length > 0 ? { routeDeliverySyncRoutes } : {}),
@@ -124,13 +130,16 @@ export function getDisabledServiceSyncSettingsUpdate(
 export function getExplicitDisconnectSettingsUpdate(serviceName: ServiceNames): Record<string, unknown> {
   const markers: Record<string, unknown> = {};
   const affected = getAffectedServiceSyncRoutes(serviceName);
+
   for (const route of affected) {
     markers[getPendingDisconnectRouteRestoreMarkerKey(route)] = FieldValue.delete();
     markers[route.id] = FieldValue.delete();
   }
+
   for (const provider of [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI]) {
     markers[provider] = Object.fromEntries(affected.map(route => [route.id, FieldValue.delete()]));
   }
+
   return { serviceSyncSettings: {
     ...getDisabledServiceSyncSettingsUpdate(serviceName),
     pendingDisconnectRouteRestore: markers,
@@ -144,12 +153,14 @@ function getAffectedServiceSyncRoutes(serviceName: ServiceNames): ServiceSyncRou
     destinationServiceName: ACTIVITY_SYNC_ROUTES[routeId].destinationServiceName,
     kind: 'activity',
   }));
+
   const routeDeliveryRoutes = getAffectedRouteDeliveryRouteIds(serviceName).map((routeId): ServiceSyncRouteDescriptor => ({
     id: routeId,
     sourceServiceName: ROUTE_DELIVERY_SYNC_ROUTES[routeId].sourceServiceName,
     destinationServiceName: ROUTE_DELIVERY_SYNC_ROUTES[routeId].destinationServiceName,
     kind: 'routeDelivery',
   }));
+
   return [
     ...activityRoutes,
     ...routeDeliveryRoutes,
@@ -173,6 +184,7 @@ async function isServiceAvailableForPendingRouteRestore(
 ): Promise<boolean> {
   const serviceKey = `${serviceName}`;
   const cachedUnavailable = serviceUnavailableCache.get(serviceKey);
+
   if (cachedUnavailable !== undefined) {
     return !cachedUnavailable;
   }
@@ -181,6 +193,7 @@ async function isServiceAvailableForPendingRouteRestore(
   const metaData = asRecord(metaSnapshot.data()) as unknown as ServiceConnectionMetaFields;
   const unavailable = isServiceUnavailableForSyncConnection(metaData);
   serviceUnavailableCache.set(serviceKey, unavailable);
+
   return !unavailable;
 }
 
@@ -218,6 +231,7 @@ export async function disableActivitySyncRoutesForDisconnectedService(
     };
 
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -229,6 +243,7 @@ export async function disableActivitySyncRoutesForDisconnectedService(
       log(
         `[ActivitySyncRouteCleanup] Skipping route disable for ${disconnectedServiceName} user ${userID} because the user is missing or deletion is in progress.`,
       );
+
       return;
     }
 
@@ -236,6 +251,7 @@ export async function disableActivitySyncRoutesForDisconnectedService(
       const tokenRootSnapshot = await transaction.get(
         getServiceTokenRootDocumentRef(userID, disconnectedServiceName),
       );
+
       if (tokenRootSnapshot.exists) {
         return;
       }
@@ -245,7 +261,9 @@ export async function disableActivitySyncRoutesForDisconnectedService(
       const serviceMetaSnapshot = await transaction.get(
         getUserServiceMetaRef(db, userID, disconnectedServiceName),
       );
+
       const serviceMeta = asRecord(serviceMetaSnapshot.data());
+
       if (
         (options.expectedConnectionStateGeneration
           && serviceMeta.connectionStateGeneration !== options.expectedConnectionStateGeneration)
@@ -269,11 +287,13 @@ export async function disableActivitySyncRoutesForDisconnectedService(
 
       for (const route of getAffectedServiceSyncRoutes(disconnectedServiceName)) {
         const markerKey = getPendingDisconnectRouteRestoreMarkerKey(route);
+
         const routeSetting = asRecord(
           route.kind === 'activity'
             ? existingRouteSettings[route.id]
             : existingRouteDeliverySettings[route.id],
         );
+
         if (
           routeSetting.enabled === true ||
           existingRestoreSettings[markerKey] === true ||
@@ -315,6 +335,7 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
   const settingsRef = db.collection('users').doc(userID).collection('config').doc('settings');
   await db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -326,14 +347,17 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
       log(
         `[ActivitySyncRouteCleanup] Skipping route restore for ${serviceName} user ${userID} because the user is missing or deletion is in progress.`,
       );
+
       return;
     }
 
     const serviceMetaRef = getUserServiceMetaRef(db, userID, serviceName);
+
     if (options.expectedDisconnectLifecycleGuard) {
       const tokenRootSnapshot = await transaction.get(
         getServiceTokenRootDocumentRef(userID, serviceName),
       );
+
       if (!doesRootMatchServiceDisconnectLifecycleGuard(
         tokenRootSnapshot.exists
           ? tokenRootSnapshot.data() as Record<string, unknown>
@@ -343,9 +367,11 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
         return;
       }
     }
+
     if (options.requireServiceConnected || options.expectedConnectionStateGeneration) {
       const serviceMetaSnapshot = await transaction.get(serviceMetaRef);
       const serviceMeta = asRecord(serviceMetaSnapshot.data());
+
       if (
         (options.requireServiceConnected
           && serviceMeta.connectionState !== SERVICE_CONNECTION_STATES.Connected)
@@ -374,6 +400,7 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
       const hasLegacyFlatMarker = restoreSettings[route.id] === true;
       const hasLegacyServiceMarker = serviceRestoreSettings[route.id] === true;
       const canSafelyMigrateLegacyMarker = !isRouteIdSharedAcrossSyncKinds(route.id);
+
       const hasRestoreMarker = hasCurrentMarker || (
         canSafelyMigrateLegacyMarker && (hasLegacyFlatMarker || hasLegacyServiceMarker)
       );
@@ -385,6 +412,7 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
         if (hasLegacyFlatMarker) {
           restoreMarkerUpdates[route.id] = FieldValue.delete();
         }
+
         if (hasLegacyServiceMarker) {
           legacyServiceRestoreMarkerUpdates[route.id] = FieldValue.delete();
         }
@@ -400,12 +428,15 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
         } else {
           routeDeliveryUpdates[route.id as RouteDeliverySyncRouteId] = { enabled: true };
         }
+
         if (hasCurrentMarker) {
           restoreMarkerUpdates[markerKey] = FieldValue.delete();
         }
+
         if (hasLegacyFlatMarker) {
           restoreMarkerUpdates[route.id] = FieldValue.delete();
         }
+
         if (hasLegacyServiceMarker) {
           legacyServiceRestoreMarkerUpdates[route.id] = FieldValue.delete();
         }
@@ -421,6 +452,7 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
       Object.keys(routeDeliveryUpdates).length === 0 &&
       Object.keys(restoreMarkerUpdates).length === 0
     ) === false;
+
     if (!hasSettingsUpdate && !options.clearRouteRestoreMarker) {
       return;
     }
@@ -429,9 +461,11 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
       const nextServiceSyncSettings: Record<string, unknown> = {
         pendingDisconnectRouteRestore: restoreMarkerUpdates,
       };
+
       if (Object.keys(routeUpdates).length > 0) {
         nextServiceSyncSettings.activitySyncRoutes = routeUpdates;
       }
+
       if (Object.keys(routeDeliveryUpdates).length > 0) {
         nextServiceSyncSettings.routeDeliverySyncRoutes = routeDeliveryUpdates;
       }
@@ -440,6 +474,7 @@ export async function restoreActivitySyncRoutesForPendingDisconnectClear(
         serviceSyncSettings: nextServiceSyncSettings,
       }, { merge: true });
     }
+
     if (options.clearRouteRestoreMarker) {
       transaction.set(serviceMetaRef, {
         routeRestorePending: FieldValue.delete(),
