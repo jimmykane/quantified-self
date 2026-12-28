@@ -192,7 +192,7 @@ describe('RoutesPageComponent', () => {
         expect(template).not.toContain('class="route-provenance-item"');
     });
 
-    it('uses a bounded two-axis scroll shell for the routes table', () => {
+    it('lets the page own vertical scrolling while keeping wide route columns scrollable', () => {
         const template = readFileSync(
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.html'),
             'utf8',
@@ -202,17 +202,16 @@ describe('RoutesPageComponent', () => {
             'utf8',
         );
 
-        expect(template).toContain('class="route-table-shell"');
+        expect(template).toContain('class="route-table-shell" tabindex="0"');
         expect(template).not.toContain('class="route-table-scroll"');
         expect(styles).toContain('.route-table-shell');
         expect(styles).toContain('--route-table-min-width: 114rem;');
-        expect(styles).toContain('max-height: min(72vh, 48rem);');
+        const tableShellStyles = styles.match(/\.route-table-shell\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
+        expect(tableShellStyles).not.toContain('max-height');
         expect(styles).toContain('max-width: 100%;');
         expect(styles).toContain('min-width: 0;');
         expect(styles).toContain('overflow: auto;');
-        expect(styles).toContain('overscroll-behavior: contain;');
-        expect(styles).toContain('scrollbar-gutter: stable;');
-        expect(styles).toContain('-webkit-overflow-scrolling: touch;');
+        expect(tableShellStyles).not.toContain('overscroll-behavior: contain');
         expect(styles).not.toContain('.route-table-scroll');
         expect(styles).not.toContain('touch-action: pan-x pan-y;');
         const selectionToolbarStyles = styles.match(/\.route-selection-toolbar\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';

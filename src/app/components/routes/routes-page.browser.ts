@@ -1,0 +1,97 @@
+import { ApplicationRef, Component, DoBootstrap, NgModule, signal } from '@angular/core';
+import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
+import { BrowserModule, platformBrowser } from '@angular/platform-browser';
+import { RouterModule } from '@angular/router';
+import { AppThemes, User } from '@sports-alliance/sports-lib';
+import { EMPTY, of } from 'rxjs';
+import type { FirestoreRouteJSON } from '@shared/app-route.interface';
+import { AppAuthService } from '../../authentication/app.auth.service';
+import { AppAnalyticsService } from '../../services/app.analytics.service';
+import { AppFileService } from '../../services/app.file.service';
+import { AppHapticsService } from '../../services/app.haptics.service';
+import { AppOriginalFileDownloadService } from '../../services/app.original-file-download.service';
+import { AppProcessingService } from '../../services/app.processing.service';
+import { AppRouteGPXExportService } from '../../services/app.route-gpx-export.service';
+import { AppRouteReprocessService } from '../../services/app.route-reprocess.service';
+import { AppRouteSendService } from '../../services/app.route-send.service';
+import { AppRouteService } from '../../services/app.route.service';
+import { AppRouteUploadService } from '../../services/app.route-upload.service';
+import { AppThemeService } from '../../services/app.theme.service';
+import { AppEventColorService } from '../../services/color/app.event.color.service';
+import { AppUserService } from '../../services/app.user.service';
+import { LoggerService } from '../../services/logger.service';
+import { MapboxLoaderService } from '../../services/mapbox-loader.service';
+import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
+import { RoutesPageComponent } from './routes-page.component';
+
+const user = new User('synthetic-route-owner');
+
+const routes: FirestoreRouteJSON[] = Array.from({ length: 25 }, (_, index) => ({
+  id: 'route-' + index,
+  userID: user.uid,
+  name: 'Synthetic route ' + (index + 1),
+  srcFileType: 'gpx',
+  createdAt: new Date(Date.UTC(2026, 8, index + 1)),
+  stats: { Distance: 10000, Ascent: 120, Descent: 100 },
+  routes: [],
+  routeCount: 1,
+  waypointCount: 0,
+  pointCount: 200,
+  activityTypes: ['Running'],
+  streamTypes: [],
+  originalFiles: [],
+}));
+
+@Component({
+  selector: 'app-routes-page-browser-fixture',
+  standalone: false,
+  template: '<app-routes-page />',
+})
+class RoutesPageBrowserFixture {}
+
+@NgModule({
+  imports: [BrowserModule, RoutesPageComponent, RouterModule.forRoot([], { initialNavigation: 'disabled' })],
+  declarations: [RoutesPageBrowserFixture],
+  providers: [
+    { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
+    { provide: AppAuthService, useValue: { getUser: async () => user } },
+    { provide: AppUserService, useValue: {
+      hasProAccessSignal: signal(true),
+      watchSuuntoRouteCatchUpPromptContext: () => EMPTY,
+      watchGarminRouteSendContext: () => EMPTY,
+      watchActivityServiceConnectionState: () => of({}),
+    } },
+    { provide: AppRouteService, useValue: {
+      getAllRoutes: () => of(routes),
+      getRouteCount: async () => routes.length,
+      getOriginalRouteFiles: (route: FirestoreRouteJSON) => route.originalFiles,
+    } },
+    { provide: AppAnalyticsService, useValue: { logRoutesPageView: () => undefined, logSavedRouteAction: () => undefined } },
+    { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '#16B4EA' } },
+    { provide: AppHapticsService, useValue: { selection: () => undefined } },
+    { provide: AppFileService, useValue: { getExtensionFromPath: () => 'gpx' } },
+    { provide: AppOriginalFileDownloadService, useValue: {} },
+    { provide: AppProcessingService, useValue: {} },
+    { provide: AppRouteGPXExportService, useValue: {} },
+    { provide: AppRouteReprocessService, useValue: {} },
+    { provide: AppRouteSendService, useValue: {} },
+    { provide: AppRouteUploadService, useValue: {} },
+    { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
+    // The table fixture deliberately exercises the offline map fallback without a Mapbox connection.
+    { provide: MapboxLoaderService, useValue: { createMap: async () => { throw new Error('Offline fixture'); } } },
+    { provide: LoggerService, useValue: { warn: console.warn, error: console.warn, log: console.log } },
+    { provide: ShellNavigationEffectsService, useValue: {
+      getRestoredListState: () => undefined,
+      registerHistoryState: () => () => undefined,
+      workspaceListReadOptions: () => undefined,
+      markListReady: () => undefined,
+    } },
+  ],
+})
+class RoutesPageBrowserModule implements DoBootstrap {
+  ngDoBootstrap(app: ApplicationRef): void {
+    app.bootstrap(RoutesPageBrowserFixture);
+  }
+}
+
+platformBrowser().bootstrapModule(RoutesPageBrowserModule).catch(error => console.error(error));
