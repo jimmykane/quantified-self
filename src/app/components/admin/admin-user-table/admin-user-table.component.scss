@@ -120,10 +120,15 @@ table {
     }
 }
 
-.mat-column-actions {
-    background: var(--mat-sys-surface-container-low);
+// The sticky cells cover horizontally scrolling content and need an opaque surface.
+table .mat-column-actions {
+    background: var(--mat-sys-surface-container-lowest);
     white-space: nowrap;
     border-inline-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+:host-context(.dark-theme) .mat-column-actions {
+    background: var(--mat-sys-surface);
 }
 
 @media (max-width: 600px) {

@@ -205,6 +205,13 @@ export async function checkAdminPages({ send, url, awaitUi, visibleText, evaluat
     await evaluate('Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished.catch(() => {})))');
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'No page overflow');
 
+    if (name.startsWith('after-users')) {
+      const opaque = await evaluate(`Array.from(document.querySelectorAll('app-admin-user-table .mat-column-actions'))
+        .map(cell => getComputedStyle(cell).backgroundColor)`);
+
+      assert.ok(opaque.length >= 2 && opaque.every(color => color.startsWith('rgb(')), name + ' requires opaque sticky action cells, got ' + JSON.stringify(opaque));
+    }
+
     if (!directory) return;
     await mkdir(directory, { recursive: true });
     const screenshot = await send('Page.captureScreenshot', { format: 'png' });

@@ -169,8 +169,8 @@
                 </ng-container>
 
                 <ng-container matColumnDef="actions" stickyEnd>
-                    <th mat-header-cell *matHeaderCellDef>Actions</th>
-                    <td mat-cell *matCellDef="let row">
+                    <th mat-header-cell *matHeaderCellDef class="mat-column-sticky">Actions</th>
+                    <td mat-cell *matCellDef="let row" class="mat-column-sticky">
                         @if (row.user.demo || (!row.isAdmin && row.role === 'free' && !row.user.disabled
                             && row.user.onboardingCompleted && !row.user.hasSubscribedOnce && !row.connectedServices.length
                             && row.user.eventStats?.total === 0 && row.user.routeStats?.total === 0)) {

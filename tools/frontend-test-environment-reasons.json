@@ -27,6 +27,10 @@
     "environment": "angular",
     "reason": "Renders the Material trial settings page with TestBed to verify choice bindings, confirmation, loading states, feedback and account-safe teardown."
   },
+  "src/app/components/admin/admin-demo-accounts/demo-dialog.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to inject Material dialog data, MatDialogRef, AdminService and haptics while exercising preview invalidation and confirmation."
+  },
   "src/app/components/admin/admin-inactive-accounts/admin-inactive-accounts.component.spec.ts": {
     "environment": "angular",
     "reason": "Renders the standalone Admin route with TestBed and Material controls to verify settings bindings, explicit enforcement confirmation, pagination, haptics and account-safe teardown."
