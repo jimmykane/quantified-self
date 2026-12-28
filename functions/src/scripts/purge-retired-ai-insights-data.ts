@@ -78,6 +78,7 @@ function assertBatchSize(value: number): number {
       `batchSize must be an integer between 1 and ${MAX_RETIRED_AI_INSIGHTS_PURGE_BATCH_SIZE}.`,
     );
   }
+
   return value;
 }
 
@@ -87,11 +88,13 @@ async function countCollectionGroup(
 ): Promise<number> {
   const aggregate = await db.collectionGroup(collectionGroup).count().get();
   const count = aggregate.data().count;
+
   if (!Number.isSafeInteger(count) || count < 0) {
     throw new RetiredAiInsightsPurgeError(
       `Firestore returned an invalid document count for ${collectionGroup}.`,
     );
   }
+
   return count;
 }
 
@@ -99,9 +102,11 @@ async function countRetiredAiInsightsData(
   db: RetiredAiInsightsPurgeFirestore,
 ): Promise<RetiredAiInsightsPurgeCounts> {
   const counts = createCounts(0);
+
   for (const collectionGroup of RETIRED_AI_INSIGHTS_COLLECTION_GROUPS) {
     counts[collectionGroup] = await countCollectionGroup(db, collectionGroup);
   }
+
   return counts;
 }
 
@@ -154,10 +159,12 @@ async function purgeCollectionGroup(
   logger: RetiredAiInsightsPurgeLogger,
 ): Promise<number> {
   let deleted = 0;
+
   while (true) {
     const snapshot = await db.collectionGroup(collectionGroup)
       .limit(batchSize)
       .get();
+
     if (snapshot.empty) {
       return deleted;
     }
@@ -171,6 +178,7 @@ async function purgeCollectionGroup(
         code: error.code,
         failedAttempts: error.failedAttempts,
       });
+
       return error.failedAttempts < 3;
     });
 
@@ -195,9 +203,11 @@ export async function purgeRetiredAiInsightsData(
   options: RetiredAiInsightsPurgeOptions,
 ): Promise<RetiredAiInsightsPurgeResult> {
   const execute = options.execute === true;
+
   const batchSize = assertBatchSize(
     options.batchSize ?? DEFAULT_RETIRED_AI_INSIGHTS_PURGE_BATCH_SIZE,
   );
+
   const logger = options.logger ?? defaultLogger;
   const found = await countRetiredAiInsightsData(options.db);
 
@@ -205,10 +215,12 @@ export async function purgeRetiredAiInsightsData(
     logger.info(
       `[RetiredAiInsightsPurge] Dry run found ${JSON.stringify(found)} collection-group document(s).`,
     );
+
     return { found, deleted: createCounts(0), remaining: { ...found } };
   }
 
   const deleted = createCounts(0);
+
   for (const collectionGroup of RETIRED_AI_INSIGHTS_COLLECTION_GROUPS) {
     deleted[collectionGroup] = await purgeCollectionGroup(
       options.db,
@@ -219,9 +231,11 @@ export async function purgeRetiredAiInsightsData(
   }
 
   const remaining = await countRetiredAiInsightsData(options.db);
+
   const remainingGroups = RETIRED_AI_INSIGHTS_COLLECTION_GROUPS.filter(
     collectionGroup => remaining[collectionGroup] !== 0,
   );
+
   if (remainingGroups.length > 0) {
     throw new RetiredAiInsightsPurgeError(
       `Retired AI Insights purge stopped with documents remaining in ${remainingGroups.join(', ')}.`,
@@ -233,11 +247,13 @@ export async function purgeRetiredAiInsightsData(
 
 function parseProjectId(value: string | undefined): string {
   const projectId = `${value || ''}`.trim();
+
   if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
     throw new RetiredAiInsightsPurgeError(
       'A valid --project=<firebase-project-id> argument is required.',
     );
   }
+
   return projectId;
 }
 
@@ -280,10 +296,13 @@ export async function runRetiredAiInsightsPurgeCli(
   args: readonly string[] = process.argv.slice(2),
 ): Promise<RetiredAiInsightsPurgeResult> {
   const options = parseRetiredAiInsightsPurgeArgs(args);
+
   if (admin.apps.length === 0) {
     admin.initializeApp({ projectId: options.projectId });
   }
+
   const configuredProjectId = admin.app().options.projectId;
+
   if (configuredProjectId !== options.projectId) {
     throw new RetiredAiInsightsPurgeError(
       `Firebase Admin is configured for ${configuredProjectId || 'an unknown project'}, not ${options.projectId}.`,
@@ -311,6 +330,7 @@ if (require.main === module) {
         const errorRecord = error && typeof error === 'object'
           ? error as { code?: unknown; name?: unknown }
           : {};
+
         console.error('[RetiredAiInsightsPurge] Failed.', {
           errorName: typeof errorRecord.name === 'string'
             ? errorRecord.name
@@ -321,6 +341,7 @@ if (require.main === module) {
             : 'unknown',
         });
       }
+
       process.exitCode = 1;
     });
 }

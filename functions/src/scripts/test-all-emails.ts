@@ -45,18 +45,22 @@ export interface TestMailDocument extends ReturnType<typeof newEmailDeliveryFiel
 export function parseTestEmailArguments(args: readonly string[]): TestEmailArguments {
     const projectArguments = args.filter(value => value.startsWith('--project='));
     const templateArguments = args.filter(value => value.startsWith('--templates='));
+
     const unsupportedFlags = args.filter(value =>
         value.startsWith('--')
         && value !== '--inline'
         && !value.startsWith('--project=')
         && !value.startsWith('--templates=')
     );
+
     const positionalArguments = args.filter(value => !value.startsWith('--'));
     const projectId = projectArguments[0]?.slice('--project='.length).trim();
+
     const templateIds = templateArguments[0]?.slice('--templates='.length)
         .split(',')
         .map(value => value.trim())
         .filter(Boolean);
+
     if (
         unsupportedFlags.length > 0
         || positionalArguments.length !== 1
@@ -87,6 +91,7 @@ export function buildTestMailDocument(
     renderer: LocalEmailTemplateRenderer,
 ): TestMailDocument {
     const isFounderNote = template.id === 'registration_welcome';
+
     const baseDocument = {
         ...newEmailDeliveryFields(),
         to: targetEmail,
@@ -140,6 +145,7 @@ export async function sendTestEmails(
     initializeAdmin(projectId);
     const templates = selectSeedableTemplates(templateIds);
     let uid: string | undefined;
+
     try {
         uid = (await admin.auth().getUserByEmail(targetEmail)).uid;
     } catch (error) {
@@ -147,16 +153,20 @@ export async function sendTestEmails(
         // failures must abort instead of silently dropping known UID ownership.
         if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error;
     }
+
     const previewCases = templates.flatMap(template =>
         template.previewCases.map(preview => ({ template, preview }))
     );
+
     const modeDescription = inline
         ? 'locally rendered inline smoke tests (no template seeding required)'
         : 'Firestore-template smoke tests';
+
     logger.info(`Queueing ${previewCases.length} ${modeDescription} for ${targetEmail}.`);
 
     const db = admin.firestore();
     const renderer = createLocalEmailTemplateRenderer(TEMPLATES_ROOT);
+
     const messages = previewCases.map(({ template, preview }) => ({
         ref: db.collection(MAIL_COLLECTION).doc(),
         data: {
@@ -169,8 +179,10 @@ export async function sendTestEmails(
     await db.runTransaction(async transaction => {
         if (uid) {
             const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
             if (guard.shouldSkip) throw new Error('Cannot queue test mail for a missing or deleting account.');
         }
+
         for (const message of messages) transaction.set(message.ref, message.data);
     });
     logger.info(`All ${modeDescription} were queued. development_update was excluded.`);

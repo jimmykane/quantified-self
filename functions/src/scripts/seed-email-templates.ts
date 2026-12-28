@@ -9,6 +9,7 @@ const TEMPLATES_DIR = path.join(__dirname, '../../templates');
 function parseTemplateFilter(args: readonly string[]): readonly string[] | undefined {
     const inline = args.find(arg => arg.startsWith('--templates='));
     const templatesFlagIndex = args.indexOf('--templates');
+
     const raw = inline?.slice('--templates='.length)
         || (templatesFlagIndex >= 0 ? args[templatesFlagIndex + 1] : undefined);
 
