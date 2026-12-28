@@ -58,6 +58,7 @@ interface RequestError extends Error {
 const GARMIN_CALLBACK_QUEUE_CONCURRENCY = 10;
 export const GARMIN_ACTIVITY_WEBHOOK_MAX_FILES = 10_000;
 export const GARMIN_ACTIVITY_WEBHOOK_MAX_BYTES = 10 * 1024 * 1024;
+
 // QS worker safety limits, not claimed Garmin API file-size guarantees.
 export const GARMIN_ACTIVITY_MAX_RESPONSE_BYTES = 128 * 1024 * 1024;
 export const GARMIN_ACTIVITY_DOWNLOAD_TIMEOUT_MS = 60_000;
@@ -78,12 +79,15 @@ interface GarminActivityQueueInput {
 
 function parseGarminActivityFileForQueue(activityFile: GarminAPIActivityFileInterface): GarminActivityQueueInput {
   const callbackURL = normalizeGarminActivityCallbackURL(activityFile?.callbackURL);
+
   if (!callbackURL || typeof activityFile.userId !== 'string' || !activityFile.userId
     || activityFile.userId.length > 512 || !['FIT', 'TCX', 'GPX'].includes(activityFile.fileType)) {
     throw new Error('Invalid Garmin activity file callback.');
   }
+
   const callbackParams = new URL(callbackURL).searchParams;
   const activityFileID = activityFile.summaryId || callbackParams.get('id');
+
   if (!activityFileID) {
     throw new Error('Garmin activity file callback is missing activity file id.');
   }
@@ -113,9 +117,11 @@ async function mapWithConcurrency<T>(
   await Promise.all(Array.from({ length: workerCount }, async () => {
     while (!hasFatalError) {
       const index = nextIndex++;
+
       if (index >= items.length) {
         return;
       }
+
       try {
         await mapper(items[index], index);
       } catch (error) {
@@ -182,6 +188,7 @@ async function skipDisconnectedGarminQueueItem(
 ): Promise<QueueResult.Processed | null> {
   const expected = { ...queueItem };
   const meta = await getServiceConnectionMeta(firebaseUserID, ServiceNames.GarminAPI);
+
   // Missing credentials alone are not proof of a completed disconnect. Require
   // the cleared lifecycle AND a confirmed empty server-owned account projection.
   if (meta?.connectionState !== undefined
@@ -190,6 +197,7 @@ async function skipDisconnectedGarminQueueItem(
     || !Array.isArray(meta.connectionAccounts) || meta.connectionAccounts.length !== 0) return null;
 
   if (!expected.ref) throw new Error('Missing Garmin queue document reference.');
+
   const completion = {
     processed: true,
     processedAt: Date.now(),
@@ -197,6 +205,7 @@ async function skipDisconnectedGarminQueueItem(
     skippedReason: 'service_disconnected',
     callbackURL: FieldValue.delete(),
   };
+
   const result = await updateQueueItemIfUserActive({
     queueItemDocument: expected.ref,
     queueItemId: expected.id,
@@ -214,18 +223,22 @@ async function skipDisconnectedGarminQueueItem(
         || current.userID !== expected.userID
         || current.dateCreated !== expected.dateCreated
         || current.queueRevision !== expected.queueRevision) return false;
+
       if (!hasSameGarminActivityFilePayload(current, expected)) {
         // Keep the existing Cloud Task alive: this row still has its dispatch
         // marker, so acknowledging it would strand the refreshed payload.
         throw new Error('Garmin queue payload changed during disconnect check.');
       }
+
       return true;
     },
   });
+
   if (result === QueueItemUserGuardedUpdateResult.Updated) {
     recordImportCompletion(expected.ref.parent.id, completion);
     logger.info('[GarminWorkoutQueue] Import skipped after disconnect.', { queueItemId: expected.id, reason: 'service_disconnected' });
   }
+
   return QueueResult.Processed;
 }
 
@@ -237,18 +250,23 @@ export const insertGarminAPIActivityFileToQueue = functions.region('europe-west2
 }).https.onRequest(async (req, res) => {
   if (!authenticateGarminWebhook(req, res, 'insertGarminAPIActivityFileToQueue')) return;
   const activityFiles: GarminAPIActivityFileInterface[] = req.body?.activityFiles;
+
   if ((req.rawBody && req.rawBody.length > GARMIN_ACTIVITY_WEBHOOK_MAX_BYTES)
     || !Array.isArray(activityFiles) || activityFiles.length > GARMIN_ACTIVITY_WEBHOOK_MAX_FILES) {
     logger.warn('[GarminWebhook] Dropped invalid or oversized activity delivery');
     res.status(200).send();
+
     return;
   }
+
   let queueItems: GarminActivityQueueInput[];
+
   try {
     queueItems = activityFiles.map(parseGarminActivityFileForQueue);
   } catch {
     logger.warn('[GarminWebhook] Dropped invalid activity callbacks');
     res.status(200).send();
+
     return;
   }
 
@@ -256,14 +274,17 @@ export const insertGarminAPIActivityFileToQueue = functions.region('europe-west2
   const activitySyncCutoffByGarminUserID = new Map<string, number>();
   const connectionMetaByGarminUserID = new Map<string, Awaited<ReturnType<typeof getServiceConnectionMeta>>>();
   const distinctGarminUserIDs = Array.from(new Set(queueItems.map((queueItem) => queueItem.userID)));
+
   try {
     await mapWithConcurrency(distinctGarminUserIDs, GARMIN_CALLBACK_QUEUE_CONCURRENCY, async (garminUserID) => {
       const firebaseUserID = await resolveFirebaseUserIDForGarminUserID(garminUserID);
       firebaseUserIDByGarminUserID.set(garminUserID, firebaseUserID);
+
       if (firebaseUserID) {
         const meta = await getServiceConnectionMeta(firebaseUserID, ServiceNames.GarminAPI);
         connectionMetaByGarminUserID.set(garminUserID, meta);
         const cutoffMs = meta?.activitySyncCutoffMs;
+
         if (typeof cutoffMs === 'number' && Number.isFinite(cutoffMs) && cutoffMs > 0) {
           activitySyncCutoffByGarminUserID.set(garminUserID, cutoffMs);
         }
@@ -272,26 +293,33 @@ export const insertGarminAPIActivityFileToQueue = functions.region('europe-west2
   } catch (e: unknown) {
     logger.error(e);
     res.status(500).send();
+
     return;
   }
 
   const queueableItems = queueItems.flatMap((queueItem) => {
     const firebaseUserID = firebaseUserIDByGarminUserID.get(queueItem.userID);
+
     if (!firebaseUserID) {
       logger.warn('Skipping Garmin activity file webhook because no local token/user is connected.', {
         provider: 'Garmin',
         userID: queueItem.userID,
         activityFileID: queueItem.activityFileID,
       });
+
       return [];
     }
+
     const cutoffMs = activitySyncCutoffByGarminUserID.get(queueItem.userID);
     const recordingStartMs = typeof queueItem.startTimeInSeconds === 'number' ? queueItem.startTimeInSeconds * 1000 : NaN;
+
     const suppressAutomaticActivitySync = cutoffMs !== undefined
       && (!Number.isFinite(recordingStartMs) || recordingStartMs < cutoffMs);
+
     const historyRestoration = getGarminActivityHistoryRestoration(
       connectionMetaByGarminUserID.get(queueItem.userID), queueItem.userID, queueItem.startTimeInSeconds,
     );
+
     return [{
       ...queueItem,
       firebaseUserID,
@@ -301,6 +329,7 @@ export const insertGarminAPIActivityFileToQueue = functions.region('europe-west2
   });
 
   const queueItemRefs: admin.firestore.DocumentReference[] = [];
+
   try {
     await mapWithConcurrency(queueableItems, GARMIN_CALLBACK_QUEUE_CONCURRENCY, async (queueItem) => {
       try {
@@ -313,16 +342,20 @@ export const insertGarminAPIActivityFileToQueue = functions.region('europe-west2
             reason: e.code,
             activityFileID: queueItem.activityFileID,
           });
+
           return;
         }
+
         throw e;
       }
     });
   } catch (e: unknown) {
     logger.error(e);
     res.status(500).send();
+
     return;
   }
+
   logger.info(`Inserted to queue ${queueItemRefs.length} Garmin activity files. Skipped ${queueItems.length - queueItemRefs.length} files.`);
   res.status(200).send();
 });
@@ -340,6 +373,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
   // Use UserID for cache key as it's stable, unlike access tokens
   const recordedOwner = typeof queueItem.firebaseUserID === 'string' ? queueItem.firebaseUserID.trim() : '';
   const userKey = `GarminAPI:${queueItem.userID}${recordedOwner ? `:${recordedOwner}` : ''}`;
+
   // An owned job must never borrow another Firebase user's connection after an
   // account transfer. Legacy unowned rows retain their existing lookup policy.
   const tokenQuery = () => (recordedOwner
@@ -352,14 +386,17 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
   if (tokenCache) {
     let tokenPromise = tokenCache.get(userKey);
+
     if (!tokenPromise) {
       tokenPromise = tokenQuery();
       tokenCache.set(userKey, tokenPromise);
     }
+
     try {
       tokenQuerySnapshots = await tokenPromise;
     } catch (e: any) {
       logger.error(e);
+
       return increaseRetryCountForQueueItem(queueItem, e, 1, bulkWriter);
     }
   } else {
@@ -369,14 +406,18 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
   if (!tokenQuerySnapshots.size) {
     if (recordedOwner) {
       const skipped = await skipDisconnectedGarminQueueItem(queueItem, recordedOwner);
+
       if (skipped) return skipped;
     }
+
     logger.warn(QueueLogs.NO_TOKEN_FOUND.replace('${id}', queueItem.id));
+
     return moveToDeadLetterQueue(queueItem, new Error(QueueErrors.NO_TOKEN_FOUND), bulkWriter, 'NO_TOKEN_FOUND');
   }
 
   // The parent of the token document is the 'tokens' collection, and its parent is the User document.
   const firebaseUserID = tokenQuerySnapshots.docs[0].ref.parent.parent!.id;
+
   if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_token_refresh')) {
     return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
   }
@@ -387,6 +428,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
   // Use getTokenData (Shared) to handle auto-refresh if needed
   let serviceToken;
+
   try {
     serviceToken = await getTokenData(tokenQuerySnapshots.docs[0], ServiceNames.GarminAPI);
   } catch (e: any) {
@@ -405,14 +447,19 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         taskRecoveryGeneration,
       });
     }
+
     if (isTokenRefreshSkippedForDeletedUserError(e)) {
       logger.warn(`Skipping Garmin queue item ${queueItem.id} because user ${firebaseUserID} is missing or deletion is in progress.`);
+
       return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
     }
+
     if (isTokenUseSkippedForPendingDisconnectError(e)) {
       logger.warn(`Deferring Garmin queue item ${queueItem.id} because service disconnect is pending for user ${firebaseUserID}.`);
+
       return deferGarminQueueItemForPendingDisconnect(queueItem, firebaseUserID, bulkWriter);
     }
+
     if (e instanceof TerminalServiceAuthError) {
       logger.warn(`Garmin token for queue item ${queueItem.id} requires reconnect; moving item to DLQ with ${e.dlqContext}.`, {
         queueItemID: queueItem.id,
@@ -421,13 +468,17 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         providerUserId: e.providerUserId,
         dlqContext: e.dlqContext,
       });
+
       return moveToDeadLetterQueue(queueItem, e, bulkWriter, e.dlqContext);
     }
+
     logger.error(`Failed to get/refresh token for ${queueItem.id}: ${e.message}`);
+
     return increaseRetryCountForQueueItem(queueItem, e, 1, bulkWriter);
   }
 
   let result;
+
   const downloadActivity = () => requestPromise.get({
     headers: { Authorization: `Bearer ${serviceToken.accessToken}` },
     encoding: null,
@@ -436,17 +487,22 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
     timeout: GARMIN_ACTIVITY_DOWNLOAD_TIMEOUT_MS,
     maxResponseBytes: GARMIN_ACTIVITY_MAX_RESPONSE_BYTES,
   });
+
   const handleDownloadFailure = async (error: unknown): Promise<QueueResult> => {
     // Do not retain provider bodies, fetch error text or signed URLs.
     const safeError = new Error('Garmin activity download failed.');
+
     if (error instanceof requestPromise.ResponseBodyTooLargeError) {
       return moveToDeadLetterQueue(queueItem, safeError, bulkWriter, 'GARMIN_ACTIVITY_FILE_TOO_LARGE');
     }
+
     const status = (error as RequestError | null)?.statusCode;
     logger.warn('[GarminActivity] Download failed', { queueItemID: queueItem.id, status: typeof status === 'number' ? status : null });
+
     if (status === 410) {
       return moveToDeadLetterQueue(queueItem, safeError, bulkWriter, 'RESOURCE_GONE');
     }
+
     return increaseRetryCountForQueueItem(queueItem, safeError, 1, bulkWriter);
   };
 
@@ -466,9 +522,11 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
   let reservationRequest: ProviderImportEventIDRequest | undefined;
   let conflictSource: ProviderWorkoutConflictSource | undefined;
   let parsedFromFIT = queueItem.activityFileType === 'FIT';
+
   try {
     logger.info(`File size: ${result.byteLength || result.length} bytes for queue item ${queueItem.id}`);
     let event;
+
     switch (queueItem.activityFileType) {
       case 'FIT':
         event = await EventImporterFIT.getFromArrayBuffer(result, createParsingOptions());
@@ -479,8 +537,10 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         } catch {
           logger.error('Could not decode as GPX trying as FIT');
         }
+
         if (!event) {
           logger.info('Starting timer: DownloadFileRetry');
+
           // Retry as FIT if GPX failed (Legacy fallback?)
           // Note: We use the same URL
           try {
@@ -488,11 +548,13 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
           } catch (error) {
             return handleDownloadFailure(error);
           }
+
           logger.info('Ending timer: DownloadFileRetry');
           logger.info(`Downloaded ${queueItem.activityFileType} (retry as FIT) for ${queueItem.id}`);
           parsedFromFIT = true;
           event = await EventImporterFIT.getFromArrayBuffer(result, createParsingOptions());
         }
+
         break;
       case 'TCX':
         event = await EventImporterTCX.getFromXML(
@@ -501,8 +563,10 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         );
         break;
     }
+
     event.name = event.startDate.toJSON(); // @todo improve
     logger.info(`Created Event from FIT file of ${queueItem.id} and token user ${(serviceToken as any).userID}`);
+
     const metaData = new GarminAPIEventMetaData(
       queueItem.userID,
       queueItem.activityFileID,
@@ -524,9 +588,11 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
     };
     let eventID = await resolveProviderImportEventID(reservationRequest, id => { retainedDuplicateEventID = id; });
     importedEventID = eventID;
+
     if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_event_write')) {
       return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
     }
+
     conflictSource = { bytes: result, format: parsedFromFIT ? 'fit' : queueItem.activityFileType === 'TCX' ? 'tcx' : 'gpx' };
 
     const authorize = authorizeIndependentRecording(attemptedQueueItem, firebaseUserID,
@@ -558,6 +624,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
     if (!bulkWriter) await notifyNewActivityAfterPersistence(firebaseUserID, ServiceNames.GarminAPI, queueItem,
       setEventResult, event.startDate, event.endDate, tokenQuerySnapshots.docs[0].data().dateCreated);
+
     if (parsedFromFIT) {
       await retainGarminFITWorkoutReferences(
         admin.firestore(),
@@ -570,6 +637,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         fitActivityReferencesFromEvent(event),
       );
     }
+
     if (!bulkWriter) {
       if (await shouldSkipQueueWorkForDeletedUser(firebaseUserID, ServiceNames.GarminAPI, queueItem.id, 'before_activity_sync_enqueue')) {
         return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
@@ -591,7 +659,9 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
         }
       }
     }
+
     logger.info(`Created Event ${event.getID()} for ${queueItem.id} user id ${firebaseUserID} and token user ${(serviceToken as any).userID}`);
+
     // For each ended so we can set it to processed
     return updateToProcessed(queueItem, bulkWriter);
   } catch (e: unknown) {
@@ -628,6 +698,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
     if (isActivityIdentityConflict(e)) {
       const review = createProviderConflictReview(e, conflictSource, attemptedQueueItem, firebaseUserID,
         authorizeProviderConflictToken(firebaseUserID, ServiceNames.GarminAPI, attemptedQueueItem.userID, 'userID', tokenQuerySnapshots.docs[0]));
+
       // Positive summary evidence excludes the GPS records required by the retained FIT copy check.
       if (review) {
         return moveToDeadLetterQueue(attemptedQueueItem, e, bulkWriter, e.code, review, current => {
@@ -636,6 +707,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
           if (!hasSameGarminActivityFilePayload(current, attemptedQueueItem)) {
             throw new Error('Garmin queue payload changed during identity review.');
           }
+
           return true;
         });
       }
@@ -655,17 +727,23 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
 
         if (copy !== null) return copy;
       }
+
       return moveToDeadLetterQueue(queueItem, e, bulkWriter, e.code);
     }
+
     logger.error(e);
+
     if (isEventWriteSkippedForDeletedUserError(e)) {
       logger.warn(`Skipping Garmin queue item ${queueItem.id} because event write detected user ${e.userID} is missing or deletion is in progress.`);
+
       return markGarminQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
     } else if (e instanceof UsageLimitExceededError) {
       logger.error(new Error(`Usage limit exceeded for ${queueItem.id}. Aborting retries. ${e.message}`));
+
       return increaseRetryCountForQueueItem(queueItem, e, 20, bulkWriter);
     } else if (e instanceof UserNotFoundError) {
       logger.error(new Error(`User for queue item ${queueItem.id} not found. Aborting retries. ${e.message}`));
+
       return moveToDeadLetterQueue(queueItem, e, bulkWriter, 'USER_NOT_FOUND');
     }
 
@@ -682,6 +760,7 @@ export async function processGarminAPIActivityQueueItem(queueItem: GarminAPIActi
     }
 
     logger.info(new Error(`Could not save event for ${queueItem.id} trying to update retry count from ${queueItem.retryCount} and token user ${(serviceToken as any).userID} to ${queueItem.retryCount + 1} due to ${err.message}`));
+
     return increaseRetryCountForQueueItem(queueItem, err, 1, bulkWriter);
   }
 }

@@ -2,12 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import type { COROSAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
 import { recordImportCompletion } from '../queue/import-monitoring';
+
 vi.mock('../queue/import-monitoring', () => ({ recordImportCommit: vi.fn(), recordImportCompletion: vi.fn() }));
 
 const mocks = vi.hoisted(() => {
   const state = { current: {} as Record<string, unknown> };
   const queueRef = { id: 'coros-queue-1', parent: { id: 'COROSAPIWorkoutQueue' } };
   const tokenRootRef = { id: 'firebase-1' };
+
   const transactionUpdate = vi.fn((_ref: unknown, update: Record<string, unknown>) => {
     for (const [field, value] of Object.entries(update)) {
       if (value === 'delete-sentinel') {
@@ -17,6 +19,7 @@ const mocks = vi.hoisted(() => {
       }
     }
   });
+
   const transactionGet = vi.fn(async (ref: unknown) => (
     ref === tokenRootRef
       ? {
@@ -31,6 +34,7 @@ const mocks = vi.hoisted(() => {
           data: () => ({ ...state.current }),
         }
   ));
+
   return {
     state,
     queueRef,

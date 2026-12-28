@@ -106,11 +106,13 @@ function parseCursor(queueItem: SleepSyncQueueItemInterface): {
   const rangeStartMs = Number(queueItem.rangeStartMs);
   const rangeEndMs = Number(queueItem.rangeEndMs);
   const total = Number(queueItem.garminHealthBackfillWindowsTotal);
+
   const cursor = {
     summaryIndex: Number(queueItem.garminHealthBackfillSummaryIndex),
     nextStartMs: Number(queueItem.garminHealthBackfillNextStartMs),
     windowsCompleted: Number(queueItem.garminHealthBackfillWindowsCompleted),
   };
+
   try {
     if (queueItem.type !== 'garmin_health_backfill'
       || queueItem.provider !== SLEEP_PROVIDERS.GarminAPI
@@ -127,8 +129,10 @@ function parseCursor(queueItem: SleepSyncQueueItemInterface): {
       || isCompleteGarminHealthBackfillCursor(cursor)) {
       throw new Error('invalid');
     }
+
     // This validates the summary index and whole-second range/cursor invariants.
     getGarminHealthBackfillWindow(cursor, rangeEndMs);
+
     if (!Number.isSafeInteger(rangeStartMs)
       || !Number.isSafeInteger(rangeEndMs)
       || rangeStartMs < 0
@@ -143,6 +147,7 @@ function parseCursor(queueItem: SleepSyncQueueItemInterface): {
   } catch {
     throw new GarminHealthBackfillValidationError();
   }
+
   return { rangeStartMs, rangeEndMs, total, cursor };
 }
 
@@ -158,6 +163,7 @@ async function findExactToken(
     .where('userID', '==', providerUserId)
     .limit(1)
     .get();
+
   return snapshot.docs[0] || null;
 }
 
@@ -171,6 +177,7 @@ async function captureFencedGuards(
     queueItem.providerUserId,
     tokenSnapshot,
   );
+
   return guards && queueFenceMatches(queueItem, guards) ? guards : null;
 }
 
@@ -180,6 +187,7 @@ function documentMatchesExpectedFields(
 ): boolean {
   if (!snapshot.exists) return false;
   const data = snapshot.data() as Record<string, unknown> | undefined;
+
   return Boolean(data) && Object.entries(expectedFields)
     .every(([field, expected]) => data?.[field] === expected);
 }
@@ -189,6 +197,7 @@ async function readLifecycleTokenInTransaction(
   guards: GarminHealthWriteLifecycleGuards,
 ): Promise<Record<string, unknown> | null> {
   const tokenSnapshot = await transaction.get(guards.requiredExistingDocumentRef);
+
   if (!tokenSnapshot.exists
     || !areTokenCredentialSnapshotsEqual(
       getTokenCredentialSnapshot(tokenSnapshot.data() as Record<string, unknown> | undefined),
@@ -196,11 +205,14 @@ async function readLifecycleTokenInTransaction(
     )) {
     return null;
   }
+
   const fieldGuards = [
     ...(guards.requiredDocumentFieldValues ? [guards.requiredDocumentFieldValues] : []),
     ...(guards.additionalRequiredDocumentFieldValues || []),
   ];
+
   const snapshots = await Promise.all(fieldGuards.map(guard => transaction.get(guard.documentRef)));
+
   return snapshots.every((snapshot, index) => documentMatchesExpectedFields(
     snapshot,
     fieldGuards[index].expectedFields,
@@ -221,14 +233,17 @@ async function isCurrentQueueCursor(
   expectedCursor: GarminHealthBackfillCursor,
 ): Promise<boolean> {
   const snapshot = await queueItem.ref!.get();
+
   if (!snapshot.exists) return false;
   const current = snapshot.data() as SleepSyncQueueItemInterface;
+
   if (current.processed
     || current.userID !== queueItem.userID
     || current.type !== 'garmin_health_backfill'
     || !isCurrentSleepQueueTransition(current as unknown as Record<string, unknown>, queueItem)) {
     return false;
   }
+
   try {
     return cursorsMatch(parseCursor(current).cursor, expectedCursor);
   } catch {
@@ -246,11 +261,14 @@ async function advanceCursorTransaction(
   minimum?: { learnedStartMs: number; permissionsRevision: string | null; observedAtMs: number } | { reuse: true },
 ): Promise<'advanced' | 'superseded' | 'deleted' | 'lifecycle_changed' | 'minimum_expired'> {
   const db = admin.firestore();
+
   const stateRef = db.collection('users').doc(queueItem.userID!)
     .collection('sleepSyncState').doc(SLEEP_PROVIDERS.GarminAPI);
+
   return db.runTransaction(async transaction => {
     await assertHistoryWrite(transaction);
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -264,27 +282,35 @@ async function advanceCursorTransaction(
         error,
       );
     }
+
     if (deletionGuard.shouldSkip) return 'deleted';
 
     const queueSnapshot = await transaction.get(queueItem.ref!);
+
     if (!queueSnapshot.exists) return 'superseded';
     const current = queueSnapshot.data() as SleepSyncQueueItemInterface;
+
     if (!isCurrentSleepQueueTransition(current as unknown as Record<string, unknown>, queueItem)
       || current.userID !== queueItem.userID
       || current.connectionHistoryRunId !== queueItem.connectionHistoryRunId
       || current.type !== 'garmin_health_backfill') {
       return 'superseded';
     }
+
     const currentCursor = parseCursor(current).cursor;
+
     if (!cursorsMatch(currentCursor, expectedCursor)) {
       return 'superseded';
     }
+
     const reusingMinimum = !!minimum && 'reuse' in minimum;
     const currentTokenData = await readLifecycleTokenInTransaction(transaction, guards);
+
     if (!currentTokenData) {
       // Re-enter the ordinary fresh-credential/permission path for a parallel
       // token refresh or permission callback instead of completing cached work.
       if (reusingMinimum) return 'minimum_expired';
+
       return 'lifecycle_changed';
     }
 
@@ -300,6 +326,7 @@ async function advanceCursorTransaction(
       const run = await readGarminHealthCutoffRun(transaction, queueItem);
       const family = getGarminHistorySummaryTypes()[expectedCursor.summaryIndex];
       const permissionsRevision = garminHealthPermissionsRevision(currentTokenData);
+
       if ('reuse' in minimum) {
         // Revalidate evidence transactionally: expiration, replacement, or a
         // newly lowered provider minimum must fall back to an ordinary request.
@@ -337,6 +364,7 @@ async function advanceCursorTransaction(
         : getGarminHistorySummaryTypes()[nextCursor.summaryIndex],
       updatedAtMs: Date.now(),
     }, { merge: true });
+
     return 'advanced';
   });
 }
@@ -350,6 +378,7 @@ function stateBelongsToBackfillQueue(
   const queuedAtMs = state.lastBackfillQueuedAtMs;
   const endMs = state.lastBackfillEndMs;
   const windowsTotal = state.healthBackfillWindowsTotal;
+
   return state.provider === SLEEP_PROVIDERS.GarminAPI
     && (status === 'queued' || status === 'running')
     && typeof queuedAtMs === 'number'
@@ -368,13 +397,17 @@ async function markBackfillSkipped(
   skippedContext = 'USER_OR_PROVIDER_LIFECYCLE_GUARD',
 ): Promise<QueueResult> {
   const db = admin.firestore();
+
   const stateRef = db.collection('users').doc(queueItem.userID!)
     .collection('sleepSyncState').doc(SLEEP_PROVIDERS.GarminAPI);
+
   const nowMs = Date.now();
+
   try {
     const transition = await db.runTransaction(async transaction => {
       await assertHistoryWrite(transaction);
       let deletionGuard;
+
       try {
         deletionGuard = await getUserDeletionGuardStateInTransaction(
           db,
@@ -388,14 +421,17 @@ async function markBackfillSkipped(
           error,
         );
       }
+
       if (deletionGuard.shouldSkip) return 'deleted';
 
       const [queueSnapshot, stateSnapshot] = await Promise.all([
         transaction.get(queueItem.ref!),
         transaction.get(stateRef),
       ]);
+
       if (!queueSnapshot.exists) return 'superseded';
       const current = queueSnapshot.data() as SleepSyncQueueItemInterface;
+
       if (current.processed
         || current.userID !== queueItem.userID
         || current.type !== 'garmin_health_backfill'
@@ -412,9 +448,11 @@ async function markBackfillSkipped(
         skippedContext,
         ...clearRevisionProcessingLeaseUpdate(),
       });
+
       const state = stateSnapshot.exists
         ? stateSnapshot.data() as Record<string, unknown>
         : null;
+
       if (state && stateBelongsToBackfillQueue(state, Number(current.rangeEndMs), total)) {
         transaction.set(stateRef, {
           provider: SLEEP_PROVIDERS.GarminAPI,
@@ -423,8 +461,10 @@ async function markBackfillSkipped(
           updatedAtMs: nowMs,
         }, { merge: true });
       }
+
       return 'skipped';
     });
+
     if (transition === 'deleted') {
       return markQueueItemSkipped(
         queueItem,
@@ -433,12 +473,15 @@ async function markBackfillSkipped(
         { skippedContext: 'USER_DELETION_GUARD' },
       );
     }
+
     if (transition === 'skipped') recordHealthSleepCommit(queueItem, 'skipped');
+
     return QueueResult.Processed;
   } catch (error) {
     logger.error('[GarminHealthBackfill] Could not persist skipped backfill progress.', {
       errorName: error instanceof Error ? error.name : 'UnknownError',
     });
+
     return QueueResult.Failed;
   }
 }
@@ -453,6 +496,7 @@ async function updateMatchingBackfillStateInTransaction(
   await assertHistoryWrite(transaction);
   const total = Number(currentQueueItem.garminHealthBackfillWindowsTotal);
   const rangeEndMs = Number(currentQueueItem.rangeEndMs);
+
   if (currentQueueItem.type !== 'garmin_health_backfill'
     || currentQueueItem.userID !== expectedUserID
     || !Number.isSafeInteger(total)
@@ -462,12 +506,16 @@ async function updateMatchingBackfillStateInTransaction(
     || rangeEndMs < 0) {
     return;
   }
+
   const stateRef = admin.firestore().collection('users').doc(expectedUserID)
     .collection('sleepSyncState').doc(SLEEP_PROVIDERS.GarminAPI);
+
   const stateSnapshot = await transaction.get(stateRef);
+
   const state = stateSnapshot.exists
     ? stateSnapshot.data() as Record<string, unknown>
     : null;
+
   if (!state || !stateBelongsToBackfillQueue(state, rangeEndMs, total)) return;
   transaction.set(stateRef, {
     provider: SLEEP_PROVIDERS.GarminAPI,
@@ -481,12 +529,15 @@ function terminalBackfillProgressError(context: string): string {
   if (context.includes('PERMISSION')) {
     return 'Garmin Health backfill permission is unavailable.';
   }
+
   if (context.includes('AUTH') || context === 'INVALID_GRANT') {
     return 'Garmin Health backfill authorization failed.';
   }
+
   if (context.includes('INVALID')) {
     return 'Garmin Health backfill ended because the provider request was invalid.';
   }
+
   return 'Garmin Health backfill ended with a terminal error.';
 }
 
@@ -496,6 +547,7 @@ async function moveToDlq(
   context: string,
 ): Promise<QueueResult> {
   const userID = typeof queueItem.userID === 'string' ? queueItem.userID.trim() : '';
+
   if (!userID) {
     return moveToDeadLetterQueueIfCurrentAndNotCleanupTombstoned({
       queueItem,
@@ -506,6 +558,7 @@ async function moveToDlq(
       isCurrent: current => isCurrentSleepQueueTransition(current, queueItem),
     });
   }
+
   return moveToDeadLetterQueueIfCurrentUserActive({
     queueItem,
     error,
@@ -535,6 +588,7 @@ async function recordTerminalHealthFailure(
 ): Promise<void> {
   const permissionMissing = error instanceof GarminHealthPermissionError
     || error.statusCode === 412;
+
   await updateHealthSyncState(queueItem.userID!, HEALTH_PROVIDERS.GarminAPI, {
     status: permissionMissing
       ? HEALTH_SYNC_STATUSES.PermissionMissing
@@ -583,10 +637,13 @@ async function handleCredentialFailure(
       { skippedContext: 'USER_DELETION_GUARD' },
     );
   }
+
   if (error instanceof GarminHealthPermissionError) {
     await recordTerminalHealthFailure(queueItem, guards, error);
+
     return moveToDlq(queueItem, error, 'GARMIN_HEALTH_BACKFILL_PERMISSION_MISSING');
   }
+
   if (error instanceof TerminalServiceAuthError) {
     return moveToDlq(
       queueItem,
@@ -594,15 +651,20 @@ async function handleCredentialFailure(
       error.dlqContext,
     );
   }
+
   if (error instanceof GarminHealthAccountValidationError) {
     return markBackfillSkipped(queueItem, total);
   }
+
   const statusCode = getGarminBackfillStatusCode(error);
+
   if (statusCode === 401 || statusCode === 403 || statusCode === 412) {
     const terminalError = statusCode === 412
       ? new GarminHealthPermissionError(queueItem.userID!)
       : new GarminHealthBackfillRequestError(statusCode);
+
     await recordTerminalHealthFailure(queueItem, guards, terminalError);
+
     return moveToDlq(
       queueItem,
       terminalError,
@@ -611,6 +673,7 @@ async function handleCredentialFailure(
         : 'GARMIN_HEALTH_BACKFILL_AUTH_REQUIRED',
     );
   }
+
   if (statusCode !== null && statusCode >= 400 && statusCode < 500 && statusCode !== 429) {
     return moveToDlq(
       queueItem,
@@ -618,10 +681,12 @@ async function handleCredentialFailure(
       'GARMIN_HEALTH_BACKFILL_INVALID_REQUEST',
     );
   }
+
   const telemetryError = new GarminHealthBackfillRequestError(statusCode);
   logger.warn('[GarminHealthBackfill] Transient credential or lifecycle read failure.', {
     statusCode: telemetryError.statusCode,
   });
+
   return retryGarminHealthBackfill(queueItem, total, telemetryError);
 }
 
@@ -634,10 +699,12 @@ export async function processGarminHealthBackfillQueueItem(
 ): Promise<QueueResult> {
   return withHistoryQueueExecution(queueItem, () => processHistoryGuardedGarminHealthBackfillQueueItem(queueItem));
 }
+
 async function processHistoryGuardedGarminHealthBackfillQueueItem(
   queueItem: SleepSyncQueueItemInterface,
 ): Promise<QueueResult> {
   let parsed;
+
   try {
     parsed = parseCursor(queueItem);
   } catch (error) {
@@ -658,6 +725,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
   }
 
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), queueItem.userID!);
   } catch (error) {
@@ -667,6 +735,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
       error,
     );
   }
+
   if (deletionGuard.shouldSkip) {
     return markQueueItemSkipped(
       queueItem,
@@ -677,11 +746,14 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
   }
 
   const tokenSnapshot = await findExactToken(queueItem.userID!, queueItem.providerUserId);
+
   if (!tokenSnapshot) return markBackfillSkipped(queueItem, parsed.total);
   const initialGuards = await captureFencedGuards(queueItem, tokenSnapshot);
+
   if (!initialGuards) return markBackfillSkipped(queueItem, parsed.total);
 
   let refreshed;
+
   try {
     refreshed = await refreshAndCaptureGarminHealthGuards(
       queueItem,
@@ -689,10 +761,13 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
       queueItem.userID!,
       initialGuards,
     );
+
     if (!queueFenceMatches(queueItem, refreshed.lifecycleGuards)) {
       return markBackfillSkipped(queueItem, parsed.total);
     }
+
     assertGarminHealthPermission(refreshed.tokenData, queueItem.userID!);
+
     if (!refreshed.lifecycleGuards.providerIdentityPinned) {
       await verifyLegacyGarminProviderIdentity(
         refreshed.tokenData.accessToken,
@@ -712,25 +787,33 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
   let requestCount = 0;
   let unavailableFamiliesReused = 0;
   let minimumStartAttempts = 0;
+
   while (!isCompleteGarminHealthBackfillCursor(cursor)) {
     const family = getGarminHistorySummaryTypes()[cursor.summaryIndex];
     const knownMinimum = currentUnavailableGarminHealthMinimum(queueItem, family, garminHealthPermissionsRevision(refreshed.tokenData));
+
     if (knownMinimum !== null) {
       if (!isGarminHealthSyncEnabled()) {
         return markBackfillSkipped(queueItem, parsed.total, 'provider_disabled', 'GARMIN_HEALTH_DISABLED');
       }
+
       const nextCursor = clipGarminHealthBackfillCursorToMinimum(
         cursor, parsed.rangeStartMs, parsed.rangeEndMs, knownMinimum,
       );
+
       const transition = await advanceCursorTransaction(
         queueItem, cursor, nextCursor, parsed.total, refreshed.lifecycleGuards, true, { reuse: true },
       );
+
       if (transition === 'deleted') {
         return markQueueItemSkipped(queueItem, undefined, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting,
           { skippedContext: 'USER_DELETION_GUARD' });
       }
+
       if (transition === 'lifecycle_changed') return markBackfillSkipped(queueItem, parsed.total);
+
       if (transition === 'superseded') return QueueResult.Processed;
+
       if (transition === 'advanced') {
         if (isCompleteGarminHealthBackfillCursor(nextCursor)) recordHealthSleepCommit(queueItem, 'completed');
         cursor = nextCursor;
@@ -739,6 +822,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         continue;
       }
     }
+
     if (requestCount > 0) await sleepForPacing();
 
     // Pacing happens first so every external request is immediately preceded by
@@ -746,6 +830,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
     if (!(await isCurrentQueueCursor(queueItem, cursor))) {
       return QueueResult.Processed;
     }
+
     if (!isGarminHealthSyncEnabled()) {
       return markBackfillSkipped(
         queueItem,
@@ -754,21 +839,27 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         'GARMIN_HEALTH_DISABLED',
       );
     }
+
     let currentGuards: GarminHealthWriteLifecycleGuards;
+
     try {
       const latestTokenSnapshot = await refreshed.tokenSnapshot.ref.get();
+
       if (!latestTokenSnapshot.exists) {
         return markBackfillSkipped(queueItem, parsed.total);
       }
+
       refreshed = await refreshAndCaptureGarminHealthGuards(
         queueItem,
         latestTokenSnapshot,
         queueItem.userID!,
         refreshed.lifecycleGuards,
       );
+
       if (!queueFenceMatches(queueItem, refreshed.lifecycleGuards)) {
         return markBackfillSkipped(queueItem, parsed.total);
       }
+
       assertGarminHealthPermission(refreshed.tokenData, queueItem.userID!);
       currentGuards = refreshed.lifecycleGuards;
     } catch (error) {
@@ -779,10 +870,12 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         error,
       );
     }
+
     const beforeRequestGuard = await getUserDeletionGuardState(
       admin.firestore(),
       queueItem.userID!,
     );
+
     if (beforeRequestGuard.shouldSkip) {
       return markQueueItemSkipped(
         queueItem,
@@ -791,12 +884,15 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         { skippedContext: 'USER_DELETION_GUARD' },
       );
     }
+
     const window = getGarminHealthBackfillWindow(cursor, parsed.rangeEndMs);
+
     if (!window) return QueueResult.Processed;
     const requestPermissionsRevision = garminHealthPermissionsRevision(refreshed.tokenData);
     let nextCursor: GarminHealthBackfillCursor;
     let minimumStartMs: number | null = null;
     let minimumObservedAtMs = 0;
+
     try {
       await requestPromise.get({
         headers: { Authorization: `Bearer ${refreshed.tokenData.accessToken}` },
@@ -813,6 +909,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
       );
     } catch (error) {
       const statusCode = getGarminBackfillStatusCode(error);
+
       if (statusCode === 409) {
         nextCursor = advanceGarminHealthBackfillCursor(
           cursor,
@@ -823,6 +920,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         // Retain provider-response time across transaction delays and retries.
         minimumObservedAtMs = Date.now();
         minimumStartMs = extractGarminBackfillMinimumStartMs(error);
+
         if (minimumStartMs === null) {
           return moveToDlq(
             queueItem,
@@ -830,6 +928,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
             'GARMIN_HEALTH_BACKFILL_INVALID_RANGE',
           );
         }
+
         if (minimumStartMs < cursor.nextStartMs) {
           return moveToDlq(
             queueItem,
@@ -837,6 +936,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
             'GARMIN_HEALTH_BACKFILL_INVALID_RANGE',
           );
         }
+
         nextCursor = clipGarminHealthBackfillCursorToMinimum(
           cursor,
           parsed.rangeStartMs,
@@ -847,7 +947,9 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         const terminalError = statusCode === 412
           ? new GarminHealthPermissionError(queueItem.userID!)
           : new GarminHealthBackfillRequestError(statusCode);
+
         await recordTerminalHealthFailure(queueItem, currentGuards, terminalError);
+
         return moveToDlq(
           queueItem,
           terminalError,
@@ -864,12 +966,15 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
       } else {
         const telemetryError = new GarminHealthBackfillRequestError(statusCode);
         logger.warn('[GarminHealthBackfill] Transient provider request failure.', { statusCode });
+
         return retryGarminHealthBackfill(queueItem, parsed.total, telemetryError);
       }
     }
+
     requestCount += 1;
 
     const familyAdvanced = nextCursor.summaryIndex !== cursor.summaryIndex;
+
     const transition = await advanceCursorTransaction(
       queueItem,
       cursor,
@@ -881,6 +986,7 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         learnedStartMs: minimumStartMs, permissionsRevision: requestPermissionsRevision, observedAtMs: minimumObservedAtMs,
       },
     );
+
     if (transition === 'deleted') {
       return markQueueItemSkipped(
         queueItem,
@@ -889,13 +995,17 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         { skippedContext: 'USER_DELETION_GUARD' },
       );
     }
+
     if (transition === 'lifecycle_changed') return markBackfillSkipped(queueItem, parsed.total);
+
     if (transition === 'superseded') return QueueResult.Processed;
+
     if (isCompleteGarminHealthBackfillCursor(nextCursor)) recordHealthSleepCommit(queueItem, 'completed');
     cursor = nextCursor;
 
     if (minimumStartMs !== null) {
       minimumStartAttempts += 1;
+
       const telemetry = {
         queueItemId: queueItem.id,
         summaryType: window.summaryType,
@@ -907,19 +1017,24 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
         windowsCompleted: nextCursor.windowsCompleted,
         windowsTotal: parsed.total,
       };
+
       if (!familyAdvanced && minimumStartAttempts >= GARMIN_HEALTH_BACKFILL_MAX_MINIMUM_START_ATTEMPTS) {
         const result = await retryGarminHealthBackfill(queueItem, parsed.total, new GarminHealthBackfillRequestError(
           400,
           'Garmin Health backfill minimum-start recovery exhausted.',
         ));
+
         logger.warn('[GarminHealthBackfill] Minimum-start recovery limit reached.', { ...telemetry, result });
+
         return result;
       }
+
       logger.info('[GarminHealthBackfill] Provider minimum adjusted.', {
         ...telemetry,
         outcome: familyAdvanced ? 'family_skipped' : 'retry_inline',
       });
     }
+
     if (minimumStartMs === null || familyAdvanced) minimumStartAttempts = 0;
   }
 
@@ -930,5 +1045,6 @@ async function processHistoryGuardedGarminHealthBackfillQueueItem(
     windowsCompleted: parsed.total,
     windowsTotal: parsed.total,
   });
+
   return QueueResult.Processed;
 }

@@ -121,9 +121,11 @@ function sampleSeries(
     const points = record.hrvPoints.filter(point => (
         point.timestampMs >= minimumSampleTimeMs && point.timestampMs < maximumSampleTimeMs
     ));
+
     const hrvPoints = points.filter(point => point.hrvMs !== null);
     const heartRatePoints = points.filter(point => point.meanHeartRateBpm !== null);
     const result: HealthSampleSeriesInput[] = [];
+
     if (hrvPoints.length > 0) {
         result.push({
             seriesKey: 'coros-overnight-hrv',
@@ -143,6 +145,7 @@ function sampleSeries(
             coverage: { status: HEALTH_COVERAGE_STATUSES.Unknown },
         });
     }
+
     if (heartRatePoints.length > 0) {
         result.push({
             seriesKey: 'coros-hrv-interval-mean-heart-rate',
@@ -162,6 +165,7 @@ function sampleSeries(
             coverage: { status: HEALTH_COVERAGE_STATUSES.Unknown },
         });
     }
+
     return result;
 }
 
@@ -174,12 +178,16 @@ export function mapCOROSDailyHealth(
     if (!record.happenDay || !record.calendarDate) return null;
 
     const dailyBounds = getCOROSDailyBounds(record);
+
     if (!dailyBounds) return null;
     const earliestAllowedSampleTimeMs = dailyBounds.startTimeMs - DAY_MS;
+
     const samplesInWindow = record.hrvPoints.filter(point => (
         point.timestampMs >= earliestAllowedSampleTimeMs && point.timestampMs < dailyBounds.endTimeMs
     ));
+
     const sleepStartTimeMs = getCOROSDailySleepStartTimeMs(record);
+
     const recordStartTimeMs = Math.min(
         dailyBounds.startTimeMs,
         sleepStartTimeMs ?? dailyBounds.startTimeMs,
@@ -187,6 +195,7 @@ export function mapCOROSDailyHealth(
     );
 
     const metrics: HealthMetricEntry[] = [];
+
     if (record.step !== null) {
         metrics.push(canonicalValue({
             metricId: HEALTH_METRIC_IDS.Steps,
@@ -198,11 +207,13 @@ export function mapCOROSDailyHealth(
             canonicalUnit: HEALTH_UNITS.Count,
         }));
     }
+
     if (record.calorie !== null) metrics.push(nativeEnergyValue(record.calorie));
 
     // Reference only a sleep interval that also passed the bounded daily-window
     // checks, so malformed provider intervals cannot create dangling references.
     const canReferenceSleep = Boolean(sleepDocumentId && sleepStartTimeMs !== null);
+
     if (canReferenceSleep) {
         metrics.push(sleepReference({
             metricId: HEALTH_METRIC_IDS.SleepDuration,
@@ -212,6 +223,7 @@ export function mapCOROSDailyHealth(
             documentId: sleepDocumentId as string,
         }));
     }
+
     if (record.restingHeartRateBpm !== null) {
         metrics.push(canReferenceSleep
             ? sleepReference({
@@ -231,6 +243,7 @@ export function mapCOROSDailyHealth(
                 canonicalUnit: HEALTH_UNITS.BeatsPerMinute,
             }));
     }
+
     if (record.overnightHrvMs !== null) {
         metrics.push(canReferenceSleep
             ? sleepReference({
@@ -250,6 +263,7 @@ export function mapCOROSDailyHealth(
                 canonicalUnit: HEALTH_UNITS.Millisecond,
             }));
     }
+
     if (record.averageSleepHeartRateBpm !== null) {
         metrics.push(canReferenceSleep
             ? sleepReference({
@@ -276,6 +290,7 @@ export function mapCOROSDailyHealth(
         earliestAllowedSampleTimeMs,
         dailyBounds.endTimeMs,
     );
+
     if (metrics.length === 0 && series.length === 0) return null;
 
     const latestObservedTimeMs = Math.max(
@@ -283,6 +298,7 @@ export function mapCOROSDailyHealth(
         sleepStartTimeMs === null ? dailyBounds.startTimeMs : record.sleepEndTimeMs as number,
         ...samplesInWindow.map(point => point.timestampMs),
     );
+
     const content = {
         kind: HEALTH_SOURCE_RECORD_KINDS.DailySummary,
         calendarDate: record.calendarDate,
@@ -293,6 +309,7 @@ export function mapCOROSDailyHealth(
         coverage: { status: HEALTH_COVERAGE_STATUSES.Unknown } as const,
         sampleSeries: series,
     };
+
     return {
         input: {
             provider: HEALTH_PROVIDERS.COROSAPI,

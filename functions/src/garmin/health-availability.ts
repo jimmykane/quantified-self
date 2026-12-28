@@ -10,9 +10,11 @@ export const getGarminHealthSyncAvailability = onCall({
   memory: '512MiB',
 }, async (request): Promise<GarminHealthSyncAvailabilityResponse> => {
   enforceAppCheck(request);
+
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'User must be authenticated.');
   }
+
   return {
     available: isGarminHealthSyncEnabled(),
   };

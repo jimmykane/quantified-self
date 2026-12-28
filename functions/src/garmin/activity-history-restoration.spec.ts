@@ -4,10 +4,12 @@ import { createGarminActivityHistoryRestoration, getGarminActivityHistoryRestora
 import type { GarminAPIActivityQueueItemInterface } from '../queue/queue-item.interface';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), deletion: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({
   doc: (path: string) => ({ path }), collection: (name: string) => ({ doc: (id: string) => ({ path: `${name}/${id}` }) }),
   runTransaction: async (operation: (tx: unknown) => Promise<unknown>) => operation({ get: mocks.get, set: mocks.set }),
 }) }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardStateInTransaction: mocks.deletion,
   UserDeletionGuardReadError: class extends Error {},
@@ -18,10 +20,12 @@ const nextId = '00000000-0000-4000-8000-000000000002';
 const permission = { id, startMs: 100_000, endMs: 200_000, providerUserId: 'garmin', connectionGeneration: 'connection', credentialGeneration: 'credential', runId: id };
 const connected = { providerUserId: 'garmin', connectionState: 'connected', connectionStateGeneration: 'connection', activityHistoryRestoration: permission };
 const credential = { activeOAuthCredentialGeneration: 'credential' };
+
 const payload = { id: 'job', firebaseUserID: 'owner', userID: 'garmin', activityFileID: 'file', startTimeInSeconds: 150,
   queueRevision: id, fromHistory: true, processed: false, retryCount: 0, totalRetryCount: 0, dateCreated: 300, dispatchedToCloudTask: null,
   connectionHistoryRunId: id, callbackURL: 'https://apis.garmin.com/wellness-api/rest/activityFile?id=file&token=synthetic',
 } as GarminAPIActivityQueueItemInterface;
+
 const ref = { path: 'garminAPIActivityQueue/job' } as firestore.DocumentReference;
 
 describe('Garmin manual activity restoration', () => {
@@ -80,10 +84,15 @@ describe('Garmin manual activity restoration', () => {
 
   it.each(['request', 'connection', 'credential', 'disconnect', 'deletion', 'missing'])('rechecks %s inside the transaction', async change => {
     if (change === 'request') meta.activityHistoryRestoration = { ...permission, id: nextId, runId: nextId };
+
     if (change === 'connection') meta.connectionStateGeneration = 'new';
+
     if (change === 'credential') root.activeOAuthCredentialGeneration = 'new';
+
     if (change === 'disconnect') root.disconnectOperationGeneration = 'pending';
+
     if (change === 'deletion') mocks.deletion.mockResolvedValue({ shouldSkip: true });
+
     if (change === 'missing') mocks.get.mockResolvedValue({ exists: false, data: () => undefined });
     await expect(restoreCompletedGarminActivity(ref, payload, permission)).resolves.toBe(false);
     expect(mocks.set).not.toHaveBeenCalled();

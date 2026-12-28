@@ -12,6 +12,7 @@ import { sessionlessFixture } from '../../test-utils/fit-activity-session';
 function repairCRC(file: Buffer): Buffer {
   if (file[0] === 14) file.writeUInt16LE(FitEncoder.calculateCRC(file.subarray(0, 12)), 12);
   file.writeUInt16LE(FitEncoder.calculateCRC(file.subarray(0, -2)), file.length - 2);
+
   return file;
 }
 
@@ -57,30 +58,37 @@ describe('COROS automatic Generic retry FIT', () => {
     repairCRC(mixedSubtype);
     const corrupt = fixture({ sport: 41 });
     corrupt[corrupt.length - 1] ^= 1;
+
     const excluded = [mixed, mixedSubtype, corrupt, fixture({ sport: 41, sessionCount: 2 }),
       fixture({ sport: 41, malformedSport: true }), fixture({ sport: 41, emptyNativeFields: 'zero' }),
       ...[0, 4, 18, 29, 32, 33, 51, 53, 82, 86, 254, 255].map(sport => fixture({ sport, withGPS: false })),
       fixture({ sport: 86, withSubSport: true, subSport: 80 }),
       fixture({ sport: 10, withSubSport: true, subSport: 20 })];
+
     for (const input of excluded) expect(createCOROSGenericRetryFIT(input)).toBeNull();
   });
 
   it.each([12, 14] as const)('changes only category data in a valid %i-byte header recording', headerSize => {
     const input = fixture({ headerSize, sport: 41, bigEndian: true, developer: true, compressed: true,
       compressedLap: true, withGPS: false, withDepth: true });
+
     const saved = Buffer.from(input);
     const output = createCOROSGenericRetryFIT(input)!;
     const before = readFitMessages(input), after = readFitMessages(output);
     const category = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
     const strip = (m: typeof before.messages[number]) => ({ ...m,
       fields: m.fields.filter(f => !category.get(m.globalMessageNumber)?.includes(f.fieldNumber)) });
+
     expect(after.issues).toEqual([]);
     expect(after.messages.map(strip)).toEqual(before.messages.map(strip));
+
     for (const m of after.messages) {
       for (const n of category.get(m.globalMessageNumber) ?? []) {
         expect(m.fields.find(f => f.fieldNumber === n)?.bytes).toEqual(Buffer.from([0]));
       }
     }
+
     expect(input).toEqual(saved);
   });
 });
@@ -96,6 +104,7 @@ describe('COROS snorkeling FIT copy', () => {
     const parsed = readFitMessages(output);
     expect(parsed.issues).toEqual([]);
     expect(parsed.profileVersion).toBe(21176);
+
     for (const [global, sportField, subField] of [[12, 0, 1], [18, 5, 6], [19, 25, 39]]) {
       const message = parsed.messages.find(m => m.globalMessageNumber === global)!;
       expect(message.fields.find(f => f.fieldNumber === sportField)!.bytes[0]).toBe(5);
@@ -103,6 +112,7 @@ describe('COROS snorkeling FIT copy', () => {
       expect(subSport).toBe(18);
       expect(getFitSubSportName(subSport)).toBe('open_water');
     }
+
     expect(getFitSportName(5)).toBe('swimming');
     expect(getFitSubSportName(17)).toBe('lap_swimming');
   });
@@ -113,8 +123,10 @@ describe('COROS snorkeling FIT copy', () => {
     expect(output.length).toBe(input.length);
     const original = readFitMessages(input), changed = readFitMessages(output);
     const fields = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
     const withoutCategory = (m: typeof original.messages[number]) => ({ ...m,
       fields: m.fields.filter(f => !(fields.get(m.globalMessageNumber) ?? []).includes(f.fieldNumber)) });
+
     expect(changed.messages.map(withoutCategory)).toEqual(original.messages.map(withoutCategory));
     // With no inserted fields, even the binary envelope is identical outside six enum bytes and CRC.
     const differences = [...output.keys()].filter(index => output[index] !== input[index]);
@@ -148,6 +160,7 @@ describe('COROS snorkeling FIT copy', () => {
     expect(after).toHaveLength(2);
     expect(after[1].compressedTimestamp).toBe(before[1].compressedTimestamp);
     expect(after.map(m => m.developerFields)).toEqual(before.map(m => m.developerFields));
+
     for (const lap of after) {
       expect(lap.fields.find(f => f.fieldNumber === 25)!.bytes[0]).toBe(5);
       expect(lap.fields.find(f => f.fieldNumber === 39)!.bytes[0]).toBe(18);
@@ -202,15 +215,19 @@ describe('COROS sailing FIT copy', () => {
     expect(input).toEqual(untouched);
     const before = readFitMessages(input), after = readFitMessages(output);
     const categoryFields = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
     const withoutCategory = (m: typeof before.messages[number]) => ({ ...m,
       fields: m.fields.filter(f => !(categoryFields.get(m.globalMessageNumber) ?? []).includes(f.fieldNumber)) });
+
     expect(after.issues).toEqual([]);
     expect(after.messages.map(withoutCategory)).toEqual(before.messages.map(withoutCategory));
+
     for (const message of after.messages) {
       for (const field of categoryFields.get(message.globalMessageNumber) ?? []) {
         expect(message.fields.find(f => f.fieldNumber === field)!.bytes).toEqual(Buffer.from([0]));
       }
     }
+
     expect(getFitSportName(0)).toBe('generic');
     expect(getFitSubSportName(0)).toBe('generic');
   });
@@ -249,8 +266,10 @@ describe('COROS production FIT preparation', () => {
       const before = readFitMessages(input), after = readFitMessages(output);
       expect(after.issues).toEqual([]);
       expect(after.messages.map(message => message.globalMessageNumber)).toEqual([0, 18, 34]);
+
       const withoutCategory = (messages: typeof before.messages) => messages.map(message => ({ ...message,
         fields: message.fields.filter(field => message.globalMessageNumber !== 18 || ![5, 6].includes(field.fieldNumber)) }));
+
       expect(withoutCategory(after.messages)).toEqual(withoutCategory(before.messages));
       const session = after.messages[1];
       expect(session.fields.find(field => field.fieldNumber === 5)!.bytes).toEqual(Buffer.from([targetSport]));
@@ -264,22 +283,28 @@ describe('COROS production FIT preparation', () => {
       for (const withGPS of [false, true]) for (const bigEndian of [false, true]) {
         const input = fixture({ sport, subSport, withSubSport: subSport !== undefined,
           withGPS, bigEndian, developer: true, compressed: true, compressedLap: true });
+
         const original = Buffer.from(input), output = prepareCOROSActivityFITUpload(input);
         expect(input).toEqual(original);
         expect(output).not.toEqual(input);
         const before = readFitMessages(input), after = readFitMessages(output);
         const categoryFields = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
         const withoutCategory = (message: typeof before.messages[number]) => ({ ...message,
           fields: message.fields.filter(field => !(categoryFields.get(message.globalMessageNumber) ?? []).includes(field.fieldNumber)) });
+
         expect(after.issues).toEqual([]);
         expect(after.messages.map(withoutCategory)).toEqual(before.messages.map(withoutCategory));
+
         for (const message of after.messages) {
           const category = categoryFields.get(message.globalMessageNumber);
+
           if (!category) continue;
           const [sportField, subSportField] = category;
           expect(message.fields.find(field => field.fieldNumber === sportField)!.bytes).toEqual(Buffer.from([targetSport]));
           expect(message.fields.find(field => field.fieldNumber === subSportField)!.bytes).toEqual(Buffer.from([targetSubSport]));
         }
+
         expect(prepareCOROSActivityFITUpload(output)).toBe(output);
       }
     },
@@ -312,6 +337,7 @@ describe('COROS production FIT preparation', () => {
     const offset = conflicting.indexOf(bytes);
     expect(offset).toBeGreaterThan(0);
     conflicting[offset + bytes.length - 1] = subSport === 20 ? 14 : 20; repairCRC(conflicting);
+
     for (const input of [fixture({ ...base, sessionCount: 2 }), fixture({ ...base, malformedSport: true }), conflicting, corrupt]) {
       const before = Buffer.from(input);
       expect(prepareCOROSActivityFITUpload(input)).toBe(input);
@@ -349,10 +375,13 @@ describe('COROS production FIT preparation', () => {
     'sport %i parses as %s with original metrics (GPS=%s)', async (sport, expectedType, withGPS) => {
       const input = fixture({ sport, withGPS });
       const output = prepareCOROSActivityFITUpload(input);
+
       const parse = (file: Buffer) => EventImporterFIT.getFromArrayBuffer(
         file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, createParsingOptions(),
       );
+
       const before = await parse(input), after = await parse(output);
+
       if (sport === 33) expect(before.getActivityTypesAsArray()).toEqual([ActivityTypes.IceSkating]);
       expect(after.getActivityTypesAsArray()).toEqual([expectedType]);
       expect(after.startDate).toEqual(before.startDate);
@@ -383,15 +412,19 @@ describe('COROS production FIT preparation', () => {
       expect(output).not.toEqual(input);
       const before = readFitMessages(input), after = readFitMessages(output);
       const categoryFields = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
       const withoutCategory = (message: typeof before.messages[number]) => ({ ...message,
         fields: message.fields.filter(field => !(categoryFields.get(message.globalMessageNumber) ?? []).includes(field.fieldNumber)) });
+
       expect(after.issues).toEqual([]);
       expect(after.messages.map(withoutCategory)).toEqual(before.messages.map(withoutCategory));
+
       for (const message of after.messages) {
         for (const field of categoryFields.get(message.globalMessageNumber) ?? []) {
           expect(message.fields.find(value => value.fieldNumber === field)!.bytes).toEqual(Buffer.from([0]));
         }
       }
+
       expect(prepareCOROSActivityFITUpload(output)).toBe(output);
     },
   );
@@ -400,24 +433,29 @@ describe('COROS production FIT preparation', () => {
     'converts diving to generic while preserving depth and all other data (GPS=%s, big endian=%s)', (withGPS, bigEndian) => {
       const input = fixture({ sport: 53, withGPS, bigEndian, withDepth: true,
         withSubSport: bigEndian, developer: true, compressed: true, compressedLap: true });
+
       const original = Buffer.from(input), output = prepareCOROSActivityFITUpload(input);
       expect(input).toEqual(original);
       expect(output).not.toEqual(input);
       const before = readFitMessages(input), after = readFitMessages(output);
       const categoryFields = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
       const withoutCategory = (message: typeof before.messages[number]) => ({ ...message,
         fields: message.fields.filter(field => !(categoryFields.get(message.globalMessageNumber) ?? []).includes(field.fieldNumber)) });
+
       expect(after.issues).toEqual([]);
       expect(after.messages.map(withoutCategory)).toEqual(before.messages.map(withoutCategory));
       const records = after.messages.filter(message => message.globalMessageNumber === 20);
       expect(records).toHaveLength(2);
       expect(records.every(message => message.fields.some(field => field.fieldNumber === 92))).toBe(true);
       expect(records.every(message => message.fields.some(field => field.fieldNumber === 0))).toBe(withGPS);
+
       for (const message of after.messages) {
         for (const field of categoryFields.get(message.globalMessageNumber) ?? []) {
           expect(message.fields.find(value => value.fieldNumber === field)!.bytes).toEqual(Buffer.from([0]));
         }
       }
+
       expect(prepareCOROSActivityFITUpload(output)).toBe(output);
     },
   );
@@ -444,8 +482,10 @@ describe('COROS production FIT preparation', () => {
     expect(input).toEqual(original);
     const before = readFitMessages(input), after = readFitMessages(output);
     const categoryFields = new Map([[12, [0, 1]], [18, [5, 6]], [19, [25, 39]]]);
+
     const withoutCategory = (message: typeof before.messages[number]) => ({ ...message,
       fields: message.fields.filter(field => !(categoryFields.get(message.globalMessageNumber) ?? []).includes(field.fieldNumber)) });
+
     expect(after.issues).toEqual([]);
     expect(after.messages.map(withoutCategory)).toEqual(before.messages.map(withoutCategory));
     expect(prepareCOROSActivityFITUpload(output)).toBe(output);
@@ -458,6 +498,7 @@ describe('COROS production FIT preparation', () => {
 
   it.each([82, 32, 29, 53, 33])('leaves multisession and malformed sport %i unchanged', sport => {
     const corrupt = fixture({ sport }); corrupt[corrupt.length - 1] ^= 1;
+
     for (const input of [fixture({ sport, sessionCount: 2 }),
       fixture({ sport, malformedSport: true }), fixture({ sport, fullSessionDefinition: true }), corrupt]) {
       const original = Buffer.from(input);
@@ -524,6 +565,7 @@ describe('COROS empty native field compatibility', () => {
     const input = fixture({ sport: 1, emptyNativeFields: 'populated' });
     expect(prepareCOROSActivityFITUpload(input)).toBe(input);
     const messages = readFitMessages(input).messages;
+
     for (const [global, number] of [[21, 3], [19, 10]]) {
       expect(messages.find(message => message.globalMessageNumber === global)!
         .fields.find(field => field.fieldNumber === number)!.bytes).toEqual(Buffer.from([17, 0, 0, 0]));
@@ -560,17 +602,21 @@ describe('COROS empty native field compatibility', () => {
   it.each([1, 2, 3, 7, 15] as const)('preserves nonzero local message slot %i', localMessageNumber => {
     const options = { sport: 1, localMessageNumber, developer: true,
       compressed: localMessageNumber < 4, compressedLap: localMessageNumber < 4 };
+
     expect(prepareCOROSActivityFITUpload(fixture({ ...options, emptyNativeFields: 'zero' })))
       .toEqual(fixture({ ...options, emptyNativeFields: 'omitted' }));
   });
 
   it.each([false, true])('preserves data when an empty triplet comes first or in the middle (big endian=%s)', bigEndian => {
     const options = { sport: 1, bigEndian, developer: true, compressedLap: true };
+
     for (const [global, count, number] of [[21, 4, 3], [19, 5, 10]]) {
       for (const position of [0, 2]) {
         const input = fixture({ ...options, emptyNativeFields: 'zero' });
+
         const definition = input.indexOf(Buffer.from([0x60, 0, bigEndian ? 1 : 0,
           ...(bigEndian ? [0, global] : [global, 0]), count]));
+
         expect(definition).toBeGreaterThan(0);
         const emptyOffset = definition + 6 + (count - 1) * 3;
         const insertAt = definition + 6 + position * 3;
@@ -593,6 +639,7 @@ describe('COROS empty native field compatibility', () => {
     const complete = fixture({ sport: 1, emptyNativeFields: 'zero' });
     const truncated = Buffer.concat([complete.subarray(0, -3), Buffer.alloc(2)]);
     truncated.writeUInt32LE(truncated.length - truncated[0] - 2, 4); repairCRC(truncated);
+
     for (const input of [compressed, truncated]) {
       const original = Buffer.from(input);
       vi.mocked(logger.info).mockClear();
@@ -644,6 +691,7 @@ describe('COROS empty native field compatibility', () => {
     const developerOffset = emptyDeveloper.indexOf(Buffer.from([1, 7, 3, 0]));
     expect(developerOffset).toBeGreaterThan(0);
     emptyDeveloper[developerOffset + 2] = 0; repairCRC(emptyDeveloper);
+
     for (const input of [invalidType, invalidTimestamp, emptyDeveloper]) expect(prepareCOROSActivityFITUpload(input)).toBe(input);
   });
 
@@ -654,6 +702,7 @@ describe('COROS empty native field compatibility', () => {
     corruptFile[corruptFile.length - 1] ^= 1;
     const corruptHeader = fixture({ sport: 1, emptyNativeFields: 'zero' });
     corruptHeader[12] ^= 1;
+
     for (const input of [nonActivity, corruptFile, corruptHeader, corruptFile.subarray(0, -3),
       Buffer.alloc(30 * 1024 * 1024 + 1)]) {
       expect(prepareCOROSActivityFITUpload(input)).toBe(input);
