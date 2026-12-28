@@ -294,6 +294,7 @@ export interface AuthorizationRequestRecord {
   codeChallenge: string;
   state: string | null;
   scopes: McpOAuthScope[];
+  requiresExplicitScopeSelection?: true;
   audience: string;
   clientAuth?: ClientTokenEndpointAuth;
   createdAtMs: number;
@@ -1442,6 +1443,25 @@ export function rejectRepeatedOAuthParameters(params: Record<string, unknown>): 
   }
 }
 
+function supportsChatGptDefaultScopes(clientId: string, redirectUri: string, metadata: ClientMetadata): boolean {
+  if (
+    metadata.client_id !== clientId
+    || metadata.token_endpoint_auth_method !== 'private_key_jwt'
+    || metadata.token_endpoint_auth_signing_alg !== 'RS256'
+    || metadata.jwks_uri !== 'https://chatgpt.com/oauth/jwks.json'
+  ) {
+    return false;
+  }
+
+  if (clientId === 'https://chatgpt.com/oauth/client.json') {
+    return redirectUri === 'https://chatgpt.com/connector_platform_oauth_redirect';
+  }
+
+  const callbackId = /^https:\/\/chatgpt\.com\/oauth\/([A-Za-z0-9_-]+)\/client\.json$/.exec(clientId)?.[1];
+
+  return callbackId !== undefined && redirectUri === `https://chatgpt.com/connector/oauth/${callbackId}`;
+}
+
 function normalizeOAuthScopeParameter(value: unknown): McpOAuthScope[] {
   if (typeof value !== 'string') {
     throw new McpOAuthError('invalid_scope', 'OAuth scope must be a single space-delimited string.');
@@ -2057,6 +2077,7 @@ export function createMcpOAuthService(
         throw new McpOAuthError('invalid_client', 'redirect_uri is not registered by the client metadata document.');
       }
       const redirectHost = validateRedirectUri(redirectUri).host;
+      const useDefaultScopes = params.scope === undefined && supportsChatGptDefaultScopes(clientId, redirectUri, metadata);
       let state: string | null = null;
       let codeChallenge: string;
       let audience: string;
@@ -2084,7 +2105,10 @@ export function createMcpOAuthService(
         if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
           throw new McpOAuthError('invalid_request', 'The PKCE code challenge is invalid.');
         }
-        scopes = normalizeOAuthScopeParameter(params.scope);
+
+        scopes = useDefaultScopes
+          ? normalizeOAuthScopes(Object.values(MCP_OAUTH_SCOPES))
+          : normalizeOAuthScopeParameter(params.scope);
       } catch (error) {
         if (!(error instanceof McpOAuthError)) {
           throw error;
@@ -2116,6 +2140,11 @@ export function createMcpOAuthService(
         expiresAtMs: nowMs + AUTHORIZATION_REQUEST_LIFETIME_MS,
         status: 'pending',
       };
+
+      if (useDefaultScopes) {
+        record.requiresExplicitScopeSelection = true;
+      }
+
       await store.saveAuthorizationRequest(record);
       return {
         requestId,
@@ -2169,6 +2198,10 @@ export function createMcpOAuthService(
       const request = await store.getAuthorizationRequest(requestId);
       if (!request || request.status !== 'pending' || request.expiresAtMs <= nowMs) {
         throw new McpOAuthError('invalid_request', 'The authorization request is invalid or expired.');
+      }
+
+      if (request.requiresExplicitScopeSelection && !Array.isArray(input.grantedScopes)) {
+        throw new McpOAuthError('invalid_scope', 'Explicit permission selection is required for this authorization request.');
       }
       // Legacy consent requests may omit the selection. Preserve their existing
       // permissions, but never implicitly opt them into authored notes, descriptions or planning data.
