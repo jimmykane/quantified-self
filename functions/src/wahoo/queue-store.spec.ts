@@ -225,6 +225,24 @@ describe('upsertWahooWorkoutQueueItem', () => {
     }
   });
 
+  it('defers an early confirmation at the final retry without replacing the first observation', async () => {
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const item = { ...input, ref: mocks.ref, retryCount: 19, totalRetryCount: 19, processingOwner: 'worker-1',
+      errors: [{ error: 'Wahoo workout summary is temporarily unavailable.', atRetryCount: 19, date: Date.now() - 1_000 }] } as WahooAPIWorkoutQueueItemInterface;
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => item });
+
+    await expect(failWahooWorkoutQueueRevision(item, 'worker-1', new Error(item.errors![0].error), undefined, 'defer_confirmation'))
+      .resolves.toBe(QueueResult.Deferred);
+
+    expect(mocks.transactionUpdate).toHaveBeenCalledExactlyOnceWith(mocks.ref, {
+      dispatchedToCloudTask: null, processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
+    });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+    expect(mocks.transactionDelete).not.toHaveBeenCalled();
+    expect(recordImportCommit).not.toHaveBeenCalled();
+  });
+
   it('does not exhaust the retry budget when a newer URL arrived during a failed download', async () => {
     // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
     const item = { ...input, ref: mocks.ref, retryCount: 19 } as WahooAPIWorkoutQueueItemInterface;

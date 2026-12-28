@@ -240,17 +240,42 @@ describe('processWahooWorkoutQueueItem', () => {
     expect(mocks.setEvent).not.toHaveBeenCalled();
   });
 
-  it('does not close a recording based on a duplicate attempt inside the normal minimum backoff', async () => {
-    const item = { ...queueItem, retryCount: 1, errors: [{ atRetryCount: 1, date: Date.now() - 1000,
-      error: 'Wahoo workout summary is temporarily unavailable.' }] };
+  it('preserves the final retry for an eligible missing-summary confirmation after early redispatch', async () => {
+    const firstObservedAt = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(firstObservedAt);
+    const initial = { ...queueItem, retryCount: 18, totalRetryCount: 18 };
+    const absentSummary = { data: { id: queueItem.workoutID, workout_summary: null } };
 
-    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
-    mocks.requestWahooAPI.mockResolvedValueOnce({ data: { id: queueItem.workoutID, workout_summary: null } });
+    try {
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      await expect(processWahooWorkoutQueueItem(initial)).resolves.toBe('retry');
+      expect(mocks.failRevision).toHaveBeenLastCalledWith(initial, expect.any(String),
+        new Error('Wahoo workout summary is temporarily unavailable.'));
 
-    await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('retry');
+      const item = { ...initial, retryCount: 19, totalRetryCount: 19, errors: [{ atRetryCount: 19, date: firstObservedAt,
+        error: 'Wahoo workout summary is temporarily unavailable.' }] };
 
-    expect(mocks.failRevision).toHaveBeenCalledTimes(1);
-    expect(mocks.completeRevision).not.toHaveBeenCalled();
+      clock.mockReturnValue(firstObservedAt + 1_000);
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      mocks.failRevision.mockResolvedValueOnce('deferred');
+      await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('deferred');
+      expect(mocks.failRevision).toHaveBeenLastCalledWith(item, expect.any(String),
+        new Error('Wahoo workout summary is temporarily unavailable.'), undefined, 'defer_confirmation');
+      expect(mocks.completeRevision).not.toHaveBeenCalled();
+
+      clock.mockReturnValue(firstObservedAt + 900_000);
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+      expect(mocks.failRevision).toHaveBeenCalledTimes(2);
+      expect(mocks.completeRevision).toHaveBeenCalledExactlyOnceWith(item, expect.any(String), {
+        resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable',
+      }, false, expect.any(Function));
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it.each([{ id: 'different', workout_summary: null }, { id: queueItem.workoutID },

@@ -398,7 +398,8 @@ export async function failWahooWorkoutQueueRevision(
   processingOwner: string,
   error: Error,
   review?: ProviderConflictReview,
-): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Failed> {
+  retryMode: 'increment' | 'defer_confirmation' = 'increment',
+): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Deferred | QueueResult.Failed> {
   await currentHistoryExecution()?.beforeRequest();
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
   try {
@@ -436,6 +437,14 @@ export async function failWahooWorkoutQueueRevision(
         transaction.update(queueItem.ref!, { dispatchedToCloudTask: null, ...clearRevisionProcessingLeaseUpdate() });
 
         return QueueResult.Failed;
+      }
+
+      if (retryMode === 'defer_confirmation') {
+        // A dispatcher can redeliver before the normal minimum backoff. Preserve
+        // the first absence observation and let the next scheduled run confirm it.
+        transaction.update(queueItem.ref!, { dispatchedToCloudTask: null, ...clearRevisionProcessingLeaseUpdate() });
+
+        return QueueResult.Deferred;
       }
 
       const retryCount = Number(current.retryCount || 0) + 1;

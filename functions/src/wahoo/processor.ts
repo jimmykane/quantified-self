@@ -227,9 +227,14 @@ export async function processWahooWorkoutQueueItem(
         const lastError = queueItem.errors?.slice(-1)[0];
 
         if (queueItem.retryCount === 0 || lastError?.error !== WAHOO_RECORDING_UNAVAILABLE_RETRY
-          || !Number.isFinite(lastError.date)
-          || Date.now() - lastError.date < PROVIDER_CLOUD_TASK_RETRY_CONFIG.minBackoffSeconds * 1000) {
+          || !Number.isFinite(lastError.date)) {
           return await failWahooWorkoutQueueRevision(queueItem, processingOwner, new Error(WAHOO_RECORDING_UNAVAILABLE_RETRY));
+        }
+
+        if (Date.now() - lastError.date < PROVIDER_CLOUD_TASK_RETRY_CONFIG.minBackoffSeconds * 1000) {
+          return await failWahooWorkoutQueueRevision(
+            queueItem, processingOwner, new Error(WAHOO_RECORDING_UNAVAILABLE_RETRY), undefined, 'defer_confirmation',
+          );
         }
 
         return await completeWahooWorkoutQueueRevision(queueItem, processingOwner, {

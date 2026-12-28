@@ -255,7 +255,8 @@ are saved before one additional download attempt. The original workout identity 
 
 An explicitly null workout summary may be temporary. After two consecutive authenticated observations on separate
 normal retry attempts at least one configured minimum retry interval apart, the worker commits `wahoo_recording_unavailable`. History keeps scanning and reports
-that recordings were skipped. A later provider revision, changed file URL or fresh history import can reopen the
+that recordings were skipped. An early redispatch preserves the original observation and retry count while releasing
+its lease for the next scheduled run. A later provider revision, changed file URL or fresh history import can reopen the
 same workout. Ambiguous responses, API errors, unchanged file URLs and further download failures retain normal retry
 handling. There are no additional metadata requests on successful downloads. Monitoring coverage is unchanged:
 existing Wahoo worker and queue signals distinguish committed skips from retries and dead letters. Deploy
