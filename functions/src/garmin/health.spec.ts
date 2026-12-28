@@ -24,7 +24,9 @@ function map(type: Parameters<typeof mapGarminHealthSummaries>[0], payload: unkn
     REVISION_ORDER,
     RECEIVED_AT_MS,
   );
+
   results.forEach(result => expect(() => validateHealthSourceRecordInput(result.input)).not.toThrow());
+
   return results;
 }
 
@@ -173,11 +175,13 @@ describe('Garmin Health API summary mapping', () => {
       calendarDate: '2025-10-09', startTimeInSeconds: 1_760_000_000,
       durationInSeconds: 86_400,
     };
+
     const results = map('dailies', [
       { ...interval, summaryId: 'unavailable-stress', averageStressLevel: -2, steps: 123 },
       { ...interval, summaryId: 'measured-stress', startTimeInSeconds: 1_760_086_400,
         calendarDate: '2025-10-10', averageStressLevel: 25 },
     ]);
+
     expect(results).toHaveLength(2);
     expect(results[0].input.metrics).toEqual(expect.arrayContaining([
       expect.objectContaining({ metricId: HEALTH_METRIC_IDS.Steps, canonical: { value: 123, unit: HEALTH_UNITS.Count } }),
@@ -203,6 +207,7 @@ describe('Garmin Health API summary mapping', () => {
       timeOffsetStressLevelValues: { 0: 0, 180: -2, 360: 25, 540: 0 },
       timeOffsetBodyBatteryValues: { 0: 50 },
     }]);
+
     expect(result.input.sampleSeries).toEqual(expect.arrayContaining([
       expect.objectContaining({
         seriesKey: 'stress_level_3_minute_average', offsetMs: [0, 360_000, 540_000],
@@ -226,6 +231,7 @@ describe('Garmin Health API summary mapping', () => {
       duration: 60,
       bodyBatteryImpact: -1,
     }));
+
     const [result] = map('stressDetails', [{
       summaryId: 'stress-event-budget',
       calendarDate: '2025-10-09',
@@ -369,6 +375,7 @@ describe('Garmin Health API summary mapping', () => {
       bodyFatInPercent: 17.1,
       bodyMassIndex: 23.2,
     }]);
+
     const [manualResult] = map('bodyComps', [{
       summaryId: 'body-2',
       measurementTimeInSeconds: 1_760_000_100,
@@ -456,6 +463,7 @@ describe('Garmin Health API summary mapping', () => {
       pulse: 62,
       sourceType: 'MANUAL',
     }]);
+
     const [skinTemperature] = map('skinTemp', [{
       summaryId: 'skin-1',
       calendarDate: '2025-10-09',
@@ -507,6 +515,7 @@ describe('Garmin Health API summary mapping', () => {
 
   it('accepts Garmin\'s inclusive final Health Snapshot epoch and extends the record end', () => {
     const startTimeInSeconds = 1_760_000_000;
+
     const [result] = map('healthSnapshot', [{
       summaryId: 'snapshot-inclusive-end',
       calendarDate: '2025-10-09',
@@ -543,6 +552,7 @@ describe('Garmin Health API summary mapping', () => {
     const first = map('userMetrics', [{
       summaryId: 'metrics-original', calendarDate: '2025-10-09', vo2Max: 49,
     }])[0];
+
     const replacement = map('userMetrics', [{
       summaryId: 'metrics-replacement', calendarDate: '2025-10-09', vo2Max: 49,
     }])[0];
@@ -557,6 +567,7 @@ describe('Garmin Health API summary mapping', () => {
       startTimeInSeconds: 1_760_000_000, durationInSeconds: 1_980,
       avgDeviationCelsius: 0,
     };
+
     const secret = 'https://example.invalid/callback?token=do-not-log';
 
     it.each([
@@ -578,6 +589,7 @@ describe('Garmin Health API summary mapping', () => {
       [false, 'invalid_type', 'boolean', null, 'non_numeric'],
     ])('preserves rejection and bounds the diagnostic for case %#', (value, reason, valueType, numericValue, valueDisposition) => {
       let caught: unknown;
+
       try {
         map('skinTemp', [summary, {
           ...summary, durationInSeconds: value, callbackURL: secret, accessToken: secret,
@@ -585,6 +597,7 @@ describe('Garmin Health API summary mapping', () => {
       } catch (error) {
         caught = error;
       }
+
       expect(caught).toBeInstanceOf(GarminHealthValidationError);
       expect((caught as GarminHealthValidationError).message)
         .toBe('skinTemp[1].durationInSeconds is outside the supported numeric range.');
@@ -609,11 +622,13 @@ describe('Garmin Health API summary mapping', () => {
       ['dailies', { ...summary, durationInSeconds: -1 }],
     ] as const)('does not attach duration diagnostics to unrelated failures (%#)', (type, value) => {
       let caught: unknown;
+
       try {
         map(type, [value]);
       } catch (error) {
         caught = error;
       }
+
       expect(caught).toBeInstanceOf(GarminHealthValidationError);
       expect((caught as GarminHealthValidationError).diagnostic).toBeUndefined();
     });
@@ -624,6 +639,7 @@ describe('Garmin Health API summary mapping', () => {
       summaryId: 'diagnostic-summary', calendarDate: '2025-10-09',
       startTimeInSeconds: 1_760_000_000, durationInSeconds: 60,
     };
+
     const secret = 'https://example.invalid/callback?token=do-not-log';
 
     it.each([
@@ -641,6 +657,7 @@ describe('Garmin Health API summary mapping', () => {
       [false, 'invalid_type', 'boolean', null, 'non_numeric'],
     ])('keeps Daily rejection unchanged and sanitizes case %#', (value, reason, valueType, numericValue, valueDisposition) => {
       let caught: unknown;
+
       try {
         map('dailies', [
           { ...interval, steps: 10 },
@@ -649,6 +666,7 @@ describe('Garmin Health API summary mapping', () => {
       } catch (error) {
         caught = error;
       }
+
       expect(caught).toBeInstanceOf(GarminHealthValidationError);
       expect((caught as GarminHealthValidationError).message)
         .toBe('averageStressLevel is outside the supported numeric range.');
@@ -662,6 +680,7 @@ describe('Garmin Health API summary mapping', () => {
 
     it.each([-0.5, -4.5])('identifies the first unsupported Stress point (%s)', value => {
       let caught: unknown;
+
       try {
         map('stressDetails', [
           { ...interval, timeOffsetStressLevelValues: { 0: 20 } },
@@ -670,6 +689,7 @@ describe('Garmin Health API summary mapping', () => {
       } catch (error) {
         caught = error;
       }
+
       expect(caught).toBeInstanceOf(GarminHealthValidationError);
       expect((caught as GarminHealthValidationError).message)
         .toBe('stressDetails[1].timeOffsetStressLevelValues contains an unsupported stress code.');
@@ -695,8 +715,10 @@ describe('Garmin Health API summary mapping', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(GarminHealthValidationError);
         expect((error as GarminHealthValidationError).diagnostic).toBeUndefined();
+
         return;
       }
+
       expect.fail('Expected Daily steps validation to fail first.');
     });
   });

@@ -46,6 +46,7 @@ export class GarminAuthAdapter implements ServiceAuthAdapter {
         if (!context || !context.codeVerifier) {
             throw new Error(`Garmin auth requires codeVerifier in context. State may be lost.`);
         }
+
         return {
             code: code,
             scope: this.oAuthScopes,
@@ -56,6 +57,7 @@ export class GarminAuthAdapter implements ServiceAuthAdapter {
 
     convertTokenResponse(response: AccessToken, uniqueId?: string, extraData?: any): ServiceTokenInput & { userID: string; permissions?: string[]; permissionsLastChangedAt?: number } {
         const currentDate = new Date();
+
         const baseToken = {
             serviceName: this.serviceName,
             accessToken: response.token.access_token as string,

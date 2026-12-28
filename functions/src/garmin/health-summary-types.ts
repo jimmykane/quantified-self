@@ -44,6 +44,7 @@ export function getGarminSummaryTypeForEndpointPath(
   value: unknown,
 ): GarminSupportedSummaryType | null {
   if (typeof value !== 'string') return null;
+
   return GARMIN_SUPPORTED_SUMMARY_TYPES.find(
     summaryType => GARMIN_SUPPORTED_SUMMARY_ENDPOINT_PATHS[summaryType] === value,
   ) || null;
