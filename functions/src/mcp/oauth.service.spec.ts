@@ -4,6 +4,7 @@ import {
   sign as signJwt,
 } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AccessTokenRecord,
@@ -574,6 +575,237 @@ function clientAssertionParams(assertion: string) {
 }
 
 describe('MCP OAuth service', () => {
+  it('accepts the public ChatGPT plugin authorization scopes and retains explicit user consent', async () => {
+    const submission = JSON.parse(readFileSync(
+      new URL('../../../plugins/quantified-self/mcp.submission.json', import.meta.url),
+      'utf8',
+    ));
+
+    const server = submission.mcpServers['quantified-self'];
+    const auth = server.extensions['com.openai'].auth;
+    const requestedScopes = [...auth.baseScopes, ...auth.defaultScopes];
+
+    expect(server).toMatchObject({ type: 'streamable-http', url: 'https://quantified-self.io/mcp' });
+    expect(auth).toMatchObject({
+      type: 'oauth',
+      authorizationUrl: 'https://quantified-self.io/oauth/authorize',
+      tokenUrl: 'https://quantified-self.io/oauth/token',
+      client: { mode: 'cimd' },
+      resource: server.url,
+      baseScopes: [MCP_OAUTH_SCOPES.MetricsRead],
+    });
+    expect(requestedScopes.slice().sort()).toEqual(Object.values(MCP_OAUTH_SCOPES).sort());
+
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    const params = privateAuthorizationParams('v'.repeat(43));
+
+    const started = await service.startAuthorization({
+      ...params,
+      scope: requestedScopes.join(' '),
+      resource: auth.resource,
+    }, 'https://quantified-self.io');
+
+    expect(started.consentUrl).toContain('/mcp/authorize?request_id=');
+    expect(store.requests.get(started.requestId)).toMatchObject({ scopes: requestedScopes, status: 'pending' });
+    expect(store.connections.size).toBe(0);
+    expect(store.accessTokens.size).toBe(0);
+  });
+
+  it.each([
+    {
+      clientId: 'https://chatgpt.com/oauth/test-client/client.json',
+      redirectUri: 'https://chatgpt.com/connector/oauth/test-client',
+    },
+    {
+      clientId: 'https://chatgpt.com/oauth/client.json',
+      redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    },
+  ])('requires explicit consent when the verified ChatGPT client $clientId omits scope', async ({ clientId, redirectUri }) => {
+    const origin = 'https://quantified-self.io';
+    const store = createMemoryStore();
+    const client = { ...privateClientMetadata(), client_id: clientId, redirect_uris: [redirectUri] };
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `fallback-token-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const state = `${'a'.repeat(762)}+/=`;
+
+    const started = await service.startAuthorization({
+      ...authorizationParams(verifier),
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: undefined,
+      state,
+      ui_locales: 'en',
+    }, origin);
+
+    expect(started.consentUrl).toContain('/mcp/authorize?request_id=');
+    expect(await service.getConsentDetails(started.requestId)).toMatchObject({
+      scopes: Object.values(MCP_OAUTH_SCOPES),
+      redirectUri,
+    });
+    expect(store.requests.get(started.requestId)).toMatchObject({
+      status: 'pending',
+      requiresExplicitScopeSelection: true,
+      state,
+    });
+    expect(store.codes.size).toBe(0);
+    expect(store.connections.size).toBe(0);
+    expect(store.accessTokens.size).toBe(0);
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+    expect(store.codes.size).toBe(0);
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes: [] }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+    expect(store.codes.size).toBe(0);
+
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead];
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes,
+    });
+
+    const callback = new URL(approved.redirectUri);
+    expect(callback.searchParams.get('state')).toBe(state);
+    const code = callback.searchParams.get('code');
+
+    const exchange = {
+      grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: redirectUri,
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    await expect(service.exchangeAuthorizationCode(exchange, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+
+    const tokens = await service.exchangeAuthorizationCode({
+      ...exchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId, audience: origin, nowMs: 1000 })),
+    }, origin);
+
+    expect(tokens.scope).toBe(grantedScopes.join(' '));
+    expect(store.accessTokens.get(hashOpaqueValue(tokens.access_token))?.scopes).toEqual(grantedScopes);
+
+    const refreshed = await service.exchangeRefreshToken({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+      client_id: clientId,
+      resource: `${origin}/mcp`,
+      ...clientAssertionParams(createClientAssertion(privateKey, {
+        clientId, audience: `${origin}/oauth/token`, nowMs: 1000, jti: 'refresh',
+      })),
+    }, origin);
+
+    expect(refreshed.scope).toBe(grantedScopes.join(' '));
+    expect(refreshed.refresh_token).not.toBe(tokens.refresh_token);
+  });
+
+  it.each([
+    { name: 'another CIMD client', client: metadata() },
+    { name: 'lookalike domain', client: { ...privateClientMetadata(), client_id: 'https://chatgpt.com.example/oauth/test-client/client.json' } },
+    { name: 'unmatched callback', client: { ...privateClientMetadata(), redirect_uris: ['https://chatgpt.com/connector/oauth/another-client'] } },
+    { name: 'public client', client: { ...privateClientMetadata(), token_endpoint_auth_method: 'none' } },
+    { name: 'unbound signing keys', client: { ...privateClientMetadata(), jwks_uri: 'https://other.example/jwks.json' } },
+  ])('rejects omitted scopes from $name', async ({ client }) => {
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    await expect(service.startAuthorization({
+      ...authorizationParams('v'.repeat(43)),
+      client_id: client.client_id,
+      redirect_uri: client.redirect_uris[0],
+      scope: undefined,
+    }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_scope' });
+    await expect(service.startAuthorization({
+      ...authorizationParams('v'.repeat(43)),
+      client_id: client.client_id,
+      redirect_uri: client.redirect_uris[0],
+      state: 's'.repeat(513),
+    }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_request' });
+    expect(store.requests.size).toBe(0);
+  });
+
+  it('accepts and echoes the bounded ChatGPT state on denial with explicit scopes', async () => {
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    const state = `${'s'.repeat(4092)} +/=`;
+
+    const started = await service.startAuthorization({
+      ...privateAuthorizationParams('v'.repeat(43)), state,
+    }, 'https://quantified-self.io');
+
+    expect(store.requests.get(started.requestId)?.state).toBe(state);
+
+    const denied = await service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: false });
+    const callback = new URL(denied.redirectUri);
+    expect(callback.searchParams.get('state')).toBe(state);
+    expect(callback.searchParams.get('error')).toBe('access_denied');
+    expect(store.codes.size).toBe(0);
+  });
+
+  it.each(['s'.repeat(4097), 's\n', 's\u0000', 's\u2603', ['first', 'second']])(
+    'rejects oversized, non-printable or repeated ChatGPT state', async state => {
+      const store = createMemoryStore();
+
+      const service = createMcpOAuthService({
+        store,
+        fetchClientMetadata: async () => privateClientMetadata(),
+        now: () => 1000,
+        randomToken: () => 'request-id',
+      });
+
+      await expect(service.startAuthorization({
+        ...privateAuthorizationParams('v'.repeat(43)), state,
+      }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_request' });
+      expect(store.requests.size).toBe(0);
+    },
+  );
+
+  it.each(['', null, 'unsupported:scope'])('rejects explicitly invalid ChatGPT scopes (%s)', async scope => {
+    const store = createMemoryStore();
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => privateClientMetadata(),
+      now: () => 1000,
+      randomToken: () => 'request-id',
+    });
+
+    await expect(service.startAuthorization({
+      ...privateAuthorizationParams('v'.repeat(43)), scope,
+    }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_scope' });
+    expect(store.requests.size).toBe(0);
+  });
+
   it.each(['authorization_code', 'refresh_token'])('retains safe rejection reasons for the %s token grant', async grantType => {
     const service = createMcpOAuthService({
       store: createMemoryStore(), now: () => 1000,

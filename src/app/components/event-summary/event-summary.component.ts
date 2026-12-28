@@ -1,5 +1,5 @@
 import { TrainingLoadDialogComponent } from '../training-load/training-load-dialog.component';
-import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, ChangeDetectorRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Input, OnChanges, SimpleChanges, ChangeDetectorRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppEventInterface } from '@shared/app-event.interface';
 import type { EventRead } from '@shared/event-read';
@@ -19,17 +19,17 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { EventDetailsSummaryBottomSheetComponent } from './event-details-summary-bottom-sheet/event-details-summary-bottom-sheet.component';
 import { EventStatsBottomSheetComponent } from '../event/stats-table/event-stats-bottom-sheet/event-stats-bottom-sheet.component';
 import { EventDevicesBottomSheetComponent } from '../event/devices/event-devices-bottom-sheet/event-devices-bottom-sheet.component';
-import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { AppBenchmarkFlowService, type BenchmarkFlowConfig } from '../../services/app.benchmark-flow.service';
 import { resolvePrimaryUnitAwareDisplayStat, buildHeroMetric } from '../../helpers/summary-display.helper';
 import { resolvePreferredSpeedDerivedAverageTypeForActivity, shouldHideDefaultSpeedSummary } from '../../helpers/summary-stats.helper';
 import { SummaryPrimaryInfoMetric } from '../shared/summary-primary-info/summary-primary-info.component';
 import { EventDevicesService } from '../../services/event-devices.service';
 import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom, take } from 'rxjs';
+import { distinctUntilChanged, firstValueFrom, of, Subject, switchMap, take } from 'rxjs';
 import { EventTagService } from '../../services/event-tag.service';
 import { EventTagsDialogComponent } from '../event-tags/event-tags-dialog.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { isBenchmarkEvent, isBenchmarkEventForTrainingMetrics } from '@shared/event-classification';
+import { isBenchmarkAnalysisEvent, isBenchmarkEvent, isBenchmarkEventForTrainingMetrics } from '@shared/event-classification';
 import { resolveUnitAwareDisplayFromValue } from '@shared/unit-aware-display';
 
 @Component({
@@ -49,6 +49,7 @@ export class EventSummaryComponent implements OnChanges {
   @Input() showIcon = false;
   @Input() isOwner = false;
   @Input() comparisonOwnerUid?: string;
+  @Input() analysisOwnerUid?: string;
   @Input() selectedActivities: ActivityInterface[] = [];
   @Input() unitSettings!: UserUnitSettingsInterface;
   @Input() statsToShow: string[] = [];
@@ -80,6 +81,9 @@ export class EventSummaryComponent implements OnChanges {
   private eventTagsValue: string[] = [];
   private readonly hapticsService = inject(AppHapticsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly analysisTarget$ = new Subject<{ uid: string; eventId: string } | null>();
+  readonly hasSavedAnalysis = signal(false);
+  readonly openingAnalysis = signal(false);
 
   constructor(
     private cd: ChangeDetectorRef,
@@ -89,11 +93,48 @@ export class EventSummaryComponent implements OnChanges {
     private dialog: MatDialog,
     private eventTagService: EventTagService,
   ) {
+    this.analysisTarget$.pipe(
+      distinctUntilChanged((previous, current) => previous?.uid === current?.uid && previous?.eventId === current?.eventId),
+      switchMap(target => {
+        this.hasSavedAnalysis.set(false);
+
+        return target ? this.benchmarkFlow.observeSavedAnalysis(target.uid, target.eventId) : of(false);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(saved => this.hasSavedAnalysis.set(saved));
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['event'] || changes['preview'] || changes['selectedActivities'] || changes['unitSettings']) {
       this.rebuildTemplateState();
+    }
+
+    const eventId = this.analysisEventId;
+    this.analysisTarget$.next(eventId ? { uid: this.user.uid, eventId } : null);
+  }
+
+  private get analysisEventId(): string | null {
+    return this.isOwner && !this.detailsPending && this.event && isBenchmarkAnalysisEvent(this.event)
+      && this.user?.uid && this.analysisOwnerUid === this.user.uid ? this.event.getID() ?? null : null;
+  }
+
+  get canOpenAIAnalysis(): boolean {
+    return !!this.analysisEventId && this.eventActivitiesCount >= 2;
+  }
+
+  async openAIAnalysis(): Promise<void> {
+    if (!this.canOpenAIAnalysis || !this.event || this.openingAnalysis()) return;
+    const event = this.event;
+    const eventId = event.getID();
+    const user = this.user;
+    this.openingAnalysis.set(true);
+    this.hapticsService.selection();
+
+    try {
+      await this.benchmarkFlow.openAnalysis({ event, user, analysisOwnerUid: user.uid },
+        () => !this.destroyRef.destroyed && this.canOpenAIAnalysis && this.user.uid === user.uid && this.event?.getID() === eventId);
+    } finally {
+      this.openingAnalysis.set(false);
     }
   }
 
@@ -222,40 +263,36 @@ export class EventSummaryComponent implements OnChanges {
     });
   }
 
-  async openBenchmark() {
-    const targetEvent = this.event;
-    const targetEventID = targetEvent.getID();
-    await this.benchmarkFlow.openBenchmarkEntry({
-      event: targetEvent,
-      comparisonOwnerUid: this.comparisonOwnerUid,
-      hydrateStreamsForGeneration: true,
-      user: this.user,
-      initialSelection: this.selectedActivities,
-      onResult: (result) => {
-        this.benchmarkResult = result;
-        this.rebuildTemplateState();
-        this.cd.detectChanges();
-      },
-      onEventTagsSaved: (tags) => this.applySavedTagsToCurrentEvent(targetEventID, tags),
-    });
+  async openBenchmark(): Promise<void> {
+    await this.benchmarkFlow.openBenchmarkEntry(this.benchmarkFlowConfig());
   }
 
   openBenchmarkDialog(): void {
+    void this.benchmarkFlow.openBenchmarkSelectionDialog(this.benchmarkFlowConfig());
+  }
+
+  private benchmarkFlowConfig(): BenchmarkFlowConfig {
     const targetEvent = this.event;
     const targetEventID = targetEvent.getID();
-    this.benchmarkFlow.openBenchmarkSelectionDialog({
+    const user = this.user;
+    const isCurrent = () => !this.destroyRef.destroyed && this.event?.getID() === targetEventID && this.user?.uid === user?.uid;
+
+    return {
       event: targetEvent,
       comparisonOwnerUid: this.comparisonOwnerUid,
+      analysisOwnerUid: this.analysisOwnerUid,
       hydrateStreamsForGeneration: true,
-      user: this.user,
+      user,
       initialSelection: this.selectedActivities,
+      isCurrent,
       onResult: (result) => {
+        if (!isCurrent()) return;
         this.benchmarkResult = result;
         this.rebuildTemplateState();
         this.cd.detectChanges();
       },
       onEventTagsSaved: (tags) => this.applySavedTagsToCurrentEvent(targetEventID, tags),
-    });
+    };
   }
 
   get mainActivityType(): string {

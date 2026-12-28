@@ -385,9 +385,6 @@ h2 {
   max-width: 100%;
   min-width: 0;
   overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-lowest);
@@ -1207,4 +1204,3 @@ mat-paginator {
   color: var(--mat-sys-on-surface-variant);
   margin: 0 0 var(--space-4);
 }
-.explore-qs-link { margin-top: var(--space-4); }

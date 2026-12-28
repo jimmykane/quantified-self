@@ -1100,6 +1100,25 @@ explicit build generates three ignored files: the cache-busted `.codex-plugin/pl
 must come from `QS_CHATGPT_APP_ID` or the ignored `.local/quantified-self-plugin.json`; it is never committed, placed in
 the manifest template, or printed by the tooling. OAuth tokens and client secrets are not accepted or stored.
 
+For a public ChatGPT plugin submission, use [`mcp.submission.json`](../plugins/quantified-self/mcp.submission.json) as
+`mcp.json` at the root of the upload ZIP. It declares the hosted HTTPS server, CIMD authentication, and explicit OAuth
+scope requests. `baseScopes` requests `metrics:read` on every authorization; `defaultScopes` lists the other supported
+permissions for initial consent. The submission portal may omit `scope` even when those fields are configured.
+For that omission only, the authorization server offers all supported scopes to the resource owner when the fetched
+CIMD metadata belongs to ChatGPT's documented stable or callback-specific client/callback pair and binds
+`private_key_jwt` RS256 to `https://chatgpt.com/oauth/jwks.json`. Other clients and explicitly invalid scope values
+continue to fail. The user must submit an explicit selection on the normal consent screen; the fallback request
+cannot use the legacy approval path that omits the selection. The consent screen allows users to remove independent
+grants, including location and write permissions, before approving. Refreshing existing credentials cannot widen
+grants. Keep the two scope lists aligned with `MCP_OAUTH_SCOPES`; the OAuth service tests check the full set, the
+pending approval boundary, client authentication, and issuance of only the explicitly selected scopes.
+Use the public manifest, skills, icon and review metadata for the submission ZIP and omit the generated account-bound
+`.app.json`. If the public configuration changes, upload the revised ZIP to the existing draft and reconnect for tool
+discovery. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi` under the separately
+approved Functions release. This order ensures that fallback requests require an explicit selection as soon as the
+HTTP endpoint starts accepting them. Both deployments must complete before reconnecting. Registered tool schemas, scope names and the repository-local plugin
+build remain unchanged.
+
 The bundled skills divide ownership deliberately:
 
 | Skill | Responsibility | Primary permission |
@@ -1277,7 +1296,10 @@ When a refresh request narrows the connection grant, previously issued access to
 Reuse of an already-rotated refresh token revokes its current grant and makes active descendant tokens unusable. A replay
 from an older grant generation cannot revoke a replacement grant or cancel a separately approved reauthorization.
 Authorization codes are single-use and expire after five minutes. A valueless OAuth `state` parameter is treated as
-omitted; otherwise `state` must be 1–512 visible ASCII characters and is echoed exactly.
+omitted; otherwise `state` must contain 1–512 printable ASCII characters and is echoed exactly. The verified ChatGPT
+CIMD client/callback pairs described above accept up to 4096 printable ASCII characters to accommodate the longer opaque
+state used by the submission portal. The same bound applies with explicit or omitted scopes. Control characters,
+non-ASCII characters, and repeated parameters are rejected. The state is returned unchanged on approval or denial.
 The token endpoint accepts UTF-8 `application/x-www-form-urlencoded` request bodies only and rejects repeated
 parameters.
 

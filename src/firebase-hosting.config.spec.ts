@@ -510,12 +510,15 @@ describe('Firebase Hosting configuration', () => {
     expect(matchesAnyHostingSource(sources, '/admin/queues/workout')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/admin/queues/route-reparse')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1')).toBe(true);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark')).toBe(true);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark/analysis')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/share/event/user-1/event-1')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/share/comparison/user-1/event-1')).toBe(true);
     expect(matchesAnyHostingSource(sources, '/tools/compare/saved')).toBe(true);
 
     expect(matchesAnyHostingSource(sources, '/admin/missing')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/extra')).toBe(false);
+    expect(matchesAnyHostingSource(sources, '/user/user-1/event/event-1/benchmark/extra')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/share/event/user-1/event-1/extra')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/definitely-missing')).toBe(false);
     expect(matchesAnyHostingSource(sources, '/integrations/garmin')).toBe(false);
@@ -691,6 +694,7 @@ describe('Firebase Hosting configuration', () => {
     // Benchmark R–R help covers source-separated summaries, linked plots and the original-timing boundary.
     // R–R & HRV summaries and plots cover ordinary events and multisport legs; paired-stat deltas remain benchmark-only.
     // Saved comparisons also explains cached R–R statistics, the detail dialog and unloaded draft rows.
+    // Getting Started no longer refers to the removed comparison-page Explore more of QS link.
     // Help also documents Poincaré pairs, flagged-point inspection and preserved adjacency.
     // Poincaré help also covers the responsive square plot and browser-supported fullscreen controls.
     // Artifact help explains QS-specific flags and why values differ across platforms.

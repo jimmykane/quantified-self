@@ -23,6 +23,7 @@
   <app-event-summary [event]="summaryEvent()" [preview]="summaryPreview()" [user]="displayUser()" [isOwner]="isOwner()"
     [detailsPending]="!activeEvent"
     [comparisonOwnerUid]="isOwner() && !isPublicShare() && activeEvent?.toolSource === 'tools/compare' ? targetUserID() : undefined"
+    [analysisOwnerUid]="isOwner() && !isPublicShare() ? targetUserID() : undefined"
     [selectedActivities]="summaryActivities()" [unitSettings]="userUnitSettings()"
     [statsToShow]="basicStatsTypes">
 

@@ -1,0 +1,147 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import * as admin from 'firebase-admin';
+import { Timestamp } from 'firebase-admin/firestore';
+import { HttpsError } from 'firebase-functions/v2/https';
+import {
+  BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
+} from '../../../shared/benchmark-analysis';
+import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
+import { DataDistance, DataGNSSDistance, DataRRRMSSD } from '@sports-alliance/sports-lib/metrics';
+import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
+
+const RECEIPT_RETENTION_MS = 7 * 86_400_000;
+
+interface Receipt { id: string; fingerprint: string; createdAtMs: number; status: 'running' | 'done' | 'failed'; }
+
+const receiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), status: z.enum(['running', 'done', 'failed']) });
+const pendingSchema = z.strictObject({ id: z.string(), token: z.string(), startedAtMs: z.number(), eventCreatedAt: z.number(), sourceRevision: z.number().int().nonnegative() });
+const stateSchema = z.object({ result: benchmarkSavedAnalysisSchema.nullable(), pending: pendingSchema.nullable(), receipts: z.array(receiptSchema), eventCreatedAt: z.number() });
+
+interface State {
+  result: BenchmarkSavedAnalysis | null;
+  pending: { id: string; token: string; startedAtMs: number; eventCreatedAt: number; sourceRevision: number } | null;
+  receipts: Receipt[];
+}
+
+export interface BenchmarkAnalysisStore {
+  begin(uid: string, request: BenchmarkAnalysisRequest): Promise<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>;
+  assertActive(uid: string, request: BenchmarkAnalysisRequest, token: string): Promise<void>;
+  finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: BenchmarkSavedAnalysis | null): Promise<void>;
+}
+
+function requireActive(state: State, request: BenchmarkAnalysisRequest, token: string, eventCreatedAt: number, now: number): void {
+  if (state.pending?.id !== request.requestId || state.pending.token !== token || state.pending.eventCreatedAt !== eventCreatedAt || state.pending.sourceRevision !== request.sourceRevision
+    || now - state.pending.startedAtMs >= BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Analysis expired. Generate again.');
+}
+
+function validateTotals(request: BenchmarkAnalysisRequest, snapshots: FirebaseFirestore.DocumentSnapshot[]): void {
+  for (const type of [DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type]) {
+    const metric = request.evidence.metrics.find(item => item.type === type);
+
+    if (!metric) continue;
+    snapshots.forEach((snapshot, device) => {
+      const stored = z.number().finite().safeParse(snapshot.data()?.stats?.[type]).data;
+      const submitted = metric.values[device];
+
+      if (stored !== undefined && (submitted === null || Math.abs(stored - submitted) > 0.01)) {
+        throw new HttpsError('failed-precondition', 'Recorded totals changed. Reload the comparison.');
+      }
+    });
+  }
+}
+
+export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now): BenchmarkAnalysisStore {
+  async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
+    action: (state: State, eventCreatedAt: number, now: number) => { value: T; write?: boolean }): Promise<T> {
+    const database = db();
+    const event = database.doc(`users/${uid}/events/${request.eventId}`);
+    const metadata = event.collection('metaData').doc('benchmarkAnalysis');
+
+    return database.runTransaction(async tx => {
+      const now = clock();
+      const guard = await getUserDeletionGuardStateInTransaction(database, tx, uid, now);
+
+      if (guard.shouldSkip) throw new HttpsError('permission-denied', 'Analysis is unavailable for this account.');
+
+      const [eventSnapshot, stateSnapshot, ...activities] = await tx.getAll(event, metadata,
+        ...request.activityIds.map(id => database.doc(`users/${uid}/activities/${id}`)));
+
+      const source = eventSnapshot.data();
+      const eventCreatedAt = eventSnapshot.createTime?.toMillis();
+
+      if (!source || eventCreatedAt === undefined || !isBenchmarkAnalysisEvent(source)
+        || source.benchmarkSourceWritePending === true || (source.benchmarkSourceRevision ?? 0) !== request.sourceRevision
+        || activities.some(snapshot => !snapshot.exists || snapshot.data()?.eventID !== request.eventId)) {
+        throw new HttpsError('failed-precondition', 'The selected comparison changed or is unavailable. Reload the recordings.');
+      }
+
+      validateTotals(request, activities);
+      const previous = stateSnapshot.exists ? stateSchema.parse(stateSnapshot.data()) : undefined;
+
+      const state: State = previous?.eventCreatedAt === eventCreatedAt ? {
+        result: previous.result, pending: previous.pending, receipts: previous.receipts.filter(item => item.createdAtMs > now - RECEIPT_RETENTION_MS),
+      } : { result: null, pending: null, receipts: [] };
+
+      const result = action(state, eventCreatedAt, now);
+
+      if (result.write) {
+        const value = { ...state, eventCreatedAt, updatedAt: Timestamp.fromMillis(now) };
+
+        if (Buffer.byteLength(JSON.stringify(value), 'utf8') > BENCHMARK_ANALYSIS_MAX_BYTES) {
+          throw new HttpsError('resource-exhausted', 'The comparison analysis is too large. Choose fewer recordings.');
+        }
+
+        tx.set(metadata, value);
+      }
+
+      return result.value;
+    });
+  }
+
+  return {
+    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, eventCreatedAt, now) => {
+      const fingerprint = createHash('sha256').update(JSON.stringify(request)).digest('hex');
+      const receipt = state.receipts.find(item => item.id === request.requestId);
+
+      if (receipt) {
+        if (receipt.fingerprint !== fingerprint) throw new HttpsError('invalid-argument', 'This request belongs to different evidence.');
+
+        if (state.result?.requestId === request.requestId) return { value: { response: state.result } };
+
+        if (state.pending?.id === request.requestId && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) {
+          throw new HttpsError('aborted', 'The analysis is still running. Check its status again shortly.');
+        }
+
+        throw new HttpsError('failed-precondition', 'This request cannot be replayed. Generate again for a new analysis.',
+          { reason: BENCHMARK_TERMINAL_RECEIPT_REASON });
+      }
+
+      if (state.pending && state.pending.sourceRevision === request.sourceRevision && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Another analysis is generating.');
+
+      if (state.receipts.length >= 128) throw new HttpsError('resource-exhausted', 'Too many recent analyses. Try again later.');
+      const token = randomUUID();
+      state.pending = { id: request.requestId, token, startedAtMs: now, eventCreatedAt, sourceRevision: request.sourceRevision };
+      state.receipts.push({ id: request.requestId, fingerprint, createdAtMs: now, status: 'running' });
+
+      return { value: { token, eventCreatedAt, fingerprint }, write: true };
+    }),
+    assertActive: (uid, request, token) => transaction(uid, request, (state, eventCreatedAt, now) => {
+      requireActive(state, request, token, eventCreatedAt, now);
+
+      return { value: undefined };
+    }),
+    finish: (uid, request, token, response) => transaction(uid, request, (state, eventCreatedAt, now) => {
+      requireActive(state, request, token, eventCreatedAt, now);
+      const receipt = state.receipts.find(item => item.id === request.requestId);
+
+      if (!receipt) throw new HttpsError('aborted', 'Analysis expired.');
+      receipt.status = response ? 'done' : 'failed';
+
+      if (response) state.result = response;
+      state.pending = null;
+
+      return { value: undefined, write: true };
+    }),
+  };
+}

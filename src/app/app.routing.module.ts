@@ -3,6 +3,7 @@ import { RouteReuseStrategy, Router, RouterModule } from '@angular/router';
 import type { Data, ResolveData, Route, Routes } from '@angular/router';
 import { NetworkAwarePreloadingStrategy } from './resolvers/network-aware-preloading.strategy';
 import { ComparisonRouteReuseStrategy } from './resolvers/comparison-route-reuse.strategy';
+import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from './helpers/benchmark-report-route.helper';
 import { authGuard } from './authentication/app.auth.guard';
 import { androidWorkspaceRestoreGuard, androidWorkspaceRestoreTargetGuard } from './authentication/android-workspace-restore.guard';
 import { loadDashboard } from './modules/load-dashboard';
@@ -831,6 +832,20 @@ const topLevelRoutes: Routes = [
       openBenchmarkOnLoad: true,
       robots: 'noindex, nofollow',
     },
+  },
+  {
+    path: BENCHMARK_ANALYSIS_PATH,
+    loadComponent: () => import('./components/benchmark/benchmark-workspace.component').then(module => module.BenchmarkWorkspaceComponent),
+    data: { shellHeader: ['Activities', 'Activity details', 'AI analysis'], title: 'AI benchmark analysis', benchmarkView: 'analysis', robots: 'noindex, nofollow' },
+    canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreTargetGuard],
+  },
+  {
+    path: BENCHMARK_REPORT_PATH,
+    loadComponent: () => import('./components/benchmark/benchmark-workspace.component').then(module => module.BenchmarkWorkspaceComponent),
+    data: { shellHeader: ['Activities', 'Activity details', 'Benchmark'], title: 'Benchmark report', benchmarkView: 'report', robots: 'noindex, nofollow' },
+    canMatch: [authGuard, onboardingGuard],
+    canActivate: [androidWorkspaceRestoreTargetGuard],
   },
   {
     path: 'user/:userID/event/:eventID',

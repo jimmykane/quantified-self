@@ -1613,6 +1613,8 @@ rejection and a script-level reCAPTCHA error are different diagnoses. Check the 
 stage and token/operation outcomes before attributing a login failure or changing provider configuration.
 
 Private startup uses the same branded screen before and after Angular bootstraps. The wordmark appears immediately.
+The web screen reserves space for the mountain mark and requests the shared Android artwork as a CSS background
+only when a startup screen is rendered. Image loading is independent of the existing account and route deadlines.
 After 400 ms on a pending screen, a decorative four-metric grid appears. Its CSS animation respects reduced motion.
 The grid lives outside the Angular root so replacing one pending screen with another preserves visibility and timing.
 The shell reveals the destination after the first account result and successful navigation. New routes appear in
@@ -2408,6 +2410,10 @@ The column header scrolls with the activity rows in this layout. An accepted pag
 into view and focuses the table region. Programmatic resets and restored list state keep their existing scroll/focus
 behavior. Dashboard, Calendar and other callers retain the bounded embedded table with its sticky header. Filtering,
 sorting, totals, row actions, pagination and saved preferences use the same component and code paths in both layouts.
+
+Saved comparisons and Routes follow the same vertical scrolling model. Their table shells grow with the rows,
+keep native horizontal overflow and let vertical wheel and touch gestures reach the page. Saved comparisons
+hides the upload panel while keeping the New comparison draft mounted for a return to that section.
 
 ## Empty activity tables
 

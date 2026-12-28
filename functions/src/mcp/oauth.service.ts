@@ -13,6 +13,7 @@ import { Agent } from 'node:https';
 import { lookup } from 'node:dns/promises';
 import fetch from 'node-fetch';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { z } from 'zod';
 import {
   getUserDeletionGuardStateInTransaction,
   type UserDeletionGuardState,
@@ -97,6 +98,8 @@ const MCP_OAUTH_CLEANUP_MAX_DOCUMENTS = 250;
 const CLIENT_METADATA_MAX_BYTES = 64 * 1024;
 const CLIENT_JWKS_MAX_BYTES = 64 * 1024;
 const CLIENT_JWKS_MAX_KEYS = 10;
+const OAUTH_STATE_MAX_LENGTH = 512;
+const CHATGPT_OAUTH_STATE_MAX_LENGTH = 4096;
 const CLIENT_ASSERTION_MAX_LENGTH = 16 * 1024;
 const CLIENT_ASSERTION_MAX_LIFETIME_MS = 10 * 60 * 1000;
 const CLIENT_ASSERTION_CLOCK_SKEW_MS = 60 * 1000;
@@ -296,6 +299,7 @@ export interface AuthorizationRequestRecord {
   codeChallenge: string;
   state: string | null;
   scopes: McpOAuthScope[];
+  requiresExplicitScopeSelection?: true;
   audience: string;
   clientAuth?: ClientTokenEndpointAuth;
   createdAtMs: number;
@@ -1416,16 +1420,6 @@ function readMcpTokenTypeHint(value: unknown): McpTokenTypeHint {
     : null;
 }
 
-function readOptionalOAuthState(value: unknown): string | null {
-  if (value === undefined || value === null || value === '') {
-    return null;
-  }
-  if (typeof value !== 'string' || !/^[\x20-\x7E]{1,512}$/.test(value)) {
-    throw new McpOAuthError('invalid_request', 'state is invalid.');
-  }
-  return value;
-}
-
 export function normalizeOAuthScopes(value: unknown): McpOAuthScope[] {
   const requested = Array.isArray(value)
     ? value.map(scope => `${scope}`)
@@ -1460,6 +1454,25 @@ export function rejectRepeatedOAuthParameters(params: Record<string, unknown>): 
       'repeated_parameters',
     );
   }
+}
+
+function isVerifiedChatGptClient(clientId: string, redirectUri: string, metadata: ClientMetadata): boolean {
+  if (
+    metadata.client_id !== clientId
+    || metadata.token_endpoint_auth_method !== 'private_key_jwt'
+    || metadata.token_endpoint_auth_signing_alg !== 'RS256'
+    || metadata.jwks_uri !== 'https://chatgpt.com/oauth/jwks.json'
+  ) {
+    return false;
+  }
+
+  if (clientId === 'https://chatgpt.com/oauth/client.json') {
+    return redirectUri === 'https://chatgpt.com/connector_platform_oauth_redirect';
+  }
+
+  const callbackId = /^https:\/\/chatgpt\.com\/oauth\/([A-Za-z0-9_-]+)\/client\.json$/.exec(clientId)?.[1];
+
+  return callbackId !== undefined && redirectUri === `https://chatgpt.com/connector/oauth/${callbackId}`;
 }
 
 function normalizeOAuthScopeParameter(value: unknown): McpOAuthScope[] {
@@ -2077,13 +2090,27 @@ export function createMcpOAuthService(
         throw new McpOAuthError('invalid_client', 'redirect_uri is not registered by the client metadata document.');
       }
       const redirectHost = validateRedirectUri(redirectUri).host;
+      const verifiedChatGptClient = isVerifiedChatGptClient(clientId, redirectUri, metadata);
+      const useDefaultScopes = params.scope === undefined && verifiedChatGptClient;
       let state: string | null = null;
       let codeChallenge: string;
       let audience: string;
       let scopes: McpOAuthScope[];
       try {
         rejectRepeatedOAuthParameters(params);
-        state = readOptionalOAuthState(params.state);
+
+        const parsedState = z.string()
+          .max(verifiedChatGptClient ? CHATGPT_OAUTH_STATE_MAX_LENGTH : OAUTH_STATE_MAX_LENGTH)
+          .refine(value => !/[^\x20-\x7E]/.test(value))
+          .nullish()
+          .safeParse(params.state);
+
+        if (!parsedState.success) {
+          throw new McpOAuthError('invalid_request', 'state is invalid.');
+        }
+
+        state = parsedState.data || null;
+
         if (params.response_type === undefined || params.response_type === null || params.response_type === '') {
           throw new McpOAuthError('invalid_request', 'response_type is required.');
         }
@@ -2104,7 +2131,10 @@ export function createMcpOAuthService(
         if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
           throw new McpOAuthError('invalid_request', 'The PKCE code challenge is invalid.');
         }
-        scopes = normalizeOAuthScopeParameter(params.scope);
+
+        scopes = useDefaultScopes
+          ? normalizeOAuthScopes(Object.values(MCP_OAUTH_SCOPES))
+          : normalizeOAuthScopeParameter(params.scope);
       } catch (error) {
         if (!(error instanceof McpOAuthError)) {
           throw error;
@@ -2136,6 +2166,11 @@ export function createMcpOAuthService(
         expiresAtMs: nowMs + AUTHORIZATION_REQUEST_LIFETIME_MS,
         status: 'pending',
       };
+
+      if (useDefaultScopes) {
+        record.requiresExplicitScopeSelection = true;
+      }
+
       await store.saveAuthorizationRequest(record);
       return {
         requestId,
@@ -2189,6 +2224,10 @@ export function createMcpOAuthService(
       const request = await store.getAuthorizationRequest(requestId);
       if (!request || request.status !== 'pending' || request.expiresAtMs <= nowMs) {
         throw new McpOAuthError('invalid_request', 'The authorization request is invalid or expired.');
+      }
+
+      if (request.requiresExplicitScopeSelection && !Array.isArray(input.grantedScopes)) {
+        throw new McpOAuthError('invalid_scope', 'Explicit permission selection is required for this authorization request.');
       }
       // Legacy consent requests may omit the selection. Preserve their existing
       // permissions, but never implicitly opt them into authored notes, descriptions or planning data.
