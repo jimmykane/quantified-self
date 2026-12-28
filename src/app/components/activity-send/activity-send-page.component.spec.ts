@@ -36,6 +36,26 @@ describe('activity sending workspace', () => {
     fixture.componentInstance.provider.set('suunto'); fixture.detectChanges();
     return fixture;
   }
+
+  it('discloses the Generic processing retry only in a saved COROS preview', () => {
+    const fixture = render();
+    const text = 'eligible saved activities may be retried once as Generic';
+    fixture.componentInstance.provider.set('coros');
+    fixture.componentInstance.source.set('saved');
+    sends.batch.set({ ...batchValue, provider: 'coros', source: 'saved' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(text);
+    expect(fixture.nativeElement.textContent).toContain('QS keeps your original sport and file');
+    fixture.componentInstance.source.set('files');
+    sends.batch.set({ ...batchValue, provider: 'coros' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain(text);
+    fixture.componentInstance.provider.set('suunto');
+    fixture.componentInstance.source.set('saved');
+    sends.batch.set({ ...batchValue, source: 'saved' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain(text);
+  });
   it('renders whole-batch outcomes rather than deriving success from the visible page', () => {
     const fixture = render();
     sends.batch.set({ ...batchValue, state: 'complete', total: 100, finished: 100 });
