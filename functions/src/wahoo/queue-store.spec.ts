@@ -225,6 +225,33 @@ describe('upsertWahooWorkoutQueueItem', () => {
     }
   });
 
+  it.each([18, 19])('records the first missing-summary observation at retry %i and reserves a final confirmation if needed', async retryCount => {
+    const previousError = { error: 'HTTP 403', atRetryCount: retryCount, date: Date.now() - 900_000 };
+
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const item = { ...input, ref: mocks.ref, retryCount, totalRetryCount: retryCount, processingOwner: 'worker-1',
+      errors: [previousError] } as WahooAPIWorkoutQueueItemInterface;
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => item });
+    const error = new Error('Wahoo workout summary is temporarily unavailable.');
+
+    await expect(failWahooWorkoutQueueRevision(item, 'worker-1', error, undefined, 'record_confirmation'))
+      .resolves.toBe(retryCount === 19 ? QueueResult.Deferred : QueueResult.RetryIncremented);
+
+    const written = mocks.transactionUpdate.mock.calls[0][1];
+    expect(written).toMatchObject({ retryCount: 19, totalRetryCount: retryCount + 1, dispatchedToCloudTask: null,
+      errors: [previousError, { error: error.message, atRetryCount: retryCount + 1, date: expect.any(Number) }] });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+    expect(mocks.transactionDelete).not.toHaveBeenCalled();
+    expect(recordImportCommit).not.toHaveBeenCalled();
+
+    // An ordinary failure on the reserved attempt still consumes the last slot.
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...item, ...written, processingOwner: 'worker-2' }) });
+    await expect(failWahooWorkoutQueueRevision({ ...item, retryCount: 19 }, 'worker-2', new Error('Provider request failed')))
+      .resolves.toBe(QueueResult.MovedToDLQ);
+    expect(mocks.transactionSet).toHaveBeenCalledWith(mocks.failedRef, expect.objectContaining({ context: 'MAX_RETRY_REACHED' }));
+  });
+
   it('defers an early confirmation at the final retry without replacing the first observation', async () => {
     // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
     const item = { ...input, ref: mocks.ref, retryCount: 19, totalRetryCount: 19, processingOwner: 'worker-1',
@@ -295,7 +322,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
     const replacement = mocks.transactionSet.mock.calls[0][1];
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => replacement });
     await expect(claimWahooWorkoutQueueRevision({ ...input, ref: mocks.ref, connectionHistoryRunId: 'old-run' } as WahooAPIWorkoutQueueItemInterface, 'stale-worker'))
-      .resolves.toBe('superseded');
+      .resolves.toEqual({ status: 'superseded' });
   });
 
   it('preserves completed history work for the same owner', async () => {
@@ -579,7 +606,21 @@ describe('upsertWahooWorkoutQueueItem', () => {
     });
 
     await expect(claimWahooWorkoutQueueRevision({ ...input, ref: mocks.ref } as any, 'worker-2'))
-      .resolves.toBe('busy');
+      .resolves.toEqual({ status: 'busy' });
+    expect(mocks.transactionUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns the live retry observation atomically with the claim and refuses completed rows', async () => {
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const stale = { ...input, ref: mocks.ref, retryCount: 18 } as WahooAPIWorkoutQueueItemInterface;
+    const lastError = { error: 'Wahoo workout summary is temporarily unavailable.', atRetryCount: 20, date: Date.now() - 1_000 };
+    const current = { ...stale, processed: false, retryCount: 19, totalRetryCount: 20, errors: [lastError] };
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
+    await expect(claimWahooWorkoutQueueRevision(stale, 'worker-1')).resolves.toEqual({ status: 'claimed', retryCount: 19, lastError });
+    mocks.transactionUpdate.mockClear();
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...current, processed: true }) });
+    await expect(claimWahooWorkoutQueueRevision(stale, 'worker-1')).resolves.toEqual({ status: 'superseded' });
     expect(mocks.transactionUpdate).not.toHaveBeenCalled();
   });
 
@@ -672,7 +713,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
 
     await upsertWahooWorkoutQueueItem(latestRevision, 'deferred');
     await expect(claimWahooWorkoutQueueRevision({ ...latestRevision, ref: mocks.ref } as any, 'latest-worker'))
-      .resolves.toBe('busy');
+      .resolves.toEqual({ status: 'busy' });
 
     const latestPayload = mocks.transactionSet.mock.calls[0][1];
     expect(latestPayload).toEqual(expect.objectContaining({

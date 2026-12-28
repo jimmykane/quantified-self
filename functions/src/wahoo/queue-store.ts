@@ -19,7 +19,7 @@ import {
   QUEUE_CLEANUP_TOMBSTONE_REASONS,
 } from '../queue/cleanup-tombstone';
 import { updateQueueItemIfUserActive, QueueItemUserGuardedUpdateResult } from '../queue/dispatch-marker';
-import { WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
+import { WahooAPIWorkoutQueueItemInterface, type QueueItemError } from '../queue/queue-item.interface';
 import { QueueResult } from '../queue-utils';
 import {
   clearRevisionProcessingLeaseUpdate,
@@ -31,7 +31,11 @@ import {
 } from './constants';
 
 export type WahooQueueDispatchMode = 'immediate' | 'deferred';
-export type WahooQueueClaimResult = 'claimed' | 'superseded' | 'busy';
+
+export type WahooQueueClaimResult =
+  | { status: 'claimed'; retryCount: number; lastError?: QueueItemError }
+  | { status: 'superseded' }
+  | { status: 'busy' };
 
 const PROCESSING_LEASE_MS = 10 * 60 * 1000;
 
@@ -279,15 +283,21 @@ export async function claimWahooWorkoutQueueRevision(
       queueItem.firebaseUserID!,
       now,
     );
-    if (deletionGuard.shouldSkip) return 'superseded';
-    const snapshot = await transaction.get(queueItem.ref!);
-    if (!snapshot.exists || !hasSameRevision(snapshot.data() || {}, queueItem)) return 'superseded';
 
-    const current = snapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface>;
+    if (deletionGuard.shouldSkip) return { status: 'superseded' };
+    const snapshot = await transaction.get(queueItem.ref!);
+    const currentData = snapshot.data();
+
+    if (!snapshot.exists || !currentData || currentData.processed === true || !hasSameRevision(currentData, queueItem)) {
+      return { status: 'superseded' };
+    }
+
+    // SAFETY: this canonical row is the current unprocessed revision established above.
+    const current = currentData as Partial<WahooAPIWorkoutQueueItemInterface>;
     const activeOwner = `${current.processingOwner || ''}`.trim();
     const leaseExpiresAt = Number(current.processingLeaseExpiresAt || 0);
     if (activeOwner && activeOwner !== processingOwner && leaseExpiresAt > now) {
-      return 'busy';
+      return { status: 'busy' };
     }
 
     transaction.update(queueItem.ref!, {
@@ -295,7 +305,9 @@ export async function claimWahooWorkoutQueueRevision(
       processingRevision: queueItem.summaryUpdatedAt,
       processingLeaseExpiresAt: now + PROCESSING_LEASE_MS,
     });
-    return 'claimed';
+
+    return { status: 'claimed', retryCount: Number(current.retryCount || 0),
+      lastError: Array.isArray(current.errors) ? current.errors.slice(-1)[0] : undefined };
   });
 }
 
@@ -398,7 +410,7 @@ export async function failWahooWorkoutQueueRevision(
   processingOwner: string,
   error: Error,
   review?: ProviderConflictReview,
-  retryMode: 'increment' | 'defer_confirmation' = 'increment',
+  retryMode: 'increment' | 'record_confirmation' | 'defer_confirmation' = 'increment',
 ): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Deferred | QueueResult.Failed> {
   await currentHistoryExecution()?.beforeRequest();
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
@@ -454,7 +466,13 @@ export async function failWahooWorkoutQueueRevision(
         atRetryCount: totalRetryCount,
         date: Date.now(),
       }];
-      if (isActivityIdentityConflict(error) || retryCount >= PROVIDER_MAX_RETRY_COUNT) {
+
+      // A first missing-summary response needs one spaced confirmation even on
+      // the final retry. Record this actual attempt while keeping that last slot
+      // available; a subsequent ordinary failure still exhausts the budget.
+      const reserveConfirmation = retryMode === 'record_confirmation' && retryCount === PROVIDER_MAX_RETRY_COUNT;
+
+      if (isActivityIdentityConflict(error) || (retryCount >= PROVIDER_MAX_RETRY_COUNT && !reserveConfirmation)) {
         const failedItem: Record<string, unknown> = {
           ...current,
           error: error.message,
@@ -474,13 +492,14 @@ export async function failWahooWorkoutQueueRevision(
       }
 
       transaction.update(queueItem.ref!, {
-        retryCount,
+        retryCount: reserveConfirmation ? retryCount - 1 : retryCount,
         totalRetryCount,
         errors,
         dispatchedToCloudTask: null,
         ...clearRevisionProcessingLeaseUpdate(),
       });
-      return QueueResult.RetryIncremented;
+
+      return reserveConfirmation ? QueueResult.Deferred : QueueResult.RetryIncremented;
     });
     if (result === QueueResult.MovedToDLQ) {
       recordImportCommit(queueItem.ref.parent?.id, 'dead_lettered');

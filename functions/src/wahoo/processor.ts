@@ -179,8 +179,10 @@ export async function processWahooWorkoutQueueItem(
   }
   const processingOwner = crypto.randomUUID();
   const claimResult: WahooQueueClaimResult = await claimWahooWorkoutQueueRevision(queueItem, processingOwner);
-  if (claimResult === 'superseded') return QueueResult.Processed;
-  if (claimResult === 'busy') {
+
+  if (claimResult.status === 'superseded') return QueueResult.Processed;
+
+  if (claimResult.status === 'busy') {
     logger.info('Skipped duplicate Wahoo task while another worker owns the current revision', {
       queueItemId: queueItem.id,
     });
@@ -192,6 +194,17 @@ export async function processWahooWorkoutQueueItem(
   let reservedEventID: string | undefined;
 
   try {
+    const lastError = claimResult.lastError;
+
+    const awaitingConfirmation = claimResult.retryCount > 0 && lastError?.error === WAHOO_RECORDING_UNAVAILABLE_RETRY
+      && Number.isFinite(lastError.date);
+
+    if (awaitingConfirmation && Date.now() - lastError.date < PROVIDER_CLOUD_TASK_RETRY_CONFIG.minBackoffSeconds * 1000) {
+      return await failWahooWorkoutQueueRevision(
+        queueItem, processingOwner, new Error(WAHOO_RECORDING_UNAVAILABLE_RETRY), undefined, 'defer_confirmation',
+      );
+    }
+
     if (!(await hasProAccess(userID))) {
       return completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
         resultStatus: 'skipped',
@@ -224,16 +237,9 @@ export async function processWahooWorkoutQueueItem(
       if (workout.workout_summary === null) {
         // A workout can temporarily have no summary while Wahoo updates it.
         // Confirm on a separate normal retry before closing this recording.
-        const lastError = queueItem.errors?.slice(-1)[0];
-
-        if (queueItem.retryCount === 0 || lastError?.error !== WAHOO_RECORDING_UNAVAILABLE_RETRY
-          || !Number.isFinite(lastError.date)) {
-          return await failWahooWorkoutQueueRevision(queueItem, processingOwner, new Error(WAHOO_RECORDING_UNAVAILABLE_RETRY));
-        }
-
-        if (Date.now() - lastError.date < PROVIDER_CLOUD_TASK_RETRY_CONFIG.minBackoffSeconds * 1000) {
+        if (!awaitingConfirmation) {
           return await failWahooWorkoutQueueRevision(
-            queueItem, processingOwner, new Error(WAHOO_RECORDING_UNAVAILABLE_RETRY), undefined, 'defer_confirmation',
+            queueItem, processingOwner, new Error(WAHOO_RECORDING_UNAVAILABLE_RETRY), undefined, 'record_confirmation',
           );
         }
 
