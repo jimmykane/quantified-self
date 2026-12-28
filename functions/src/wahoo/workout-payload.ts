@@ -96,3 +96,5 @@ export function parseWahooWorkout(
     ...(fitnessAppID === undefined ? {} : { fitnessAppID }),
   };
 }
+
+export { asIdentifier as parseWahooIdentifier };

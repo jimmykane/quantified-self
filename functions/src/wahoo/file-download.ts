@@ -68,7 +68,7 @@ export class UnsafeWahooFileUrlError extends Error {
   }
 }
 
-function assertAllowedUrl(rawUrl: string): URL {
+export function assertAllowedWahooFileUrl(rawUrl: string): URL {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -117,7 +117,8 @@ async function readBoundedBody(body: NodeJS.ReadableStream | null, contentLength
 }
 
 export async function downloadWahooFITFile(rawUrl: string): Promise<Buffer> {
-  let currentUrl = assertAllowedUrl(rawUrl);
+  let currentUrl = assertAllowedWahooFileUrl(rawUrl);
+
   for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount++) {
     let requestStartedAtMs: number | undefined;
     let response: Response | undefined;
@@ -150,7 +151,8 @@ export async function downloadWahooFITFile(rawUrl: string): Promise<Buffer> {
         if (!result.redirectLocation || redirectCount === MAX_REDIRECTS) {
           throw new UnsafeWahooFileUrlError('Wahoo FIT redirect could not be followed safely.');
         }
-        currentUrl = assertAllowedUrl(new URL(result.redirectLocation, currentUrl).toString());
+
+        currentUrl = assertAllowedWahooFileUrl(new URL(result.redirectLocation, currentUrl).toString());
         outcome = 'redirect';
         continue;
       }

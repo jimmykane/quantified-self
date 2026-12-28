@@ -3,7 +3,7 @@ import { MAX_ISOLATED_HISTORY_FAILURES, MAX_HISTORY_ADMISSION_CHILDREN, MAX_OUTS
   allowsPendingActivityHistory, historyOperationKey, type ConnectionHistoryRun, type HistoryStep } from './model';
 
 export type HistoryChildObservation = 'pending' | 'processed' | 'unavailable' | 'failed' | 'skipped' | 'authorization' | 'mixed'
-  | { failedPaths: string[]; skippedSummaries?: number; hadUnavailableRoutes?: boolean; pendingPaths?: string[]; retryingCount?: number };
+  | { failedPaths: string[]; skippedSummaries?: number; hadUnavailableRoutes?: boolean; hadUnavailableWorkouts?: boolean; pendingPaths?: string[]; retryingCount?: number };
 
 export interface HistoryAdvanceDependencies {
   execute(step: HistoryStep): Promise<{ count: number; nextStartMs: number; nextPage: number; nextPageToken?: string; routeAfterId?: string; childPaths: string[] }>;
@@ -20,6 +20,8 @@ function finishHistoryStep(step: HistoryStep): void {
 
     if (step.skippedSummaries) {
       step.message = `Skipped ${step.skippedSummaries} workout${step.skippedSummaries === 1 ? '' : 's'} without usable samples or a timed summary.`;
+    } else if (step.hadUnavailableWorkouts) {
+      step.message = 'Some Wahoo recordings were unavailable and were skipped.';
     } else delete step.message;
   }
 }
@@ -65,6 +67,8 @@ export async function advanceHistoryRun(run: ConnectionHistoryRun, deps: History
           if (observed.skippedSummaries) step.skippedSummaries = (step.skippedSummaries ?? 0) + observed.skippedSummaries;
 
           if (observed.hadUnavailableRoutes) step.hadUnavailableRoutes = true;
+
+          if (observed.hadUnavailableWorkouts) step.hadUnavailableWorkouts = true;
           pendingPaths = independentActivities ? [...new Set(observed.pendingPaths ?? [])] : [];
           retryingChildren = observed.retryingCount ?? 0;
         }

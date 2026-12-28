@@ -173,7 +173,10 @@ export async function upsertWahooWorkoutQueueItem(
     }
 
     const existingSnapshot = await transaction.get(ref);
-    const existing = existingSnapshot.exists ? existingSnapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface> : null;
+    const existingData = existingSnapshot.exists ? existingSnapshot.data() : undefined;
+    // SAFETY: this is the canonical Wahoo queue document; the fields used below are guarded against absence and revision changes.
+    const existing = existingData ? existingData as Partial<WahooAPIWorkoutQueueItemInterface> & { skippedReason?: string } : null;
+
     if (existing?.firebaseUserID && existing.firebaseUserID !== input.firebaseUserID) {
       throw new Error('Wahoo queue ownership is still changing. Retry after connection cleanup.');
     }
@@ -184,7 +187,13 @@ export async function upsertWahooWorkoutQueueItem(
     const reimportLegacy = existing && legacyHistoryRevision && input.firebaseUserID
       && existing.firebaseUserID === input.firebaseUserID && existing.queueRevision !== legacyHistoryRevision
       && isReimportableCompletedActivity(existing);
-    if (existing && !isNewerRevision(existing, input) && !reimportLegacy && !replacesSupersededHistoryWork(existing, {
+
+    const recordingAvailableAgain = existingData?.processed === true && existing?.resultStatus === 'skipped' && existing.skippedReason === 'wahoo_recording_unavailable'
+      && (existing.FITFileURI !== input.FITFileURI
+        || (input.connectionHistoryRunId && existing.connectionHistoryRunId !== input.connectionHistoryRunId)
+        || (legacyHistoryRevision && existing.queueRevision !== legacyHistoryRevision));
+
+    if (existing && !isNewerRevision(existing, input) && !reimportLegacy && !recordingAvailableAgain && !replacesSupersededHistoryWork(existing, {
       ...input, reimportCompletedActivities: currentHistoryExecution()?.reimportCompletedActivities,
     })) {
       if ((existing as Record<string, unknown>).processed !== true) {
@@ -303,6 +312,28 @@ export async function isClaimedWahooWorkoutQueueRevisionCurrent(
     && Number(current.processingLeaseExpiresAt || 0) > Date.now();
 }
 
+/** Fence metadata recovery against a newer webhook, history run or worker. */
+export async function assertClaimedWahooWorkoutDownloadCurrentInTransaction(
+  transaction: admin.firestore.Transaction,
+  queueItem: WahooAPIWorkoutQueueItemInterface,
+  processingOwner: string,
+): Promise<void> {
+  await assertHistoryWrite(transaction);
+
+  if (!queueItem.ref) throw new Error('Wahoo workout download recovery requires a queue reference.');
+
+  const snapshot = await transaction.get(queueItem.ref);
+  const current = snapshot.data();
+
+  if (!current || current.processed !== false || !hasSameRevision(current, queueItem)
+    || current.firebaseUserID !== queueItem.firebaseUserID || current.wahooUserID !== queueItem.wahooUserID
+    || current.workoutID !== queueItem.workoutID || current.FITFileURI !== queueItem.FITFileURI
+    || current.processingOwner !== processingOwner || current.processingRevision !== queueItem.summaryUpdatedAt
+    || !(Number(current.processingLeaseExpiresAt) > Date.now())) {
+    throw new Error('Wahoo workout download changed during recovery.');
+  }
+}
+
 export async function completeWahooWorkoutQueueRevision(
   queueItem: WahooAPIWorkoutQueueItemInterface,
   processingOwner: string,
@@ -398,10 +429,12 @@ export async function failWahooWorkoutQueueRevision(
         || current.dateCreated !== queueItem.dateCreated || current.processingRevision !== queueItem.summaryUpdatedAt
         || wahooDispatchRecoveryGeneration(current) !== wahooDispatchRecoveryGeneration(queueItem)
         || getActiveRevisionProcessingLease(current)?.processingOwner !== processingOwner)) return QueueResult.Processed;
-      if (review && current.FITFileURI !== queueItem.FITFileURI) {
-        // A duplicate webhook can refresh the file URL on the same revision.
-        // Let Cloud Tasks retry the refreshed payload without consuming the provider budget.
-        transaction.update(queueItem.ref!, clearRevisionProcessingLeaseUpdate());
+
+      if (current.FITFileURI !== queueItem.FITFileURI) {
+        // A webhook or recovery can refresh the URL without changing the summary revision.
+        // Retry the current payload without charging it for a failure against an older URL.
+        transaction.update(queueItem.ref!, { dispatchedToCloudTask: null, ...clearRevisionProcessingLeaseUpdate() });
+
         return QueueResult.Failed;
       }
 

@@ -244,6 +244,23 @@ and logging failure cannot change download success or the original sanitized err
 redirect/size/FIT checks, request count and durable retry behavior are unchanged. After separate approval, deploy
 only `processWorkoutTask`; no cloud monitoring apply or replay is required.
 
+#### Recovering denied FIT download URLs
+
+A CDN HTTP 403 can leave a previously admitted workout with a stale file URL. The worker uses the pinned Wahoo
+account and coordinated token refresh to read the exact workout once through the documented
+[Get a Workout endpoint](https://cloud-api.wahooligan.com/#get-a-workout). This API request uses the existing
+application quota cooldown. Only an allowlisted, changed file URL for the same summary and a current revision
+can be persisted. Newer revisions follow the existing queue admission/lease path; same-revision replacements
+are saved before one additional download attempt. The original workout identity and history provenance are retained.
+
+An explicitly null workout summary may be temporary. After two consecutive authenticated observations on separate
+normal retry attempts at least one configured minimum retry interval apart, the worker commits `wahoo_recording_unavailable`. History keeps scanning and reports
+that recordings were skipped. A later provider revision, changed file URL or fresh history import can reopen the
+same workout. Ambiguous responses, API errors, unchanged file URLs and further download failures retain normal retry
+handling. There are no additional metadata requests on successful downloads. Monitoring coverage is unchanged:
+existing Wahoo worker and queue signals distinguish committed skips from retries and dead letters. Deploy
+`processConnectionHistoryTask` before `processWorkoutTask` after separate approval.
+
 ## Release checklist
 
 1. Verify both application lockfiles resolve the approved published `@sports-alliance/sports-lib` version and integrity before running `npm ci` in release automation. The completed Training completion proof uses Sports Lib 21.4.0; do not revert to the original 17.2.2 launch dependency.
