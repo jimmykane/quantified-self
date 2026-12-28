@@ -54,6 +54,20 @@ export async function identity(uid: string) {
   return { email: account.email, created: account.metadata.creationTime };
 }
 
+async function checkRetainedConnections(tx: Tx, uid: string) {
+  // A revoked client can still have a newly approved code awaiting exchange.
+  const pending = ['pendingAuthorizationCodeHash', 'pendingAuthorizationApprovedAtMs', 'pendingAuthorizationExpiresAtMs'];
+
+  const connections = await tx.get(owner(uid).collection('mcpConnections')
+    .select('status', 'revokedAtMs', ...pending).limit(demoConnectionLimit + 1));
+
+  if (connections.size > demoConnectionLimit || connections.docs.some(doc =>
+    doc.get('status') !== 'revoked' || !Number.isSafeInteger(doc.get('revokedAtMs')) || doc.get('revokedAtMs') <= 0
+    || pending.some(field => doc.get(field) !== undefined))) {
+    throw invalid('This account still has unverified MCP connections.');
+  }
+}
+
 export async function checkAccount(tx: Tx, uid: string, created: string, initial: boolean) {
   const db = admin.firestore();
   const user = owner(uid);
@@ -72,11 +86,13 @@ export async function checkAccount(tx: Tx, uid: string, created: string, initial
     throw invalid('Use a dedicated, onboarded Starter account without billing, marketing or provider connections.');
   }
 
-  const clean = !current.exists || current.get('purpose') === 'admin-demo' && current.get('state') === 'removed'
-    && current.get('created') === created && current.get('uid') === uid;
+  const matches = current.get('purpose') === 'admin-demo' && current.get('created') === created
+    && current.get('uid') === uid && current.get('version') === VERSION;
 
-  if (initial ? !clean || !!guard.demo : !guard.demo || current.get('purpose') !== 'admin-demo'
-      || current.get('created') !== created || current.get('uid') !== uid || current.get('version') !== VERSION) {
+  const removed = matches && current.get('state') === 'removed';
+  const clean = !current.exists || removed;
+
+  if (initial ? !clean || !!guard.demo : !guard.demo || !matches) {
     throw invalid('Demo ownership changed. Reopen this account.');
   }
 
@@ -84,7 +100,10 @@ export async function checkAccount(tx: Tx, uid: string, created: string, initial
     ...refs.slice(2).map(ref => ref.collection('tokens'))];
 
   if (initial) {
-    forbidden.push(...[...sourceCollections, 'mcpConnections', 'sleepSyncState', 'healthSyncState',
+    if (removed) await checkRetainedConnections(tx, uid);
+    else forbidden.push(user.collection('mcpConnections'));
+
+    forbidden.push(...[...sourceCollections, 'sleepSyncState', 'healthSyncState',
       'trainingLoadCache', 'trainingWorkoutCompletions', 'trainingDeliverySettings'].map(name => user.collection(name)));
   }
 
@@ -96,7 +115,8 @@ export async function checkAccount(tx: Tx, uid: string, created: string, initial
 }
 
 async function ensureEmpty(uid: string) {
-  const allowed = ['config', 'legal', 'system', 'derivedMetrics', 'demoProvisioning'];
+  // checkAccount validates MCP records transactionally on both preview and confirmation.
+  const allowed = ['config', 'legal', 'system', 'derivedMetrics', 'demoProvisioning', 'mcpConnections'];
   const names = await owner(uid).listCollections();
   const [files] = await admin.storage().bucket().getFiles({ prefix: owner(uid).path + '/', maxResults: 1, autoPaginate: false });
 

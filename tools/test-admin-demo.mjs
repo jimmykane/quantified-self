@@ -103,6 +103,11 @@ export async function rehearseAdmin(directory, browser) {
     await other.create({ synthetic: false });
     await assert.rejects(submit(plan('populate')), /fresh account/);
     await other.delete();
+    const connections = owner(uid).collection('mcpConnections');
+    const retained = connections.doc('demo-0');
+    await retained.create({ status: 'revoked', revokedAtMs: now });
+    await assert.rejects(submit(plan('populate')), /Existing data or connections/);
+    await retained.delete();
     const preview = await submit(plan('populate'));
     now += 11 * 60000;
     await assert.rejects(submit({ ...plan('populate'), mode: 'confirm', token: preview.token }), /Preview expired/);
@@ -204,7 +209,6 @@ export async function rehearseAdmin(directory, browser) {
     assert.ok((await owner(uid).collection('healthSourceRecords').get()).empty);
     assert.ok((await owner(uid).collection('routes').get()).empty);
     assert.notEqual((await manifestRef(uid).get()).get('ledger.revision'), current.get('ledger.revision'));
-    const connections = owner(uid).collection('mcpConnections');
     assert.equal((await connections.get()).size, 1);
     const fill = db.batch();
 
@@ -247,6 +251,38 @@ export async function rehearseAdmin(directory, browser) {
     assert.deepEqual(await owner(uid).collection('metaData').listDocuments(), []);
     assert.deepEqual(await marker(uid).collection('originals').listDocuments(), []);
     assert.ok(!(await marker(uid).collection('history').get()).empty);
+
+    const repopulate = plan('populate');
+    const reviewed = await submit(repopulate);
+    const original = (await retained.get()).data();
+    const blocked = /unverified MCP connections/;
+    await retained.set({ status: 'active', revokedAtMs: null });
+    await assert.rejects(submit({ ...repopulate, mode: 'confirm', token: reviewed.token }), blocked);
+
+    for (const record of [
+      { status: 'pending', revokedAtMs: null },
+      { status: 'revoked', revokedAtMs: null },
+      { ...original, pendingAuthorizationCodeHash: 'awaiting-exchange' },
+    ]) {
+      await retained.set(record);
+      await assert.rejects(submit(repopulate), blocked);
+    }
+
+    await retained.set(original);
+    const overflow = connections.doc('overflow');
+    await overflow.create(original);
+    await assert.rejects(submit(repopulate), blocked);
+    await overflow.delete();
+    await apply('populate');
+    assert.equal((await owner(uid).get()).get('demoAccount.state'), 'ready');
+    const preserved = await connections.get();
+    assert.equal(preserved.size, demoConnectionLimit);
+    assert.ok(preserved.docs.every(doc => doc.get('status') === 'revoked'));
+    await assert.rejects(existing.authenticate(reconnected.token));
+    await assert.rejects(existing.refresh(reconnected.token), { code: 'invalid_grant' });
+    const renewed = await existing.connect(uid);
+    await assert.rejects(existing.authenticate(reconnected.token));
+    await existing.authenticate(renewed.token);
 
     for (const name of ['mail', 'trainingDeliveryQueue', 'customers', 'stripeBillingJobs', 'garminAPITokens']) {
       assert.ok((await db.collection(name).get()).empty, name);

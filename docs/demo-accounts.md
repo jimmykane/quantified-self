@@ -71,7 +71,10 @@ Beta uses the production Firebase backend and must be treated as live.
   season after confirming the reset and its effect on existing grants.
 - The MCP connection limit is 400 stored client identities per demo, including pending and revoked records.
   This keeps grant revocation and disabling access in one transaction. Reauthorizing an existing client reuses
-  its identity. The limit does not apply to ordinary accounts.
+  its identity. The limit does not apply to ordinary accounts. After removal, an otherwise eligible account
+  can be marked again for the same tester. Admin verifies the removal record against the original identity
+  and checks that every retained connection is fully revoked with no pending authorization. The tester must
+  authorize the client again. An account without a verified removal record must have no MCP connections.
 - Source edits, uploads, provider authorization, checkout, gifts, Assistant spending, marketing and app analytics
   are restricted for marked users. The banner explains provider-format data. Required registration, security
   and account-deletion communications are separate from synthetic provisioning. Use no real provider credentials.
