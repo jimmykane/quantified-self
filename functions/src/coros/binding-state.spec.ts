@@ -6,30 +6,37 @@ const mocks = vi.hoisted(() => {
   const metaRef = { path: 'users/user-1/meta/corosAPI' };
   const settingsRef = { path: 'users/user-1/config/settings' };
   const rateLimitRef = { path: 'providerOperationLimits/coros-binding-state' };
+
   const refs = new Map([
     [metaRef.path, metaRef],
     [settingsRef.path, settingsRef],
   ]);
+
   const doc = vi.fn((id: string) => ({
     collection: vi.fn((collectionName: string) => ({
       doc: vi.fn((documentID: string) => refs.get(`users/${id}/${collectionName}/${documentID}`)
         || { path: `users/${id}/${collectionName}/${documentID}` }),
     })),
   }));
+
   const collection = vi.fn((collectionName: string) => {
     if (collectionName === 'users') return { doc };
+
     if (collectionName === 'providerOperationLimits') {
       return {
         doc: vi.fn((documentID: string) => {
           if (documentID !== 'coros-binding-state') {
             throw new Error(`Unexpected rate-limit document ${documentID}`);
           }
+
           return rateLimitRef;
         }),
       };
     }
+
     throw new Error(`Unexpected collection ${collectionName}`);
   });
+
   return {
     tokenRef,
     tokenRootRef,
@@ -130,19 +137,24 @@ describe('COROS binding state', () => {
       if (ref === mocks.tokenRef) {
         return { exists: true, data: () => currentTokenData };
       }
+
       if (ref === mocks.tokenRootRef) {
         return { exists: !!currentRootData, data: () => currentRootData };
       }
+
       if (ref === mocks.metaRef) {
         return { exists: true, data: () => currentMetaData };
       }
+
       if (ref === mocks.rateLimitRef) {
         return { exists: true, data: () => currentRateLimitData };
       }
+
       throw new Error(`Unexpected transaction ref ${ref?.path}`);
     });
     mocks.transactionSet.mockImplementation((ref: unknown, data: Record<string, unknown>) => {
       if (ref === mocks.metaRef) currentMetaData = { ...currentMetaData, ...data };
+
       if (ref === mocks.rateLimitRef) currentRateLimitData = { ...currentRateLimitData, ...data };
     });
     mocks.runTransaction.mockImplementation(async (runner: (transaction: unknown) => unknown) => runner({
@@ -184,9 +196,13 @@ describe('COROS binding state', () => {
     const target = caller === 'worker' ? recoveryTarget() : undefined;
     mocks.requestGet.mockImplementationOnce(async () => {
       if (change === 'connection') currentMetaData.connectionStateGeneration = 'replacement-connection';
+
       if (change === 'token') currentTokenData.dateRefreshed = 7_000;
+
       if (change === 'root') currentRootData = { activeOAuthCredentialGeneration: 'replacement-root' };
+
       if (change === 'disconnect fence') currentRootData = { disconnectOperationGeneration: 'pending-disconnect' };
+
       return '{"result":"0000","data":{"bindState":0}}';
     });
 
@@ -289,6 +305,7 @@ describe('COROS binding state', () => {
 
   it('records a stale-result cooldown before allowing another global budget debit', async () => {
     const dateNow = vi.spyOn(Date, 'now').mockReturnValue(5_678);
+
     try {
       mocks.requestGet.mockImplementationOnce(async () => {
         currentTokenData = { accessToken: 'new-access-token', openId: 'open-id', dateCreated: 200 };
@@ -298,6 +315,7 @@ describe('COROS binding state', () => {
           exists: true,
           data: () => ({ accessToken: 'new-access-token', openId: 'open-id', dateCreated: 200 }),
         });
+
         return '{"result":"0000","data":{"bindState":0}}';
       });
       mocks.requestGet.mockResolvedValueOnce('{"result":"0000","data":{"bindState":1}}');
@@ -345,6 +363,7 @@ describe('COROS binding state', () => {
         openId: 'open-id',
         dateCreated: 200,
       };
+
       return '{"result":"0000","data":{"bindState":0}}';
     });
 
@@ -367,6 +386,7 @@ describe('COROS binding state', () => {
         providerBindingCheckLeaseId: 'newer-request',
         providerBindingCheckLeaseExpiresAt: 10_000,
       };
+
       return '{"result":"0000","data":{"bindState":0}}';
     });
 
@@ -474,6 +494,7 @@ describe('COROS binding state', () => {
 
   it('records a per-account failure cooldown before allowing another global budget debit', async () => {
     const dateNow = vi.spyOn(Date, 'now').mockReturnValue(2_000);
+
     try {
       mocks.requestGet
         .mockRejectedValueOnce(Object.assign(new Error('network failed'), { statusCode: 503 }))

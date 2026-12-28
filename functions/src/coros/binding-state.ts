@@ -70,29 +70,38 @@ function parseBindingState(rawResponse: unknown): boolean {
   if (typeof rawResponse !== 'string' && !Buffer.isBuffer(rawResponse)) {
     throw new COROSBindingStateUnavailableError('invalid_response_body');
   }
+
   let response: COROSBindingStateResponse;
+
   try {
     response = parseCOROSJSON<COROSBindingStateResponse>(rawResponse);
   } catch {
     throw new COROSBindingStateUnavailableError('invalid_json');
   }
+
   const resultCode = `${response.result ?? ''}`.trim();
   const message = `${response.message ?? ''}`.trim();
+
   if (!resultCode || !/^0+$/.test(resultCode) || (message && message !== 'OK')) {
     throw new COROSBindingStateUnavailableError('provider_rejected_request');
   }
+
   if (!response.data || typeof response.data !== 'object' || Array.isArray(response.data)) {
     throw new COROSBindingStateUnavailableError('missing_data');
   }
+
   const bindState = (response.data as { bindState?: unknown }).bindState;
+
   if (bindState !== 0 && bindState !== 1) {
     throw new COROSBindingStateUnavailableError('invalid_bind_state');
   }
+
   return bindState === 1;
 }
 
 async function fetchCOROSBindingState(accessToken: string, openId: string): Promise<boolean> {
   const query = new URLSearchParams({ token: accessToken, openId });
+
   try {
     return parseBindingState(await requestPromise.get({
       url: `${USE_STAGING ? STAGING_URL : PRODUCTION_URL}/coros/bindState?${query.toString()}`,
@@ -113,6 +122,7 @@ function tokenIdentityMatches(
   tokenDateCreated: number | null,
 ): boolean {
   const currentDateCreated = Number(tokenData?.dateCreated);
+
   return typeof tokenData?.accessToken === 'string'
     && tokenData.accessToken === accessToken
     && normalizeCOROSOpenId(tokenData.openId || openId) === openId
@@ -127,15 +137,19 @@ function getCachedBindingState(
 ): COROSBindingStateResult | null {
   const checkedAt = Number(metaData?.providerBindingCheckedAt);
   const ageMs = nowMs - checkedAt;
+
   if (!Number.isFinite(checkedAt) || checkedAt <= 0 || ageMs < 0 || ageMs > maximumAgeMs) {
     return null;
   }
+
   if (metaData?.providerBindingState === 'bound') {
     return { status: 'bound', bound: true, checkedAt };
   }
+
   if (metaData?.providerBindingState === 'unbound') {
     return { status: 'unbound', bound: false, checkedAt };
   }
+
   return null;
 }
 
@@ -157,11 +171,14 @@ async function matchesBindingCheckTarget(
   target: COROSBindingRecoveryTarget | undefined,
 ): Promise<boolean> {
   if (!target) return true;
+
   if (meta?.connectionStateGeneration !== target.connectionGeneration
     || !areTokenCredentialSnapshotsEqual(getTokenCredentialSnapshot(tokenData), target.credential)) return false;
   const rootRef = tokenRef.parent.parent;
+
   if (!rootRef) return false;
   const root = (await transaction.get(rootRef)).data();
+
   return doesOAuthCredentialGenerationAuthorizeToken(root, target.credential.credentialGeneration)
     && doesServiceDisconnectOperationPermitTokenUse(root, undefined);
 }
@@ -178,18 +195,22 @@ async function claimCOROSBindingStateCheck(params: {
 }): Promise<COROSBindingCheckClaim> {
   const db = admin.firestore();
   const metaRef = db.collection('users').doc(params.userID).collection('meta').doc(ServiceNames.COROSAPI);
+
   const rateLimitRef = db.collection(PROVIDER_OPERATION_LIMITS_COLLECTION)
     .doc(COROS_BINDING_STATE_LIMIT_DOCUMENT);
+
   const windowStartMs = Math.floor(params.checkedAt / COROS_BINDING_STATE_GLOBAL_WINDOW_MS)
     * COROS_BINDING_STATE_GLOBAL_WINDOW_MS;
 
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(params.userID, 'coros_binding_state_claim', error);
     }
+
     if (deletionGuard.shouldSkip) {
       throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
     }
@@ -198,8 +219,10 @@ async function claimCOROSBindingStateCheck(params: {
       transaction.get(params.tokenRef),
       transaction.get(metaRef),
     ]);
+
     const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
     const metaData = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (!tokenSnapshot.exists
       || !tokenIdentityMatches(
         tokenData,
@@ -218,20 +241,24 @@ async function claimCOROSBindingStateCheck(params: {
       params.checkedAt,
       COROS_BINDING_STATE_CACHE_MS,
     );
+
     if (cachedResult && !params.recoveryTarget) {
       return { status: 'cached' as const, result: cachedResult };
     }
 
     const nextRetryAt = Number(metaData?.providerBindingCheckNextRetryAt);
+
     if (Number.isFinite(nextRetryAt) && nextRetryAt > params.checkedAt) {
       const staleResult = getCachedBindingState(
         metaData,
         params.checkedAt,
         COROS_BINDING_STATE_STALE_WHILE_IN_FLIGHT_MS,
       );
+
       if (staleResult && !params.recoveryTarget) {
         return { status: 'cached' as const, result: staleResult };
       }
+
       throw new HttpsError(
         'resource-exhausted',
         'COROS connection checks are cooling down after a recent check. Please retry shortly.',
@@ -240,15 +267,18 @@ async function claimCOROSBindingStateCheck(params: {
     }
 
     const leaseExpiresAt = Number(metaData?.providerBindingCheckLeaseExpiresAt);
+
     if (Number.isFinite(leaseExpiresAt) && leaseExpiresAt > params.checkedAt) {
       const staleResult = getCachedBindingState(
         metaData,
         params.checkedAt,
         COROS_BINDING_STATE_STALE_WHILE_IN_FLIGHT_MS,
       );
+
       if (staleResult && !params.recoveryTarget) {
         return { status: 'cached' as const, result: staleResult };
       }
+
       throw new HttpsError(
         'resource-exhausted',
         'A COROS connection check is already in progress. Please retry shortly.',
@@ -262,11 +292,13 @@ async function claimCOROSBindingStateCheck(params: {
     const rateLimitData = rateLimitSnapshot.data() as Record<string, unknown> | undefined;
     const storedWindowStartMs = Number(rateLimitData?.windowStartMs);
     const storedCount = Number(rateLimitData?.count);
+
     const currentCount = storedWindowStartMs === windowStartMs
       && Number.isSafeInteger(storedCount)
       && storedCount >= 0
       ? storedCount
       : 0;
+
     if (currentCount >= COROS_BINDING_STATE_GLOBAL_REQUESTS_PER_WINDOW) {
       logger.warn('[COROSBindingState] Shared provider request budget exhausted.', {
         windowStartMs,
@@ -291,6 +323,7 @@ async function claimCOROSBindingStateCheck(params: {
       providerBindingCheckLeaseExpiresAt: params.checkedAt + COROS_BINDING_STATE_LEASE_MS,
       providerBindingCheckNextRetryAt: 0,
     }, { merge: true });
+
     return { status: 'claimed' as const, leaseId: params.leaseId, connectionGeneration: metaData?.connectionStateGeneration };
   });
 }
@@ -312,19 +345,23 @@ async function persistBindingStateIfCurrent(params: {
 
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(params.userID, 'coros_binding_state_persist', error);
     }
+
     if (deletionGuard.shouldSkip) return 'user_inactive';
 
     const [tokenSnapshot, metaSnapshot] = await Promise.all([
       transaction.get(params.tokenRef),
       transaction.get(metaRef),
     ]);
+
     const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
     const metaData = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (!tokenSnapshot.exists
       || !tokenIdentityMatches(
         tokenData,
@@ -347,11 +384,13 @@ async function persistBindingStateIfCurrent(params: {
         providerBindingCheckLeaseExpiresAt: 0,
         providerBindingCheckNextRetryAt: 0,
       }, { merge: true });
+
       return 'updated';
     }
 
     // Either entry point can win the binding check while Health shows a retry.
     const { updateHealthSyncState } = await import('../health/writer');
+
     const written = await updateHealthSyncState(params.userID, HEALTH_PROVIDERS.COROSAPI, {
       status: HEALTH_SYNC_STATUSES.ReconnectRequired,
       lastErrorCode: 'provider_auth_reconnect_required',
@@ -368,6 +407,7 @@ async function persistBindingStateIfCurrent(params: {
         },
       },
     });
+
     if (!written) return 'stale';
     transaction.set(metaRef, {
       connectionState: SERVICE_CONNECTION_STATES.ReconnectRequired,
@@ -381,9 +421,11 @@ async function persistBindingStateIfCurrent(params: {
       lastDisconnectedAt: params.checkedAt,
     }, { merge: true });
     const serviceSyncSettings = getDisabledServiceSyncSettingsUpdate(ServiceNames.COROSAPI);
+
     if (Object.keys(serviceSyncSettings).length > 0) {
       transaction.set(settingsRef, { serviceSyncSettings }, { merge: true });
     }
+
     return 'updated';
   });
 }
@@ -399,15 +441,18 @@ async function settleCOROSBindingStateCheckLeaseIfCurrent(params: {
 
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(params.userID, params.deletionGuardPhase, error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const metaSnapshot = await transaction.get(metaRef);
     const metaData = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (metaData?.providerBindingCheckLeaseId !== params.leaseId) return false;
 
     transaction.set(metaRef, {
@@ -415,6 +460,7 @@ async function settleCOROSBindingStateCheckLeaseIfCurrent(params: {
       providerBindingCheckLeaseExpiresAt: 0,
       providerBindingCheckNextRetryAt: params.nextRetryAt,
     }, { merge: true });
+
     return true;
   });
 }
@@ -425,12 +471,14 @@ async function recordCOROSBindingStateStaleCooldownIfCurrent(params: {
   staleAt: number;
 }): Promise<number | null> {
   const retryAt = params.staleAt + COROS_BINDING_STATE_ACCOUNT_COOLDOWN_MS;
+
   const didSettleLease = await settleCOROSBindingStateCheckLeaseIfCurrent({
     userID: params.userID,
     leaseId: params.leaseId,
     nextRetryAt: retryAt,
     deletionGuardPhase: 'coros_binding_state_stale_cooldown',
   });
+
   return didSettleLease ? retryAt : null;
 }
 
@@ -440,12 +488,14 @@ async function recordCOROSBindingStateFailureCooldownIfCurrent(params: {
   failedAt: number;
 }): Promise<number | null> {
   const retryAt = params.failedAt + COROS_BINDING_STATE_ACCOUNT_COOLDOWN_MS;
+
   const didSettleLease = await settleCOROSBindingStateCheckLeaseIfCurrent({
     userID: params.userID,
     leaseId: params.leaseId,
     nextRetryAt: retryAt,
     deletionGuardPhase: 'coros_binding_state_failure_cooldown',
   });
+
   return didSettleLease ? retryAt : null;
 }
 
@@ -461,6 +511,7 @@ async function recordCOROSBindingStateFailureCooldownAfterFailure(
       userID,
       errorName: error instanceof Error ? error.name : typeof error,
     });
+
     return null;
   }
 }
@@ -477,13 +528,16 @@ export async function checkCOROSBindingStateForUser(
   const accessToken = typeof rawAccessToken === 'string' ? rawAccessToken.trim() : '';
   const rawDateCreated = Number(tokenData?.dateCreated);
   const tokenDateCreated = Number.isFinite(rawDateCreated) ? rawDateCreated : null;
+
   if (!openId || (tokenSnapshot && openId !== tokenSnapshot.id) || !accessToken) {
     throw new HttpsError('unauthenticated', 'Reconnect COROS before checking the connection.');
   }
+
   // Background recovery must never repin an account through the general lookup.
   const tokenRef = tokenSnapshot?.ref ?? getServiceTokenCollectionRef(userID, ServiceNames.COROSAPI).doc(openId);
 
   const leaseId = crypto.randomUUID();
+
   const claim = await claimCOROSBindingStateCheck({
     userID,
     openId,
@@ -494,10 +548,12 @@ export async function checkCOROSBindingStateForUser(
     leaseId,
     recoveryTarget,
   });
+
   if (claim.status === 'cached') return claim.result;
 
   try {
     const bound = await fetchCOROSBindingState(accessToken, openId);
+
     const writeResult = await persistBindingStateIfCurrent({
       userID,
       openId,
@@ -513,21 +569,25 @@ export async function checkCOROSBindingStateForUser(
         credential: getTokenCredentialSnapshot(tokenData),
       },
     });
+
     if (writeResult === 'user_inactive') {
       throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
     }
+
     if (writeResult === 'stale') {
       const retryAt = await recordCOROSBindingStateStaleCooldownIfCurrent({
         userID,
         leaseId: claim.leaseId,
         staleAt: Date.now(),
       });
+
       return {
         status: 'stale',
         bound: null,
         ...(retryAt !== null ? { retryAt } : {}),
       };
     }
+
     return { status: bound ? 'bound' : 'unbound', bound, checkedAt };
   } catch (error) {
     const retryAt = await recordCOROSBindingStateFailureCooldownAfterFailure(
@@ -535,9 +595,11 @@ export async function checkCOROSBindingStateForUser(
       claim.leaseId,
       Date.now(),
     );
+
     if (error instanceof COROSBindingStateUnavailableError && retryAt !== null) {
       throw new COROSBindingStateUnavailableError(error.reason, retryAt);
     }
+
     throw error;
   }
 }
@@ -548,11 +610,14 @@ export async function handleCOROSBindingStateRequest(request: {
 }): Promise<COROSBindingStateResult> {
   enforceAppCheck(request);
   const userID = `${request.auth?.uid || ''}`.trim();
+
   if (!userID) throw new HttpsError('unauthenticated', 'User must be authenticated.');
+
   try {
     return await checkCOROSBindingStateForUser(userID);
   } catch (error) {
     if (error instanceof HttpsError) throw error;
+
     if (error instanceof UserDeletionGuardReadError || error instanceof COROSBindingStateUnavailableError) {
       logger.warn('[COROSBindingState] Connection check is temporarily unavailable.', {
         userID,
@@ -566,6 +631,7 @@ export async function handleCOROSBindingStateRequest(request: {
           : undefined,
       );
     }
+
     logger.warn('[COROSBindingState] Unexpected connection check failure.', {
       userID,
       errorName: error instanceof Error ? error.name : typeof error,

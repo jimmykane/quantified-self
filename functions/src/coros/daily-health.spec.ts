@@ -150,6 +150,7 @@ describe('COROS daily health mapping', () => {
 
   it('does not revise normalized content for ignored out-of-window samples', () => {
     const baseline = parseCOROSDailyRecord({ happenDay: '20260517', step: 10 });
+
     const withIgnoredSample = parseCOROSDailyRecord({
       happenDay: '20260517',
       step: 10,

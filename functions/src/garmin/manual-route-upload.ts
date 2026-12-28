@@ -26,14 +26,17 @@ import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 
 async function assertGarminManualRouteUploadAllowed(userID: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
     throw new UserDeletionGuardReadError(userID, 'garmin_manual_route_upload', error);
   }
+
   if (deletionGuard.shouldSkip) {
     throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
   }
+
   if (await isServiceDisconnectPendingForUser(userID, ServiceNames.GarminAPI)) {
     throw new HttpsError('failed-precondition', 'Garmin disconnect is pending.');
   }
@@ -49,9 +52,11 @@ export const importRouteToGarminAPI = onCall({
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
+
   enforceAppCheck(request);
 
   const userID = request.auth.uid;
+
   if (!(await hasProAccess(userID))) {
     throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
@@ -61,9 +66,11 @@ export const importRouteToGarminAPI = onCall({
     const payload = request.data as ManualRouteUploadRequest;
     const inputFormat = getManualRouteInputFormat(payload?.filename, 'Garmin');
     const routeFile = await parseManualRouteUpload(decodeManualRouteUpload(payload?.file), inputFormat);
+
     const result = await uploadManualRouteToGarminConnect(userID, routeFile, {
       beforeProviderRequest: () => assertGarminManualRouteUploadAllowed(userID),
     });
+
     return { status: 'success' as const, providerRouteId: result.providerRouteId };
   } catch (error) {
     if (error instanceof HttpsError) {
@@ -77,18 +84,23 @@ export const importRouteToGarminAPI = onCall({
           });
         } catch { /* Diagnostics must preserve the original rejection. */ }
       }
+
       throw error;
     }
+
     if (error instanceof GarminRouteSendPermissionRequiredError) {
       throw new HttpsError('failed-precondition', error.message);
     }
+
     if (error instanceof GarminRouteValidationError) {
       throw new HttpsError('invalid-argument', error.message);
     }
+
     if (error instanceof UserDeletionGuardReadError || (error instanceof Error && error.name === 'UserDeletionGuardReadError')) {
       logger.error('[importRouteToGarminAPI] Could not verify account deletion state', { userID, error });
       throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
     }
+
     if (isProviderOperationError(error)) {
       switch (error.disposition) {
         case 'retryable':

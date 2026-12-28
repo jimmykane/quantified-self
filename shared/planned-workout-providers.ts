@@ -16,6 +16,7 @@ import {
 } from './planned-workout';
 
 export const PLANNED_WORKOUT_PROVIDER_IDS = ['garmin', 'coros', 'wahoo', 'suunto'] as const;
+
 export type PlannedWorkoutProviderId = typeof PLANNED_WORKOUT_PROVIDER_IDS[number];
 
 export type PlannedWorkoutProviderImplementationState =
@@ -105,6 +106,7 @@ export const GARMIN_CYCLING_WORKOUT_SPORTS_V1 = [
 /** Explicitly approved fallback sports, not a catch-all for the activity catalog. */
 export const GARMIN_UNTARGETED_FITNESS_WORKOUT_SPORTS_V1 = [ActivityTypes.Stretching, ActivityTypes.FlexibilityTraining,
   ActivityTypes.Meditation, ActivityTypes.Breathwork] as const;
+
 export const GARMIN_GENERIC_WORKOUT_SPORTS_V1 = [
   ActivityTypes.Walking,
   ActivityTypes.Hiking,
@@ -165,10 +167,13 @@ export type CorosWorkoutSportFamilyV1 = 'RUNNING' | 'CYCLING';
 
 export function corosWorkoutSportFamilyV1(sport: ActivityTypes): CorosWorkoutSportFamilyV1 | null {
   sport = plannedWorkoutSportAliasV1('coros', sport);
+
   if (([...COROS_NATIVE_RUNNING_WORKOUT_SPORTS_V1, ...COROS_FOLDED_RUNNING_WORKOUT_SPORTS_V1] as readonly ActivityTypes[])
     .includes(sport)) return 'RUNNING';
+
   if (([...COROS_NATIVE_CYCLING_WORKOUT_SPORTS_V1, ...COROS_FOLDED_CYCLING_WORKOUT_SPORTS_V1] as readonly ActivityTypes[])
     .includes(sport)) return 'CYCLING';
+
   return null;
 }
 
@@ -176,14 +181,23 @@ export type GarminWorkoutSportFamilyV1 = 'RUNNING' | 'CYCLING' | 'LAP_SWIMMING' 
 
 export function garminWorkoutSportFamilyV1(sport: ActivityTypes): GarminWorkoutSportFamilyV1 | null {
   sport = plannedWorkoutSportAliasV1('garmin', sport);
+
   if ((GARMIN_RUNNING_WORKOUT_SPORTS_V1 as readonly ActivityTypes[]).includes(sport)) return 'RUNNING';
+
   if ((GARMIN_CYCLING_WORKOUT_SPORTS_V1 as readonly ActivityTypes[]).includes(sport)) return 'CYCLING';
+
   if (sport === ActivityTypes.Swimming) return 'LAP_SWIMMING';
+
   if (sport === ActivityTypes.StrengthTraining) return 'STRENGTH_TRAINING';
+
   if (sport === ActivityTypes.Yoga) return 'YOGA';
+
   if (sport === ActivityTypes.Pilates) return 'PILATES';
+
   if (sport === ActivityTypes.CardioTraining) return 'CARDIO_TRAINING';
+
   if ((GARMIN_GENERIC_WORKOUT_SPORTS_V1 as readonly ActivityTypes[]).includes(sport)) return 'GENERIC';
+
   return null;
 }
 
@@ -373,11 +387,13 @@ export function isPlannedWorkoutProviderDeliveryEnabled(provider: PlannedWorkout
 
 function relativeReferenceKey(target: WorkoutTargetV1): string | null {
   if (target.mode !== 'relative') return null;
+
   return `${target.kind}:${target.reference.kind}`;
 }
 
 function relativeReferenceValue(target: WorkoutTargetV1): number | null {
   if (target.mode !== 'relative') return null;
+
   switch (target.kind) {
     case 'heart-rate': return target.reference.bpm;
     case 'power': return target.reference.watts;
@@ -393,12 +409,16 @@ function structureSteps(structure: WorkoutStructureV1): Array<{
   const steps: Array<{ path: string; step: WorkoutStepV1 }> = [];
   structure.nodes.forEach((node, nodeIndex) => {
     const path = `$.nodes[${nodeIndex}]`;
+
     if (node.kind === 'step') {
       steps.push({ path, step: node });
+
       return;
     }
+
     node.steps.forEach((step, stepIndex) => steps.push({ path: `${path}.steps[${stepIndex}]`, step }));
   });
+
   return steps;
 }
 
@@ -412,14 +432,18 @@ export function assessPlannedWorkoutProviderMappingV1(
   strength?: StrengthWorkoutDetailsV1 | null,
 ): PlannedWorkoutProviderMappingAssessmentV1 {
   const structure = parseWorkoutStructureV1(value);
+
   if (provider !== 'suunto' && plannedWorkoutSportAliasV1(provider, structure.sport) === ActivityTypes.StrengthTraining) {
     const assessment = provider === 'garmin' ? assessGarminStrengthWorkoutV1(structure, strength)
       : provider === 'coros' ? assessCorosStrengthWorkoutV1(structure, strength) : assessWahooStrengthWorkoutV1(structure, strength);
+
     if (structure.sport === ActivityTypes.StrengthTraining) return assessment;
+
     return { ...assessment, level: assessment.level === 'unsupported' ? 'unsupported' : 'degraded',
       issues: [...assessment.issues, { severity: 'degraded' as const, code: 'sport_profile_degraded' as const, path: '$.sport',
         message: `${PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label} receives ${structure.sport} using its Strength Training profile; QS keeps the authored sport.` }].slice(0, 20) };
   }
+
   const issues: PlannedWorkoutProviderMappingIssueV1[] = [];
   const profile = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].profile;
 
@@ -446,9 +470,11 @@ export function assessPlannedWorkoutProviderMappingV1(
     const family = provider === 'garmin'
       ? garminWorkoutSportFamilyV1(structure.sport)
       : corosWorkoutSportFamilyV1(structure.sport);
+
     if (family) {
       const familyLabel = provider === 'coros' && plannedWorkoutSportAliasV1('coros', structure.sport) === ActivityTypes.TrailRunning
         ? 'Trail Running' : family === 'RUNNING' ? 'Running' : family === 'CARDIO_TRAINING' ? 'Cardio Training' : 'Cycling';
+
       issues.push({
         severity: 'degraded',
         code: 'sport_profile_degraded',
@@ -462,12 +488,14 @@ export function assessPlannedWorkoutProviderMappingV1(
 
   if (provider === 'suunto') {
     const mappedSport = plannedWorkoutSportAliasV1(provider, structure.sport);
+
     if (mappedSport !== structure.sport) issues.push({ severity: 'degraded', code: 'sport_profile_degraded', path: '$.sport',
       message: `Suunto receives ${structure.sport} using its ${mappedSport} profile; QS keeps the authored sport.` });
   }
 
   if (provider === 'wahoo') {
     const wahooProfile = wahooWorkoutSportProfileV1(structure.sport);
+
     if (wahooProfile?.foldedTo) issues.push({ severity: 'degraded', code: 'sport_profile_degraded', path: '$.sport',
       message: `Wahoo receives ${structure.sport} using its ${wahooProfile.foldedTo} profile; QS keeps the authored sport.` });
   }
@@ -488,10 +516,12 @@ export function assessPlannedWorkoutProviderMappingV1(
 
   if (provider === 'suunto') {
     let screens = 1; let earlyLap = false;
+
     // Keep the established lap-boundary policy/budget across pool presentation
     // updates, even when rest screens omit their freshly reset averages.
     const usesAverages = structureSteps(structure).some(({ step }) => suuntoGuideOptionalReadingsV1(step, structure.sport)
       .some(type => isSuuntoGuideManualLapAverageV1(type, structure.sport)));
+
     for (const node of structure.nodes) {
       for (const step of node.kind === 'step' ? [node] : node.steps) {
         const early = (step.ending.kind === 'time' || step.ending.kind === 'distance') && step.ending.allowEarlyLap === true;
@@ -499,40 +529,49 @@ export function assessPlannedWorkoutProviderMappingV1(
         screens += (node.kind === 'step' ? 1 : node.count) * (early ? 2 : 1);
       }
     }
+
     if (earlyLap && usesAverages && screens > 1000) issues.push({ severity: 'unsupported', code: 'unsupported_ending',
       path: '$.nodes', message: 'Early Lap boundary paths exceed the Suunto Guide 1000-screen limit. Reduce repeat passes or steps.' });
   }
 
   const referenceSnapshots = new Map<string, number>();
+
   if (provider === 'wahoo' && isWahooUntargetedWorkoutSportV1(structure.sport) && wahooDurationSeconds(structure) === null) {
     issues.push({ severity: 'unsupported', code: 'unsupported_ending', path: '$.nodes',
       message: `Wahoo ${structure.sport} delivery requires a finite positive timed duration; QS never estimates other endings.` });
   }
+
   for (const { path, step } of structureSteps(structure)) {
     if (provider === 'garmin' && (GARMIN_UNTARGETED_FITNESS_WORKOUT_SPORTS_V1 as readonly ActivityTypes[]).includes(structure.sport)) {
       if (step.ending.kind !== 'time') issues.push({ severity: 'unsupported', code: 'unsupported_ending',
         path: `${path}.ending`, message: `Garmin ${structure.sport} Generic delivery supports timed steps only.` });
+
       if (step.targets.length) issues.push({ severity: 'unsupported', code: 'unsupported_target',
         path: `${path}.targets`, message: `Garmin ${structure.sport} Generic delivery supports steps without intensity targets only.` });
     }
+
     if (provider === 'wahoo' && isWahooUntargetedWorkoutSportV1(structure.sport)) {
       if (step.ending.kind !== 'time') issues.push({
         severity: 'unsupported', code: 'unsupported_ending', path: `${path}.ending`,
         message: `Wahoo ${structure.sport} delivery supports timed steps only; distance or manual steps cannot be estimated.`,
       });
+
       if (step.targets.length > 0) issues.push({
         severity: 'unsupported', code: 'unsupported_target', path: `${path}.targets`,
         message: `Wahoo ${structure.sport} intensity-target delivery is not verified. Keep this prescription in QS or use another compatible provider.`,
       });
     }
+
     if (provider !== 'suunto' && (step.ending.kind === 'time' || step.ending.kind === 'distance')
       && step.ending.allowEarlyLap === true) issues.push({
       severity: 'unsupported', code: 'unsupported_ending', path: `${path}.ending.allowEarlyLap`,
       message: `${PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label} has no verified per-step time/distance-or-Lap mapping. Keep this option in QS or use Suunto.`,
     });
+
     const supportedEndings = provider === 'wahoo'
       ? ['time', 'distance', 'kilojoules']
       : ['time', 'distance', 'manual'];
+
     if (!supportedEndings.includes(step.ending.kind)) {
       issues.push({
         severity: 'unsupported',
@@ -549,6 +588,7 @@ export function assessPlannedWorkoutProviderMappingV1(
           message: 'Garmin swim workouts do not accept primary targets; QS does not yet map swim-specific secondary targets.',
         });
       }
+
       if (step.ending.kind === 'time' && step.purpose !== 'rest'
         && (step.ending.seconds < 60 || step.ending.seconds > 3540)) {
         issues.push({
@@ -642,13 +682,16 @@ export function assessPlannedWorkoutProviderMappingV1(
         severity: 'unsupported', code: 'unsupported_target', path: `${path}.targets[${targetIndex}].garminPowerAveragingSeconds`,
         message: 'This power averaging choice requires Garmin. Remove it explicitly before sending to another service.',
       });
+
       if (target.mode === 'garmin-zone') {
         if (provider !== 'garmin' || targetIndex !== 0) issues.push({
           severity: 'unsupported', code: 'unsupported_target', path: `${path}.targets[${targetIndex}]`,
           message: 'Garmin power zones require a primary Garmin target; no conversion to watts or another provider is available.',
         });
+
         return;
       }
+
       if (target.mode !== 'relative') return;
       const targetPath = `${path}.targets[${targetIndex}]`;
       const referenceKey = relativeReferenceKey(target);
@@ -669,6 +712,7 @@ export function assessPlannedWorkoutProviderMappingV1(
           path: targetPath,
           message: `${PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label} cannot encode this relative reference; the stored reference snapshot must be frozen to an absolute range.`,
         });
+
         return;
       }
 
@@ -683,6 +727,7 @@ export function assessPlannedWorkoutProviderMappingV1(
 
       if (provider !== 'wahoo' || referenceKey === null || referenceValue === null) return;
       const priorValue = referenceSnapshots.get(referenceKey);
+
       if (priorValue !== undefined && priorValue !== referenceValue) {
         issues.push({
           severity: 'degraded',
@@ -690,8 +735,10 @@ export function assessPlannedWorkoutProviderMappingV1(
           path: targetPath,
           message: 'Wahoo stores one header value for this reference; this conflicting snapshot must be frozen to an absolute range.',
         });
+
         return;
       }
+
       referenceSnapshots.set(referenceKey, referenceValue);
     });
   }
@@ -701,5 +748,6 @@ export function assessPlannedWorkoutProviderMappingV1(
     : issues.some(issue => issue.severity === 'degraded')
       ? 'degraded'
       : 'exact';
+
   return { provider, level, issues };
 }
