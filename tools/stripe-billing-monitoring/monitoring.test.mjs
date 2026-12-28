@@ -42,7 +42,13 @@ test('shared apply preserves unrelated resources and reapplies without duplicate
 
     if (method === 'POST') {
       const name = kind === 'metrics' ? body.name : `projects/${project}/${kind}/${db[kind].length + 1}`;
-      const value = { ...body, name, ...(kind === 'dashboards' ? { etag: 'etag' } : {}) }; db[kind].push(value); return value;
+      const value = { ...body, name };
+
+      if (kind === 'dashboards') value.etag = 'etag';
+
+      db[kind].push(value);
+
+      return value;
     }
 
     return body;

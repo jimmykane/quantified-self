@@ -19,14 +19,20 @@ export function buildCleanupMonitoring(project, channel) {
   const metrics = [];
 
   function metric(key, selection, description, labels = ['flow', 'provider', 'lane'], field) {
-    metrics.push({ name: `qs_cleanup_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
+    const definition = { name: `qs_cleanup_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field ? (field === 'ageMs' ? 'ms' : '1') : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: { bounds:
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: { bounds:
         field === 'ageMs' ? [0, 1800000, 7200000, 21600000, 86400000, 604800000] : [0, 1, 5, 10, 25, 50],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('outcomes', 'jsonPayload.event="outcome" jsonPayload.outcome=("started" OR "acknowledged" OR "completed" OR "partial" OR "retry" OR "deferred" OR "superseded" OR "failed" OR "remote_unconfirmed" OR "manual_review")',

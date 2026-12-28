@@ -11,10 +11,19 @@ export function buildStripeBillingMonitoring(project, channel) {
   const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const base = `${runtime} resource.labels.service_name=(${SERVICES.map(s => `"${s}"`).join(' OR ')}) jsonPayload.message="[StripeBilling]" jsonPayload.component="stripe_billing"`;
 
-  const metrics = EVENTS.map(event => ({ name: `qs_stripe_billing_${event}_v1`, description: `[${OWNER}] ${event}; fixed billing observation without private labels. Accepted is durable ingress, processed is committed synchronization.`,
-    filter: `${base} jsonPayload.event="${event}" jsonPayload.value>=0`,
-    metricDescriptor: { metricKind: 'DELTA', valueType: event === 'backlog_age' ? 'DISTRIBUTION' : 'INT64', unit: event === 'backlog_age' ? 's' : '1', labels: [] }, labelExtractors: {},
-    ...(event === 'backlog_age' ? { valueExtractor: 'EXTRACT(jsonPayload.value)', bucketOptions: { explicitBuckets: { bounds: [0, 60, 300, 900, 1800, 3600, 14400, 86400] } } } : {}) }));
+  const metrics = EVENTS.map(event => {
+    const definition = { name: `qs_stripe_billing_${event}_v1`, description: `[${OWNER}] ${event}; fixed billing observation without private labels. Accepted is durable ingress, processed is committed synchronization.`,
+      filter: `${base} jsonPayload.event="${event}" jsonPayload.value>=0`,
+      metricDescriptor: { metricKind: 'DELTA', valueType: event === 'backlog_age' ? 'DISTRIBUTION' : 'INT64', unit: event === 'backlog_age' ? 's' : '1', labels: [] }, labelExtractors: {},
+    };
+
+    if (event === 'backlog_age') {
+      definition.valueExtractor = 'EXTRACT(jsonPayload.value)';
+      definition.bucketOptions = { explicitBuckets: { bounds: [0, 60, 300, 900, 1800, 3600, 14400, 86400] } };
+    }
+
+    return definition;
+  });
 
   const filter = key => `metric.type="${metricType(key)}" ${runtime}`;
   const aggregation = { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: [] };

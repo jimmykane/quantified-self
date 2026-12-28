@@ -8,9 +8,16 @@ export function buildInactivityMonitoring(project, channel, owner) {
   const metrics = [];
 
   function metric(key, selection, description, field) {
-    metrics.push({ name: name(key), description: `[${owner}] ${description}`, filter: `${base} ${key === 'heartbeat' ? scheduler : workers} ${selection}`,
+    const definition = { name: name(key), description: `[${owner}] ${description}`, filter: `${base} ${key === 'heartbeat' ? scheduler : workers} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: '1', labels: [] }, labelExtractors: {},
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: { bounds: [0, 1, 5, 25, 100, 500] } } } : {}) });
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: { bounds: [0, 1, 5, 25, 100, 500] } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('heartbeat', 'jsonPayload.outcome=("off" OR "completed" OR "contended" OR "stale" OR "failed")', 'Daily scheduler observation, including off/idle; not proof of cleanup.');

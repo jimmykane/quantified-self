@@ -15,17 +15,23 @@ export function buildActivityDeliveryMonitoring(project, channel) {
   const base = `resource.labels.project_id="${project}" jsonPayload.message="[ActivityDelivery]" jsonPayload.telemetryVersion=1 jsonPayload.source=${choices(['garmin', 'suunto', 'coros', 'wahoo', 'manualUpload', 'unknown', 'all'])} jsonPayload.destination=${choices([...destinations, 'unknown'])} jsonPayload.mode=${choices(['automatic', 'historical', 'direct', 'unknown', 'all'])}`;
 
   function metric(key, resource, selection, description, labels = ['destination'], field) {
-    metrics.push({ name: `qs_activity_delivery_${key}_v1`, description: `[${OWNER}] ${description}`,
+    const definition = { name: `qs_activity_delivery_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} resource.type="${resource}" ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: {
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: {
         bounds: key === 'review_age' ? [0, 3600000, 86400000, 172800000, 259200000, 604800000, 1209600000, 2592000000, 7776000000]
           : field === 'durationMs' ? [0, 100, 1000, 10000, 60000, 300000, 540000]
           : field === 'ageLowerBoundMs' ? [0, 60000, 1800000, 3600000, 7200000, 86400000] : [0, 1, 5, 10, 20],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('committed', 'cloud_run_revision', `jsonPayload.event="committed" jsonPayload.outcome=${choices(outcomes)}`, 'Post-commit transitions. Only delivered is final success; pending, retries, manual reconciliation and DLQ are distinct.', ['source', 'destination', 'mode', 'outcome']);

@@ -12,13 +12,20 @@ export function buildImportMonitoring(project, channel) {
 
   function metric(key, resource, selection, description, keys = ['provider'], field, bounds) {
     const distribution = field !== undefined;
-    metrics.push({ name: `qs_import_${key}_v1`, description: `[${OWNER}] ${description}`,
+
+    const definition = { name: `qs_import_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} resource.type="${resource}" ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: distribution ? 'DISTRIBUTION' : 'INT64',
         unit: field?.endsWith('Ms') ? 'ms' : '1', labels: keys.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(keys.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(distribution ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: { bounds } } } : {}),
-    });
+    };
+
+    if (distribution) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: { bounds } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('committed', 'cloud_run_revision', 'jsonPayload.event="committed" jsonPayload.outcome=("imported" OR "skipped" OR "dead_lettered")', 'Durably committed queue outcomes, not HTTP acknowledgements or unique lifetime activities.', ['provider', 'outcome']);

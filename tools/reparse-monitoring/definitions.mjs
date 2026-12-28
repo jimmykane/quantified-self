@@ -19,15 +19,21 @@ export function buildReparseMonitoring(project, channel) {
   const metrics = [];
 
   function metric(key, selection, description, labels = ['tier'], field) {
-    metrics.push({ name: `qs_reparse_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
+    const definition = { name: `qs_reparse_${key}_v1`, description: `[${OWNER}] ${description}`, filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: { bounds:
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: { bounds:
         field === 'durationMs' ? [0, 100, 1000, 10000, 60000, 300000, 960000, 1800000]
           : field === 'ageLowerBoundMs' ? [0, 300000, 3600000, 14400000, 21600000, 86400000] : [0, 1, 5, 10],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('worker_attempts', `${worker} jsonPayload.event="worker_attempt" jsonPayload.outcome=("acknowledged" OR "failed" OR "rollout_wait")`,

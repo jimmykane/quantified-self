@@ -20,16 +20,22 @@ export function buildHealthSleepMonitoring(project, channel) {
     const resourceFilter = Array.isArray(resource)
       ? `resource.type=(${resource.map(type => `"${type}"`).join(' OR ')})` : `resource.type="${resource}"`;
 
-    metrics.push({ name: `qs_health_sleep_${key}_v1`, description: `[${OWNER}] ${description}`,
+    const definition = { name: `qs_health_sleep_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} ${resourceFilter} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: {
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: {
         bounds: field === 'durationMs' ? [0, 100, 1000, 10000, 60000, 300000, 540000, 1800000]
           : field === 'ageLowerBoundMs' ? [0, 60000, 1800000, 3600000, 21600000, 86400000] : [0, 1, 5, 10, 20],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('committed', 'cloud_run_revision', `${operational} jsonPayload.event="committed" jsonPayload.outcome=("completed" OR "skipped" OR "dead_lettered")`, 'Post-commit terminal transitions; backfill completion is request submission, NOT ingested history.', ['provider', 'workload', 'outcome']);

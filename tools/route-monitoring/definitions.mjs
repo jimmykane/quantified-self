@@ -22,16 +22,22 @@ export function buildRouteMonitoring(project, channel) {
   const workers = `${gen2} resource.labels.service_name=${choices(['processroutesynctask', 'processroutedeliverysynctask'])} ${flow}`;
 
   function metric(key, selection, description, labels = ['lane', 'destination'], field) {
-    metrics.push({ name: `qs_route_${key}_v1`, description: `[${OWNER}] ${description}`,
+    const definition = { name: `qs_route_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: {
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: {
         bounds: field === 'durationMs' ? [0, 100, 1000, 10000, 60000, 300000, 540000]
           : field === 'ageLowerBoundMs' ? [0, 60000, 1800000, 3600000, 7200000, 86400000] : [0, 1, 5, 10, 20],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
 
   metric('committed', `${workers} jsonPayload.event="committed" jsonPayload.outcome=${choices(['success', 'skipped', 'retry', 'expected_contention', 'dead_lettered', 'manual_reconciliation'])}`, 'Worker post-commit transitions. Only success is confirmed import/delivery; ACK is not success.', ['lane', 'source', 'destination', 'mode', 'outcome']);
