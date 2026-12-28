@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readAppCheckDebugSecret, verifyDeviceAppCheck } from './android-app-check.mjs';
 
 const secret = '00000000-0000-4000-8000-000000000001';
+
 const config = {
   projectId: 'demo-test',
   projectNumber: '42',
@@ -17,11 +18,13 @@ const unregistered = () => Response.json({ error: { message: 'App attestation fa
 
 function fakeTransport(...responses) {
   const calls = [];
+
   return {
     calls,
     request: async (url, options) => {
       calls.push({ url, headers: options.headers, body: JSON.parse(options.body) });
       assert.ok(responses.length, 'Unexpected Firebase request');
+
       return responses.shift();
     },
   };
@@ -30,9 +33,12 @@ function fakeTransport(...responses) {
 test('reads the Firebase debug secret from the selected app process', async () => {
   const packageName = 'io.quantifiedself.mobilepoc.live';
   const observed = [];
+
   const adb = args => {
     observed.push(args);
+
     if (args[0] === 'shell') return '123\n';
+
     return 'D DebugAppCheckProvider: Enter this debug secret into the allow list in the Firebase Console for your project: ' + secret;
   };
 
@@ -47,6 +53,7 @@ test('reads the Firebase debug secret from the selected app process', async () =
 test('also reads the debug token from the fully qualified Firebase provider tag', async () => {
   const adb = args => args[0] === 'shell' ? '123\n'
     : 'D com.google.firebase.appcheck.debug.internal.DebugAppCheckProvider: Firebase App Check debug token: ' + secret;
+
   assert.equal(await readAppCheckDebugSecret(adb, 'io.quantifiedself.mobilepoc.live'), secret);
 });
 

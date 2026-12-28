@@ -6,6 +6,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { project, root, readLocalEnvironment } from './local.mjs';
 
 Object.assign(process.env, readLocalEnvironment());
+
 const require = createRequire(resolve(root, 'functions/package.json'));
 const admin = require('firebase-admin');
 const Stripe = require('stripe');
@@ -25,11 +26,14 @@ const fixtures = [];
 
 async function until(read, predicate, label, timeout = 60_000) {
   const end = Date.now() + timeout;
+
   do {
     const value = await read();
+
     if (predicate(value)) return value;
     await wait(400);
   } while (Date.now() < end);
+
   throw new Error('Timed out: ' + label);
 }
 
@@ -38,12 +42,15 @@ async function makePlan(label, role, interval, amount) {
     name: tag + '-' + label, metadata: { firebaseRole: role },
     default_price_data: { currency: 'eur', recurring: { interval }, unit_amount: amount, tax_behavior: 'exclusive' },
   });
+
   const price = await stripe.prices.retrieve(product.default_price);
   assert.equal(product.livemode, false);
   assert.equal(price.livemode, false);
+
   for (const projection of [productProjection(product), ...priceProjections(price)]) {
     await db.doc(projection.path).set(projection.data);
   }
+
   return { product, price };
 }
 
@@ -54,16 +61,20 @@ async function makeMember(label, plan, options = {}) {
   await auth.createUser({ uid, email, password, emailVerified: true });
   await auth.setCustomUserClaims(uid, { stripeRole: 'basic' });
   await db.doc(`users/${uid}`).set({ email, displayName: 'Synthetic Basic migration member' });
+
   const clock = options.clock ? await stripe.testHelpers.testClocks.create({
     frozen_time: Math.floor(Date.now() / 1000), name: tag + '-' + label,
   }) : null;
+
   const customer = await stripe.customers.create({
     email, metadata: { firebaseUID: uid }, ...(clock ? { test_clock: clock.id } : {}),
     address: { country: 'FI', postal_code: '00100', city: 'Helsinki', line1: 'Synthetic street 1' },
   });
+
   await db.doc(`customers/${uid}`).set({ stripeId: customer.id });
   const method = options.trialDays ? null : await stripe.paymentMethods.attach('pm_card_visa', { customer: customer.id });
   const trialEnd = options.trialDays ? Math.floor(Date.now() / 1000) + 86400 * options.trialDays : undefined;
+
   let sub = await stripe.subscriptions.create({
     customer: customer.id, items: [{ price: plan.price.id }],
     ...(method ? { default_payment_method: method.id, payment_behavior: 'error_if_incomplete' } : {}),
@@ -73,9 +84,11 @@ async function makeMember(label, plan, options = {}) {
       ...(options.gift ? { qs_gift_type: 'extension', qs_gift_access_until: String(trialEnd) } : {}),
     },
   });
+
   if (options.scheduled) sub = await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
   assert.equal(sub.status, trialEnd ? 'trialing' : 'active');
   assert.equal(customer.livemode, false);
+
   if (trialEnd) assert.equal((await stripe.paymentMethods.list({ customer: customer.id, limit: 1 })).data.length, 0);
   const local = subscriptionProjection(db, uid, sub, [plan.product]);
   await db.doc(local.path).set(local.data);
@@ -87,6 +100,7 @@ async function archive(plan) {
   const price = await stripe.prices.update(plan.price.id, { active: false });
   assert.equal(product.livemode, false);
   assert.equal(price.livemode, false);
+
   for (const projection of [productProjection(product), ...priceProjections(price)]) {
     await db.doc(projection.path).set(projection.data);
   }
@@ -103,8 +117,10 @@ async function exercise(fixture) {
   assert.equal((await statusRef.get()).get('complimentaryProUntil'), undefined);
   const mailBefore = await db.collection('mail').where('uid', '==', uid).get();
   const cancel = stripe.subscriptions.cancel.bind(stripe.subscriptions);
+
   if (label === 'monthly') {
     stripe.subscriptions.cancel = async () => { throw new Error('Synthetic connection failure before cancel'); };
+
     try {
       const partial = await retireBasicAccount(deps, uid, true, start);
       assert.equal(partial.state, 'held');
@@ -114,15 +130,18 @@ async function exercise(fixture) {
       await db.doc(basicRetirementPath(uid)).update({ leaseUntil: start - 1 });
     } finally { stripe.subscriptions.cancel = cancel; }
   }
+
   if (label === 'yearly') {
     stripe.subscriptions.cancel = async (...args) => {
       await cancel(...args);
       throw new Error('Synthetic lost response after cancel');
     };
   }
+
   try {
     assert.deepEqual(await retireBasicAccount(deps, uid, true, start), { state: 'complete', expiresAt: expected });
   } finally { stripe.subscriptions.cancel = cancel; }
+
   assert.deepEqual(await retireBasicAccount(deps, uid, true, start), { state: 'complete', expiresAt: expected });
   assert.equal((await stripe.subscriptions.retrieve(sub.id)).status, 'canceled');
   assert.equal((await getUserRoleAndGracePeriod(uid)).role, 'pro');
@@ -146,11 +165,14 @@ async function exercise(fixture) {
 async function replayCancellation(fixture) {
   const event = await until(async () => (await stripe.events.list({ type: 'customer.subscription.deleted', limit: 25 }))
     .data.find(e => e.data.object.id === fixture.sub.id), Boolean, 'Stripe cancellation event');
+
   const payload = JSON.stringify(event);
   const signature = stripe.webhooks.generateTestHeaderString({ payload, secret: process.env.STRIPE_BILLING_WEBHOOK_SECRET });
+
   const response = await fetch(`http://127.0.0.1:5101/${project}/europe-west3/stripeBillingWebhook`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': signature }, body: payload,
   });
+
   assert.equal(response.status, 200);
   const jobs = await db.collection('stripeBillingJobs').where('uid', '==', fixture.uid).get();
   const selected = jobs.docs.find(job => job.get('event.eventId') === event.id);
@@ -189,10 +211,12 @@ async function exerciseExpiry(fixture, pro) {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: fixture.email, password: fixture.password, returnSecureToken: true }),
   });
+
   assert.equal(tokenReply.status, 200);
   const { idToken } = await tokenReply.json();
   const id = randomUUID().replaceAll('-', '');
   const docPath = `customers/${uid}/checkout_sessions/${id}`;
+
   const request = await fetch(`http://127.0.0.1:8181/v1/projects/${project}/databases/(default)/documents/${docPath}`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + idToken },
     body: JSON.stringify({ fields: {
@@ -204,6 +228,7 @@ async function exerciseExpiry(fixture, pro) {
       metadata: { mapValue: { fields: { firebaseUID: { stringValue: uid } } } },
     } }),
   });
+
   assert.equal(request.status, 200);
   const result = await until(() => db.doc(docPath).get(), doc => !!doc.get('sessionId') || !!doc.get('error'), 'deliberate Pro checkout');
   assert.ok(result.get('sessionId'), 'Pro Checkout should open after the grant expires');
@@ -238,6 +263,7 @@ try {
   assert.equal((await db.doc(`users/${hold.uid}/system/status`).get()).get('complimentaryProUntil'), undefined);
   assert.equal((await stripe.subscriptions.retrieve(hold.sub.id)).status, 'active');
   console.log('Verified pending billing is held without granting Pro or canceling Basic.');
+
   for (const fixture of fixtures) await exercise(fixture);
   await replayCancellation(fixtures[0]);
   await exerciseExpiry(fixtures[0], pro);

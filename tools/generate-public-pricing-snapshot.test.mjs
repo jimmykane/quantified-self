@@ -72,6 +72,7 @@ test('sanitizes pricing documents to the exact public rendering fields', () => {
       },
     },
   }));
+
   const price = sanitizePrice(priceDocument('price_basic_monthly', 'basic'));
 
   assert.deepEqual(product.metadata, { firebaseRole: 'basic' });
@@ -87,6 +88,7 @@ const proPrice = {
   currency: 'usd',
   unit_amount: 500,
 };
+
 const pro = { id: 'pro', active: true, metadata: { firebaseRole: 'pro' }, prices: [proPrice] };
 const basic = { id: 'basic', active: true, metadata: { firebaseRole: 'basic' }, prices: [proPrice] };
 
@@ -125,27 +127,35 @@ test('follows pagination and fetches active nested prices from the public catalo
     active: { booleanValue: true },
     name: stringValue('Membership'),
   });
+
   const proProduct = firestoreDocument('membership-pro', {
     active: { booleanValue: true },
     name: stringValue('Membership Pro'),
     metadata: { mapValue: { fields: { firebaseRole: stringValue('pro') } } },
   });
+
   const calls = [];
+
   const fetchImpl = async url => {
     const requestUrl = String(url);
     calls.push(requestUrl);
+
     if (requestUrl.includes('/products?') && !requestUrl.includes('pageToken=')) {
       return jsonResponse({ documents: [basicProduct], nextPageToken: 'next' });
     }
+
     if (requestUrl.includes('/products?') && requestUrl.includes('pageToken=next')) {
       return jsonResponse({ documents: [proProduct] });
     }
+
     if (requestUrl.includes('/products/membership/prices')) {
       return jsonResponse({ documents: [priceDocument('price_basic_monthly', 'basic')] });
     }
+
     if (requestUrl.includes('/products/membership-pro/prices')) {
       return jsonResponse({ documents: [priceDocument('price_pro_monthly', 'pro')] });
     }
+
     throw new Error(`Unexpected request ${requestUrl}`);
   };
 

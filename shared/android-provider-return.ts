@@ -14,13 +14,16 @@ const providers = {
 
 export function androidProviderStatePrefix(service: ServiceNames): string {
   const provider = Object.keys(providers).find(key => providers[key as keyof typeof providers] === service);
+
   if (!provider) throw new Error('Unsupported Android provider.');
+
   return `android-${provider}-`;
 }
 
 export function parseAndroidProviderState(state: unknown): ServiceNames | null {
   if (typeof state !== 'string') return null;
   const provider = /^android-(suunto|garmin|coros|wahoo)-[a-f0-9]{40}$/.exec(state)?.[1];
+
   return provider ? providers[provider as keyof typeof providers] : null;
 }
 

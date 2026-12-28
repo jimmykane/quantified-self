@@ -11,6 +11,7 @@ export const HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK = 1_440;
 export const HEALTH_MAX_SAMPLE_CHUNKS_PER_SOURCE_RECORD = 200;
 export const HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES = 256 * 1024;
 export const HEALTH_MAX_SAMPLE_CHUNK_DOCUMENT_BYTES = 900 * 1024;
+
 // A replacement can include both the incoming revision and deletion of the
 // previous revision. Keep each side below half Firestore's 10 MiB request cap,
 // leaving headroom for document names, index entries, and protocol overhead.
@@ -21,8 +22,10 @@ export const HEALTH_DEFAULT_CHUNK_PAGE_SIZE = 8;
 export const HEALTH_MAX_CHUNK_PAGE_SIZE = 8;
 export const HEALTH_DEFAULT_SAMPLE_POINT_LIMIT = 10_000;
 export const HEALTH_MAX_SAMPLE_POINT_LIMIT = HEALTH_MAX_CHUNK_PAGE_SIZE * HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK;
+
 export const HEALTH_MAX_QUERY_FETCH_BYTES = (HEALTH_MAX_SOURCE_RECORD_PAGE_SIZE + 1) * HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES
   + (HEALTH_MAX_CHUNK_PAGE_SIZE + 1) * HEALTH_MAX_SAMPLE_CHUNK_DOCUMENT_BYTES;
+
 export const HEALTH_MAX_SUMMARY_RANGE_DAYS = 366;
 export const HEALTH_MAX_SAMPLE_RANGE_DAYS = 31;
 
@@ -95,7 +98,9 @@ export const HEALTH_VALUE_TYPES = {
 } as const;
 
 export type HealthValueType = typeof HEALTH_VALUE_TYPES[keyof typeof HEALTH_VALUE_TYPES];
+
 export type HealthScalar = number | string | boolean;
+
 export type HealthQualifierValue = string | number | boolean | null;
 
 export const HEALTH_UNITS = {

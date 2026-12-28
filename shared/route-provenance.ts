@@ -58,6 +58,7 @@ export function getRouteDeliveryMetadataDocId(
     providerUserId?: string | null,
 ): string {
     const normalizedProviderUserId = normalizeRouteProviderUserId(providerUserId);
+
     if (!normalizedProviderUserId) {
         return `${ROUTE_DELIVERY_METADATA_DOC_PREFIX}${serviceName}`;
     }
