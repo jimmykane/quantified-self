@@ -23,6 +23,7 @@ const THIRTY_ONE_DAYS_MS = 31 * 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UNKNOWN_ACTIVITY_KEY = '??';
+
 const TIME_ZONE_OFFSET_PROBE_DELTAS_MS = [
   -7 * DAY_MS,
   -2 * DAY_MS,
@@ -72,6 +73,7 @@ function normalizeIanaTimeZone(timeZone: string): string {
 
 function getZonedDateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
   const existing = zonedDateTimeFormatters.get(timeZone);
+
   if (existing) {
     return existing;
   }
@@ -86,18 +88,22 @@ function getZonedDateTimeFormatter(timeZone: string): Intl.DateTimeFormat {
     second: '2-digit',
     hourCycle: 'h23',
   });
+
   zonedDateTimeFormatters.set(timeZone, formatter);
+
   return formatter;
 }
 
 export function isValidIanaTimeZone(timeZone: string): boolean {
   const normalized = normalizeIanaTimeZone(timeZone);
+
   if (!normalized) {
     return false;
   }
 
   try {
     getZonedDateTimeFormatter(normalized).format(new Date(0));
+
     return true;
   } catch {
     return false;
@@ -139,14 +145,17 @@ function zonedDateTimeToEpoch(parts: ZonedDateTimeParts, timeZone: string): numb
 
   TIME_ZONE_OFFSET_PROBE_DELTAS_MS.forEach((deltaMs) => {
     const probeTime = targetCalendarTime + deltaMs;
+
     const probeCalendarTime = calendarPartsToEpoch(
       getZonedDateTimeParts(new Date(probeTime), timeZone),
     );
+
     offsets.add(probeCalendarTime - probeTime);
   });
 
   const candidates = [...offsets].map((offsetMs) => {
     const epochMs = targetCalendarTime - offsetMs;
+
     return {
       epochMs,
       calendarTimeMs: calendarPartsToEpoch(
@@ -154,9 +163,11 @@ function zonedDateTimeToEpoch(parts: ZonedDateTimeParts, timeZone: string): numb
       ),
     };
   });
+
   const exactCandidates = candidates
     .filter(candidate => candidate.calendarTimeMs === targetCalendarTime)
     .sort((left, right) => left.epochMs - right.epochMs);
+
   if (exactCandidates.length) {
     // During a fall-back overlap, use the earlier occurrence.
     return exactCandidates[0].epochMs;
@@ -168,6 +179,7 @@ function zonedDateTimeToEpoch(parts: ZonedDateTimeParts, timeZone: string): numb
       left.calendarTimeMs - right.calendarTimeMs
       || left.epochMs - right.epochMs
     ))[0];
+
   if (compatibleCandidate) {
     // During a spring-forward gap, use the first representable local time
     // after the requested boundary.
@@ -179,6 +191,7 @@ function zonedDateTimeToEpoch(parts: ZonedDateTimeParts, timeZone: string): numb
 
 function getZonedCalendarDate(date: Date, timeZone: string): Date {
   const parts = getZonedDateTimeParts(date, timeZone);
+
   return new Date(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour));
 }
 
@@ -199,11 +212,13 @@ function toFiniteNumber(value: unknown): number | null {
   }
 
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function resolveEventStatNumber(event: EventStatAggregationEvent, dataType: string): number | null {
   const stat = event?.getStat?.(dataType) as { getValue?: () => unknown } | null | undefined;
+
   return toFiniteNumber(stat?.getValue?.());
 }
 
@@ -211,6 +226,7 @@ function sortEventsChronologically(events: EventStatAggregationEventInput): Even
   return [...(events || [])].sort((left, right) => {
     const leftTime = left?.startDate instanceof Date ? left.startDate.getTime() : Number.NEGATIVE_INFINITY;
     const rightTime = right?.startDate instanceof Date ? right.startDate.getTime() : Number.NEGATIVE_INFINITY;
+
     return leftTime - rightTime;
   });
 }
@@ -239,12 +255,14 @@ function shouldExcludeEventForMetric(
   if (dataType === DataAscent.type) {
     const isAutoExcluded = shouldExcludeAscent(activityTypes);
     const isManuallyExcluded = preferences?.removeAscentForEventTypes?.some(type => activityTypes.includes(type)) === true;
+
     return isAutoExcluded || isManuallyExcluded;
   }
 
   if (dataType === DataDescent.type) {
     const isAutoExcluded = shouldExcludeDescent(activityTypes);
     const isManuallyExcluded = preferences?.removeDescentForEventTypes?.some(type => activityTypes.includes(type)) === true;
+
     return isAutoExcluded || isManuallyExcluded;
   }
 
@@ -253,6 +271,7 @@ function shouldExcludeEventForMetric(
 
 function resolveActivityTypeStat(event: EventStatAggregationEvent): ActivityTypeStatLike | null {
   const stat = event?.getStat?.(DataActivityTypes.type) as ActivityTypeStatLike | null | undefined;
+
   return stat || null;
 }
 
@@ -267,6 +286,7 @@ function resolveActivityKey(event: EventStatAggregationEvent, logger?: EventStat
   }
 
   const displayValueRaw = activityTypeStat?.getDisplayValue?.();
+
   const displayValue = typeof displayValueRaw === 'string'
     ? displayValueRaw.trim()
     : `${displayValueRaw ?? activityTypes[0] ?? ''}`.trim();
@@ -275,10 +295,12 @@ function resolveActivityKey(event: EventStatAggregationEvent, logger?: EventStat
     logger?.error?.('[event-stat-aggregation] Missing activity type display value', {
       eventID: event?.getID?.() || null,
     });
+
     return UNKNOWN_ACTIVITY_KEY;
   }
 
   const resolvedByAlias = ActivityTypesHelper.resolveActivityType(displayValue);
+
   if (resolvedByAlias) {
     return resolvedByAlias;
   }
@@ -291,12 +313,14 @@ function resolveActivityKey(event: EventStatAggregationEvent, logger?: EventStat
     eventID: event?.getID?.() || null,
     displayValue,
   });
+
   return UNKNOWN_ACTIVITY_KEY;
 }
 
 function resolveDayBucketStart(date: Date): Date {
   const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   normalizedDate.setHours(0, 0, 0, 0);
+
   return normalizedDate;
 }
 
@@ -304,6 +328,7 @@ function resolveWeeklyBucketStartDate(date: Date): Date {
   const weekStart = resolveDayBucketStart(date);
   const day = weekStart.getDay() || 7;
   weekStart.setDate(weekStart.getDate() - day + 1);
+
   return weekStart;
 }
 
@@ -325,6 +350,7 @@ function resolveBiWeeklyBucketStart(date: Date): number {
   weekReference.setDate(weekReference.getDate() + 3);
   const isoWeekYear = weekReference.getFullYear();
   const isoWeekOneStart = resolveIsoWeekOneStart(isoWeekYear);
+
   const weeksFromIsoWeekOne = Math.floor(
     (resolveUtcCalendarTime(weekStart) - resolveUtcCalendarTime(isoWeekOneStart)) / WEEK_MS,
   );
@@ -335,6 +361,7 @@ function resolveBiWeeklyBucketStart(date: Date): number {
 
   const biWeeklyStart = new Date(weekStart.getTime());
   biWeeklyStart.setDate(biWeeklyStart.getDate() - 7);
+
   return biWeeklyStart.getTime();
 }
 
@@ -365,6 +392,7 @@ function resolveZonedDateBucketKey(date: Date, timeInterval: TimeIntervals, time
       calendarDate.setUTCDate(calendarDate.getUTCDate() - day + 1);
       break;
     }
+
     case TimeIntervals.BiWeekly: {
       calendarDate.setUTCHours(0);
       const day = calendarDate.getUTCDay() || 7;
@@ -375,14 +403,18 @@ function resolveZonedDateBucketKey(date: Date, timeInterval: TimeIntervals, time
       const isoWeekOneReference = new Date(Date.UTC(isoWeekYear, 0, 4));
       const isoWeekOneDay = isoWeekOneReference.getUTCDay() || 7;
       isoWeekOneReference.setUTCDate(isoWeekOneReference.getUTCDate() - isoWeekOneDay + 1);
+
       const weeksFromIsoWeekOne = Math.floor(
         (calendarDate.getTime() - isoWeekOneReference.getTime()) / WEEK_MS,
       );
+
       if (weeksFromIsoWeekOne % 2 !== 0) {
         calendarDate.setUTCDate(calendarDate.getUTCDate() - 7);
       }
+
       break;
     }
+
     case TimeIntervals.Quarterly:
       calendarDate.setUTCMonth(Math.floor(calendarDate.getUTCMonth() / 3) * 3, 1);
       calendarDate.setUTCHours(0);
@@ -444,15 +476,18 @@ export function resolveDateAggregationBucketStart(
   timeZone?: string,
 ): number {
   const hasExplicitTimeZone = timeZone !== undefined;
+
   const normalizedTimeZone = hasExplicitTimeZone
     ? normalizeIanaTimeZone(timeZone)
     : undefined;
+
   if (
     hasExplicitTimeZone
     && (!normalizedTimeZone || !isValidIanaTimeZone(normalizedTimeZone))
   ) {
     throw new Error(`Invalid IANA timezone: ${timeZone}`);
   }
+
   return resolveDateBucketKey(date, timeInterval, normalizedTimeZone);
 }
 
@@ -467,6 +502,7 @@ function resolveAggregateValue(
       if (accumulator.totalCount <= 0) {
         return null;
       }
+
       return accumulator.sum / accumulator.totalCount;
     case ChartDataValueTypes.Minimum:
       return accumulator.min;
@@ -493,6 +529,7 @@ function resolveSeriesAggregateValue(
       if (accumulator.count <= 0) {
         return null;
       }
+
       return accumulator.sum / accumulator.count;
     case ChartDataValueTypes.Minimum:
       return accumulator.min;
@@ -511,9 +548,11 @@ function normalizeAccumulatorMaps(
   const seriesCounts = new Map<string, number>();
   accumulator.seriesAccumulators.forEach((seriesAccumulator, seriesKey) => {
     const aggregatedValue = resolveSeriesAggregateValue(seriesAccumulator, valueType);
+
     if (aggregatedValue !== null && Number.isFinite(aggregatedValue)) {
       seriesValues.set(seriesKey, aggregatedValue);
     }
+
     seriesCounts.set(seriesKey, seriesAccumulator.count);
   });
 
@@ -536,32 +575,42 @@ export function resolveAutoAggregationTimeInterval(
   timeZone?: string,
 ): TimeIntervals {
   const hasExplicitTimeZone = timeZone !== undefined;
+
   const normalizedTimeZone = hasExplicitTimeZone
     ? normalizeIanaTimeZone(timeZone)
     : undefined;
+
   if (
     hasExplicitTimeZone
     && (!normalizedTimeZone || !isValidIanaTimeZone(normalizedTimeZone))
   ) {
     throw new Error(`Invalid IANA timezone: ${timeZone}`);
   }
+
   // Only the endpoints are needed; sorting the complete input is unnecessary.
   let startDate: Date | undefined;
   let endDate: Date | undefined;
+
   for (const event of events || []) {
     const date = event?.startDate;
+
     if (!(date instanceof Date) || !Number.isFinite(+date)) continue;
+
     if (!startDate || +date < +startDate) startDate = date;
+
     if (!endDate || +date > +endDate) endDate = date;
   }
+
   if (!startDate || !endDate) return TimeIntervals.Daily;
 
   const startParts = normalizedTimeZone
     ? getZonedDateTimeParts(startDate, normalizedTimeZone)
     : null;
+
   const endParts = normalizedTimeZone
     ? getZonedDateTimeParts(endDate, normalizedTimeZone)
     : null;
+
   const startYear = startParts?.year ?? startDate.getFullYear();
   const endYear = endParts?.year ?? endDate.getFullYear();
   const startMonth = startParts?.month ?? startDate.getMonth();
@@ -577,6 +626,7 @@ export function resolveAutoAggregationTimeInterval(
     if (endDate.getTime() <= startDate.getTime() + THIRTY_ONE_DAYS_MS) {
       return TimeIntervals.Daily;
     }
+
     return TimeIntervals.Monthly;
   }
 
@@ -605,6 +655,7 @@ export function resolveAggregationCategoryKey(
     logger?.warn?.('[event-stat-aggregation] Event is missing a valid startDate', {
       eventID: event?.getID?.() || null,
     });
+
     return NaN;
   }
 
@@ -620,24 +671,30 @@ export class EventStatAggregationContext {
   sortedEvents(events: EventStatAggregationEventInput): EventStatAggregationEvent[] {
     if (!events) return [];
     let sorted = this.sorted.get(events);
+
     if (!sorted) {
       sorted = sortEventsChronologically(events);
       this.sorted.set(events, sorted);
     }
+
     return sorted;
   }
 
   category(event: EventStatAggregationEvent, request: EventStatAggregationRequest, interval: TimeIntervals,
     logger?: EventStatAggregationLogger, timeZone?: string): string | number {
     let keys = this.categories.get(event);
+
     if (!keys) this.categories.set(event, keys = new Map());
     const key = JSON.stringify([request.categoryType, interval, timeZone ?? null]);
+
     if (!keys.has(key)) keys.set(key, resolveAggregationCategoryKey(event, request.categoryType, interval, logger, timeZone));
+
     return keys.get(key)!;
   }
 
   activity(event: EventStatAggregationEvent, logger?: EventStatAggregationLogger): string {
     if (!this.activities.has(event)) this.activities.set(event, resolveActivityKey(event, logger));
+
     return this.activities.get(event)!;
   }
 }
@@ -650,9 +707,11 @@ export function buildEventStatAggregation(
 ): EventStatAggregationResult {
   const requestedTimeZone = request.timeZone;
   const hasExplicitTimeZone = requestedTimeZone !== undefined;
+
   const timeZone = requestedTimeZone !== undefined
     ? normalizeIanaTimeZone(requestedTimeZone)
     : undefined;
+
   if (
     hasExplicitTimeZone
     && (!timeZone || !isValidIanaTimeZone(timeZone))
@@ -662,12 +721,14 @@ export function buildEventStatAggregation(
 
   const sortedEvents = context ? context.sortedEvents(events) : sortEventsChronologically(events);
   const filteredEvents = sortedEvents.filter(event => !shouldExcludeEventForMetric(event, request.dataType, request.preferences));
+
   const resolvedTimeInterval = request.requestedTimeInterval === undefined || request.requestedTimeInterval === TimeIntervals.Auto
     ? resolveAutoAggregationTimeInterval(filteredEvents, timeZone)
     : request.requestedTimeInterval;
 
   const accumulators = filteredEvents.reduce((bucketMap, event) => {
     const statValue = resolveEventStatNumber(event, request.dataType);
+
     if (statValue === null) {
       return bucketMap;
     }
@@ -679,11 +740,13 @@ export function buildEventStatAggregation(
       logger,
       timeZone,
     );
+
     if (typeof bucketKey === 'number' && !Number.isFinite(bucketKey)) {
       return bucketMap;
     }
 
     const seriesKey = context ? context.activity(event, logger) : resolveActivityKey(event, logger);
+
     const existing = bucketMap.get(bucketKey) || {
       bucketKey,
       time: request.categoryType === ChartDataCategoryTypes.DateType && typeof bucketKey === 'number' ? bucketKey : undefined,
@@ -703,24 +766,28 @@ export function buildEventStatAggregation(
     existing.sum += statValue;
     existing.min = existing.min === null ? statValue : Math.min(existing.min, statValue);
     existing.max = existing.max === null ? statValue : Math.max(existing.max, statValue);
+
     const seriesAccumulator = existing.seriesAccumulators.get(seriesKey) || {
       sum: 0,
       count: 0,
       min: null,
       max: null,
     };
+
     seriesAccumulator.sum += statValue;
     seriesAccumulator.count += 1;
     seriesAccumulator.min = seriesAccumulator.min === null ? statValue : Math.min(seriesAccumulator.min, statValue);
     seriesAccumulator.max = seriesAccumulator.max === null ? statValue : Math.max(seriesAccumulator.max, statValue);
     existing.seriesAccumulators.set(seriesKey, seriesAccumulator);
     bucketMap.set(bucketKey, existing);
+
     return bucketMap;
   }, new Map<string | number, EventStatAggregationAccumulator>());
 
   const buckets = Array.from(accumulators.values())
     .map((accumulator) => {
       const aggregateValue = resolveAggregateValue(accumulator, request.valueType);
+
       if (aggregateValue === null || !Number.isFinite(aggregateValue)) {
         return null;
       }

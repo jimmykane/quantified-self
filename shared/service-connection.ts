@@ -1,4 +1,5 @@
 import type { ConnectionHistoryStatusProjection } from './connection-history';
+
 export const SERVICE_CONNECTION_STATES = {
   Connected: 'connected',
   ReconnectRequired: 'reconnect_required',
@@ -13,13 +14,16 @@ export function serviceConnectionAccountsFromMeta(
   allowConnectedStateFallback = false,
 ): ServiceConnectionAccountProjection[] {
   const accounts = Array.isArray(meta?.connectionAccounts) ? meta.connectionAccounts : [];
+
   if (accounts.length) return accounts;
 
   // Wahoo and Google Health can report a connection without projecting account details.
   if (!allowConnectedStateFallback || meta?.connectionState !== SERVICE_CONNECTION_STATES.Connected) return [];
   const providerUserId = `${meta.providerUserId || ''}`.trim();
+
   return providerUserId ? [{ providerUserId }] : [{}];
 }
+
 export type ProviderBindingState = 'bound' | 'unbound';
 
 export const SERVICE_OAUTH_COMPLETION_OUTCOMES = {

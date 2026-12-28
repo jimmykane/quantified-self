@@ -53,10 +53,13 @@ function parseCalendarDate(value: unknown, field: string): number {
   if (typeof value !== 'string' || !ISO_DATE_PATTERN.test(value)) {
     throw new HealthQueryValidationError(`${field} must use YYYY-MM-DD.`);
   }
+
   const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+
   if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
     throw new HealthQueryValidationError(`${field} must be a valid calendar date.`);
   }
+
   return timestamp;
 }
 
@@ -64,9 +67,11 @@ function normalizeLimit(value: unknown, fallback: number, maximum: number, field
   if (value === undefined || value === null) {
     return fallback;
   }
+
   if (!Number.isSafeInteger(value) || Number(value) < minimum || Number(value) > maximum) {
     throw new HealthQueryValidationError(`${field} must be an integer from ${minimum} to ${maximum}.`);
   }
+
   return Number(value);
 }
 
@@ -74,16 +79,20 @@ function normalizeCursor(value: unknown, field: string): HealthQueryCursor | nul
   if (value === undefined || value === null) {
     return null;
   }
+
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new HealthQueryValidationError(`${field} must be a cursor object.`);
   }
+
   const cursor = value as Record<string, unknown>;
   parseCalendarDate(cursor.calendarDate, `${field}.calendarDate`);
+
   if (typeof cursor.id !== 'string'
     || cursor.id !== cursor.id.trim()
     || !SAFE_DOCUMENT_ID_PATTERN.test(cursor.id)) {
     throw new HealthQueryValidationError(`${field}.id must be a safe bounded document ID.`);
   }
+
   return { calendarDate: cursor.calendarDate as string, id: cursor.id };
 }
 
@@ -91,13 +100,17 @@ function normalizeProviders(value: unknown): HealthProvider[] {
   if (value === undefined || value === null) {
     return [];
   }
+
   if (!Array.isArray(value)) {
     throw new HealthQueryValidationError('providers must contain at most five supported providers.');
   }
+
   const providers = Array.from(value);
+
   if (providers.length > 5 || providers.some(provider => !isHealthProvider(provider))) {
     throw new HealthQueryValidationError('providers must contain at most five supported providers.');
   }
+
   return [...new Set(providers as HealthProvider[])];
 }
 
@@ -105,13 +118,17 @@ function normalizeMetricIds(value: unknown): HealthMetricId[] {
   if (value === undefined || value === null) {
     return [];
   }
+
   if (!Array.isArray(value)) {
     throw new HealthQueryValidationError('metricIds must contain at most 30 supported metric IDs.');
   }
+
   const metricIds = Array.from(value);
+
   if (metricIds.length > 30 || metricIds.some(metricId => !isHealthMetricId(metricId))) {
     throw new HealthQueryValidationError('metricIds must contain at most 30 supported metric IDs.');
   }
+
   return [...new Set(metricIds as HealthMetricId[])];
 }
 
@@ -127,24 +144,31 @@ export function normalizeHealthRangeQuery(
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new HealthQueryValidationError('Health range query must be an object.');
   }
+
   const query = value as Record<string, unknown>;
   const startMs = parseCalendarDate(query.startDate, 'startDate');
   const endMs = parseCalendarDate(query.endDate, 'endDate');
+
   if (endMs < startMs) {
     throw new HealthQueryValidationError('endDate must be on or after startDate.');
   }
+
   const requestedDays = Math.floor((endMs - startMs) / DAY_MS) + 1;
   const includeSamples = query.includeSamples === true;
   const requestedSampleMaximum = options.maximumSampleRangeDays ?? HEALTH_MAX_SAMPLE_RANGE_DAYS;
+
   const maximumSampleRangeDays = Number.isInteger(requestedSampleMaximum)
     && requestedSampleMaximum >= 1
     && requestedSampleMaximum <= HEALTH_MAX_SUMMARY_RANGE_DAYS
     ? requestedSampleMaximum
     : HEALTH_MAX_SAMPLE_RANGE_DAYS;
+
   const maximumDays = includeSamples ? maximumSampleRangeDays : HEALTH_MAX_SUMMARY_RANGE_DAYS;
+
   if (requestedDays > maximumDays) {
     throw new HealthQueryValidationError(`Requested range exceeds the ${maximumDays}-day limit.`);
   }
+
   if (query.includeSamples !== undefined && typeof query.includeSamples !== 'boolean') {
     throw new HealthQueryValidationError('includeSamples must be a boolean.');
   }
@@ -205,9 +229,11 @@ function chunkMatchesKnownParentRevision(
   sourceRecordsById: ReadonlyMap<string, HealthSourceRecord>,
 ): boolean {
   const parent = sourceRecordsById.get(chunk.parentSourceRecordId);
+
   if (!parent) {
     return true;
   }
+
   return chunk.revision.order === parent.source.revision.order
     && chunk.revision.token === parent.source.revision.token
     && chunk.revision.digest === parent.source.revision.digest;
@@ -217,6 +243,7 @@ function entryCanonicalUnit(entry: HealthMetricEntry): HealthUnit | null {
   if (entry.kind === 'sleep_reference') {
     return getHealthMetricDefinition(entry.metricId).canonicalUnit;
   }
+
   return entry.canonical ? entry.canonical.unit : null;
 }
 
@@ -275,11 +302,14 @@ function addDiscoveryEntry(
     lastDate: input.calendarDate,
     hasSamples: false,
   };
+
   addUnique(current.providers, input.provider);
   addUnique(current.valueTypes, input.valueType);
+
   if (input.canonicalUnit) {
     addUnique(current.canonicalUnits, input.canonicalUnit);
   }
+
   addUnique(current.aggregations, input.aggregation);
   addUnique(current.semanticVariants, input.semanticVariant);
   addUnique(current.origins, input.origin);
@@ -339,6 +369,7 @@ function addCoverage(
   },
 ): void {
   const key = metricSeriesKey(input);
+
   const current = target.get(key) || {
     metricId: input.metricId,
     provider: input.provider,
@@ -352,7 +383,9 @@ function addCoverage(
     unknownDates: new Set<string>(),
     latestDate: input.calendarDate,
   };
+
   current.dates.add(input.calendarDate);
+
   if (input.status === HEALTH_COVERAGE_STATUSES.Partial) {
     current.partialDates.add(input.calendarDate);
     current.unknownDates.delete(input.calendarDate);
@@ -360,6 +393,7 @@ function addCoverage(
     && !current.partialDates.has(input.calendarDate)) {
     current.unknownDates.add(input.calendarDate);
   }
+
   current.latestDate = current.latestDate > input.calendarDate ? current.latestDate : input.calendarDate;
   target.set(key, current);
 }
@@ -383,10 +417,13 @@ function addFreshness(
 ): void {
   const key = metricSeriesKey(input);
   const current = target.get(key);
+
   if (!current || input.lastObservedAtMs > current.lastObservedAtMs) {
     target.set(key, input);
+
     return;
   }
+
   if (input.lastObservedAtMs === current.lastObservedAtMs) {
     current.lastReceivedAtMs = Math.max(current.lastReceivedAtMs, input.lastReceivedAtMs);
     current.staleAfterMs = input.staleAfterMs ?? current.staleAfterMs;
@@ -396,8 +433,10 @@ function addFreshness(
 function scalarEqual(left: unknown, right: unknown): boolean {
   if (typeof left === 'number' && typeof right === 'number') {
     const tolerance = Math.max(1e-6, Math.abs(left) * 1e-9, Math.abs(right) * 1e-9);
+
     return Math.abs(left - right) <= tolerance;
   }
+
   return left === right;
 }
 
@@ -407,8 +446,10 @@ function intervalsOverlap(left: HealthObservation, right: HealthObservation): bo
 
 export function findHealthConflicts(observations: readonly HealthObservation[]): HealthConflict[] {
   const candidates = new Map<string, HealthObservation[]>();
+
   for (const observation of observations) {
     const entry = observation.entry;
+
     if (
       entry.kind !== 'value'
       || entry.normalizationStatus !== HEALTH_NORMALIZATION_STATUSES.Canonical
@@ -416,6 +457,7 @@ export function findHealthConflicts(observations: readonly HealthObservation[]):
     ) {
       continue;
     }
+
     const key = JSON.stringify([
       entry.metricId,
       observation.calendarDate,
@@ -424,39 +466,49 @@ export function findHealthConflicts(observations: readonly HealthObservation[]):
       entry.origin,
       entry.canonical.unit,
     ]);
+
     candidates.set(key, [...(candidates.get(key) || []), observation]);
   }
 
   const conflicts: HealthConflict[] = [];
+
   for (const group of candidates.values()) {
     const conflictingIds = new Set<string>();
+
     for (let leftIndex = 0; leftIndex < group.length; leftIndex += 1) {
       for (let rightIndex = leftIndex + 1; rightIndex < group.length; rightIndex += 1) {
         const left = group[leftIndex];
         const right = group[rightIndex];
         const sameSource = left.provider === right.provider && left.accountKey === right.accountKey;
+
         if (sameSource || !intervalsOverlap(left, right)) {
           continue;
         }
+
         const leftValue = (left.entry as HealthMetricValue).canonical?.value;
         const rightValue = (right.entry as HealthMetricValue).canonical?.value;
+
         if (!scalarEqual(leftValue, rightValue)) {
           conflictingIds.add(left.id);
           conflictingIds.add(right.id);
         }
       }
     }
+
     if (conflictingIds.size < 2) {
       continue;
     }
+
     const conflicting = group.filter(item => conflictingIds.has(item.id));
     const first = conflicting[0];
     const firstEntry = first.entry as HealthMetricValue;
+
     const sources = [...new Map(conflicting.map(item => [
       JSON.stringify([item.provider, item.accountKey]),
       { provider: item.provider, accountKey: item.accountKey },
     ])).values()].sort((left, right) => compareText(left.provider, right.provider)
       || compareText(left.accountKey, right.accountKey));
+
     conflicts.push({
       metricId: firstEntry.metricId,
       calendarDate: first.calendarDate,
@@ -470,6 +522,7 @@ export function findHealthConflicts(observations: readonly HealthObservation[]):
       recordingMethods: [...new Set(conflicting.map(item => item.entry.recordingMethod))].sort(compareText),
     });
   }
+
   return conflicts.sort((left, right) => compareText(left.calendarDate, right.calendarDate)
     || compareText(left.metricId, right.metricId)
     || compareText(left.aggregation, right.aggregation)
@@ -481,12 +534,14 @@ export function findHealthConflicts(observations: readonly HealthObservation[]):
 
 function cursorForLast(values: readonly Pick<HealthSourceRecord | HealthSampleChunk, 'calendarDate' | 'id'>[]): HealthQueryCursor | null {
   const last = values[values.length - 1];
+
   return last ? { calendarDate: last.calendarDate, id: last.id } : null;
 }
 
 function requestedDayCount(query: NormalizedHealthRangeQuery): number {
   const startMs = Date.parse(`${query.startDate}T00:00:00.000Z`);
   const endMs = Date.parse(`${query.endDate}T00:00:00.000Z`);
+
   return Math.floor((endMs - startMs) / DAY_MS) + 1;
 }
 
@@ -554,6 +609,7 @@ function projectHealthRangeInternal(
 ): HealthRangeResult {
   const query = normalizeHealthRangeQuery(queryValue, { maximumSampleRangeDays });
   const decodedSourceRecords = sourceRecords.map(decodeHealthSourceRecordSportsLibData);
+
   const matchingSourceRecords = decodedSourceRecords
     .filter(sourceRecord => sourceRecord.calendarDate >= query.startDate && sourceRecord.calendarDate <= query.endDate)
     .filter(sourceRecord => providerMatches(sourceRecord.source.provider, query.providers))
@@ -562,9 +618,11 @@ function projectHealthRangeInternal(
       || sourceRecord.metricIds.some(metricId => metricMatches(metricId, query.metricIds)))
     .filter(sourceRecord => isAfterCursor(sourceRecord, query.sourceRecordCursor))
     .sort(compareDateAndId);
+
   const sourceRecordsTruncated = mode.aggregateAllPages
     ? !mode.sourceRecordsComplete
     : matchingSourceRecords.length > query.sourceRecordLimit;
+
   const selectedSourceRecords = mode.aggregateAllPages
     ? matchingSourceRecords
     : matchingSourceRecords.slice(0, query.sourceRecordLimit);
@@ -577,33 +635,41 @@ function projectHealthRangeInternal(
       .filter(chunk => isAfterCursor(chunk, query.chunkCursor))
       .sort(compareDateAndId)
     : [];
+
   const chunkPageTruncated = mode.aggregateAllPages
     ? !mode.samplesComplete
     : primaryMatchingChunks.length > query.chunkLimit;
+
   const selectedChunkPage = mode.aggregateAllPages
     ? primaryMatchingChunks
     : primaryMatchingChunks.slice(0, query.chunkLimit);
+
   const sourceRecordsById = new Map(decodedSourceRecords.map(sourceRecord => [sourceRecord.id, sourceRecord]));
   const selectedChunks: HealthSampleChunk[] = [];
   let returnedSamplePoints = 0;
   let pointLimitTruncated = false;
   let sampleRevisionMismatchCount = 0;
   let lastConsumedChunk: HealthSampleChunk | null = null;
+
   for (const chunk of selectedChunkPage) {
     if (!metricMatches(chunk.metricId, query.metricIds)) {
       lastConsumedChunk = chunk;
       continue;
     }
+
     if (!chunkMatchesKnownParentRevision(chunk, sourceRecordsById)) {
       sampleRevisionMismatchCount += 1;
       lastConsumedChunk = chunk;
       continue;
     }
+
     const pointCount = chunk.offsetMs.length;
+
     if (!mode.aggregateAllPages && returnedSamplePoints + pointCount > query.samplePointLimit) {
       pointLimitTruncated = true;
       break;
     }
+
     selectedChunks.push(chunk);
     returnedSamplePoints += pointCount;
     lastConsumedChunk = chunk;
@@ -619,7 +685,9 @@ function projectHealthRangeInternal(
       if (!metricMatches(entry.metricId, query.metricIds)) {
         return;
       }
+
       const entryCoverage = entry.coverage || sourceRecord.coverage;
+
       const observation: HealthObservation = {
         id: `${sourceRecord.id}:${index}`,
         sourceRecordId: sourceRecord.id,
@@ -637,6 +705,7 @@ function projectHealthRangeInternal(
         device: entry.device === undefined ? sourceRecord.device ?? null : entry.device,
         entry,
       };
+
       observations.push(observation);
       addDiscoveryEntry(discovery, {
         metricId: entry.metricId,
@@ -678,6 +747,7 @@ function projectHealthRangeInternal(
       });
     });
   }
+
   observations.sort(observationSort);
 
   for (const chunk of selectedChunks) {
@@ -722,6 +792,7 @@ function projectHealthRangeInternal(
   }
 
   const daily = new Map<string, HealthDailySummary>();
+
   for (const observation of observations) {
     const current = daily.get(observation.calendarDate) || {
       calendarDate: observation.calendarDate,
@@ -729,15 +800,19 @@ function projectHealthRangeInternal(
       providers: [],
       sleepReferenceIds: [],
     };
+
     current.observationIds.push(observation.id);
     addUnique(current.providers, observation.provider);
+
     if (observation.entry.kind === 'sleep_reference') {
       addUnique(current.sleepReferenceIds, observation.entry.reference.documentId);
     }
+
     daily.set(observation.calendarDate, current);
   }
 
   const days = requestedDayCount(query);
+
   const coverageResult: HealthMetricCoverageResult[] = [...coverage.values()].map(item => ({
     metricId: item.metricId,
     provider: item.provider,
@@ -762,6 +837,7 @@ function projectHealthRangeInternal(
 
   const freshnessResult: HealthFreshnessResult[] = [...freshness.values()].map((item): HealthFreshnessResult => {
     const ageMs = Math.max(0, nowMs - item.lastObservedAtMs);
+
     return {
       ...item,
       ageMs,
@@ -789,6 +865,7 @@ function projectHealthRangeInternal(
   })).sort((left, right) => compareText(left.metricId, right.metricId));
 
   const samplesTruncated = chunkPageTruncated || pointLimitTruncated;
+
   return {
     query,
     observations,

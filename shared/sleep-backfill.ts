@@ -40,6 +40,7 @@ export interface GarminHealthSyncAvailabilityResponse {
 
 export function getSleepBackfillWindowDays(provider: SleepProvider): number | null {
   const windowDays = SLEEP_BACKFILL_PROVIDER_WINDOW_DAYS[provider];
+
   return typeof windowDays === 'number' && Number.isFinite(windowDays) && windowDays > 0
     ? windowDays
     : null;
@@ -47,6 +48,7 @@ export function getSleepBackfillWindowDays(provider: SleepProvider): number | nu
 
 export function getSleepBackfillCooldownDays(provider: SleepProvider): number | null {
   const cooldownDays = SLEEP_BACKFILL_PROVIDER_COOLDOWN_DAYS[provider];
+
   return typeof cooldownDays === 'number' && Number.isFinite(cooldownDays) && cooldownDays > 0
     ? cooldownDays
     : null;
@@ -54,6 +56,7 @@ export function getSleepBackfillCooldownDays(provider: SleepProvider): number | 
 
 export function getSleepBackfillCooldownMs(provider: SleepProvider): number | null {
   const cooldownDays = getSleepBackfillCooldownDays(provider);
+
   return cooldownDays === null
     ? null
     : cooldownDays * 24 * 60 * 60 * 1000;
@@ -68,6 +71,7 @@ export function getCorosSleepBackfillStartMs(nowMs = Date.now()): number {
   const targetYear = now.getUTCFullYear();
   const targetMonth = now.getUTCMonth() - COROS_SLEEP_BACKFILL_LOOKBACK_MONTHS;
   const targetMonthLastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+
   return Date.UTC(
     targetYear,
     targetMonth,
@@ -82,9 +86,11 @@ export function getCorosSleepBackfillStartMs(nowMs = Date.now()): number {
 /** Shared by Sleep/Health imports, UI copy, and operator catch-up planning. */
 export function getHealthBackfillStartMs(provider: SleepProvider, nowMs = Date.now()): number {
   const now = new Date(nowMs);
+
   if (!Number.isFinite(nowMs) || !Number.isFinite(now.getTime())) {
     throw new Error('Invalid Health backfill request time.');
   }
+
   switch (provider) {
     case SLEEP_PROVIDERS.SuuntoApp:
       return Date.parse(SUUNTO_HEALTH_BACKFILL_START_DATE_ISO);
@@ -94,10 +100,12 @@ export function getHealthBackfillStartMs(provider: SleepProvider, nowMs = Date.n
       const year = now.getUTCFullYear() - GARMIN_HEALTH_BACKFILL_LOOKBACK_YEARS;
       const month = now.getUTCMonth();
       const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
       // Clamp leap day rather than letting Date roll forward into March.
       return Date.UTC(year, month, Math.min(now.getUTCDate(), lastDay),
         now.getUTCHours(), now.getUTCMinutes(), now.getUTCSeconds(), now.getUTCMilliseconds());
     }
+
     default:
       throw new Error('Health history is not supported for this provider.');
   }

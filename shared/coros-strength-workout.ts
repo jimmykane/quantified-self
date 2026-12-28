@@ -8,7 +8,9 @@ export function assessCorosStrengthWorkoutV1(structure: WorkoutStructureV1,
   value?: StrengthWorkoutDetailsV1 | null): PlannedWorkoutProviderMappingAssessmentV1 {
   try {
     const details = parseStrengthWorkoutDetailsV1(value);
+
     if (!strengthProjectionMatchesDetails(structure, details)) throw new Error('Mismatched prescription');
+
     return { provider: 'coros', level: 'exact', issues: [] };
   } catch {
     return { provider: 'coros', level: 'unsupported', issues: [{ severity: 'unsupported',

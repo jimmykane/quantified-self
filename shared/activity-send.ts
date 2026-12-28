@@ -6,10 +6,15 @@ export const ACTIVITY_SEND_PROVIDERS = {
   coros: ServiceNames.COROSAPI,
   wahoo: ServiceNames.WahooAPI,
 } as const;
+
 export type ActivitySendProvider = keyof typeof ACTIVITY_SEND_PROVIDERS;
+
 export const ACTIVITY_SEND_LIMITS = { fileBytes: 20 * 1024 * 1024, userBytes: 200 * 1024 * 1024, files: 50, page: 5 } as const;
+
 export type ActivitySendStatus = 'preparing' | 'ready' | 'queued' | 'sending' | 'processing' | 'retrying' | 'delivered' | 'duplicate' | 'needs_action' | 'stopped';
+
 export type ActivitySendRecovery = 'none' | 'choose_file' | 'reconnect' | 'check_status' | 'retry_send' | 'review_provider' | 'upgrade';
+
 export interface ActivitySendRow {
   id: string;
   name: string;
@@ -22,6 +27,7 @@ export interface ActivitySendRow {
   message: string;
   attempts: number;
 }
+
 export interface ActivitySendSummary {
   delivered: number;
   duplicate: number;
@@ -31,6 +37,7 @@ export interface ActivitySendSummary {
   checkedAt: number;
   updatedAt: number;
 }
+
 export interface ActivitySendBatch {
   id: string;
   provider: ActivitySendProvider;
@@ -49,6 +56,7 @@ export interface ActivitySendBatch {
   savedSelectionReady?: boolean;
   notificationRequested?: boolean;
 }
+
 export type ActivitySendCommand = {
   version: 1;
   batchId: string;
@@ -59,10 +67,13 @@ export type ActivitySendCommand = {
   | { action: 'stop' }
   | { action: 'remove' | 'check' | 'retry'; rowId: string }
 );
+
 export interface ActivitySendCommandResult { batchId: string; revision: number; nextCursor?: string | null }
+
 export function isActivitySendProvider(value: unknown): value is ActivitySendProvider {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ACTIVITY_SEND_PROVIDERS, value);
 }
+
 export function activitySendTerminal(status: ActivitySendStatus): boolean {
   return ['delivered', 'duplicate', 'needs_action', 'stopped'].includes(status);
 }

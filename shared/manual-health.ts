@@ -14,9 +14,11 @@ export const MANUAL_HEALTH_METRIC_IDS = [
 export type ManualHealthMetricId = typeof MANUAL_HEALTH_METRIC_IDS[number];
 
 export const MANUAL_VO2_CONTEXTS = ['general', 'running', 'cycling'] as const;
+
 export type ManualVo2Context = typeof MANUAL_VO2_CONTEXTS[number];
 
 export const MANUAL_VO2_METHODS = ['lab_test', 'field_test', 'other_estimate'] as const;
+
 export type ManualVo2Method = typeof MANUAL_VO2_METHODS[number];
 
 export const MANUAL_HEALTH_SOURCE_RECORD_TYPE = 'manual_measurement' as const;
@@ -41,6 +43,7 @@ export function manualHealthEntryMetric(value: unknown): ManualHealthMetricId | 
   if (value === HEALTH_METRIC_IDS.BloodPressureDiastolic || value === HEALTH_METRIC_IDS.PulseRate) {
     return HEALTH_METRIC_IDS.BloodPressureSystolic;
   }
+
   return isManualHealthMetricId(value) ? value : null;
 }
 

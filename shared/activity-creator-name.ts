@@ -5,6 +5,7 @@ const PARSER_PLACEHOLDER_CREATOR_NAMES = new Set([
 
 function getMeaningfulActivityCreatorName(value: unknown): string | null {
   const creatorName = normalizeActivityCreatorName(value);
+
   if (!creatorName) {
     return null;
   }
@@ -18,6 +19,7 @@ function getMeaningfulActivityCreatorName(value: unknown): string | null {
  */
 export function getActivityCreatorNameCarryover(existingValue: unknown, parsedValue: unknown): string | null {
   const existingCreatorName = normalizeActivityCreatorName(existingValue);
+
   if (!existingCreatorName) {
     return null;
   }
@@ -35,5 +37,6 @@ function normalizeActivityCreatorName(value: unknown): string | null {
 
 function isParserPlaceholderCreatorName(value: string): boolean {
   const normalizedName = value.toLowerCase().replace(/\s+/g, ' ');
+
   return PARSER_PLACEHOLDER_CREATOR_NAMES.has(normalizedName);
 }

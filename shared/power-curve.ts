@@ -24,13 +24,17 @@ export function describePowerCurveValueType(value: unknown): string {
   if (value === null) {
     return 'null';
   }
+
   if (Array.isArray(value)) {
     return 'array';
   }
+
   if (typeof value === 'object') {
     const constructorName = (value as { constructor?: { name?: string } }).constructor?.name;
+
     return constructorName ? `object:${constructorName}` : 'object';
   }
+
   return typeof value;
 }
 
@@ -42,21 +46,28 @@ function resolvePowerCurveFiniteNumber(value: unknown, seenObjects: Set<object>)
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null;
   }
+
   if (typeof value === 'string' && value.trim().length) {
     const parsed = Number(value);
+
     return Number.isFinite(parsed) ? parsed : null;
   }
+
   if (!value || typeof value !== 'object') {
     return null;
   }
+
   if (seenObjects.has(value)) {
     return null;
   }
+
   seenObjects.add(value);
 
   const rawValue = (value as { getValue?: () => unknown }).getValue?.();
+
   if (rawValue !== undefined) {
     const resolvedValue = resolvePowerCurveFiniteNumber(rawValue, seenObjects);
+
     if (resolvedValue !== null) {
       return resolvedValue;
     }
@@ -64,10 +75,12 @@ function resolvePowerCurveFiniteNumber(value: unknown, seenObjects: Set<object>)
 
   for (const nestedCandidate of Object.values(value as Record<string, unknown>)) {
     const resolvedValue = resolvePowerCurveFiniteNumber(nestedCandidate, seenObjects);
+
     if (resolvedValue !== null) {
       return resolvedValue;
     }
   }
+
   return null;
 }
 
@@ -100,6 +113,7 @@ export function normalizePowerCurvePoints(statValue: unknown): NormalizePowerCur
       pushDroppedPowerCurvePointSample(droppedPointSamples, {
         rawPointType: describePowerCurveValueType(rawPoint),
       });
+
       return;
     }
 
@@ -107,6 +121,7 @@ export function normalizePowerCurvePoints(statValue: unknown): NormalizePowerCur
     const duration = toPowerCurveFiniteNumber(point.duration);
     const power = toPowerCurveFiniteNumber(point.power);
     const wattsPerKg = toPowerCurveFiniteNumber(point.wattsPerKg);
+
     if (!duration || duration <= 0 || !power || power <= 0) {
       droppedPointCount += 1;
       pushDroppedPowerCurvePointSample(droppedPointSamples, {
@@ -115,6 +130,7 @@ export function normalizePowerCurvePoints(statValue: unknown): NormalizePowerCur
         powerType: describePowerCurveValueType(point.power),
         wattsPerKgType: describePowerCurveValueType(point.wattsPerKg),
       });
+
       return;
     }
 
@@ -122,11 +138,13 @@ export function normalizePowerCurvePoints(statValue: unknown): NormalizePowerCur
       duration: Number(duration),
       power: Number(power),
     };
+
     if (wattsPerKg && wattsPerKg > 0) {
       normalizedPoint.wattsPerKg = Number(wattsPerKg);
     }
 
     const existingPoint = pointsByDuration.get(normalizedPoint.duration);
+
     if (isPowerCurvePointBetter(normalizedPoint, existingPoint)) {
       pointsByDuration.set(normalizedPoint.duration, normalizedPoint);
     }
@@ -145,6 +163,7 @@ export function buildPowerCurveEnvelope(pointsCollection: readonly PowerCurvePoi
   pointsCollection.forEach((points) => {
     points.forEach((point) => {
       const existingPoint = pointsByDuration.get(point.duration);
+
       if (isPowerCurvePointBetter(point, existingPoint)) {
         pointsByDuration.set(point.duration, { ...point });
       }
@@ -159,11 +178,13 @@ export function filterPowerCurvePointsByMaxDuration(
   maxDurationSeconds: unknown,
 ): PowerCurvePoint[] {
   const maxDuration = toPowerCurveFiniteNumber(maxDurationSeconds);
+
   if (!maxDuration || maxDuration <= 0) {
     return [...points];
   }
 
   const maxAllowedDuration = Math.ceil(maxDuration);
+
   return points.filter(point => point.duration <= maxAllowedDuration);
 }
 
@@ -174,6 +195,7 @@ function pushDroppedPowerCurvePointSample(
   if (samples.length >= POWER_CURVE_DROPPED_POINT_SAMPLE_LIMIT) {
     return;
   }
+
   samples.push(sample);
 }
 
@@ -184,6 +206,7 @@ function isPowerCurvePointBetter(
   if (!existing || candidate.power > existing.power) {
     return true;
   }
+
   return candidate.power === existing.power
     && (candidate.wattsPerKg ?? 0) > (existing.wattsPerKg ?? 0);
 }
