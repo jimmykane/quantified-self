@@ -17,11 +17,17 @@ import { DELIVERY_PUSH, type DeliveryCandidate } from '../web-push/delivery-poli
 
 const state = vi.hoisted(() => ({ pro: true, account: 'reviewed-account', enqueue: vi.fn(async () => true), failDeleteOnce: false, failMetadataOnce: false, downloadFailure: undefined as undefined | { path: string; code: number }, downloaded: [] as string[], beforeSave: undefined as undefined | (() => Promise<void>), afterSave: undefined as undefined | (() => Promise<void>), afterDelete: undefined as undefined | (() => Promise<void>), files: new Map<string, { bytes: Buffer; metadata: Record<string, string>; generation?: string }>() }));
 const cleanupState = vi.hoisted(() => ({ failPrefixOnce: false, beforeMetadata: undefined as undefined | ((path: string) => Promise<void>) }));
+
 vi.mock('../utils', async original => ({ ...await original<typeof import('../utils')>(), hasProAccess: async () => state.pro, enqueueActivitySyncTask: state.enqueue }));
+
 vi.mock('../web-push/history-consent', () => ({ automaticPushConfiguration: async () => ({ enabled: true, publicKey: 'B' + 'A'.repeat(86) }) }));
+
 vi.mock('../activity-sync/process-queue-item', () => ({ getDestinationConnectionStatus: async () => 'connected' }));
+
 vi.mock('../coros/account', () => ({ getActiveCOROSTokenSnapshot: async () => ({ id: state.account }) }));
+
 vi.mock('./store', async original => ({ ...await original<typeof import('./store')>(), describeFIT: async () => ({ name: 'Synthetic.fit', sport: 'Running', startDate: 1000, warnings: [] }) }));
+
 vi.mock('firebase-admin', async original => ({ ...await original<typeof import('firebase-admin')>(), apps: [], initializeApp: (await original<typeof import('firebase-admin')>()).default.initializeApp, firestore: (await original<typeof import('firebase-admin')>()).default.firestore, storage: () => ({ bucket: () => ({ file: (path: string, objectOptions?: { generation?: string }) => ({
   save: async (bytes: Buffer, options: { metadata: { metadata: Record<string, string> } }) => { await state.beforeSave?.(); if (state.files.has(path)) throw Object.assign(new Error('exists'), { code: 412 }); state.files.set(path, { bytes, metadata: options.metadata.metadata }); await state.afterSave?.(); },
   getMetadata: async () => { await cleanupState.beforeMetadata?.(path); if (state.failMetadataOnce) { state.failMetadataOnce = false; throw Object.assign(new Error('Synthetic metadata failure'), { code: 503 }); } const value = state.files.get(path); if (!value || objectOptions?.generation && objectOptions.generation !== (value.generation || '1')) throw Object.assign(new Error('missing'), { code: 404 }); return [{ size: value.bytes.length, generation: value.generation || '1', metadata: value.metadata }]; },
@@ -43,27 +49,35 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await db.recursiveDelete(db.doc(`users/${uid}`));
     await db.recursiveDelete(db.doc(`userDeletionTombstones/${uid}`));
     const queues = await db.collection('activitySyncQueue').get();
+
     for (const queue of queues.docs) await db.recursiveDelete(queue.ref);
     await db.recursiveDelete(db.collection(SEND_UPLOAD_CLEANUP_COLLECTION));
     await db.recursiveDelete(db.collection('failed_jobs'));
     await db.doc(`users/${uid}`).set({ stripeRole: 'pro' });
   });
   afterAll(async () => { if (db) await db.terminate(); });
+
   async function create() { await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'files' }); }
+
   async function prepare() {
     await create(); await stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture());
+
     return runSendCommand(uid, { version: 1, action: 'prepare', batchId: id });
   }
+
   async function confirm() {
     const reviewed = await prepare(); await runSendCommand(uid, { version: 1, action: 'confirm', batchId: id, revision: reviewed.revision });
     await admitSendRows(uid, id);
+
     return (await db.collection('activitySyncQueue').get()).docs[0];
   }
+
   function projectEvent(after: admin.firestore.DocumentSnapshot, before?: admin.firestore.DocumentSnapshot) {
     return projectActivitySendDelivery.run({
       data: { before: before ?? { exists: false }, after }, params: { queueId: after.ref.id || 'projection-queue' },
     } as Parameters<typeof projectActivitySendDelivery.run>[0]);
   }
+
   it('commits explicit device consent privately with confirmation and exposes only a requested flag', async () => {
     const reviewed = await prepare();
     const installationId = '00000000-0000-4000-8000-000000000001', generation = '00000000-0000-4000-8000-000000000002';
@@ -97,14 +111,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const candidate: DeliveryCandidate = { kind: 'manual', id, createdAt: completed.createdAt, completedAt: completed.updatedAt };
     let now = completed.updatedAt;
     const deps: DeliveryPushDependencies = { db, now: () => now, configuration: async () => ({ enabled: true, publicKey }), send: vi.fn(async () => ({})), outcome: vi.fn() };
+
     if (phase === 'after admission') await admitDeliveryNotification(uid, candidate, deps);
     // Even a resume in the same millisecond must invalidate the completed result atomically.
     const clock = vi.spyOn(Date, 'now').mockReturnValue(completed.updatedAt);
+
     try { await runSendCommand(uid, { version: 1, action, batchId: id, rowId: 'row-one' }); }
     finally { clock.mockRestore(); }
+
     expect((await queue.get()).data()?.processed).toBe(false);
     // Deliberately leave the public result unprojected to reproduce the trigger-delay window.
     expect((await batchRef(uid, id).get()).data()?.state).toBe('complete');
+
     if (phase === 'before admission') await admitDeliveryNotification(uid, candidate, deps);
     now += DELIVERY_PUSH.groupMs; await sendDeliveryNotification(uid, deps);
     expect(deps.send).not.toHaveBeenCalled();
@@ -125,7 +143,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const queue = await confirm(); const expected = queue.data();
     await db.collection('failed_jobs').doc(queue.id).set({ ...expected, originalCollection: 'activitySyncQueue', failedAt: Date.now(),
       ...(reason === 'different revision' ? { dateCreated: expected.dateCreated + 1 } : {}), ...(reason === 'different owner' ? { userID: 'other' } : {}) });
+
     if (reason !== 'new queue') await queue.ref.delete();
+
     if (reason === 'deletion') await db.doc(`userDeletionTombstones/${uid}`).set({});
     await projectFailedSendDelivery(queue.id, expected);
     expect((await batchRef(uid, id).get()).data()?.finished).toBe(0);
@@ -162,12 +182,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
     const reviewed = await runSendCommand(uid, { version: 1, action: 'prepare', batchId: id, eventIds: [eventID], sources: [ServiceNames.GarminAPI] });
     const source = operationRef(uid, id).collection('rows').doc(eventID);
+
     const inserted = await enqueueActivitySyncQueueItem({
       routeId: getHistoricalActivityRouteId(ServiceNames.GarminAPI, ServiceNames.COROSAPI)!,
       userID: uid, eventID, sourceServiceName: ServiceNames.GarminAPI,
       destinationServiceName: ServiceNames.COROSAPI,
       originalFile: (await source.get()).data()!.originalFile, manual: false,
     });
+
     const queue = db.collection('activitySyncQueue').doc(inserted.queueItemId);
     const oldEvent = await queue.get();
     expect(oldEvent.data()).not.toHaveProperty('sendBatchID');
@@ -182,15 +204,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const batch = batchRef(uid, id);
     const row = batch.collection('rows').doc(eventID);
     const operation = operationRef(uid, id);
+
     if (order === 'linked first') await projectEvent(linkedEvent, oldEvent);
     const prior = await db.getAll(row, batch, operation);
     const get = vi.spyOn(oldEvent.ref, 'get');
+
     try {
       await projectEvent(oldEvent);
       expect(get).not.toHaveBeenCalled();
     } finally { get.mockRestore(); }
+
     (await db.getAll(row, batch, operation)).forEach((snapshot, index) =>
       expect(snapshot.updateTime!.isEqual(prior[index].updateTime!)).toBe(true));
+
     if (order === 'unlinked first') await projectEvent(linkedEvent, oldEvent);
     expect((await row.get()).data()).toMatchObject({ status: 'delivered', attempts: 0 });
     expect((await batch.get()).data()).toMatchObject({ finished: 1, state: 'complete' });
@@ -203,10 +229,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const completed = await queue.ref.get();
     const batch = batchRef(uid, id);
     const prior = await batch.get();
+
     if (deletion === 'missing user') await db.recursiveDelete(db.doc(`users/${uid}`));
     else await db.doc(`userDeletionTombstones/${uid}`).set({ expireAt: Timestamp.fromMillis(Date.now() + 60_000) });
     await projectEvent(completed);
     const current = await batch.get();
+
     if (deletion === 'missing user') {
       expect((await db.doc(`users/${uid}`).get()).exists).toBe(false);
       expect(current.exists).toBe(false);
@@ -221,9 +249,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const confirmed = await operationRef(uid, id).get();
     await confirmed.ref.update({ finished: 1, updatedAt: Number(confirmed.data()!.updatedAt) + 1 });
     const progress = await confirmed.ref.get();
+
     const invoke = (prior: typeof before, after: typeof before) => admitActivitySend.run({
       data: { before: prior, after }, params: { uid, batchId: id },
     } as Parameters<typeof admitActivitySend.run>[0]);
+
     await invoke(confirmed, progress);
     expect(state.enqueue).not.toHaveBeenCalled();
     expect((await db.collection('activitySyncQueue').get()).empty).toBe(true);
@@ -264,6 +294,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await projectSendDelivery(queue.ref);
     const before = (await batchRef(uid, id).get()).data()!;
     const clock = vi.spyOn(Date, 'now').mockReturnValue(before.updatedAt);
+
     try {
       await queue.ref.update({ resultStatus: 'success' }); await projectSendDelivery(queue.ref);
       const after = (await batchRef(uid, id).get()).data()!;
@@ -277,24 +308,30 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const writes = db.batch();
     writes.update(batch, { total: 11 }); writes.update(operation, { total: 11 });
     const queues = Array.from({ length: 10 }, (_, index) => db.collection('activitySyncQueue').doc(`parallel-${index}`));
+
     for (const queue of queues) {
       writes.set(queue, { ...original.data(), sendRowID: queue.id, providerOperationStartedAt: 1 });
       writes.set(batch.collection('rows').doc(queue.id), { id: queue.id, status: 'queued', recovery: 'none', message: 'Queued for background delivery.', attempts: 0 });
       writes.set(operation.collection('rows').doc(queue.id), { admitted: true, queueId: queue.id });
     }
+
     await writes.commit();
     const before = await db.getAll(batch, operation);
     await Promise.all(queues.map(queue => projectSendDelivery(queue)));
     (await db.getAll(batch, operation)).forEach((snapshot, index) => expect(snapshot.updateTime!.isEqual(before[index].updateTime!)).toBe(true));
+
     for (const queue of queues) expect((await batch.collection('rows').doc(queue.id).get()).data()).toMatchObject({ status: 'sending', attempts: 1 });
   });
+
   async function savedOriginal(eventId: string, bytes = createCOROSActivityFITFixture()) {
     const path = `users/${uid}/events/${eventId}/original.fit`;
     state.files.set(path, { bytes, metadata: {} });
     await db.doc(`users/${uid}/events/${eventId}`).set({ name: 'Synthetic saved recording', startDate: 1000, originalFiles: [{ path, generation: '1' }] });
     await db.doc(`users/${uid}/events/${eventId}/metaData/${ServiceNames.GarminAPI}`).set({ summaryId: eventId });
+
     return path;
   }
+
   it.each(['selection', 'date range'])('continues a saved %s preview after temporary download failure without excluding or re-reading recordings', async kind => {
     const first = await savedOriginal('saved-one');
     const second = await savedOriginal('saved-two');
@@ -315,6 +352,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it.each(['missing', 'invalid'])('still excludes a permanently %s saved original', async kind => {
     const path = await savedOriginal('saved-invalid', kind === 'invalid' ? Buffer.from('Synthetic invalid FIT') : undefined);
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
+
     if (kind === 'missing') state.downloadFailure = { path, code: 404 };
     await runSendCommand(uid, { version: 1, action: 'prepare', batchId: id, eventIds: ['saved-invalid'], sources: [ServiceNames.GarminAPI] });
     expect((await batchRef(uid, id).get()).data()).toMatchObject({ total: 1, finished: 1, reviewed: true });
@@ -332,6 +370,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('recovers a lost date-range preview reply and resumes at the server cursor', async () => {
     const writes = db.batch();
     const count = ACTIVITY_SEND_LIMITS.page + 1;
+
     for (let index = 0; index < count; index++) writes.set(db.doc(`users/${uid}/events/synthetic-${String(index).padStart(2, '0')}`), { name: 'Excluded synthetic merge', startDate: 1000 + index, isMerge: true });
     await writes.commit();
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
@@ -347,6 +386,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   });
   it.each(['selection', 'date range'])('bounds a saved %s preview and resumes each recording once without sending', async kind => {
     const eventIds = Array.from({ length: 11 }, (_, index) => `bounded-${String(index).padStart(2, '0')}`);
+
     for (const eventId of eventIds) await savedOriginal(eventId);
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
     const criteria = kind === 'selection' ? { eventIds: [...eventIds].reverse() } : { startDate: new Date(0).toISOString(), endDate: new Date(2000).toISOString() };
@@ -370,16 +410,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   });
   it.each(['selection', 'date range'])('yields a slow %s preview at its last durable recording without skipping the rest', async kind => {
     const eventIds = ['slow-one', 'slow-two'];
+
     for (const eventId of eventIds) await savedOriginal(eventId);
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
     const criteria = kind === 'selection' ? { eventIds } : { startDate: new Date(0).toISOString(), endDate: new Date(2000).toISOString() };
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => now + (state.downloaded.length ? 25_000 : 0));
+
     try {
       const first = await runSendCommand(uid, { version: 1, action: 'prepare', batchId: id, ...criteria, sources: [ServiceNames.GarminAPI] });
       expect(first.nextCursor).toBeTruthy();
       expect((await operationRef(uid, id).get()).data()).toMatchObject({ total: 1, lastEventId: 'slow-one', reviewed: false });
     } finally { clock.mockRestore(); }
+
     const last = await runSendCommand(uid, { version: 1, action: 'prepare', batchId: id });
     expect(last.nextCursor).toBeNull();
     expect((await batchRef(uid, id).get()).data()).toMatchObject({ total: 2, reviewed: true });
@@ -389,14 +432,17 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('resumes a retained fifty-row date cursor after the preview page size is reduced', async () => {
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
     const writes = db.batch();
+
     for (let index = 0; index < 51; index++) {
       const eventId = `legacy-${String(index).padStart(2, '0')}`;
       writes.set(db.doc(`users/${uid}/events/${eventId}`), { name: 'Synthetic excluded merge', startDate: 1000 + index, isMerge: true });
+
       if (index < 50) {
         writes.set(operationRef(uid, id).collection('rows').doc(eventId), { excluded: true, admitted: false, eventID: eventId, sourceServiceName: 'manualUpload' });
         writes.set(batchRef(uid, id).collection('rows').doc(eventId), { id: eventId, status: 'needs_action' });
       }
     }
+
     writes.update(operationRef(uid, id), {
       total: 50, finished: 50, revision: 50, nextCursor: 'retained-legacy-cursor', lastEventId: 'legacy-49', lastStartDate: 1049,
       savedSelection: { startDate: new Date(0).toISOString(), endDate: new Date(2000).toISOString(), sources: [ServiceNames.GarminAPI] },
@@ -417,6 +463,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('keeps delayed cleanup after a successful inline delete for an unknown late write', async () => {
     await create();
     state.beforeSave = async () => { await db.recursiveDelete(db.doc(`users/${uid}`)); state.failMetadataOnce = true; };
+
     await expect(stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture())).rejects.toThrow('Synthetic metadata failure');
     const path = `users/${uid}/activitySendSources/${id}/row-one.fit`;
     const reservation = await sendUploadCleanupRef(path).get();
@@ -444,6 +491,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('continues an interrupted saved preview from private criteria after the browser loses its selection', async () => {
     const writes = db.batch();
     const count = ACTIVITY_SEND_LIMITS.page + 1;
+
     for (let index = 0; index < count; index++) writes.set(db.doc(`users/${uid}/events/resume-${String(index).padStart(2, '0')}`), { name: 'Synthetic excluded merge', startDate: 1000 + index, isMerge: true });
     await writes.commit();
     await runSendCommand(uid, { version: 1, action: 'create', batchId: id, provider: 'coros', source: 'saved' });
@@ -540,6 +588,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       const source = (await operationRef(uid, id).collection('rows').doc('row-one').get()).data()!;
       expect(source).toMatchObject({ admitted: true, queueId: expect.any(String) });
       await runSendCommand(uid, { version: 1, action: 'stop', batchId: id });
+
       return true;
     });
     await admitSendRows(uid, id);
@@ -555,6 +604,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       await queue.ref.update({ providerOperationStartedAt: Date.now(), destinationUploadID: 'accepted-canary' });
       await runSendCommand(uid, { version: 1, action: 'stop', batchId: id });
       await admitSendRows(uid, id);
+
       return true;
     });
     await admitSendRows(uid, id);
@@ -628,12 +678,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     state.enqueue.mockClear();
     await queue.ref.update({ processed: true, resultStatus: 'skipped', sendConfirmedFailure: true });
     const failedEvent = await queue.ref.get();
+
     if (cleanupFails) {
       state.failDeleteOnce = true;
       await expect(projectEvent(failedEvent)).rejects.toThrow('Synthetic temporary storage failure');
       expect(state.files.size).toBe(1);
       expect((await db.doc(`users/${uid}/activitySendQuota/current`).get()).data()?.bytes).toBeGreaterThan(0);
     }
+
     await projectEvent(failedEvent); await projectEvent(failedEvent);
     expect(state.files.size).toBe(0);
     expect((await db.doc(`users/${uid}/activitySendQuota/current`).get()).data()?.bytes).toBe(0);
@@ -696,11 +748,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await op.set({ id, provider: 'coros', source: 'saved', state: 'confirmed', stopped: true });
     await pub.set({ id, total: 51, finished: 0, state: 'confirmed', stopped: true });
     const writes = db.batch();
+
     for (let index = 0; index < 51; index++) {
       const rowId = `stop-${String(index).padStart(2, '0')}`;
       writes.set(op.collection('rows').doc(rowId), { admitted: true, sourceServiceName: 'manualUpload', eventID: rowId });
       writes.set(pub.collection('rows').doc(rowId), { id: rowId, status: 'ready' });
     }
+
     await writes.commit();
     await admitSendRows(uid, id); expect((await op.get()).data()?.stopComplete).toBe(false);
     await admitSendRows(uid, id); await admitSendRows(uid, id);
@@ -737,6 +791,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await operationRef(uid, id).set({ id, source: 'saved', state: 'draft' });
     state.files.set('archive/original.fit', { bytes: Buffer.from('Synthetic archive'), metadata: {} });
     const writes = db.batch();
+
     for (let index = 0; index < 51; index++) writes.set(operationRef(uid, id).collection('rows').doc(`removed-${index}`), { removed: true, cleanupPending: true, originalFile: { path: 'archive/original.fit', generation: '1' } });
     await writes.commit();
     await admitSendRows(uid, id);
@@ -763,6 +818,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('cleans a late staging write when removal already released quota and metadata reading fails', async () => {
     await create();
     state.beforeSave = async () => { await runSendCommand(uid, { version: 1, action: 'remove', batchId: id, rowId: 'row-one' }); await admitSendRows(uid, id); state.failMetadataOnce = true; };
+
     await expect(stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture())).rejects.toThrow('Synthetic metadata failure');
     expect((await db.doc(`users/${uid}/activitySendQuota/current`).get()).data()?.bytes).toBe(0);
     expect((await operationRef(uid, id).collection('rows').doc('row-one').get()).data()?.cleanupPending).toBe(true);
@@ -791,6 +847,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('cleans a late unknown-generation write after account deletion without recreating documents', async () => {
     await create();
     state.beforeSave = async () => { await db.recursiveDelete(db.doc(`users/${uid}`)); state.failMetadataOnce = true; };
+
     await expect(stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture())).rejects.toThrow('Synthetic metadata failure');
     expect(state.files.size).toBe(0); expect((await db.doc(`users/${uid}`).get()).exists).toBe(false);
     expect((await operationRef(uid, id).collection('rows').get()).empty).toBe(true);
@@ -803,6 +860,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       await cleanupDeletedSendAccount(uid);
       state.failDeleteOnce = true;
     };
+
     await expect(stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture())).rejects.toThrow('Synthetic temporary storage failure');
     expect(state.files.size).toBe(1);
     await cleanupExpiredSends(Date.now() + 86400_000);
@@ -858,6 +916,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       await marker.set({ ...initial, leaseID: 'replacement-cleaner', leaseUntil: Timestamp.fromMillis(Date.now() + 3600_000), cleanupAfter: Timestamp.fromMillis(Date.now() + 3600_000) });
       state.files.set(path, { bytes: createCOROSActivityFITFixture(), metadata: { sendDigest: initial.digest }, generation: '2' });
     };
+
     await cleanupSendUploadReservations(Date.now() + SEND_UPLOAD_RESERVATION_MS + 1);
     expect((await marker.get()).data()?.leaseID).toBe('replacement-cleaner');
     expect(state.files.get(path)?.generation).toBe('2');
@@ -877,12 +936,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   it('reconciles multiple reservation pages while bounding each run and retaining remaining work', async () => {
     const digest = 'a'.repeat(64);
     let writes = db.batch();
+
     for (let index = 0; index < 501; index++) {
       const rowID = `orphan-${index}`;
       const path = `users/${uid}/activitySendSources/${id}/${rowID}.fit`;
       writes.set(sendUploadCleanupRef(path), { version: 1, userID: uid, batchID: id, rowID, path, digest, cleanupAfter: Timestamp.fromMillis(0) });
+
       if (index === 449) { await writes.commit(); writes = db.batch(); }
     }
+
     await writes.commit();
     await cleanupSendUploadReservations();
     expect((await db.collection(SEND_UPLOAD_CLEANUP_COLLECTION).get()).size).toBe(1);
@@ -909,6 +971,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await marker.update({ leaseID: 'synthetic-cleaner', leaseUntil: Timestamp.fromMillis(Date.now() + SEND_UPLOAD_RESERVATION_MS) });
     const before = (await db.doc(`users/${uid}/activitySendQuota/current`).get()).data();
     state.beforeSave = async () => { throw new Error('No Storage write may begin behind cleanup.'); };
+
     await expect(stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture())).rejects.toMatchObject({ code: 'unavailable' });
     expect((await db.doc(`users/${uid}/activitySendQuota/current`).get()).data()).toEqual(before);
     expect(state.files.size).toBe(1);
@@ -918,6 +981,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     state.afterSave = async () => {
       await sendUploadCleanupRef(`users/${uid}/activitySendSources/${id}/row-one.fit`).update({ leaseID: 'synthetic-cleaner', leaseUntil: Timestamp.fromMillis(Date.now() + SEND_UPLOAD_RESERVATION_MS) });
     };
+
     await expect(stageSendFile(uid, id, 'row-one', 'Synthetic.fit', createCOROSActivityFITFixture())).rejects.toMatchObject({ code: 'failed-precondition' });
     expect((await operationRef(uid, id).collection('rows').doc('row-one').get()).data()).not.toHaveProperty('originalFile');
     expect(state.files.size).toBe(0);
@@ -930,6 +994,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       state.files.set(`users/${uid}/activitySendSources/${id}/row-one.fit`, { bytes: createCOROSActivityFITFixture(), metadata: {}, generation: '2' });
       await queueRetiredSendSourceCleanup(rowRef, (await rowRef.get()).data()!.digest);
     };
+
     await admitSendRows(uid, id);
     expect((await rowRef.get()).data()).toMatchObject({ cleanupPending: true, reservedBytes: 0 });
     expect(state.files.size).toBe(1);
@@ -947,6 +1012,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const priorRetries = retries.totalRetryCount || retries.retryCount || 0;
     const visible = batchRef(uid, id).collection('rows').doc('row-one');
     state.enqueue.mockClear();
+
     for (let attempt = 1; attempt <= 2; attempt++) {
       await queue.ref.update({ providerOperationStartedAt: attempt, destinationUploadID: `failed-${attempt}`, processed: true, resultStatus: 'skipped', sendConfirmedFailure: true });
       await projectSendDelivery(queue.ref);
@@ -962,6 +1028,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       await projectSendDelivery(queue.ref);
       expect((await visible.get()).data()?.attempts).toBe(priorRetries + attempt);
     }
+
     expect(state.enqueue).toHaveBeenCalledTimes(2);
   });
   it('clears every previous provider result before an explicit confirmed-failure retry', async () => {
@@ -1122,34 +1189,43 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     expect((await operationRef(uid, id).collection('rows').get()).empty).toBe(true);
     expect((await batchRef(uid, id).collection('rows').get()).empty).toBe(true);
   });
+
   async function seedExpiredFileSend(batchId: string, due: number, reservations: Record<string, number>) {
     const op = operationRef(uid, batchId);
     const writes = db.batch();
     writes.set(op, { state: 'confirmed', createdAt: due - 7 * 86400_000, expiresAt: due, cleanupAfter: Timestamp.fromMillis(due) });
+
     for (const [rowId, reservedBytes] of Object.entries(reservations)) {
       writes.set(op.collection('rows').doc(rowId), { digest: 'a'.repeat(64), reservedBytes, originalFile: { generation: '1' } });
       state.files.set(`users/${uid}/activitySendSources/${batchId}/${rowId}.fit`, { bytes: Buffer.from('synthetic'), metadata: {} });
     }
+
     await writes.commit();
+
     return op;
   }
+
   it('limits retired-file checks to four, drains in-flight checks on failure and keeps the batch due for retry', async () => {
     const op = await seedExpiredFileSend(id, Date.now() - 1000, { a: 0, b: 0, c: 0, d: 0, e: 0, 'reserved-one': 12, 'reserved-two': 12 });
     const quota = db.doc(`users/${uid}/activitySendQuota/current`);
     await quota.set({ bytes: 24 });
     const quotaAtDelete: number[] = [];
     state.afterDelete = async () => { quotaAtDelete.push((await quota.get()).data()!.bytes); };
+
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     const checked: string[] = [];
     cleanupState.beforeMetadata = async path => {
       const file = path.split('/').pop()!;
       checked.push(file);
+
       if (file === 'a.fit') throw new Error('Synthetic file cleanup failure');
       await gate;
     };
+
     let settled = false;
     const run = cleanupExpiredSends().then(() => undefined, error => error).finally(() => { settled = true; });
+
     try {
       await vi.waitFor(() => expect(checked).toHaveLength(4));
       expect([...checked].sort()).toEqual(['a.fit', 'b.fit', 'c.fit', 'd.fit']);
@@ -1157,6 +1233,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
       expect(quotaAtDelete).toEqual([24, 12]);
       expect((await quota.get()).data()?.bytes).toBe(0);
     } finally { release(); await run; }
+
     expect(await run).toEqual(new Error('Temporary activity send cleanup must be retried.'));
     expect(state.files.size).toBe(2);
     expect((await op.get()).data()?.sourceExpired).toBeUndefined();
@@ -1171,7 +1248,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const next = await seedExpiredFileSend('next', now - 1, { a: 0 });
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     cleanupState.beforeMetadata = async () => { clock.mockReturnValue(4 * 60_000); };
+
     try { await cleanupExpiredSends(now); } finally { clock.mockRestore(); cleanupState.beforeMetadata = undefined; }
+
     expect((await first.get()).data()?.sourceExpired).toBe(true);
     expect((await next.get()).data()?.cleanupAfter.toMillis()).toBe(now - 1);
     expect(state.files.size).toBe(1);
@@ -1183,22 +1262,29 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     const now = Date.now();
     const op = batchesDue ? await seedExpiredFileSend(id, now - 1, { a: 0 }) : undefined;
     const digest = 'a'.repeat(64);
+
     const [first, next, last] = await Promise.all(['first', 'next', 'last'].map(async (rowID, index) => {
       const batchID = 'orphans';
       const path = `users/${uid}/activitySendSources/${batchID}/${rowID}.fit`;
       const marker = sendUploadCleanupRef(path);
       await marker.set({ version: 1, userID: uid, batchID, rowID, path, digest, cleanupAfter: Timestamp.fromMillis(now - 3 + index) });
+
       return marker;
     }));
+
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
     cleanupState.beforeMetadata = async path => {
       if (path.endsWith('/orphans/first.fit')) clock.mockReturnValue(60_000);
+
       if (path.endsWith('/orphans/next.fit')) clock.mockReturnValue(4 * 60_000);
     };
+
     try { await cleanupExpiredSends(now); } finally { clock.mockRestore(); cleanupState.beforeMetadata = undefined; }
+
     expect((await first.get()).exists).toBe(false);
     expect((await next.get()).exists).toBe(batchesDue);
     expect((await last.get()).get('cleanupAfter').toMillis()).toBe(now - 1);
+
     if (op) expect((await op.get()).get('sourceExpired')).toBe(true);
     await cleanupExpiredSends(now);
     expect((await db.collection(SEND_UPLOAD_CLEANUP_COLLECTION).get()).empty).toBe(true);
@@ -1215,10 +1301,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await Promise.all([privateNested.set({ synthetic: true }), extraPrivate.set({ synthetic: true }), publicNested.set({ synthetic: true }), unrelated.set({ synthetic: true })]);
     const recursiveDelete = db.recursiveDelete.bind(db);
     let injected = false;
+
     const pruning = vi.spyOn(db, 'recursiveDelete').mockImplementation(async ref => {
       const selected = target === 'public' ? ref.path === visible.path : ref.path === op.path || ref.path === op.collection('rows').path;
+
       if (!injected && selected) {
         injected = true;
+
         // Fault injection models the SDK deleting a target/root while a descendant delete fails.
         // These leaf/root deletes deliberately leave an orphan for the next recursive cleanup.
         if (target === 'public') await visible.delete();
@@ -1226,14 +1315,17 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
         else await op.collection('rows').doc('row-one').delete();
         throw new Error('Synthetic partial history pruning failure');
       }
+
       return recursiveDelete(ref);
     });
+
     try {
       await expect(cleanupExpiredSends(createdAt + 31 * 86400_000)).rejects.toThrow('cleanup must be retried');
       expect(injected).toBe(true); expect((await op.get()).exists).toBe(true);
       expect((await (target === 'public' ? publicNested : privateNested).get()).exists).toBe(true);
       await cleanupExpiredSends(createdAt + 31 * 86400_000);
       expect((await op.get()).exists).toBe(false); expect((await visible.get()).exists).toBe(false);
+
       for (const nested of [privateNested, extraPrivate, publicNested]) expect((await nested.get()).exists).toBe(false);
       expect((await unrelated.get()).exists).toBe(true);
       expect((await queue.ref.get()).data()?.destinationUploadID).toBe('accepted-canary');

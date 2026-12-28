@@ -1,29 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ list: vi.fn(), enqueue: vi.fn(), get: vi.fn(), set: vi.fn(),
   before: vi.fn(), guard: vi.fn(), meta: {} as Record<string, unknown>, token: {} as Record<string, unknown> }));
+
 vi.mock('./routes', () => ({ listSuuntoRoutes: mocks.list }));
+
 vi.mock('../routes/route-sync-queue', () => ({ enqueueRouteSyncQueueItem: mocks.enqueue }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({ doc: (path: string) => ({ path, id: 'selected-account', get: mocks.get }),
   runTransaction: async (callback: (tx: unknown) => Promise<unknown>) => callback({ get: async () => ({ data: () => mocks.meta }), set: mocks.set }) }) }));
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getSuuntoRouteImportSourceKeyFromTokenLike } from '../../../shared/suunto-route-import-state';
 import type { HistoryExecution } from '../connection-history/execution';
 import { queueSuuntoRouteHistory } from './route-history';
+
 const execution = { userID: 'owner', serviceName: ServiceNames.SuuntoApp, tokenPath: 'suuntoAppAccessTokens/owner/tokens/selected-account', providerUserId: 'selected-account',
   beforeRequest: mocks.before, inTransaction: mocks.guard } as unknown as HistoryExecution;
+
 const route = (id: number) => ({ id: `route-${String(id).padStart(4, '0')}`, providerUserId: execution.providerUserId,
   providerSourceKey: getSuuntoRouteImportSourceKeyFromTokenLike(mocks.token)!, created: 0 });
+
 function listing(count: number) {
   return { routes: Array.from({ length: count }, (_, i) => route(i)).reverse(),
     successfulProviderSourceKeys: [getSuuntoRouteImportSourceKeyFromTokenLike(mocks.token)], failedProviderSourceKeys: [] };
 }
+
 beforeEach(() => {
   vi.clearAllMocks(); mocks.before.mockResolvedValue(undefined); mocks.guard.mockResolvedValue(undefined);
   mocks.token = { userName: 'selected-account', dateCreated: 1000 }; mocks.meta = {};
   mocks.get.mockResolvedValue({ exists: true, id: 'selected-account', ref: { path: execution.tokenPath }, data: () => mocks.token });
   mocks.enqueue.mockResolvedValue({ enqueued: true }); mocks.list.mockResolvedValue(listing(1));
 });
+
 describe('connection route library admission', () => {
   it('reads only the exact connected account, keeps ancient routes and bounds the request', async () => {
     expect(await queueSuuntoRouteHistory('owner', execution)).toEqual({ count: 1, hasMore: false, afterRouteId: 'route-0000' });

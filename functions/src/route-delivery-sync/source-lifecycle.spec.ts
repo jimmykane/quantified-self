@@ -24,6 +24,7 @@ function collectionRef(path: string): any {
 
 function snapshot(path: string) {
   const data = documents.get(path);
+
   return {
     exists: data !== undefined,
     data: () => data,

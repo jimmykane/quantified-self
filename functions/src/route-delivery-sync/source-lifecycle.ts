@@ -37,6 +37,7 @@ interface FirestoreDocumentReader {
 function normalizeGeneration(value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const normalized = value.trim();
+
     return normalized
         && normalized === value
         && normalized.length <= MAX_LIFECYCLE_GENERATION_LENGTH
@@ -50,6 +51,7 @@ export function parseRouteDeliverySourceLifecycleFence(
     const connectionStateGeneration = normalizeGeneration(value?.connectionStateGeneration);
     const tokenCredentialGeneration = normalizeGeneration(value?.tokenCredentialGeneration);
     const rootOAuthCredentialGeneration = normalizeGeneration(value?.rootOAuthCredentialGeneration);
+
     return connectionStateGeneration && tokenCredentialGeneration && rootOAuthCredentialGeneration
         ? {
             connectionStateGeneration,
@@ -78,11 +80,13 @@ async function readSuuntoSourceLifecycle(
     const metaRef = db.collection('users').doc(userID).collection('meta').doc(ServiceNames.SuuntoApp);
     const tokenRootRef = db.collection(SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME).doc(userID);
     const tokenRef = tokenRootRef.collection('tokens').doc(providerUserId);
+
     const [metaSnapshot, tokenRootSnapshot, tokenSnapshot] = await Promise.all([
         reader.get(metaRef),
         reader.get(tokenRootRef),
         reader.get(tokenRef),
     ]);
+
     const meta = metaSnapshot.data() as Record<string, unknown> | undefined;
     const tokenRoot = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
     const token = tokenSnapshot.data() as Record<string, unknown> | undefined;
@@ -98,6 +102,7 @@ async function readSuuntoSourceLifecycle(
         tokenCredentialGeneration: token?.tokenCredentialGeneration,
         rootOAuthCredentialGeneration: tokenRoot?.[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD],
     });
+
     if (!metaSnapshot.exists
         || !tokenRootSnapshot.exists
         || !tokenSnapshot.exists

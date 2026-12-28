@@ -23,16 +23,19 @@ export async function recordSuccessfulActivityUpload(
 
   return db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, context.userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(context.userID, 'activity_upload_count', error);
     }
+
     if (deletionGuard.shouldSkip) {
       logger.warn('[ActivityUploadCount] Skipping count because the user is missing or being deleted.', {
         userID: context.userID,
         serviceName: context.serviceName,
       });
+
       return false;
     }
 
@@ -43,34 +46,43 @@ export async function recordSuccessfulActivityUpload(
     if (context.queueItemRef) {
       const queueSnapshot = await transaction.get(context.queueItemRef);
       const queueData = queueSnapshot.data() as Record<string, unknown> | undefined;
+
       if (!queueSnapshot.exists || `${queueData?.destinationUploadID || ''}` !== context.uploadId) {
         return false;
       }
+
       const countedUploadId = `${queueData?.destinationUploadCountedID || ''}`.trim();
+
       if (countedUploadId === context.uploadId) {
         return false;
       }
+
       if (countedUploadId) {
         logger.error('[ActivityUploadCount] Queue item already counted a different provider operation.', {
           userID: context.userID,
           serviceName: context.serviceName,
           queueItemId: context.queueItemRef.id,
         });
+
         return false;
       }
+
       transaction.update(context.queueItemRef, {
         destinationUploadCountedID: context.uploadId,
         destinationUploadCountedAt: Date.now(),
       });
     } else {
       const metaSnapshot = await transaction.get(metaRef);
+
       const recentUploadIds = Array.isArray(metaSnapshot.data()?.recentDirectActivityUploadCountedIDs)
         ? metaSnapshot.data()?.recentDirectActivityUploadCountedIDs
           .filter((value: unknown): value is string => typeof value === 'string' && value.length > 0)
         : [];
+
       if (recentUploadIds.includes(context.uploadId)) {
         return false;
       }
+
       metaUpdate.recentDirectActivityUploadCountedIDs = [
         ...recentUploadIds.filter((uploadId: string) => uploadId !== context.uploadId),
         context.uploadId,
@@ -78,6 +90,7 @@ export async function recordSuccessfulActivityUpload(
     }
 
     transaction.set(metaRef, metaUpdate, { merge: true });
+
     return true;
   });
 }

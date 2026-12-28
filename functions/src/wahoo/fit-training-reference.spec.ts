@@ -4,6 +4,7 @@ import { readWahooFITTrainingReference } from './fit-training-reference';
 
 const startTimeMs = Date.parse('2026-09-17T07:00:00Z');
 const activities = [{ id: 'activity', startTimeMs }];
+
 describe('Sports Lib Wahoo FIT reference consumer', () => {
   it.each([456, null])('retains an exact Plan reference with scheduled Workout %s', workoutId => {
     expect(readWahooFITTrainingReference(wahooTrainingFitFixture({ workoutId }), activities)).toEqual({
@@ -16,6 +17,7 @@ describe('Sports Lib Wahoo FIT reference consumer', () => {
   });
   it('rejects invalid framing and missing/ambiguous imported activity identity', () => {
     expect(readWahooFITTrainingReference(Buffer.from('not-fit'), activities)).toBeNull();
+
     for (const rows of [[], [...activities, ...activities], [{ id: '../activity', startTimeMs }],
       [{ id: 'activity', startTimeMs: null }], [{ id: 'activity', startTimeMs: startTimeMs + 1000 }]]) {
       expect(readWahooFITTrainingReference(wahooTrainingFitFixture(), rows)).toBeNull();

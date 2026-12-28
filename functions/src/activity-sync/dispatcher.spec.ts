@@ -33,6 +33,7 @@ const {
   const mockQueueCollection = vi.fn();
   const mockRecursiveDelete = vi.fn();
   const mockMarkQueueItemDeletedForUserCleanup = vi.fn();
+
   const mockRunTransaction = vi.fn(async (runner: (transaction: {
     get: (ref: { currentData?: Record<string, unknown> }) => Promise<{
       exists: boolean;
@@ -46,11 +47,13 @@ const {
     }),
     update: (ref, data) => ref.update?.(data),
   }));
+
   const mockFirestore = vi.fn(() => ({
     collection: mockQueueCollection,
     recursiveDelete: mockRecursiveDelete,
     runTransaction: mockRunTransaction,
   }));
+
   const mockGetUserDeletionGuardState = vi.fn();
   const mockGetUserDeletionGuardStateInTransaction = vi.fn();
 
@@ -136,6 +139,7 @@ vi.mock('../queue/cleanup-tombstone', () => ({
 }));
 
 vi.mock('./monitoring-probe', () => ({ observeActivityDeliveryQueue: vi.fn(), recordActivityDeliveryQueueUnavailable: vi.fn() }));
+
 import { observeActivityDeliveryQueue, recordActivityDeliveryQueueUnavailable } from './monitoring-probe';
 import { dispatchActivitySyncQueue, reconcileActivitySyncQueueDispatches } from './dispatcher';
 
@@ -156,6 +160,7 @@ describe('activity-sync/dispatcher', () => {
       deletionInProgress: false,
       shouldSkip: false,
     });
+
     const queryChain = {
       where: mockQueueWhere,
       orderBy: mockQueueOrderBy,
@@ -163,6 +168,7 @@ describe('activity-sync/dispatcher', () => {
       limit: mockQueueLimit,
       get: mockQueueGet,
     };
+
     mockQueueCollection.mockReturnValue(queryChain);
     mockQueueWhere.mockReturnValue(queryChain);
     mockQueueOrderBy.mockReturnValue(queryChain);
@@ -461,12 +467,15 @@ describe('activity-sync/dispatcher', () => {
   it('paginates a stable queue window so older undispatched items outside the first page still dispatch', async () => {
     const nowMs = 1_700_000_000_000;
     const recentDispatchedAt = nowMs - (10 * 60 * 1000);
+
     const firstPageRecentDocs = Array.from({ length: 100 }, (_, index) => ({
       id: `recent-item-${index}`,
       data: () => ({ dispatchedToCloudTask: recentDispatchedAt, dateCreated: index, userID: `recent-user-${index}` }),
       ref: { update: vi.fn().mockResolvedValue(undefined) },
     }));
+
     const updateOlderUndispatched = vi.fn().mockResolvedValue(undefined);
+
     const olderUndispatchedDoc = {
       id: 'older-undispatched-item',
       data: () => ({ dispatchedToCloudTask: null, dateCreated: 999, userID: 'older-undispatched-user' }),
@@ -502,10 +511,12 @@ describe('activity-sync/dispatcher', () => {
 
   it('pages past future COROS polls and Wahoo quota waits so they do not starve newer undispatched work', async () => {
     const nowMs = 1_700_000_000_000;
+
     const scheduledPollPages = Array.from({ length: 5 }, (_, pageIndex) => ({
       empty: false,
       docs: Array.from({ length: 100 }, (_, itemIndex) => {
         const index = (pageIndex * 100) + itemIndex;
+
         return {
           id: `scheduled-provider-poll-${index}`,
           data: () => ({
@@ -520,7 +531,9 @@ describe('activity-sync/dispatcher', () => {
         };
       }),
     }));
+
     const updateUndispatched = vi.fn().mockResolvedValue(undefined);
+
     const undispatchedDoc = {
       id: 'newer-undispatched-item',
       data: () => ({
@@ -533,6 +546,7 @@ describe('activity-sync/dispatcher', () => {
         currentData: { processed: false, dispatchedToCloudTask: null, dateCreated: 999 },
       },
     };
+
     mockQueueGet
       .mockResolvedValueOnce(scheduledPollPages[0])
       .mockResolvedValueOnce(scheduledPollPages[1])
@@ -560,10 +574,12 @@ describe('activity-sync/dispatcher', () => {
   it('keeps full-size reads while paging past future polls near the candidate limit', async () => {
     const nowMs = 1_700_000_000_000;
     const recentDispatchedAt = nowMs - (10 * 60 * 1000);
+
     const recentPages = Array.from({ length: 4 }, (_, pageIndex) => ({
       empty: false,
       docs: Array.from({ length: 100 }, (_, itemIndex) => {
         const index = (pageIndex * 100) + itemIndex;
+
         return {
           id: `recent-item-${index}`,
           data: () => ({
@@ -575,6 +591,7 @@ describe('activity-sync/dispatcher', () => {
         };
       }),
     }));
+
     const nearLimitPage = {
       empty: false,
       docs: [
@@ -600,6 +617,7 @@ describe('activity-sync/dispatcher', () => {
         },
       ],
     };
+
     const futurePollPage = {
       empty: false,
       docs: Array.from({ length: 100 }, (_, index) => ({
@@ -615,7 +633,9 @@ describe('activity-sync/dispatcher', () => {
         ref: { update: vi.fn().mockResolvedValue(undefined) },
       })),
     };
+
     const updateUndispatched = vi.fn().mockResolvedValue(undefined);
+
     const undispatchedDocs = Array.from({ length: 100 }, (_, index) => ({
       id: `newer-undispatched-item-${index}`,
       data: () => ({
@@ -628,6 +648,7 @@ describe('activity-sync/dispatcher', () => {
         currentData: { processed: false, dispatchedToCloudTask: null, dateCreated: 600 + index },
       },
     }));
+
     mockQueueGet
       .mockResolvedValueOnce(recentPages[0])
       .mockResolvedValueOnce(recentPages[1])

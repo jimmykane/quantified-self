@@ -111,6 +111,7 @@ describe('Suunto route reads with multiple accounts', () => {
       if (headers.Authorization === 'Bearer token-a') {
         return [{ id: 'route-a', description: 'Account A route' }];
       }
+
       if (headers.Authorization === 'Bearer token-b') {
         return [{ id: 'route-b', description: 'Account B route' }];
       }
@@ -154,6 +155,7 @@ describe('Suunto route reads with multiple accounts', () => {
       if (headers.Authorization === 'Bearer token-a') {
         return [{ id: 'route-a', description: 'Account A route' }];
       }
+
       if (headers.Authorization === 'Bearer token-b') {
         throw new Error('provider unavailable');
       }
@@ -229,6 +231,7 @@ describe('Suunto route reads with multiple accounts', () => {
     const result = await listSuuntoRoutes('user-1', undefined, {
       timeout: 30_000, maxResponseBytes: 4 * 1024 * 1024, requireCompleteListing: true,
     });
+
     expect(result.routes.map(route => route.id)).toEqual(['route-b']);
     expect(result.successfulProviderSourceKeys).toEqual(['suunto-user-b:unknown-created']);
     expect(result.failedProviderSourceKeys).toEqual(['suunto-user-a:unknown-created']);

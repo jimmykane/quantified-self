@@ -104,6 +104,7 @@ function isValidWindow(value: unknown): value is SuuntoHealthWebhookWindow {
   const candidate = value as Record<string, unknown>;
   const startMs = Number(candidate.startMs);
   const endMs = Number(candidate.endMs);
+
   return Number.isSafeInteger(startMs)
     && Number.isSafeInteger(endMs)
     && startMs >= 0
@@ -124,43 +125,52 @@ function validateWindows(value: unknown): SuuntoHealthWebhookWindow[] {
     startMs: Number((window as SuuntoHealthWebhookWindow).startMs),
     endMs: Number((window as SuuntoHealthWebhookWindow).endMs),
   }));
+
   for (let index = 1; index < windows.length; index += 1) {
     if (windows[index].startMs < windows[index - 1].endMs) {
       throw new Error('Overlapping Suunto Health webhook ingress windows.');
     }
   }
+
   return windows;
 }
 
 function validateProviderUserId(value: unknown): string {
   const providerUserId = typeof value === 'string' ? value.trim() : '';
+
   if (!providerUserId
     || providerUserId !== value
     || providerUserId.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
     throw new Error('Invalid Suunto Health webhook ingress provider account.');
   }
+
   return providerUserId;
 }
 
 function validateFirebaseUserID(value: unknown): string {
   const userID = typeof value === 'string' ? value.trim() : '';
+
   if (!userID || userID !== value || userID.length > FIREBASE_UID_MAX_LENGTH) {
     throw new Error('Invalid Suunto Health webhook ingress user.');
   }
+
   return userID;
 }
 
 function normalizeOptionalString(value: unknown): string | null {
   const normalized = typeof value === 'string' ? value.trim() : '';
+
   return normalized.length > 0 ? normalized : null;
 }
 
 function validateOptionalLifecycleString(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const normalized = typeof value === 'string' ? value.trim() : '';
+
   if (!normalized || normalized !== value || normalized.length > 128) {
     throw new Error('Invalid Suunto Health webhook ingress lifecycle fence.');
   }
+
   return normalized;
 }
 
@@ -168,7 +178,9 @@ function parseIngressRecord(value: unknown): SuuntoHealthWebhookIngressRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid Suunto Health webhook ingress record.');
   }
+
   const record = value as Record<string, unknown>;
+
   if (record.schemaVersion !== SUUNTO_HEALTH_WEBHOOK_INGRESS_SCHEMA_VERSION
     || !isNotificationType(record.notificationType)
     || record.processed !== false
@@ -176,6 +188,7 @@ function parseIngressRecord(value: unknown): SuuntoHealthWebhookIngressRecord {
     || Number(record.receivedAtMs) < 0) {
     throw new Error('Invalid Suunto Health webhook ingress record.');
   }
+
   return {
     schemaVersion: SUUNTO_HEALTH_WEBHOOK_INGRESS_SCHEMA_VERSION,
     userID: validateFirebaseUserID(record.userID),
@@ -199,6 +212,7 @@ function isStaleIngressMutationError(error: unknown): boolean {
   const code = error && typeof error === 'object'
     ? (error as { code?: unknown }).code
     : undefined;
+
   return code === 5
     || code === 9
     || code === 'not-found'
@@ -224,6 +238,7 @@ function tokenAndRootStillAuthorizeBinding(
   if (!tokenSnapshot.exists || !tokenRootSnapshot.exists) return false;
   const tokenData = tokenSnapshot.data() as Record<string, unknown> | undefined;
   const tokenRootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
+
   return tokenData?.userName === providerUserId
     && (!tokenData.serviceName || tokenData.serviceName === ServiceNames.SuuntoApp)
     && doesSuuntoHealthWebhookBindingMatch(
@@ -261,12 +276,15 @@ async function getActiveIngressBindingInTransaction(
   const bindingRef = getSuuntoHealthWebhookAccountBindingRef(db, providerUserId, userID);
   const bindingSnapshot = await transaction.get(bindingRef);
   const binding = parseSuuntoHealthWebhookAccountBinding(bindingSnapshot.data());
+
   if (!binding || binding.userID !== userID) return null;
 
   const tokenRootRef = db.collection(SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME).doc(binding.userID);
   const tokenRef = tokenRootRef.collection('tokens').doc(providerUserId);
+
   const serviceMetaRef = db.collection('users').doc(binding.userID)
     .collection('meta').doc(ServiceNames.SuuntoApp);
+
   const [tokenSnapshot, tokenRootSnapshot, serviceMetaSnapshot, deletionGuard] =
     await Promise.all([
       transaction.get(tokenRef),
@@ -274,7 +292,9 @@ async function getActiveIngressBindingInTransaction(
       transaction.get(serviceMetaRef),
       getUserDeletionGuardStateInTransaction(db, transaction, binding.userID, nowMs),
     ]);
+
   const serviceMeta = serviceMetaSnapshot.data() as Record<string, unknown> | undefined;
+
   if (deletionGuard.shouldSkip
     || !serviceMetaSnapshot.exists
     || isServiceUnavailableForSyncConnection(serviceMeta)
@@ -291,12 +311,15 @@ async function getActiveIngressBindingInTransaction(
   const tokenData = tokenSnapshot.data() as Record<string, unknown>;
   const tokenRootData = tokenRootSnapshot.data() as Record<string, unknown>;
   const connectionState = normalizeOptionalString(serviceMeta?.connectionState);
+
   const connectionStateGeneration = normalizeOptionalString(
     serviceMeta?.connectionStateGeneration,
   );
+
   const rootOAuthCredentialGeneration = normalizeOptionalString(
     tokenRootData[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD],
   );
+
   return {
     binding,
     bindingRef,
@@ -344,12 +367,15 @@ function getCandidateUserIDs(
   values: readonly string[],
 ): string[] {
   const candidateUserIDs = new Set<string>();
+
   for (const value of values) {
     const userID = typeof value === 'string' ? value.trim() : '';
+
     if (userID && userID === value && userID.length <= FIREBASE_UID_MAX_LENGTH) {
       candidateUserIDs.add(userID);
     }
   }
+
   return [...candidateUserIDs];
 }
 
@@ -360,23 +386,30 @@ export async function persistSuuntoHealthWebhookIngress(
   if (!/^[a-f0-9]{64}$/.test(input.notificationDigest)) {
     throw new Error('Invalid Suunto Health webhook notification digest.');
   }
+
   const providerUserId = validateProviderUserId(input.providerUserId);
   const windows = validateWindows(input.windows);
+
   if (!isNotificationType(input.notificationType)) {
     throw new Error('Invalid Suunto Health webhook notification type.');
   }
+
   const nowMs = (dependencies.nowMs || Date.now)();
   const receivedAtMs = input.receivedAtMs ?? nowMs;
+
   if (!Number.isSafeInteger(receivedAtMs) || receivedAtMs < 0) {
     throw new Error('Invalid Suunto Health webhook receive time.');
   }
 
   const db = dependencies.db || admin.firestore();
+
   const candidateUserIDs = getCandidateUserIDs(
     dependencies.candidateUserIDs
       ?? await findSuuntoWebhookAccountBindingUserIDs(db, providerUserId),
   );
+
   const expireAt = getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS);
+
   return db.runTransaction(async transaction => {
     const resolvedBindings = await Promise.all(
       candidateUserIDs.map(userID => getActiveIngressBindingInTransaction(
@@ -387,22 +420,27 @@ export async function persistSuuntoHealthWebhookIngress(
         nowMs,
       )),
     );
+
     const activeBindings = resolvedBindings.filter(
       (binding): binding is ActiveIngressBinding => binding !== null,
     );
+
     if (activeBindings.length === 0) return 'permanent_skip';
 
     const ingressTargets = await Promise.all(activeBindings.map(async activeBinding => {
       const ref = db
         .collection(SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME)
         .doc(getIngressDocumentID(input.notificationDigest, activeBinding.binding.userID));
+
       return {
         activeBinding,
         ref,
         snapshot: await transaction.get(ref),
       };
     }));
+
     let created = false;
+
     for (const target of ingressTargets) {
       if (target.snapshot.exists) continue;
       transaction.create(target.ref, {
@@ -422,6 +460,7 @@ export async function persistSuuntoHealthWebhookIngress(
       });
       created = true;
     }
+
     return created ? 'created' : 'duplicate';
   });
 }
@@ -441,11 +480,13 @@ async function markIngressProcessed(
     }, {
       lastUpdateTime: expectedUpdateTime,
     });
+
     return true;
   } catch (error) {
     // Cleanup or another worker may delete, replace, or finish this exact
     // ingress incarnation. Never mutate the document now occupying its path.
     if (!isStaleIngressMutationError(error)) throw error;
+
     return false;
   }
 }
@@ -461,12 +502,14 @@ async function discardIngressIfCurrent(
     // last-update precondition and could erase a reconnect-created ingress.
     await ref.delete({ lastUpdateTime: expectedUpdateTime });
     logger.info('[HealthSync][Suunto] Discarded non-retryable webhook ingress.', { reason });
+
     return true;
   } catch (error) {
     if (!isStaleIngressMutationError(error)) throw error;
     logger.info('[HealthSync][Suunto] Left a newer webhook ingress incarnation untouched.', {
       reason,
     });
+
     return false;
   }
 }
@@ -478,34 +521,46 @@ export async function processSuuntoHealthWebhookIngressDocument(
   const db = dependencies.db || admin.firestore();
   const nowMs = (dependencies.nowMs || Date.now)();
   const currentSnapshot = await eventSnapshot.ref.get();
+
   if (!currentSnapshot.exists) return;
+
   if (!timestampsEqual(eventSnapshot.createTime, currentSnapshot.createTime)
     || !timestampsEqual(eventSnapshot.updateTime, currentSnapshot.updateTime)) {
     logger.info('[HealthSync][Suunto] Ignoring a stale webhook ingress create event.');
+
     return;
   }
+
   const expectedUpdateTime = eventSnapshot.updateTime;
+
   if (!expectedUpdateTime) {
     throw new Error('Suunto Health webhook ingress version is unavailable.');
   }
+
   const currentData = currentSnapshot.data() as Record<string, unknown> | undefined;
+
   if (currentData?.processed === true) return;
 
   let ingress: SuuntoHealthWebhookIngressRecord;
+
   try {
     if (!/^[a-f0-9]{64}$/.test(eventSnapshot.id)) {
       throw new Error('Invalid Suunto Health webhook ingress identity.');
     }
+
     ingress = parseIngressRecord(currentData);
   } catch {
     logger.warn('[HealthSync][Suunto] Ignoring malformed webhook ingress.');
     await discardIngressIfCurrent(eventSnapshot.ref, expectedUpdateTime, 'invalid_ingress');
+
     return;
   }
 
   const isHealthEnabled = dependencies.isHealthEnabled || isSuuntoHealthSyncEnabled;
+
   if (!isHealthEnabled()) {
     await discardIngressIfCurrent(eventSnapshot.ref, expectedUpdateTime, 'provider_disabled');
+
     return;
   }
 
@@ -517,6 +572,7 @@ export async function processSuuntoHealthWebhookIngressDocument(
       ingress.userID,
       nowMs,
     ));
+
   if (!activeBinding
     || activeBinding.binding.userID !== ingress.userID
     || activeBinding.binding.tokenCredentialGeneration !== ingress.tokenCredentialGeneration
@@ -529,14 +585,17 @@ export async function processSuuntoHealthWebhookIngressDocument(
       expectedUpdateTime,
       'binding_inactive_or_disconnected',
     );
+
     return;
   }
 
   const addQueueItem = dependencies.addQueueItem || addSleepSyncQueueItem;
   const coalescingBucketMs = 5 * 60 * 1000;
   const queueAdmissionMs = (dependencies.nowMs || Date.now)();
+
   const dispatchAfterMs = (Math.floor(queueAdmissionMs / coalescingBucketMs) + 1)
     * coalescingBucketMs + 1_000;
+
   try {
     await Promise.all(ingress.windows.map(window => addQueueItem({
       type: 'suunto_health_poll',
@@ -578,6 +637,7 @@ export async function processSuuntoHealthWebhookIngressDocument(
     if (!isProviderQueueSkippedWithoutRetryError(error)) throw error;
     logger.info('[HealthSync][Suunto] Webhook ingress fan-out skipped by account lifecycle.');
     await discardIngressIfCurrent(eventSnapshot.ref, expectedUpdateTime, 'queue_skipped');
+
     return;
   }
 
@@ -587,6 +647,7 @@ export async function processSuuntoHealthWebhookIngressDocument(
     nowMs,
     ingress.windows.length,
   );
+
   if (!processed) return;
   logger.info('[HealthSync][Suunto] Fanned out durable webhook ingress.', {
     windows: ingress.windows.length,

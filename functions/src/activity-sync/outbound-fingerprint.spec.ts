@@ -7,12 +7,15 @@ const mocks = vi.hoisted(() => {
     get: () => Promise<{ exists: boolean; data: () => Record<string, unknown> | undefined }>;
     collection: (name: string) => MockCollectionReference;
   }
+
   interface MockCollectionReference {
     path: string;
     doc: (id: string) => MockDocumentReference;
   }
+
   const documents = new Map<string, Record<string, unknown>>();
   const writes: Array<{ path: string; data: Record<string, unknown>; options: unknown }> = [];
+
   const document = (path: string): MockDocumentReference => ({
     path,
     get: vi.fn(async () => ({
@@ -21,10 +24,12 @@ const mocks = vi.hoisted(() => {
     })),
     collection: (name: string) => collection(`${path}/${name}`),
   });
+
   const collection = (path: string): MockCollectionReference => ({
     path,
     doc: (id: string) => document(`${path}/${id}`),
   });
+
   const transaction = {
     get: vi.fn(async (ref: { path: string }) => ({
       exists: documents.has(ref.path),
@@ -34,8 +39,10 @@ const mocks = vi.hoisted(() => {
       const next: Record<string, unknown> = options?.merge
         ? { ...(documents.get(ref.path) || {}) }
         : {};
+
       for (const [key, value] of Object.entries(data)) {
         const transform = value as { __op?: string; values?: unknown[] };
+
         if (transform?.__op === 'arrayUnion') {
           const current = Array.isArray(next[key]) ? next[key] as unknown[] : [];
           next[key] = [...new Set([...current, ...(transform.values || [])])];
@@ -49,6 +56,7 @@ const mocks = vi.hoisted(() => {
           next[key] = value;
         }
       }
+
       writes.push({ path: ref.path, data: next, options });
       documents.set(ref.path, next);
     }),
@@ -56,10 +64,12 @@ const mocks = vi.hoisted(() => {
       documents.delete(ref.path);
     }),
   };
+
   const db = {
     collection: (name: string) => collection(name),
     runTransaction: vi.fn(async (callback: (transactionValue: typeof transaction) => unknown) => callback(transaction)),
   };
+
   return {
     db,
     documents,
@@ -126,6 +136,7 @@ function parsedEvent() {
     getDuration: () => ({ getValue: () => 3600 }),
     getDistance: () => ({ getValue: () => 10000 }),
   };
+
   return {
     startDate: activity.startDate,
     endDate: activity.endDate,
@@ -155,30 +166,37 @@ describe('activity sync outbound fingerprints', () => {
 
   it('keeps missing and zero duration distinct through JSON restoration and semantic fingerprints', async () => {
     const fingerprints: string[] = [];
+
     for (const seconds of [undefined, 0, 3600]) {
       const event = EventImporterJSON.getEventFromJSON({
         name: 'Synthetic', startDate: 0, endDate: 3600000, srcFileType: FileType.FIT,
         description: null, isMerge: false, privacy: Privacy.Private, stats: {}, activities: [],
       });
+
       const activity = EventImporterJSON.getActivityFromJSON({
         name: null, startDate: 0, endDate: 3600000, type: ActivityTypes.Running,
         creator: { name: 'Synthetic', devices: [] }, powerMeter: false, trainer: false,
         stats: {}, streams: [], laps: [], intensityZones: [], events: [],
       });
+
       activity.setDistance(new DataDistance(10000));
+
       if (seconds !== undefined) activity.setDuration(new DataDuration(seconds));
       event.addActivity(activity);
       event.addStat(new DataActivityTypes([activity.type]));
       const restored = EventImporterJSON.getEventFromJSON(event.toJSON());
       const results = [];
+
       for (const parsed of [event, restored]) {
         mocks.importer.mockResolvedValueOnce(parsed);
         results.push(await buildActivitySyncOutboundFingerprintIds(Buffer.from('same-synthetic-fit')));
       }
+
       expect(results[0].fingerprintIds).toHaveLength(2);
       expect(results[1].fingerprintIds).toEqual(results[0].fingerprintIds);
       fingerprints.push(results[0].fingerprintIds[1]);
     }
+
     expect(new Set(fingerprints).size).toBe(3);
     expect(mocks.loggerWarn).not.toHaveBeenCalled();
   });
@@ -239,6 +257,7 @@ describe('activity sync outbound fingerprints', () => {
       fileBuffer: Buffer.from('fit-data'),
       provisional: true,
     });
+
     const replacement = await recordActivitySyncOutboundFingerprint({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
@@ -263,12 +282,14 @@ describe('activity sync outbound fingerprints', () => {
 
   it('keeps an accepted receipt when a later provisional operation rolls back', async () => {
     const fileBuffer = Buffer.from('same-fit');
+
     const accepted = await recordActivitySyncOutboundFingerprint({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
       fileBuffer,
       provisional: true,
     });
+
     await markActivitySyncOutboundFingerprintProviderRequestStarted({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
@@ -281,6 +302,7 @@ describe('activity sync outbound fingerprints', () => {
     });
     const acceptedRecordedAt = 123_456;
     const acceptedExpireAt = { toMillis: () => Date.now() + 60_000 };
+
     for (const fingerprintId of accepted.fingerprintIds) {
       const path = `users/user-1/activitySyncOutboundFingerprints/${getActivitySyncOutboundFingerprintDocumentId(ServiceNames.WahooAPI, fingerprintId)}`;
       mocks.documents.set(path, {
@@ -289,12 +311,14 @@ describe('activity sync outbound fingerprints', () => {
         expireAt: acceptedExpireAt,
       });
     }
+
     const aborted = await recordActivitySyncOutboundFingerprint({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
       fileBuffer,
       provisional: true,
     });
+
     await markActivitySyncOutboundFingerprintProviderRequestStarted({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
@@ -323,12 +347,14 @@ describe('activity sync outbound fingerprints', () => {
 
   it('removes a promoted receipt when the provider request is aborted before it starts', async () => {
     const fileBuffer = Buffer.from('post-promotion-account-switch-fit');
+
     const provisional = await recordActivitySyncOutboundFingerprint({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
       fileBuffer,
       provisional: true,
     });
+
     await markActivitySyncOutboundFingerprintProviderRequestStarted({
       userID: 'user-1',
       destinationServiceName: ServiceNames.WahooAPI,
@@ -378,6 +404,7 @@ describe('activity sync outbound fingerprints', () => {
       fileBuffer: Buffer.from('deleted-user-fit'),
       provisional: true,
     });
+
     vi.clearAllMocks();
     mocks.getUserDeletionGuardStateInTransaction.mockResolvedValueOnce({ shouldSkip: true });
 

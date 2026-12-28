@@ -2,33 +2,53 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from 'firebase-functions/logger';
 import { observeActivityDeliveryReview } from './review-probe';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
+
 const now = 1_800_000_000_000;
+
 function harness(options: { rows?: number; deleted?: boolean; replayed?: boolean; changed?: boolean; unknown?: boolean; fail?: boolean; disconnected?: boolean; missingRoot?: boolean; missingTokens?: boolean; resumed?: boolean } = {}) {
   const version = { isEqual: (other: unknown) => !options.changed && other === version, toMillis: () => now - 2 * 86400_000 };
+
   const row = { userID: 'private-owner', routeId: 'GarminAPI_to_SuuntoApp', sourceServiceName: ServiceNames.GarminAPI, destinationServiceName: ServiceNames.SuuntoApp,
     processed: !options.resumed, resultStatus: 'manual_reconciliation_required', dateCreated: now - 3 * 86400_000,
     manualReconciliationRequiredAt: options.unknown ? undefined : now - 2 * 86400_000, failedAt: now - 2 * 86400_000 };
+
   const snapshots = Array.from({ length: options.rows || 1 }, (_, i) => ({ id: `private-job-${i}`, ref: { path: `queue/item-${i}` }, exists: true, data: () => row, updateTime: version }));
   const snap = snapshots[0];
+
   const query = { where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), get: vi.fn(async () => {
-    if (options.fail) throw Error('private-error'); return { docs: snapshots, size: snapshots.length };
+    if (options.fail) throw Error('private-error');
+
+    return { docs: snapshots, size: snapshots.length };
   }) };
+
   const refFor = (path: string) => ({ path, collection: (name: string) => ({ path: `${path}/${name}`,
     select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis() }) });
+
   const tx = { get: vi.fn(async () => ({ empty: !!options.missingTokens })), getAll: vi.fn(async (...refs: Array<{ path?: string }>) => refs.filter(r => r.path).map(r => {
     const current = snapshots.find(snapshot => snapshot.ref.path === r.path);
+
     if (current) return current;
+
     if (r.path!.includes('/meta/')) return { exists: true, get: (field: string) => field === 'connectionState' ? options.disconnected ? 'reconnect_required' : 'connected' : undefined };
+
     if (r.path!.startsWith('users/')) return { exists: !options.deleted };
+
     if (r.path!.startsWith('suuntoAppAccessTokens/')) return { exists: !options.missingRoot, get: () => undefined };
+
     if (r.path!.startsWith('activitySyncQueue/')) return { exists: !!options.replayed };
+
     return { exists: false };
   })) };
+
   const db = { collection: vi.fn(() => query), doc: vi.fn(refFor), runTransaction: vi.fn(async fn => fn(tx)) };
+
   return { db, query, tx, snap };
 }
+
 describe('retained delivery review observation', () => {
   beforeEach(() => vi.clearAllMocks());
   it('observes aged reconciliation and dead letters separately without mutation or private telemetry', async () => {
@@ -53,12 +73,15 @@ describe('retained delivery review observation', () => {
     // Two 20-row query results + 68 unique document reads + 2 token queries,
     // rather than the previous 300 reads for these same two full samples.
     expect(40 + paths.length + tx.get.mock.calls.length).toBe(110);
+
     for (const [, sample] of vi.mocked(logger.info).mock.calls.filter(([, fields]) => fields.destination === 'suunto')) {
       expect(sample).toMatchObject({ overdueSample: 20, excludedSample: 0 });
     }
+
     options.disconnected = true; vi.clearAllMocks();
     await observeActivityDeliveryReview(db as never, now);
     expect(tx.get).not.toHaveBeenCalled();
+
     for (const [, sample] of vi.mocked(logger.info).mock.calls.filter(([, fields]) => fields.destination === 'suunto')) {
       expect(sample).toMatchObject({ overdueSample: 0, excludedSample: 20 });
     }
@@ -96,9 +119,11 @@ describe('retained delivery review observation', () => {
     await observeActivityDeliveryReview(db as never, now);
     const samples = vi.mocked(logger.info).mock.calls.map(([, fields]) => fields);
     expect(samples).toHaveLength(6);
+
     for (const sample of samples.filter(s => s.destination === 'suunto')) {
       expect(sample).toMatchObject({ overdueSample: 1, ageLowerBoundMs: 2 * 86400_000, truncated, unknownSample: truncated ? 19 : 1 });
     }
+
     for (const sample of samples.filter(s => s.destination !== 'suunto')) {
       expect(sample).not.toHaveProperty('overdueSample');
       expect(sample).not.toHaveProperty('ageLowerBoundMs');
@@ -107,6 +132,7 @@ describe('retained delivery review observation', () => {
   it('stops after its deadline and never emits a late healthy result', async () => {
     vi.useFakeTimers(); const { db, query } = harness(); let resolve!: (data: unknown) => void;
     query.get.mockImplementation(() => new Promise(res => { resolve = res; }));
+
     try {
       const pending = observeActivityDeliveryReview(db as never, now);
       await vi.advanceTimersByTimeAsync(5000); await pending;

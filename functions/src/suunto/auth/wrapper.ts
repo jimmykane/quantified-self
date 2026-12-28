@@ -61,6 +61,7 @@ export const getSuuntoAPIAuthRequestTokenRedirectURI = onCall({
   }
 
   const { redirectUri } = request.data as GetAuthRedirectURIRequest;
+
   if (!redirectUri) {
     throw new HttpsError('invalid-argument', 'Missing redirect_uri');
   }
@@ -85,6 +86,7 @@ export const getSuuntoAPIAuthRequestTokenRedirectURI = onCall({
       });
       throw new HttpsError('unavailable', error.message, error.details);
     }
+
     throw error;
   }
 });
@@ -121,6 +123,7 @@ export const requestAndSetSuuntoAPIAccessToken = onCall({
   }
 
   const { state, code, redirectUri, handoffId } = request.data as SetAccessTokenRequest;
+
   if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
     throw new HttpsError('invalid-argument', 'Invalid Android handoff.');
   }
@@ -141,12 +144,15 @@ export const requestAndSetSuuntoAPIAccessToken = onCall({
   } catch (e: any) {
     const failure = extractRefreshFailureDetails(e);
     const status = failure.statusCode || 500;
+
     if (isOAuthFlowContextMismatchError(e)) {
       throw new HttpsError('permission-denied', 'Invalid OAuth state');
     }
+
     if (status === 403) {
       throw new HttpsError('permission-denied', 'Suunto rejected the authorization request');
     }
+
     if (failure.isInvalidGrant && failure.statusCode === 400) {
       logger.warn('[SuuntoAuth] Authorization code exchange was rejected with a non-terminal invalid_grant.', {
         serviceName: SERVICE_NAME,
@@ -162,6 +168,7 @@ export const requestAndSetSuuntoAPIAccessToken = onCall({
         { reason: SUUNTO_OAUTH_RESTART_REQUIRED_REASON },
       );
     }
+
     if (status === 502) {
       logger.warn('[SuuntoAuth] Authorization code exchange failed because Suunto is temporarily unavailable.', {
         serviceName: SERVICE_NAME,
@@ -172,6 +179,7 @@ export const requestAndSetSuuntoAPIAccessToken = onCall({
       });
       throw new HttpsError('unavailable', 'Suunto service is temporarily unavailable');
     }
+
     logger.error('[SuuntoAuth] Authorization code exchange failed unexpectedly.', {
       serviceName: SERVICE_NAME,
       phase: 'authorization_code_exchange',
@@ -215,6 +223,7 @@ export const deauthorizeSuuntoApp = onCall({
       logger.warn(`Suunto disconnect is waiting for another connection operation for user ${userID}.`);
       throw new HttpsError('unavailable', e.message, e.details);
     }
+
     logger.error(e);
     throw new HttpsError('internal', 'Deauthorization Error');
   }
