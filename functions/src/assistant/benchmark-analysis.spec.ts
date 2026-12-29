@@ -4,7 +4,7 @@ import { benchmarkInterpretationSchema, benchmarkRequestSchema, validateBenchmar
 import { analyzeBenchmarkGroup, benchmarkChartSamples } from '../../../shared/benchmark-group-evidence';
 import fixtures from '../../../tools/model-eval/benchmark.cjs';
 import evaluator from '../../../tools/model-eval/evaluate.cjs';
-import { benchmarkModelProjection, type BenchmarkModelUsage } from './benchmark-analysis-model';
+import { benchmarkModelProjection, completeBenchmarkInterpretation, type BenchmarkModelUsage } from './benchmark-analysis-model';
 import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
 import { HttpsError } from 'firebase-functions/v2/https';
 
@@ -22,7 +22,7 @@ function deps() {
   return {
     store: { begin: vi.fn().mockResolvedValue({ token: 'lease', eventCreatedAt: 123, fingerprint: 'a'.repeat(64) }), assertActive: vi.fn().mockResolvedValue(undefined), finish: vi.fn().mockResolvedValue(undefined) },
     legal: vi.fn().mockResolvedValue(undefined), now: () => 1_800_000_000_000,
-    reserve: vi.fn().mockResolvedValue({ reservationID: 'reservation' }), finalize: vi.fn().mockResolvedValue(undefined), release: vi.fn().mockResolvedValue(undefined),
+    reserve: vi.fn().mockResolvedValue({ reservationID: 'reservation' }), release: vi.fn().mockResolvedValue(undefined),
     generate: vi.fn(async (input: BenchmarkAnalysisRequest, _projection: string, usage?: (value: BenchmarkModelUsage) => void) => {
       usage?.({ available: true, inputTokens: 100, outputTokens: 60, thoughtsTokens: 20 });
 
@@ -110,6 +110,25 @@ describe('group benchmark evidence', () => {
     expect(evidence.metrics.find(metric => metric.type === 'Altitude')?.pairs.every(pair => pair.correlation === null)).toBe(true);
     expect(() => analyzeBenchmarkGroup([recordings[0], { ...recordings[1], startMs: recordings[0].endMs + 5000 }], null, false)).toThrow('overlap');
   });
+  it('retains valid AI text and completes omitted or invalid entries from measured evidence', () => {
+    const testCase = cases.find(item => item.id === 'benchmark-four-dense-run')!;
+    const input = fixtures.benchmarkRequest(testCase, api), output = interpretationFor(input);
+    const good = output.findings[0];
+    const missing = input.evidence.findings.find(finding => finding.kind === 'quality')!;
+    output.findings = [good, { id: missing.id, interpretation: 'D99 is wrong by 50 percent.' }];
+    output.metrics = output.metrics.slice(0, 1);
+    output.summary = 'D99 is wrong by 50 percent.';
+    const completed = completeBenchmarkInterpretation(output, input);
+    expect(completed.summary).toContain(good.interpretation);
+    expect(completed.findings.find(finding => finding.id === good.id)).toEqual(good);
+    expect(completed.findings.find(finding => finding.id === missing.id)?.interpretation).not.toContain('D99');
+    expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
+    expect(() => validateBenchmarkInterpretation(completed, input.evidence)).not.toThrow();
+  });
+  it('fails instead of inventing an AI analysis when no usable response is returned', () => {
+    const input = request();
+    expect(() => completeBenchmarkInterpretation({ summary: 'D99', metrics: [], findings: [] }, input)).toThrow('insufficient usable analysis');
+  });
   it('omits private IDs and absolute start from the model projection and rejects incorrect references', () => {
     const input = request(), projection = benchmarkModelProjection(input);
     expect(projection).not.toContain(input.eventId);
@@ -132,18 +151,21 @@ describe('group benchmark evidence', () => {
     expect(JSON.parse(projection).findings.find((finding: { id: string }) => finding.id === window.id).readings.map((reading: { device: string }) => reading.device)).toEqual(window.devices.map(device => `D${device + 1}`));
 
     expect(() => validateBenchmarkRequest({ ...input, activityIds: ['duplicate', 'duplicate'] })).toThrow();
+    expect(() => validateBenchmarkRequest({ ...input, evidence: { ...input.evidence, findings: input.evidence.findings.filter(finding => finding.type !== input.evidence.metrics[0].type) } })).toThrow('Missing metric evidence');
   });
 });
 
 describe('private benchmark generation and shared allowance', () => {
-  it('charges once before model generation and saves measured evidence', async () => {
+  it('reserves once and atomically saves the result with its successful charge', async () => {
     const input = request(), dependencies = deps();
     const result = await runGenerateBenchmarkAnalysis(input, auth, dependencies);
     expect(dependencies.reserve).toHaveBeenCalledOnce();
-    expect(dependencies.finalize).toHaveBeenCalledBefore(dependencies.generate);
+    expect(dependencies.reserve).toHaveBeenCalledBefore(dependencies.generate);
+    expect(dependencies.store.finish).toHaveBeenCalledAfter(dependencies.generate);
     expect(dependencies.generate).toHaveBeenCalledOnce();
     expect(result.evidence).toEqual(input.evidence);
-    expect(dependencies.store.finish).toHaveBeenCalledWith(auth.auth.uid, input, 'lease', result);
+    expect(dependencies.store.finish).toHaveBeenCalledWith(auth.auth.uid, input, 'lease', result, { reservationID: 'reservation' });
+    expect(dependencies.release).not.toHaveBeenCalled();
     dependencies.store.begin.mockResolvedValueOnce({ response: result });
     expect(await runGenerateBenchmarkAnalysis(input, auth, dependencies)).toEqual(result);
     expect(dependencies.generate).toHaveBeenCalledOnce();
@@ -163,16 +185,22 @@ describe('private benchmark generation and shared allowance', () => {
     dependencies.store.assertActive.mockRejectedValueOnce(new HttpsError('failed-precondition', 'Changed source'));
     await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(dependencies.release).toHaveBeenCalledOnce();
-    expect(dependencies.finalize).not.toHaveBeenCalled();
     expect(dependencies.generate).not.toHaveBeenCalled();
   });
-  it('makes at most one recovery attempt for a single credit and retains the prior result on failure', async () => {
+  it('releases the reserved credit when result persistence fails', async () => {
+    const dependencies = deps(), input = request();
+    dependencies.store.finish.mockRejectedValueOnce(new Error('Firestore unavailable'));
+    await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'unavailable' });
+    expect(dependencies.generate).toHaveBeenCalledOnce();
+    expect(dependencies.release).toHaveBeenCalledExactlyOnceWith({ reservationID: 'reservation' });
+    expect(dependencies.store.finish).toHaveBeenLastCalledWith(auth.auth.uid, input, 'lease', null);
+  });
+  it('makes at most one recovery attempt, releases failed generation and retains the prior result', async () => {
     const dependencies = deps(), input = request();
     dependencies.generate.mockRejectedValue(new Error('Invalid model result'));
     await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'unavailable' });
     expect(dependencies.generate).toHaveBeenCalledTimes(2);
-    expect(dependencies.finalize).toHaveBeenCalledOnce();
-    expect(dependencies.release).not.toHaveBeenCalled();
-    expect(dependencies.store.finish).toHaveBeenCalledWith(auth.auth.uid, input, 'lease', null);
+    expect(dependencies.release).toHaveBeenCalledOnce();
+    expect(dependencies.store.finish).toHaveBeenCalledExactlyOnceWith(auth.auth.uid, input, 'lease', null);
   });
 });

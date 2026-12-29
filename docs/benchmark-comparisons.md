@@ -88,19 +88,18 @@ The existing numerical ordered-pair reports are still independent of this group 
 relative consistency; accuracy requires independent ground truth. The screen uses the existing chart panel on the same
 clock, with links to related findings and a copyable report. The analysis shows separate loading states for the saved result,
 measurement preparation, model generation and synchronized recordings. A failed generation can check the same request
-using its existing receipt without requesting a new analysis. A terminal receipt allows an explicit new one-credit generation.
+using its existing receipt without requesting a new analysis. A terminal receipt allows an explicit new generation; only successfully saved results consume a credit.
 
 `generateBenchmarkAnalysis` is an authenticated App Check callable using `assistantGenkit`, the existing privacy/legal
 checks and Assistant quota reservation, finalization and release. It sends a bounded, coordinate-free numeric projection
-with device aliases to the existing AI model. The validated JSON contains interpretations tied to app-owned evidence IDs. It uses one
-credit when the first model call begins, with one bounded recovery attempt; validation/setup failures release the reservation.
+with device aliases to the existing AI model. The validated JSON contains interpretations tied to app-owned evidence IDs. It reserves one credit before generation, with one bounded recovery attempt. The credit is charged atomically with a successfully saved analysis; any failed or stale generation releases the reservation. Required factual findings remain represented when the model omits or misidentifies a row, and unusable interpretations are rejected.
 The owner can reopen the latest analysis and explore all saved findings without another request. There is one result and a
 bounded replay lease/receipt state in `users/{uid}/events/{eventId}/metaData/benchmarkAnalysis`. Only the owner can read it;
 server transactions validate event identity, selected activities, source revision, pending barrier and account deletion before
 publishing. Reparse retains prior analysis as historical; chart navigation against changed source data is withheld. The
 existing metadata cleanup removes this leaf when its event is deleted. Public benchmark sharing does not expose it.
 
-The local model-evaluation runner has a separate `benchmark` suite of six synthetic scenarios, each with three
+The local model-evaluation runner has a separate `benchmark` suite of eight synthetic scenarios, including two dense long-session comparisons, each with three
 repetitions. List cases with `node tools/model-eval/cli.cjs list --suite benchmark`. Run approved manual live evaluations
 with `run --suite benchmark --live --repeat-high-risk --case CASE_ID --out REPORT`, using the existing external development
 key and clean committed checkout. Keep held-out cases separate from tuning and use the existing blinded `compare` report.
