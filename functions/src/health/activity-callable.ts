@@ -19,6 +19,7 @@ export const queryActivityHealthRange = onCall({
     if (!request.auth?.uid) {
         throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     }
+
     enforceAppCheck(request);
     await requireSourceAccess(request.auth.uid);
 
@@ -28,6 +29,7 @@ export const queryActivityHealthRange = onCall({
         if (error instanceof ActivityHealthQueryValidationError) {
             throw new HttpsError('invalid-argument', error.message);
         }
+
         logger.error('[ActivityHealthQuery] Bounded workout Health query failed.', {
             errorName: error instanceof Error ? error.name : 'UnknownError',
         });

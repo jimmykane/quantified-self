@@ -16,6 +16,7 @@ export const GARMIN_HEALTH_BACKFILL_ENDPOINTS: Readonly<Record<GarminHealthSumma
 export const GARMIN_HEALTH_BACKFILL_SECOND_MS = 1_000;
 export const GARMIN_HEALTH_BACKFILL_MAX_INCLUSIVE_DAYS = 90;
 const GARMIN_HEALTH_BACKFILL_MINIMUM_HEADROOM_MS = 30_000;
+
 const GARMIN_HEALTH_BACKFILL_WINDOW_MS = GARMIN_HEALTH_BACKFILL_MAX_INCLUSIVE_DAYS
   * 24 * 60 * 60 * 1_000;
 
@@ -42,6 +43,7 @@ export function floorToGarminBackfillSecond(timestampMs: number): number {
   if (!Number.isFinite(timestampMs) || timestampMs < 0) {
     throw new Error('Garmin Health backfill timestamp is invalid.');
   }
+
   return Math.floor(timestampMs / GARMIN_HEALTH_BACKFILL_SECOND_MS)
     * GARMIN_HEALTH_BACKFILL_SECOND_MS;
 }
@@ -50,6 +52,7 @@ export function ceilToGarminBackfillSecond(timestampMs: number): number {
   if (!Number.isFinite(timestampMs) || timestampMs < 0) {
     throw new Error('Garmin Health backfill timestamp is invalid.');
   }
+
   return Math.ceil(timestampMs / GARMIN_HEALTH_BACKFILL_SECOND_MS)
     * GARMIN_HEALTH_BACKFILL_SECOND_MS;
 }
@@ -57,7 +60,9 @@ export function ceilToGarminBackfillSecond(timestampMs: number): number {
 export function countGarminHealthBackfillWindows(startMs: number, endMs: number): number {
   assertSecondAlignedTimestamp(startMs, 'startMs');
   assertSecondAlignedTimestamp(endMs, 'endMs');
+
   if (endMs < startMs) return 0;
+
   return Math.ceil((endMs - startMs + GARMIN_HEALTH_BACKFILL_SECOND_MS)
     / GARMIN_HEALTH_BACKFILL_WINDOW_MS);
 }
@@ -72,15 +77,19 @@ export function getGarminHealthBackfillWindow(
 ): GarminHealthBackfillWindow | null {
   assertSecondAlignedTimestamp(cursor.nextStartMs, 'nextStartMs');
   assertSecondAlignedTimestamp(rangeEndMs, 'rangeEndMs');
+
   if (!Number.isInteger(cursor.summaryIndex)
     || cursor.summaryIndex < 0
     || cursor.summaryIndex > getGarminHistorySummaryTypes().length) {
     throw new Error('Garmin Health backfill summary cursor is invalid.');
   }
+
   if (cursor.summaryIndex === getGarminHistorySummaryTypes().length) return null;
+
   if (cursor.nextStartMs > rangeEndMs) {
     throw new Error('Garmin Health backfill time cursor is outside the active family.');
   }
+
   return {
     summaryType: getGarminHistorySummaryTypes()[cursor.summaryIndex],
     summaryIndex: cursor.summaryIndex,
@@ -99,8 +108,10 @@ export function advanceGarminHealthBackfillCursor(
   rangeEndMs: number,
 ): GarminHealthBackfillCursor {
   const window = getGarminHealthBackfillWindow(cursor, rangeEndMs);
+
   if (!window) return cursor;
   const nextStartMs = window.endMs + GARMIN_HEALTH_BACKFILL_SECOND_MS;
+
   return nextStartMs > rangeEndMs
     ? {
       summaryIndex: cursor.summaryIndex + 1,
@@ -126,12 +137,15 @@ export function clipGarminHealthBackfillCursorToMinimum(
     cursor.nextStartMs + GARMIN_HEALTH_BACKFILL_SECOND_MS,
     ceilToGarminBackfillSecond(minimumStartMs),
   );
+
   // The endpoint is inclusive: retain its last valid second when headroom is tight.
   // A minimum beyond the range must still advance to the next family.
   const headroomMs = Math.min(GARMIN_HEALTH_BACKFILL_MINIMUM_HEADROOM_MS, Math.max(0, rangeEndMs - earliestStartMs));
   const clippedStartMs = earliestStartMs + headroomMs;
+
   const skippedWindows = countGarminHealthBackfillWindows(cursor.nextStartMs, rangeEndMs)
     - countGarminHealthBackfillWindows(clippedStartMs, rangeEndMs);
+
   if (clippedStartMs > rangeEndMs) {
     return {
       summaryIndex: cursor.summaryIndex + 1,
@@ -139,6 +153,7 @@ export function clipGarminHealthBackfillCursorToMinimum(
       windowsCompleted: cursor.windowsCompleted + skippedWindows,
     };
   }
+
   return {
     ...cursor,
     nextStartMs: clippedStartMs,

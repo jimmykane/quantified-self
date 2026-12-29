@@ -26,30 +26,39 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
   if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) throw new Error('Loopback emulator required.');
   const db = new Firestore({ projectId: 'demo-training-phases' });
   const scopes = ['training-plans:read', 'training-plans:write', 'training-delivery:write'];
+
   const phases = { version: 1 as const, items: [{ id: 'base', name: 'Base', startLocalDate: '2026-10-24',
     endLocalDate: '2026-10-25', description: 'Authored context only', color: 'blue' as const }] };
+
   let uid: string; let sequence: number; let deps: TrainingWriteDependencies; let transport: FakeTrainingTransport;
   const user = () => db.collection('users').doc(uid);
   const plan = () => user().collection('trainingPlans').doc('plan');
   const workout = () => user().collection('scheduledWorkouts').doc('run');
+
   const revisions = (state: number, revision: number) => [{ scope: 'state' as const, id: 'current', revision: state },
     { scope: 'plan' as const, id: 'plan', revision }];
+
   const reference = (connectionId = 'connection') => encodeOpaqueValue('training_read',
     { kind: 'plan', id: 'plan', createdAtMs: deps.now() }, uid, connectionId);
+
   const phaseInput = (connectionId = 'connection') => ({ uid, connectionId, scopes, arguments: {
     expectedScheduleRevision: 2, change: { kind: 'set-plan-phases' as const, plan: { ref: reference(connectionId) },
       expectedPlanRevision: 2, phases, startDate: '2026-10-24', endDate: '2026-10-31', confirmPlanRangeExtension: false } } });
+
   const apply = (proposalRef: string, connectionId = 'connection') => applyTrainingChanges({ uid, connectionId, scopes,
     arguments: { proposalRef, permissionMode: 'schedule' } }, deps);
+
   const read = (tool: TrainingReadTool) => readTrainingPlans({ uid, connectionId: 'connection', scopes, tool,
     arguments: { planRef: reference() } }, createFirestoreTrainingReads(() => db), {
     encode: (value, owner, connection) => encodeOpaqueValue('training_read', value, owner, connection),
     decode: (value, owner, connection) => decodeOpaqueValue('training_read', value, owner, connection, 'Training reference'),
   }, deps.now());
+
   const drain = async () => {
     for (let page = 0; page < 10; page++) if (!await reconcileTrainingDeliveryPage(deps.runtime, uid)) return;
     throw new Error('Unbounded fixture scan');
   };
+
   beforeEach(async () => {
     uid = `phase-${randomUUID()}`; sequence = 0; transport = new FakeTrainingTransport();
     const now = () => Date.parse('2026-10-23T12:00:00Z');
@@ -74,15 +83,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
   it('adds a no-plan rest day through the MCP transport, approved Apply and real Firestore read-back', async () => {
     await db.recursiveDelete(plan());
     await user().collection('trainingPlanState').doc('current').update({ activePlanId: null });
+
     const dataService = { ...createMcpDataService(),
       previewTrainingCalendarRestDay: (input: Parameters<typeof previewTrainingCalendarRestDay>[0]) => previewTrainingCalendarRestDay(input, deps),
       applyTrainingChanges: (input: Parameters<typeof applyTrainingChanges>[0]) => applyTrainingChanges(input, deps),
       readTrainingPlans: (input: Parameters<typeof readTrainingPlans>[0]) => readTrainingPlans(input, createFirestoreTrainingReads(() => db), {
         encode: () => 'unused', decode: () => ({}) }, deps.now()),
     };
+
     const server = createMcpServer({ uid, connectionId: 'connection', scopes, clientId: 'https://example.test/mcp.json' }, 'https://quantified-self.io', dataService);
     const client = new Client({ name: 'calendar-rest-emulator', version: '1.0.0' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     try {
       await server.connect(serverTransport); await client.connect(clientTransport);
       const tools = (await client.listTools()).tools;
@@ -112,9 +124,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     const [first, replay] = await Promise.all([apply(preview.proposalRef), apply(preview.proposalRef)]);
     expect(replay).toEqual(first);
     expect((await marker.get()).data()).toEqual({ schemaVersion: 1, localDate: '2026-11-15', isRestDay: true, revision: 1 });
+
     const readCalendar = () => readTrainingPlans({ uid, connectionId: 'connection', scopes, tool: 'get_training_calendar_rest_days',
       arguments: { startDate: '2026-11-15', endDate: '2026-11-15' } }, createFirestoreTrainingReads(() => db), {
         encode: () => 'unused', decode: () => ({}) }, deps.now());
+
     expect(await readCalendar()).toMatchObject({ restDays: ['2026-11-15'] });
     const removal = await previewTrainingCalendarRestDay(calendarInput(false), deps);
     expect(removal.calendarRestDayReview).toMatchObject({ before: true, after: false });
@@ -149,10 +163,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
 
   it.each(['grant', 'revoked', 'deleted', 'expired', 'foreign'])('rejects calendar Apply after lost authority: %s', async reason => {
     const preview = await previewTrainingCalendarRestDay(calendarInput(), deps);
+
     if (reason === 'grant') await user().collection('mcpConnections').doc('connection').update({ grantId: 'replacement' });
+
     if (reason === 'revoked') await user().collection('mcpConnections').doc('connection').update({ revokedAtMs: deps.now() });
+
     if (reason === 'deleted') await db.collection('userDeletionTombstones').doc(uid).set({});
     const scoped = reason === 'expired' ? { ...deps, now: () => deps.now() + 16 * 60_000 } : deps;
+
     try {
       await expect(applyTrainingChanges({ uid, connectionId: reason === 'foreign' ? 'other' : 'connection', scopes,
         arguments: { proposalRef: preview.proposalRef, permissionMode: 'schedule' } }, scoped)).rejects.toThrow();
@@ -164,6 +182,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     for (const grants of [[], ['training-plans:read'], ['training-plans:write'], ['training-plans:read', 'training-delivery:write']]) {
       await expect(previewTrainingCalendarRestDay({ ...calendarInput(), scopes: grants }, deps)).rejects.toThrow();
     }
+
     await expect(previewTrainingCalendarRestDay({ ...calendarInput(), arguments: { ...calendarInput().arguments, uid: 'other' } }, deps)).rejects.toThrow();
   });
 
@@ -171,13 +190,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     const store = createAssistantConversationStore({ db: () => db, now: () => new Date(deps.now()), createId: () => `chat-${++sequence}` });
     const chat = await store.resetConversation(uid, 'coordinate_free', false, null, true, true, false);
     const begun = await store.beginTurn(uid, chat.conversationId, undefined, undefined, 'coordinate_free', false, true, true, false);
+
     if (begun.kind !== 'started') throw Error('Expected turn.');
     const preview = await previewTrainingCalendarRestDay(calendarInput(true, '2026-11-15', `first-party-assistant-v1:${chat.conversationId}`), deps);
     const createdAt = new Date(deps.now()).toISOString();
     await store.completeTurn(uid, begun, { id: 'request', role: 'user', createdAt, text: 'Mark November 15 as rest.' },
       { id: 'preview', role: 'assistant', createdAt, text: 'Review calendar rest.' }, preview);
+
     const result = await runApplyAssistantTrainingProposal({ proposalRef: preview.proposalRef, permissionMode: 'schedule',
       conversationId: chat.conversationId, confirm }, { auth: { uid }, app: { appId: 'synthetic-app' } }, store, input => applyTrainingChanges(input, deps));
+
     expect(result.status).toBe(confirm ? 'applied' : 'dismissed');
     expect((await user().collection('trainingRestDays').doc('2026-11-15').get()).exists).toBe(confirm);
   });
@@ -212,8 +234,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     await drain();
     expect(transport.calls).toEqual([]);
     expect((await user().collection('trainingDeliveryLedger').get()).empty).toBe(true);
+
     const restored = await restoreTrainingScheduleRevisionForUser(uid, { mutationId: randomUUID(), scope: { kind: 'plan', id: 'plan' },
       targetRevision: 2, expectedRevisions: revisions(3, 3) }, { db, nowMs: deps.now() + 1 });
+
     expect(restored.mutation.plans[0]).not.toHaveProperty('restDays');
     expect((await workout().get()).data()).toMatchObject({ localDate: beforeWorkout!.localDate, lifecycle: beforeWorkout!.lifecycle });
   });
@@ -236,6 +260,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     const store = createAssistantConversationStore({ db: () => db, now: () => new Date(deps.now()), createId: () => `chat-${++sequence}` });
     const chat = await store.resetConversation(uid, 'coordinate_free', false, null, true, true, false);
     const begun = await store.beginTurn(uid, chat.conversationId, undefined, undefined, 'coordinate_free', false, true, true, false);
+
     if (begun.kind !== 'started') throw new Error('Expected turn.');
     const connectionId = `first-party-assistant-v1:${chat.conversationId}`;
     const preview = await previewTrainingRestDays(restInput(['2026-10-26'], connectionId), deps);
@@ -243,9 +268,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     await store.completeTurn(uid, begun, { id: 'request', role: 'user', createdAt, text: 'Mark Monday as a rest day.' },
       { id: 'preview', role: 'assistant', createdAt, text: 'Review the rest date.' }, preview);
     expect((await plan().get()).data()).not.toHaveProperty('restDays');
+
     const result = await runApplyAssistantTrainingProposal({ proposalRef: preview.proposalRef, permissionMode: 'schedule',
       conversationId: chat.conversationId, confirm }, { auth: { uid }, app: { appId: 'synthetic-app' } }, store,
       input => applyTrainingChanges(input, deps));
+
     expect(result.status).toBe(confirm ? 'applied' : 'dismissed');
     expect((await plan().get()).get('restDays') ?? null).toEqual(confirm ? ['2026-10-26'] : null);
   });
@@ -272,15 +299,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
 
   it('shifts inclusive dates across DST, restores phase metadata and legacy absence, and removes embedded phases with plan deletion', async () => {
     await apply((await previewTrainingPlanPhases(phaseInput(), deps)).proposalRef);
+
     const shifted = await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions: [
       ...revisions(3, 3), { scope: 'workout', id: 'run', revision: 1 }], operation: { kind: 'shift-plan', planId: 'plan', days: 1 } }, { db, nowMs: deps.now() + 1 });
+
     expect(shifted.plans[0].phases?.items[0]).toEqual({ ...phases.items[0], startLocalDate: '2026-10-25', endLocalDate: '2026-10-26' });
     expect((await workout().get()).data()).toMatchObject({ id: 'run', localDate: '2026-10-26' });
+
     const restored = await restoreTrainingScheduleRevisionForUser(uid, { mutationId: randomUUID(), scope: { kind: 'plan', id: 'plan' },
       targetRevision: 3, expectedRevisions: revisions(4, 4) }, { db, nowMs: deps.now() + 2 });
+
     expect(restored.mutation.plans[0].phases).toEqual(phases);
+
     const legacy = await restoreTrainingScheduleRevisionForUser(uid, { mutationId: randomUUID(), scope: { kind: 'plan', id: 'plan' },
       targetRevision: 2, expectedRevisions: revisions(5, 5) }, { db, nowMs: deps.now() + 3 });
+
     expect(legacy.mutation.plans[0]).not.toHaveProperty('phases');
     await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions: revisions(6, 6),
       operation: { kind: 'set-plan-phases', planId: 'plan', phases, startLocalDate: '2026-10-24', endLocalDate: '2026-10-31', confirmPlanRangeExtension: false } }, { db, nowMs: deps.now() + 4 });
@@ -307,6 +340,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     const delivery = await previewTrainingChanges({ uid, connectionId: 'connection', scopes, arguments: {
       expectedScheduleRevision: 2, changes: [{ kind: 'provider-delivery', targetType: 'plan', target: { ref: reference() },
         providers: ['garmin'], action: 'enable', timeZone: 'Europe/Helsinki' }] } }, deps);
+
     await applyTrainingChanges({ uid, connectionId: 'connection', scopes, arguments: { proposalRef: delivery.proposalRef, permissionMode: 'delivery' } }, deps);
     await drain();
     const ledger = (await user().collection('trainingDeliveryLedger').get()).docs[0];
@@ -329,6 +363,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     const store = createAssistantConversationStore({ db: () => db, now: () => new Date(deps.now()), createId: () => `chat-${++sequence}` });
     const chat = await store.resetConversation(uid, 'coordinate_free', false, null, true, true, false);
     const begun = await store.beginTurn(uid, chat.conversationId, undefined, undefined, 'coordinate_free', false, true, true, false);
+
     if (begun.kind !== 'started') throw new Error('Expected turn.');
     const connectionId = `first-party-assistant-v1:${chat.conversationId}`;
     const preview = await previewTrainingPlanPhases(phaseInput(connectionId), deps);
@@ -336,9 +371,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training plan phases in i
     await store.completeTurn(uid, begun, { id: 'request', role: 'user', createdAt, text: 'Add a Base phase.' },
       { id: 'preview', role: 'assistant', createdAt, text: 'Review the phase change.' }, preview);
     expect((await plan().get()).data()).not.toHaveProperty('phases');
+
     const result = await runApplyAssistantTrainingProposal({ proposalRef: preview.proposalRef, permissionMode: 'schedule',
       conversationId: chat.conversationId, confirm }, { auth: { uid }, app: { appId: 'synthetic-app' } }, store,
       input => applyTrainingChanges(input, deps));
+
     expect(result.status).toBe(confirm ? 'applied' : 'dismissed');
     expect((await plan().get()).get('phases') ?? null).toEqual(confirm ? phases : null);
   });

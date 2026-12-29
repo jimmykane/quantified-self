@@ -47,12 +47,14 @@ const GLOBAL_COLLECTION_COUNT_CACHE_TTL_MS = 60 * 60 * 1000;
 const PAID_LIFECYCLE_SUBSCRIPTION_STATUSES = [...ACTIVE_SUBSCRIPTION_STATUSES, 'canceled', 'unpaid'] as const;
 const PAID_LIFECYCLE_SUBSCRIPTION_STATUS_SET = new Set<string>(PAID_LIFECYCLE_SUBSCRIPTION_STATUSES);
 const PAID_SUBSCRIPTION_ROLE_SET = new Set<string>([SUBSCRIPTION_ROLE_PRO, SUBSCRIPTION_ROLE_BASIC]);
+
 const SERVICE_CONNECTION_PROVIDERS = [
     { collectionName: GARMIN_API_TOKENS_COLLECTION_NAME, provider: 'Garmin' },
     { collectionName: SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME, provider: 'Suunto' },
     { collectionName: COROSAPI_ACCESS_TOKENS_COLLECTION_NAME, provider: 'COROS' },
     { collectionName: WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME, provider: 'Wahoo' },
 ] as const;
+
 const SERVICE_PROVIDER_BY_TOKEN_COLLECTION: Map<string, string> = new Map(
     SERVICE_CONNECTION_PROVIDERS.map(({ collectionName, provider }) => [collectionName, provider])
 );
@@ -93,12 +95,15 @@ async function getMarketingConsentCount(db: admin.firestore.Firestore): Promise<
             .where(ACCEPTED_MARKETING_POLICY_FIELD, '==', true)
             .count()
             .get();
+
         const count = snapshot.data().count;
+
         return typeof count === 'number' && Number.isFinite(count) && count >= 0
             ? Math.floor(count)
             : null;
     } catch (error: unknown) {
         logger.warn('Failed to count marketing consent from user legal agreements.', error);
+
         return null;
     }
 }
@@ -111,17 +116,22 @@ function countDistinctPaidSubscriptionOwners(docs: SubscriptionOwnerDocSnapshot[
     const ownerIds = new Set<string>();
     docs.forEach((doc) => {
         const data = doc.data();
+
         if (!PAID_SUBSCRIPTION_ROLE_SET.has(`${data.role || ''}`)) {
             return;
         }
+
         if (!PAID_LIFECYCLE_SUBSCRIPTION_STATUS_SET.has(`${data.status || ''}`)) {
             return;
         }
+
         const ownerId = readSubscriptionOwnerId(doc);
+
         if (ownerId) {
             ownerIds.add(ownerId);
         }
     });
+
     return ownerIds.size;
 }
 
@@ -132,6 +142,7 @@ function toEpochMillis(value: unknown): number | null {
 
     if (value instanceof Date) {
         const time = value.getTime();
+
         return Number.isFinite(time) ? time : null;
     }
 
@@ -141,6 +152,7 @@ function toEpochMillis(value: unknown): number | null {
 
     if (typeof value === 'string') {
         const time = Date.parse(value);
+
         return Number.isFinite(time) ? time : null;
     }
 
@@ -149,13 +161,16 @@ function toEpochMillis(value: unknown): number | null {
         seconds?: number;
         nanoseconds?: number;
     };
+
     if (typeof timestampLike.toMillis === 'function') {
         const time = timestampLike.toMillis();
+
         return Number.isFinite(time) ? time : null;
     }
 
     if (typeof timestampLike.seconds === 'number') {
         const time = (timestampLike.seconds * 1000) + Math.floor((timestampLike.nanoseconds || 0) / 1_000_000);
+
         return Number.isFinite(time) ? time : null;
     }
 
@@ -164,16 +179,19 @@ function toEpochMillis(value: unknown): number | null {
 
 function toIsoString(value: unknown): string | null {
     const time = toEpochMillis(value);
+
     return time === null ? null : new Date(time).toISOString();
 }
 
 function readCachedGlobalCollectionCount(data: admin.firestore.DocumentData | undefined, nowMs: number): CountStats | null {
     const total = data?.total;
+
     if (typeof total !== 'number' || !Number.isFinite(total)) {
         return null;
     }
 
     const expireAtMs = toEpochMillis(data?.expireAt);
+
     if (expireAtMs === null || expireAtMs <= nowMs) {
         return null;
     }
@@ -188,6 +206,7 @@ function readCachedGlobalCollectionCount(data: admin.firestore.DocumentData | un
 
 function readStaleGlobalCollectionCount(data: admin.firestore.DocumentData | undefined): CountStats | null {
     const total = data?.total;
+
     if (typeof total !== 'number' || !Number.isFinite(total)) {
         return null;
     }
@@ -207,12 +226,15 @@ function resolveGlobalCollectionCountCacheRef(
 ): admin.firestore.DocumentReference | null {
     try {
         const collectionRef = db.collection(ADMIN_STATS_COLLECTION);
+
         if (!collectionRef || typeof collectionRef.doc !== 'function') {
             return null;
         }
+
         return collectionRef.doc(cacheDocId);
     } catch (error) {
         logger.warn(`Failed to resolve admin global ${logLabel} count cache doc`, error);
+
         return null;
     }
 }
@@ -236,8 +258,10 @@ async function getGlobalCollectionCount(
         try {
             const cacheSnapshot = await cacheRef.get();
             cachedData = cacheSnapshot.exists ? cacheSnapshot.data() : undefined;
+
             if (!options.forceRefresh) {
                 const cached = readCachedGlobalCollectionCount(cachedData, nowMs);
+
                 if (cached) {
                     return cached;
                 }
@@ -277,6 +301,7 @@ async function getGlobalCollectionCount(
         };
     } catch (error) {
         logger.warn(`Failed to count ${options.collectionGroupId} for admin user stats`, error);
+
         return readStaleGlobalCollectionCount(cachedData) || {
             total: null,
             cacheStatus: 'unavailable',
@@ -325,6 +350,7 @@ function readStoredConnectionCountStats(data: admin.firestore.DocumentData | und
     const mcpUsers = data.mcpUsers;
     const both = data.both;
     const providers = data.providers;
+
     if (
         typeof serviceUsers !== 'number' || !Number.isFinite(serviceUsers)
         || typeof mcpUsers !== 'number' || !Number.isFinite(mcpUsers)
@@ -335,11 +361,14 @@ function readStoredConnectionCountStats(data: admin.firestore.DocumentData | und
     }
 
     const normalizedProviders = emptyServiceProviderCounts();
+
     for (const { provider } of SERVICE_CONNECTION_PROVIDERS) {
         const providerCount = (providers as Record<string, unknown>)[provider];
+
         if (typeof providerCount !== 'number' || !Number.isFinite(providerCount)) {
             return null;
         }
+
         normalizedProviders[provider] = normalizeCount(providerCount);
     }
 
@@ -371,6 +400,7 @@ function readCachedConnectionCountStats(
 ): ConnectionCountStats | null {
     const stats = readStoredConnectionCountStats(data);
     const expireAtMs = toEpochMillis(data?.expireAt);
+
     if (!stats || expireAtMs === null || expireAtMs <= nowMs) {
         return null;
     }
@@ -385,6 +415,7 @@ function readCachedConnectionCountStats(
 
 function readStaleConnectionCountStats(data: admin.firestore.DocumentData | undefined): ConnectionCountStats | null {
     const stats = readStoredConnectionCountStats(data);
+
     if (!stats) {
         return null;
     }
@@ -414,11 +445,13 @@ function resolveServiceConnectionFromToken(
 ): { uid: string; provider: string } | null {
     const tokenRoot = document.ref.parent.parent;
     const collectionName = tokenRoot?.parent.id;
+
     if (!tokenRoot || !collectionName) {
         return null;
     }
 
     const provider = SERVICE_PROVIDER_BY_TOKEN_COLLECTION.get(collectionName);
+
     if (!provider) {
         return null;
     }
@@ -432,6 +465,7 @@ function resolveMcpConnectionCandidate(
     const userDocument = document.ref.parent.parent;
     const data = document.data() as Record<string, unknown>;
     const clientId = typeof data.clientId === 'string' ? data.clientId.trim() : '';
+
     if (!userDocument?.id || !clientId || !document.id) {
         return null;
     }
@@ -453,13 +487,16 @@ async function calculateConnectionCountStats(
             .select('clientId', 'status', 'revokedAtMs', 'lastUsedAtMs', 'supersedesLegacy')
             .get(),
     ]);
+
     const serviceUserIds = new Set<string>();
+
     const serviceUserIdsByProvider = new Map<string, Set<string>>(
         SERVICE_CONNECTION_PROVIDERS.map(({ provider }) => [provider, new Set<string>()])
     );
 
     tokenSnapshot.docs.forEach((document) => {
         const connection = resolveServiceConnectionFromToken(document);
+
         if (!connection) {
             return;
         }
@@ -471,6 +508,7 @@ async function calculateConnectionCountStats(
     const mcpConnectionsByUserId = new Map<string, ActiveMcpConnectionCandidate[]>();
     mcpConnectionSnapshot.docs.forEach((document) => {
         const connection = resolveMcpConnectionCandidate(document);
+
         if (!connection) {
             return;
         }
@@ -479,6 +517,7 @@ async function calculateConnectionCountStats(
             ...connection,
             active: isActiveMcpConnection(document.data() as McpConnection),
         };
+
         const userConnections = mcpConnectionsByUserId.get(candidate.uid) || [];
         userConnections.push(candidate);
         mcpConnectionsByUserId.set(candidate.uid, userConnections);
@@ -494,6 +533,7 @@ async function calculateConnectionCountStats(
                 ))
                 .map(connection => connection.clientId)
         );
+
         const hasActiveConnection = connections.some(connection => (
             connection.active
             && (
@@ -501,6 +541,7 @@ async function calculateConnectionCountStats(
                 || connection.connectionId === buildMcpLogicalConnectionId(connection.clientId)
             )
         ));
+
         if (hasActiveConnection) {
             mcpUserIds.add(userId);
         }
@@ -532,6 +573,7 @@ async function getConnectionCountStats(
             const cacheSnapshot = await cacheRef.get();
             cachedData = cacheSnapshot.exists ? cacheSnapshot.data() : undefined;
             const cached = readCachedConnectionCountStats(cachedData, nowMs);
+
             if (cached) {
                 return cached;
             }
@@ -564,6 +606,7 @@ async function getConnectionCountStats(
         return toConnectionCountStats(stats, 'refreshed', computedAt.toISOString(), expireAt.toISOString());
     } catch (error) {
         logger.warn('Failed to calculate admin connection counts', error);
+
         return readStaleConnectionCountStats(cachedData) || unavailableConnectionCountStats();
     }
 }
@@ -594,8 +637,10 @@ export const listUsers = onAdminCall<ListUsersRequest, ListUsersResponse>({
 
         // Step 0: Get Service User IDs (if filtering)
         let allowedUids: Set<string> | null = null;
+
         if (filterService) {
             let collectionName = '';
+
             switch (filterService) {
                 case 'garmin':
                     collectionName = GARMIN_API_TOKENS_COLLECTION_NAME;
@@ -668,11 +713,13 @@ export const listUsers = onAdminCall<ListUsersRequest, ListUsersResponse>({
         // STEP 2: Apply search filter (FREE - in-memory)
         // ============================================
         let filteredUsers = allAuthUsers;
+
         if (searchTerm) {
             filteredUsers = allAuthUsers.filter(user => {
                 const emailMatch = user.email?.toLowerCase().includes(searchTerm);
                 const nameMatch = user.displayName?.toLowerCase().includes(searchTerm);
                 const uidMatch = user.uid.toLowerCase().includes(searchTerm);
+
                 return emailMatch || nameMatch || uidMatch;
             });
             logger.info(`Search "${searchTerm}" matched ${filteredUsers.length} users`);
@@ -726,11 +773,14 @@ export const listUsers = onAdminCall<ListUsersRequest, ListUsersResponse>({
 
             if (typeof aValue === 'string' && typeof bValue === 'string') {
                 const comparison = aValue.localeCompare(bValue);
+
                 return sortDirection === 'asc' ? comparison : -comparison;
             }
 
             if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
+
             if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
+
             return 0;
         });
 
@@ -778,9 +828,11 @@ export const getUserCount = onAdminCall<UserCountRequest, UserCountResponse>({
         // 1. Get stats from Firestore (subscriptions)
         // Parallel efficient count queries
         const computedAt = new Date();
+
         const paidLifecycleQuery = db.collectionGroup('subscriptions')
             .where('status', 'in', [...PAID_LIFECYCLE_SUBSCRIPTION_STATUSES])
             .select('role', 'status');
+
         const [
             userPlanActivityMetrics,
             marketingConsent,
@@ -816,6 +868,7 @@ export const getUserCount = onAdminCall<UserCountRequest, UserCountResponse>({
             authActivity,
             providers,
         } = userPlanActivityMetrics;
+
         const activePaid = pro + basic;
         const everPaid = Math.max(activePaid, countDistinctPaidSubscriptionOwners(paidSubscriptionHistorySnapshot.docs));
         const canceled = Math.max(0, everPaid - activePaid);

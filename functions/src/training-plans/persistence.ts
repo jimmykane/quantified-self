@@ -131,10 +131,13 @@ interface StoredMutationReceiptV1 {
 
 function stableJson(value: unknown): string {
     if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+
     if (value && typeof value === 'object') {
         const record = value as Record<string, unknown>;
+
         return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`;
     }
+
     return JSON.stringify(value);
 }
 
@@ -178,9 +181,11 @@ function valuesEqual(left: unknown, right: unknown): boolean {
 
 function requireStrengthDetails(snapshot: TrainingScheduleSnapshotV1, workout: ScheduledWorkoutV1): StrengthWorkoutDetailsV1 {
     const details = snapshot.strengthDetails?.get(workout.id);
+
     if (!details || !strengthProjectionMatchesDetails(workout.structure, details)) {
         throw new TrainingScheduleMutationError('failed-precondition', `Strength details are missing or mismatched for ${workout.id}.`);
     }
+
     return details;
 }
 
@@ -201,12 +206,14 @@ function encodeRevisionChunks(
     if (value.length === 0) return [];
     const payloadBase64 = gzipSync(Buffer.from(JSON.stringify(value), 'utf8')).toString('base64');
     const chunkCount = Math.ceil(payloadBase64.length / TRAINING_PLAN_REVISION_CHUNK_MAX_BASE64_CHARACTERS);
+
     if (chunkCount > TRAINING_PLAN_REVISION_MAX_CHUNKS) {
         throw new TrainingScheduleMutationError(
             'limit-exceeded',
             'This plan snapshot is too large to store as bounded revision history.',
         );
     }
+
     return Array.from({ length: chunkCount }, (_, chunkIndex) => ({
         schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
         revision,
@@ -241,13 +248,17 @@ export function buildTrainingScheduleRevisionWrites(
     for (const planId of applied.affectedPlanIds) {
         const beforePlan = applied.before.plans.get(planId) ?? null;
         const afterPlan = applied.after.plans.get(planId);
+
         if (!afterPlan) continue;
         const workoutIds = new Set<string>();
+
         for (const workoutId of applied.changedWorkoutIds) {
             const beforeWorkout = applied.before.workouts.get(workoutId);
             const afterWorkout = applied.after.workouts.get(workoutId);
+
             if (beforeWorkout?.planId === planId || afterWorkout?.planId === planId) workoutIds.add(workoutId);
         }
+
         const workoutDeltas = [...workoutIds]
             .map(workoutId => ({
                 workoutId,
@@ -262,14 +273,17 @@ export function buildTrainingScheduleRevisionWrites(
             }))
             .filter(delta => !valuesEqual(delta.before, delta.after))
             .sort((left, right) => left.workoutId.localeCompare(right.workoutId));
+
         const isCheckpoint = afterPlan.lastCheckpointRevision === afterPlan.revision;
         const deltaChunks = encodeRevisionChunks(afterPlan.revision, 'delta-workouts', workoutDeltas);
         const checkpointWorkouts = isCheckpoint ? workoutsForPlan(applied.after, planId) : [];
+
         const checkpointChunks = encodeRevisionChunks(
             afterPlan.revision,
             'checkpoint-workouts',
             checkpointWorkouts,
         );
+
         const revision: TrainingPlanRevisionDocumentV1 = {
             schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
             revision: afterPlan.revision,
@@ -285,6 +299,7 @@ export function buildTrainingScheduleRevisionWrites(
                 workoutEncoding: TRAINING_PLAN_REVISION_CHUNK_ENCODING,
             },
         };
+
         planRevisions.set(planId, isCheckpoint ? {
             ...revision,
             checkpoint: {
@@ -300,7 +315,9 @@ export function buildTrainingScheduleRevisionWrites(
     for (const workoutId of applied.changedWorkoutIds) {
         const beforeWorkout = applied.before.workouts.get(workoutId);
         const afterWorkout = applied.after.workouts.get(workoutId);
+
         if (!afterWorkout) continue;
+
         if (beforeWorkout?.planId !== null && afterWorkout.planId !== null) continue;
         standaloneWorkoutRevisions.set(workoutId, {
             schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
@@ -325,6 +342,7 @@ export function buildTrainingScheduleRevisionWrites(
         + applied.permanentlyDeletedWorkoutIds.length * 3
         + standaloneWorkoutRevisions.size
         + [...planRevisionChunks.values()].reduce((total, chunks) => total + chunks.length, 0);
+
     if (!allowStagedChunkWrites && estimatedWriteCount > FIRESTORE_TRANSACTION_WRITE_BUDGET) {
         throw new TrainingScheduleOversizedMutationError(
             'limit-exceeded',
@@ -338,12 +356,15 @@ export function buildTrainingScheduleRevisionWrites(
 export function parseStoredMutationResponse(value: unknown): MutateTrainingScheduleResponseV1 {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid mutation receipt response.');
     const record = value as Record<string, unknown>;
+
     if (typeof record.mutationId !== 'string' || !Array.isArray(record.plans) || !Array.isArray(record.workouts)) {
         throw new Error('Invalid mutation receipt response.');
     }
+
     if (!Array.isArray(record.removedPlanIds) || !Array.isArray(record.permanentlyDeletedWorkoutIds)) {
         throw new Error('Invalid mutation receipt response.');
     }
+
     return {
         mutationId: record.mutationId,
         state: parseTrainingPlanStateV1(record.state),
@@ -351,10 +372,12 @@ export function parseStoredMutationResponse(value: unknown): MutateTrainingSched
         workouts: record.workouts.map(parseScheduledWorkoutV1),
         removedPlanIds: record.removedPlanIds.map((id) => {
             if (typeof id !== 'string') throw new Error('Invalid removed plan ID.');
+
             return id;
         }),
         permanentlyDeletedWorkoutIds: record.permanentlyDeletedWorkoutIds.map((id) => {
             if (typeof id !== 'string') throw new Error('Invalid deleted workout ID.');
+
             return id;
         }),
     };
@@ -409,29 +432,38 @@ export async function readTrainingScheduleSnapshotInTransaction(
     const stateRef = userRef.collection('trainingPlanState').doc('current');
     const plansRef = userRef.collection(TRAINING_PLANS_COLLECTION_ID);
     const workoutsRef = userRef.collection(SCHEDULED_WORKOUTS_COLLECTION_ID);
+
     const deletionTombstonesRef = stateRef.collection(
         TRAINING_SCHEDULE_DELETION_TOMBSTONES_COLLECTION_ID,
     );
+
     const currentWorkoutsQuery = workoutsRef.where('lifecycle', 'in', ['planned', 'skipped']);
+
     const [stateSnapshot, plansSnapshot, currentWorkoutsSnapshot] = await Promise.all([
         transaction.get(stateRef),
         transaction.get(plansRef),
         transaction.get(currentWorkoutsQuery),
     ]);
+
     const workoutIds = [...new Set(requests.flatMap(getOperationWorkoutIds))];
+
     const directWorkoutSnapshots = await Promise.all(workoutIds.map(workoutId => (
         transaction.get(workoutsRef.doc(workoutId))
     )));
+
     const createdEntityIds = requests.flatMap(getOperationCreatedEntityIds)
         .filter((entity, index, all) => all.findIndex(candidate => (
             candidate.kind === entity.kind && candidate.id === entity.id
         )) === index);
+
     const deletionTombstoneSnapshots = await Promise.all(createdEntityIds.map(entity => (
         transaction.get(deletionTombstonesRef.doc(
             trainingScheduleDeletionTombstoneDocumentId(entity.kind, entity.id),
         ))
     )));
+
     const retiredEntityIndex = deletionTombstoneSnapshots.findIndex(snapshot => snapshot.exists);
+
     if (retiredEntityIndex >= 0) {
         const retired = createdEntityIds[retiredEntityIndex];
         throw new TrainingScheduleMutationError(
@@ -443,6 +475,7 @@ export async function readTrainingScheduleSnapshotInTransaction(
     const plans = new Map<string, TrainingPlanV1>();
     plansSnapshot.docs.forEach((planSnapshot) => {
         const plan = parseTrainingPlanV1(documentData(planSnapshot));
+
         if (plan.id !== planSnapshot.id) throw new Error('Training plan document ID mismatch.');
         plans.set(plan.id, plan);
     });
@@ -450,25 +483,33 @@ export async function readTrainingScheduleSnapshotInTransaction(
     [...currentWorkoutsSnapshot.docs, ...directWorkoutSnapshots].forEach((workoutSnapshot) => {
         if (!workoutSnapshot.exists) return;
         const workout = parseScheduledWorkoutV1(documentData(workoutSnapshot));
+
         if (workout.id !== workoutSnapshot.id) throw new Error('Scheduled workout document ID mismatch.');
         workouts.set(workout.id, workout);
     });
 
     const strengthWorkouts = [...workouts.values()].filter(workout => isStrengthWorkoutSportV1(workout.structure.sport));
+
     const strengthSnapshots = await Promise.all(strengthWorkouts.map(workout => transaction.get(
         workoutsRef.doc(workout.id).collection(STRENGTH_DETAILS_COLLECTION_ID).doc(STRENGTH_DETAILS_DOCUMENT_ID),
     )));
+
     const strengthDetails = new Map<string, StrengthWorkoutDetailsV1>();
     strengthSnapshots.forEach((strengthSnapshot, index) => {
         const workout = strengthWorkouts[index];
+
         if (!strengthSnapshot.exists) {
             if (workout.structure.sport === ActivityTypes.StrengthTraining) throw new TrainingScheduleMutationError('failed-precondition', `Strength details are missing for ${workout.id}.`);
+
             return;
         }
+
         const details = parseStrengthWorkoutDetailsV1(documentData(strengthSnapshot));
+
         if (details.workoutId !== workout.id || !strengthProjectionMatchesDetails(workout.structure, details)) {
             throw new TrainingScheduleMutationError('failed-precondition', `Strength details are mismatched for ${workout.id}.`);
         }
+
         strengthDetails.set(workout.id, details);
     });
 
@@ -534,8 +575,10 @@ function reconciliationWorkoutTargets(items: readonly AppliedBatchItem[]): strin
     // Plan lifecycle/activation can change untouched workouts. Keep that path a full scan.
     const workoutOperations = new Set(['create-workout', 'bulk-create-workouts', 'update-workout', 'move-workout',
         'copy-workout', 'set-workout-lifecycle', 'delete-workout', 'permanently-delete-workout']);
+
     if (items.some(item => !workoutOperations.has(item.request.operation.kind))) return undefined;
     const ids = [...new Set(items.flatMap(item => [...item.applied.changedWorkoutIds, ...item.applied.permanentlyDeletedWorkoutIds]))];
+
     return ids.length > 0 && ids.length <= RECONCILIATION_TARGET_LIMIT ? ids : undefined;
 }
 
@@ -544,10 +587,12 @@ function estimateBatchWriteCount(
     additionalWriteBudget: number,
 ): number {
     const final = items.length > 0 ? items[items.length - 1].applied.after : undefined;
+
     if (!final) return additionalWriteBudget;
     const affectedPlans = items.flatMap(item => item.applied.affectedPlanIds);
     const changedWorkouts = items.flatMap(item => item.applied.changedWorkoutIds);
     const permanentlyDeletedWorkouts = items.flatMap(item => item.applied.permanentlyDeletedWorkoutIds);
+
     const invalidatedWorkouts = items.filter(item => !isTemplateEnrollment(item)).flatMap(item => (
         [...item.applied.changedWorkoutIds, ...item.applied.permanentlyDeletedWorkoutIds].filter(id => (
             item.applied.before.workouts.get(id)?.planId !== item.applied.after.workouts.get(id)?.planId
@@ -555,15 +600,19 @@ function estimateBatchWriteCount(
             || !item.applied.after.workouts.has(id)
         ))
     ));
+
     const pastCleanupWorkouts = items.flatMap(item => {
         const operation = item.request.operation;
+
         return (operation.kind === 'delete-workout' || operation.kind === 'permanently-delete-workout')
             ? [operation.workoutId] : [];
     });
+
     const historyWrites = items.reduce((total, item) => total
         + item.revisions.planRevisions.size
         + [...item.revisions.planRevisionChunks.values()].reduce((sum, chunks) => sum + chunks.length, 0)
         + item.revisions.standaloneWorkoutRevisions.size, 0);
+
     return 2 // Final state plus one reconciliation marker.
         + (reconciliationWorkoutTargets(items)?.length ?? 0)
         + uniqueDocumentCount(affectedPlans.filter(id => final.plans.has(id)))
@@ -581,32 +630,45 @@ function estimateBatchWriteCount(
 
 function assertBoundedBatchWritePayload(items: readonly AppliedBatchItem[], additionalWriteBudget: number): void {
     const final = items[items.length - 1]?.applied.after;
+
     if (!final) return;
     const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value), 'utf8') + 1024;
+
     let estimated = 8 * 1024 + bytes(final.state) + additionalWriteBudget * 1024
         + (reconciliationWorkoutTargets(items)?.length ?? 0) * 1024;
+
     const patchShiftedWorkouts = items.length === 1 && items[0].request.operation.kind === 'shift-plan';
+
     for (const planId of new Set(items.flatMap(item => item.applied.affectedPlanIds))) {
         const plan = final.plans.get(planId);
+
         if (plan) estimated += bytes(plan);
     }
+
     for (const workoutId of new Set(items.flatMap(item => item.applied.changedWorkoutIds))) {
         const workout = final.workouts.get(workoutId);
+
         if (workout) estimated += patchShiftedWorkouts ? 1024 : bytes(workout);
         const strength = final.strengthDetails?.get(workoutId);
+
         if (strength && items.some(item => !valuesEqual(
             item.applied.before.strengthDetails?.get(workoutId), item.applied.after.strengthDetails?.get(workoutId),
         ))) estimated += bytes(strength);
     }
+
     for (const item of items) {
         estimated += bytes(item.applied.response) + 2048; // Receipt, queue marker, and compact ancillary writes.
+
         for (const revision of item.revisions.planRevisions.values()) estimated += bytes(revision);
+
         for (const chunks of item.revisions.planRevisionChunks.values()) {
             for (const chunk of chunks) estimated += bytes(chunk);
         }
+
         for (const revision of item.revisions.standaloneWorkoutRevisions.values()) estimated += bytes(revision);
         estimated += item.applied.permanentlyDeletedWorkoutIds.length * 4096;
     }
+
     if (estimated > FIRESTORE_TRANSACTION_ESTIMATED_WRITE_BYTES_BUDGET) {
         if (items.length > 1) throw new TrainingScheduleBatchWriteLimitError();
         throw new TrainingScheduleOversizedMutationError(
@@ -624,21 +686,28 @@ export async function mutateTrainingScheduleBatchForUser(
     if (requests.length < 1 || requests.length > 25) {
         throw new TrainingScheduleMutationError('limit-exceeded', 'Apply between 1 and 25 Training changes at once.');
     }
+
     if (new Set(requests.map(request => request.mutationId)).size !== requests.length) {
         throw new TrainingScheduleMutationError('failed-precondition', 'Training mutation IDs must be unique within a batch.');
     }
+
     const additionalWriteBudget = options.additionalWriteBudget ?? 0;
+
     if (!Number.isInteger(additionalWriteBudget) || additionalWriteBudget < 0) {
         throw new TrainingScheduleMutationError('failed-precondition', 'The additional write budget must be a non-negative integer.');
     }
+
     const db = options.db ?? admin.firestore();
     const nowMs = options.nowMs ?? Date.now();
     const userRef = db.collection('users').doc(uid);
     const stateRef = userRef.collection('trainingPlanState').doc('current');
+
     const receiptRefs = requests.map(request => (
         stateRef.collection(TRAINING_PLAN_MUTATION_RECEIPTS_COLLECTION_ID).doc(request.mutationId)
     ));
+
     const requestHashes = requests.map(hashTrainingScheduleMutationRequest);
+
     const deletionTombstonesRef = stateRef.collection(
         TRAINING_SCHEDULE_DELETION_TOMBSTONES_COLLECTION_ID,
     );
@@ -661,29 +730,37 @@ export async function mutateTrainingScheduleBatchForUser(
         const receiptSnapshots = await Promise.all(receiptRefs.map(ref => transaction.get(ref)));
         const storedResponses: MutateTrainingScheduleResponseV1[] = [];
         let pendingStart = requests.length;
+
         for (let index = 0; index < receiptSnapshots.length; index += 1) {
             const receiptSnapshot = receiptSnapshots[index];
+
             if (!receiptSnapshot.exists) {
                 pendingStart = Math.min(pendingStart, index);
                 continue;
             }
+
             if (pendingStart !== requests.length) {
                 throw new TrainingScheduleMutationError(
                     'failed-precondition',
                     'This Training batch has a non-contiguous receipt history and cannot be resumed safely.',
                 );
             }
+
             const receipt = documentData(receiptSnapshot);
+
             if (receipt.requestHash !== requestHashes[index]) {
                 throw new TrainingScheduleMutationError(
                     'failed-precondition',
                     'This mutation ID was already used for a different request.',
                 );
             }
+
             storedResponses.push(parseStoredMutationResponse(receipt.response));
         }
+
         if (pendingStart === requests.length) {
             await options.transactionPostcondition?.(transaction, storedResponses);
+
             return storedResponses;
         }
 
@@ -691,16 +768,21 @@ export async function mutateTrainingScheduleBatchForUser(
 
         const pendingRequests = requests.slice(pendingStart);
         let snapshot = await readTrainingScheduleSnapshotInTransaction(transaction, userRef, pendingRequests);
+
         if (options.requireUncompletedWorkout) {
             const operation = pendingRequests[0]?.operation;
+
             if (pendingRequests.length !== 1 || operation.kind !== 'update-workout') {
                 throw new TrainingScheduleMutationError('failed-precondition', 'Replacement requires one workout update.');
             }
+
             const completion = await transaction.get(userRef.collection(TRAINING_WORKOUT_COMPLETIONS_COLLECTION_ID).doc(operation.workoutId));
+
             if (completion.exists || snapshot.workouts.get(operation.workoutId)?.lifecycle !== 'planned') {
                 throw new TrainingScheduleMutationError('failed-precondition', 'This workout is already completed or no longer planned.');
             }
         }
+
         const items: AppliedBatchItem[] = [];
         pendingRequests.forEach((request, offset) => {
             const item = prepareTrainingMutation(snapshot, request, nowMs + pendingStart + offset);
@@ -713,6 +795,7 @@ export async function mutateTrainingScheduleBatchForUser(
 
         if (deliveryItems.length) stageTrainingDeliveryReconciliation(transaction, db, uid, reconciliationWorkoutTargets(deliveryItems));
         const invalidatedWorkoutIds = new Set<string>();
+
         for (const item of deliveryItems) {
             for (const id of [...item.applied.changedWorkoutIds, ...item.applied.permanentlyDeletedWorkoutIds]) {
                 if (item.applied.before.workouts.get(id)?.planId !== item.applied.after.workouts.get(id)?.planId
@@ -722,19 +805,25 @@ export async function mutateTrainingScheduleBatchForUser(
                 }
             }
         }
+
         invalidatedWorkoutIds.forEach(id => invalidateTrainingWorkoutConsent(transaction, db, uid, id));
         const pastCleanupRequests = new Map<string, { mutationId: string; requestedAtMs: number; enabled: boolean; deletedAtMs?: number }>();
+
         for (const item of items) {
             const operation = item.request.operation;
+
             if (operation.kind !== 'delete-workout' && operation.kind !== 'permanently-delete-workout') continue;
+
             const deletedAtMs = operation.kind === 'delete-workout'
                 ? item.applied.after.workouts.get(operation.workoutId)?.deletedAtMs : undefined;
+
             pastCleanupRequests.set(operation.workoutId, {
                 mutationId: item.request.mutationId, requestedAtMs: item.nowMs,
                 enabled: operation.removePastProviderCopies === true,
                 ...(deletedAtMs === undefined ? {} : { deletedAtMs }),
             });
         }
+
         for (const [workoutId, authorization] of pastCleanupRequests) {
             stagePastWorkoutCleanup(transaction, db, uid, workoutId, authorization.mutationId,
                 authorization.requestedAtMs, authorization.enabled, authorization.deletedAtMs);
@@ -743,19 +832,26 @@ export async function mutateTrainingScheduleBatchForUser(
         const finalSnapshot = items[items.length - 1].applied.after;
         transaction.set(stateRef, cloneValue(finalSnapshot.state));
         const affectedPlanIds = new Set(items.flatMap(item => item.applied.affectedPlanIds));
+
         for (const planId of affectedPlanIds) {
             const plan = finalSnapshot.plans.get(planId);
+
             if (!plan) continue;
             const planRef = userRef.collection(TRAINING_PLANS_COLLECTION_ID).doc(planId);
             transaction.set(planRef, cloneValue(plan));
         }
+
         const changedWorkoutIds = new Set(items.flatMap(item => item.applied.changedWorkoutIds));
+
         const patchShiftedWorkouts = pendingRequests.length === 1
             && pendingRequests[0].operation.kind === 'shift-plan';
+
         for (const workoutId of changedWorkoutIds) {
             const workout = finalSnapshot.workouts.get(workoutId);
+
             if (!workout) continue;
             const workoutRef = userRef.collection(SCHEDULED_WORKOUTS_COLLECTION_ID).doc(workoutId);
+
             if (patchShiftedWorkouts) {
                 // A date shift never changes the structure. Avoid resending up
                 // to 400 full recipes in the atomic commit.
@@ -767,7 +863,9 @@ export async function mutateTrainingScheduleBatchForUser(
             } else {
                 transaction.set(workoutRef, cloneValue(workout));
             }
+
             const strength = finalSnapshot.strengthDetails?.get(workoutId);
+
             if (strength && items.some(item => !valuesEqual(
                 item.applied.before.strengthDetails?.get(workoutId), item.applied.after.strengthDetails?.get(workoutId),
             ))) transaction.set(
@@ -775,12 +873,16 @@ export async function mutateTrainingScheduleBatchForUser(
                 cloneValue(strength),
             );
         }
+
         for (const item of items) {
             for (const [planId, revision] of item.revisions.planRevisions) {
                 const planRef = userRef.collection(TRAINING_PLANS_COLLECTION_ID).doc(planId);
+
                 const revisionRef = planRef.collection(TRAINING_PLAN_REVISIONS_COLLECTION_ID)
                     .doc(trainingScheduleRevisionDocumentId(revision.revision));
+
                 transaction.create(revisionRef, cloneValue(revision));
+
                 for (const chunk of item.revisions.planRevisionChunks.get(planId) ?? []) {
                     transaction.create(
                         revisionRef.collection(TRAINING_PLAN_REVISION_CHUNKS_COLLECTION_ID)
@@ -789,6 +891,7 @@ export async function mutateTrainingScheduleBatchForUser(
                     );
                 }
             }
+
             for (const [workoutId, revision] of item.revisions.standaloneWorkoutRevisions) {
                 const workoutRef = userRef.collection(SCHEDULED_WORKOUTS_COLLECTION_ID).doc(workoutId);
                 transaction.create(
@@ -797,15 +900,19 @@ export async function mutateTrainingScheduleBatchForUser(
                 );
             }
         }
+
         const permanentlyDeletedWorkoutIds = new Set(items.flatMap(item => item.applied.permanentlyDeletedWorkoutIds));
+
         for (const workoutId of permanentlyDeletedWorkoutIds) {
             const deletingItem = items.find(item => item.applied.permanentlyDeletedWorkoutIds.includes(workoutId))!;
+
             const tombstone = buildTrainingScheduleDeletionTombstone(
                 'workout',
                 workoutId,
                 deletingItem.request.mutationId,
                 deletingItem.nowMs,
             );
+
             transaction.create(deletionTombstonesRef.doc(tombstone.entityIdHash), tombstone);
             transaction.create(trainingCleanupJobRef(db, uid, 'workout', workoutId), trainingCleanupJob(
                 'workout', workoutId, deletingItem.request.mutationId, deletingItem.nowMs,
@@ -817,6 +924,7 @@ export async function mutateTrainingScheduleBatchForUser(
         for (let offset = 0; offset < items.length; offset += 1) {
             const item = items[offset];
             const requestIndex = pendingStart + offset;
+
             const receipt: StoredMutationReceiptV1 = {
                 schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
                 requestHash: requestHashes[requestIndex],
@@ -824,25 +932,31 @@ export async function mutateTrainingScheduleBatchForUser(
                 createdAtMs: item.nowMs,
                 expireAt: Timestamp.fromMillis(item.nowMs + MUTATION_RECEIPT_RETENTION_MS),
             };
+
             transaction.create(receiptRefs[requestIndex], receipt);
         }
+
         const nextResponses = [...storedResponses, ...items.map(item => item.applied.response)];
         await options.transactionPostcondition?.(transaction, nextResponses);
+
         return nextResponses;
     });
 
     const permanentlyDeletedWorkoutIds = new Set(responses.flatMap(response => response.permanentlyDeletedWorkoutIds));
+
     for (const workoutId of permanentlyDeletedWorkoutIds) {
         await cleanupPermanentlyDeletedWorkoutData(db, uid, workoutId);
         const response = responses.find(item => item.permanentlyDeletedWorkoutIds.includes(workoutId))!;
         await finishTrainingCleanupJob(db, uid, 'workout', workoutId, response.mutationId, nowMs);
     }
+
     return responses;
 }
 
 function prepareTrainingMutation(snapshot: TrainingScheduleSnapshotV1, request: MutateTrainingScheduleRequestV1,
     nowMs: number): AppliedBatchItem {
     const applied = applyTrainingScheduleMutation(snapshot, request, nowMs);
+
     return { request, applied, revisions: buildTrainingScheduleRevisionWrites(applied, request, nowMs), nowMs };
 }
 
@@ -850,6 +964,7 @@ function assertTrainingBatchFitsTransaction(items: AppliedBatchItem[], additiona
     if (estimateBatchWriteCount(items, additionalWriteBudget) > FIRESTORE_TRANSACTION_WRITE_BUDGET) {
         throw new TrainingScheduleBatchWriteLimitError();
     }
+
     assertBoundedBatchWritePayload(items, additionalWriteBudget);
 }
 
@@ -866,6 +981,7 @@ export async function mutateTrainingScheduleForUser(
 ): Promise<MutateTrainingScheduleResponseV1> {
     try {
         const responses = await mutateTrainingScheduleBatchForUser(uid, [request], options);
+
         return responses[0];
     } catch (error) {
         if (request.operation.kind !== 'shift-plan' || options.transactionPrecondition
@@ -875,6 +991,7 @@ export async function mutateTrainingScheduleForUser(
                     && error.message.includes('deletion is in progress'))
                 || (error instanceof TrainingScheduleMutationError && error.code === 'revision-conflict'))) throw error;
         const { stageLargeTrainingPlanShiftForUser } = await import('./staged-shift');
+
         return stageLargeTrainingPlanShiftForUser(uid, request, options);
     }
 }

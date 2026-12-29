@@ -7,17 +7,23 @@ import { handleTemplateTool } from '../mcp/plan-templates.service';
 import { TEMPLATE_OUTPUTS } from '../mcp/plan-templates.schemas';
 
 const fixture = vi.hoisted(() => ({ db: null as Firestore | null }));
+
 vi.mock('firebase-admin', async original => ({ ...await original<object>(), firestore: () => fixture.db }));
+
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('plan template enrollment', { timeout: 30000 }, () => {
   if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) throw Error('Loopback emulator required.');
   const db = new Firestore({ projectId: 'demo-plan-templates' });
   fixture.db = db;
   const users: string[] = [];
   const options = { anchor: 'finish' as const, date: '2027-02-07', longDay: 0, pattern: 'standard' as const };
+
   async function setup() {
     const uid = randomUUID(), user = db.collection('users').doc(uid); users.push(uid);
-    await user.set({}); return { uid, user, access: ownerAccess(uid) };
+    await user.set({});
+
+    return { uid, user, access: ownerAccess(uid) };
   }
+
   afterAll(async () => { for (const uid of users) await db.recursiveDelete(db.collection('users').doc(uid)); await db.terminate(); });
   it('previews dates, creates one paused copy on concurrent confirmation and privately reuses the prescription', async () => {
     const { uid, user, access } = await setup();
@@ -97,8 +103,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('plan template enrollment'
     expect(await assistantPrivateTemplateAccess(uid,'chat')).toBe(false);
     const savedPlan = await applyEnrollment(access, (await previewEnrollment(access,'catalog','5k',1,options)).id);
     const template = await savePrivateTemplate(uid,savedPlan.planId,1);
+
     const input = (args: unknown) => ({uid,connectionId:'first-party-assistant-v1:chat',
       scopes:['training-plans:read','training-plans:write','private-plan-templates:read'], arguments:args});
+
     await expect(handleTemplateTool('list_training_plan_templates',input({source:'private'}))).rejects.toThrow(/enable/i);
     await assistantPrivateTemplateAccess(uid,'chat',true);
     const list = TEMPLATE_OUTPUTS.list_training_plan_templates.parse(await handleTemplateTool('list_training_plan_templates',input({source:'private'})));
@@ -132,8 +140,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('plan template enrollment'
     const listed = TEMPLATE_OUTPUTS.list_training_plan_templates.parse(await handleTemplateTool('list_training_plan_templates', input({source:'catalog'})));
     expect(listed.templates).toHaveLength(8);
     const fixed = listed.templates.find(t => t.scheduleMode === 'fixed')!;
+
     const dated = TEMPLATE_OUTPUTS.preview_training_plan_enrollment.parse(await handleTemplateTool('preview_training_plan_enrollment',
       input({ templateRef: fixed.templateRef, anchor: 'start', date: '2027-02-02' })));
+
     expect(dated.summary).toContain('2027-02-02 through 2027-03-01');
     expect(dated.summary).toContain('Workout spacing follows the template.');
     expect(listed.templates[0].scheduleMode).toBe('flexible');

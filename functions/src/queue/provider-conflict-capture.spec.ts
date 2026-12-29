@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(), file: vi.fn(), bucket: vi.fn(), snapshot: vi.fn(), warn: vi.fn(),
   runTransaction: vi.fn(), tokenRoot: vi.fn(),
 }));
+
 vi.mock('firebase-admin', () => ({
   firestore: () => ({
     runTransaction: mocks.runTransaction,
@@ -15,10 +16,12 @@ vi.mock('firebase-admin', () => ({
   }),
   storage: () => ({ bucket: mocks.bucket }),
 }));
+
 vi.mock('../service-token-store', async importOriginal => ({
   ...await importOriginal<typeof import('../service-token-store')>(),
   getServiceTokenRootDocumentRef: mocks.tokenRoot,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ warn: mocks.warn }));
 
 describe('provider conflict capture', () => {
@@ -56,6 +59,7 @@ describe('provider conflict capture', () => {
       ...review.fields, firebaseUserID: row.firebaseUserID, originalCollection: queueRef.parent.id, context: error.code,
     });
     const capture = () => review.capture(queueRef as Parameters<typeof review.capture>[0], failedRef as Parameters<typeof review.capture>[1]);
+
     return { review, bytes, capture, authorize };
   }
 
@@ -75,11 +79,17 @@ describe('provider conflict capture', () => {
   it.each(['live job', 'replaced failed job', 'foreign failed job', 'missing account', 'deletion tombstone', 'failed job removed'])(
     'does not upload with a %s', async scenario => {
       const { review, capture, authorize } = prepare();
+
       if (scenario === 'live job') results.set(queueRef.path, {});
+
       if (scenario === 'replaced failed job') results.get(failedRef.path)!.reviewCaptureId = 'different-revision';
+
       if (scenario === 'foreign failed job') results.get(failedRef.path)!.firebaseUserID = 'other-owner';
+
       if (scenario === 'missing account') results.delete('users/owner');
+
       if (scenario === 'deletion tombstone') results.set('userDeletionTombstones/owner', {});
+
       if (scenario === 'failed job removed') results.delete(failedRef.path);
       await capture();
       expect(authorize).not.toHaveBeenCalled();
@@ -103,23 +113,34 @@ describe('provider conflict capture', () => {
       results.set(root.path, { activeOAuthCredentialGeneration: 'generation-1' });
       results.set(accountRef.path, { ...credential });
       results.set(meta.path, { connectionState: 'connected', providerUserId: 'account' });
+
       if (scenario === 'replacement') {
         results.get(root.path)!.activeOAuthCredentialGeneration = 'generation-2';
         results.get(accountRef.path)!.tokenCredentialGeneration = 'generation-2';
       }
+
       if (scenario === 'disconnect pending') results.get(root.path)!.disconnectState = 'disconnect_pending';
+
       if (scenario === 'explicit disconnect' || scenario === 'expired explicit disconnect') {
         Object.assign(results.get(root.path)!, { disconnectOperationGeneration: 'operation',
           disconnectOperationLeaseExpiresAt: Date.now() + (scenario === 'explicit disconnect' ? 60_000 : -60_000) });
       }
+
       if (scenario === 'active projected account') results.get(meta.path)!.connectionAccounts = [{ providerUserId: 'account' }];
+
       if (scenario === 'removed projected account') results.get(meta.path)!.connectionAccounts = [];
+
       if (scenario === 'different projected account') results.get(meta.path)!.connectionAccounts = [{ providerUserId: 'another-account' }];
+
       if (scenario === 'unavailable connection') results.get(meta.path)!.connectionState = 'reconnect_required';
+
       if (scenario === 'wrong account') results.get(meta.path)!.providerUserId = 'another-account';
+
       if (scenario === 'missing token') results.delete(accountRef.path);
+
       const authorize = authorizeProviderConflictToken('owner', ServiceNames.GarminAPI, 'account', 'userID',
         { ref: accountRef, data: () => credential } as Parameters<typeof authorizeProviderConflictToken>[4]);
+
       const { capture } = prepare('fit', vi.fn(authorize));
       await capture();
       expect(mocks.save).toHaveBeenCalledTimes(scenario === 'active' || scenario === 'active projected account' ? 1 : 0);

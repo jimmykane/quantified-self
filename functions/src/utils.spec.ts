@@ -91,6 +91,7 @@ describe('utils', () => {
                 generateIDFromParts(['test', 'value']),
                 generateIDFromParts(['test', 'value']),
             ]);
+
             expect(results[0]).toBe(results[1]);
             expect(results[1]).toBe(results[2]);
         });
@@ -131,6 +132,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('http://localhost:4200'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(true);
         });
 
@@ -138,6 +140,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('https://localhost:4201'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(true);
         });
 
@@ -145,6 +148,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('http://localhost:8080'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(true);
         });
 
@@ -152,6 +156,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('https://quantified-self.io'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(true);
         });
 
@@ -159,6 +164,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('https://beta.quantified-self.io'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(true);
         });
 
@@ -166,6 +172,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('https://malicious-site.com'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(false);
         });
 
@@ -173,6 +180,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue(undefined),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(false);
         });
 
@@ -180,6 +188,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue(null),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(false);
         });
 
@@ -187,15 +196,18 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue(''),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(false);
         });
 
         it('should allow localhost with various port numbers', () => {
             const ports = [3000, 4200, 4201, 5000, 8080, 9000];
+
             for (const port of ports) {
                 const mockReq = {
                     get: vi.fn().mockReturnValue(`http://localhost:${port}`),
                 } as unknown as Parameters<typeof isCorsAllowed>[0];
+
                 expect(isCorsAllowed(mockReq)).toBe(true);
             }
         });
@@ -204,6 +216,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('https://quantified-self.io.evil.com'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(false);
         });
 
@@ -211,6 +224,7 @@ describe('utils', () => {
             const mockReq = {
                 get: vi.fn().mockReturnValue('https://staging.quantified-self.io'),
             } as unknown as Parameters<typeof isCorsAllowed>[0];
+
             expect(isCorsAllowed(mockReq)).toBe(false);
         });
     });
@@ -222,6 +236,7 @@ describe('utils', () => {
                     redirect_uri: 'https://quantified-self.io/callback',
                 },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             expect(determineRedirectURI(mockReq)).toBe('https://quantified-self.io/callback');
         });
 
@@ -229,6 +244,7 @@ describe('utils', () => {
             const mockReq = {
                 query: {},
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             // Should return empty string when redirect_uri is not provided
             expect(determineRedirectURI(mockReq)).toBe('');
         });
@@ -237,6 +253,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: null },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             // Should return empty string when redirect_uri is null
             expect(determineRedirectURI(mockReq)).toBe('');
         });
@@ -245,6 +262,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: '' },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             expect(determineRedirectURI(mockReq)).toBe('');
         });
 
@@ -252,6 +270,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: ['https://quantified-self.io/callback', 'second'] },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             // Should validly return the first element
             expect(determineRedirectURI(mockReq)).toBe('https://quantified-self.io/callback');
         });
@@ -260,6 +279,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: 'http://localhost:4200/auth/callback' },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             expect(determineRedirectURI(mockReq)).toBe('http://localhost:4200/auth/callback');
         });
 
@@ -267,6 +287,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: 'https://beta.quantified-self.io/auth/callback' },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             expect(determineRedirectURI(mockReq)).toBe('https://beta.quantified-self.io/auth/callback');
         });
 
@@ -274,6 +295,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: 'https://evil.com/callback' },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             expect(determineRedirectURI(mockReq)).toBe('');
         });
 
@@ -281,6 +303,7 @@ describe('utils', () => {
             const mockReq = {
                 query: { redirect_uri: 'https://quantified-self.io.evil.com/callback' },
             } as unknown as Parameters<typeof determineRedirectURI>[0];
+
             expect(determineRedirectURI(mockReq)).toBe('');
         });
     });

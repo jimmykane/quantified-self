@@ -22,6 +22,7 @@ import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 
 const USER_PROCESS_BATCH_SIZE = 10;
 const USER_SCAN_PAGE_SIZE = 500;
+
 const SERVICES_TO_DEAUTHORIZE: ReadonlyArray<ServiceNames> = [
     ServiceNames.SuuntoApp,
     ServiceNames.COROSAPI,
@@ -59,6 +60,7 @@ export const enforceSubscriptionLimits = onSchedule({
         }
 
         const snapshot = await query.get();
+
         if (snapshot.empty) {
             break;
         }
@@ -92,6 +94,7 @@ export const enforceSubscriptionLimits = onSchedule({
 
     if (pendingConnectedUserIds.size > 0) {
         logger.info(`Found ${pendingConnectedUserIds.size} connected-service users without users/{uid} doc. Processing token cleanup.`);
+
         const orphanUsers = Array.from(pendingConnectedUserIds).map((uid) => ({
             uid,
             hasConnectedServices: true,
@@ -202,12 +205,15 @@ async function deauthorizeConnectedServicesBestEffort(uid: string): Promise<void
 
             const outcome = await deauthorizeServiceForSubscriptionEnforcement(uid, serviceName);
             const retryableFailure = outcome.retryableDisconnectFailures?.[0];
+
             if (retryableFailure) {
                 const didMarkPending = await markServiceDisconnectPending(uid, serviceName, retryableFailure);
+
                 if (!didMarkPending) {
                     logger.warn(`[enforceSubscriptionLimits] Skipped pending ${serviceName} disconnect mark for ${uid} because the user is missing or deletion is in progress.`);
                     continue;
                 }
+
                 logger.warn(`[enforceSubscriptionLimits] ${serviceName} disconnect pending for ${uid} after retryable partner failure.`, {
                     serviceName,
                     uid,
@@ -228,6 +234,7 @@ async function deauthorizeConnectedServicesBestEffort(uid: string): Promise<void
 
 async function cleanupOrphanedUserRoots(uid: string): Promise<void> {
     const db = admin.firestore();
+
     const roots = [
         db.doc(`users/${uid}`),
         db.doc(`customers/${uid}`)
@@ -246,6 +253,7 @@ async function cleanupOrphanedUserRoots(uid: string): Promise<void> {
 async function reconcileClaimsWithMissingAuthCleanup(uid: string, hasConnectedServices: boolean): Promise<boolean> {
     try {
         await reconcileClaims(uid);
+
         return true;
     } catch (error) {
         if (!isAuthUserNotFoundError(error)) {
@@ -253,10 +261,13 @@ async function reconcileClaimsWithMissingAuthCleanup(uid: string, hasConnectedSe
         }
 
         logger.warn(`[enforceSubscriptionLimits] Auth user ${uid} not found during claim reconciliation. Cleaning orphaned Firestore roots.`);
+
         if (hasConnectedServices) {
             await deauthorizeConnectedServicesBestEffort(uid);
         }
+
         await cleanupOrphanedUserRoots(uid);
+
         return false;
     }
 }
@@ -264,6 +275,7 @@ async function reconcileClaimsWithMissingAuthCleanup(uid: string, hasConnectedSe
 async function ensureAuthUserExistsForFailSafe(uid: string, hasConnectedServices: boolean): Promise<boolean> {
     try {
         await admin.auth().getUser(uid);
+
         return true;
     } catch (error) {
         if (!isAuthUserNotFoundError(error)) {
@@ -271,10 +283,13 @@ async function ensureAuthUserExistsForFailSafe(uid: string, hasConnectedServices
         }
 
         logger.warn(`[enforceSubscriptionLimits] Auth user ${uid} not found before fail-safe grace write. Cleaning orphaned Firestore roots.`);
+
         if (hasConnectedServices) {
             await deauthorizeConnectedServicesBestEffort(uid);
         }
+
         await cleanupOrphanedUserRoots(uid);
+
         return false;
     }
 }
@@ -290,11 +305,13 @@ async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHi
             // Ensure claims are synced so backend checks recognize the grace period
             // This prevents "soft-lock" where a user has a grace period doc but missing Auth claims
             await reconcileClaimsWithMissingAuthCleanup(uid, hasConnectedServices);
+
             return;
         }
 
         if (userExists && !retiredBasic && !gracePeriodUntil && (hasConnectedServices || (!hasActiveSubscription && hasPaidHistory))) {
             const authUserExists = await ensureAuthUserExistsForFailSafe(uid, hasConnectedServices);
+
             if (!authUserExists) {
                 return;
             }
@@ -303,6 +320,7 @@ async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHi
             const newGracePeriodUntil = Timestamp.fromDate(
                 new Date(Date.now() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000)
             );
+
             logger.info(`FAIL-SAFE: No grace period found for non-pro user ${uid}. Initializing to ${newGracePeriodUntil.toDate().toISOString()}.`);
             await admin.firestore().doc(`users/${uid}/system/status`).set({
                 gracePeriodUntil: newGracePeriodUntil,

@@ -137,12 +137,14 @@ class SuuntoRouteSendAdapter implements RouteSendDestinationAdapter<SuuntoRouteU
       context,
       options?.skipPreviouslyAcceptedDestinationAccounts === true,
     );
+
     if (!uploadContext) {
       return {
         complete: true,
         alreadyAccepted: true,
       };
     }
+
     const result = onProviderAccepted
       ? await uploadGPXRouteToSuuntoApp(
         userID,
@@ -151,6 +153,7 @@ class SuuntoRouteSendAdapter implements RouteSendDestinationAdapter<SuuntoRouteU
         onProviderAccepted,
       )
       : await uploadGPXRouteToSuuntoApp(userID, preparedRoute.gpxContent, uploadContext);
+
     return {
       providerRouteId: result.providerRouteIds[0],
       complete: true,
@@ -182,6 +185,7 @@ class GarminRouteSendAdapter implements RouteSendDestinationAdapter<GarminRouteS
       {
         beforeProviderRequest: async () => {
           await assertRouteSendUserActive(userID, 'before_garmin_provider_request');
+
           if (await isServiceDisconnectPendingForUser(userID, ServiceNames.GarminAPI)) {
             throw new TokenUseSkippedForPendingDisconnectError(
               userID,
@@ -195,6 +199,7 @@ class GarminRouteSendAdapter implements RouteSendDestinationAdapter<GarminRouteS
     ).then(async (result) => {
       const acceptedResult = { ...result, complete: true };
       await onProviderAccepted?.(acceptedResult);
+
       return acceptedResult;
     });
   }
@@ -219,8 +224,10 @@ class WahooRouteSendAdapter implements RouteSendDestinationAdapter<void> {
       preparedRoute.routeId,
       preparedRoute.routeFile,
     );
+
     const providerResult = { providerRouteId: result.providerRouteId, complete: true };
     await onProviderAccepted?.(providerResult);
+
     return providerResult;
   }
 }
@@ -246,6 +253,7 @@ class COROSRouteSendAdapter implements RouteSendDestinationAdapter<COROSRouteSen
       preparedRoute.routeDocument,
       context,
     );
+
     const providerResult: RouteProviderSendResult = {
       providerRouteId: result.providerRouteId,
       complete: true,
@@ -254,7 +262,9 @@ class COROSRouteSendAdapter implements RouteSendDestinationAdapter<COROSRouteSen
         providerRouteId: result.providerRouteId,
       }],
     };
+
     await onProviderAccepted?.(providerResult);
+
     return providerResult;
   }
 }
@@ -270,6 +280,7 @@ const STRICT_ROUTE_DELIVERY_METADATA_DESTINATIONS = new Set<ServiceNames>([
   ServiceNames.GarminAPI,
   ServiceNames.COROSAPI,
 ]);
+
 const ROUTE_DELIVERY_METADATA_MAX_ATTEMPTS = 3;
 
 function normalizeNonEmptyString(value: unknown): string | null {
@@ -298,8 +309,10 @@ function getSuuntoRouteSendContext(
   skipPreviouslyAcceptedDestinationAccounts: boolean,
 ): SuuntoRouteUploadContext | null {
   let eligibleTokenRefs = context.tokenRefs;
+
   if (getRouteSourceServiceName(routeDocument) === ServiceNames.SuuntoApp) {
     const sourceProviderUserId = getRouteSourceProviderUserId(routeDocument);
+
     if (!sourceProviderUserId) {
       throw new RouteSendItemError(
         'SOURCE_SERVICE_BLOCKED',
@@ -320,6 +333,7 @@ function getSuuntoRouteSendContext(
   if (skipPreviouslyAcceptedDestinationAccounts) {
     const acceptedProviderUserIds = getPreviouslyAcceptedDestinationProviderUserIds(routeDocument, ServiceNames.SuuntoApp);
     eligibleTokenRefs = eligibleTokenRefs.filter(tokenRef => !acceptedProviderUserIds.has(tokenRef.providerUserId));
+
     if (eligibleTokenRefs.length === 0) {
       return null;
     }
@@ -338,7 +352,9 @@ function getPreviouslyAcceptedDestinationProviderUserIds(
   const summaries = Array.isArray(routeDocument.deliverySummaries)
     ? routeDocument.deliverySummaries
     : [];
+
   const matchingSummary = summaries.find(summary => summary?.serviceName === destinationServiceName);
+
   return new Set(
     (matchingSummary?.providerUserIds || [])
       .map(providerUserId => normalizeNonEmptyString(providerUserId))
@@ -352,6 +368,7 @@ export function getRouteSendAdapter(destinationServiceName: ServiceNames): Route
 
 export async function assertRouteSendUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -376,12 +393,14 @@ export async function prepareSavedRouteForSending(
   routeId: string,
 ): Promise<PreparedSavedRoute> {
   const routeSnapshot = await admin.firestore().doc(`users/${userID}/routes/${routeId}`).get();
+
   if (!routeSnapshot.exists) {
     throw new RouteSendItemError('NOT_FOUND', `Route ${routeId} was not found.`);
   }
 
   const routeDocument = routeSnapshot.data() as FirestoreRouteJSON;
   const sourceFile = getPrimaryOriginalRouteFile(routeDocument);
+
   if (!sourceFile) {
     throw new RouteSendItemError('NO_ORIGINAL_FILES', 'Saved route is missing its original source file.');
   }
@@ -397,6 +416,7 @@ export async function prepareSavedRouteForSending(
 
   const exporter = new RouteExporterGPX();
   const gpxContent = await exporter.getAsString(routeFile as RouteFileInterface);
+
   if (!gpxContent.trim()) {
     throw new RouteSendItemError('PARSE_FAILED', 'Generated GPX route content is empty.');
   }
@@ -419,6 +439,7 @@ function applySavedRouteNameForSending(
   routeFile.name = routeName;
 
   const routes = routeFile.getRoutes();
+
   if (routes.length === 1) {
     routes[0].name = routeName;
   }
@@ -434,6 +455,7 @@ function getSavedRouteNameForSending(routeDocument: FirestoreRouteJSON, routeId:
 
   for (const candidate of candidates) {
     const value = typeof candidate === 'string' ? candidate.trim() : '';
+
     if (value) {
       return value;
     }
@@ -445,6 +467,7 @@ function getSavedRouteNameForSending(routeDocument: FirestoreRouteJSON, routeId:
 function getPrimaryOriginalRouteFile(routeDocument: FirestoreRouteJSON): OriginalRouteFileMetaData | null {
   if (Array.isArray(routeDocument.originalFiles)) {
     const sourceFile = routeDocument.originalFiles.find(file => !!file?.path);
+
     if (sourceFile) {
       return sourceFile;
     }
@@ -463,6 +486,7 @@ function resolveSavedRouteSourceExtension(
     if (error instanceof RouteProcessingHttpStatusError) {
       throw new RouteSendItemError('PARSE_FAILED', error.message);
     }
+
     throw error;
   }
 }
@@ -471,8 +495,10 @@ async function downloadOriginalRouteFile(sourceFile: OriginalRouteFileMetaData):
   const bucket = sourceFile.bucket
     ? admin.storage().bucket(sourceFile.bucket)
     : admin.storage().bucket();
+
   try {
     const [data] = await bucket.file(sourceFile.path).download();
+
     return Buffer.from(data);
   } catch (error) {
     logger.warn('[RouteSendCore] Could not download saved route source file', {
@@ -480,23 +506,27 @@ async function downloadOriginalRouteFile(sourceFile: OriginalRouteFileMetaData):
       path: sourceFile.path,
       error,
     });
+
     if (isRetryableStorageDownloadError(error)) {
       throw Object.assign(new Error('Saved route source file could not be downloaded.'), {
         code: 'unavailable',
         statusCode: getStorageErrorStatusCode(error),
       });
     }
+
     throw new RouteSendItemError('SOURCE_FILE_UNAVAILABLE', 'Saved route source file could not be downloaded.');
   }
 }
 
 function getStorageErrorStatusCode(error: unknown): number | undefined {
   const directCode = Number((error as { code?: unknown } | null)?.code);
+
   if (Number.isFinite(directCode)) {
     return directCode;
   }
 
   const statusCode = Number((error as { statusCode?: unknown } | null)?.statusCode);
+
   return Number.isFinite(statusCode) ? statusCode : undefined;
 }
 
@@ -523,6 +553,7 @@ function maybeDecompressSavedRoutePayloadForSending(
     if (error instanceof RouteProcessingHttpStatusError) {
       throw new RouteSendItemError('PARSE_FAILED', error.message);
     }
+
     throw error;
   }
 }
@@ -533,14 +564,17 @@ async function parseSavedRoutePayloadForSending(
 ) {
   try {
     const routeFile = await parseRoutePayload(payloadForParsing, resolvedExtension);
+
     if (!routeFile.hasRoutes()) {
       throw new RouteProcessingHttpStatusError(400, 'No routes were found in the saved source file.');
     }
+
     return routeFile;
   } catch (error) {
     if (error instanceof RouteProcessingHttpStatusError) {
       throw new RouteSendItemError('PARSE_FAILED', error.message);
     }
+
     throw new RouteSendItemError('PARSE_FAILED', getRouteParsingFailureMessage(error, resolvedExtension));
   }
 }
@@ -567,6 +601,7 @@ export async function persistRouteDeliveryMetadataAfterSend(params: {
   const deliveryEntries = params.deliveries && params.deliveries.length > 0
     ? params.deliveries
     : [{ providerRouteId: params.providerRouteId || null }];
+
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= ROUTE_DELIVERY_METADATA_MAX_ATTEMPTS; attempt++) {
@@ -586,6 +621,7 @@ export async function persistRouteDeliveryMetadataAfterSend(params: {
             lastAttemptAt: new Date(),
           },
         });
+
         if (!persisted) {
           throw new RouteSendItemError(
             'DELIVERY_METADATA_PERSIST_FAILED',
@@ -593,6 +629,7 @@ export async function persistRouteDeliveryMetadataAfterSend(params: {
           );
         }
       }
+
       return;
     } catch (error) {
       lastError = error;
@@ -647,6 +684,7 @@ export function buildRouteSendFailureResult(
       message: error.message,
     };
   }
+
   if (isDestinationAuthRequiredError(error)) {
     return {
       routeId,
@@ -656,6 +694,7 @@ export function buildRouteSendFailureResult(
       message: error instanceof Error ? error.message : 'Reconnect the selected service and try again.',
     };
   }
+
   if (isDestinationPermissionRequiredError(error)) {
     return {
       routeId,
@@ -672,6 +711,7 @@ export function buildRouteSendFailureResult(
     destinationServiceName,
     error,
   });
+
   return {
     routeId,
     destinationServiceName,
@@ -706,6 +746,7 @@ export function buildTerminalRouteSendResults(
       routeIds,
       error,
     });
+
     return routeIds.map(routeId => ({
       routeId,
       destinationServiceName,
@@ -717,6 +758,7 @@ export function buildTerminalRouteSendResults(
 
   if (isDestinationAuthRequiredError(error)) {
     const message = error instanceof Error ? error.message : 'Reconnect the selected service and try again.';
+
     return routeIds.map(routeId => ({
       routeId,
       destinationServiceName,
@@ -725,8 +767,10 @@ export function buildTerminalRouteSendResults(
       message,
     }));
   }
+
   if (isDestinationPermissionRequiredError(error)) {
     const message = error.message || 'Grant the required destination permissions and reconnect before sending routes.';
+
     return routeIds.map(routeId => ({
       routeId,
       destinationServiceName,
@@ -735,6 +779,7 @@ export function buildTerminalRouteSendResults(
       message,
     }));
   }
+
   if (isDeliveryMetadataPersistenceError(error)) {
     return routeIds.map(routeId => ({
       routeId,
@@ -768,6 +813,7 @@ export function buildSendRoutesResponse(
   const successCount = results.filter(result => result.status === 'success').length;
   const skippedCount = results.filter(result => result.status === 'skipped').length;
   const failureCount = results.length - successCount - skippedCount;
+
   const status = successCount === results.length
     ? 'success'
     : successCount > 0 ? 'partial_success' : 'failure';

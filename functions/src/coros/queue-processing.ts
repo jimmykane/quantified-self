@@ -30,6 +30,7 @@ function requireQueueReference(
   if (!queueItem.ref) {
     throw new Error(`No document reference supplied for COROS queue item ${queueItem.id}`);
   }
+
   return queueItem.ref;
 }
 
@@ -37,9 +38,11 @@ function requireQueueRevisionIdentity(
   queueItem: COROSAPIWorkoutQueueItemInterface,
 ): string {
   const revisionIdentity = getCOROSQueueRevisionIdentity(queueItem);
+
   if (!revisionIdentity) {
     throw new Error(`No revision identity supplied for COROS queue item ${queueItem.id}`);
   }
+
   return revisionIdentity;
 }
 
@@ -50,6 +53,7 @@ function isQueueOwnedByUser(
   const storedUserID = typeof queueItem.firebaseUserID === 'string'
     ? queueItem.firebaseUserID.trim()
     : '';
+
   // Legacy rows predate the explicit owner field and remain bound through the
   // active token lookup. Every new webhook/history row must match exactly.
   return !storedUserID || storedUserID === userID;
@@ -63,9 +67,11 @@ export async function claimCOROSEventWriteRevision(
   const queueRef = requireQueueReference(queueItem);
   const processingRevision = requireQueueRevisionIdentity(queueItem);
   const db = admin.firestore();
+
   return db.runTransaction(async transaction => {
     const nowMs = Date.now();
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -76,11 +82,14 @@ export async function claimCOROSEventWriteRevision(
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'coros_event_write_claim', error);
     }
+
     if (deletionGuard.shouldSkip) return 'deleted_user';
 
     const snapshot = await transaction.get(queueRef);
+
     if (!snapshot.exists) return 'superseded';
     const current = snapshot.data() as Partial<COROSAPIWorkoutQueueItemInterface>;
+
     if (!isQueueOwnedByUser(current, userID)) return 'superseded';
     const activeLease = getActiveRevisionProcessingLease(current, nowMs);
 
@@ -98,6 +107,7 @@ export async function claimCOROSEventWriteRevision(
           ...clearRevisionProcessingLeaseUpdate(),
         });
       }
+
       return 'superseded';
     }
 
@@ -110,6 +120,7 @@ export async function claimCOROSEventWriteRevision(
       processingRevision,
       processingLeaseExpiresAt: nowMs + COROS_EVENT_WRITE_LEASE_MS,
     });
+
     return 'claimed';
   });
 }
@@ -124,9 +135,11 @@ export async function completeCOROSEventWriteRevision(
   const queueRef = requireQueueReference(queueItem);
   const processingRevision = requireQueueRevisionIdentity(queueItem);
   const db = admin.firestore();
+
   const completed = await db.runTransaction(async transaction => {
     const nowMs = Date.now();
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -137,11 +150,14 @@ export async function completeCOROSEventWriteRevision(
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'coros_event_write_completion', error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const snapshot = await transaction.get(queueRef);
+
     if (!snapshot.exists) return false;
     const current = snapshot.data() as Partial<COROSAPIWorkoutQueueItemInterface>;
+
     if (!isQueueOwnedByUser(current, userID)
       || current.processingOwner !== processingOwner
       || current.processingRevision !== processingRevision) {
@@ -163,6 +179,7 @@ export async function completeCOROSEventWriteRevision(
         ),
         ...clearRevisionProcessingLeaseUpdate(),
       });
+
       return true;
     }
 
@@ -174,9 +191,12 @@ export async function completeCOROSEventWriteRevision(
       dispatchedToCloudTask: null,
       ...clearRevisionProcessingLeaseUpdate(),
     });
+
     return false;
   });
+
   if (completed === true) recordImportCompletion(queueRef.parent?.id, additionalData);
+
   return QueueResult.Processed;
 }
 
@@ -190,6 +210,7 @@ export async function releaseCOROSEventWriteRevision(
   const db = admin.firestore();
   await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -199,11 +220,14 @@ export async function releaseCOROSEventWriteRevision(
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'coros_event_write_release', error);
     }
+
     if (deletionGuard.shouldSkip) return;
 
     const snapshot = await transaction.get(queueRef);
+
     if (!snapshot.exists) return;
     const current = snapshot.data() as Partial<COROSAPIWorkoutQueueItemInterface>;
+
     if (!isQueueOwnedByUser(current, userID)
       || current.processingOwner !== processingOwner
       || current.processingRevision !== processingRevision) {

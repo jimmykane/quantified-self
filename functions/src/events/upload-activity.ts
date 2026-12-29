@@ -65,6 +65,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 
 function getUnknownMethodResult(target: Record<string, unknown>, methodName: string): unknown {
   const method = target[methodName];
+
   if (typeof method !== 'function') {
     return undefined;
   }
@@ -108,9 +109,11 @@ function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
+
   if (typeof error === 'string') {
     return error;
   }
+
   return '';
 }
 
@@ -124,6 +127,7 @@ function hasGzipMagic(data: Buffer): boolean {
 
 function normalizeExtension(extension: string): string {
   const normalized = extension.trim().toLowerCase();
+
   return normalized.startsWith('.') ? normalized.slice(1) : normalized;
 }
 
@@ -149,19 +153,23 @@ function resolveExtensionFromFilename(filename?: string): string | null {
   }
 
   const name = basename(filename).toLowerCase().trim();
+
   if (!name.includes('.')) {
     return null;
   }
 
   const parts = name.split('.').filter(Boolean);
+
   if (parts.length < 2) {
     return null;
   }
 
   const ext = parts[parts.length - 1];
+
   if (ext === 'gz' && parts.length >= 3) {
     return `${parts[parts.length - 2]}.gz`;
   }
+
   return ext;
 }
 
@@ -178,6 +186,7 @@ function resolveUploadExtension(
   }
 
   const baseExtension = getBaseExtension(resolved);
+
   if (!isSupportedActivityFileBaseExtension(baseExtension)) {
     throw new HttpStatusError(400, `Unsupported file extension: ${baseExtension}. Supported: fit, gpx, tcx, json, sml.`);
   }
@@ -185,11 +194,13 @@ function resolveUploadExtension(
   if (resolved.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
 function resolveStoredExtension(resolvedExtension: string, payload: Buffer): string {
   const baseExtension = getBaseExtension(resolvedExtension);
+
   if (resolvedExtension.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
@@ -197,6 +208,7 @@ function resolveStoredExtension(resolvedExtension: string, payload: Buffer): str
   if (hasGzipMagic(payload)) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
@@ -217,12 +229,14 @@ function maybeDecompressPayloadForParsing(payload: Buffer, resolvedExtension: st
       maxDecompressedBytes: MAX_ACTIVITY_DECOMPRESSED_BYTES,
       resolvedExtension,
     });
+
     if ((error as { code?: unknown } | undefined)?.code === 'ERR_BUFFER_TOO_LARGE') {
       throw new HttpStatusError(
         400,
         `File is too large after decompression. Maximum decompressed size is ${MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL}.`,
       );
     }
+
     throw new HttpStatusError(400, 'Could not decompress uploaded payload.');
   }
 }
@@ -233,11 +247,13 @@ function resolveEventNameFromHeader(originalFilenameHeader?: string): string | n
   }
 
   const baseName = basename(originalFilenameHeader).trim();
+
   if (!baseName) {
     return null;
   }
 
   const noExtension = baseName.replace(/\.(fit|gpx|tcx|json|sml)(\.gz)?$/i, '').trim();
+
   return noExtension || null;
 }
 
@@ -246,9 +262,11 @@ function resolveOriginalFilename(
   originalFilenameHeader?: string,
 ): string | undefined {
   const trimmedEncodedHeader = encodedOriginalFilenameHeader?.trim();
+
   if (trimmedEncodedHeader) {
     try {
       const decodedFilename = decodeURIComponent(trimmedEncodedHeader).trim();
+
       if (decodedFilename) {
         return decodedFilename;
       }
@@ -258,6 +276,7 @@ function resolveOriginalFilename(
   }
 
   const trimmedOriginalFilename = originalFilenameHeader?.trim();
+
   return trimmedOriginalFilename || undefined;
 }
 
@@ -269,19 +288,23 @@ async function verifyFirebaseUserIDFromAuthorizationHeader(
   }
 
   const token = authorizationHeader.substring('Bearer '.length).trim();
+
   if (!token) {
     throw new HttpStatusError(401, 'Missing Firebase ID token.');
   }
 
   try {
     const decodedToken = await admin.auth().verifyIdToken(token, true);
+
     return decodedToken.uid;
   } catch (error) {
     logger.warn('[uploadActivity] Firebase ID token verification failed', error);
     const authErrorCode = (error as { code?: string } | undefined)?.code;
+
     if (authErrorCode === 'auth/id-token-revoked' || authErrorCode === 'auth/user-disabled') {
       throw new HttpStatusError(401, 'Session expired. Please sign in again.');
     }
+
     throw new HttpStatusError(401, 'Unauthenticated request.');
   }
 }
@@ -307,6 +330,7 @@ async function resolveUploadLimitForUser(userID: string): Promise<number | null>
   if (await hasProAccess(userID)) {
     return null;
   }
+
   return USAGE_LIMITS.free;
 }
 
@@ -317,6 +341,7 @@ async function getEventCountForUser(userID: string): Promise<number> {
     .collection('events')
     .count()
     .get();
+
   return countSnapshot.data().count;
 }
 
@@ -324,6 +349,7 @@ async function eventExistsForUser(userID: string, eventID: string): Promise<bool
   const snapshot = await admin.firestore()
     .doc(`users/${userID}/events/${eventID}`)
     .get();
+
   return snapshot.exists;
 }
 
@@ -379,6 +405,7 @@ function getStorageAdapter(userID: string, guard?: ManualImportGuard): StorageAd
       const file = admin.storage().bucket().file(targetPath);
       await saveChecksummedStorageFile(file, data);
       const [metadata] = await file.getMetadata();
+
       return { path: targetPath, generation: metadata.generation };
     },
     getBucketName: () => admin.storage().bucket().name,
@@ -395,6 +422,7 @@ async function persistProcessingMetadata(userID: string, eventID: string, source
 
   const processingRef = admin.firestore()
     .doc(`users/${userID}/events/${eventID}/metaData/processing`);
+
   await setEventDocumentIfUserActive(
     userID,
     'activity_upload_processing_metadata',
@@ -434,6 +462,7 @@ export const uploadActivity = onRequest({
 }, async (request, response) => {
   if (request.method !== 'POST') {
     response.status(405).json({ error: 'Method Not Allowed. Use POST.' });
+
     return;
   }
 
@@ -441,10 +470,12 @@ export const uploadActivity = onRequest({
     const userID = await verifyFirebaseUserIDFromAuthorizationHeader(request.header('authorization'));
     await verifyAppCheckHeader(request.header('X-Firebase-AppCheck') || request.header('x-firebase-appcheck'));
     await assertEventWriteUserActive(userID, 'activity_upload_start');
+
     const originalFilename = resolveOriginalFilename(
       request.header('X-Original-Filename-Encoded') || request.header('x-original-filename-encoded') || undefined,
       request.header('X-Original-Filename') || request.header('x-original-filename') || undefined,
     );
+
     const resolvedExtension = resolveUploadExtension(
       request.header('X-File-Extension') || request.header('x-file-extension') || undefined,
       originalFilename,
@@ -457,13 +488,16 @@ export const uploadActivity = onRequest({
   } catch (error) {
     if (isActivityIdentityConflict(error)) {
       response.status(409).json({ error: ACTIVITY_IDENTITY_CONFLICT_MESSAGE, code: error.code });
+
       return;
     }
+
     if (error instanceof EventWriteSkippedForDeletedUserError) {
       response.status(409).json({
         error: ACCOUNT_DELETION_UPLOAD_ERROR_MESSAGE,
         code: error.code,
       });
+
       return;
     }
 
@@ -475,6 +509,7 @@ export const uploadActivity = onRequest({
 
     if (error instanceof HttpStatusError) {
       response.status(error.status).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
+
       return;
     }
 

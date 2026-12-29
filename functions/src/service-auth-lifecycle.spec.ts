@@ -54,10 +54,13 @@ const {
       if (name !== 'tokens') {
         throw new Error(`Unexpected subcollection ${name}`);
       }
+
       return tokenCollectionRef;
     }),
   };
+
   const serviceMetaRef = { id: 'suuntoApp', path: 'users/firebase-user-123/meta/suuntoApp' };
+
   const suuntoWebhookBindingRef = {
     id: 'binding-digest',
     get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
@@ -226,6 +229,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     mockRunTransaction.mockReset().mockImplementation(async (callback: any) => callback({
       get: vi.fn(async (target: { get?: () => Promise<unknown> }) => {
         if (typeof target?.get !== 'function') throw new Error('Unexpected transaction get target');
+
         return target.get();
       }),
       delete: vi.fn(),
@@ -291,6 +295,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
   ] as const))('records unconfirmed %s revocation during %s before removing the last token', async (service, reason, flow, lane, provider) => {
     const tokenData = { serviceName: service, accessToken: 'PRIVATE_ACCESS', refreshToken: 'PRIVATE_REFRESH',
       expiresAt: Date.now() + 120_000, userName: 'PRIVATE_PROVIDER_ID' };
+
     tokenCollectionRef.get.mockResolvedValue({ empty: false, size: 1,
       docs: [{ id: 'PRIVATE_TOKEN_ID', ref: tokenRef, data: () => tokenData }] });
     tokenDocumentGet.mockResolvedValue({ exists: true, ref: tokenRef, data: () => tokenData });
@@ -300,11 +305,14 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         telemetryVersion: 1, event: 'outcome', flow, provider,
         lane, outcome: 'remote_unconfirmed',
       });
+
       return { tokenRootDeleted: true, remainingTokenCount: 0 };
     });
+
     const result = await cleanupServiceConnectionForUser('PRIVATE_UID', service, reason, {
       tokenResolver: async () => tokenData as Auth2ServiceTokenInterface,
     });
+
     expect(result).toMatchObject({ partnerDeauthorizeFailed: 1, deletedTokenCount: 1, preservedTokenCount: 0 });
     expect(mockDeleteLocalServiceToken).toHaveBeenCalledOnce();
     const telemetry = vi.mocked(logger.info).mock.calls.filter(call => call[0] === '[CleanupHealth]');
@@ -316,33 +324,43 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     'keeps revocation telemetry independent of %s', async scenario => {
       const tokenData = { serviceName: ServiceNames.SuuntoApp, accessToken: 'PRIVATE_ACCESS',
         refreshToken: 'PRIVATE_REFRESH', expiresAt: Date.now() + 120_000, userName: 'PRIVATE_PROVIDER_ID' };
+
       tokenCollectionRef.get.mockResolvedValue({ empty: false, size: 1,
         docs: [{ id: 'PRIVATE_TOKEN_ID', ref: tokenRef, data: () => tokenData }] });
       tokenDocumentGet.mockResolvedValue({ exists: true, ref: tokenRef, data: () => tokenData });
       mockDeleteLocalServiceToken.mockResolvedValue({ tokenRootDeleted: true, remainingTokenCount: 0 });
+
       if (scenario === 'retryable_partner_failure' || scenario === 'local_cleanup_failed') {
         mockAdapterDeauthorize.mockRejectedValueOnce(Object.assign(Error('PRIVATE_PARTNER_RESPONSE'), {
           statusCode: scenario === 'retryable_partner_failure' ? 503 : 400,
         }));
       }
+
       if (scenario === 'local_cleanup_failed') mockDeleteLocalServiceToken.mockRejectedValueOnce(Error('PRIVATE_DB_FAILURE'));
+
       const work = cleanupServiceConnectionForUser('PRIVATE_UID', ServiceNames.SuuntoApp,
         scenario === 'retryable_partner_failure' ? SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement
           : SERVICE_AUTH_CLEANUP_REASONS.UserDisconnect, {
           tokenResolver: async () => {
             if (scenario === 'refresh_failed') throw Object.assign(Error('PRIVATE_REFRESH_RESPONSE'), { statusCode: 401 });
+
             if (scenario === 'pending') throw Object.assign(Error('PRIVATE_PENDING'), { name: 'TokenUseSkippedForPendingDisconnectError' });
+
             return tokenData as Auth2ServiceTokenInterface;
           },
         });
+
       if (scenario === 'local_cleanup_failed') await expect(work).rejects.toThrow('Failed to fully clean up');
       else {
         const result = await work;
         expect(result.deletedTokenCount).toBe(scenario === 'pending' || scenario === 'retryable_partner_failure' ? 0 : 1);
+
         if (scenario === 'retryable_partner_failure') expect(result.retryableDisconnectFailures).toHaveLength(1);
       }
+
       const telemetry = vi.mocked(logger.info).mock.calls.filter(call => call[0] === '[CleanupHealth]');
       expect(telemetry).toHaveLength(scenario === 'pending' || scenario === 'success' ? 0 : 1);
+
       if (telemetry.length) expect(telemetry[0][1]).toMatchObject({ outcome: 'remote_unconfirmed', provider: 'SuuntoApp' });
       expect(JSON.stringify(telemetry)).not.toContain('PRIVATE_');
     },
@@ -354,6 +372,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       updateTime: makeTimestamp(1, 100_000),
       ref: tokenRef,
     };
+
     const latestTokenSnapshot: any = {
       exists: true,
       id: 'suunto-user',
@@ -428,9 +447,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     );
 
     expect(resolution.kind).toBe('terminal_error');
+
     if (resolution.kind !== 'terminal_error') {
       throw new Error('Expected terminal_error resolution');
     }
+
     expect(resolution.error).toMatchObject({
       providerErrorCode: 'provider_auth_failed',
       providerErrorMessage: 'Provider authentication failed.',
@@ -446,6 +467,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       updateTime: makeTimestamp(1, 100_000),
       ref: tokenRef,
     };
+
     const latestTokenSnapshot: any = {
       exists: true,
       id: 'suunto-user',
@@ -455,6 +477,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         accessToken: 'replacement-access',
       }),
     };
+
     const transactionDelete = vi.fn();
 
     mockRunTransaction.mockImplementationOnce(async (callback: any) => callback({
@@ -503,6 +526,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         accessToken: 'stale-access',
       }),
     };
+
     const transactionDelete = vi.fn();
 
     mockRunTransaction.mockImplementationOnce(async (callback: any) => callback({
@@ -510,21 +534,26 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         if (ref === tokenRef) {
           return currentTokenSnapshot;
         }
+
         if (ref === tokenCollectionRef) {
           return { docs: [currentTokenSnapshot] };
         }
+
         if (ref === tokenRootRef) {
           return {
             exists: true,
             data: () => ({}),
           };
         }
+
         if (ref === serviceMetaRef) {
           return { exists: true, data: () => ({ connectionStateGeneration: 'connection-generation-1' }) };
         }
+
         if (ref === suuntoWebhookBindingRef) {
           return { exists: false, data: () => undefined };
         }
+
         throw new Error('Unexpected transaction get target');
       }),
       delete: transactionDelete,
@@ -557,9 +586,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     );
 
     expect(resolution.kind).toBe('terminal_error');
+
     if (resolution.kind !== 'terminal_error') {
       throw new Error('Expected terminal_error resolution');
     }
+
     expect(transactionDelete).toHaveBeenCalledWith(tokenRef);
     expect(transactionDelete).toHaveBeenCalledWith(tokenRootRef);
     expect(mockMarkServiceReconnectRequired).toHaveBeenCalledWith(
@@ -590,25 +621,32 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       ref: tokenRef,
       data: () => ({ accessToken: 'stale-access', wahooUserID: 'wahoo-account-a' }),
     };
+
     const legacyTokenSnapshot: any = {
       exists: true,
       id: 'wahoo-account-b',
       ref: { id: 'wahoo-account-b' },
       data: () => ({ accessToken: 'legacy-access', wahooUserID: 'wahoo-account-b' }),
     };
+
     const transactionDelete = vi.fn();
 
     mockRunTransaction.mockImplementationOnce(async (callback: any) => callback({
       get: vi.fn(async (ref: unknown) => {
         if (ref === tokenRef) return currentTokenSnapshot;
+
         if (ref === tokenCollectionRef) return { docs: [currentTokenSnapshot, legacyTokenSnapshot] };
+
         if (ref === tokenRootRef) return { exists: true, data: () => ({}) };
+
         if (ref === serviceMetaRef) {
           return { exists: true, data: () => ({ connectionStateGeneration: 'connection-generation-1' }) };
         }
+
         if (ref === suuntoWebhookBindingRef) {
           return { exists: false, data: () => undefined };
         }
+
         throw new Error('Unexpected transaction get target');
       }),
       delete: transactionDelete,
@@ -655,6 +693,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         requireMissingToken: tokenRef,
       },
     );
+
     if (resolution.kind === 'terminal_error') {
       expect(resolution.error.cleanupOutcome).toMatchObject({
         connectionStateUpdate: 'reconnect_required',
@@ -673,6 +712,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         accessToken: 'stale-access',
       }),
     };
+
     const transactionDelete = vi.fn();
 
     mockRunTransaction.mockImplementationOnce(async (callback: any) => callback({
@@ -680,9 +720,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         if (ref === tokenRef) {
           return currentTokenSnapshot;
         }
+
         if (ref === tokenCollectionRef) {
           return { docs: [currentTokenSnapshot] };
         }
+
         if (ref === tokenRootRef) {
           return {
             exists: true,
@@ -692,12 +734,15 @@ describe('service-auth-lifecycle terminal auth handling', () => {
             }),
           };
         }
+
         if (ref === serviceMetaRef) {
           return { exists: true, data: () => ({ connectionStateGeneration: 'connection-generation-1' }) };
         }
+
         if (ref === suuntoWebhookBindingRef) {
           return { exists: false, data: () => undefined };
         }
+
         throw new Error('Unexpected transaction get target');
       }),
       delete: transactionDelete,
@@ -730,9 +775,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     );
 
     expect(resolution.kind).toBe('terminal_error');
+
     if (resolution.kind !== 'terminal_error') {
       throw new Error('Expected terminal_error resolution');
     }
+
     expect(transactionDelete).toHaveBeenCalledWith(tokenRef);
     expect(transactionDelete).not.toHaveBeenCalledWith(tokenRootRef);
     expect(mockMarkServiceReconnectRequired).toHaveBeenCalledWith(
@@ -767,6 +814,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         tokenCredentialGeneration: 'failed-generation',
       }),
     };
+
     mockRunTransaction.mockRejectedValueOnce(new Error('firestore delete failed'));
 
     const resolution = await handleTerminalServiceAuthFailure(
@@ -838,9 +886,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
 
     expect(mockRecursiveDelete).toHaveBeenCalledWith(orphanRef);
     expect(resolution.kind).toBe('terminal_error');
+
     if (resolution.kind !== 'terminal_error') {
       throw new Error('Expected terminal_error resolution');
     }
+
     expect(resolution.error.cleanupOutcome).toMatchObject({
       deletedTokenCount: 1,
       localCleanupStatus: 'completed',
@@ -880,9 +930,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
 
     expect(mockRecursiveDelete).toHaveBeenCalledWith(orphanRef);
     expect(resolution.kind).toBe('terminal_error');
+
     if (resolution.kind !== 'terminal_error') {
       throw new Error('Expected terminal_error resolution');
     }
+
     expect(resolution.error.cleanupOutcome).toMatchObject({
       deletedTokenCount: 0,
       localCleanupStatus: 'partial',
@@ -943,6 +995,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     });
 
     const guard = vi.fn().mockResolvedValue(false);
+
     const outcome = await cleanupServiceTokenById(
       'firebase-user-123',
       ServiceNames.WahooAPI,
@@ -1022,12 +1075,14 @@ describe('service-auth-lifecycle terminal auth handling', () => {
   it('uses the post-refresh token version when explicit disconnect deletes its own refreshed credential', async () => {
     const oldUpdateTime = makeTimestamp(1, 100_000);
     const refreshedUpdateTime = makeTimestamp(2, 100_000);
+
     const refreshedTokenData = {
       serviceName: ServiceNames.GarminAPI,
       accessToken: 'refreshed-access-token',
       refreshToken: 'refreshed-refresh-token',
       expiresAt: Date.now() + 60_000,
     };
+
     tokenCollectionRef.get.mockResolvedValueOnce({
       empty: false,
       size: 1,
@@ -1045,12 +1100,14 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         },
       ],
     });
+
     const refreshedSnapshot = {
       exists: true,
       ref: tokenRef,
       updateTime: refreshedUpdateTime,
       data: () => refreshedTokenData,
     };
+
     tokenDocumentGet.mockResolvedValue(refreshedSnapshot);
     mockDeleteLocalServiceToken.mockImplementationOnce(async (
       _userID: string,
@@ -1063,6 +1120,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
           ? { exists: false, data: () => undefined }
           : refreshedSnapshot),
       });
+
       return {
         tokenRootDeleted: true,
         tokenRootPreservedForOAuthFlow: false,
@@ -1712,6 +1770,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       dateCreated: 1,
       dateRefreshed: 2,
     };
+
     tokenCollectionRef.get.mockResolvedValueOnce({
       empty: false,
       size: 1,
@@ -1783,6 +1842,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       tokenRootPreservedForOAuthFlow: false,
       remainingTokenCount: 0,
     });
+
     const deletionGuardSkip = Object.assign(new Error('Skipping suuntoApp token use because user is missing'), {
       name: 'TokenRefreshSkippedForDeletedUserError',
     });
@@ -1824,6 +1884,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       dateCreated: 1,
       dateRefreshed: 2,
     };
+
     tokenCollectionRef.get.mockResolvedValueOnce({
       empty: false,
       size: 1,
@@ -1882,22 +1943,27 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       dateRefreshed: 2,
       tokenCredentialGeneration: 'credential-a',
     };
+
     const originalGuard = {
       disconnectGeneration: 'disconnect-generation-a',
       oauthCredentialGeneration: 'oauth-generation-a',
     };
+
     const originalUpdateTime = {
       isEqual: (other: unknown) => other === originalUpdateTime,
     };
+
     const replacementUpdateTime = {
       isEqual: (other: unknown) => other === replacementUpdateTime,
     };
+
     const tokenSnapshot = {
       id: tokenRef.id,
       ref: tokenRef,
       updateTime: originalUpdateTime,
       data: () => originalTokenData,
     };
+
     tokenCollectionRef.get.mockResolvedValue({
       empty: false,
       size: 1,
@@ -1927,6 +1993,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
               }),
             };
           }
+
           if (target === tokenRef) {
             return {
               exists: true,
@@ -1936,9 +2003,11 @@ describe('service-auth-lifecycle terminal auth handling', () => {
               data: () => ({ ...originalTokenData }),
             };
           }
+
           throw new Error('Unexpected transaction get target');
         }),
       });
+
       return {
         tokenRootDeleted: false,
         tokenRootPreservedForOAuthFlow: true,
@@ -1971,6 +2040,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       dateCreated: 1,
       dateRefreshed: 2,
     };
+
     tokenCollectionRef.get.mockResolvedValueOnce({
       empty: false,
       size: 1,
@@ -2029,10 +2099,12 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         },
       ],
     });
+
     const originalGuard = {
       disconnectGeneration: 'disconnect-generation-a',
       oauthCredentialGeneration: 'credential-generation-a',
     };
+
     tokenRootRef.get
       .mockResolvedValueOnce({
         exists: true,
@@ -2089,12 +2161,14 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         }),
       }],
     });
+
     const guard = {
       disconnectGeneration: null,
       oauthCredentialGeneration: null,
       oauthFlowGeneration: 'disconnect-flow-1',
       disconnectOperationGeneration: 'disconnect-operation-1',
     };
+
     tokenRootRef.get.mockResolvedValueOnce({
       exists: true,
       data: () => ({
@@ -2122,10 +2196,12 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       size: 0,
       docs: [],
     });
+
     const originalGuard = {
       disconnectGeneration: 'disconnect-generation-a',
       oauthCredentialGeneration: 'credential-generation-a',
     };
+
     tokenRootRef.get.mockResolvedValueOnce({
       exists: true,
       data: () => ({
@@ -2167,6 +2243,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       expiresAt: Date.now() + 120_000,
       userName: 'suunto-user-id',
     };
+
     tokenCollectionRef.get.mockResolvedValueOnce({
       empty: false,
       size: 1,
@@ -2181,10 +2258,12 @@ describe('service-auth-lifecycle terminal auth handling', () => {
       ref: tokenRef,
       data: () => tokenData,
     });
+
     const guard = {
       disconnectGeneration: 'disconnect-generation-a',
       oauthCredentialGeneration: 'credential-generation-a',
     };
+
     const guardedRootSnapshot = {
       exists: true,
       data: () => ({
@@ -2193,6 +2272,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
         activeOAuthCredentialGeneration: guard.oauthCredentialGeneration,
       }),
     };
+
     tokenRootRef.get.mockResolvedValue(guardedRootSnapshot);
     mockDeleteLocalServiceToken.mockResolvedValueOnce({
       tokenRootDeleted: false,
@@ -2208,6 +2288,7 @@ describe('service-auth-lifecycle terminal auth handling', () => {
     mockRunTransaction.mockImplementation(async (callback: any) => callback({
       get: vi.fn(async (target: { get?: () => Promise<unknown> }) => {
         if (typeof target?.get !== 'function') throw new Error('Unexpected transaction get target');
+
         return target.get();
       }),
       delete: transactionDelete,

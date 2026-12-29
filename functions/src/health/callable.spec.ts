@@ -16,13 +16,17 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
     onCall: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('firebase-functions/logger', () => ({
     error: hoisted.loggerError,
 }));
+
 vi.mock('../../../shared/functions-manifest', () => ({
     FUNCTIONS_MANIFEST: { queryHealthRange: { region: 'europe-west2' } },
 }));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('./query', () => ({ readHealthRange: hoisted.readHealthRange }));
 
 import { queryHealthRange } from './callable';

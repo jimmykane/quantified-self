@@ -37,16 +37,20 @@ const {
 
   const mockCollectionGroup = vi.fn(() => {
     const predicates: Array<{ fieldName: string; value: string }> = [];
+
     const query = {
       where: (fieldName: string, _operator: string, value: string) => {
         predicates.push({ fieldName, value });
+
         return query;
       },
       get: vi.fn().mockImplementation(() => Promise.resolve(buildSnapshot(activeTokenDocs.filter((doc) => {
         const data = doc.data();
+
         return predicates.every(({ fieldName, value }) => data[fieldName] === value);
       })))),
     };
+
     return query;
   });
 

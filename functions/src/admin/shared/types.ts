@@ -28,6 +28,7 @@ export interface CountStats {
 }
 
 export type EventCountStats = CountStats;
+
 export type RouteCountStats = CountStats;
 
 export interface ConnectionCountStats {

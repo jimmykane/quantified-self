@@ -12,6 +12,7 @@ describe('COROS daily response parsing', () => {
   it('normalizes daily metrics, local sleep times, and detailed HRV points', () => {
     const firstTimestampSeconds = Date.parse('2026-05-17T01:00:00.000Z') / 1000;
     const secondTimestampSeconds = Date.parse('2026-05-17T02:00:00.000Z') / 1000;
+
     const parsed = parseCOROSDailyRecord({
       happenDay: 20260517,
       sleepStartTime: '2026-05-16 23:00:00',
@@ -104,6 +105,7 @@ describe('COROS daily response parsing', () => {
 
   it('bounds identity strings and accepts only whole COROS timezone units', () => {
     const oversizedTime = `2026-05-16 23:00:00${'x'.repeat(64)}`;
+
     const parsed = parseCOROSDailyRecord({
       happenDay: '20260517',
       sleepStartTime: oversizedTime,

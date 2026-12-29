@@ -20,13 +20,16 @@ export function isSameProviderRecording(saved: Record<string, unknown> | undefin
   const fields = service ? identityFields.get(service) : undefined;
 
   if (!saved || !fields || part(saved.serviceName) !== service) return false;
+
   if (!fields.every(field => part(saved[field]) !== null && part(saved[field]) === part(incoming[field]))) return false;
+
   if (service === ServiceNames.COROSAPI) {
     // Multipart workout exports must never borrow another component's activity IDs.
     for (const field of ['serviceWorkoutComponentKey', 'serviceWorkoutComponentIndex']) {
       if ((part(saved[field]) !== null || part(incoming[field]) !== null) && part(saved[field]) !== part(incoming[field])) return false;
     }
   }
+
   return true;
 }
 

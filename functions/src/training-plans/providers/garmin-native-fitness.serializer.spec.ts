@@ -13,6 +13,7 @@ describe('Garmin native fitness workout profiles', () => {
       { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 123 }, targets: [], note: 'Hold gently' },
       { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'manual' }, targets: [] },
     ] };
+
     const before = structuredClone(recipe);
     expect(assessPlannedWorkoutProviderMappingV1('garmin', recipe)).toMatchObject({ level: 'exact', issues: [] });
     const result = serializeGarminWorkoutV1(recipe, { name: 'Native fitness fixture', allowDegraded: false });
@@ -25,8 +26,10 @@ describe('Garmin native fitness workout profiles', () => {
     ]);
     expect(recipe).toEqual(before);
     expect(parseWorkoutStructureV1(JSON.parse(JSON.stringify(recipe)))).toEqual(before);
+
     const repetitions = { ...recipe, nodes: [{ kind: 'step', id: 'reps', purpose: 'work',
       ending: { kind: 'repetitions', repetitions: 10 }, targets: [] }] };
+
     expect(assessPlannedWorkoutProviderMappingV1('garmin', repetitions).level).toBe('unsupported');
     expect(() => serializeGarminWorkoutV1(repetitions, { name: 'No invented exercise details', allowDegraded: true })).toThrow();
   });

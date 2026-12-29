@@ -6,6 +6,7 @@ vi.mock('./android-provider-return', () => ({ stageAndroidProviderCallback: vi.f
 
 function request(overrides = {}) {
   const body = { state: 'android-suunto-' + 'a'.repeat(40), code: 'synthetic-code' };
+
   return {
     method: 'POST',
     path: '/android/provider-callback',

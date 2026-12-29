@@ -54,6 +54,7 @@ function toSafeString(value: unknown): string {
     if (value === undefined || value === null) {
         return '';
     }
+
     return `${value}`;
 }
 
@@ -61,6 +62,7 @@ function toErrorMessage(error: unknown): string {
     if (error instanceof Error) {
         return error.message;
     }
+
     return `${error}`;
 }
 
@@ -72,6 +74,7 @@ async function shouldSkipForUserDeletion(
 ): Promise<boolean> {
     try {
         const deletionGuard = await getUserDeletionGuardState(db, uid);
+
         if (!deletionGuard.shouldSkip) {
             return false;
         }
@@ -83,6 +86,7 @@ async function shouldSkipForUserDeletion(
             userExists: deletionGuard.userExists,
             deletionInProgress: deletionGuard.deletionInProgress,
         });
+
         return true;
     } catch (error) {
         throw new UserDeletionGuardReadError(uid, `sports_lib_reparse_scheduler:${phase}`, error);
@@ -97,6 +101,7 @@ async function writeReparseStatusUnlessUserDeleted(
 ): Promise<boolean> {
     try {
         await writeReparseStatus(uid, eventId, payload);
+
         return true;
     } catch (error) {
         if (isReparsePersistenceSkippedForUserDeletionError(error)) {
@@ -105,8 +110,10 @@ async function writeReparseStatusUnlessUserDeleted(
                 eventId,
                 phase,
             });
+
             return false;
         }
+
         throw error;
     }
 }
@@ -135,6 +142,7 @@ function shouldSkipBecauseNoOriginalFilesForTarget(
     if (!statusDocData) {
         return false;
     }
+
     return statusDocData.status === 'skipped'
         && statusDocData.reason === SPORTS_LIB_REPARSE_SKIP_REASON_NO_ORIGINAL_FILES
         && statusDocData.targetSportsLibVersion === targetSportsLibVersion;
@@ -149,9 +157,11 @@ function shouldSkipBecauseTerminalFailureForTarget(
         || statusDocData.targetSportsLibVersion !== targetSportsLibVersion) {
         return false;
     }
+
     if (statusDocData.terminalFailure === true) {
         return true;
     }
+
     return isSportsLibReparseTerminalFailureMessage(toSafeString(statusDocData.lastError));
 }
 
@@ -159,9 +169,11 @@ function isTerminalFailedReparseJob(jobData: Record<string, unknown> | undefined
     if (!jobData || jobData.status !== 'failed') {
         return false;
     }
+
     if (jobData.terminalFailure === true) {
         return true;
     }
+
     return isSportsLibReparseTerminalFailureMessage(toSafeString(jobData.lastError));
 }
 
@@ -169,6 +181,7 @@ function getProcessingVersionCode(value: unknown): number | null {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
         return null;
     }
+
     return value;
 }
 
@@ -179,27 +192,33 @@ function resolveOverrideCursor(
     if (rawCursorByUid === undefined || rawCursorByUid === null) {
         return { cursor: null, valid: true };
     }
+
     if (typeof rawCursorByUid !== 'object' || Array.isArray(rawCursorByUid)) {
         return { cursor: null, valid: false };
     }
 
     const rawCursor = (rawCursorByUid as Record<string, unknown>)[uid];
+
     if (rawCursor === undefined || rawCursor === null) {
         return { cursor: null, valid: true };
     }
+
     if (typeof rawCursor !== 'string' || !rawCursor || rawCursor.includes('/')) {
         return { cursor: null, valid: false };
     }
+
     return { cursor: rawCursor, valid: true };
 }
 
 function isEventProcessingMetadataDocPath(path: string): boolean {
     const processingMetadataSuffix = '/metaData/processing';
+
     if (!path.endsWith(processingMetadataSuffix)) {
         return false;
     }
 
     const eventPath = path.slice(0, -processingMetadataSuffix.length);
+
     return parseUidAndEventIdFromEventPath(eventPath) !== null;
 }
 
@@ -213,6 +232,7 @@ function resolveEnqueueSpreadSeconds(
     if (enqueueLimit <= 1) {
         return 1;
     }
+
     const idealSpreadSeconds = Math.ceil(enqueueLimit / SPORTS_LIB_REPARSE_TARGET_ENQUEUE_RPS);
 
     return clampNumber(
@@ -230,8 +250,10 @@ function calculateEnqueueDelaySeconds(
     if (enqueueSequence <= 0 || enqueueLimit <= 1) {
         return 1;
     }
+
     const denominator = Math.max(enqueueLimit - 1, 1);
     const scaled = Math.floor((enqueueSequence * enqueueSpreadSeconds) / denominator);
+
     return clampNumber(scaled, 1, enqueueSpreadSeconds);
 }
 
@@ -241,16 +263,19 @@ async function scanSportsLibReparse(): Promise<void> {
     const checkpointSnapshot = await checkpointRef.get();
     const checkpointData = checkpointSnapshot.data() as SportsLibReparseCheckpoint | undefined;
     const settings = resolveSportsLibReparseRuntimeSettings(checkpointData);
+
     if (!settings.configurationValid) {
         logger.warn('[sports-lib-reparse] Invalid runtime settings; scheduler disabled.', {
             settingsSource: settings.source,
         });
     }
+
     if (!settings.enabled) {
         logger.info('[sports-lib-reparse] Scheduler disabled.', {
             settingsSource: settings.source,
             targetUid: settings.targetUid,
         });
+
         return;
     }
 
@@ -271,23 +296,29 @@ async function scanSportsLibReparse(): Promise<void> {
     let enqueueReservationCount = 0;
     let lastProcessingDocPath: string | null = null;
     let lastProcessingVersionCode: number | null = null;
+
     const enqueuePacingMode: EnqueuePacingMode = settings.uidAllowlist && settings.uidAllowlist.size > 0
         ? 'override'
         : 'global';
+
     const enqueueSpreadSeconds = resolveEnqueueSpreadSeconds(settings.enqueueLimit);
     const hasReachedEnqueueLimit = (): boolean => enqueuedCount >= settings.enqueueLimit;
     const hasAvailableEnqueueSlot = (): boolean => (enqueuedCount + enqueueReservationCount) < settings.enqueueLimit;
+
     const tryAcquireEnqueueSlotLease = (): EnqueueSlotLease | null => {
         if (!hasAvailableEnqueueSlot()) {
             return null;
         }
+
         enqueueReservationCount++;
         let released = false;
+
         return {
             release: (): void => {
                 if (released) {
                     return;
                 }
+
                 released = true;
                 enqueueReservationCount--;
             },
@@ -305,13 +336,16 @@ async function scanSportsLibReparse(): Promise<void> {
 
         if (!parsed || eventData.syntheticDemo === true) {
             reservationLease?.release();
+
             return;
         }
+
         const { uid, eventId } = parsed;
 
         if (!reservationLease) {
             reservationLease = tryAcquireEnqueueSlotLease();
         }
+
         if (!reservationLease) {
             return;
         }
@@ -320,6 +354,7 @@ async function scanSportsLibReparse(): Promise<void> {
             if (!options?.skipCandidateCheck) {
                 try {
                     const needsReparse = await shouldEventBeReparsed(eventRef, targetSportsLibVersion);
+
                     if (!needsReparse) {
                         return;
                     }
@@ -328,6 +363,7 @@ async function scanSportsLibReparse(): Promise<void> {
                         eventPath: eventRef.path,
                         error: toErrorMessage(error),
                     });
+
                     return;
                 }
             }
@@ -335,19 +371,24 @@ async function scanSportsLibReparse(): Promise<void> {
             const statusSnapshot = await eventRef.collection('metaData').doc(SPORTS_LIB_REPARSE_STATUS_DOC_ID).get();
             const reparseStatusData = statusSnapshot.data() as Record<string, unknown> | undefined;
             const sourceFiles = extractSourceFiles(eventData);
+
             if (await hasUnchangedNonActivitySources(reparseStatusData, sourceFiles)) {
                 logger.info('[sports-lib-reparse] Skipping unchanged non-activity sources.', { uid, eventId, reason: reparseStatusData?.reason });
+
                 return;
             }
+
             if (shouldSkipBecauseNoOriginalFilesForTarget(reparseStatusData, targetSportsLibVersion)) {
                 return;
             }
+
             if (shouldSkipBecauseTerminalFailureForTarget(reparseStatusData, targetSportsLibVersion)) {
                 logger.info('[sports-lib-reparse] Skipping terminal failed reparse status.', {
                     uid,
                     eventId,
                     lastError: toSafeString(reparseStatusData?.lastError),
                 });
+
                 return;
             }
 
@@ -364,6 +405,7 @@ async function scanSportsLibReparse(): Promise<void> {
                     terminalFailure: FieldValue.delete(),
                     terminalFailureAt: FieldValue.delete(),
                 }, 'no_source_files');
+
                 return;
             }
 
@@ -381,6 +423,7 @@ async function scanSportsLibReparse(): Promise<void> {
             )) {
                 return;
             }
+
             if (existingJob.exists && isTerminalFailedReparseJob(existingJobData)) {
                 logger.info('[sports-lib-reparse] Skipping terminal failed reparse job.', {
                     jobId,
@@ -388,13 +431,16 @@ async function scanSportsLibReparse(): Promise<void> {
                     eventId,
                     lastError: toSafeString(existingJobData?.lastError),
                 });
+
                 return;
             }
 
             const routingDecision = resolveSportsLibReparseRoutingDecision(eventData);
+
             const previousSourceRetryGeneration = Number.isSafeInteger(existingJobData?.sourceRetryGeneration)
                 && (existingJobData?.sourceRetryGeneration as number) > 0
                 ? existingJobData?.sourceRetryGeneration as number : 0;
+
             // Completed skip tasks may still have reserved Cloud Tasks names. Use a
             // new generation for replaced originals, then retain it through retries.
             const sourceRetryGeneration = previousSourceRetryGeneration
@@ -436,6 +482,7 @@ async function scanSportsLibReparse(): Promise<void> {
             try {
                 if (await shouldSkipForUserDeletion(db, uid, eventId, 'before_task_enqueue')) {
                     await deleteReparseJobForUserDeletion(db, jobRef, jobId, uid, eventId, 'before_task_enqueue');
+
                     return;
                 }
 
@@ -444,10 +491,13 @@ async function scanSportsLibReparse(): Promise<void> {
                     settings.enqueueLimit,
                     enqueueSpreadSeconds,
                 );
+
                 enqueueAttemptSequence++;
+
                 const enqueueTask = routingDecision.processingTier === 'heavy'
                     ? enqueueSportsLibReparseHeavyTask
                     : enqueueSportsLibReparseTask;
+
                 const taskCreated = await monitorReparseEnqueue(routingDecision.processingTier, () => sourceRetryGeneration
                     ? enqueueTask(jobId, {
                         taskNameSuffix: `source-${sourceRetryGeneration}`,
@@ -456,14 +506,18 @@ async function scanSportsLibReparse(): Promise<void> {
                     : enqueueDelaySeconds > 1
                         ? enqueueTask(jobId, enqueueDelaySeconds)
                         : enqueueTask(jobId));
+
                 if (taskCreated) {
                     enqueuedCount++;
                 } else {
                     const errorMessage = `Cloud Task was not created because a task name already exists for job ${jobId}.`;
+
                     if (await shouldSkipForUserDeletion(db, uid, eventId, 'before_task_not_created_write')) {
                         await deleteReparseJobForUserDeletion(db, jobRef, jobId, uid, eventId, 'before_task_not_created_write');
+
                         return;
                     }
+
                     await jobRef.set({
                         status: 'failed',
                         updatedAt: FieldValue.serverTimestamp(),
@@ -480,10 +534,13 @@ async function scanSportsLibReparse(): Promise<void> {
                 }
             } catch (error) {
                 const errorMessage = toErrorMessage(error);
+
                 if (await shouldSkipForUserDeletion(db, uid, eventId, 'before_enqueue_failure_write')) {
                     await deleteReparseJobForUserDeletion(db, jobRef, jobId, uid, eventId, 'before_enqueue_failure_write');
+
                     return;
                 }
+
                 await jobRef.set({
                     status: 'failed',
                     updatedAt: FieldValue.serverTimestamp(),
@@ -506,6 +563,7 @@ async function scanSportsLibReparse(): Promise<void> {
             const remainingScan = settings.scanLimit - scannedCount;
             const resolvedPreviousCursor = resolveOverrideCursor(previousCursorByUID, uid);
             const previousCursor = resolvedPreviousCursor.cursor;
+
             if (!resolvedPreviousCursor.valid) {
                 logger.warn('[sports-lib-reparse] Invalid targeted checkpoint cursor; restarting user scan.', {
                     uid,
@@ -531,16 +589,19 @@ async function scanSportsLibReparse(): Promise<void> {
             }
 
             const userSnapshot = await userQuery.get();
+
             if (userSnapshot.empty) {
                 nextCursorByUID[uid] = null;
                 continue;
             }
 
             let lastProcessedDocId: string | null = null;
+
             for (const eventDoc of userSnapshot.docs) {
                 if (hasReachedEnqueueLimit()) {
                     break;
                 }
+
                 scannedCount++;
                 lastProcessedDocId = eventDoc.id;
                 await processEventData(eventDoc.ref, eventDoc.data() as Record<string, unknown>);
@@ -573,12 +634,14 @@ async function scanSportsLibReparse(): Promise<void> {
             enqueueSpreadSeconds,
             nextCursorByUID,
         });
+
         return;
     }
 
     const rawCursorProcessingDocPath = checkpointData?.cursorProcessingDocPath;
     const rawCursorProcessingVersionCode = checkpointData?.cursorProcessingVersionCode;
     const storedCursorProcessingVersionCode = getProcessingVersionCode(rawCursorProcessingVersionCode);
+
     const hasStoredProcessingCursor = (
         rawCursorProcessingDocPath !== undefined
         && rawCursorProcessingDocPath !== null
@@ -586,11 +649,14 @@ async function scanSportsLibReparse(): Promise<void> {
         rawCursorProcessingVersionCode !== undefined
         && rawCursorProcessingVersionCode !== null
     );
+
     const hasValidProcessingCursor = typeof rawCursorProcessingDocPath === 'string'
         && isEventProcessingMetadataDocPath(rawCursorProcessingDocPath)
         && storedCursorProcessingVersionCode !== null;
+
     const cursorProcessingDocPath = hasValidProcessingCursor ? rawCursorProcessingDocPath : null;
     const cursorProcessingVersionCode = hasValidProcessingCursor ? storedCursorProcessingVersionCode : null;
+
     if (hasStoredProcessingCursor && !hasValidProcessingCursor) {
         logger.warn('[sports-lib-reparse] Invalid global checkpoint cursor; restarting from the beginning.');
     }
@@ -607,6 +673,7 @@ async function scanSportsLibReparse(): Promise<void> {
     }
 
     const processingSnapshot = await query.get();
+
     if (processingSnapshot.empty) {
         await checkpointRef.set({
             cursorProcessingDocPath: null,
@@ -618,26 +685,32 @@ async function scanSportsLibReparse(): Promise<void> {
             targetSportsLibVersion,
         }, { merge: true });
         logger.info('[sports-lib-reparse] No processing metadata candidates found for scan.');
+
         return;
     }
 
     let stoppedByEnqueueLimit = false;
     const inFlightProcessing = new Set<Promise<ProcessingTaskResult>>();
+
     for (const processingDoc of processingSnapshot.docs) {
         while (inFlightProcessing.size >= SPORTS_LIB_REPARSE_SCAN_CONCURRENCY || !hasAvailableEnqueueSlot()) {
             if (inFlightProcessing.size === 0) {
                 stoppedByEnqueueLimit = hasReachedEnqueueLimit();
                 break;
             }
+
             const settledTask = await Promise.race(inFlightProcessing);
             inFlightProcessing.delete(settledTask.trackedPromise);
+
             if (!settledTask.ok) {
                 throw settledTask.error;
             }
         }
+
         if (stoppedByEnqueueLimit) {
             break;
         }
+
         scannedCount++;
         const processingData = processingDoc.data() as Record<string, unknown>;
         const processingVersion = `${processingData.sportsLibVersion ?? ''}`;
@@ -667,6 +740,7 @@ async function scanSportsLibReparse(): Promise<void> {
         }
 
         let computedVersionCode: number;
+
         try {
             computedVersionCode = sportsLibVersionToCode(processingVersion);
         } catch (error) {
@@ -678,6 +752,7 @@ async function scanSportsLibReparse(): Promise<void> {
             });
             continue;
         }
+
         if (computedVersionCode !== processingVersionCode) {
             logger.warn('[sports-lib-reparse] Mismatched processing metadata version/code; skipping doc.', {
                 processingDocPath: processingDoc.ref.path,
@@ -689,6 +764,7 @@ async function scanSportsLibReparse(): Promise<void> {
         }
 
         const eventRef = processingDoc.ref.parent.parent;
+
         if (!eventRef) {
             logger.warn('[sports-lib-reparse] Could not resolve parent event from processing metadata path.', {
                 processingDocPath: processingDoc.ref.path,
@@ -701,25 +777,32 @@ async function scanSportsLibReparse(): Promise<void> {
         }
 
         const reservationLease = tryAcquireEnqueueSlotLease();
+
         if (!reservationLease) {
             stoppedByEnqueueLimit = hasReachedEnqueueLimit();
+
             if (stoppedByEnqueueLimit) {
                 break;
             }
+
             continue;
         }
 
         const processPromise = (async (): Promise<void> => {
             let activeReservationLease: EnqueueSlotLease | null = reservationLease;
+
             try {
                 const eventSnapshot = await eventRef.get();
+
                 if (!eventSnapshot.exists) {
                     logger.warn('[sports-lib-reparse] Skipping stale processing metadata because parent event is missing.', {
                         processingDocPath: processingDoc.ref.path,
                         eventPath: eventRef.path,
                     });
+
                     return;
                 }
+
                 const inheritedReservationLease = activeReservationLease;
                 activeReservationLease = null;
                 await processEventData(eventRef, eventSnapshot.data() as Record<string, unknown>, {
@@ -730,6 +813,7 @@ async function scanSportsLibReparse(): Promise<void> {
                 activeReservationLease?.release();
             }
         })();
+
         const trackedPromise = processPromise.then(
             (): ProcessingTaskResult => ({
                 trackedPromise,
@@ -741,6 +825,7 @@ async function scanSportsLibReparse(): Promise<void> {
                     eventPath: eventRef.path,
                     error: toErrorMessage(error),
                 });
+
                 return {
                     trackedPromise,
                     ok: false,
@@ -748,11 +833,13 @@ async function scanSportsLibReparse(): Promise<void> {
                 };
             },
         );
+
         inFlightProcessing.add(trackedPromise);
     }
 
     if (inFlightProcessing.size > 0) {
         const settledTasks = await Promise.all(inFlightProcessing);
+
         for (const settledTask of settledTasks) {
             if (!settledTask.ok) {
                 throw settledTask.error;

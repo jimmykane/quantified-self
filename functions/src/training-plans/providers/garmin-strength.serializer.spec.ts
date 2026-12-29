@@ -11,6 +11,7 @@ const details = { version: 1 as const, workoutId: 'lift', revision: 1, exercises
   ] },
   { id: 'plank', name: 'Plank', sets: [{ id: 'hold', ending: { kind: 'time' as const, seconds: 45 }, restAfterSeconds: 30 }] },
 ] };
+
 const options = { name: 'Synthetic strength fixture', allowDegraded: false };
 
 describe('Garmin strength — Training API V2 1.0 and verified Appendix B exercise identifiers', () => {
@@ -27,6 +28,7 @@ describe('Garmin strength — Training API V2 1.0 and verified Appendix B exerci
   ])('preserves the verified Appendix B identity for %s', (name, exerciseCategory, exerciseName) => {
     const value = { ...details, exercises: [{ id: 'exercise', name,
       sets: [{ id: 'set', ending: { kind: 'repetitions', repetitions: 5 } }] }] };
+
     const result = serializeGarminStrengthWorkoutV1(value, options);
     expect(result.level).toBe('exact');
     expect(result.artifact.segments[0].steps).toEqual([expect.objectContaining({ exerciseCategory, exerciseName })]);
@@ -71,6 +73,7 @@ describe('Garmin strength — Training API V2 1.0 and verified Appendix B exerci
       const value = { ...details, exercises: [{ ...details.exercises[0], name }] };
       expect(serializeGarminStrengthWorkoutV1(value, options).artifact.segments[0].steps[0]).toMatchObject({ exerciseName: 'BARBELL_BACK_SQUAT' });
     }
+
     expect(() => serializeGarminStrengthWorkoutV1({ ...details,
       exercises: [{ ...details.exercises[0], name: 'Back squat' }] }, options)).toThrow();
   });

@@ -56,6 +56,7 @@ function mergeSkippedReasons(
 
 function toDate(value: unknown): Date | null {
     const date = new Date(`${value || ''}`);
+
     if (Number.isNaN(date.getTime())) {
         return null;
     }
@@ -69,6 +70,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function toEnqueueOriginalFile(candidate: Record<string, unknown>): EnqueueActivitySyncOriginalFileMetadata | null {
     const path = `${candidate.path || ''}`.trim();
+
     if (!path) {
         return null;
     }
@@ -89,11 +91,13 @@ function extractOriginalFiles(eventData: Record<string, unknown>): EnqueueActivi
     if (Array.isArray(eventData.originalFiles)) {
         for (const file of eventData.originalFiles) {
             const candidate = asRecord(file);
+
             if (!candidate) {
                 continue;
             }
 
             const normalized = toEnqueueOriginalFile(candidate);
+
             if (normalized) {
                 files.push(normalized);
             }
@@ -101,8 +105,10 @@ function extractOriginalFiles(eventData: Record<string, unknown>): EnqueueActivi
     }
 
     const originalFile = asRecord(eventData.originalFile);
+
     if (files.length === 0 && originalFile) {
         const normalized = toEnqueueOriginalFile(originalFile);
+
         if (normalized) {
             files.push(normalized);
         }
@@ -113,12 +119,14 @@ function extractOriginalFiles(eventData: Record<string, unknown>): EnqueueActivi
 
 function getSourceActivityID(sourceMetaData: Record<string, unknown>): string | undefined {
     const candidate = `${sourceMetaData.activityFileID || sourceMetaData.workoutID || sourceMetaData.summaryId || ''}`.trim();
+
     return candidate.length > 0 ? candidate : undefined;
 }
 
 function toFailedEventMessage(error: unknown): string {
     const errorRecord = asRecord(error);
     const rawMessage = `${errorRecord?.message || error || 'Unknown error'}`.trim() || 'Unknown error';
+
     return rawMessage.slice(0, BACKFILL_MAX_ERROR_MESSAGE_LENGTH);
 }
 
@@ -138,11 +146,13 @@ async function processBackfillEvent(params: {
         destinationServiceName,
         eventSnapshot,
     } = params;
+
     const eventID = eventSnapshot.id;
     let sourceActivityCount = 0;
 
     try {
         const sourceMetaSnapshot = await eventSnapshot.ref.collection('metaData').doc(sourceServiceName).get();
+
         if (!sourceMetaSnapshot.exists) {
             return {
                 sourceActivityCount: 0,
@@ -152,10 +162,12 @@ async function processBackfillEvent(params: {
                 },
             };
         }
+
         sourceActivityCount = 1;
 
         const existingRouteMetadataSnapshot = await eventSnapshot.ref.collection('metaData').doc(routeMetadataDocId).get();
         const existingRouteMetadata = asRecord(existingRouteMetadataSnapshot.data()) || undefined;
+
         if (existingRouteMetadata?.status === 'success') {
             return {
                 sourceActivityCount,
@@ -167,6 +179,7 @@ async function processBackfillEvent(params: {
         }
 
         const eventData = asRecord(eventSnapshot.data());
+
         if (!eventData) {
             return {
                 sourceActivityCount,
@@ -178,6 +191,7 @@ async function processBackfillEvent(params: {
         }
 
         const originalFiles = extractOriginalFiles(eventData);
+
         if (!originalFiles.length) {
             await setActivitySyncSkippedMetadata({
                 routeId,
@@ -189,6 +203,7 @@ async function processBackfillEvent(params: {
                 skippedReason: 'missing_original_files',
                 detail: 'No stored original files found for event.',
             });
+
             return {
                 sourceActivityCount,
                 queued: 0,
@@ -199,6 +214,7 @@ async function processBackfillEvent(params: {
         }
 
         const sourceMetaData = asRecord(sourceMetaSnapshot.data()) || {};
+
         const enqueueResult = await enqueueActivitySyncJobsForImportedEvent({
             userID,
             eventID,
@@ -217,6 +233,7 @@ async function processBackfillEvent(params: {
         };
     } catch (error) {
         logger.error(`[ActivitySyncBackfill] Failed processing event ${eventID}`, error);
+
         return {
             sourceActivityCount,
             queued: 0,
@@ -243,6 +260,7 @@ export const backfillActivitySyncRoute = onCall({
     }
 
     const userID = request.auth.uid;
+
     if (!(await hasProAccess(userID))) {
         logger.warn(`Blocking activity sync backfill for non-pro user ${userID}`);
         throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
@@ -262,6 +280,7 @@ export const backfillActivitySyncRoute = onCall({
     }
 
     const allowlistConfigError = getActivitySyncRouteAllowlistConfigError(routeId);
+
     if (allowlistConfigError) {
         logger.error(`Blocking activity sync backfill due to allowlist misconfiguration for route ${routeId}`);
         throw new HttpsError('failed-precondition', allowlistConfigError);
@@ -274,9 +293,11 @@ export const backfillActivitySyncRoute = onCall({
 
     const startDate = toDate(payload?.startDate);
     const endDate = toDate(payload?.endDate);
+
     if (!startDate || !endDate) {
         throw new HttpsError('invalid-argument', 'startDate and endDate must be valid ISO dates.');
     }
+
     if (startDate > endDate) {
         throw new HttpsError('invalid-argument', 'startDate must be less than or equal to endDate.');
     }
@@ -292,6 +313,7 @@ export const backfillActivitySyncRoute = onCall({
 
     while (true) {
         const pageSnapshot = await requestRawEventsForRangePage(userID, startDate, endDate, pageCursor);
+
         if (pageSnapshot.empty) {
             break;
         }
@@ -300,6 +322,7 @@ export const backfillActivitySyncRoute = onCall({
 
         for (let index = 0; index < pageSnapshot.docs.length; index += BACKFILL_CONCURRENCY) {
             const chunk = pageSnapshot.docs.slice(index, index + BACKFILL_CONCURRENCY);
+
             const chunkResults = await Promise.all(chunk.map((eventSnapshot) => processBackfillEvent({
                 routeId,
                 routeMetadataDocId,
@@ -313,8 +336,10 @@ export const backfillActivitySyncRoute = onCall({
                 sourceActivityCount += chunkResult.sourceActivityCount;
                 queued += chunkResult.queued;
                 mergeSkippedReasons(skippedByReason, chunkResult.skippedByReason);
+
                 if (chunkResult.failedEvent) {
                     failedCount += 1;
+
                     if (failedEvents.length < BACKFILL_FAILED_EVENTS_RESPONSE_LIMIT) {
                         failedEvents.push(chunkResult.failedEvent);
                     }

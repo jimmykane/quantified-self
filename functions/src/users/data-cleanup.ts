@@ -18,11 +18,14 @@ export interface AccountDeletionIdentifiers {
 
 function marker(db: admin.firestore.Firestore, uid: string): admin.firestore.DocumentReference {
     if (!uid || uid.length > 128 || uid.includes('/')) throw new Error('Invalid account deletion UID.');
+
     return db.collection(USER_DELETION_TOMBSTONES_COLLECTION).doc(uid);
 }
 
 export interface AccountDeletionAttempt extends AccountDeletionIdentifiers { attemptId: string; }
+
 export const ACCOUNT_DELETION_TARGETS_COLLECTION = 'operationalTargets';
+
 export interface AccountDeletionTarget {
     path: string;
     fieldName: string;
@@ -38,6 +41,7 @@ export interface AccountDeletionTarget {
 export async function beginAccountDataCleanup(db: admin.firestore.Firestore, uid: string): Promise<AccountDeletionAttempt> {
     const ref = marker(db, uid);
     const attemptId = randomUUID();
+
     return db.runTransaction(async tx => {
         const snapshot = await tx.get(ref);
         const saved = snapshot.data()?.providerIdentifiers;
@@ -46,8 +50,10 @@ export async function beginAccountDataCleanup(db: admin.firestore.Firestore, uid
             lastAttemptAt: FieldValue.serverTimestamp(),
             expireAt: FieldValue.delete(), completedAt: FieldValue.delete(),
         }, { merge: true });
+
         const strings = (key: keyof AccountDeletionIdentifiers): string[] =>
             Array.isArray(saved?.[key]) ? saved[key].filter((value: unknown) => typeof value === 'string' && value.length > 0) : [];
+
         return {
             attemptId,
             suuntoUserNames: strings('suuntoUserNames'), corosOpenIds: strings('corosOpenIds'),
@@ -58,6 +64,7 @@ export async function beginAccountDataCleanup(db: admin.firestore.Firestore, uid
 
 async function requireCurrentAttempt(tx: admin.firestore.Transaction, ref: admin.firestore.DocumentReference, attemptId: string): Promise<void> {
     const snapshot = await tx.get(ref);
+
     if (!attemptId || snapshot.data()?.cleanupAttemptId !== attemptId || snapshot.data()?.cleanupStatus !== 'pending') {
         throw new Error('Account cleanup attempt was superseded.');
     }
@@ -72,6 +79,7 @@ export async function checkpointAccountDeletionIdentifiers(
     const providerIdentifiers = Object.fromEntries(entries.map(([key, values]) => [key, FieldValue.arrayUnion(...values)]));
     await db.runTransaction(async tx => {
         await requireCurrentAttempt(tx, ref, attemptId);
+
         if (entries.length) tx.set(ref, { providerIdentifiers }, { merge: true });
     });
 }
@@ -86,6 +94,7 @@ export async function checkpointAccountDeletionTarget(
         await requireCurrentAttempt(tx, ref, attemptId);
         tx.set(targetRef, { ...target, attemptId });
     });
+
     return targetRef;
 }
 
@@ -95,6 +104,7 @@ export async function removeAccountDeletionTargetCheckpoint(
     await db.runTransaction(async tx => {
         await requireCurrentAttempt(tx, marker(db, uid), attemptId);
         const current = await tx.get(checkpoint);
+
         if (current.exists && current.get('attemptId') !== attemptId) throw new Error('Account cleanup target was superseded.');
         // Server-only leaf checkpoint; its target tree has already been verified absent.
         tx.delete(checkpoint);
@@ -118,31 +128,41 @@ export async function deleteAccountOperationalTree(
         const isRoot = ref.path === root.ref.path;
         const lane = laneIndex++ % lanes.length;
         const prior = isRoot ? Promise.all(lanes) : lanes[lane];
+
         const operation = prior.then(async () => {
             if (firstError) throw firstError;
+
             return db.runTransaction(async transaction => {
                 await requireCurrentAttempt(transaction, marker(db, uid), attemptId);
                 const current = await transaction.get(root.ref);
+
                 if (current.exists !== root.exists
                     || (root.exists && !current.updateTime!.isEqual(root.updateTime!))) {
                     throw new Error('Account operational target ownership changed.');
                 }
+
                 await beforeDelete(transaction, isRoot);
                 transaction.delete(ref);
                 const writeTime = Timestamp.now();
+
                 return { writeTime, isEqual: (other: admin.firestore.WriteResult) => writeTime.isEqual(other.writeTime) };
             });
         });
+
         // Attach immediately: SDK consumers also observe the original rejection.
         void operation.catch(error => { firstError ??= error; });
+
         if (isRoot) rootOperation = operation;
         else lanes[lane] = operation;
+
         return operation;
     };
+
     writer.flush = async () => {
         await Promise.allSettled([...lanes, ...(rootOperation ? [rootOperation] : [])]);
         await flush();
     };
+
     try {
         await db.recursiveDelete(root.ref, writer);
     } finally {
@@ -156,6 +176,7 @@ export async function completeAccountDataCleanup(db: admin.firestore.Firestore, 
     await db.runTransaction(async tx => {
         await requireCurrentAttempt(tx, ref, attemptId);
         const targets = await tx.get(ref.collection(ACCOUNT_DELETION_TARGETS_COLLECTION).limit(1));
+
         if (!targets.empty) throw new Error('Account operational cleanup targets remain.');
         tx.set(ref, {
             cleanupStatus: 'complete', completedAt: FieldValue.serverTimestamp(),
@@ -178,8 +199,10 @@ export async function assertAccountFirestoreRootAbsent(db: admin.firestore.Fires
 export async function assertAccountFirestoreTreeAbsent(root: admin.firestore.DocumentReference): Promise<void> {
     if ((await root.get()).exists) throw new Error('Account Firestore root remains.');
     const pending = [root];
+
     while (pending.length) {
         const ref = pending.pop()!;
+
         for (const child of await ref.listCollections()) {
             if (!(await child.limit(1).get()).empty) throw new Error('Account Firestore descendants remain.');
             pending.push(...await child.listDocuments());
@@ -193,16 +216,22 @@ export async function assertAccountCleanupQueryEmpty(
 ): Promise<void> {
     if (!shouldDelete) {
         if (!(await query.limit(1).get()).empty) throw new Error('Account operational cleanup remains.');
+
         return;
     }
+
     let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
+
     while (true) {
         let pageQuery = query.limit(100);
+
         if (cursor) pageQuery = pageQuery.startAfter(cursor);
         const page = await pageQuery.get();
+
         for (const doc of page.docs) {
             if (await shouldDelete(doc)) throw new Error('Account operational cleanup remains.');
         }
+
         if (page.docs.length < 100) return;
         cursor = page.docs[page.docs.length - 1];
     }
@@ -210,13 +239,17 @@ export async function assertAccountCleanupQueryEmpty(
 
 function configuredAccountDeletionBucket(): Bucket {
     const runtimeProject = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
+
     if (runtimeProject && runtimeProject !== 'quantified-self-io') {
         throw new Error('Account deletion Storage project is outside the configured scope.');
     }
+
     const appProject = admin.app().options.projectId;
+
     if ((!runtimeProject && !appProject) || (appProject && appProject !== 'quantified-self-io')) {
         throw new Error('Account deletion Storage project is outside the configured scope.');
     }
+
     return admin.storage().bucket(ACCOUNT_DELETION_STORAGE_BUCKET);
 }
 
@@ -234,42 +267,54 @@ export async function deleteAccountStorageFiles(uid: string, bucket?: Bucket): P
     // The configured path can also name an object itself, not only a folder.
     // Read it exactly; listing the bare prefix would include neighbouring UIDs.
     const exactObject = bucket.file(`users/${uid}`);
+
     try {
         const [metadata] = await exactObject.getMetadata();
+
         if (!metadata.generation) throw new Error('Storage generation unavailable.');
         await exactObject.delete({ ifGenerationMatch: metadata.generation });
     } catch (error) {
         if (!isNotFound(error)) failed = true;
     }
+
     do {
         const [files, next] = await bucket.getFiles({ prefix, maxResults: 100, autoPaginate: false, pageToken });
+
         for (let index = 0; index < files.length; index += 10) {
             const results = await Promise.allSettled(files.slice(index, index + 10).map(async file => {
                 if (!file.name.startsWith(prefix)) throw new Error('Storage listing escaped account prefix.');
+
                 try {
                     const metadata = file.metadata.generation ? file.metadata : (await file.getMetadata())[0];
+
                     if (!metadata.generation) throw new Error('Storage generation unavailable.');
                     await file.delete({ ifGenerationMatch: metadata.generation });
                 } catch (error) {
                     if (!isNotFound(error)) throw error;
                 }
             }));
+
             if (results.some(result => result.status === 'rejected')) failed = true;
         }
+
         pageToken = next?.pageToken;
     } while (pageToken);
+
     if (failed) throw new Error('Account Storage cleanup did not complete.');
 }
 
 export async function assertAccountStorageAbsent(uid: string, bucket?: Bucket): Promise<void> {
     if (!uid || uid.length > 128 || uid.includes('/')) throw new Error('Invalid account deletion UID.');
     bucket ??= configuredAccountDeletionBucket();
+
     try {
         await bucket.file(`users/${uid}`).getMetadata();
         throw new Error('Account Storage objects remain.');
     } catch (error) {
         if (!isNotFound(error)) throw error;
     }
+
     const [remaining] = await bucket.getFiles({ prefix: `users/${uid}/`, maxResults: 1, autoPaginate: false });
+
     if (remaining.length) throw new Error('Account Storage objects remain.');
 }

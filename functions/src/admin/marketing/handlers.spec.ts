@@ -6,6 +6,7 @@ import { observeEmailOutbox } from '../../email/monitoring-probe';
 import * as logger from 'firebase-functions/logger';
 
 vi.mock('./service');
+
 vi.mock('../../email/monitoring-probe');
 
 const request = (overrides: Record<string, unknown> = {}) => ({
@@ -57,6 +58,7 @@ describe('email monitoring reuses existing handlers', () => {
   });
   it.each([0, 1, 2, 3, 4])('observes every fifteen minutes at scheduler minute phase %i, including midnight', async phase => {
     const start = Date.UTC(2026, 9, 11, 23, 45 + phase);
+
     for (let index = 0; index < 12; index++) {
       await dispatchMarketingCampaigns.run(tick(new Date(start + index * 5 * 60_000).toISOString()));
       expect(observeEmailOutbox).toHaveBeenCalledTimes(Math.floor(index / 3) + 1);

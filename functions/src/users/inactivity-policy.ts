@@ -11,7 +11,9 @@ export const INACTIVITY_REMINDER_TEMPLATE = 'account_inactivity_final_reminder';
 export const INACTIVITY_CONTINUATION = `${INACTIVITY_CONTROL}/work/continuation`;
 export const INACTIVITY_PAGE_SIZE = 100;
 export const INACTIVITY_BUDGET_MS = 240_000;
+
 export type { InactivityMode } from '../../../shared/admin-inactivity';
+
 import type { InactivityMode } from '../../../shared/admin-inactivity';
 
 export function inactivityMode(value: unknown): InactivityMode {
@@ -26,6 +28,7 @@ export function sixMonthsAfter(time: number): number {
     date.setUTCMonth(date.getUTCMonth() + 6);
     const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
     date.setUTCDate(Math.min(day, lastDay));
+
     return date.getTime();
 }
 
@@ -33,6 +36,7 @@ export function timestampMillis(value: unknown): number | null {
     try {
         const n = value && typeof (value as { toMillis?: unknown }).toMillis === 'function'
             ? (value as { toMillis(): number }).toMillis() : NaN;
+
         // Accept bounded milliseconds, including timestamp adapters that retain
         // submillisecond precision.
         return Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : null;
@@ -44,14 +48,17 @@ export function acceptedNoticeDeadline(episode: Record<string, unknown>, now: nu
     const queued = timestampMillis(episode.queuedAt);
     const accepted = timestampMillis(episode.acceptedAt);
     const deadline = timestampMillis(episode.deleteAfter);
+
     if (queued === null || accepted === null || queued > accepted || accepted > now
         || deadline === null || deadline < accepted + INACTIVITY_NOTICE_MS) return null;
+
     return deadline;
 }
 
 export function finalReminderDue(episode: Record<string, unknown> | undefined, now: number): boolean {
     if (episode?.state !== 'warned' || episode.reminderMailId !== undefined || episode.reminderQueuedAt !== undefined) return false;
     const deadline = acceptedNoticeDeadline(episode, now);
+
     return deadline !== null && deadline > now && deadline - now <= INACTIVITY_REMINDER_MS
         && (timestampMillis(episode.expireAt) ?? 0) > now;
 }
@@ -69,15 +76,21 @@ export function inactiveIdentity(user: UserRecord, now: number): InactiveIdentit
         || !user.email || !/^[^\s@]+@[^\s@]+$/.test(user.email)
         || ![undefined, null, 'free'].includes(user.customClaims?.stripeRole)) return null;
     const grace = user.customClaims?.gracePeriodUntil;
+
     if (grace !== undefined && grace !== null && (typeof grace !== 'number' || !Number.isFinite(grace) || grace > now)) return null;
     const createdAt = Date.parse(user.metadata.creationTime);
+
     const times = [user.metadata.lastSignInTime, user.metadata.lastRefreshTime]
         .filter((value): value is string => value !== undefined && value !== null);
+
     if (!Number.isFinite(createdAt) || createdAt > now || !times.length) return null;
     const parsed = times.map(value => Date.parse(value));
+
     if (parsed.some(value => !Number.isFinite(value) || value < createdAt || value > now)) return null;
     const activityAt = Math.max(...parsed);
+
     if (sixMonthsAfter(activityAt) >= now) return null;
+
     return { activityAt, createdAt, email: user.email, emailHash: emailFingerprint(user.email) };
 }
 
@@ -91,6 +104,7 @@ export function warningAcceptedAt(mail: Record<string, any>, uid: string, genera
     const delivery = mail.delivery;
     const accepted = delivery?.info?.accepted;
     const end = timestampMillis(delivery?.endTime);
+
     if (mail.uid !== uid || mail.to !== email || mail.template?.name !== INACTIVITY_TEMPLATE
         || mail.inactivity?.generation !== generation || delivery?.state !== 'SUCCESS'
         || !Array.isArray(accepted) || accepted.length !== 1 || typeof accepted[0] !== 'string'
@@ -98,5 +112,6 @@ export function warningAcceptedAt(mail: Record<string, any>, uid: string, genera
         || !Array.isArray(delivery.info.rejected) || delivery.info.rejected.length
         || (delivery.info.pending !== undefined && (!Array.isArray(delivery.info.pending) || delivery.info.pending.length))
         || end === null || end < queuedAt || end > now) return null;
+
     return end;
 }

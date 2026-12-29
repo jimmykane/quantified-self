@@ -12,6 +12,7 @@ function normalizeBaseUrl(baseUrl: string): string {
 
 export async function getCOROSUserId(accessToken: string, baseUrl = getActiveCOROSBaseUrl()): Promise<string> {
     const resolvedBaseUrl = normalizeBaseUrl(baseUrl);
+
     try {
         const userResponse = await requestPromise.get({
             url: `${resolvedBaseUrl}/v2/user`,

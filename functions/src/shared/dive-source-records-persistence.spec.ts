@@ -18,6 +18,7 @@ function containsKeyRecursively(value: unknown, targetKey: string): boolean {
   }
 
   const record = value as Record<string, unknown>;
+
   return Object.prototype.hasOwnProperty.call(record, targetKey)
     || Object.values(record).some((item) => containsKeyRecursively(item, targetKey));
 }
@@ -47,6 +48,7 @@ describe('dive source record persistence', () => {
 
   it('writes native dive gas and tank records to the activity document', async () => {
     const writes: Array<{ path: string[]; data: unknown }> = [];
+
     const adapter: FirestoreAdapter = {
       setDoc: async (path, data) => {
         writes.push({ path, data });
@@ -54,6 +56,7 @@ describe('dive source record persistence', () => {
       createBlob: (data) => data,
       generateID: () => 'generated-id',
     };
+
     const activity = {
       getID: () => 'activity-1',
       setID: () => undefined,
@@ -63,6 +66,7 @@ describe('dive source record persistence', () => {
         diveSourceRecords,
       }),
     };
+
     const event = {
       getID: () => 'event-1',
       setID: () => undefined,
@@ -76,6 +80,7 @@ describe('dive source record persistence', () => {
     const activityWrite = writes.find(({ path }) =>
       path[0] === 'users' && path[1] === 'user-1' && path[2] === 'activities'
     );
+
     expect(activityWrite?.data).toEqual(expect.objectContaining({ diveSourceRecords }));
     expect(containsKeyRecursively(activityWrite?.data, 'streams')).toBe(false);
   });

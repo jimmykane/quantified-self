@@ -5,6 +5,7 @@ import { posix } from 'node:path';
 /** Different source bytes must never overwrite another import's retained original. */
 export function getContentAddressedOriginalPath(path: string, data: Buffer | Uint8Array | string): string {
     const digest = createHash('sha256').update(data).digest('hex');
+
     return `${posix.dirname(path)}/sources/${digest}/${posix.basename(path)}`;
 }
 
@@ -19,9 +20,11 @@ export async function saveChecksummedStorageFile(
 ): Promise<void> {
     // Keep Storage lazy: shared callers also serve functions which never upload.
     const { CRC32C } = await import('@google-cloud/storage');
+
     const bytes = typeof data === 'string'
         ? Buffer.from(data, 'utf8')
         : Buffer.isBuffer(data) ? data : Buffer.from(data);
+
     const checksum = new CRC32C();
     checksum.update(bytes);
 

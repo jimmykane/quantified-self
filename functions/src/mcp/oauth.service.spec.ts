@@ -21,6 +21,8 @@ import {
   fetchClientJwksDocument,
   hasValidMcpScopeDependencies,
   hashOpaqueValue,
+  authorizationCodeClientAuthMatches,
+  authorizationConnectionClientAuthMatches,
   isPrivateAddress,
   McpConnection,
   McpOAuthAuthorizationRedirectError,
@@ -67,6 +69,7 @@ function createMemoryStore(): McpOAuthStore & {
       if (clientAssertions.has(input.assertionId)) {
         throw new McpOAuthError('invalid_client', 'invalid client authentication');
       }
+
       clientAssertions.add(input.assertionId);
     },
     async saveAuthorizationRequest(record) {
@@ -77,19 +80,24 @@ function createMemoryStore(): McpOAuthStore & {
     },
     async approveAuthorization(input) {
       const request = requests.get(input.requestId);
+
       if (!request || request.status !== 'pending' || request.expiresAtMs <= input.nowMs) {
         throw new McpOAuthError('invalid_request', 'invalid request');
       }
+
       const key = connectionKey(input.uid, input.connection.connectionId);
       const existingConnection = connections.get(key);
+
       if (
         existingConnection
         && existingConnection.clientId !== input.connection.clientId
       ) {
         throw new McpOAuthError('invalid_request', 'connection identity conflict');
       }
+
       requests.set(input.requestId, { ...request, status: 'approved' });
       codes.set(input.codeHash, input.codeRecord);
+
       if (
         !existingConnection
         || (
@@ -116,14 +124,18 @@ function createMemoryStore(): McpOAuthStore & {
           pendingAuthorizationExpiresAtMs: input.codeRecord.expiresAtMs,
         });
       }
+
       return request;
     },
     async denyAuthorization(requestId, nowMs) {
       const request = requests.get(requestId);
+
       if (!request || request.status !== 'pending' || request.expiresAtMs <= nowMs) {
         throw new McpOAuthError('invalid_request', 'invalid request');
       }
+
       requests.set(requestId, { ...request, status: 'denied' });
+
       return request;
     },
     async getAuthorizationCode(codeHash) {
@@ -134,6 +146,7 @@ function createMemoryStore(): McpOAuthStore & {
     },
     async exchangeAuthorizationCode(input) {
       const code = codes.get(input.codeHash);
+
       if (
         !code
         || code.expiresAtMs <= input.nowMs
@@ -141,24 +154,21 @@ function createMemoryStore(): McpOAuthStore & {
         || code.redirectUri !== input.redirectUri
         || code.audience !== input.audience
         || code.codeChallenge !== input.codeChallenge
-        || (
-          code.clientAuth !== undefined
-          && JSON.stringify(code.clientAuth) !== JSON.stringify(input.clientAuth)
-        )
+        || !authorizationCodeClientAuthMatches(code, input.clientAuth)
       ) {
         throw new McpOAuthError('invalid_grant', 'invalid code');
       }
+
       const key = connectionKey(code.uid, code.connectionId);
       const connection = connections.get(key);
+
       const isLogicalConnection = code.connectionId
         === buildMcpLogicalConnectionId(code.clientId);
+
       if (
         !connection
         || connection.clientId !== code.clientId
-        || (
-          connection.clientAuth !== undefined
-          && JSON.stringify(connection.clientAuth) !== JSON.stringify(input.clientAuth)
-        )
+        || !authorizationConnectionClientAuthMatches(connection, code, input.clientAuth)
         || (
           isLogicalConnection
             ? (
@@ -176,6 +186,7 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'connection unavailable');
       }
+
       const grantId = input.refreshTokenRecord.familyId;
       codes.delete(input.codeHash);
       accessTokens.set(input.accessTokenHash, {
@@ -210,10 +221,12 @@ function createMemoryStore(): McpOAuthStore & {
         pendingAuthorizationApprovedAtMs: undefined,
         pendingAuthorizationExpiresAtMs: undefined,
       });
+
       return code;
     },
     async exchangeRefreshToken(input) {
       const refresh = refreshTokens.get(input.refreshTokenHash);
+
       if (
         !refresh
         || refresh.expiresAtMs <= input.nowMs
@@ -226,12 +239,15 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'invalid refresh token');
       }
+
       const key = connectionKey(refresh.uid, refresh.connectionId);
       const connection = connections.get(key);
       const logicalConnectionId = buildMcpLogicalConnectionId(refresh.clientId);
+
       const logicalConnection = refresh.connectionId === logicalConnectionId
         ? connection
         : connections.get(connectionKey(refresh.uid, logicalConnectionId));
+
       if (
         connection?.clientId !== refresh.clientId
         || (
@@ -245,12 +261,14 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'invalid client binding');
       }
+
       if (
         logicalConnection?.supersedesLegacy === true
         && logicalConnection.connectionId !== refresh.connectionId
       ) {
         throw new McpOAuthError('invalid_grant', 'superseded connection');
       }
+
       if (
         !connection
         || connection.revokedAtMs !== null
@@ -264,6 +282,7 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'inactive connection');
       }
+
       if (
         (
           refresh.connectionId === logicalConnectionId
@@ -281,6 +300,7 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'superseded grant');
       }
+
       if (!refresh.active) {
         connections.set(key, {
           ...connection,
@@ -289,9 +309,11 @@ function createMemoryStore(): McpOAuthStore & {
         });
         throw new McpOAuthError('invalid_grant', 'refresh-token reuse');
       }
+
       if (input.requestedScopes?.some(scope => !refresh.scopes.includes(scope))) {
         throw new McpOAuthError('invalid_scope', 'scope exceeds grant');
       }
+
       refresh.active = false;
       const scopes = input.requestedScopes || refresh.scopes;
       accessTokens.set(input.nextAccessTokenHash, {
@@ -317,6 +339,7 @@ function createMemoryStore(): McpOAuthStore & {
         clientAuth: input.clientAuth,
         lastUsedAtMs: input.nowMs,
       });
+
       return refresh;
     },
     async getAccessToken(tokenHash) {
@@ -329,9 +352,11 @@ function createMemoryStore(): McpOAuthStore & {
       const key = connectionKey(token.uid, token.connectionId);
       const connection = connections.get(key);
       const logicalConnectionId = buildMcpLogicalConnectionId(token.clientId);
+
       const logicalConnection = token.connectionId === logicalConnectionId
         ? connection
         : connections.get(connectionKey(token.uid, logicalConnectionId));
+
       if (
         connection?.clientId !== token.clientId
         || (
@@ -341,12 +366,14 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'invalid client binding', 401);
       }
+
       if (
         logicalConnection?.supersedesLegacy === true
         && logicalConnection.connectionId !== token.connectionId
       ) {
         throw new McpOAuthError('invalid_grant', 'superseded connection', 401);
       }
+
       if (
         !connection
         || connection.revokedAtMs !== null
@@ -360,6 +387,7 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'inactive connection', 401);
       }
+
       if (
         (
           token.connectionId === logicalConnectionId
@@ -377,9 +405,11 @@ function createMemoryStore(): McpOAuthStore & {
       ) {
         throw new McpOAuthError('invalid_grant', 'superseded grant', 401);
       }
+
       if (token.scopes.some(scope => !connection.scopes.includes(scope))) {
         throw new McpOAuthError('invalid_grant', 'scope no longer authorized', 401);
       }
+
       connections.set(key, {
         ...connection,
         status: 'active',
@@ -396,20 +426,25 @@ function createMemoryStore(): McpOAuthStore & {
       let connectionId: string;
       let expectedClientId: string | null = null;
       let matchedToken: AccessTokenRecord | (RefreshTokenRecord & { active: boolean }) | null = null;
+
       if (target.kind === 'token') {
         const accessToken = accessTokens.get(target.tokenHash);
         const refreshToken = refreshTokens.get(target.tokenHash);
+
         const candidates = target.tokenTypeHint === 'refresh_token'
           ? [refreshToken, accessToken]
           : [accessToken, refreshToken];
+
         const token = candidates.find(candidate => (
           candidate
           && candidate.clientId === target.clientId
           && candidate.expiresAtMs > nowMs
         ));
+
         if (!token) {
           return;
         }
+
         uid = token.uid;
         connectionId = token.connectionId;
         expectedClientId = target.clientId;
@@ -418,21 +453,28 @@ function createMemoryStore(): McpOAuthStore & {
         uid = target.uid;
         connectionId = target.connectionId;
       }
+
       const key = connectionKey(uid, connectionId);
       const connection = connections.get(key);
+
       if (!connection || (expectedClientId !== null && connection.clientId !== expectedClientId)) {
         return;
       }
+
       if (target.kind === 'token') {
         if (connection.revokedAtMs !== null || connection.status === 'revoked') {
           return;
         }
+
         const tokenGrantId = matchedToken && 'familyId' in matchedToken
           ? matchedToken.familyId
           : matchedToken?.grantId;
+
         const logicalConnectionId = buildMcpLogicalConnectionId(connection.clientId);
+
         const requiresGrantId = connectionId === logicalConnectionId
           || connection.supersedesLegacy === true;
+
         if (
           requiresGrantId
             ? (
@@ -447,20 +489,24 @@ function createMemoryStore(): McpOAuthStore & {
         ) {
           return;
         }
+
         connections.set(key, {
           ...connection,
           status: 'revoked',
           revokedAtMs: nowMs,
         });
+
         return;
       }
 
       const logicalConnectionId = buildMcpLogicalConnectionId(connection.clientId);
       const logicalKey = connectionKey(uid, logicalConnectionId);
       const logicalConnection = connections.get(logicalKey);
+
       if (logicalConnection && logicalConnection.clientId !== connection.clientId) {
         throw new McpOAuthError('invalid_grant', 'connection identity conflict');
       }
+
       connections.set(key, {
         ...connection,
         status: 'revoked',
@@ -522,6 +568,7 @@ function privateClientMetadata(): ClientMetadata {
 
 function privateAuthorizationParams(verifier: string) {
   const client = privateClientMetadata();
+
   return {
     ...authorizationParams(verifier),
     client_id: client.client_id,
@@ -548,6 +595,7 @@ function createClientAssertion(
     typ: 'JWT',
     kid: 'test-key',
   })).toString('base64url');
+
   const encodedPayload = Buffer.from(JSON.stringify({
     iss: input.issuer || input.clientId,
     sub: input.subject || input.clientId,
@@ -558,7 +606,9 @@ function createClientAssertion(
       : { iat: Math.floor((input.issuedAtMs ?? input.nowMs) / 1000) }),
     ...(input.jti === undefined ? {} : { jti: input.jti }),
   })).toString('base64url');
+
   const signingInput = `${encodedHeader}.${encodedPayload}`;
+
   return `${signingInput}.${signJwt(
     'RSA-SHA256',
     Buffer.from(signingInput, 'ascii'),
@@ -747,6 +797,280 @@ describe('MCP OAuth service', () => {
     expect(store.requests.size).toBe(0);
   });
 
+  it.each([
+    {
+      clientId: 'https://chatgpt.com/oauth/test-client/client.json',
+      redirectUri: 'https://chatgpt.com/connector/oauth/test-client',
+    },
+    {
+      clientId: 'https://chatgpt.com/oauth/client.json',
+      redirectUri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+    },
+  ])('negotiates the public PKCE method for a newly approved dual-method ChatGPT client $clientId', async ({ clientId, redirectUri }) => {
+    const origin = 'https://quantified-self.io';
+    const store = createMemoryStore();
+
+    const client = validateClientMetadataDocument({
+      ...privateClientMetadata(),
+      client_id: clientId,
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
+    }, clientId);
+
+    const fetchClientJwks = vi.fn();
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      fetchClientJwks,
+      now: () => 1000,
+      randomToken: () => `negotiated-token-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const state = `${'a'.repeat(762)}+/=`;
+
+    const started = await service.startAuthorization({
+      ...authorizationParams(verifier), client_id: clientId, redirect_uri: redirectUri,
+      scope: undefined, state, ui_locales: 'en',
+    }, origin);
+
+    expect(store.requests.get(started.requestId)).toMatchObject({
+      allowsPublicClientExchange: true, requiresExplicitScopeSelection: true,
+      clientAuth: { method: 'private_key_jwt' },
+    });
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead];
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes,
+    });
+
+    const callback = new URL(approved.redirectUri);
+    expect(callback.searchParams.get('state')).toBe(state);
+    const code = callback.searchParams.get('code')!;
+
+    expect(store.codes.get(hashOpaqueValue(code))).toMatchObject({ allowsPublicClientExchange: true });
+
+    const exchange = {
+      grant_type: 'authorization_code', code, client_id: clientId, redirect_uri: redirectUri,
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    await expect(service.exchangeAuthorizationCode({ ...exchange, code_verifier: 'w'.repeat(43) }, origin))
+      .rejects.toMatchObject({ code: 'invalid_grant' });
+    await expect(service.exchangeAuthorizationCode({ ...exchange, client_assertion: '' }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+    await expect(service.exchangeAuthorizationCode({ ...exchange, ...clientAssertionParams('not-a-jwt') }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client', stage: 'encoding' });
+    await expect(service.exchangeAuthorizationCode({ ...exchange, client_secret: 'unexpected-secret' }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+
+    const tokens = await service.exchangeAuthorizationCode(exchange, origin);
+
+    expect(tokens.scope).toBe(grantedScopes.join(' '));
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+    expect(store.refreshTokens.get(hashOpaqueValue(tokens.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+    expect(fetchClientJwks).not.toHaveBeenCalled();
+    await expect(service.exchangeAuthorizationCode(exchange, origin)).rejects.toMatchObject({ code: 'invalid_grant' });
+
+    const refresh = { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: clientId, resource: `${origin}/mcp` };
+
+    await expect(service.exchangeRefreshToken({ ...refresh, ...clientAssertionParams('unexpected-assertion') }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+
+    const rotated = await service.exchangeRefreshToken(refresh, origin);
+
+    expect(rotated.scope).toBe(grantedScopes.join(' '));
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+    expect(fetchClientJwks).not.toHaveBeenCalled();
+  });
+
+  it('pins the signed method for dual-method ChatGPT refreshes and only replaces it after another approved code exchange', async () => {
+    const origin = 'https://quantified-self.io';
+    const client = { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] };
+    const store = createMemoryStore();
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `negotiated-signed-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const requestedScopes = [MCP_OAUTH_SCOPES.MetricsRead];
+    const authorization = { ...privateAuthorizationParams(verifier), scope: requestedScopes.join(' ') };
+    const started = await service.startAuthorization(authorization, origin);
+
+    await expect(service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true }))
+      .rejects.toMatchObject({ code: 'invalid_scope' });
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes: requestedScopes,
+    });
+
+    const exchange = {
+      grant_type: 'authorization_code', code: new URL(approved.redirectUri).searchParams.get('code'),
+      client_id: client.client_id, redirect_uri: client.redirect_uris[0], code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    const signed = await service.exchangeAuthorizationCode({
+      ...exchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'exchange' })),
+    }, origin);
+
+    const refresh = { grant_type: 'refresh_token', refresh_token: signed.refresh_token, client_id: client.client_id, resource: `${origin}/mcp` };
+    expect(store.refreshTokens.get(hashOpaqueValue(signed.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+    await expect(service.exchangeRefreshToken(refresh, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+
+    const rotated = await service.exchangeRefreshToken({
+      ...refresh,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'refresh' })),
+    }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+
+    const next = await service.startAuthorization(authorization, origin);
+
+    const approvedNext = await service.decideAuthorization({
+      uid: 'user-1', requestId: next.requestId, approved: true, grantedScopes: requestedScopes,
+    });
+
+    expect(store.connections.values().next().value?.clientAuth?.method).toBe('private_key_jwt');
+
+    const publicTokens = await service.exchangeAuthorizationCode({
+      ...exchange, code: new URL(approvedNext.redirectUri).searchParams.get('code'),
+    }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(publicTokens.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+    await expect(service.authenticateBearer(rotated.access_token, `${origin}/mcp`))
+      .rejects.toMatchObject({ code: 'invalid_grant', reason: 'superseded_grant' });
+    await expect(service.exchangeRefreshToken({
+      ...refresh,
+      refresh_token: rotated.refresh_token,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'superseded' })),
+    }, origin)).rejects.toMatchObject({ code: 'invalid_grant' });
+  });
+
+  it('replaces an existing public ChatGPT grant with a fresh signed grant after metadata becomes private-only', async () => {
+    const origin = 'https://quantified-self.io';
+    const client = { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] };
+    const store = createMemoryStore();
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'test-key', use: 'sig', alg: 'RS256' };
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => validateClientMetadataDocument(client, client.client_id),
+      fetchClientJwks: async () => ({ keys: [publicJwk] }),
+      now: () => 1000,
+      randomToken: () => `signed-reauthorization-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+    const grantedScopes = [MCP_OAUTH_SCOPES.MetricsRead];
+    const authorization = { ...privateAuthorizationParams(verifier), scope: grantedScopes.join(' ') };
+    const started = await service.startAuthorization(authorization, origin);
+
+    expect(store.requests.get(started.requestId)?.allowsPublicClientExchange).toBe(true);
+
+    const approved = await service.decideAuthorization({ uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes });
+
+    const exchange = {
+      grant_type: 'authorization_code', code: new URL(approved.redirectUri).searchParams.get('code'),
+      client_id: client.client_id, redirect_uri: client.redirect_uris[0], code_verifier: verifier, resource: `${origin}/mcp`,
+    };
+
+    const publicTokens = await service.exchangeAuthorizationCode(exchange, origin);
+
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+
+    client.token_endpoint_auth_methods_supported = ['private_key_jwt'];
+
+    const refresh = { grant_type: 'refresh_token', client_id: client.client_id, resource: `${origin}/mcp` };
+    const rotated = await service.exchangeRefreshToken({ ...refresh, refresh_token: publicTokens.refresh_token }, origin);
+
+    expect(store.refreshTokens.get(hashOpaqueValue(rotated.refresh_token))?.clientAuth).toEqual({ method: 'none' });
+
+    const reauthorization = await service.startAuthorization(authorization, origin);
+
+    expect(store.requests.get(reauthorization.requestId)?.allowsPublicClientExchange).toBeUndefined();
+
+    const approvedSigned = await service.decideAuthorization({
+      uid: 'user-1', requestId: reauthorization.requestId, approved: true, grantedScopes,
+    });
+
+    expect(store.connections.values().next().value?.clientAuth).toEqual({ method: 'none' });
+
+    const signedExchange = { ...exchange, code: new URL(approvedSigned.redirectUri).searchParams.get('code') };
+
+    await expect(service.exchangeAuthorizationCode(signedExchange, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+
+    const signedTokens = await service.exchangeAuthorizationCode({
+      ...signedExchange,
+      ...clientAssertionParams(createClientAssertion(privateKey, { clientId: client.client_id, audience: origin, nowMs: 1000, jti: 'upgrade' })),
+    }, origin);
+
+    expect(store.connections.values().next().value?.clientAuth?.method).toBe('private_key_jwt');
+    expect(store.refreshTokens.get(hashOpaqueValue(signedTokens.refresh_token))?.clientAuth?.method).toBe('private_key_jwt');
+    await expect(service.authenticateBearer(rotated.access_token, `${origin}/mcp`))
+      .rejects.toMatchObject({ code: 'invalid_grant', reason: 'superseded_grant' });
+    await expect(service.exchangeRefreshToken({ ...refresh, refresh_token: rotated.refresh_token }, origin))
+      .rejects.toMatchObject({ code: 'invalid_grant' });
+    await expect(service.exchangeRefreshToken({ ...refresh, refresh_token: signedTokens.refresh_token }, origin))
+      .rejects.toMatchObject({ code: 'invalid_client' });
+  });
+
+  it.each([
+    { name: 'private-only metadata', client: { ...privateClientMetadata(), token_endpoint_auth_methods_supported: ['private_key_jwt'] } },
+    { name: 'lookalike client', client: { ...privateClientMetadata(), client_id: 'https://chatgpt.com.example/oauth/test-client/client.json',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] } },
+    { name: 'unmatched callback', client: { ...privateClientMetadata(), redirect_uris: ['https://chatgpt.com/connector/oauth/another-client'],
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] } },
+    { name: 'unbound signing keys', client: { ...privateClientMetadata(), jwks_uri: 'https://other.example/jwks.json',
+      token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'] } },
+  ])('does not negotiate public authentication for $name', async ({ client }) => {
+    const origin = 'https://quantified-self.io';
+    const store = createMemoryStore();
+    let nextToken = 0;
+
+    const service = createMcpOAuthService({
+      store,
+      fetchClientMetadata: async () => client,
+      now: () => 1000,
+      randomToken: () => `private-only-token-${nextToken++}`,
+    });
+
+    const verifier = 'v'.repeat(43);
+
+    const started = await service.startAuthorization({
+      ...authorizationParams(verifier), client_id: client.client_id, redirect_uri: client.redirect_uris[0],
+    }, origin);
+
+    expect(store.requests.get(started.requestId)?.allowsPublicClientExchange).toBeUndefined();
+
+    const approved = await service.decideAuthorization({
+      uid: 'user-1', requestId: started.requestId, approved: true, grantedScopes: [MCP_OAUTH_SCOPES.MetricsRead],
+    });
+
+    const code = new URL(approved.redirectUri).searchParams.get('code')!;
+
+    expect(store.codes.get(hashOpaqueValue(code))?.allowsPublicClientExchange).toBeUndefined();
+    await expect(service.exchangeAuthorizationCode({
+      grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: client.redirect_uris[0],
+      code_verifier: verifier, resource: `${origin}/mcp`,
+    }, origin)).rejects.toMatchObject({ code: 'invalid_client' });
+    expect(store.accessTokens.size).toBe(0);
+  });
+
   it('accepts and echoes the bounded ChatGPT state on denial with explicit scopes', async () => {
     const store = createMemoryStore();
 
@@ -811,13 +1135,16 @@ describe('MCP OAuth service', () => {
       store: createMemoryStore(), now: () => 1000,
       fetchClientMetadata: async () => metadata(), randomToken: () => 'unused-token',
     });
+
     const exchange = grantType === 'authorization_code'
       ? service.exchangeAuthorizationCode : service.exchangeRefreshToken;
+
     const params: Record<string, unknown> = {
       code: 'private-code-canary', refresh_token: 'private-refresh-canary',
       client_id: metadata().client_id, redirect_uri: metadata().redirect_uris[0],
       code_verifier: 'a'.repeat(43), resource: 'https://quantified-self.io/mcp',
     };
+
     await expect(exchange({ ...params, resource: undefined }, 'https://quantified-self.io')).rejects.toMatchObject({
       code: 'invalid_request', statusCode: 400, diagnosticReason: 'invalid_parameters',
     });
@@ -842,6 +1169,7 @@ describe('MCP OAuth service', () => {
 
   it('enforces the complete parent and location scope dependency matrix', () => {
     const states = [false, true];
+
     for (const activityDetails of states) {
       for (const activityLocation of states) {
         for (const routes of states) {
@@ -852,6 +1180,7 @@ describe('MCP OAuth service', () => {
               ...(routes ? [MCP_OAUTH_SCOPES.RoutesRead] : []),
               ...(routeLocation ? [MCP_OAUTH_SCOPES.RouteLocationRead] : []),
             ];
+
             expect(hasValidMcpScopeDependencies(scopes)).toBe(
               (!activityLocation || activityDetails)
               && (!routeLocation || routes),
@@ -860,6 +1189,7 @@ describe('MCP OAuth service', () => {
         }
       }
     }
+
     expect(hasValidMcpScopeDependencies([MCP_OAUTH_SCOPES.TrainingPlansRead])).toBe(true);
     expect(hasValidMcpScopeDependencies([
       MCP_OAUTH_SCOPES.TrainingPlansRead,
@@ -918,6 +1248,7 @@ describe('MCP OAuth service', () => {
       { address: '2001:4860:4860::8888', family: 6 },
       { address: '8.8.8.8', family: 4 },
     ]);
+
     const lookupWith = (
       options: Parameters<typeof pinnedLookup>[1],
     ): Promise<{
@@ -927,8 +1258,10 @@ describe('MCP OAuth service', () => {
       pinnedLookup('client.example', options, (error, address, family) => {
         if (error) {
           reject(error);
+
           return;
         }
+
         resolve({ address, family });
       });
     });
@@ -984,14 +1317,27 @@ describe('MCP OAuth service', () => {
     }, metadata().client_id)).toThrow(expect.objectContaining({
       code: 'invalid_client',
     }));
+    expect(() => validateClientMetadataDocument({
+      ...metadata(),
+      token_endpoint_auth_methods_supported: 'none',
+    }, metadata().client_id)).toThrow(expect.objectContaining({
+      code: 'invalid_client',
+    }));
+    expect(() => validateClientMetadataDocument({
+      ...metadata(),
+      token_endpoint_auth_methods_supported: ['private_key_jwt'],
+    }, metadata().client_id)).toThrow(expect.objectContaining({
+      code: 'invalid_client',
+    }));
   });
 
   it('accepts the current ChatGPT confidential-client and Claude public-client metadata shapes', () => {
-    const chatGpt = privateClientMetadata();
-    expect(validateClientMetadataDocument({
-      ...chatGpt,
+    const chatGpt = {
+      ...privateClientMetadata(),
       token_endpoint_auth_methods_supported: ['none', 'private_key_jwt'],
-    }, chatGpt.client_id)).toEqual(chatGpt);
+    };
+
+    expect(validateClientMetadataDocument(chatGpt, chatGpt.client_id)).toEqual(chatGpt);
 
     const claudeClientId = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
     expect(validateClientMetadataDocument({
@@ -1021,6 +1367,7 @@ describe('MCP OAuth service', () => {
 
   it('requires bounded public RS256 key metadata for private_key_jwt clients', () => {
     const privateClient = privateClientMetadata();
+
     for (const override of [
       { jwks_uri: undefined },
       { jwks_uri: 'https://127.0.0.1/jwks.json' },
@@ -1085,6 +1432,7 @@ describe('MCP OAuth service', () => {
     const getAuthorizationRequest = vi.spyOn(store, 'getAuthorizationRequest');
     const denyAuthorization = vi.spyOn(store, 'denyAuthorization');
     const revokeConnection = vi.spyOn(store, 'revokeConnection');
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
@@ -1116,6 +1464,7 @@ describe('MCP OAuth service', () => {
 
   it('rate-limits authorization starts before fetching client metadata or saving state', async () => {
     const store = createMemoryStore();
+
     const consumeAuthorizationStartRateLimit = vi
       .spyOn(store, 'consumeAuthorizationStartRateLimit')
       .mockRejectedValueOnce(new McpOAuthError(
@@ -1123,8 +1472,10 @@ describe('MCP OAuth service', () => {
         'authorization rate limit exceeded',
         429,
       ));
+
     const saveAuthorizationRequest = vi.spyOn(store, 'saveAuthorizationRequest');
     const fetchClientMetadata = vi.fn().mockResolvedValue(metadata());
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata,
@@ -1152,12 +1503,14 @@ describe('MCP OAuth service', () => {
 
   it('requires PKCE, the exact MCP resource, and an exact registered redirect', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 1000,
       randomToken: () => 'request-id',
     });
+
     const verifier = 'v'.repeat(43);
 
     const responseTypeError = await service.startAuthorization({
@@ -1167,6 +1520,7 @@ describe('MCP OAuth service', () => {
       () => null,
       error => error as { code: string; redirectUri: string },
     );
+
     expect(responseTypeError).toMatchObject({
       code: 'unsupported_response_type',
       redirectUri: expect.stringContaining('error=unsupported_response_type'),
@@ -1193,6 +1547,7 @@ describe('MCP OAuth service', () => {
       ...authorizationParams(verifier),
       redirect_uri: 'https://evil.example/callback',
     }, 'https://quantified-self.io').then(() => null, error => error);
+
     expect(invalidRedirectError).toMatchObject({ code: 'invalid_client' });
     expect(invalidRedirectError).not.toBeInstanceOf(McpOAuthAuthorizationRedirectError);
 
@@ -1216,58 +1571,69 @@ describe('MCP OAuth service', () => {
     const verifier = 'v'.repeat(43);
     const exactState = ' state with leading and trailing spaces ';
     const withStateStore = createMemoryStore();
+
     const withStateService = createMcpOAuthService({
       store: withStateStore,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 1000,
       randomToken: () => 'request-with-state',
     });
+
     const withState = await withStateService.startAuthorization({
       ...authorizationParams(verifier),
       state: exactState,
     }, 'https://quantified-self.io');
 
     expect(withStateStore.requests.get(withState.requestId)?.state).toBe(exactState);
+
     const approvedWithState = await withStateService.decideAuthorization({
       uid: 'user-1',
       requestId: withState.requestId,
       approved: true,
     });
+
     const approvalParams = new URL(approvedWithState.redirectUri).searchParams;
     expect(approvalParams.get('state')).toBe(exactState);
     expect(approvalParams.get('code')).toEqual(expect.any(String));
 
     const withoutStateStore = createMemoryStore();
     let requestCounter = 0;
+
     const withoutStateService = createMcpOAuthService({
       store: withoutStateStore,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 1000,
       randomToken: () => `request-without-state-${++requestCounter}`,
     });
+
     const withoutState = await withoutStateService.startAuthorization({
       ...authorizationParams(verifier),
       state: undefined,
     }, 'https://quantified-self.io');
 
     expect(withoutStateStore.requests.get(withoutState.requestId)?.state).toBeNull();
+
     const deniedWithoutState = await withoutStateService.decideAuthorization({
       uid: 'user-1',
       requestId: withoutState.requestId,
       approved: false,
     });
+
     expect(new URL(deniedWithoutState.redirectUri).searchParams.has('state')).toBe(false);
 
     const withValuelessState = await withoutStateService.startAuthorization({
       ...authorizationParams(verifier),
       state: '',
     }, 'https://quantified-self.io');
+
     expect(withoutStateStore.requests.get(withValuelessState.requestId)?.state).toBeNull();
+
     const deniedWithValuelessState = await withoutStateService.decideAuthorization({
       uid: 'user-1',
       requestId: withValuelessState.requestId,
       approved: false,
     });
+
     expect(new URL(deniedWithValuelessState.redirectUri).searchParams.has('state')).toBe(false);
 
     await expect(withoutStateService.startAuthorization({
@@ -1287,6 +1653,7 @@ describe('MCP OAuth service', () => {
   it('issues one-time opaque tokens, rotates refresh tokens, and enforces audience binding', async () => {
     const store = createMemoryStore();
     let nowMs = 1000;
+
     const randomValues = [
       'request-id',
       'authorization-code',
@@ -1302,18 +1669,21 @@ describe('MCP OAuth service', () => {
       'final-replay-access-token',
       'final-replay-refresh-token',
     ];
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => nowMs,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
 
     const started = await service.startAuthorization(
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     expect(started.requestId).toBe('request-id');
 
     const approved = await service.decideAuthorization({
@@ -1322,6 +1692,7 @@ describe('MCP OAuth service', () => {
       approved: true,
       grantedScopes: [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead],
     });
+
     const code = new URL(approved.redirectUri).searchParams.get('code')!;
     const logicalConnectionId = buildMcpLogicalConnectionId(metadata().client_id);
     expect(store.connections.get(`user-1:${logicalConnectionId}`)).toEqual(expect.objectContaining({
@@ -1338,6 +1709,7 @@ describe('MCP OAuth service', () => {
       code_verifier: verifier,
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     expect(tokens).toEqual(expect.objectContaining({
       access_token: 'access-token-1',
       refresh_token: 'refresh-token-1',
@@ -1360,6 +1732,7 @@ describe('MCP OAuth service', () => {
     }, 'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_grant' });
 
     nowMs += 100;
+
     const rotated = await service.exchangeRefreshToken({
       grant_type: 'refresh_token',
       refresh_token: tokens.refresh_token,
@@ -1367,6 +1740,7 @@ describe('MCP OAuth service', () => {
       scope: 'metrics:read',
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     expect(rotated).toEqual(expect.objectContaining({
       access_token: 'access-token-2',
       refresh_token: 'refresh-token-2',
@@ -1401,6 +1775,7 @@ describe('MCP OAuth service', () => {
       scope: '',
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     expect(retainedScope).toEqual(expect.objectContaining({
       access_token: 'reused-access-token',
       refresh_token: 'reused-refresh-token',
@@ -1447,13 +1822,17 @@ describe('MCP OAuth service', () => {
   it('authenticates ChatGPT-style private_key_jwt clients and rejects invalid or replayed assertions', async () => {
     const store = createMemoryStore();
     const nowMs = 1_800_000_000_000;
+
     const { publicKey, privateKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,
     });
+
     const { privateKey: wrongPrivateKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,
     });
+
     const publicJwk = publicKey.export({ format: 'jwk' });
+
     const jwks: ClientJwks = {
       keys: [{
         ...publicJwk,
@@ -1463,6 +1842,7 @@ describe('MCP OAuth service', () => {
         key_ops: ['verify'],
       }],
     };
+
     const randomValues = [
       'private-request',
       'private-code',
@@ -1472,7 +1852,9 @@ describe('MCP OAuth service', () => {
       'rotated-access',
       'rotated-refresh',
     ];
+
     const fetchClientJwks = vi.fn().mockResolvedValue(jwks);
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(privateClientMetadata()),
@@ -1480,18 +1862,23 @@ describe('MCP OAuth service', () => {
       now: () => nowMs,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'private-client-verifier-with-at-least-43-characters';
+
     const started = await service.startAuthorization(
       privateAuthorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const approved = await service.decideAuthorization({
       uid: 'private-user',
       requestId: started.requestId,
       approved: true,
     });
+
     const code = new URL(approved.redirectUri).searchParams.get('code')!;
     const clientId = privateClientMetadata().client_id;
+
     const baseExchange = {
       grant_type: 'authorization_code',
       code,
@@ -1507,7 +1894,31 @@ describe('MCP OAuth service', () => {
     )).rejects.toMatchObject({
       code: 'invalid_client',
       stage: 'parameters',
+      assertionParameters: {
+        assertionTypePresent: false,
+        assertionTypeMatches: false,
+        assertionPresent: false,
+        assertionIsString: false,
+        assertionEmpty: false,
+        assertionTooLong: false,
+        clientSecretPresent: false,
+      },
     } satisfies Partial<McpOAuthClientAuthenticationError>);
+
+    const invalidAssertionParameters = [
+      { params: { client_assertion_type: 'private-type-canary', client_assertion: 'private-assertion-canary' },
+        expected: { assertionTypePresent: true, assertionTypeMatches: false, assertionPresent: true, assertionIsString: true } },
+      { params: clientAssertionParams(''), expected: { assertionTypeMatches: true, assertionEmpty: true } },
+      { params: { ...clientAssertionParams(''), client_assertion: 123 }, expected: { assertionPresent: true, assertionIsString: false } },
+      { params: clientAssertionParams('s'.repeat(16 * 1024 + 1)), expected: { assertionTooLong: true } },
+      { params: { client_secret: 'private-secret-canary' }, expected: { assertionPresent: false, clientSecretPresent: true } },
+    ];
+
+    for (const { params, expected } of invalidAssertionParameters) {
+      await expect(service.exchangeAuthorizationCode({ ...baseExchange, ...params }, 'https://quantified-self.io'))
+        .rejects.toMatchObject({ code: 'invalid_client', stage: 'parameters', assertionParameters: expected });
+      expect(fetchClientJwks).not.toHaveBeenCalled();
+    }
 
     for (const [assertion, stage] of [
       [createClientAssertion(privateKey, {
@@ -1581,10 +1992,12 @@ describe('MCP OAuth service', () => {
       nowMs,
       jti: 'authorization-code-exchange',
     });
+
     const tokens = await service.exchangeAuthorizationCode({
       ...baseExchange,
       ...clientAssertionParams(authorizationAssertion),
     }, 'https://quantified-self.io');
+
     expect(tokens).toEqual(expect.objectContaining({
       access_token: 'private-access',
       refresh_token: 'private-refresh',
@@ -1607,6 +2020,7 @@ describe('MCP OAuth service', () => {
       client_id: clientId,
       resource: 'https://quantified-self.io/mcp',
     };
+
     await expect(service.exchangeRefreshToken({
       ...refreshBase,
       ...clientAssertionParams(authorizationAssertion),
@@ -1626,6 +2040,7 @@ describe('MCP OAuth service', () => {
         omitIssuedAt: true,
       })),
     }, 'https://quantified-self.io');
+
     expect(rotated).toEqual(expect.objectContaining({
       access_token: 'rotated-access',
       refresh_token: 'rotated-refresh',
@@ -1635,22 +2050,27 @@ describe('MCP OAuth service', () => {
   it('does not accept client assertions for Claude-style public clients', async () => {
     const store = createMemoryStore();
     const randomValues = ['public-request', 'public-code'];
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 1000,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'public-client-verifier-with-at-least-43-characters';
+
     const started = await service.startAuthorization(
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const approved = await service.decideAuthorization({
       uid: 'public-user',
       requestId: started.requestId,
       approved: true,
     });
+
     await expect(service.exchangeAuthorizationCode({
       grant_type: 'authorization_code',
       code: new URL(approved.redirectUri).searchParams.get('code'),
@@ -1669,9 +2089,11 @@ describe('MCP OAuth service', () => {
   it('upgrades a legacy ChatGPT refresh grant to its current verified private binding', async () => {
     const store = createMemoryStore();
     const nowMs = 1_800_000_000_000;
+
     const { publicKey, privateKey } = generateKeyPairSync('rsa', {
       modulusLength: 2048,
     });
+
     const publicJwk = publicKey.export({ format: 'jwk' });
     const clientId = privateClientMetadata().client_id;
     const connectionId = buildMcpLogicalConnectionId(clientId);
@@ -1702,6 +2124,7 @@ describe('MCP OAuth service', () => {
       status: 'active',
     });
     const fetchClientMetadata = vi.fn().mockResolvedValue(privateClientMetadata());
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata,
@@ -1774,6 +2197,7 @@ describe('MCP OAuth service', () => {
       active: true,
     });
     const fetchClientMetadata = vi.fn().mockResolvedValue(metadata());
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata,
@@ -1795,8 +2219,10 @@ describe('MCP OAuth service', () => {
   it('requires explicit description consent and preserves its dependent grant through the OAuth lifecycle', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `descriptions-fixture-${++sequence}` });
+
     const origin = 'https://quantified-self.io';
     const resource = `${origin}/mcp`;
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
@@ -1805,21 +2231,27 @@ describe('MCP OAuth service', () => {
     expect(() => normalizeOAuthScopes(child)).toThrow(expect.objectContaining({ code: 'invalid_scope' }));
     expect(hasValidMcpScopeDependencies([child])).toBe(false);
     expect(hasValidMcpScopeDependencies([parent, child])).toBe(true);
+
     const authorize = async (selected?: string[]) => {
       const start = await service.startAuthorization({ ...authorizationParams(verifier), scope: `${parent} ${child}` }, origin);
+
       const approval = await service.decideAuthorization({ uid: 'user-1', requestId: start.requestId,
         approved: true, ...(selected ? { grantedScopes: selected } : {}) });
+
       return service.exchangeAuthorizationCode({ grant_type: 'authorization_code',
         code: new URL(approval.redirectUri).searchParams.get('code')!, client_id: metadata().client_id,
         redirect_uri: metadata().redirect_uris[0], code_verifier: verifier, resource }, origin);
     };
+
     await expect(authorize([child])).rejects.toMatchObject({ code: 'invalid_scope' });
     const legacy = await authorize();
     expect((await service.authenticateBearer(legacy.access_token, resource)).scopes).toEqual([parent]);
+
     const refresh = (refresh_token: string, scope?: string) => service.exchangeRefreshToken({
       grant_type: 'refresh_token', refresh_token, client_id: metadata().client_id, resource,
       ...(scope ? { scope } : {}),
     }, origin);
+
     await expect(refresh(legacy.refresh_token, `${parent} ${child}`)).rejects.toMatchObject({ code: 'invalid_scope' });
     const consented = await authorize([parent, child]);
     await expect(service.authenticateBearer(legacy.access_token, resource)).rejects.toMatchObject({ code: 'invalid_grant' });
@@ -1844,17 +2276,22 @@ describe('MCP OAuth service', () => {
     ] as const) {
       const store = createMemoryStore();
       let sequence = 0;
+
       const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
         now: () => 1_000, randomToken: () => `content-write-fixture-${++sequence}` });
+
       const origin = 'https://quantified-self.io';
       const resource = `${origin}/mcp`;
       const verifier = 'correct-verifier-value-with-at-least-43-characters';
+
       const start = await service.startAuthorization({
         ...authorizationParams(verifier), scope: `${parent} ${child}`,
       }, origin);
+
       const approval = await service.decideAuthorization({
         uid: 'user-1', requestId: start.requestId, approved: true, grantedScopes: [parent, child],
       });
+
       const granted = await service.exchangeAuthorizationCode({
         grant_type: 'authorization_code',
         code: new URL(approval.redirectUri).searchParams.get('code')!,
@@ -1863,13 +2300,16 @@ describe('MCP OAuth service', () => {
         code_verifier: verifier,
         resource,
       }, origin);
+
       const authenticatedGrant = await service.authenticateBearer(granted.access_token, resource);
       expect(authenticatedGrant.scopes).toEqual([parent, child]);
       expect(authenticatedGrant.grantId).toEqual(expect.any(String));
+
       const narrowed = await service.exchangeRefreshToken({
         grant_type: 'refresh_token', refresh_token: granted.refresh_token,
         client_id: metadata().client_id, resource, scope: parent,
       }, origin);
+
       expect((await service.authenticateBearer(narrowed.access_token, resource)).scopes).toEqual([parent]);
       await expect(service.exchangeRefreshToken({
         grant_type: 'refresh_token', refresh_token: narrowed.refresh_token,
@@ -1881,26 +2321,34 @@ describe('MCP OAuth service', () => {
   it('supports a notes-only reauthorization, preserves its scope on refresh and enforces revocation', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `notes-fixture-${++sequence}` });
+
     const origin = 'https://quantified-self.io';
     const resource = `${origin}/mcp`;
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
+
     const authorize = async (scope: string) => {
       const start = await service.startAuthorization({ ...authorizationParams(verifier), scope }, origin);
+
       const approval = await service.decideAuthorization({ uid: 'user-1', requestId: start.requestId,
         approved: true, grantedScopes: [scope] });
+
       return service.exchangeAuthorizationCode({ grant_type: 'authorization_code',
         code: new URL(approval.redirectUri).searchParams.get('code')!, client_id: metadata().client_id,
         redirect_uri: metadata().redirect_uris[0], code_verifier: verifier, resource }, origin);
     };
+
     const previous = await authorize(MCP_OAUTH_SCOPES.MetricsRead);
     const notes = await authorize(MCP_OAUTH_SCOPES.TimelineNotesRead);
     const auth = await service.authenticateBearer(notes.access_token, resource);
     expect(auth.scopes).toEqual([MCP_OAUTH_SCOPES.TimelineNotesRead]);
     await expect(service.authenticateBearer(previous.access_token, resource)).rejects.toMatchObject({ code: 'invalid_grant' });
+
     const refreshed = await service.exchangeRefreshToken({ grant_type: 'refresh_token',
       refresh_token: notes.refresh_token, client_id: metadata().client_id, resource }, origin);
+
     await expect(service.authenticateBearer(refreshed.access_token, resource)).resolves.toMatchObject({
       uid: 'user-1', connectionId: auth.connectionId, scopes: [MCP_OAUTH_SCOPES.TimelineNotesRead],
     });
@@ -1913,15 +2361,20 @@ describe('MCP OAuth service', () => {
   it('does not implicitly grant Timeline notes when a legacy consent request omits its selected scopes', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `legacy-notes-${++sequence}` });
+
     const start = await service.startAuthorization({ ...authorizationParams('a'.repeat(43)),
       scope: 'metrics:read timeline-notes:read' }, 'https://quantified-self.io');
+
     const approval = await service.decideAuthorization({ uid: 'user-1', requestId: start.requestId, approved: true });
     const code = new URL(approval.redirectUri).searchParams.get('code')!;
     expect(store.codes.get(hashOpaqueValue(code))?.scopes).toEqual([MCP_OAUTH_SCOPES.MetricsRead]);
+
     const notesOnly = await service.startAuthorization({ ...authorizationParams('a'.repeat(43)),
       scope: 'timeline-notes:read' }, 'https://quantified-self.io');
+
     await expect(service.decideAuthorization({ uid: 'user-1', requestId: notesOnly.requestId, approved: true }))
       .rejects.toMatchObject({ code: 'invalid_scope' });
   });
@@ -1929,14 +2382,18 @@ describe('MCP OAuth service', () => {
   it('never adds note or event changes through legacy consent fallback', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `legacy-content-write-${++sequence}` });
+
     const start = await service.startAuthorization({ ...authorizationParams('c'.repeat(43)),
       scope: 'metrics:read timeline-notes:read timeline-notes:write activity-details:read events:write measurements:write' },
     'https://quantified-self.io');
+
     const approval = await service.decideAuthorization({
       uid: 'user-1', requestId: start.requestId, approved: true,
     });
+
     const code = new URL(approval.redirectUri).searchParams.get('code')!;
     expect(store.codes.get(hashOpaqueValue(code))?.scopes).toEqual([
       MCP_OAUTH_SCOPES.MetricsRead,
@@ -1947,26 +2404,34 @@ describe('MCP OAuth service', () => {
   it('supports a Training-plans-only reauthorization, preserves its scope on refresh and enforces revocation', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `training-fixture-${++sequence}` });
+
     const origin = 'https://quantified-self.io';
     const resource = `${origin}/mcp`;
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
+
     const authorize = async (scope: string) => {
       const start = await service.startAuthorization({ ...authorizationParams(verifier), scope }, origin);
+
       const approval = await service.decideAuthorization({ uid: 'user-1', requestId: start.requestId,
         approved: true, grantedScopes: [scope] });
+
       return service.exchangeAuthorizationCode({ grant_type: 'authorization_code',
         code: new URL(approval.redirectUri).searchParams.get('code')!, client_id: metadata().client_id,
         redirect_uri: metadata().redirect_uris[0], code_verifier: verifier, resource }, origin);
     };
+
     const previous = await authorize(MCP_OAUTH_SCOPES.MetricsRead);
     const notes = await authorize(MCP_OAUTH_SCOPES.TrainingPlansRead);
     const auth = await service.authenticateBearer(notes.access_token, resource);
     expect(auth.scopes).toEqual([MCP_OAUTH_SCOPES.TrainingPlansRead]);
     await expect(service.authenticateBearer(previous.access_token, resource)).rejects.toMatchObject({ code: 'invalid_grant' });
+
     const refreshed = await service.exchangeRefreshToken({ grant_type: 'refresh_token',
       refresh_token: notes.refresh_token, client_id: metadata().client_id, resource }, origin);
+
     await expect(service.authenticateBearer(refreshed.access_token, resource)).resolves.toMatchObject({
       uid: 'user-1', connectionId: auth.connectionId, scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead],
     });
@@ -1979,15 +2444,20 @@ describe('MCP OAuth service', () => {
   it('does not implicitly grant Training plans when a legacy consent request omits its selected scopes', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `legacy-training-${++sequence}` });
+
     const start = await service.startAuthorization({ ...authorizationParams('a'.repeat(43)),
       scope: 'metrics:read training-plans:read' }, 'https://quantified-self.io');
+
     const approval = await service.decideAuthorization({ uid: 'user-1', requestId: start.requestId, approved: true });
     const code = new URL(approval.redirectUri).searchParams.get('code')!;
     expect(store.codes.get(hashOpaqueValue(code))?.scopes).toEqual([MCP_OAUTH_SCOPES.MetricsRead]);
+
     const notesOnly = await service.startAuthorization({ ...authorizationParams('a'.repeat(43)),
       scope: 'training-plans:read' }, 'https://quantified-self.io');
+
     await expect(service.decideAuthorization({ uid: 'user-1', requestId: notesOnly.requestId, approved: true }))
       .rejects.toMatchObject({ code: 'invalid_scope' });
   });
@@ -1995,10 +2465,13 @@ describe('MCP OAuth service', () => {
   it('never adds Training write or delivery scopes through legacy consent fallback', async () => {
     const store = createMemoryStore();
     let sequence = 0;
+
     const service = createMcpOAuthService({ store, fetchClientMetadata: async () => metadata(),
       now: () => 1_000, randomToken: () => `legacy-training-write-${++sequence}` });
+
     const start = await service.startAuthorization({ ...authorizationParams('b'.repeat(43)),
       scope: 'metrics:read training-plans:read training-plans:write training-delivery:write' }, 'https://quantified-self.io');
+
     const approval = await service.decideAuthorization({ uid: 'user-1', requestId: start.requestId, approved: true });
     const code = new URL(approval.redirectUri).searchParams.get('code')!;
     expect(store.codes.get(hashOpaqueValue(code))?.scopes).toEqual([MCP_OAUTH_SCOPES.MetricsRead]);
@@ -2007,6 +2480,7 @@ describe('MCP OAuth service', () => {
   it('reuses one logical connection and cuts over only when reauthorization succeeds', async () => {
     const store = createMemoryStore();
     let nowMs = 1_000;
+
     const randomValues = [
       'request-1',
       'code-1',
@@ -2021,18 +2495,21 @@ describe('MCP OAuth service', () => {
       'stale-refresh-access',
       'stale-refresh-token',
     ];
+
     const fetchClientMetadata = vi.fn()
       .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce({
         ...metadata(),
         client_name: 'Renamed MCP Client',
       });
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata,
       now: () => nowMs,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
     const logicalConnectionId = buildMcpLogicalConnectionId(metadata().client_id);
 
@@ -2040,12 +2517,15 @@ describe('MCP OAuth service', () => {
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const firstApproval = await service.decideAuthorization({
       uid: 'user-1',
       requestId: firstStart.requestId,
       approved: true,
     });
+
     const firstCode = new URL(firstApproval.redirectUri).searchParams.get('code')!;
+
     const firstTokens = await service.exchangeAuthorizationCode({
       grant_type: 'authorization_code',
       code: firstCode,
@@ -2056,16 +2536,19 @@ describe('MCP OAuth service', () => {
     }, 'https://quantified-self.io');
 
     nowMs = 2_000;
+
     const secondStart = await service.startAuthorization(
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const secondApproval = await service.decideAuthorization({
       uid: 'user-1',
       requestId: secondStart.requestId,
       approved: true,
       grantedScopes: [MCP_OAUTH_SCOPES.MetricsRead],
     });
+
     const secondCode = new URL(secondApproval.redirectUri).searchParams.get('code')!;
     const pendingCutover = store.connections.get(`user-1:${logicalConnectionId}`);
 
@@ -2104,6 +2587,7 @@ describe('MCP OAuth service', () => {
       code_verifier: verifier,
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     expect(secondTokens).toEqual(expect.objectContaining({
       access_token: 'access-2',
       refresh_token: 'refresh-2',
@@ -2151,6 +2635,7 @@ describe('MCP OAuth service', () => {
 
   it('lets only the latest approved code activate a logical connection', async () => {
     const store = createMemoryStore();
+
     const randomValues = [
       'request-1',
       'code-1',
@@ -2163,34 +2648,40 @@ describe('MCP OAuth service', () => {
       'accepted-refresh',
       'accepted-family',
     ];
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 1_000,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
 
     const firstStart = await service.startAuthorization(
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const firstApproval = await service.decideAuthorization({
       uid: 'user-1',
       requestId: firstStart.requestId,
       approved: true,
       grantedScopes: [MCP_OAUTH_SCOPES.MetricsRead],
     });
+
     const secondStart = await service.startAuthorization(
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const secondApproval = await service.decideAuthorization({
       uid: 'user-1',
       requestId: secondStart.requestId,
       approved: true,
       grantedScopes: [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead],
     });
+
     const firstCode = new URL(firstApproval.redirectUri).searchParams.get('code')!;
     const secondCode = new URL(secondApproval.redirectUri).searchParams.get('code')!;
 
@@ -2218,6 +2709,7 @@ describe('MCP OAuth service', () => {
 
   it('does not let refresh replay cancel a pending or replacement grant', async () => {
     const store = createMemoryStore();
+
     const randomValues = [
       'request-1',
       'code-1',
@@ -2236,12 +2728,14 @@ describe('MCP OAuth service', () => {
       'late-replay-access',
       'late-replay-refresh',
     ];
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 1_000,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
     const logicalConnectionId = buildMcpLogicalConnectionId(metadata().client_id);
 
@@ -2249,11 +2743,13 @@ describe('MCP OAuth service', () => {
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const firstApproval = await service.decideAuthorization({
       uid: 'user-1',
       requestId: firstStart.requestId,
       approved: true,
     });
+
     const firstTokens = await service.exchangeAuthorizationCode({
       grant_type: 'authorization_code',
       code: new URL(firstApproval.redirectUri).searchParams.get('code')!,
@@ -2262,6 +2758,7 @@ describe('MCP OAuth service', () => {
       code_verifier: verifier,
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     await service.exchangeRefreshToken({
       grant_type: 'refresh_token',
       refresh_token: firstTokens.refresh_token,
@@ -2273,11 +2770,13 @@ describe('MCP OAuth service', () => {
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const secondApproval = await service.decideAuthorization({
       uid: 'user-1',
       requestId: secondStart.requestId,
       approved: true,
     });
+
     const secondCode = new URL(secondApproval.redirectUri).searchParams.get('code')!;
 
     await expect(service.exchangeRefreshToken({
@@ -2301,6 +2800,7 @@ describe('MCP OAuth service', () => {
       code_verifier: verifier,
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     await expect(service.exchangeRefreshToken({
       grant_type: 'refresh_token',
       refresh_token: firstTokens.refresh_token,
@@ -2344,12 +2844,14 @@ describe('MCP OAuth service', () => {
 
   it('revokes a connection and makes its access token unusable', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5000,
       randomToken: () => 'unused',
     });
+
     store.connections.set('user-1:connection-1', {
       connectionId: 'connection-1',
       clientId: metadata().client_id,
@@ -2385,13 +2887,16 @@ describe('MCP OAuth service', () => {
     const consumeRevocationRateLimit = vi.spyOn(store, 'consumeRevocationRateLimit');
     const revokeConnection = vi.spyOn(store, 'revokeConnection');
     const fetchClientMetadata = vi.fn().mockResolvedValue(metadata());
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata,
       now: () => 5_000,
       randomToken: () => 'unused-next-token',
     });
+
     const clientId = metadata().client_id;
+
     const baseConnection: McpConnection = {
       connectionId: 'connection-1',
       clientId,
@@ -2403,6 +2908,7 @@ describe('MCP OAuth service', () => {
       revokedAtMs: null,
       status: 'active',
     };
+
     store.connections.set('user-1:connection-1', baseConnection);
     store.connections.set('user-1:connection-2', {
       ...baseConnection,
@@ -2492,12 +2998,14 @@ describe('MCP OAuth service', () => {
 
   it('keeps RFC 7009 responses private, idempotent, and bound to the public client', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5_000,
       randomToken: () => 'unused',
     });
+
     const clientId = metadata().client_id;
     const otherClientId = 'https://other-client.example/mcp.json';
     store.connections.set('user-1:connection-1', {
@@ -2560,12 +3068,14 @@ describe('MCP OAuth service', () => {
 
   it('revokes descendants when a submitted refresh token was concurrently rotated', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5_000,
       randomToken: () => 'unused',
     });
+
     const clientId = metadata().client_id;
     store.connections.set('user-1:connection-1', {
       connectionId: 'connection-1',
@@ -2624,6 +3134,7 @@ describe('MCP OAuth service', () => {
       ),
     );
     const revokeConnection = vi.spyOn(store, 'revokeConnection');
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
@@ -2647,6 +3158,7 @@ describe('MCP OAuth service', () => {
     const store = createMemoryStore();
     const consumeRevocationRateLimit = vi.spyOn(store, 'consumeRevocationRateLimit');
     const revokeConnection = vi.spyOn(store, 'revokeConnection');
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
@@ -2673,12 +3185,14 @@ describe('MCP OAuth service', () => {
 
   it('uses the same terminal state for dashboard and token revocation', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5_000,
       randomToken: () => 'unused',
     });
+
     const connection: McpConnection = {
       connectionId: 'dashboard-connection',
       clientId: metadata().client_id,
@@ -2690,6 +3204,7 @@ describe('MCP OAuth service', () => {
       revokedAtMs: null,
       status: 'active',
     };
+
     store.connections.set('user-1:dashboard-connection', connection);
     store.connections.set('user-1:client-connection', {
       ...connection,
@@ -2730,6 +3245,7 @@ describe('MCP OAuth service', () => {
 
   it('does not exchange an authorization code after its connection is revoked', async () => {
     const store = createMemoryStore();
+
     const randomValues = [
       'request-id',
       'authorization-code',
@@ -2737,22 +3253,27 @@ describe('MCP OAuth service', () => {
       'refresh-token',
       'family-id',
     ];
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 5000,
       randomToken: () => randomValues.shift()!,
     });
+
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
+
     const started = await service.startAuthorization(
       authorizationParams(verifier),
       'https://quantified-self.io',
     );
+
     const approved = await service.decideAuthorization({
       uid: 'user-1',
       requestId: started.requestId,
       approved: true,
     });
+
     const code = new URL(approved.redirectUri).searchParams.get('code')!;
     const logicalConnectionId = buildMcpLogicalConnectionId(metadata().client_id);
     await service.revokeConnection('user-1', logicalConnectionId);
@@ -2773,11 +3294,13 @@ describe('MCP OAuth service', () => {
   it.each([MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.TimelineNotesRead, MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.MeasurementsWrite])('does not add %s to existing grants through token refresh', async scope => {
     const store = createMemoryStore();
     const clientId = metadata().client_id;
+
     const service = createMcpOAuthService({
       store, fetchClientMetadata: vi.fn().mockResolvedValue(metadata()), now: () => 5_000,
       randomToken: vi.fn().mockReturnValueOnce('rejected-access').mockReturnValueOnce('rejected-refresh')
         .mockReturnValueOnce('rotated-access').mockReturnValueOnce('rotated-refresh'),
     });
+
     store.connections.set('user-1:existing-connection', {
       connectionId: 'existing-connection', clientId, clientName: metadata().client_name,
       redirectHost: 'client.example', scopes: [MCP_OAUTH_SCOPES.MetricsRead],
@@ -2788,8 +3311,10 @@ describe('MCP OAuth service', () => {
       scopes: [MCP_OAUTH_SCOPES.MetricsRead], audience: 'https://quantified-self.io/mcp',
       familyId: 'existing-family', createdAtMs: 1, expiresAtMs: 10_000, active: true,
     });
+
     const request = { grant_type: 'refresh_token', refresh_token: 'existing-refresh', client_id: clientId,
       resource: 'https://quantified-self.io/mcp' };
+
     await expect(service.exchangeRefreshToken({ ...request, scope: `metrics:read ${scope}` },
       'https://quantified-self.io')).rejects.toMatchObject({ code: 'invalid_scope' });
     expect(store.refreshTokens.get(hashOpaqueValue('existing-refresh'))?.active).toBe(true);
@@ -2800,6 +3325,7 @@ describe('MCP OAuth service', () => {
 
   it('activates an in-flight legacy authorization created before lifecycle statuses', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
@@ -2809,6 +3335,7 @@ describe('MCP OAuth service', () => {
         .mockReturnValueOnce('refresh-token')
         .mockReturnValueOnce('family-id'),
     });
+
     const verifier = 'correct-verifier-value-with-at-least-43-characters';
     const code = 'legacy-authorization-code';
     store.codes.set(hashOpaqueValue(code), {
@@ -2854,20 +3381,24 @@ describe('MCP OAuth service', () => {
 
   it('keeps a legacy grant usable during pending migration and suppresses it after activation', async () => {
     const store = createMemoryStore();
+
     const randomValues = [
       'legacy-rotated-access',
       'legacy-rotated-refresh',
       'rejected-access',
       'rejected-refresh',
     ];
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
       now: () => 5_000,
       randomToken: () => randomValues.shift()!,
     });
+
     const clientId = metadata().client_id;
     const logicalConnectionId = buildMcpLogicalConnectionId(clientId);
+
     const legacyConnection: McpConnection = {
       connectionId: 'legacy-connection',
       clientId,
@@ -2879,6 +3410,7 @@ describe('MCP OAuth service', () => {
       revokedAtMs: null,
       status: 'active',
     };
+
     store.connections.set('user-1:legacy-connection', legacyConnection);
     store.connections.set(`user-1:${logicalConnectionId}`, {
       ...legacyConnection,
@@ -2913,12 +3445,14 @@ describe('MCP OAuth service', () => {
       'legacy-access',
       'https://quantified-self.io/mcp',
     )).resolves.toMatchObject({ connectionId: 'legacy-connection' });
+
     const rotatedLegacy = await service.exchangeRefreshToken({
       grant_type: 'refresh_token',
       refresh_token: 'legacy-refresh',
       client_id: clientId,
       resource: 'https://quantified-self.io/mcp',
     }, 'https://quantified-self.io');
+
     await expect(service.listConnections('user-1')).resolves.toEqual([
       expect.objectContaining({ connectionId: 'legacy-connection' }),
     ]);
@@ -2963,6 +3497,7 @@ describe('MCP OAuth service', () => {
 
   it('fails closed when a canonical connection is missing its grant generation', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
@@ -2971,6 +3506,7 @@ describe('MCP OAuth service', () => {
         .mockReturnValueOnce('unused-access')
         .mockReturnValueOnce('unused-refresh'),
     });
+
     const clientId = metadata().client_id;
     const logicalConnectionId = buildMcpLogicalConnectionId(clientId);
     store.connections.set(`user-1:${logicalConnectionId}`, {
@@ -3031,6 +3567,7 @@ describe('MCP OAuth service', () => {
 
   it('rejects credentials when stored token and connection client bindings differ', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn().mockResolvedValue(metadata()),
@@ -3039,6 +3576,7 @@ describe('MCP OAuth service', () => {
         .mockReturnValueOnce('unused-access')
         .mockReturnValueOnce('unused-refresh'),
     });
+
     const clientId = metadata().client_id;
     store.connections.set('user-1:legacy-connection', {
       connectionId: 'legacy-connection',
@@ -3086,14 +3624,17 @@ describe('MCP OAuth service', () => {
 
   it('uses a canonical tombstone when disconnecting an already-revoked legacy duplicate', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5_000,
       randomToken: () => 'unused',
     });
+
     const clientId = metadata().client_id;
     const logicalConnectionId = buildMcpLogicalConnectionId(clientId);
+
     const baseConnection: McpConnection = {
       connectionId: 'legacy-a',
       clientId,
@@ -3105,6 +3646,7 @@ describe('MCP OAuth service', () => {
       revokedAtMs: 3_000,
       status: 'revoked',
     };
+
     store.connections.set('user-1:legacy-a', baseConnection);
     store.connections.set('user-1:legacy-b', {
       ...baseConnection,
@@ -3171,12 +3713,14 @@ describe('MCP OAuth service', () => {
 
   it('does not authenticate a bearer token against a pending connection', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5000,
       randomToken: () => 'unused',
     });
+
     store.connections.set('user-1:connection-1', {
       connectionId: 'connection-1',
       clientId: metadata().client_id,
@@ -3209,12 +3753,14 @@ describe('MCP OAuth service', () => {
 
   it('repairs a mixed-revision connection completed by the previous server version', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5000,
       randomToken: () => 'unused',
     });
+
     store.connections.set('user-1:connection-1', {
       connectionId: 'connection-1',
       clientId: metadata().client_id,
@@ -3254,12 +3800,14 @@ describe('MCP OAuth service', () => {
 
   it('fails closed when a connection is revoked during bearer authentication', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5000,
       randomToken: () => 'unused',
     });
+
     const connection: McpConnection = {
       connectionId: 'connection-1',
       clientId: metadata().client_id,
@@ -3271,6 +3819,7 @@ describe('MCP OAuth service', () => {
       revokedAtMs: null,
       status: 'active',
     };
+
     store.connections.set('user-1:connection-1', connection);
     store.accessTokens.set(hashOpaqueValue('access-token'), {
       uid: 'user-1',
@@ -3294,12 +3843,14 @@ describe('MCP OAuth service', () => {
 
   it('shows legacy completed connections but hides legacy abandoned approvals', async () => {
     const store = createMemoryStore();
+
     const service = createMcpOAuthService({
       store,
       fetchClientMetadata: vi.fn(),
       now: () => 5000,
       randomToken: () => 'unused',
     });
+
     const baseConnection: McpConnection = {
       connectionId: 'legacy-active',
       clientId: metadata().client_id,
@@ -3316,6 +3867,7 @@ describe('MCP OAuth service', () => {
       pendingAuthorizationApprovedAtMs: 500,
       pendingAuthorizationExpiresAtMs: 2_000,
     };
+
     store.connections.set('user-1:legacy-active', baseConnection);
     store.connections.set('user-1:legacy-abandoned', {
       ...baseConnection,

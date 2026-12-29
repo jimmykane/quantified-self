@@ -13,6 +13,7 @@ import { COROSAPIAuth2ServiceTokenInterface, ServiceNames, type SuuntoAPIAuth2Se
 const hoisted = vi.hoisted(() => {
     const batchSetMock = vi.fn();
     const batchCommitMock = vi.fn();
+
     const batchMock = vi.fn(() => ({
         set: batchSetMock,
         commit: batchCommitMock
@@ -25,6 +26,7 @@ const hoisted = vi.hoisted(() => {
     const getUserDeletionGuardState = vi.fn();
     const getUserDeletionGuardStateInTransaction = vi.fn();
     const assertActiveCOROSAccountInTransaction = vi.fn();
+
     const docMock = vi.fn(() => ({
         get: getMock,
         collection: collectionMock
@@ -79,6 +81,7 @@ vi.mock('./tokens', async importOriginal => ({
 
 // We use the real request-helper but we need it to be unmocked if test-setup mocks it
 vi.unmock('./request-helper');
+
 vi.mock('./request-helper', () => ({
     get: vi.fn(),
     default: {
@@ -391,10 +394,12 @@ describe('history', () => {
             const error = reason === 'deletion'
                 ? new tokens.TokenRefreshSkippedForDeletedUserError('uid', service, 'token1', 'before_refresh')
                 : new tokens.TokenUseSkippedForPendingDisconnectError('uid', service, 'token1', 'before_refresh');
+
             if (forcedRefresh) {
                 vi.mocked(tokens.getTokenData).mockResolvedValueOnce({ accessToken: 'testToken', userName: 'testUser' } as Awaited<ReturnType<typeof tokens.getTokenData>>);
                 vi.mocked(requestHelper.get).mockReset().mockRejectedValueOnce({ statusCode: 403 });
             }
+
             vi.mocked(tokens.getTokenData).mockRejectedValueOnce(error);
 
             await expect(history.addHistoryToQueue('uid', service, new Date(), new Date()))
@@ -456,8 +461,11 @@ describe('history', () => {
             vi.mocked(tokens.getTokenData).mockResolvedValue({ accessToken: 'test', openId: 'active-coros-token' } as COROSAPIAuth2ServiceTokenInterface);
             vi.mocked(requestHelper.get).mockImplementationOnce(async () => {
                 if (change === 'owner') meta.historyImportLeaseOwner = 'replacement';
+
                 if (change === 'expiry') meta.historyImportLeaseExpiresAt = Date.now() - 1;
+
                 if (change === 'connection') meta.connectionStateGeneration = 'replacement-connection';
+
                 return JSON.stringify({ result: '0000', data: [{ workoutId: '1' }] });
             });
             await expect(history.addHistoryToQueue('uid', ServiceNames.COROSAPI, new Date(), new Date()))
@@ -487,6 +495,7 @@ describe('history', () => {
             hoisted.runTransactionMock.mockImplementation(async runner => {
                 const result = await commit(runner);
                 committed = true;
+
                 return result;
             });
             let dispatchObservation: { committed: boolean; registeredChildren: number } | undefined;
@@ -515,10 +524,12 @@ describe('history', () => {
                 ? { payload: [{ workoutKey: 'w1' }] }
                 : { result: '0000', data: [{ workoutId: 'w1' }] }));
             const startDate = new Date('2026-09-01'), endDate = new Date('2026-09-02');
+
             const result = await history.addHistoryToQueue('uid', serviceName, startDate, endDate, {
                 execution, maxItems: 100,
                 cumulativeMetadata: { startDate, endDate, processedActivitiesCountOffset: 5 },
             });
+
             expect(result).toMatchObject({ successCount: 0, failureCount: 0 });
             expect(execution.onQueued).not.toHaveBeenCalled();
             expect(hoisted.dispatchConnectionHistoryWorkoutBatch).not.toHaveBeenCalled();
@@ -555,6 +566,7 @@ describe('history', () => {
             vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({ payload: [{ workoutKey: 'w1' }] }));
             hoisted.dispatchConnectionHistoryWorkoutBatch.mockRejectedValue(new Error('PRIVATE_ENQUEUE_FAILURE'));
             const warning = vi.mocked(logger.warn).mockImplementationOnce(() => { throw new Error('PRIVATE_LOG_FAILURE'); });
+
             try {
                 await expect(history.addHistoryToQueue('uid', ServiceNames.SuuntoApp, new Date(), new Date(), { execution, maxItems: 100 }))
                     .resolves.toMatchObject({ successCount: 1, failureCount: 0 });
@@ -605,6 +617,7 @@ describe('history', () => {
             vi.mocked(requestHelper.get).mockReset()
                 .mockRejectedValueOnce({ statusCode: 403 })
                 .mockResolvedValueOnce(JSON.stringify({ payload: [{ workoutKey: 'w1' }, { workoutKey: 'w2' }] }));
+
             const execution = {
                 runId: 'current-run', tokenPath: 'token', providerUserId: 'testUser',
                 cooldownStartedAtMs: Date.now(), requiredDocumentFieldValues: [],
@@ -629,9 +642,11 @@ describe('history', () => {
                 .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' } as Awaited<ReturnType<typeof tokens.getTokenData>>)
                 .mockImplementationOnce(async () => {
                     connectionChanged = true;
+
                     return { accessToken: 'refreshed-token', userName: 'testUser' } as Awaited<ReturnType<typeof tokens.getTokenData>>;
                 });
             vi.mocked(requestHelper.get).mockReset().mockRejectedValueOnce({ statusCode: 403 });
+
             const execution = {
                 runId: 'current-run', tokenPath: 'token', providerUserId: 'testUser',
                 cooldownStartedAtMs: Date.now(), requiredDocumentFieldValues: [],
@@ -774,6 +789,7 @@ describe('history', () => {
             // Bind failure to the one-item batch, independently of lease reads.
             hoisted.transactionGetAllMock.mockImplementation(async (...refs: unknown[]) => {
                 if (refs.length === 1) throw new Error('commit failed');
+
                 return refs.map(() => ({ exists: false, data: () => undefined }));
             });
 
@@ -879,15 +895,18 @@ describe('history', () => {
             await history.addHistoryToQueue('uid', ServiceNames.SuuntoApp, new Date('2026-09-01'), new Date('2026-09-02'), { execution });
             const writes = hoisted.batchSetMock.mock.calls.filter(([, data]) => data.connectionHistoryRunId);
             expect(writes).toHaveLength(replace ? 1 : 0);
+
             if (replace) expect(writes[0][1]).toMatchObject({ connectionHistoryRunId: 'current-run', firebaseUserID: 'uid', queueRevision: expect.any(String) });
         });
 
         it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI].flatMap(serviceName =>
             ['success', 'cross_provider_duplicate'].map(outcome => ({ serviceName, outcome }))))('refetches completed $outcome recordings once per explicit manual run for $serviceName', async ({ serviceName, outcome }) => {
             const execution = { ...automaticExecution(serviceName), reimportCompletedActivities: true };
+
             const completed = { firebaseUserID: 'uid', processed: true, queueRevision: 'old-revision',
                 ...(outcome === 'cross_provider_duplicate' ? { resultStatus: 'skipped', skippedReason: outcome, duplicateEventID: 'saved-event' }
                     : { connectionHistoryRunId: 'older-run' }) };
+
             hoisted.transactionGetAllMock.mockResolvedValue([{ exists: true, data: () => completed }]);
             hoisted.getMock.mockResolvedValue({ id: 'token1' });
             vi.mocked(tokens.getTokenData).mockResolvedValue({ accessToken: 't', userName: 'account', openId: 'account' } as any);
@@ -902,6 +921,7 @@ describe('history', () => {
                 processed: false, retryCount: 0, fromHistory: true, dispatchedToCloudTask: null });
             expect(writes[0][1].queueRevision).not.toBe('old-revision');
             expect(writes[0][1]).not.toHaveProperty('activityNotificationOrigin');
+
             for (const field of ['skippedReason', 'duplicateEventID', 'resultStatus']) expect(writes[0][1]).not.toHaveProperty(field);
 
             hoisted.transactionGetAllMock.mockResolvedValue([{ exists: true, data: () => ({ ...writes[0][1], processed: true }) }]);
@@ -989,6 +1009,7 @@ describe('history', () => {
             const queuePayload = hoisted.batchSetMock.mock.calls.find(([, data]) => (
                 data as Record<string, unknown>
             ).id === 'coros-active-open-id-0')?.[1] as Record<string, unknown>;
+
             expect(queuePayload).not.toHaveProperty('processingOwner');
             expect(queuePayload).not.toHaveProperty('processingRevision');
             expect(queuePayload).not.toHaveProperty('processingLeaseExpiresAt');
@@ -1070,6 +1091,7 @@ describe('history', () => {
 
             const metadataWrite = hoisted.batchSetMock.mock.calls.find(([, value]) =>
                 Object.prototype.hasOwnProperty.call(value, 'didLastHistoryImport'));
+
             expect(metadataWrite?.[1]).toEqual(expect.objectContaining({
                 lastHistoryImportStartDate: metadataStartDate.getTime(),
                 lastHistoryImportEndDate: metadataEndDate.getTime(),
@@ -1110,8 +1132,10 @@ describe('history', () => {
                 'active-coros-token',
                 expect.anything(),
             );
+
             const metadataWrite = hoisted.batchSetMock.mock.calls.find(([, value]) =>
                 Object.prototype.hasOwnProperty.call(value, 'didLastHistoryImport'));
+
             expect(metadataWrite?.[1]).toEqual(expect.objectContaining({
                 lastHistoryImportStartDate: metadataStartDate.getTime(),
                 lastHistoryImportEndDate: metadataEndDate.getTime(),

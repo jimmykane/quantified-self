@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
   const transactionUpdate = vi.fn();
   const deletionGuard = vi.fn();
   const deleteSentinel = Symbol('delete');
+
   return {
     queueRef,
     settingsRef,
@@ -77,6 +78,7 @@ function installTransaction(
   mocks.runTransaction.mockImplementation(async (callback: (transaction: unknown) => unknown) => callback({
     get: vi.fn(async (target: unknown) => {
       if (target === mocks.queueRef) return { exists: true, data: () => ({ processed: false }) };
+
       if (target === mocks.settingsRef) {
         return {
           exists: true,
@@ -87,12 +89,14 @@ function installTransaction(
           }),
         };
       }
+
       if (target === mocks.sourceMetaRef || target === mocks.destinationMetaRef) {
         return {
           exists: true,
           data: () => ({ routeRestorePending, routeRestoreParkingClosed, connectionState }),
         };
       }
+
       throw new Error('Unexpected transaction target');
     }),
     update: mocks.transactionUpdate,

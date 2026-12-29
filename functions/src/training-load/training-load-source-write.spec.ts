@@ -10,12 +10,16 @@ describe('Training load source write reservation', () => {
     const prepare = vi.fn(async () => finish);
     const guard = new TrainingLoadSourceWrite('owner', prepare);
     const doc = vi.fn(path => path);
+
     const get = vi.fn<() => Promise<{ data: () => { sourceWriteId?: string; revision: number; sourceWritePending: boolean } }>>()
       .mockResolvedValue({ data: () => ({ sourceWriteId: 'attempt-1', revision: 99, sourceWritePending: false }) });
+
     const db = { doc } as unknown as admin.firestore.Firestore;
     const transaction = { get } as unknown as admin.firestore.Transaction;
+
     return { event, finish, prepare, guard, doc, get, db, transaction };
   }
+
   it('fails closed before preparation and after a failed preparation', async () => {
     const f = fixture();
     await expect(f.guard.assertCurrent(f.db, f.transaction)).rejects.toThrow('not prepared');

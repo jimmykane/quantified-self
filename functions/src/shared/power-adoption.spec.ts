@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import {
     ActivityUtilities, DataPower, DataPowerAvg, DataPowerCurve, DataPowerWork,
     DataTrainingStressScore, EventImporterJSON, EventUtilities,
@@ -17,13 +19,16 @@ import { buildActivitySampleDataset } from '../mcp/activity-samples.service';
 import { projectSportsLibNumericMetricValue, resolveAvailableSportsLibMetrics } from '../mcp/metric-catalog';
 
 const start = Date.UTC(2026, 0, 1, 10);
+
 // Synthetic source only. Calibration is encoded in the file, never passed as athlete settings.
 function source(watts: (number | null)[], importedTss?: number, startOffsetSeconds = 0): Buffer {
     const encoder = new FitEncoder();
     const fitStart = FitEncoder.toFitTimestamp(new Date(start)) + startOffsetSeconds;
     const duration = watts.length - 1;
+
     const field = (number: number, value: number, baseType = FitBaseType.Uint8) => ({ number, value, baseType,
         size: baseType === FitBaseType.Uint32 ? 4 : baseType === FitBaseType.Uint16 ? 2 : 1 });
+
     encoder.writeMessage(0, [field(0, 4, FitBaseType.Enum), field(1, 1, FitBaseType.Uint16), field(4, fitStart, FitBaseType.Uint32)]);
     watts.forEach((power, second) => encoder.writeMessage(20, [field(253, fitStart + second, FitBaseType.Uint32),
         field(3, 165), ...(power === null ? [] : [field(7, power, FitBaseType.Uint16)])], 1));
@@ -33,9 +38,12 @@ function source(watts: (number | null)[], importedTss?: number, startOffsetSecon
         ...(importedTss === undefined ? [] : [field(35, importedTss * 10, FitBaseType.Uint16)])], 2);
     encoder.writeMessage(216, [field(0, 18, FitBaseType.Uint16), field(1, 0, FitBaseType.Uint16),
         field(11, 190), field(12, 55), field(13, 165)], 3);
+
     return Buffer.from(encoder.close());
 }
+
 const partial = () => [...Array<number>(48).fill(250), ...Array<null>(12).fill(null), 250];
+
 const parse = (watts: (number | null)[], tss?: number, startOffsetSeconds = 0) =>
     parseActivityFilePayload(source(watts, tss, startOffsetSeconds), 'synthetic.fit');
 
@@ -82,17 +90,21 @@ describe('Sports Lib power adoption at QS boundaries', () => {
     it('carries dated policies and zero overrides across new parsed IDs and accepts estimated candidates', async () => {
         const event = await parse(partial());
         const activity = event.getFirstActivity();
+
         const leg: TrainingLoadLeg = { activityId: 'old-leg', identity: { startMs: start, endMs: start + 60_000,
             type: activity.type, duration: 60, distance: null }, recordedTss: 90,
             evaluations: ActivityUtilities.getTrainingStressScoreEvaluations(activity),
             policy: { ...defaultAppliedTrainingLoadPolicy(activity.type), revision: 7, effectiveAtMs: start - 1 } };
+
         const saved: TrainingLoadMetadata = { version: 1, revision: 3, excluded: false,
             controls: { stable: { override: 0 } }, legs: { stable: leg } };
+
         const candidate = { ...leg, activityId: 'new-leg', recordedTss: 1.7, policy: defaultAppliedTrainingLoadPolicy(activity.type) };
         const reconciled = reconcileTrainingLoadLegs(saved, [candidate]);
         expect(reconciled.legs?.stable.policy).toEqual(leg.policy);
         expect(reconciled.controls).toEqual(saved.controls);
         const metadata = JSON.parse(JSON.stringify({ ...saved, ...reconciled })) as TrainingLoadMetadata;
+
         for (const [current, expected] of [
             [metadata, { status: 'available', score: 0, method: 'OVERRIDE', estimated: false }],
             [{ ...metadata, controls: {} }, { status: 'available', method: 'POWER', estimated: true }],
@@ -122,9 +134,11 @@ describe('Sports Lib power adoption at QS boundaries', () => {
         const curve = after.stats[DataPowerCurve.type] as { duration: number; power: number }[];
         expect(curve.length).toBeGreaterThan(0);
         expect(curve.every(point => point.duration <= 48)).toBe(true);
+
         const input: DerivedTrainingActivitySource = { activityId: 'leg', eventId: 'event', discipline: 'cycling',
             activityData: after, eventData: sanitizeEventFirestoreWritePayload(next.toJSON()),
             startMs: start, startDayMs: start, eventStartMs: start, eventStartDayMs: start };
+
         const rebuilt = buildPowerCurveMetricPayload([input], start + 86_400_000);
         const range = rebuilt.payload.scopes.cycling.ranges.all;
         expect(range.matchedEventCount).toBe(1);
@@ -154,6 +168,7 @@ describe('Sports Lib power adoption at QS boundaries', () => {
         const third = (await parse(Array<number>(31).fill(0), undefined, 180)).getFirstActivity();
         event.addActivities([second, third]);
         event.endDate = third.endDate;
+
         for (const legs of [event.getActivities().slice(), event.getActivities().slice().reverse()]) {
             const json = { ...event.toJSON(), activities: legs.map(leg => sanitizeActivityFirestoreWritePayload(leg.toJSON())) };
             const restored = EventImporterJSON.getEventFromJSON(JSON.parse(JSON.stringify(json)));
@@ -172,8 +187,10 @@ describe('Sports Lib power adoption at QS boundaries', () => {
         const activity = (await parseActivityFilePayload(payload, 'synthetic.fit')).getFirstActivity();
         const context = { sourceFiles: [{ path: 'private-source.fit' }], existingActivities: [activity], targetExistingIndex: 0 };
         const dependencies = { loadSource: async () => payload };
+
         const result = await getActivityChartDataFromSources(context,
             { metrics: ['power'], xAxis: 'elapsed_time', maxPoints: 100 }, dependencies);
+
         expect(result.series[0]).toMatchObject({ metric: 'power', missingSampleCount: 12, sourceSampleCount: 61,
             xValues: [...Array.from({ length: 48 }, (_, i) => i), 60], values: [0, ...Array<number>(48).fill(250)] });
         expect(JSON.stringify(result)).not.toContain('private-source');

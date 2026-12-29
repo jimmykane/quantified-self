@@ -36,6 +36,7 @@ interface HistoryRequestDiagnostics {
 /** Match only our fixed rejection messages; never emit dates, identities, request data or raw errors. */
 function historyRequestRejectionReason(error: unknown): string {
   if (!(error instanceof HttpsError)) return 'unexpected_error';
+
   const reasons: Record<string, string> = {
     'User must be authenticated.': 'authentication_required',
     [PRO_REQUIRED_MESSAGE]: 'subscription_required',
@@ -54,8 +55,11 @@ function historyRequestRejectionReason(error: unknown): string {
     'Connection changed. Please retry the history request.': 'connection_changed',
     'History import is no longer active. Please retry.': 'history_superseded',
   };
+
   if (Object.prototype.hasOwnProperty.call(reasons, error.message)) return reasons[error.message];
+
   if (error.code === 'permission-denied' && error.message.startsWith('History import is not allowed until ')) return 'cooldown_active';
+
   return error.code === 'already-exists' ? 'import_already_running' : 'unclassified';
 }
 
@@ -71,6 +75,7 @@ export const addSuuntoAppHistoryToQueue = onCall({
 }, async (request): Promise<HistoryToQueueResponse> => {
   const diagnostics: HistoryRequestDiagnostics = { failureStage: 'app_check', mode: 'unknown', notificationRequested: false };
   const startedAtMs = Date.now();
+
   try {
     return await handleHistoryRequest(request, diagnostics);
   } catch (error) {
@@ -93,6 +98,7 @@ async function handleHistoryRequest(
 
   // Auth verification
   diagnostics.failureStage = 'authentication';
+
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'User must be authenticated.');
   }
@@ -101,6 +107,7 @@ async function handleHistoryRequest(
 
   // Enforce Pro Access
   diagnostics.failureStage = 'subscription';
+
   if (!(await hasProAccess(userID))) {
     throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
@@ -109,6 +116,7 @@ async function handleHistoryRequest(
   const { startDate: startDateStr, endDate: endDateStr, background, notification: notificationValue } = (request.data ?? {}) as HistoryToQueueRequest;
   diagnostics.mode = background === true ? 'background' : background === false || background === undefined ? 'legacy' : 'invalid';
   diagnostics.notificationRequested = notificationValue !== undefined;
+
   if (background !== undefined && typeof background !== 'boolean') throw new HttpsError('invalid-argument', 'background must be a boolean.');
   const startDate = new Date(startDateStr);
   const endDate = new Date(endDateStr);
@@ -123,23 +131,28 @@ async function handleHistoryRequest(
 
   diagnostics.failureStage = 'notification_consent';
   const notification = readHistoryNotificationConsent(notificationValue, request.rawRequest?.get?.('origin'), request.auth.token?.impersonatedBy);
+
   if (notification && background !== true) throw new HttpsError('invalid-argument', 'Notifications require a background import.');
+
   if (background === true) {
     diagnostics.failureStage = 'background_admission';
     const { startManualActivityHistory } = await import('../connection-history/manual-activity');
     const historyImport = await startManualActivityHistory(userID, SERVICE_NAME, startDate, endDate, ...(notification ? [notification] as const : [] as const));
+
     return { result: 'History import accepted', historyImport };
   }
 
   // First check last history import
   diagnostics.failureStage = 'legacy_cooldown';
   const nextAllowedDate = await getNextAllowedHistoryImportDate(userID, SERVICE_NAME);
+
   if (nextAllowedDate && nextAllowedDate > new Date()) {
     throw new HttpsError('permission-denied', `History import is not allowed until ${nextAllowedDate.toISOString()}`);
   }
 
   diagnostics.failureStage = 'legacy_import';
   let stats: HistoryImportResult;
+
   try {
     stats = await addHistoryToQueue(userID, SERVICE_NAME, startDate, endDate);
 
@@ -155,14 +168,17 @@ async function handleHistoryRequest(
       logger.info('[SuuntoHistoryImport] History admission was blocked.', { code: e.code });
       throw e;
     }
+
     if (e instanceof HistoryLifecycleChangedError) {
       logger.info('[SuuntoHistoryImport] History import is no longer active.');
       throw new HttpsError('failed-precondition', 'History import is no longer active. Please retry.');
     }
+
     if (e instanceof HttpsError && e.code === 'already-exists') {
       logger.info('[SuuntoHistoryImport] History import is already running.');
       throw e;
     }
+
     throw new HttpsError('internal', e.message);
   }
 

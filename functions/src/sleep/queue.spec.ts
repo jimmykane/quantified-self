@@ -8,6 +8,7 @@ import { buildHealthBackfillJobs } from '../scripts/health-backfill-plan';
 import { getTokenCredentialSnapshot } from '../token-refresh-coordinator';
 import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import { notifyMorningCheckInAfterPersistence } from '../web-push/morning-check-in-admission';
+
 vi.mock('../web-push/morning-check-in-admission', () => ({ notifyMorningCheckInAfterPersistence: vi.fn().mockResolvedValue(undefined) }));
 
 const hoisted = vi.hoisted(() => ({
@@ -438,6 +439,7 @@ describe('sleep queue', () => {
             await params.queueItemDocument.update({
                 dispatchedToCloudTask: params.dispatchedAtMs,
             });
+
             return 'marked';
         });
         hoisted.transactionUpdate.mockClear();
@@ -466,6 +468,7 @@ describe('sleep queue', () => {
                 additionalRequiredDocumentFieldValues: [],
             },
         });
+
         const suuntoAuthorityGuards = {
             requiredExistingDocumentRef: { path: 'suunto-token' },
             requiredExistingTokenCredential: { accessToken: 'suunto-access-token' },
@@ -475,6 +478,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards
             .mockResolvedValue(suuntoAuthorityGuards);
         hoisted.captureCurrentSuuntoWebhookWriteLifecycleGuards
@@ -482,6 +486,7 @@ describe('sleep queue', () => {
         hoisted.getSuuntoWebhookWriteLifecycleAuthorityDigest.mockReturnValue('a'.repeat(64));
         hoisted.ensureSuuntoWebhookAccountBindingForProviderVerifiedToken.mockResolvedValue('current');
         hoisted.areSuuntoWebhookWriteLifecycleGuardsContinuous.mockReturnValue(true);
+
         const garminHealthGuards = {
             requiredExistingDocumentRef: { path: 'garmin-token' },
             requiredExistingTokenCredential: {
@@ -507,6 +512,7 @@ describe('sleep queue', () => {
             rootOAuthCredentialGeneration: 'garmin-root-generation-1',
             connectionStateGeneration: 'garmin-connection-generation-1',
         };
+
         hoisted.captureActiveGarminHealthWriteLifecycleGuards
             .mockResolvedValue(garminHealthGuards);
         hoisted.processGarminHealthQueueItem.mockResolvedValue({
@@ -647,7 +653,9 @@ describe('sleep queue', () => {
     it.each(['GarminAPI', 'SuuntoApp', 'COROSAPI'] as const)('accepts the admin catch-up job shape for %s', provider => {
         const jobs = buildHealthBackfillJobs(provider, 'test-user-uid', 'provider-account',
             Date.parse('2026-07-01'), Date.parse('2026-09-01'), 'campaign');
+
         expect(jobs.length).toBeGreaterThan(0);
+
         for (const job of jobs) {
             expect(getMalformedSleepQueueItemReason({
                 ...job.input, id: job.queueId, dateCreated: Date.now(),
@@ -661,6 +669,7 @@ describe('sleep queue', () => {
             id: 'test-user-uid',
             parent: { id: 'garminAPITokens' },
         };
+
         hoisted.collectionGroupGet.mockResolvedValueOnce({
             docs: [{
                 data: () => ({ serviceName: ServiceNames.GarminAPI, userID: 'garmin-user-1' }),
@@ -705,6 +714,7 @@ describe('sleep queue', () => {
     it('can dispatch webhook queue items immediately after writing the queue document', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-05-06T05:30:00.000Z'));
+
         try {
             await addSleepSyncQueueItem({
                 type: 'suunto_webhook',
@@ -741,6 +751,7 @@ describe('sleep queue', () => {
     it('captures lifecycle fences and uses the dedicated task for production-wide Garmin Health backfill', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-05-06T05:30:00.000Z'));
+
         try {
             const tokenRef = {
                 parent: { parent: { id: 'production-garmin-user' } },
@@ -753,6 +764,7 @@ describe('sleep queue', () => {
                     }),
                 }),
             };
+
             hoisted.tokenRootGet.mockResolvedValueOnce({
                 docs: [{
                     ref: tokenRef,
@@ -880,8 +892,10 @@ describe('sleep queue', () => {
     it('delays a coalesced Health webhook and reuses its scheduled queue row', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-26T11:02:00.000Z'));
+
         try {
             const dispatchAfterMs = Date.now() + 180_000;
+
             const input = {
                 type: 'suunto_health_poll' as const,
                 provider: 'SuuntoApp' as const,
@@ -896,6 +910,7 @@ describe('sleep queue', () => {
                 dispatchAfterMs,
                 lateArrivalKey: 'a'.repeat(64),
             };
+
             await addSleepSyncQueueItem(input);
             expect(hoisted.docSet).toHaveBeenCalledWith(expect.objectContaining({
                 dispatchAfterMs,
@@ -923,6 +938,7 @@ describe('sleep queue', () => {
 
     it('unions feed masks without replacing an undispatched webhook queue revision', async () => {
         const createdAtMs = Date.now() - 1_000;
+
         const input = {
             type: 'suunto_health_poll' as const,
             provider: 'SuuntoApp' as const,
@@ -937,6 +953,7 @@ describe('sleep queue', () => {
             dedupeKey: 'suunto-health-webhook:bucket',
             suuntoHealthWebhookFeedMask: 2 as const,
         };
+
         hoisted.docGet.mockResolvedValue({ exists: true, data: () => ({
             ...input, suuntoHealthWebhookFeedMask: 1,
             dateCreated: createdAtMs, queueRevision: 'original',
@@ -968,6 +985,7 @@ describe('sleep queue', () => {
             dedupeKey: 'suunto-health-webhook:bucket',
             suuntoHealthWebhookFeedMask: 1 as const,
         };
+
         hoisted.docGet.mockResolvedValue({ exists: true, data: () => ({
             ...input, suuntoHealthWebhookFeedMask: 3,
             processed: false, dispatchedToCloudTask: Date.now(),
@@ -995,6 +1013,7 @@ describe('sleep queue', () => {
             dedupeKey: 'suunto-health-webhook:bucket',
             suuntoHealthWebhookFeedMask: 2 as const,
         };
+
         hoisted.docGet.mockResolvedValue({ exists: true, data: () => ({
             ...input, suuntoHealthWebhookFeedMask: 1,
             processed: false, dispatchedToCloudTask: Date.now(),
@@ -1010,6 +1029,7 @@ describe('sleep queue', () => {
     it('still merges a mixed-feed notification just before dispatch', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-26T11:04:57.000Z'));
+
         try {
             const input = {
                 type: 'suunto_health_poll' as const,
@@ -1025,8 +1045,10 @@ describe('sleep queue', () => {
                 dedupeKey: 'suunto-health-webhook:bucket',
                 suuntoHealthWebhookFeedMask: 2 as const,
             };
+
             const original = { ...input, suuntoHealthWebhookFeedMask: 1,
                 processed: false, dispatchedToCloudTask: Date.now() };
+
             hoisted.docGet.mockResolvedValue({ exists: true, data: () => original });
 
             await addSleepSyncQueueItem(input);
@@ -1044,6 +1066,7 @@ describe('sleep queue', () => {
         vi.useFakeTimers();
         const startedAtMs = Date.parse('2026-09-26T11:02:00.000Z');
         vi.setSystemTime(startedAtMs);
+
         try {
             const input = {
                 type: 'suunto_health_poll' as const,
@@ -1059,13 +1082,16 @@ describe('sleep queue', () => {
                 dedupeKey: 'suunto-health-webhook:bucket',
                 suuntoHealthWebhookFeedMask: 2 as const,
             };
+
             const original = { ...input, suuntoHealthWebhookFeedMask: 1,
                 processed: false, dispatchedToCloudTask: startedAtMs };
+
             hoisted.docGet.mockResolvedValueOnce({ exists: true, data: () => original })
                 .mockResolvedValueOnce({ exists: true, data: () => original })
                 .mockResolvedValue({ exists: false, data: () => undefined });
             hoisted.getUserDeletionGuardStateInTransaction.mockImplementationOnce(async () => {
                 vi.setSystemTime(startedAtMs + 180_000);
+
                 return { shouldSkip: false };
             });
 
@@ -1085,6 +1111,7 @@ describe('sleep queue', () => {
     it('queues a distinct deterministic follow-up for a webhook arriving after its bucket starts', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-26T11:05:02.000Z'));
+
         try {
             const input = {
                 type: 'suunto_health_poll' as const,
@@ -1099,6 +1126,7 @@ describe('sleep queue', () => {
                 dispatchAfterMs: Date.now() - 1_000,
                 lateArrivalKey: 'a'.repeat(64),
             };
+
             hoisted.docGet
                 .mockResolvedValueOnce({ exists: true, data: () => ({ processed: false }) })
                 .mockResolvedValueOnce({ exists: false, data: () => undefined });
@@ -1133,6 +1161,7 @@ describe('sleep queue', () => {
     it('keeps a follow-up when an earlier bucket task is already processing before its due time', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-09-26T11:02:00.000Z'));
+
         try {
             const input = {
                 type: 'suunto_health_poll' as const,
@@ -1147,6 +1176,7 @@ describe('sleep queue', () => {
                 dispatchAfterMs: Date.now() + 180_000,
                 lateArrivalKey: 'a'.repeat(64),
             };
+
             hoisted.docGet
                 .mockResolvedValueOnce({
                     exists: true,
@@ -1172,6 +1202,7 @@ describe('sleep queue', () => {
         vi.useFakeTimers();
         const admissionStartedAtMs = new Date('2026-09-26T11:04:59.000Z').getTime();
         vi.setSystemTime(admissionStartedAtMs);
+
         try {
             const input = {
                 type: 'suunto_health_poll' as const,
@@ -1186,9 +1217,11 @@ describe('sleep queue', () => {
                 dispatchAfterMs: admissionStartedAtMs + 2_000,
                 lateArrivalKey: 'b'.repeat(64),
             };
+
             hoisted.docGet
                 .mockImplementationOnce(async () => {
                     vi.setSystemTime(admissionStartedAtMs + 3_000);
+
                     return {
                         exists: true,
                         data: () => ({ dispatchedToCloudTask: admissionStartedAtMs }),
@@ -1316,6 +1349,7 @@ describe('sleep queue', () => {
     it('queues a deterministic immediate revision when a processed webhook payload changes under the same provider key', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-05-06T05:30:00.000Z'));
+
         try {
             hoisted.docGet
                 .mockResolvedValueOnce({
@@ -1415,6 +1449,7 @@ describe('sleep queue', () => {
     it('keeps a replacement undispatched while the older revision holds its processing lease', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-05-06T05:30:00.000Z'));
+
         try {
             hoisted.docGet.mockResolvedValue({
                 exists: true,
@@ -1646,6 +1681,7 @@ describe('sleep queue', () => {
             queueItemDocument: unknown;
         }) => {
             await hoisted.recursiveDelete(params.queueItemDocument);
+
             return 'skipped_deleted_user';
         });
 
@@ -1762,6 +1798,7 @@ describe('sleep queue', () => {
     it('records Garmin ping queue successes as webhook sync activity', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-04-29T06:00:00.000Z'));
+
         try {
             hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'COROSAPI');
             const createdSessions = [{ id: 'canonical-sleep' }];
@@ -1858,6 +1895,7 @@ describe('sleep queue', () => {
         });
         const callbackURL = 'https://apis.garmin.com/wellness-api/rest/sleeps?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=secret-token';
         const storedJob = { callbackURL };
+
         const update = vi.fn(async (patch: Partial<SleepSyncQueueItemInterface>) => {
             Object.assign(storedJob, patch);
         });
@@ -1877,9 +1915,11 @@ describe('sleep queue', () => {
         });
 
         expect(result).toBe(QueueResult.RetryIncremented);
+
         const retryUpdate = update.mock.calls
             .map(call => call[0] as Record<string, unknown>)
             .find(value => Array.isArray(value.errors));
+
         expect(retryUpdate).toBeDefined();
         expect(JSON.stringify(retryUpdate?.errors)).toContain('Garmin sleep callback request failed.');
         expect(JSON.stringify(retryUpdate)).not.toContain('secret-token');
@@ -1891,11 +1931,13 @@ describe('sleep queue', () => {
     it('writes Garmin Health records with lifecycle guards and never writes Sleep state', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-04-29T06:00:00.000Z'));
+
         try {
             const tokenRef = {
                 get: vi.fn(),
                 parent: { parent: { id: 'test-user-uid' } },
             };
+
             hoisted.tokenRootGet.mockResolvedValue({
                 docs: [{
                     id: 'garmin-token-1',
@@ -1904,6 +1946,7 @@ describe('sleep queue', () => {
                 }],
                 empty: false,
             });
+
             const [{ input: healthInput }] = mapGarminHealthSummaries('dailies', [{
                 summaryId: 'synthetic-daily',
                 calendarDate: '2026-04-29',
@@ -1912,6 +1955,7 @@ describe('sleep queue', () => {
                 steps: 123,
                 timeOffsetHeartRateSamples: { 15: 70, 60: 72, 72: 80 },
             }], 'garmin-user-1', 1_777_424_460_000, Date.now());
+
             expect(healthInput.sampleSeries[0].offsetMs).toEqual([15_000, 60_000]);
             hoisted.processGarminHealthQueueItem.mockResolvedValue({
                 healthResults: [{ input: healthInput, observedAtMs: 1_777_424_400_000 }],
@@ -1984,11 +2028,13 @@ describe('sleep queue', () => {
     it('checkpoints and completes a Garmin Health callback above 128 summaries', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-04-29T06:00:00.000Z'));
+
         try {
             const tokenRef = {
                 get: vi.fn(),
                 parent: { parent: { id: 'test-user-uid' } },
             };
+
             hoisted.tokenRootGet.mockResolvedValue({
                 docs: [{
                     id: 'garmin-token-1',
@@ -1997,6 +2043,7 @@ describe('sleep queue', () => {
                 }],
                 empty: false,
             });
+
             const healthResults = Array.from({ length: 129 }, (_, index) => ({
                 input: {
                     sourceRecordType: 'garmin_body_composition',
@@ -2008,6 +2055,7 @@ describe('sleep queue', () => {
                 },
                 observedAtMs: 1_777_424_400_000 + index,
             }));
+
             hoisted.processGarminHealthQueueItem.mockResolvedValue({
                 healthResults,
                 lifecycleGuards: await hoisted.captureActiveGarminHealthWriteLifecycleGuards(),
@@ -2020,6 +2068,7 @@ describe('sleep queue', () => {
                     recordsStale: 0,
                 },
             });
+
             const queueState: Record<string, unknown> = {
                 id: 'garmin-health-large-callback',
                 queueRevision: 'garmin-health-revision-1',
@@ -2034,9 +2083,11 @@ describe('sleep queue', () => {
                 garminSummaryType: 'bodyComps',
                 callbackURL: 'https://apis.garmin.com/wellness-api/rest/bodyComps?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=garmin-token',
             };
+
             const update = vi.fn(async (data: Record<string, unknown>) => {
                 Object.assign(queueState, data);
             });
+
             const queueRef = {
                 parent: { id: 'sleepSyncQueue' },
                 get: vi.fn(async () => ({
@@ -2045,10 +2096,12 @@ describe('sleep queue', () => {
                 })),
                 update,
             } as unknown as admin.firestore.DocumentReference;
+
             const queueItem = {
                 ...queueState,
                 ref: queueRef,
             } as unknown as SleepSyncQueueItemInterface;
+
             hoisted.claimSleepQueueRevision.mockImplementationOnce(async (
                 _item: SleepSyncQueueItemInterface,
                 _userID: string,
@@ -2057,6 +2110,7 @@ describe('sleep queue', () => {
                 queueState.processingOwner = processingOwner;
                 queueState.processingRevision = `revision:${queueState.queueRevision}`;
                 queueState.processingLeaseExpiresAt = Date.now() + (20 * 60 * 1000);
+
                 return 'claimed';
             });
 
@@ -2083,11 +2137,13 @@ describe('sleep queue', () => {
         vi.useFakeTimers();
         const startedAtMs = Date.parse('2026-04-29T06:00:00.000Z');
         vi.setSystemTime(startedAtMs);
+
         try {
             const tokenRef = {
                 get: vi.fn(),
                 parent: { parent: { id: 'test-user-uid' } },
             };
+
             hoisted.tokenRootGet.mockResolvedValue({
                 docs: [{
                     id: 'garmin-token-1',
@@ -2096,6 +2152,7 @@ describe('sleep queue', () => {
                 }],
                 empty: false,
             });
+
             const healthResults = Array.from({ length: 65 }, (_, index) => ({
                 input: {
                     sourceRecordType: 'garmin_blood_pressure',
@@ -2107,6 +2164,7 @@ describe('sleep queue', () => {
                 },
                 observedAtMs: 1_777_424_400_000 + index,
             }));
+
             hoisted.processGarminHealthQueueItem.mockResolvedValue({
                 healthResults,
                 lifecycleGuards: await hoisted.captureActiveGarminHealthWriteLifecycleGuards(),
@@ -2122,9 +2180,11 @@ describe('sleep queue', () => {
             let writes = 0;
             hoisted.replaceHealthSourceRecord.mockImplementation(async () => {
                 writes += 1;
+
                 if (writes === GARMIN_HEALTH_WRITE_BATCH_SIZE) {
                     vi.setSystemTime(startedAtMs + GARMIN_HEALTH_CONTINUATION_BUDGET_MS);
                 }
+
                 return {
                     status: 'written',
                     sourceRecordId: `health-record-${writes}`,
@@ -2133,6 +2193,7 @@ describe('sleep queue', () => {
                     chunksDeleted: 0,
                 };
             });
+
             const queueState: Record<string, unknown> = {
                 id: 'garmin-health-slow-callback',
                 queueRevision: 'garmin-health-revision-1',
@@ -2147,9 +2208,11 @@ describe('sleep queue', () => {
                 garminSummaryType: 'bloodPressures',
                 callbackURL: 'https://apis.garmin.com/wellness-api/rest/bloodPressures?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=garmin-token',
             };
+
             const update = vi.fn(async (data: Record<string, unknown>) => {
                 Object.assign(queueState, data);
             });
+
             const queueRef = {
                 parent: { id: 'sleepSyncQueue' },
                 get: vi.fn(async () => ({
@@ -2158,10 +2221,12 @@ describe('sleep queue', () => {
                 })),
                 update,
             } as unknown as admin.firestore.DocumentReference;
+
             const queueItem = {
                 ...queueState,
                 ref: queueRef,
             } as unknown as SleepSyncQueueItemInterface;
+
             hoisted.claimSleepQueueRevision.mockImplementationOnce(async (
                 _item: SleepSyncQueueItemInterface,
                 _userID: string,
@@ -2170,6 +2235,7 @@ describe('sleep queue', () => {
                 queueState.processingOwner = processingOwner;
                 queueState.processingRevision = `revision:${queueState.queueRevision}`;
                 queueState.processingLeaseExpiresAt = startedAtMs + (20 * 60 * 1000);
+
                 return 'claimed';
             });
 
@@ -2216,6 +2282,7 @@ describe('sleep queue', () => {
                 queueState.processingOwner = processingOwner;
                 queueState.processingRevision = `revision:${queueState.queueRevision}`;
                 queueState.processingLeaseExpiresAt = Date.now() + (20 * 60 * 1000);
+
                 return 'claimed';
             });
 
@@ -2242,6 +2309,7 @@ describe('sleep queue', () => {
             'https://apis.garmin.com/wellness-api/rest/dailies?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=garmin-token-1',
             'https://apis.garmin.com/wellness-api/rest/dailies?uploadStartTimeInSeconds=1777424460&uploadEndTimeInSeconds=1777424520&token=garmin-token-2',
         ];
+
         const tokenRef = {
             parent: { parent: { id: 'test-user-uid' } },
             get: vi.fn().mockResolvedValue({
@@ -2252,6 +2320,7 @@ describe('sleep queue', () => {
                 }),
             }),
         };
+
         const tokenSnapshot = {
             id: 'garmin-token-1',
             data: () => ({
@@ -2260,6 +2329,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
         hoisted.captureActiveGarminHealthWriteLifecycleGuards.mockResolvedValue({
             requiredExistingDocumentRef: tokenRef,
@@ -2354,8 +2424,10 @@ describe('sleep queue', () => {
                 data: () => ({ serviceName: ServiceNames.GarminAPI, userID: 'garmin-user-1' }),
                 ref: { parent: { parent: { id: 'test-user-uid' } } },
             }], empty: false });
+
             const primaryError = stage === 'callback_request' ? new GarminHealthRequestError(503)
                 : Object.assign(new Error('private-primary-token/path'), { code: 10 });
+
             if (stage === 'callback_request') {
                 hoisted.processGarminHealthQueueItem.mockImplementationOnce(async (...args: unknown[]) => {
                     (args[5] as (stage: string) => void)(stage);
@@ -2371,11 +2443,13 @@ describe('sleep queue', () => {
             } else {
                 hoisted.updateHealthSyncState.mockRejectedValueOnce(primaryError);
             }
+
             hoisted.updateHealthSyncState.mockRejectedValueOnce(Object.assign(
                 new Error('private-secondary-health/path'), { code: 14, details: 'private-details', cause: primaryError },
             ));
             const update = vi.fn().mockResolvedValue(undefined);
             const id = 'garmin-diagnostics-' + stage;
+
             const result = await processSleepSyncQueueItem({
                 id, dateCreated: 1_700_000_000_000, dispatchedToCloudTask: 1_700_000_000_500,
                 processed: false, provider: 'GarminAPI', userID: 'test-user-uid', providerUserId: 'garmin-user-1',
@@ -2383,6 +2457,7 @@ describe('sleep queue', () => {
                 callbackURL: 'https://apis.garmin.com/wellness-api/rest/dailies?uploadStartTimeInSeconds=1777424400&uploadEndTimeInSeconds=1777424460&token=private-callback-token',
                 ref: { update } as unknown as admin.firestore.DocumentReference,
             });
+
             expect(result).toBe(QueueResult.RetryIncremented);
             expect(hoisted.loggerError).toHaveBeenCalledWith(
                 '[HealthSync] Failed to record provider Health sync failure.', expect.objectContaining({
@@ -2394,6 +2469,7 @@ describe('sleep queue', () => {
             expect(primaryLog?.[1]).toMatchObject({ queueItemId: id, provider: 'GarminAPI', failureStage: stage,
                 ...(stage === 'callback_request' ? { failureCategory: 'provider_http_error', providerStatusCode: 503 }
                     : { failureCategory: 'rpc_error', rpcStatusCode: 10 }), processingElapsedMs: expect.any(Number) });
+
             if (stage !== 'callback_request') expect(primaryLog?.[1]).not.toHaveProperty('providerStatusCode');
             expect(update).toHaveBeenCalledWith(expect.objectContaining({ retryCount: 1,
                 dispatchedToCloudTask: null, errors: [expect.objectContaining({ error: 'Garmin Health callback request failed.' })] }));
@@ -2415,6 +2491,7 @@ describe('sleep queue', () => {
             empty: false,
         });
         const initialGuards = await hoisted.captureActiveGarminHealthWriteLifecycleGuards();
+
         const refreshedGuards = {
             ...initialGuards,
             requiredExistingTokenCredential: {
@@ -2422,6 +2499,7 @@ describe('sleep queue', () => {
                 accessToken: 'refreshed-garmin-access-token',
             },
         };
+
         hoisted.processGarminHealthQueueItem.mockImplementationOnce(
             async (...args: unknown[]) => {
                 (args[4] as (guards: unknown) => void)(refreshedGuards);
@@ -2495,6 +2573,7 @@ describe('sleep queue', () => {
             empty: false,
         });
         const initialGuards = await hoisted.captureActiveGarminHealthWriteLifecycleGuards();
+
         const refreshedGuards = {
             ...initialGuards,
             requiredExistingTokenCredential: {
@@ -2502,6 +2581,7 @@ describe('sleep queue', () => {
                 accessToken: 'refreshed-garmin-access-token',
             },
         };
+
         hoisted.processGarminHealthQueueItem.mockImplementationOnce(
             async (...args: unknown[]) => {
                 (args[4] as (guards: unknown) => void)(refreshedGuards);
@@ -2696,6 +2776,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         const refreshedGuards = {
             ...initialGuards,
             requiredExistingTokenCredential: {
@@ -2703,6 +2784,7 @@ describe('sleep queue', () => {
                 credentialGeneration: 'credential-generation-1',
             },
         };
+
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards
             .mockResolvedValueOnce(initialGuards)
             .mockResolvedValueOnce(refreshedGuards);
@@ -2774,12 +2856,15 @@ describe('sleep queue', () => {
                 data: () => ({ serviceName: ServiceNames.SuuntoApp, userName: 'suunto-user-1' }),
                 ref: { parent: { parent: { id: 'test-user-uid' } } },
             };
+
             hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
             const initialGuards = await hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards();
             hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockClear();
+
             const rotatedGuards = { ...initialGuards, requiredExistingTokenCredential: {
                 ...initialGuards.requiredExistingTokenCredential, accessToken: 'new-token',
             } };
+
             hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(rotatedGuards)
                 .mockResolvedValueOnce(initialGuards).mockResolvedValueOnce(initialGuards);
             hoisted.getTokenData.mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suunto-user-1' })
@@ -2787,21 +2872,27 @@ describe('sleep queue', () => {
             const statusCode = scenario === '401' ? 401 : 403;
             hoisted.requestGet.mockRejectedValueOnce(Object.assign(new Error('resource rejected'), { statusCode }))
                 .mockResolvedValue({ samples: [] });
+
             if (scenario === 'persistent_403') hoisted.requestGet.mockRejectedValue(Object.assign(new Error('rejected again'), { statusCode: 403 }));
+
             if (scenario === 'refresh_403') hoisted.getTokenData.mockRejectedValueOnce(Object.assign(new Error('refresh rejected'), { statusCode: 403 }));
+
             if (scenario === 'changed_lifecycle') hoisted.areSuuntoWebhookWriteLifecycleGuardsContinuous
                 .mockReturnValueOnce(true).mockReturnValue(false);
             const update = vi.fn().mockResolvedValue(undefined);
+
             const result = await processSleepSyncQueueItem({
                 id: 'suunto-auth-recovery', dateCreated: 1_700_000_000_000,
                 processed: false, provider: 'SuuntoApp', userID: 'test-user-uid', providerUserId: 'suunto-user-1',
                 retryCount: 0, type: 'suunto_poll', rangeStartMs: 1_777_392_000_000, rangeEndMs: 1_777_478_400_000,
                 ref: { update } as unknown as admin.firestore.DocumentReference,
             });
+
             expect(hoisted.getTokenData).toHaveBeenCalledTimes(2);
             expect(hoisted.getTokenData).toHaveBeenNthCalledWith(2, tokenSnapshot, ServiceNames.SuuntoApp, true);
             const success = scenario === '401' || scenario === '403';
             expect(hoisted.requestGet).toHaveBeenCalledTimes(scenario === 'refresh_403' || scenario === 'changed_lifecycle' ? 1 : 2);
+
             if (success) {
                 expect(result).toBe(QueueResult.Processed);
                 expect(hoisted.requestGet).toHaveBeenNthCalledWith(2, expect.objectContaining({
@@ -2825,6 +2916,7 @@ describe('sleep queue', () => {
             }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         const initialGuards = {
             requiredExistingDocumentRef: tokenSnapshot.ref,
             requiredExistingTokenCredential: {
@@ -2837,6 +2929,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         const rotatedGuards = {
             ...initialGuards,
             requiredExistingTokenCredential: {
@@ -2844,6 +2937,7 @@ describe('sleep queue', () => {
                 credentialGeneration: 'credential-generation-1',
             },
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(initialGuards);
         hoisted.captureCurrentSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(rotatedGuards);
@@ -2897,6 +2991,7 @@ describe('sleep queue', () => {
             }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
         hoisted.getSuuntoWebhookWriteLifecycleAuthorityDigest.mockReturnValue('b'.repeat(64));
         const update = vi.fn().mockResolvedValue(undefined);
@@ -3011,6 +3106,7 @@ describe('sleep queue', () => {
             empty: false,
         });
         hoisted.claimSleepQueueRevision.mockResolvedValueOnce('busy');
+
         const queueItem = {
             id: 'suunto-busy-persisted-lease',
             dateCreated: 1_700_000_000_000,
@@ -3148,6 +3244,7 @@ describe('sleep queue', () => {
 
     it('moves Garmin ping queue items with untrusted callback URLs to DLQ without resolving tokens', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'COROSAPI');
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
         };
@@ -3179,6 +3276,7 @@ describe('sleep queue', () => {
 
     it('moves Garmin push queue items to DLQ without persisting payload data', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'COROSAPI');
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
         };
@@ -3246,6 +3344,7 @@ describe('sleep queue', () => {
             docs: [],
             empty: true,
         });
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
         };
@@ -3282,6 +3381,7 @@ describe('sleep queue', () => {
 
     it('describes missing-token Suunto Health work as skipped without changing its DLQ outcome', async () => {
         const queueRef = { parent: { id: 'sleepSyncQueue' } };
+
         const result = await processSleepSyncQueueItem({
             id: 'suunto-health-no-token',
             dateCreated: 1_700_000_000_000,
@@ -3373,7 +3473,9 @@ describe('sleep queue', () => {
             }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
+
         const authorizedGuards = {
             requiredExistingDocumentRef: tokenSnapshot.ref,
             requiredExistingTokenCredential: {
@@ -3386,6 +3488,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards
             .mockResolvedValueOnce(null)
             .mockResolvedValue(authorizedGuards);
@@ -3429,6 +3532,7 @@ describe('sleep queue', () => {
 
     it('moves malformed queue items to DLQ without writing sleep state', async () => {
         hoisted.allowedUserIDs.splice(0, hoisted.allowedUserIDs.length);
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
         };
@@ -3572,6 +3676,7 @@ describe('sleep queue', () => {
 
     it('does not let an unclaimed duplicate move an actively leased Sleep revision to DLQ', async () => {
         hoisted.allowedUserIDs.splice(0, hoisted.allowedUserIDs.length);
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
             get: vi.fn().mockResolvedValue({
@@ -3808,11 +3913,13 @@ describe('sleep queue', () => {
                 disconnectGeneration: 'suunto-pending-generation',
             }),
         });
+
         const pendingDisconnectError = Object.assign(new Error('service disconnect is pending'), {
             name: 'TokenUseSkippedForPendingDisconnectError',
             firebaseUserID: 'test-user-uid',
             serviceName: ServiceNames.SuuntoApp,
         });
+
         hoisted.getTokenData.mockRejectedValueOnce(pendingDisconnectError);
         const update = vi.fn().mockResolvedValue(undefined);
 
@@ -3947,6 +4054,7 @@ describe('sleep queue', () => {
             'User no longer active/connected with the partner',
             new Error('400 invalid_grant'),
         ));
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
             update: vi.fn(),
@@ -3993,6 +4101,7 @@ describe('sleep queue', () => {
 
     it('does not let a COROS terminal queue failure overwrite the authoritative lifecycle state', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({
@@ -4008,6 +4117,7 @@ describe('sleep queue', () => {
                 },
             },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockRejectedValueOnce(new TerminalServiceAuthError(
             ServiceNames.COROSAPI,
@@ -4018,6 +4128,7 @@ describe('sleep queue', () => {
             'private provider detail token=must-not-persist',
             new Error('401 invalid_grant'),
         ));
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
             update: vi.fn(),
@@ -4075,6 +4186,7 @@ describe('sleep queue', () => {
 
     it('does not resolve another users token when an allowed queue item has mismatched provider user id', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI', 'COROSAPI');
+
         const queueRef = {
             parent: { id: 'sleepSyncQueue' },
         };
@@ -4113,8 +4225,10 @@ describe('sleep queue', () => {
             connectionAccountsRevisionKey: 'empty-accounts-revision',
             connectionAccounts: [],
         };
+
         const queueRef = { parent: { id: 'sleepSyncQueue' }, get: vi.fn(), update: vi.fn() };
         let item: SleepSyncQueueItemInterface;
+
         const committedLogs = () => hoisted.loggerInfo.mock.calls.filter(([message, data]) =>
             message === '[HealthSleep]' && data?.event === 'committed');
 
@@ -4135,11 +4249,14 @@ describe('sleep queue', () => {
 
         it.each(['suunto_poll', 'suunto_webhook', 'suunto_health_poll'] as const)('commits an INFO skip for %s without domain writes or DLQ', async type => {
             item.type = type;
+
             if (type !== 'suunto_health_poll') item.healthTrigger = undefined;
+
             if (type === 'suunto_webhook') {
                 item.payload = { samples: [{ SleepId: 123 }] };
                 item.suuntoWebhookAuthorityDigest = SUUNTO_WEBHOOK_AUTHORITY_DIGEST;
             }
+
             await expect(processSleepSyncQueueItem(item)).resolves.toBe(QueueResult.Processed);
             expect(queueRef.update).toHaveBeenCalledWith(expect.objectContaining({
                 processed: true, resultStatus: 'skipped', skippedReason: 'service_disconnected',
@@ -4204,6 +4321,7 @@ describe('sleep queue', () => {
 
         it.each(['metadata', 'credentials'])('propagates %s read failure instead of making a terminal decision', async stage => {
             const error = new Error('temporary Firestore failure');
+
             if (stage === 'metadata') hoisted.getServiceConnectionMeta.mockRejectedValueOnce(error);
             else hoisted.tokenRootGet.mockResolvedValueOnce({ docs: [], empty: true }).mockRejectedValueOnce(error);
             await expect(processSleepSyncQueueItem(item)).rejects.toBe(error);
@@ -4283,12 +4401,14 @@ describe('sleep queue', () => {
         it.each([true, false])('refreshes once when still bound after result 5006, then settles the one retry (success: %s)', async shouldSucceed => {
             const updatedToken = { ...tokenData, accessToken: 'refreshed-token', dateRefreshed: 200 };
             hoisted.requestGet.mockResolvedValueOnce({ result: '5006' });
+
             if (shouldSucceed) hoisted.requestGet.mockResolvedValueOnce({ result: '0000', message: 'OK', data: {} });
             else rejectDailyRequest(401);
             hoisted.checkCOROSBindingStateForUser.mockResolvedValueOnce({ status: 'bound', bound: true });
             hoisted.getTokenData.mockResolvedValueOnce(tokenData).mockImplementationOnce(async (_snapshot, _service, _force, options) => {
                 await options.beforeRefreshRequest();
                 hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue({ id: 'coros-user-1', data: () => updatedToken, ref: tokenRef });
+
                 return updatedToken;
             });
 
@@ -4321,6 +4441,7 @@ describe('sleep queue', () => {
             hoisted.getTokenData.mockResolvedValueOnce(tokenData).mockImplementationOnce(async () => {
                 const concurrentToken = { ...tokenData, dateRefreshed: 300 };
                 hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue({ id: item.providerUserId, data: () => concurrentToken, ref: tokenRef });
+
                 return { ...tokenData, dateRefreshed: 200 };
             });
             hoisted.markSleepSyncError.mockResolvedValue(false);
@@ -4336,6 +4457,7 @@ describe('sleep queue', () => {
             rejectDailyRequest(401);
             const refreshedToken = { ...tokenData, dateRefreshed: 200 };
             tokenRef.get.mockResolvedValue({ exists: true, id: item.providerUserId, data: () => refreshedToken, ref: tokenRef });
+
             if (state === 'sleep') {
                 hoisted.checkCOROSBindingStateForUser.mockResolvedValueOnce({ status: 'stale', bound: null });
                 hoisted.markSleepSyncError.mockResolvedValueOnce(false);
@@ -4393,8 +4515,10 @@ describe('sleep queue', () => {
             connectionAccountsRevisionKey: 'confirmed-empty-accounts',
             connectionAccounts: [],
         };
+
         const queueRef = { parent: { id: 'sleepSyncQueue' }, get: vi.fn(), update: vi.fn() };
         let item: SleepSyncQueueItemInterface;
+
         const committedLogs = () => hoisted.loggerInfo.mock.calls.filter(([message, data]) =>
             message === '[HealthSleep]' && data?.event === 'committed');
 
@@ -4501,6 +4625,7 @@ describe('sleep queue', () => {
 
         it.each(['metadata', 'root'])('keeps %s read failures retryable without inventing a skip or DLQ', async stage => {
             const error = new Error('temporary Firestore failure');
+
             if (stage === 'metadata') hoisted.getServiceConnectionMeta.mockRejectedValueOnce(error);
             else hoisted.docGet.mockRejectedValueOnce(error);
             await expect(processSleepSyncQueueItem(item)).rejects.toBe(error);
@@ -4556,6 +4681,7 @@ describe('sleep queue', () => {
 
     it.each([false, true])('revalidates the active COROS account and bounds the daily sleep request (fenced=%s)', async fenced => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({
@@ -4571,6 +4697,7 @@ describe('sleep queue', () => {
                 },
             },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({
             accessToken: 'coros-access-token',
@@ -4654,16 +4781,19 @@ describe('sleep queue', () => {
     it('rejects an old COROS credential after a same-account reconnect', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
         const tokenRef = { parent: { parent: { id: 'test-user-uid' } } };
+
         const oldToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'old-access-token' }),
             ref: tokenRef,
         };
+
         const replacementToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'replacement-access-token' }),
             ref: tokenRef,
         };
+
         hoisted.getActiveCOROSTokenSnapshot
             .mockResolvedValueOnce(oldToken)
             .mockResolvedValueOnce(replacementToken);
@@ -4723,6 +4853,7 @@ describe('sleep queue', () => {
     it('does not let an old queue task adopt a replacement OAuth credential generation', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
         const tokenRef = { parent: { parent: { id: 'test-user-uid' } } };
+
         const initialToken = {
             id: 'coros-user-1',
             data: () => ({
@@ -4732,6 +4863,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(initialToken);
         hoisted.getTokenData.mockResolvedValue({
             accessToken: 'replacement-access-token',
@@ -4782,6 +4914,7 @@ describe('sleep queue', () => {
     it('does not let an old queue task adopt a replacement connection generation', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
         const tokenRef = { parent: { parent: { id: 'test-user-uid' } } };
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({
@@ -4791,6 +4924,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getServiceConnectionMeta
             .mockResolvedValueOnce({
@@ -4853,6 +4987,7 @@ describe('sleep queue', () => {
     it('retries when service metadata fails after COROS refresh resolves a new credential fence', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
         const tokenRef = { parent: { parent: { id: 'test-user-uid' } } };
+
         const initialToken = {
             id: 'coros-user-1',
             data: () => ({
@@ -4864,6 +4999,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(initialToken);
         hoisted.getServiceConnectionMeta
             .mockResolvedValueOnce({
@@ -4879,6 +5015,7 @@ describe('sleep queue', () => {
             tokenCredentialGeneration: 'credential-generation-1',
         });
         const storedJob = { processed: false, retryCount: 0 };
+
         const update = vi.fn(async (patch: Partial<SleepSyncQueueItemInterface>) => {
             Object.assign(storedJob, patch);
         });
@@ -4933,13 +5070,16 @@ describe('sleep queue', () => {
     it('writes COROS Sleep before normalized daily Health and records both outcomes', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-04-29T12:00:00.000Z'));
+
         try {
             hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
             const activeToken = {
                 id: 'coros-user-1',
                 data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
                 ref: { parent: { parent: { id: 'test-user-uid' } } },
             };
+
             hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
             hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
             hoisted.requestGet.mockResolvedValue({
@@ -5029,11 +5169,13 @@ describe('sleep queue', () => {
 
     it('keeps a no-sleep COROS day and lets the final duplicate row replace earlier content', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5103,11 +5245,13 @@ describe('sleep queue', () => {
 
     it('stops the queue transition when the active COROS token disappears before Health writes', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5150,11 +5294,13 @@ describe('sleep queue', () => {
 
     it('stops before Health when the COROS token disappears inside the Sleep write transaction', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5206,11 +5352,13 @@ describe('sleep queue', () => {
 
     it('does not mark Sleep ready when the token disappears before the final Health state guard', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5247,11 +5395,13 @@ describe('sleep queue', () => {
 
     it('does not mark a stale COROS queue successful when the final Sleep state lifecycle guard fails', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5303,11 +5453,13 @@ describe('sleep queue', () => {
 
     it('rejects a COROS response beyond the 30-row provider boundary', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5344,11 +5496,13 @@ describe('sleep queue', () => {
 
     it('accepts the live COROS empty success envelope without recording data', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({ result: '0000', message: 'OK', data: {} });
@@ -5395,11 +5549,13 @@ describe('sleep queue', () => {
 
     it('rejects a non-empty unrecognized COROS response data shape', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5439,11 +5595,13 @@ describe('sleep queue', () => {
         { providerResult: '12345678901234567890', diagnosticResult: 'invalid' },
     ])('rejects a COROS daily response with a $diagnosticResult result code', async ({ providerResult, diagnosticResult }) => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({ result: providerResult, message: 'OK', data: { dailyList: [] } });
@@ -5478,11 +5636,13 @@ describe('sleep queue', () => {
 
     it('rejects a COROS daily row outside the requested provider date range', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5519,11 +5679,13 @@ describe('sleep queue', () => {
 
     it('rejects a COROS daily row without a valid provider date', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({
@@ -5565,11 +5727,13 @@ describe('sleep queue', () => {
 
     it('rejects a COROS poll range beyond 30 inclusive calendar dates before the request', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         const update = vi.fn().mockResolvedValue(undefined);
 
@@ -5599,6 +5763,7 @@ describe('sleep queue', () => {
 
     it('retries instead of recording success when COROS daily data returns a failure result', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
@@ -5610,6 +5775,7 @@ describe('sleep queue', () => {
                 },
             },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
         hoisted.getTokenData.mockResolvedValue({ accessToken: 'coros-access-token' });
         hoisted.requestGet.mockResolvedValue({ result: '5006', message: 'Token expired' });
@@ -5646,6 +5812,7 @@ describe('sleep queue', () => {
 
     it('defers a COROS sleep poll when disconnect starts after token refresh', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
@@ -5657,12 +5824,14 @@ describe('sleep queue', () => {
                 },
             },
         };
+
         const pendingDisconnectError = Object.assign(new Error('COROS disconnect is pending.'), {
             name: 'TokenUseSkippedForPendingDisconnectError',
             code: 'failed-precondition',
             firebaseUserID: 'test-user-uid',
             serviceName: ServiceNames.COROSAPI,
         });
+
         hoisted.docGet.mockResolvedValue({
             exists: true,
             data: () => ({
@@ -5702,17 +5871,20 @@ describe('sleep queue', () => {
 
     it('defers COROS without persisting when disconnect starts during the daily request', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({ openId: 'coros-user-1', accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         const pendingDisconnectError = Object.assign(new Error('COROS disconnect is pending.'), {
             name: 'TokenUseSkippedForPendingDisconnectError',
             code: 'failed-precondition',
             firebaseUserID: 'test-user-uid',
             serviceName: ServiceNames.COROSAPI,
         });
+
         hoisted.docGet.mockResolvedValue({
             exists: true,
             data: () => ({
@@ -5760,11 +5932,13 @@ describe('sleep queue', () => {
     it('keeps the raw COROS account id out of error telemetry when the account changes during the daily request', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
         const privateProviderUserId = 'private-coros-account-id';
+
         const activeToken = {
             id: privateProviderUserId,
             data: () => ({ openId: privateProviderUserId, accessToken: 'coros-access-token' }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot
             .mockResolvedValueOnce(activeToken)
             .mockResolvedValueOnce(activeToken)
@@ -5825,6 +5999,7 @@ describe('sleep queue', () => {
 
     it('does not recreate a failed job when deletion starts during a COROS daily request', async () => {
         hoisted.disabledProviders.splice(0, hoisted.disabledProviders.length, 'GarminAPI');
+
         const activeToken = {
             id: 'coros-user-1',
             data: () => ({
@@ -5834,6 +6009,7 @@ describe('sleep queue', () => {
             }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot
             .mockResolvedValueOnce(activeToken)
             .mockResolvedValueOnce(activeToken)
@@ -5892,6 +6068,7 @@ describe('sleep queue', () => {
         const privateProviderUserId = 'private-coros-account-id';
         const privateAccessToken = 'private-coros-access-token';
         const privateResponseDetail = 'private-provider-response-detail';
+
         const initialToken = {
             id: privateProviderUserId,
             data: () => ({
@@ -5903,6 +6080,7 @@ describe('sleep queue', () => {
             }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         const refreshedToken = {
             ...initialToken,
             data: () => ({
@@ -5913,6 +6091,7 @@ describe('sleep queue', () => {
                 tokenCredentialGeneration: 'private-credential-generation',
             }),
         };
+
         hoisted.getActiveCOROSTokenSnapshot
             .mockResolvedValueOnce(initialToken)
             .mockResolvedValueOnce(refreshedToken);
@@ -5928,9 +6107,11 @@ describe('sleep queue', () => {
             tokenCredentialGeneration: 'private-credential-generation',
         });
         const privateUrl = `https://open.coros.com/coros/daily/query?token=${privateAccessToken}`;
+
         const rawError = Object.assign(makeError(`Failed to read ${privateUrl}`), {
             error: { message: privateResponseDetail },
         });
+
         hoisted.requestGet.mockImplementationOnce(async (options: { onResponseMetadata: (meta: ResponseMetadata) => void }) => {
             if (status !== undefined) options.onResponseMetadata({ statusCode: status, contentType: privateResponseDetail });
             throw rawError;
@@ -5983,11 +6164,13 @@ describe('sleep queue', () => {
             failureCategory: category,
             ...(status !== undefined && status < 600 ? { providerStatusCode: status } : {}),
         });
+
         const diagnostics = JSON.stringify([
             hoisted.loggerError.mock.calls,
             hoisted.markSleepSyncError.mock.calls[0]?.[2],
             update.mock.calls.map(([write]) => write.errors),
         ]);
+
         for (const value of [privateProviderUserId, privateAccessToken, privateResponseDetail, privateUrl]) {
             expect(diagnostics).not.toContain(value);
         }
@@ -5998,6 +6181,7 @@ describe('sleep queue', () => {
         const privateProviderUserId = 'private-coros-account-id';
         const privateAccessToken = 'private-coros-access-token';
         const privateRefreshDetail = `Refresh failed at COROSAPIAccessTokens/test-user-uid/tokens/${privateProviderUserId} with ${privateAccessToken}`;
+
         const activeToken = {
             id: privateProviderUserId,
             data: () => ({
@@ -6010,6 +6194,7 @@ describe('sleep queue', () => {
             }),
             ref: { parent: { parent: { id: 'test-user-uid' } } },
         };
+
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValueOnce(activeToken);
         hoisted.getServiceConnectionMeta.mockResolvedValue({
             providerUserId: privateProviderUserId,
@@ -6051,11 +6236,13 @@ describe('sleep queue', () => {
                 error: 'COROS daily synchronization failed.',
             })],
         }));
+
         const durableTelemetry = [
             ...hoisted.markSleepSyncError.mock.calls.flat(),
             ...hoisted.loggerError.mock.calls.flat(),
             ...update.mock.calls.flat(),
         ].join(' ');
+
         expect(durableTelemetry).not.toContain(privateProviderUserId);
         expect(durableTelemetry).not.toContain(privateAccessToken);
         expect(durableTelemetry).not.toContain(privateRefreshDetail);
@@ -6111,10 +6298,12 @@ describe('sleep queue', () => {
         expectedLastWebhookAtMs,
     }) => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         const tokenSnapshot = {
             id: 'suunto-user-1',
             data: () => ({
@@ -6125,7 +6314,9 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
+
         const lifecycleGuards = {
             requiredExistingDocumentRef: tokenRef,
             requiredExistingTokenCredential: {
@@ -6164,6 +6355,7 @@ describe('sleep queue', () => {
                 },
             }],
         };
+
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(lifecycleGuards);
         hoisted.processSuuntoHealthQueueItem.mockResolvedValue({
             healthResults: [{
@@ -6252,10 +6444,12 @@ describe('sleep queue', () => {
 
     it('rebases only the uncommitted half when a split Suunto Health batch sees credential rotation', async () => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         const tokenSnapshot = {
             id: 'suunto-user-1',
             data: () => ({
@@ -6265,6 +6459,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         const lifecycleGuards = {
             requiredExistingDocumentRef: tokenRef,
             requiredExistingTokenCredential: {
@@ -6277,6 +6472,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         const rotatedGuards = {
             ...lifecycleGuards,
             requiredExistingTokenCredential: {
@@ -6284,6 +6480,7 @@ describe('sleep queue', () => {
                 credentialGeneration: 'suunto-credential-generation-1',
             },
         };
+
         const healthResults = [{
             input: {
                 provider: 'SuuntoApp',
@@ -6299,6 +6496,7 @@ describe('sleep queue', () => {
             },
             observedAtMs: Date.parse('2026-08-26T13:00:00.000Z'),
         }];
+
         const writeResult = (sourceRecordId: string, status: 'written' | 'skipped_lifecycle_guard') => ({
             status,
             sourceRecordId,
@@ -6306,6 +6504,7 @@ describe('sleep queue', () => {
             chunksWritten: 0,
             chunksDeleted: 0,
         });
+
         const splitRequired = new Error('split required');
         hoisted.isHealthSourceRecordBatchSplittableError.mockImplementation(error => error === splitRequired);
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
@@ -6359,15 +6558,19 @@ describe('sleep queue', () => {
         'durably hands off Suunto windows and resumes safely after %s', async failure => {
             const start = Date.parse('2026-08-01T00:00:00Z');
             const day = 86_400_000;
+
             const tokenData = { serviceName: ServiceNames.SuuntoApp, userName: 'suunto-user-1',
                 accessToken: 'suunto-access-token', tokenCredentialGeneration: 'generation' };
+
             const tokenRef = { path: 'token', parent: { parent: { id: 'test-user-uid' } },
                 get: async () => ({ exists: true, data: () => tokenData }) };
+
             const guards = { requiredExistingDocumentRef: tokenRef,
                 requiredExistingTokenCredential: getTokenCredentialSnapshot(tokenData),
                 requiredDocumentFieldValues: { documentRef: { path: 'binding',
                     get: async () => ({ exists: true, data: () => ({ generation: 'one' }) }) },
                 expectedFields: { generation: 'one' } }, additionalRequiredDocumentFieldValues: [] };
+
             hoisted.tokenRootGet.mockResolvedValue({ docs: [{ id: 'suunto-user-1', ref: tokenRef,
                 data: () => tokenData }], empty: false });
             hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(guards);
@@ -6376,35 +6579,50 @@ describe('sleep queue', () => {
             hoisted.processSuuntoHealthQueueItem.mockResolvedValue({ lifecycleGuards: guards, continuation,
                 healthResults: [{ input: { sourceRecordType: 'suunto_247_activity', sourceRecordKey: 'opaque' },
                     observedAtMs: start + 3_600_000 }] });
+
             const state: Record<string, unknown> = { id: 'suunto-continuation', dateCreated: 1_700_000_000_000,
                 queueRevision: 'original', type: 'suunto_health_poll', provider: 'SuuntoApp',
                 providerUserId: 'suunto-user-1', userID: 'test-user-uid', healthTrigger: 'backfill',
                 rangeStartMs: start, rangeEndMs: start + 2 * day, processed: false, retryCount: 7,
                 dispatchedToCloudTask: 1_700_000_000_500 };
+
             const update = vi.fn(async (data: Record<string, unknown>) => { Object.assign(state, data); });
+
             const ref = { path: 'sleepSyncQueue/suunto-continuation', parent: { id: 'sleepSyncQueue' }, update,
                 get: async () => ({ exists: true, data: () => ({ ...state }) }) } as unknown as admin.firestore.DocumentReference;
+
             hoisted.claimSleepQueueRevision.mockImplementation(async (_item, _user, owner) => {
                 state.processingOwner = owner;
                 state.processingRevision = `revision:${state.queueRevision}`;
+
                 return 'claimed';
             });
+
             if (failure === 'enqueue_rejected') hoisted.enqueueSleepSyncTask.mockResolvedValueOnce(false);
+
             if (failure === 'enqueue_failure') hoisted.enqueueSleepSyncTask.mockRejectedValueOnce(Error('unavailable'));
+
             if (failure === 'marker_deleted') hoisted.markQueueItemDispatchedIfUserActive.mockResolvedValueOnce('skipped_deleted_user');
+
             if (failure === 'marker_stale') hoisted.markQueueItemDispatchedIfUserActive.mockResolvedValueOnce('not_current');
+
             if (failure === 'marker_failure') hoisted.markQueueItemDispatchedIfUserActive.mockRejectedValueOnce(Error('unavailable'));
+
             if (failure === 'write_failure') hoisted.replaceHealthSourceRecords.mockRejectedValueOnce(Error('unavailable'));
+
             if (failure === 'checkpoint_failure') hoisted.transactionUpdate.mockImplementationOnce(() => { throw Error('unavailable'); });
 
             const result = await processSleepSyncQueueItem({ ...state, ref } as unknown as SleepSyncQueueItemInterface);
+
             if (failure === 'write_failure' || failure === 'checkpoint_failure') {
                 expect(state.suuntoHealthProgress).toBeUndefined();
                 expect(state.queueRevision).toBe('original');
                 expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
                 expect(state.processed).toBe(false);
+
                 return;
             }
+
             expect(result).toBe(failure === 'success' ? QueueResult.HealthContinuationScheduled
                 : failure === 'marker_deleted' ? QueueResult.Processed : QueueResult.Deferred);
             expect(state).toMatchObject({ processed: false, retryCount: 0,
@@ -6440,16 +6658,21 @@ describe('sleep queue', () => {
         const accountField = provider === 'GarminAPI' ? 'userID' : provider === 'SuuntoApp' ? 'userName' : 'openId';
         const tokenData = { [accountField]: account, accessToken: 'original-token', tokenCredentialGeneration: 'original-generation' };
         let tokenReadFailed = false;
+
         const tokenRef = { path: `${provider}/test-user-uid/tokens/account`, parent: { parent: { id: 'test-user-uid' } },
             get: async () => {
                 if (tokenReadFailed) throw new Error('PRIVATE_TOKEN_DOCUMENT_PATH');
+
                 return { exists: true, data: () => tokenData };
             } };
+
         const token = { id: account, exists: true, ref: tokenRef, data: () => tokenData };
+
         const guards = { requiredExistingDocumentRef: tokenRef,
             requiredExistingTokenCredential: getTokenCredentialSnapshot(tokenData),
             requiredDocumentFieldValues: { documentRef: { path: 'connection' }, expectedFields: { connectionStateGeneration: 'connection-1' } },
             additionalRequiredDocumentFieldValues: [] };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [token], empty: false });
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(token);
         hoisted.getServiceConnectionMeta.mockResolvedValue({ providerUserId: account, connectionState: 'connected', connectionStateGeneration: 'connection-1' });
@@ -6457,15 +6680,20 @@ describe('sleep queue', () => {
         hoisted.captureSuuntoHealthWriteLifecycleGuards.mockResolvedValue(guards);
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(guards);
         hoisted.captureCurrentSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(guards);
+
         if (provider === 'GarminAPI') hoisted.processGarminHealthQueueItem.mockRejectedValue(new Error('provider unavailable'));
         else if (provider === 'SuuntoApp') hoisted.processSuuntoHealthQueueItem.mockRejectedValue(new Error('provider unavailable'));
         else hoisted.requestGet.mockRejectedValue(new Error('provider unavailable'));
         hoisted.updateHealthSyncState.mockImplementationOnce(async () => {
             if (outcome === 'refreshed') tokenData.accessToken = 'refreshed-token';
+
             if (outcome === 'replaced') tokenData.tokenCredentialGeneration = 'replacement-generation';
+
             if (outcome === 'read_failed') tokenReadFailed = true;
+
             return true;
         });
+
         const state: Record<string, unknown> = {
             provider, providerUserId: account, userID: 'test-user-uid', dateCreated: 1_700_000_000_000,
             processed: false, queueRevision: 'retry-status', retryCount: outcome === 'pending' ? 0 : PROVIDER_MAX_RETRY_COUNT - 1,
@@ -6476,14 +6704,18 @@ describe('sleep queue', () => {
                 rangeStartMs: Date.parse('2026-04-28T00:00:00Z'), rangeEndMs: Date.parse('2026-04-29T00:00:00Z'),
             }),
         };
+
         let claimedOwner = '';
         hoisted.claimSleepQueueRevision.mockImplementation(async (_item, _uid, owner) => {
             claimedOwner = owner;
             Object.assign(state, { processingOwner: owner, processingRevision: 'revision:retry-status' });
+
             return 'claimed';
         });
+
         const ref = { parent: { id: 'sleepSyncQueue' }, update: async (patch: object) => { Object.assign(state, patch); },
             get: async () => ({ exists: true, data: () => ({ ...state }) }) };
+
         // The live transaction, not this stale input count, owns exhaustion.
         if (outcome === 'pending') delete state.userID; // Legacy durable row; the worker has resolved its owner.
         const result = await processSleepSyncQueueItem({ ...state, userID: 'test-user-uid', retryCount: 0, id: 'health-retry', ref } as unknown as SleepSyncQueueItemInterface);
@@ -6494,8 +6726,10 @@ describe('sleep queue', () => {
             documentRef: ref, expectedFields: { processed: false, queueRevision: 'retry-status',
                 processingOwner: claimedOwner, processingRevision: 'revision:retry-status' },
         });
+
         if (outcome === 'pending' || outcome === 'replaced' || outcome === 'read_failed') {
             expect(hoisted.updateHealthSyncState).toHaveBeenCalledOnce();
+
             if (outcome === 'read_failed') {
                 expect(hoisted.batchDelete).not.toHaveBeenCalled();
                 expect(JSON.stringify(hoisted.loggerError.mock.calls)).not.toContain('PRIVATE_TOKEN_DOCUMENT_PATH');
@@ -6512,10 +6746,12 @@ describe('sleep queue', () => {
 
     it('rebases a credential-only rotation before recording a Suunto Health failure', async () => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         const tokenSnapshot = {
             id: 'suunto-user-1',
             data: () => ({
@@ -6526,6 +6762,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         const initialGuards = {
             requiredExistingDocumentRef: tokenRef,
             requiredExistingTokenCredential: {
@@ -6538,6 +6775,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         const rotatedGuards = {
             ...initialGuards,
             requiredExistingTokenCredential: {
@@ -6545,6 +6783,7 @@ describe('sleep queue', () => {
                 credentialGeneration: 'credential-generation-1',
             },
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(initialGuards);
         hoisted.captureCurrentSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(rotatedGuards);
@@ -6632,10 +6871,12 @@ describe('sleep queue', () => {
 
     it('skips a failed Suunto Health item when rebasing finds changed account authority', async () => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         const tokenSnapshot = {
             id: 'suunto-user-1',
             data: () => ({
@@ -6646,6 +6887,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         const initialGuards = {
             requiredExistingDocumentRef: tokenRef,
             requiredExistingTokenCredential: {
@@ -6658,6 +6900,7 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
         hoisted.captureActiveSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(initialGuards);
         hoisted.captureCurrentSuuntoWebhookWriteLifecycleGuards.mockResolvedValue(null);
@@ -6693,10 +6936,12 @@ describe('sleep queue', () => {
 
     it('skips a webhook queue item before provider I/O when its captured connection generation changed', async () => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         hoisted.tokenRootGet.mockResolvedValue({
             docs: [{
                 id: 'suunto-user-1',
@@ -6750,10 +6995,12 @@ describe('sleep queue', () => {
 
     it('skips webhook work before provider I/O when its captured token-root revision changed', async () => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         hoisted.tokenRootGet.mockResolvedValue({
             docs: [{
                 id: 'suunto-user-1',
@@ -6810,10 +7057,12 @@ describe('sleep queue', () => {
 
     it('skips stale Suunto Health work when its OAuth root generation is no longer active', async () => {
         const healthUserID = 'suunto-health-user';
+
         const tokenRef = {
             path: `suuntoAppAccessTokens/${healthUserID}/tokens/suunto-user-1`,
             parent: { parent: { id: healthUserID } },
         };
+
         const tokenSnapshot = {
             id: 'suunto-user-1',
             data: () => ({
@@ -6823,6 +7072,7 @@ describe('sleep queue', () => {
             }),
             ref: tokenRef,
         };
+
         const lifecycleGuards = {
             requiredExistingDocumentRef: tokenRef,
             requiredExistingTokenCredential: { accessToken: 'stale-suunto-access-token' },
@@ -6831,12 +7081,14 @@ describe('sleep queue', () => {
             },
             additionalRequiredDocumentFieldValues: [],
         };
+
         const inactiveCredentialError = Object.assign(new Error('Inactive credential.'), {
             name: 'TokenUseSkippedForPendingDisconnectError',
             firebaseUserID: healthUserID,
             serviceName: ServiceNames.SuuntoApp,
             reason: 'inactive_oauth_credential',
         });
+
         hoisted.tokenRootGet.mockResolvedValue({ docs: [tokenSnapshot], empty: false });
         hoisted.captureSuuntoHealthWriteLifecycleGuards.mockResolvedValue(lifecycleGuards);
         hoisted.processSuuntoHealthQueueItem.mockRejectedValueOnce(inactiveCredentialError);

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import webpush from 'web-push';
 import { SECRET_PARAMS } from '../secrets';
 import { sendActivitySyncNotifications } from './activity';
@@ -22,19 +24,31 @@ function activityMessage(installationId: string, token: string) {
 }
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), log: vi.fn(), warn: vi.fn(), fcm: vi.fn().mockResolvedValue('synthetic-message'), limit: vi.fn(), select: vi.fn() }));
+
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({ collectionGroup: () => ({ where: () => ({ orderBy: () => ({
   limit: (limit: number) => { mocks.limit(limit); return { select: (...fields: string[]) => { mocks.select(fields); return { get: mocks.get }; } }; },
 }) }) }) }) }));
+
 vi.mock('firebase-admin/messaging', () => ({ getMessaging: () => ({ send: mocks.fcm }) }));
+
 vi.mock('firebase-functions/logger', () => ({ info: mocks.log, error: mocks.log, warn: mocks.warn }));
+
 vi.mock('./history-consent', () => ({ automaticPushConfiguration: vi.fn() }));
+
 vi.mock('./delivery-service', () => ({ sendDeliveryNotification: vi.fn() }));
+
 vi.mock('./training-service', () => ({ sendTrainingNotification: vi.fn() }));
+
 vi.mock('./activity-service', () => ({ sendActivityNotification: vi.fn() }));
+
 vi.mock('./morning-check-in-service', () => ({ sendMorningCheckIn: vi.fn() }));
+
 vi.mock('./connection-service', () => ({ sendConnectionNotification: vi.fn() }));
+
 vi.mock('./training-send-service', () => ({ sendTrainingSendResult: vi.fn() }));
+
 vi.mock('web-push', async original => ({ default: { ...(await original<{ default: typeof webpush }>()).default, sendNotification: vi.fn().mockResolvedValue({}) } }));
+
 beforeEach(() => {
   vi.clearAllMocks(); vi.mocked(sendDeliveryNotification).mockResolvedValue(); vi.mocked(sendTrainingNotification).mockResolvedValue(); vi.mocked(sendActivityNotification).mockResolvedValue();
   vi.mocked(sendMorningCheckIn).mockResolvedValue();
@@ -42,8 +56,11 @@ beforeEach(() => {
   vi.mocked(sendTrainingSendResult).mockResolvedValue();
   mocks.get.mockResolvedValue({ empty: true, docs: [] }); vi.mocked(automaticPushConfiguration).mockResolvedValue({ enabled: false, publicKey: '' });
 });
+
 afterEach(() => vi.restoreAllMocks());
+
 const run = () => sendActivitySyncNotifications.run({} as never);
+
 describe('one shared notification worker', () => {
   it('uses one masked queue query when idle, without configuration or signing-key reads', async () => {
     const secret = vi.spyOn(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR, 'value');

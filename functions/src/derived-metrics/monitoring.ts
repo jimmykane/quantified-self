@@ -2,8 +2,11 @@ import * as logger from 'firebase-functions/logger';
 import { normalizeDerivedMetricKindsStrict } from '../../../shared/derived-metric-kinds';
 
 export const DERIVED_MONITORING_STATES = ['queued', 'processing', 'failed'] as const;
+
 export type DerivedMonitoringState = typeof DERIVED_MONITORING_STATES[number];
+
 type CommitEvent = 'snapshot_commit' | 'coordinator_commit';
+
 type CommitOutcome = 'ready' | 'failed' | 'settled' | 'requeued' | 'enqueue_failed';
 
 function emit(fields: Record<string, string | number | boolean>): void {
@@ -16,6 +19,7 @@ export function recordDerivedMetricCommit(event: CommitEvent, outcome: CommitOut
     // Never coerce untrusted persisted objects or let malformed legacy metadata
     // turn an already committed write into a failed task.
     const normalized = normalizeDerivedMetricKindsStrict(Array.isArray(kinds) ? kinds.filter(kind => typeof kind === 'string') : []);
+
     for (const metricKind of normalized.length ? normalized : ['unknown']) emit({ event, outcome, metricKind });
 }
 
@@ -27,9 +31,11 @@ export function recordDerivedIngress(outcome: 'queued' | 'coalesced' | 'not_admi
 export async function observeDerivedMetricAttempt<T>(stage: 'ingress' | 'calculation', operation: () => Promise<T>): Promise<T> {
     const started = Date.now();
     let outcome = 'failed';
+
     try {
         const result = await operation();
         outcome = 'acknowledged';
+
         return result;
     } finally {
         emit({ event: 'worker_attempt', stage, outcome, durationMs: Math.max(0, Date.now() - started) });
@@ -48,6 +54,7 @@ export interface DerivedMetricsSample {
 export function recordDerivedMetricsSample(sample: DerivedMetricsSample): void {
     if (!DERIVED_MONITORING_STATES.includes(sample.state)) return;
     const { state, pendingSample, ageLowerBoundMs, unknownSample, excludedSample, truncated } = sample;
+
     if ([pendingSample, ageLowerBoundMs, unknownSample, excludedSample].some(value => !Number.isSafeInteger(value) || value < 0)
         || typeof truncated !== 'boolean') return recordDerivedMetricsUnavailable();
     emit({ event: 'queue_sample', state, unknownSample, excludedSample, truncated,

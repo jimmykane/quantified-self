@@ -9,6 +9,7 @@ export function deleteExpiredGeneration(tx: Transaction, ref: DocumentReference,
   if (!registration || registration.generation !== generation) return null;
   // Registrations are leaves. Return only the labels from the winning transaction attempt.
   tx.delete(ref);
+
   return { origin: registration.origin, device: registration.device };
 }
 
@@ -20,10 +21,13 @@ export async function logExpiredDevice(uid: string, installationId: string, labe
 export async function removeExpiredDevice(db: Firestore, uid: string, installationId: string, generation: string,
   sender: NotificationCategoryId | 'test', now: number) {
   const ref = db.doc(`users/${uid}/pushSubscriptions/${installationId}`);
+
   const removed = await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid, now)).shouldSkip) return null;
+
     return deleteExpiredGeneration(tx, ref, (await tx.get(ref)).data(), generation);
   });
+
   if (removed) await logExpiredDevice(uid, installationId, removed, sender);
 }
 
@@ -33,6 +37,7 @@ export async function removeExpiredAndroidDevice(db: Firestore, uid: string, ins
   await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid, now)).shouldSkip) return;
     const saved = (await tx.get(ref)).data();
+
     // An FCM error for the attempted token cannot revoke a replacement.
     if (saved?.generation === registration.generation && saved.token === registration.token) tx.delete(ref);
   });

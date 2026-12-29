@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ doc: vi.fn((path: string) => ({ path })) }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({ doc: mocks.doc }) }));
+
 import { derivedImportBuildIntervalMs } from './import-batching';
 
 const now = Date.parse('2026-10-22T06:00:00Z');
 const history = { active: true, runId: '11111111-1111-4111-8111-111111111111', updatedAtMs: now };
+
 afterEach(() => { vi.clearAllMocks(); });
+
 describe('derived history import batching policy', () => {
     it('keeps the ordinary interval when no history import exists', async () => {
         const getAll = vi.fn(async () => Array.from({ length: 4 }, () => ({ data: () => undefined })));

@@ -7,10 +7,13 @@ import { serializeSuuntoGuideV11ForRecovery, serializeSuuntoGuideV7ForRecovery, 
 
 const options = { name: 'Manual instructions', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
   localDate: '2026-10-08', sourceWorkoutId: 'manual-instructions', allowDegraded: false };
+
 const manual: WorkoutStepV1 = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'manual' }, targets: [] };
+
 const nonSwimSports = [ActivityTypes.Running, ActivityTypes.TrailRunning, ActivityTypes.Treadmill, ActivityTypes.Cycling,
   ActivityTypes.MountainBiking, ActivityTypes.IndoorCycling, ActivityTypes.EBiking, ActivityTypes.Handcycle,
   ActivityTypes.Walking, ActivityTypes.Hiking, ActivityTypes.Rowing, ActivityTypes.IndoorRowing, ActivityTypes.StrengthTraining];
+
 const normalizeWording = (steps: SuuntoGuideStepV1[]): SuuntoGuideStepV1[] => steps.map(step => step.type === 'repeat'
   ? { ...step, steps: normalizeWording(step.steps) as SuuntoGuideFieldsStepV1[] }
   : { ...step, fields: step.fields.map(field => field.type === 'text' && field.value === 'Lap to finish'
@@ -51,6 +54,7 @@ describe.each(nonSwimSports)('frozen v11 manual instructions: %s', sport => {
       { ...manual, id: 'coached-work', note: 'Press Lap to finish this interval.' },
       { ...manual, id: 'coached-rest', purpose: 'rest', note: 'Rest now. Press Lap to finish this rest.' },
     ] };
+
     const current = serializeSuuntoGuideV11ForRecovery(recipe, options);
     const old = serializeSuuntoGuideV7ForRecovery(recipe, options);
     const first = current.artifact.steps[0] as SuuntoGuideFieldsStepV1;
@@ -71,6 +75,7 @@ describe.each(nonSwimSports)('frozen v11 manual instructions: %s', sport => {
       ] },
       { ...manual, id: 'cooldown', purpose: 'cooldown' },
     ] };
+
     const current = serializeSuuntoGuideV11ForRecovery(recipe, options);
     const old = serializeSuuntoGuideV7ForRecovery(recipe, options);
     expect({ ...current, artifact: { ...current.artifact, steps: normalizeWording(current.artifact.steps) } }).toEqual(old);
@@ -83,6 +88,7 @@ it.each([
 ] as const)('preserves the pre-change v10 %s artifact and frozen recovery', (sport, digest) => {
   const recipe: WorkoutStructureV1 = { version: 1, sport, nodes: [{ kind: 'repeat', id: 'sets', count: 3,
     steps: [manual, { ...manual, id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 15 } }] }] };
+
   const current = serializeSuuntoGuideV11ForRecovery(recipe, options);
   expect(createHash('sha256').update(JSON.stringify(current.artifact)).digest('hex')).toBe(digest);
   expect(current).toEqual(serializeSuuntoGuideV10ForRecovery(recipe, options));

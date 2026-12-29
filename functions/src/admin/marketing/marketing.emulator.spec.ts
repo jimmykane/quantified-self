@@ -11,9 +11,12 @@ import * as deletionGuard from '../../shared/user-deletion-guard';
 import { beginAccountDataCleanup, completeAccountDataCleanup } from '../../users/data-cleanup';
 
 vi.unmock('firebase-admin');
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 const enabled = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const secret = 'local-marketing-unsubscribe-signing-key-for-tests';
+
 const draft = {
   name: 'Emulator campaign', subject: 'A real preview',
   content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello test.' }] }] },
@@ -39,25 +42,32 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
   async function isolateWorker(): Promise<void> {
     const running = await db.collection('marketingCampaigns').where('status', '==', 'running').get();
     const batch = db.batch();
+
     for (const doc of running.docs) batch.update(doc.ref, { status: 'paused' });
     await batch.commit();
   }
+
   async function readyScheduledCampaign(count: number, schedule: { time: string; timeZone: string } | null) {
     const campaign = await saveCampaign(null, { ...draft, schedule }, 'admin');
     const ref = db.collection('marketingCampaigns').doc(campaign.id);
+
     const users = await Promise.all(Array.from({ length: count }, () =>
       admin.auth().createUser({ email: `schedule-${randomUUID()}@example.com`, emailVerified: false })));
+
     const batch = db.batch();
+
     for (const user of users) {
       batch.set(db.doc(`users/${user.uid}`), { test: true });
       batch.set(db.doc(`users/${user.uid}/legal/agreements`), { acceptedMarketingPolicy: true });
       batch.set(ref.collection('recipients').doc(user.uid), { uid: user.uid, status: 'pending', attempt: 0 });
     }
+
     const testId = `marketing_test_${campaign.id}_accepted`;
     batch.set(db.collection('mail').doc(testId), { delivery: { state: 'SUCCESS' } });
     batch.update(ref, { status: 'ready', lastTestMailId: testId,
       stats: { eligible: count, pending: count, queued: 0, accepted: 0, failed: 0, skipped: 0 } });
     await batch.commit();
+
     return { campaign, ref, users, testId };
   }
 
@@ -69,7 +79,9 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const adminUser = await admin.auth().createUser({ email: `${prefix}-admin@example.com`, emailVerified: false });
     await admin.auth().setCustomUserClaims(adminUser.uid, { admin: true });
     const batch = db.batch();
+
     for (const user of [included, optedOut, late, adminUser]) batch.set(db.doc(`users/${user.uid}`), { test: true });
+
     for (const user of [included, optedOut, adminUser]) batch.set(db.doc(`users/${user.uid}/legal/agreements`), { acceptedMarketingPolicy: true });
     await batch.commit();
     const created = await saveCampaign(null, draft, adminUser.uid);
@@ -114,10 +126,12 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
   it.each(['pending', 'complete'] as const)('does not recreate recipients when cleanup becomes %s after audience selection', async status => {
     const user = await admin.auth().createUser({ email: `deleting-${randomUUID()}@example.com` });
     const neighbour = await admin.auth().createUser({ email: `preserved-${randomUUID()}@example.com` });
+
     for (const account of [user, neighbour]) {
       await db.doc(`users/${account.uid}`).set({ test: true });
       await db.doc(`users/${account.uid}/legal/agreements`).set({ acceptedMarketingPolicy: true });
     }
+
     const campaign = await saveCampaign(null, draft, 'admin');
     const ref = db.collection('marketingCampaigns').doc(campaign.id);
     const originalGuard = deletionGuard.getUserDeletionGuardState;
@@ -125,21 +139,28 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let release!: () => void;
     const selection = new Promise<void>(resolve => { selected = resolve; });
     const released = new Promise<void>(resolve => { release = resolve; });
+
     const guard = vi.spyOn(deletionGuard, 'getUserDeletionGuardState').mockImplementation(async (...args) => {
       const result = await originalGuard(...args);
+
       if (args[1] === user.uid) { selected(); await released; }
+
       return result;
     });
+
     const preparation = prepareCampaign(campaign.id);
+
     try {
       await selection;
       const attempt = await beginAccountDataCleanup(db, user.uid);
+
       if (status === 'complete') {
         await admin.auth().deleteUser(user.uid);
         await cleanupMarketingCampaignRecipients(db, user.uid);
         await db.recursiveDelete(db.doc(`users/${user.uid}`));
         await completeAccountDataCleanup(db, user.uid, attempt.attemptId);
       }
+
       release();
       const prepared = await preparation;
       expect((await ref.collection('recipients').doc(user.uid).get()).exists).toBe(false);
@@ -181,16 +202,21 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let paused = false;
     const persisted = new Promise<void>(resolve => { written = resolve; });
     const released = new Promise<void>(resolve => { release = resolve; });
+
     const transaction = vi.spyOn(db, 'runTransaction').mockImplementation(async (update, options) => {
       const result = await runTransaction(update, options);
+
       if (!paused && (await recipient.get()).exists) {
         paused = true;
         written();
         await released;
       }
+
       return result;
     });
+
     const preparation = prepareCampaign(campaign.id);
+
     try {
       await persisted;
       expect((await ref.get()).get('status')).toBe('preparing');
@@ -230,15 +256,30 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const ref = db.doc(`users/${uid}/legal/agreements`);
     await ref.set({ acceptedMarketingPolicy: true });
     const token = makeUnsubscribeToken(uid, secret);
+
     const response = () => {
       const result = { code: 200, body: '', headers: {} as Record<string, string>,
-        set(key: string, value: string) { this.headers[key] = value; return this; },
+        set(key: string, value: string) {
+          this.headers[key] = value;
+
+          return this;
+        },
         type() { return this; },
-        status(code: number) { this.code = code; return this; },
-        send(body: string) { this.body = body; return this; },
+        status(code: number) {
+          this.code = code;
+
+          return this;
+        },
+        send(body: string) {
+          this.body = body;
+
+          return this;
+        },
       };
+
       return result;
     };
+
     const get = response();
     await handleMarketingUnsubscribe({ method: 'GET', query: { token } } as unknown as Request, get as unknown as Response, secret);
     expect(get.code).toBe(200);
@@ -320,20 +361,26 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     await db.collection('mail').doc(testId).set({ delivery: { state: 'SUCCESS' } });
     await ref.update({ status: 'paused', lastTestMailId: testId,
       stats: { eligible: 2, pending: 0, queued: 0, accepted: 0, failed: 2, skipped: 0 } });
+
     for (const uid of ['first', 'second']) {
       await ref.collection('recipients').doc(uid).set({ uid, status: 'failed', attempt: 1 });
     }
+
     const originalTransaction = db.runTransaction.bind(db);
     let secondStarted!: () => void;
     let releaseSecond!: () => void;
     const started = new Promise<void>(resolve => { secondStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseSecond = resolve; });
     let calls = 0;
+
     const transaction = vi.spyOn(db, 'runTransaction').mockImplementation(async (updateFunction, options) => {
       calls++;
+
       if (calls === 2) { secondStarted(); await released; }
+
       return originalTransaction(updateFunction, options);
     });
+
     try {
       const retry = setCampaignStatus(campaign.id, 'retry');
       await started;
@@ -388,6 +435,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const quota = db.doc(`marketingDispatchDays/${utcDay(new Date())}`);
     await quota.set({ used: 0 });
     await db.doc('marketingControl/global').set({ dailyCap: 10 });
+
     return { sender, recipient, campaignId, quota };
   }
 
@@ -411,12 +459,16 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let paused = false;
     const entering = new Promise<void>(resolve => { entered = resolve; });
     const released = new Promise<void>(resolve => { release = resolve; });
+
     const transaction = vi.spyOn(db, 'runTransaction').mockImplementation(async (update, options) => {
       if (!paused) { paused = true; entered(); await released; }
+
       return runTransaction(update, options);
     });
+
     const sending = sendTest(campaignId, sender.uid, secret, recipient.email, draft);
     const outcome = sending.then(result => ({ result, error: undefined }), error => ({ result: undefined, error }));
+
     try {
       await entering;
       const attempt = await beginAccountDataCleanup(db, recipient.uid);
@@ -429,6 +481,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
       expect(settled.error?.message).toContain('missing or being deleted');
       expect((await quota.get()).get('used')).toBe(0);
       expect((await db.collection('mail').where('to', '==', recipient.email).get()).empty).toBe(true);
+
       if (campaignId) expect((await db.doc(`marketingCampaigns/${campaignId}`).get()).get('lastTestMailId')).toBeNull();
     } finally { release(); await outcome; transaction.mockRestore(); }
   });
@@ -436,6 +489,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
   it.each(['saved', 'unsaved'] as const)('fails closed on recipient Auth errors for %s test mail', async mode => {
     const { sender, recipient, campaignId, quota } = await accountTestMailFixture(mode);
     const lookup = vi.spyOn(admin.auth(), 'getUserByEmail').mockRejectedValueOnce(new Error('Auth unavailable'));
+
     try {
       await expect(sendTest(campaignId, sender.uid, secret, recipient.email, draft)).rejects.toThrow('Auth unavailable');
       expect((await quota.get()).get('used')).toBe(0);
@@ -472,6 +526,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const rescheduled = await saveCampaign(campaign.id, { ...draft, name: renamed.name, schedule: changedSchedule }, 'admin');
     expect(rescheduled).toMatchObject({ lastTestMailId: testId, lastTestState: 'SUCCESS', nextScheduledSendAt: null });
     expect((await ref.get()).get('scheduledDispatchUtcDate')).toBeNull();
+
     if (status === 'paused') {
       await expect(setCampaignStatus(campaign.id, 'resume', renamed)).rejects.toThrow('saved message changed');
       const resumed = await setCampaignStatus(campaign.id, 'resume', rescheduled, () => new Date('2026-10-09T08:00:00Z'));
@@ -536,6 +591,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     await recipient.set({ uid: recipient.id, status: 'queued', mailId: mail.id, attempt: 1 });
     await mail.set({ from: 'Dimitrios from Quantified Self <updates@quantified-self.io>', message: { subject: draft.subject, html: '<p>Original queued message</p>' }, delivery: { state: 'PENDING' } });
     await ref.update({ status: 'paused', stats, startedAt, snapshotId: 'fixed-snapshot', lastTestMailId: 'previous-test', lastTestState: 'SUCCESS' });
+
     const editedDraft = { ...draft, name: 'Updated campaign', subject: 'Updated subject', senderName: 'Dimitrios',
       content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Updated message.' }] }] },
       cta: { label: 'Read more', url: 'https://quantified-self.io/help' } };
@@ -547,6 +603,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     ]) {
       await expect(saveCampaign(campaign.id, { ...editedDraft, filters }, user.uid)).rejects.toThrow('audience is fixed');
     }
+
     const edited = await saveCampaign(campaign.id, editedDraft, user.uid);
     expect(edited).toMatchObject({ ...editedDraft, status: 'paused', stats, startedAt,
       exclusions: campaign.exclusions, createdAt: campaign.createdAt, lastTestMailId: null, lastTestState: null });
@@ -615,6 +672,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
   it('uses updated content for a worker already in flight during pause, edit and resume', async () => {
     // Isolate the worker from running fixtures left by previous tests.
     const running = await db.collection('marketingCampaigns').where('status', '==', 'running').get();
+
     for (const doc of running.docs) await doc.ref.update({ status: 'paused' });
     const user = await admin.auth().createUser({ email: `edit-recipient-${randomUUID()}@example.com` });
     await db.doc(`users/${user.uid}`).set({ test: true });
@@ -632,11 +690,15 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let releaseLookup!: () => void;
     const started = new Promise<void>(resolve => { lookupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async uid => {
       if (uid === user.uid) { lookupStarted(); await released; }
+
       return originalGetUser(uid);
     });
+
     const dispatch = dispatchCampaigns(secret);
+
     try {
       await started;
       await setCampaignStatus(campaign.id, 'pause');
@@ -706,10 +768,13 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let releaseLookup!: () => void;
     const started = new Promise<void>(resolve => { lookupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async uid => {
       if (uid === user.uid) { lookupStarted(); await released; }
+
       return originalGetUser(uid);
     });
+
     try {
       const pendingTest = sendTest(campaign.id, user.uid, secret, user.email);
       await started;
@@ -743,10 +808,13 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let releaseLookup!: () => void;
     const started = new Promise<void>(resolve => { lookupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async uid => {
       if (uid === user.uid) { lookupStarted(); await released; }
+
       return originalGetUser(uid);
     });
+
     try {
       const pendingTest = sendTest(campaign.id, user.uid, secret, user.email);
       await started;
@@ -806,10 +874,12 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
   it('keeps the oldest campaign first after a full page of skipped recipients', async () => {
     const user = await admin.auth().createUser({ uid: `valid_${randomUUID()}`, email: `oldest-${randomUUID()}@example.com`, emailVerified: false });
     const newerUser = await admin.auth().createUser({ uid: `newer_${randomUUID()}`, email: `newer-${randomUUID()}@example.com`, emailVerified: false });
+
     for (const recipient of [user, newerUser]) {
       await db.doc(`users/${recipient.uid}`).set({ test: true });
       await db.doc(`users/${recipient.uid}/legal/agreements`).set({ acceptedMarketingPolicy: true });
     }
+
     const older = await saveCampaign(null, draft, 'admin');
     const newer = await saveCampaign(null, draft, 'admin');
     const olderRef = db.collection('marketingCampaigns').doc(older.id);
@@ -819,10 +889,12 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     await newerRef.update({ status: 'running', createdAt: '2099-01-01T00:00:00.000Z',
       stats: { eligible: 1, pending: 1, queued: 0, accepted: 0, failed: 0, skipped: 0 } });
     const batch = db.batch();
+
     for (let index = 0; index < 22; index++) {
       const uid = `missing_${String(index).padStart(2, '0')}`;
       batch.set(olderRef.collection('recipients').doc(uid), { uid, status: 'pending', attempt: 0 });
     }
+
     batch.set(olderRef.collection('recipients').doc(user.uid), { uid: user.uid, status: 'pending', attempt: 0 });
     batch.set(newerRef.collection('recipients').doc(newerUser.uid), { uid: newerUser.uid, status: 'pending', attempt: 0 });
     await batch.commit();
@@ -839,6 +911,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     // Pause them so this pagination check has an isolated dispatch queue.
     const previousRunning = await db.collection('marketingCampaigns').where('status', '==', 'running').get();
     const pause = db.batch();
+
     for (const campaign of previousRunning.docs) pause.update(campaign.ref, { status: 'paused' });
     await pause.commit();
     const user = await admin.auth().createUser({ email: `paged-${randomUUID()}@example.com`, emailVerified: false });
@@ -847,12 +920,15 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const blockerStats = { eligible: 1, pending: 0, queued: 1, accepted: 0, failed: 0, skipped: 0 };
     const batch = db.batch();
     let oldestCampaignId = '';
+
     for (let index = 0; index < 100; index++) {
       const ref = db.collection('marketingCampaigns').doc();
+
       if (index === 0) oldestCampaignId = ref.id;
       batch.set(ref, { ...draft, status: 'running', stats: blockerStats,
         createdAt: new Date(Date.UTC(2000, 0, 1, 0, index)).toISOString() });
     }
+
     await batch.commit();
     const target = await saveCampaign(null, draft, 'admin');
     const targetRef = db.collection('marketingCampaigns').doc(target.id);
@@ -959,6 +1035,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const newer = await readyScheduledCampaign(1, null);
     await older.ref.update({ createdAt: '1990-01-01T00:00:00Z' });
     const firstUid = older.users.map(user => user.uid).sort()[0];
+
     if (accountState === 'deleting') await db.doc(`userDeletionTombstones/${firstUid}`).set({ active: true });
     const clock = () => new Date('2026-10-10T08:00:00Z');
     await setCampaignStatus(older.campaign.id, 'start', undefined, clock);
@@ -971,12 +1048,17 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let releaseLookup!: () => void;
     const started = new Promise<void>(resolve => { lookupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async uid => {
       if (uid === firstUid) { lookupStarted(); await released; }
+
       const user = await originalGetUser(uid);
+
       return uid === firstUid && accountState === 'disabled' ? { ...user, disabled: true } : user;
     });
+
     const worker = dispatchCampaigns(secret, clock);
+
     try {
       await started;
       await setCampaignStatus(older.campaign.id, 'pause', undefined, clock);
@@ -993,6 +1075,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     await isolateWorker();
     const { campaign, ref, users, testId } = await readyScheduledCampaign(1, null);
     const uid = users[0].uid;
+
     if (accountState === 'deleting') await db.doc(`userDeletionTombstones/${uid}`).set({ active: true });
     const clock = () => new Date('2026-10-10T08:00:00Z');
     await setCampaignStatus(campaign.id, 'start', undefined, clock);
@@ -1004,12 +1087,17 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let releaseLookup!: () => void;
     const started = new Promise<void>(resolve => { lookupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async accountUid => {
       if (accountUid === uid) { lookupStarted(); await released; }
+
       const user = await originalGetUser(accountUid);
+
       return accountUid === uid && accountState === 'disabled' ? { ...user, disabled: true } : user;
     });
+
     const worker = dispatchCampaigns(secret, clock);
+
     try {
       await started;
       await setCampaignStatus(campaign.id, 'pause', undefined, clock);
@@ -1022,6 +1110,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
       expect((await ref.collection('recipients').doc(uid).get()).get('status')).toBe('pending');
       expect((await db.doc('marketingDispatchDays/2026-10-10').get()).get('used')).toBe(0);
       lookup.mockImplementation(originalGetUser);
+
       if (accountState === 'deleting') await db.doc(`userDeletionTombstones/${uid}`).update({ expireAt: admin.firestore.Timestamp.fromMillis(0) });
       expect(await dispatchCampaigns(secret, () => new Date('2026-10-10T09:00:00Z'))).toBe(1);
       expect((await ref.get()).get('stats')).toMatchObject({ pending: 0, queued: 1, skipped: 0 });
@@ -1042,11 +1131,15 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     let releaseLookup!: () => void;
     const started = new Promise<void>(resolve => { lookupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async uid => {
       if (uid === users[0].uid) { lookupStarted(); await released; }
+
       return originalGetUser(uid);
     });
+
     const worker = dispatchCampaigns(secret, clock);
+
     try {
       await started;
       await setCampaignStatus(campaign.id, 'pause', undefined, clock);
@@ -1075,6 +1168,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const quota = db.doc(`marketingDispatchDays/${utcDay(new Date())}`);
     await quota.set({ used: 7 });
     const recursiveDelete = vi.spyOn(db, 'recursiveDelete');
+
     try {
       expect(await deleteCampaign(campaign.id)).toEqual({ id: campaign.id, deleted: true });
       expect(recursiveDelete).toHaveBeenCalledWith(ref);
@@ -1111,11 +1205,14 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
 
   it('serializes concurrent Start and deletion of a prepared campaign', async () => {
     const { campaign, ref, users } = await readyScheduledCampaign(1, { time: '09:00', timeZone: 'UTC' });
+
     const [start, deletion] = await Promise.allSettled([
       setCampaignStatus(campaign.id, 'start'), deleteCampaign(campaign.id),
     ]);
+
     const current = await ref.get();
     const recipient = await ref.collection('recipients').doc(users[0].uid).get();
+
     if (deletion.status === 'fulfilled') {
       expect(start.status).toBe('rejected');
       expect(current.exists).toBe(false);
@@ -1128,6 +1225,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
       expect(recipient.exists).toBe(true);
       await ref.update({ status: 'paused' });
     }
+
     expect((await db.collection('mail').where('marketing.campaignId', '==', campaign.id).get()).empty).toBe(true);
   });
 
@@ -1141,10 +1239,16 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const started = new Promise<void>(resolve => { cleanupStarted = resolve; });
     const released = new Promise<void>(resolve => { releaseCleanup = resolve; });
     const originalDelete = db.recursiveDelete.bind(db);
+
     const recursiveDelete = vi.spyOn(db, 'recursiveDelete').mockImplementation(async target => {
-      cleanupStarted(); await released; return originalDelete(target);
+      cleanupStarted();
+      await released;
+
+      return originalDelete(target);
     });
+
     const deletion = deleteCampaign(campaign.id);
+
     try {
       await started;
       expect((await ref.get()).get('status')).toBe('deleting');
@@ -1167,6 +1271,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const recipient = ref.collection('recipients').doc('partial');
     await recipient.set({ status: 'pending' });
     const recursiveDelete = vi.spyOn(db, 'recursiveDelete').mockRejectedValueOnce(new Error('Cleanup unavailable'));
+
     try {
       await expect(deleteCampaign(campaign.id)).rejects.toThrow('Cleanup unavailable');
       expect((await ref.get()).get('status')).toBe('deleting');
@@ -1191,12 +1296,16 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
     const released = new Promise<void>(resolve => { releaseLookup = resolve; });
     const auth = admin.auth();
     const originalGetUser = auth.getUser.bind(auth);
+
     const lookup = vi.spyOn(auth, 'getUser').mockImplementation(async uid => {
       if (uid === user.uid) { lookupStarted(); await released; }
+
       return originalGetUser(uid);
     });
+
     const sending = sendTest(campaign.id, user.uid, secret, user.email);
     const rejection = expect(sending).rejects.toThrow('campaign changed');
+
     try {
       await started;
       await deleteCampaign(campaign.id);

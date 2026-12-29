@@ -3,8 +3,11 @@ import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePaylo
 import { randomUUID } from 'node:crypto';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('firebase-admin');
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import * as admin from 'firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { ActivityParsingOptions, ActivityTypes, ServiceNames, ActivityUtilities, DataDistance, DataEnergy, DataHeartRate, DataPower, DataSpeed, DataGradeSmooth, DataSpeedAvg, DataWeight, DataTrainingStressScore, DataTrainingStressScoreMethod, EventImporterFIT, EventImporterJSON, type EventInterface } from '@sports-alliance/sports-lib';
@@ -37,43 +40,58 @@ vi.mock('../debug-utils', async importOriginal => ({
 }));
 
 const enabled = !!process.env.FIRESTORE_EMULATOR_HOST;
+
 // Contended real Firestore transactions can retry beyond the five-second unit-test budget.
 describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 30_000 }, () => {
   let db: admin.firestore.Firestore;
   const users: string[] = [];
+
   function setup() {
     if (!admin.apps.length) {
       admin.initializeApp({ projectId: 'demo-walking-tss' });
       admin.firestore().settings({ ignoreUndefinedProperties: true });
     }
+
     db = admin.firestore();
-    const uid = `load-${randomUUID()}`; users.push(uid); return uid;
+    const uid = `load-${randomUUID()}`;
+    users.push(uid);
+
+    return uid;
   }
+
   function workout(id = 'leg', start = Date.UTC(2026, 0, 2)) {
     const event = EventImporterJSON.getEventFromJSON({ name: 'Walk', startDate: start, endDate: start + 3600000,
       activities: [{ startDate: start, endDate: start + 3600000, type: ActivityTypes.Walking,
         creator: { name: 'Test' }, laps: [], intensityZones: [], streams: [], stats: { Energy: 210, Weight: 70 } }] } as any);
+
     event.setID('workout'); const activity = event.getActivities()[0]; activity.setID(id);
     ActivityUtilities.generateMissingStreamsAndStatsForActivity(activity);
+
     return event;
   }
+
   async function source(uid: string, event: EventInterface) {
     await db.doc(`users/${uid}`).set({ test: true });
     const json = JSON.parse(JSON.stringify(sanitizeEventFirestoreWritePayload(event.toJSON()))); delete json.activities;
     await db.doc(`users/${uid}/events/workout`).set(json);
+
     for (const activity of event.getActivities()) {
       const data = JSON.parse(JSON.stringify(sanitizeActivityFirestoreWritePayload(activity.toJSON()))); delete data.streams;
       await db.doc(`users/${uid}/activities/${activity.getID()}`).set({ ...data, eventID: 'workout' });
     }
   }
+
   async function importWorkout(uid: string, event: EventInterface) {
     await db.doc(`users/${uid}`).set({ test: true });
     const finish = await prepareTrainingLoadMetadata(uid, event);
     await source(uid, event);
     await finish();
+
     return finish;
   }
+
   const metadataPath = (uid: string) => `users/${uid}/events/workout/metaData/trainingLoad`;
+
   async function datedHrWorkout(uid: string, method: 'AUTOMATIC' | 'MET' = 'AUTOMATIC', included = true) {
     await db.doc(`users/${uid}/trainingLoadPolicies/walking-hiking/revisions/hr`).set({ revision: 1,
       method, included, effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)), lactateThresholdHR: 165 });
@@ -82,17 +100,22 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     activity.removeStat(DataTrainingStressScoreMethod.type);
     const hr = activity.createStream(DataHeartRate.type); hr.setData(Array(3601).fill(100)); activity.addStream(hr);
     ActivityUtilities.evaluateTrainingStressScore(activity);
-    await importWorkout(uid, event); return event;
+    await importWorkout(uid, event);
+
+    return event;
   }
+
   async function priorWeight(uid: string, id: string, kilograms: number, time = Date.UTC(2020, 0, 1)) {
     await db.doc(`users/${uid}/healthSourceRecords/${id}`).set({ userID: uid, kind: 'point_measurement',
       metricIds: ['body_weight'], endTimeMs: time, source: { revision: { digest: id } },
       metrics: [{ kind: 'value', metricId: 'body_weight', valueType: 'number', aggregation: 'measurement',
         semanticVariant: 'point', normalizationStatus: 'canonical', canonical: { value: kilograms, unit: 'kg' } }] });
   }
+
   it('applies saved HR before deciding whether weight is needed, but prepares an explicitly preferred MET at import', async () => {
     const uid = setup(); await priorWeight(uid, 'prior', 70);
     const collections = vi.spyOn(db, 'collection');
+
     try {
       await datedHrWorkout(uid);
       expect(collections.mock.calls.some(([path]) => path === `users/${uid}/healthSourceRecords`)).toBe(false);
@@ -117,6 +140,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       ...(state === 'overridden' ? { override: 0 } : {}), ...(state === 'leg-excluded' ? { included: false } : {}) } },
       ...(state === 'unmatched' ? { legs: { ...before.legs, retained: { ...before.legs!.leg, activityId: null } } } : {}) });
     const collections = vi.spyOn(db, 'collection');
+
     try {
       const finish = await prepareTrainingLoadMetadata(uid, event); await source(uid, event); await finish();
       expect(collections.mock.calls.some(([path]) => path === `users/${uid}/healthSourceRecords`)).toBe(false);
@@ -133,7 +157,9 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   });
   it.each(['missing', 'conflicting'] as const)('freezes an unavailable %s deferred weight once, retaining the normal fallback', async reason => {
     const uid = setup(); await datedHrWorkout(uid);
+
     if (reason === 'conflicting') { await priorWeight(uid, 'a', 70); await priorWeight(uid, 'b', 71); }
+
     await db.doc(metadataPath(uid)).update({ controls: { leg: { method: 'MET' } } });
     await refreshTrainingLoadSummary(uid, 'workout');
     let saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
@@ -141,6 +167,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     expect(resolveEffectiveTrainingLoad({}, saved)).toMatchObject({ score: 40, method: 'HR' });
     await priorWeight(uid, 'later-backfill', 80, Date.UTC(2026, 0, 1));
     const collections = vi.spyOn(db, 'collection');
+
     try {
       await refreshTrainingLoadSummary(uid, 'workout');
       saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
@@ -154,12 +181,16 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const ref = db.doc(metadataPath(uid)); await ref.update({ controls: { leg: { method: 'MET' } } });
     const before = (await ref.get()).data();
     const original = db.collection.bind(db);
+
     const collections = vi.spyOn(db, 'collection').mockImplementation((path: string) => {
       if (path === `users/${uid}/healthSourceRecords`) throw new Error('temporary read failure');
+
       return original(path);
     });
+
     try { await expect(refreshTrainingLoadSummary(uid, 'workout')).rejects.toThrow('temporary read failure'); }
     finally { collections.mockRestore(); }
+
     expect((await ref.get()).data()).toEqual(before);
     await refreshTrainingLoadSummary(uid, 'workout');
     expect((await ref.get()).get('legs.leg.calibration.weight.kilograms')).toBe(70);
@@ -187,11 +218,13 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     event.addActivity(other); const finish = await prepareTrainingLoadMetadata(uid, event); await source(uid, event); await finish();
     const ref = db.doc(metadataPath(uid));
     const collections = vi.spyOn(db, 'collection');
+
     try {
       for (const controls of [{ leg: { method: 'MET', override: 0 } }, { leg: { method: 'MET', included: false } }]) {
         await ref.update({ controls }); await refreshTrainingLoadSummary(uid, 'workout');
         expect((await ref.get()).get('legs.leg.calibration.weight')).toEqual({ status: 'deferred' });
       }
+
       await ref.update({ controls: { leg: { method: 'MET' } }, excluded: true }); await refreshTrainingLoadSummary(uid, 'workout');
       expect(collections.mock.calls.some(([path]) => path === `users/${uid}/healthSourceRecords`)).toBe(false);
       await ref.update({ excluded: false });
@@ -213,6 +246,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   it.each([false, true])('does not adopt new threshold or Health inputs on the first legacy reparse (controls: %s)', async controlled => {
     const uid = setup(); const old = workout(); old.getFirstActivity().type = ActivityTypes.Cycling;
     await source(uid, old);
+
     if (controlled) await db.doc(metadataPath(uid)).set({ version: 1, revision: 1, excluded: false,
       controls: { leg: { override: 0 } } });
     await db.doc(`users/${uid}/trainingLoadPolicies/cycling/revisions/saved`).set({ revision: 1,
@@ -225,11 +259,14 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const next = workout(); const activity = next.getFirstActivity(); activity.type = ActivityTypes.Cycling;
     activity.removeStat(DataWeight.type); activity.removeStat(DataTrainingStressScore.type);
     activity.removeStat(DataTrainingStressScoreMethod.type);
+
     for (const [type, value] of [[DataPower.type, 200], [DataHeartRate.type, 165]] as const) {
       const stream = activity.createStream(type); stream.setData(Array(3601).fill(value)); activity.addStream(stream);
     }
+
     ActivityUtilities.evaluateTrainingStressScore(activity);
     const collections = vi.spyOn(db, 'collection');
+
     try {
       const finish = await prepareTrainingLoadMetadata(uid, next); await source(uid, next); await finish();
       const saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
@@ -247,9 +284,11 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); const event = workout(); const activity = event.getFirstActivity();
     activity.type = type; activity.removeStat(DataWeight.type);
     activity.removeStat(DataTrainingStressScore.type); activity.removeStat(DataTrainingStressScoreMethod.type);
+
     if (importedTss !== undefined) activity.addStat(new DataTrainingStressScore(importedTss));
     ActivityUtilities.evaluateTrainingStressScore(activity);
     const collections = vi.spyOn(db, 'collection');
+
     try {
       await importWorkout(uid, event);
       expect(collections.mock.calls.some(([path]) => path === `users/${uid}/healthSourceRecords`)).toBe(false);
@@ -262,6 +301,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); const event = workout(); const activity = event.getFirstActivity();
     activity.removeStat(DataWeight.type); activity.removeStat(DataTrainingStressScore.type);
     activity.removeStat(DataTrainingStressScoreMethod.type);
+
     if (method === 'HR') {
       activity.parseOptions = new ActivityParsingOptions({ tss: { overrides: { lactateThresholdHR: 165 } } });
       const hr = activity.createStream(DataHeartRate.type); hr.setData(Array(3601).fill(100)); activity.addStream(hr);
@@ -274,6 +314,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       activity.parseOptions = new ActivityParsingOptions({ tss: { overrides: { thresholdSwimSpeed: 1 } } });
       activity.addStat(new DataSpeedAvg(1));
     }
+
     ActivityUtilities.evaluateTrainingStressScore(activity);
     expect(ActivityUtilities.getTrainingStressScoreEvaluations(activity).automatic.method).toBe(method);
     await db.doc(`users/${uid}/healthSourceRecords/prior-weight`).set({ userID: uid, kind: 'point_measurement',
@@ -281,6 +322,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       metrics: [{ kind: 'value', metricId: 'body_weight', valueType: 'number', aggregation: 'measurement',
         semanticVariant: 'point', normalizationStatus: 'canonical', canonical: { value: 70, unit: 'kg' } }] });
     const collections = vi.spyOn(db, 'collection');
+
     try {
       await importWorkout(uid, event);
       let saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
@@ -309,13 +351,16 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     await db.doc(`users/${uid}/trainingLoadPolicies/cycling/revisions/original`).set({ revision: 1,
       method: 'AUTOMATIC', included: true, effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)),
       functionalThresholdPower: 200, lactateThresholdHR: 165 });
+
     const make = (id = 'leg') => {
       const event = workout(id); const activity = event.getActivities()[0]; activity.type = ActivityTypes.Cycling;
       const stream = activity.createStream(DataPower.type); stream.setData(Array(3601).fill(200)); activity.addStream(stream);
       const hr = activity.createStream(DataHeartRate.type); hr.setData(Array(3601).fill(165)); activity.addStream(hr);
       ActivityUtilities.evaluateTrainingStressScore(activity);
+
       return event;
     };
+
     const original = make(); const before = JSON.stringify(original.toJSON());
     await importWorkout(uid, original);
     let saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
@@ -336,12 +381,16 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)) });
     await policy.doc('later').set({ revision: 2, method: 'MET', included: false, hrAlgorithm: 'THRESHOLD',
       effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 3)), lactateThresholdHR: 180 });
+
     const make = (id = 'leg') => {
       const event = workout(id), activity = event.getFirstActivity();
       activity.removeStat(DataTrainingStressScore.type); activity.removeStat(DataTrainingStressScoreMethod.type);
       const hr = activity.createStream(DataHeartRate.type); hr.setData(Array(3601).fill(100)); activity.addStream(hr);
-      ActivityUtilities.evaluateTrainingStressScore(activity); return event;
+      ActivityUtilities.evaluateTrainingStressScore(activity);
+
+      return event;
     };
+
     const event = make(), recorded = JSON.stringify(event.toJSON()); await importWorkout(uid, event);
     let saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
     expect(saved.legs!.leg).toMatchObject({ policy: { revision: 1, ...calibration },
@@ -369,13 +418,19 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)), runningThresholdSpeed: 3 });
     await policy.doc('later').set({ revision: 2, method: 'MET', included: false,
       effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 3)), runningThresholdSpeed: 4 });
+
     const make = (id = 'leg') => {
       const event = workout(id); const activity = event.getFirstActivity(); activity.type = ActivityTypes.Running;
+
       for (const [type, value] of [[DataSpeed.type, 3], [DataGradeSmooth.type, 0]] as const) {
         const stream = activity.createStream(type); stream.setData(Array(3601).fill(value)); activity.addStream(stream);
       }
-      ActivityUtilities.evaluateTrainingStressScore(activity); return event;
+
+      ActivityUtilities.evaluateTrainingStressScore(activity);
+
+      return event;
     };
+
     const original = make(); const recorded = JSON.stringify(original.toJSON()); await importWorkout(uid, original);
     let saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
     expect(saved.legs!.leg).toMatchObject({ policy: { revision: 1, method: 'RUNNING_PACE', runningThresholdSpeed: 3 },
@@ -419,16 +474,22 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   it('freezes actual prior Health weight and never adopts later edits or adds Weight to recorded data', async () => {
     const uid = setup();
     const weight = db.doc(`users/${uid}/healthSourceRecords/actual-weight`);
+
     const measurement = (kg: number) => ({ userID: uid, kind: 'point_measurement',
       metricIds: ['body_weight'], endTimeMs: Date.UTC(2020, 0, 1), source: { revision: { digest: `weight-${kg}` } },
       metrics: [{ kind: 'value', metricId: 'body_weight', valueType: 'number', aggregation: 'measurement',
         semanticVariant: 'point', normalizationStatus: 'canonical', canonical: { value: kg, unit: 'kg' } }] });
+
     await weight.set(measurement(70));
+
     const make = () => {
       const event = workout(); const activity = event.getActivities()[0];
       activity.removeStat(DataWeight.type); activity.removeStat(DataTrainingStressScore.type); activity.removeStat(DataTrainingStressScoreMethod.type);
-      ActivityUtilities.evaluateTrainingStressScore(activity); return event;
+      ActivityUtilities.evaluateTrainingStressScore(activity);
+
+      return event;
     };
+
     const original = make(); const before = JSON.stringify(original.toJSON()); await importWorkout(uid, original);
     let saved = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
     expect(saved.legs!.leg.calibration?.weight).toMatchObject({ status: 'available', kilograms: 70, observedAtMs: Date.UTC(2020, 0, 1) });
@@ -450,14 +511,19 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup();
     await db.doc(`users/${uid}/trainingLoadPolicies/swimming/revisions/original`).set({ revision: 1,
       method: 'AUTOMATIC', included: true, effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)), swimThresholdSpeed: 1.25 });
+
     const make = () => {
       const event = EventImporterJSON.getEventFromJSON({ name: 'Swim', startDate: Date.UTC(2026, 0, 2), endDate: Date.UTC(2026, 0, 2) + 3600000,
         activities: [{ startDate: Date.UTC(2026, 0, 2), endDate: Date.UTC(2026, 0, 2) + 3600000, type: ActivityTypes.Swimming,
           creator: { name: 'Test' }, laps: [], intensityZones: [], streams: [], stats: { 'Average Speed': 1, 'Timer time': 3600 } }] } as any);
+
       event.setID('workout'); const activity = event.getActivities()[0]; activity.setID('leg');
       activity.parseOptions = new ActivityParsingOptions({ tss: { overrides: { thresholdSwimSpeed: 1 } } });
-      ActivityUtilities.generateMissingStreamsAndStatsForActivity(activity); return event;
+      ActivityUtilities.generateMissingStreamsAndStatsForActivity(activity);
+
+      return event;
     };
+
     await importWorkout(uid, make());
     const ref = db.doc(metadataPath(uid));
     expect((await ref.get()).get('legs.leg.evaluations.automatic.score')).toBe(100);
@@ -466,8 +532,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     expect((await ref.get()).get('legs.leg.calibration')).toBeUndefined();
     expect((await ref.get()).get('legs.leg.evaluations.automatic.score')).toBe(51.2);
   });
+
   function reuploadWriter(uid: string, providerMetadata?: Record<string, unknown>, conflictSource?: ProviderWorkoutConflictSource) {
     const guard = new TrainingLoadSourceWrite(uid, event => prepareImportedEventWrite(uid, event, undefined, providerMetadata, conflictSource));
+
     const setDoc = vi.fn(async (path: string[], data: unknown) => db.runTransaction(async transaction => {
       await guard.assertCurrent(db, transaction);
       const ref = db.doc(path.join('/')); const current = await transaction.get(ref);
@@ -475,27 +543,36 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         ? preserveImportedEventEdits(data as admin.firestore.DocumentData, current.data() ?? null)
         : preserveImportedActivityEdits(data as admin.firestore.DocumentData, current.data() ?? null));
     }));
+
     const writer = new EventWriter({
       prepareTrainingLoad: guard.prepareTrainingLoad,
       setDoc, createBlob: data => Buffer.from(data), generateID: () => randomUUID(),
     });
+
     return { writer, setDoc };
   }
+
   function gate() {
     let release!: () => void;
     const promise = new Promise<void>(resolve => { release = resolve; });
+
     return { promise, release };
   }
+
   async function ascentRequest(uid: string, activityId = 'leg', ascent: number | null = 75) {
     const data = (await db.doc(`users/${uid}/activities/${activityId}`).get()).data()!;
+
     return { activityId, ascent, expectedSourceFingerprint: trainingLoadSourceFingerprint(data),
       expectedCorrection: data.ascentCorrection ?? null };
   }
+
   function ascentWorkout(id = 'leg', ascent = 100) {
     const event = workout(id);
     event.getActivities()[0].addStat(new DataAscent(ascent)); event.addStat(new DataAscent(ascent));
+
     return event;
   }
+
   it.each([false, true])('freezes Automatic CSS through delayed imports, retries and renamed legs without changing recorded statistics (HR=%s)', async hasHr => {
     const uid = setup();
     const head = db.doc(`users/${uid}/trainingLoadPolicies/swimming`);
@@ -503,12 +580,15 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       revision: 1, effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 1)), swimThresholdSpeed: 1 });
     await head.collection('revisions').doc('new').set({ method: 'HR', included: true,
       revision: 2, effectiveAt: Timestamp.fromMillis(Date.UTC(2026, 0, 3)), swimThresholdSpeed: 2 });
+
     const swim = (id = 'leg', start = Date.UTC(2026, 0, 2)) => {
       const event = EventImporterJSON.getEventFromJSON({ name: 'Swim', startDate: start, endDate: start + 3600000,
         activities: [{ startDate: start, endDate: start + 3600000, type: ActivityTypes.Swimming,
           creator: { name: 'Test' }, laps: [], intensityZones: [], streams: [],
           stats: { 'Average Speed': 1, 'Timer time': 3600, Energy: 210, Weight: 70 } }] } as any);
+
       event.setID('workout'); event.getActivities()[0].setID(id);
+
       if (hasHr) {
         const activity = event.getActivities()[0];
         activity.parseOptions = new ActivityParsingOptions({ tss: { overrides: {
@@ -517,9 +597,12 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         const stream = activity.createStream(DataHeartRate.type);
         stream.setData(Array(3601).fill(120)); activity.addStream(stream);
       }
+
       ActivityUtilities.generateMissingStreamsAndStatsForActivity(event.getActivities()[0]);
+
       return event;
     };
+
     const original = swim(); const before = JSON.stringify(original.toJSON());
     const recorded = ActivityUtilities.getTrainingStressScoreEvaluations(original.getActivities()[0]).automatic;
     expect(recorded.method).toBe(hasHr ? 'HR' : 'MET');
@@ -581,6 +664,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   it('retains corrections across repeated provider/file imports and resets to the newest imported value', async () => {
     const uid = setup(); await importWorkout(uid, ascentWorkout());
     await updateActivityAscent(uid, 'workout', await ascentRequest(uid));
+
     for (let index = 0; index < 2; index++) await reuploadWriter(uid).writer.writeAllEventData(uid, ascentWorkout('incoming-id', 250));
     const child = db.doc(`users/${uid}/activities/leg`);
     expect((await child.get()).data()).toMatchObject({ stats: { Ascent: 75 },
@@ -605,6 +689,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const parent = await db.doc(`users/${uid}/events/workout`).get();
     const children = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     const write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       if (phase === 'parent write') {
         const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter;
@@ -612,13 +697,16 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         adapter.setDoc = (path, data) => path[2] === 'events'
           ? Promise.reject(new Error('interrupted ascent reparse')) : setDoc(path, data);
       }
+
       await write.apply(this, args);
       throw new Error('interrupted ascent reparse');
     });
+
     try {
       await expect(persistReparsedEvent(uid, 'workout', ascentWorkout('partial-id', 250), parent.data()!, children.docs, '23.3.0'))
         .rejects.toThrow('interrupted ascent reparse');
     } finally { spy.mockRestore(); }
+
     expect((await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get()).size).toBe(1);
     await persistReparsedEvent(uid, 'workout', ascentWorkout('retry-id', 300), parent.data()!, children.docs, '23.3.0');
     const saved = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
@@ -637,21 +725,28 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     await expect(updateActivityAscent(uid, 'workout', await ascentRequest(uid))).rejects.toMatchObject({ code: 'failed-precondition' });
     await db.doc(metadataPath(uid)).update({ sourceWritePending: false });
     await db.doc(`userDeletionTombstones/${uid}`).set({});
+
     try {
       await expect(updateActivityAscent(uid, 'workout', await ascentRequest(uid))).rejects.toMatchObject({ code: 'failed-precondition' });
       expect((await db.doc(`users/${uid}/activities/leg`).get()).data()?.stats.Ascent).toBe(75);
     } finally { await db.doc(`userDeletionTombstones/${uid}`).delete(); }
   });
+
   function elevationWorkout(id = 'leg', descent: number | null = 120, ascent = 100) {
     const event = ascentWorkout(id, ascent);
+
     if (descent !== null) { event.getFirstActivity().addStat(new DataDescent(descent)); event.addStat(new DataDescent(descent)); }
+
     return event;
   }
+
   async function descentRequest(uid: string, value: number | null = 80, activityId = 'leg') {
     const data = (await db.doc(`users/${uid}/activities/${activityId}`).get()).data()!;
+
     return { activityId, metric: 'descent', value, expectedSourceFingerprint: trainingLoadSourceFingerprint(data),
       expectedCorrection: data.descentCorrection ?? null };
   }
+
   it('saves zero descent, rejects stale requests, and resets it without changing ascent or saved load', async () => {
     const uid = setup(); await importWorkout(uid, elevationWorkout());
     await updateActivityAscent(uid, 'workout', await ascentRequest(uid));
@@ -686,6 +781,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); await importWorkout(uid, elevationWorkout());
     await updateActivityAscent(uid, 'workout', await ascentRequest(uid));
     await updateActivityElevation(uid, 'workout', await descentRequest(uid));
+
     for (let index = 0; index < 2; index++) await reuploadWriter(uid).writer.writeAllEventData(uid, elevationWorkout('incoming-id', 300, 250));
     const child = db.doc(`users/${uid}/activities/leg`);
     expect((await child.get()).data()).toMatchObject({ stats: { Ascent: 75, Descent: 80 },
@@ -710,18 +806,22 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const parent = await db.doc(`users/${uid}/events/workout`).get();
     const children = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     const write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       if (phase === 'parent write') {
         const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter;
         const setDoc = adapter.setDoc;
         adapter.setDoc = (path, data) => path[2] === 'events' ? Promise.reject(new Error('interrupted elevation reparse')) : setDoc(path, data);
       }
+
       await write.apply(this, args); throw new Error('interrupted elevation reparse');
     });
+
     try {
       await expect(persistReparsedEvent(uid, 'workout', elevationWorkout('partial-id', 300, 250), parent.data()!, children.docs, '23.3.0'))
         .rejects.toThrow('interrupted elevation reparse');
     } finally { spy.mockRestore(); }
+
     await persistReparsedEvent(uid, 'workout', elevationWorkout('retry-id', 400, 350), parent.data()!, children.docs, '23.3.0');
     const saved = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     expect(saved.docs.map(doc => doc.id)).toEqual(['leg']);
@@ -746,18 +846,25 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const [parent, child, before] = await db.getAll(parentRef, childRef, metadataRef);
     const policy = (before.data() as TrainingLoadMetadata).legs!.stable.policy;
     const paused = gate(), resume = gate(), write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter, setDoc = adapter.setDoc;
       adapter.setDoc = async (path, data) => {
         if (path[2] === 'activities' && path[3] === 'stable') { paused.release(); await resume.promise; }
+
         return setDoc(path, data);
       };
+
       return write.apply(this, args);
     });
+
     const incoming = workout('incoming'); incoming.getFirstActivity().type = ActivityTypes.Yoga;
+
     const operation = mode === 'import' ? reuploadWriter(uid, provider).writer.writeAllEventData(uid, incoming)
       : persistReparsedEvent(uid, 'workout', incoming, parent.data()!, [child], '23.6.0');
+
     const outcome = operation.then(() => null, error => error);
+
     try {
       await Promise.race([paused.promise, outcome.then(error => { throw error ?? new Error('Write finished before the edit'); })]);
       await metadataRef.update({ controls: { stable: { override: 0 } }, revision: before.data()!.revision + 2 });
@@ -784,28 +891,37 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     'does not recreate a workout or append source writes after it is deleted: %s', async phase => {
       const uid = setup(); await importWorkout(uid, workout('stable'));
       const parentRef = db.doc(`users/${uid}/events/workout`), childRef = db.doc(`users/${uid}/activities/stable`);
+
       if (phase === 'merge-metadata') await parentRef.update({ isMerge: true });
       const [parent, child, metadata] = await db.getAll(parentRef, childRef, db.doc(metadataPath(uid)));
       const paused = gate(), resume = gate(), write = EventWriter.prototype.writeAllEventData;
+
       const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
         const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter, setDoc = adapter.setDoc;
         adapter.setDoc = async (path, data) => {
           if (path[2] === phase && (phase !== 'activities' || path[3] === 'stable')) { paused.release(); await resume.promise; }
+
           return setDoc(path, data);
         };
+
         const result = await write.apply(this, args);
+
         if (phase === 'merge-metadata') { paused.release(); await resume.promise; }
+
         return result;
       });
+
       // Match the client's initial delete while asynchronous cleanup has not removed the retained reservation yet.
       if (phase === 'before-reservation') await parentRef.delete();
       const operation = persistReparsedEvent(uid, 'workout', workout('incoming'), parent.data()!, [child], '23.6.0');
       const outcome = operation.then(() => null, error => error);
+
       try {
         if (phase !== 'before-reservation') {
           await Promise.race([paused.promise, outcome.then(error => { throw error ?? new Error('Write finished before deletion'); })]);
           await parentRef.delete();
         }
+
         const afterDelete = await childRef.get();
         resume.release();
         await expect(operation).rejects.toMatchObject({ name: 'EventWriteSkippedForDeletedEventError' });
@@ -814,6 +930,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         expect(afterWrite.data()).toEqual(afterDelete.data());
         expect(afterWrite.updateTime?.isEqual(afterDelete.updateTime!)).toBe(true);
         expect((await parentRef.collection('metaData').doc('processing').get()).exists).toBe(false);
+
         if (phase === 'before-reservation') expect((await db.doc(metadataPath(uid)).get()).data()).toEqual(metadata.data());
       } finally { resume.release(); await outcome; spy.mockRestore(); }
     },
@@ -821,6 +938,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
 
   it.each(['ascent', 'descent'] as const)('rejects a file sport revision incompatible with a saved %s correction before source writes', async metric => {
     const uid = setup(), original = elevationWorkout(); await importWorkout(uid, original);
+
     if (metric === 'ascent') await updateActivityAscent(uid, 'workout', await ascentRequest(uid));
     else await updateActivityElevation(uid, 'workout', await descentRequest(uid));
     const child = db.doc(`users/${uid}/activities/leg`), metadataRef = db.doc(metadataPath(uid));
@@ -863,18 +981,24 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const conflictSource = { bytes: syntheticProviderFit(), format: 'fit' } as const;
     const incoming = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(conflictSource.bytes).buffer);
     incoming.setID('workout'); incoming.getFirstActivity().setID('incoming-id');
+
     const { writer, setDoc } = reuploadWriter(uid, { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'synthetic-account',
       serviceWorkoutID: 'synthetic-workout' }, conflictSource);
+
     const error = await writer.writeAllEventData(uid, incoming).catch((failure: unknown) => failure);
     expect(error).toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT', reviewReason: POSSIBLE_DUPLICATE_SUMMARY });
+
     if (!isActivityIdentityConflict(error)) throw new Error('Expected the identity conflict');
 
     const ref = db.doc(`suuntoAppWorkoutQueue/${uid}`);
     const failed = db.doc(`failed_jobs/${uid}`);
+
     const item = { id: uid, firebaseUserID: uid, dateCreated: 1, queueRevision: 'review-revision',
       processed: false, dispatchedToCloudTask: 1, retryCount: 0 } satisfies QueueItemInterface;
+
     await ref.set(item);
     vi.mocked(saveDebugCaptureIfAbsent).mockClear();
+
     try {
       const reviews = [1, 2].map(() => createProviderConflictReview(error, conflictSource, item, uid, async () => true));
       const results = await Promise.all(reviews.map(review => moveToDeadLetterQueue({ ...item, ref }, error, undefined, error.code, review)));
@@ -905,6 +1029,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const first = db.doc(`users/${uid}/activities/first`), second = db.doc(`users/${uid}/activities/second`);
     await first.update({ sourceActivityKey: 'first-source' });
     await second.update({ sourceActivityKey: 'second-source' });
+
     if (metric === 'ascent') await updateActivityAscent(uid, 'workout', await ascentRequest(uid, 'first'));
     else await updateActivityElevation(uid, 'workout', await descentRequest(uid, 80, 'first'));
     const provider = { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'synthetic', serviceWorkoutID: 'workout' };
@@ -937,6 +1062,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       notes: 'Saved notes', 'stats.Feeling': 5, 'stats.Rated Perceived Exertion': 8 });
     await child.update({ 'creator.name': 'Custom device', sourceActivityKey: 'saved-source-key' });
     await db.doc(metadataPath(uid)).update({ controls: { 'source-keyed-id': { override: 42 } } });
+
     for (let attempt = 0; attempt < 2; attempt++) {
       const parsed = workout('legacy-index-id');
       const { writer } = reuploadWriter(uid);
@@ -971,8 +1097,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         endMs: +replacement.endDate, importedType: replacement.type } } : {}) }));
     const [metadata, parent, child] = await db.getAll(metadataRef, parentRef, childRef);
     const incoming = workout('incoming', Date.UTC(2026, 0, 2, 1));
+
     const operation = mode === 'import' ? reuploadWriter(uid).writer.writeAllEventData(uid, incoming)
       : persistReparsedEvent(uid, 'workout', incoming, parent.data()!, [child], '23.6.0');
+
     if (provenance) {
       await operation;
       const saved = (await metadataRef.get()).data() as TrainingLoadMetadata;
@@ -999,12 +1127,14 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     await completeTrainingLoadCacheWarmup(uid);
     const parsed = workout('incoming-leg');
     const parent = db.doc(`users/${uid}/events/workout`);
+
     if (reason === 'ambiguous duplicates') {
       const saved = await db.doc(`users/${uid}/activities/saved-leg`).get();
       await db.doc(`users/${uid}/activities/duplicate-leg`).set(saved.data()!);
     } else {
       parsed.addActivity(workout('extra-leg', Date.UTC(2026, 0, 2, 1)).getFirstActivity());
     }
+
     const metadataBefore = await metaRef.get();
     const parentBefore = await parent.get();
     const activities = db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout');
@@ -1031,13 +1161,17 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   it('advances the benchmark save guard before an ordinary workout has its first report', async () => {
     const { SPORTS_LIB_VERSION } = await import('../shared/sports-lib-version.node');
     const uid = setup();
+
     const ordinaryWorkout = () => {
       const event = workout();
       event.addActivity(workout('second-leg', Date.UTC(2026, 0, 2, 1)).getFirstActivity());
+
       return event;
     };
+
     await source(uid, ordinaryWorkout());
     const ref = db.doc(`users/${uid}/events/workout`);
+
     for (const revision of [1, 2]) {
       const legs = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
       await persistReparsedEvent(uid, 'workout', ordinaryWorkout(), (await ref.get()).data()!, legs.docs, SPORTS_LIB_VERSION);
@@ -1056,8 +1190,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const initial = (await parent.get()).data()!;
     const children = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     const healed = { ...initial, originalFiles: originalFiles.map(file => ({ ...file, bucket: 'recovered-bucket' })) };
+
     if (replaced) await parent.update({ originalFiles: originalFiles.map(file => ({ ...file, generation: '2' })) });
     const operation = persistReparsedEvent(uid, 'workout', workout('incoming'), healed, children.docs, '23.6.0', retainedSourceRevision(initial));
+
     if (replaced) {
       await expect(operation).rejects.toThrow('Recording source changed');
       expect((await db.doc(metadataPath(uid)).get()).exists).toBe(false);
@@ -1067,6 +1203,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       expect((await parent.get()).data()?.originalFiles).toEqual(healed.originalFiles);
       expect((await db.doc(metadataPath(uid)).get()).data()?.sourceWritePending).toBe(false);
     }
+
     expect((await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get()).docs.map(doc => doc.id)).toEqual(['stable']);
   });
 
@@ -1099,6 +1236,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const { DataDuration } = await import('@sports-alliance/sports-lib');
     const { SPORTS_LIB_VERSION } = await import('../shared/sports-lib-version.node');
     const uid = setup();
+
     const comparison = (suffix: string) => {
       const event = workout(`ref-${suffix}`);
       event.addActivity(workout(`test-${suffix}`, Date.UTC(2026, 0, 2, 1)).getFirstActivity());
@@ -1108,8 +1246,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         activity.addStat(new DataDuration(3600));
         activity.addStat(new DataDistance(1000 + index * 1000));
       });
+
       return event;
     };
+
     await source(uid, comparison('old'));
     const ref = db.doc(`users/${uid}/events/workout`);
     await ref.update({ mergeType: 'benchmark', toolSource: 'tools/compare', comparisonTitle: 'Saved comparison',
@@ -1141,20 +1281,27 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       parsed.addActivity(workout('new-second', Date.UTC(2026, 0, 2, 1)).getFirstActivity());
       const paused = gate(); const resume = gate();
       const write = EventWriter.prototype.writeAllEventData;
+
       const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
         const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter;
         const setDoc = adapter.setDoc;
         adapter.setDoc = async (path, data) => {
           if (phase === 'activity-write' && path[2] === 'activities' && path[3] === 'new-second') await resume.promise;
           await setDoc(path, data);
+
           if (phase === 'activity-write' && path[2] === 'events') paused.release();
         };
+
         const result = await write.apply(this, args);
+
         if (phase === 'stale-cleanup') { paused.release(); await resume.promise; }
+
         return result;
       });
+
       const rewriting = persistReparsedEvent(uid, 'workout', parsed, (await ref.get()).data()!, oldLegs.docs, SPORTS_LIB_VERSION);
       const outcome = rewriting.then(value => ({ value }), error => ({ error }));
+
       try {
         await Promise.race([paused.promise, outcome.then(result => { throw new Error(`Reparse finished without pausing: ${JSON.stringify(result)}`); })]);
         const partial = (await ref.get()).data()!;
@@ -1178,15 +1325,18 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const ref = db.doc(`users/${uid}/events/workout`);
     const oldLegs = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     const write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       await write.apply(this, args);
       throw new Error('Interrupted before stale cleanup');
     });
+
     try {
       await expect(persistReparsedEvent(uid, 'workout', workout('new'), (await ref.get()).data()!, oldLegs.docs, SPORTS_LIB_VERSION))
         .rejects.toThrow('Interrupted before stale cleanup');
       expect((await ref.get()).data()).toMatchObject({ benchmarkSourceRevision: 0, benchmarkSourceWritePending: true });
     } finally { spy.mockRestore(); }
+
     const partialLegs = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     await persistReparsedEvent(uid, 'workout', workout('new'), (await ref.get()).data()!, partialLegs.docs, SPORTS_LIB_VERSION);
     expect((await ref.get()).data()).toMatchObject({ benchmarkSourceRevision: 1, benchmarkSourceWritePending: false });
@@ -1200,22 +1350,28 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const ref = db.doc(`users/${uid}/events/workout`);
     const legs = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     const runTransaction = db.runTransaction.bind(db);
+
     const spy = vi.spyOn(db, 'runTransaction').mockImplementation(update => runTransaction(async transaction => {
       const set = transaction.set.bind(transaction);
+
       const setSpy = vi.spyOn(transaction, 'set').mockImplementation((target, data, options) => {
         if (target.path === ref.path && data.benchmarkSourceWritePending === false) {
           throw new Error('Source completion interrupted');
         }
+
         return set(target, data, options!);
       });
+
       try { return await update(transaction); } finally { setSpy.mockRestore(); }
     }));
+
     try {
       await expect(persistReparsedEvent(uid, 'workout', workout(), (await ref.get()).data()!, legs.docs, SPORTS_LIB_VERSION))
         .rejects.toThrow('Source completion interrupted');
       expect((await ref.get()).data()).toMatchObject({ benchmarkSourceRevision: 0, benchmarkSourceWritePending: true });
       expect((await ref.collection('metaData').doc('processing').get()).exists).toBe(false);
     } finally { spy.mockRestore(); }
+
     await persistReparsedEvent(uid, 'workout', workout(), (await ref.get()).data()!, legs.docs, SPORTS_LIB_VERSION);
     expect((await ref.get()).data()).toMatchObject({ benchmarkSourceRevision: 1, benchmarkSourceWritePending: false });
     expect((await ref.collection('metaData').doc('processing').get()).data()?.sportsLibVersion).toBe(SPORTS_LIB_VERSION);
@@ -1228,9 +1384,13 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       const statusRef = eventRef.collection('metaData').doc('reparseStatus');
       const originalFiles = [{ path: `users/${uid}/events/workout/original.fit`, bucket: 'test-bucket' }];
       await eventRef.update(sanitizeEventFirestoreWritePayload({ originalFiles }));
+
       if (lifecycle === 'replaced') await eventRef.update(sanitizeEventFirestoreWritePayload({ originalFiles: [{ path: 'replacement.fit' }] }));
+
       if (lifecycle === 'event-deleted') await db.recursiveDelete(eventRef);
+
       if (lifecycle === 'user-deleted') await db.doc(`userDeletionTombstones/${uid}`).set({ deleting: true });
+
       const operation = writeReparseStatus(uid, 'workout', { status: 'skipped', reason: 'MONITORING_SOURCE',
         targetSportsLibVersion: '22.0.0', checkedAt: Timestamp.now(), nonActivitySources: {
           schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(originalFiles), sources: [{
@@ -1238,6 +1398,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
           }],
         },
       });
+
       if (lifecycle === 'unchanged') {
         await operation;
         expect((await statusRef.get()).data()).toMatchObject({ status: 'skipped', reason: 'MONITORING_SOURCE' });
@@ -1245,6 +1406,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         await expect(operation).rejects.toThrow();
         expect((await statusRef.get()).exists).toBe(false);
       }
+
       expect((await db.doc(`users/${uid}/activities/leg`).get()).exists).toBe(true);
     });
 
@@ -1262,18 +1424,23 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); await source(uid, workout());
     const paused = gate(); const resume = gate();
     const write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter;
       const setDoc = adapter.setDoc;
       adapter.setDoc = async (path, data) => {
         if (path[2] === collection) { paused.release(); await resume.promise; }
+
         return setDoc(path, data);
       };
+
       return write.apply(this, args);
     });
+
     const old = persistReparsedEvent(uid, 'workout', workout(), {}, [], '22.0.0');
     // Attach rejection handling before releasing the suspended old source transaction.
     const result = old.then(() => null, error => error);
+
     try {
       await Promise.race([paused.promise, result.then(error => { throw error ?? new Error('Old write completed without pausing'); })]);
       const newer = workout(); newer.name = 'Newer source';
@@ -1293,13 +1460,17 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); await source(uid, workout());
     const paused = gate(); const resume = gate();
     const write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       const result = await write.apply(this, args);
       paused.release(); await resume.promise;
+
       return result;
     });
+
     const old = persistReparsedEvent(uid, 'workout', workout(), {}, [{ id: 'restored', data: () => ({}) }], '21.6.0');
     const result = old.then(() => null, error => error);
+
     try {
       await Promise.race([paused.promise, result.then(error => { throw error ?? new Error('Old write completed without pausing'); })]);
       const newer = workout();
@@ -1318,11 +1489,14 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   });
   it('retries an interrupted real multisport reparse without changing IDs, zero overrides, exclusions or saved policies', async () => {
     const uid = setup(); await db.doc(`users/${uid}`).set({ test: true });
+
     const multi = (suffix: string) => {
       const event = workout(`first-${suffix}`);
       event.addActivity(workout(`second-${suffix}`, Date.UTC(2026, 0, 2, 1)).getFirstActivity());
+
       return event;
     };
+
     const initial = multi('initial');
     const finish = await prepareTrainingLoadMetadata(uid, initial);
     await source(uid, initial); await finish();
@@ -1332,19 +1506,24 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     // The retry may already be parsing when the interrupted attempt writes its new child IDs.
     const earlierSnapshot = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     const write = EventWriter.prototype.writeAllEventData;
+
     const spy = vi.spyOn(EventWriter.prototype, 'writeAllEventData').mockImplementationOnce(async function (...args) {
       const adapter = (this as unknown as { adapter: FirestoreAdapter }).adapter;
       const setDoc = adapter.setDoc;
       adapter.setDoc = (path, data) => path[2] === 'events'
         ? Promise.reject(new Error('interrupted parent write')) : setDoc(path, data);
+
       return write.apply(this, args);
     });
+
     try {
       await expect(persistReparsedEvent(uid, 'workout', multi('partial'), {}, [], '22.0.0')).rejects.toThrow('interrupted parent write');
     } finally { spy.mockRestore(); }
+
     expect((await ref.get()).data()?.sourceWritePending).toBe(true);
     const existing = await db.collection(`users/${uid}/activities`).where('eventID', '==', 'workout').get();
     expect(existing.docs).toHaveLength(2);
+
     // Also simulate partial copies left by an older deployed writer; active metadata must disambiguate them.
     for (const leg of existing.docs) await db.doc(`users/${uid}/activities/partial-${leg.id}`).set(leg.data());
     const retry = multi('retry');
@@ -1359,22 +1538,28 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   });
   afterAll(async () => {
     if (!db) return;
+
     for (const uid of users) {
       await db.recursiveDelete(db.doc(`users/${uid}`));
       await db.doc(`userDeletionTombstones/${uid}`).delete();
     }
+
     await db.terminate();
   });
+
   async function saveMergeEvent(uid: string, event: EventInterface) {
     const eventId = event.getID()!;
     await db.doc(`users/${uid}/events/${eventId}`).set(JSON.parse(JSON.stringify(sanitizeEventFirestoreWritePayload(event.toJSON()))));
+
     for (const activity of event.getActivities()) await db.doc(`users/${uid}/activities/${activity.getID()}`).set({
       ...JSON.parse(JSON.stringify(sanitizeActivityFirestoreWritePayload(activity.toJSON()))), eventID: eventId });
   }
+
   async function mergeFixtures(uid: string) {
     await db.doc(`users/${uid}`).set({ test: true });
     const events: EventInterface[] = [];
     const sources: MergeTrainingLoadSource[] = [];
+
     for (const id of ['a', 'b']) {
       const event = workout(`${id}-leg`).setID(id);
       const finish = await prepareTrainingLoadMetadata(uid, event);
@@ -1382,8 +1567,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       sources.push({ eventId: id, parent: (await db.doc(`users/${uid}/events/${id}`).get()).data()!,
         activities: [{ id: `${id}-leg`, data: (await db.doc(`users/${uid}/activities/${id}-leg`).get()).data()! }] });
     }
+
     return { events, sources };
   }
+
   it('merges saved load snapshots without reparsing, retains source exclusions, and finalizes concurrent controls atomically', async () => {
     const uid = setup(); const { events, sources } = await mergeFixtures(uid);
     const firstMetadata = db.doc(`users/${uid}/events/a/metaData/trainingLoad`);
@@ -1440,8 +1627,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     expect((await bucket.get()).updateTime?.isEqual(cachedTime!)).toBe(true);
     const originalTransaction = db.runTransaction.bind(db);
     let policyQueries = 0;
+
     const policyQuery = db.collection(`users/${uid}/trainingLoadPolicies/walking-hiking/revisions`)
       .where('effectiveAt', '<=', Timestamp.fromMillis(event.startDate.getTime())).orderBy('effectiveAt', 'desc').limit(1);
+
     const spy = vi.spyOn(db, 'runTransaction').mockImplementation(((update: any, options: any) => originalTransaction(async transaction => {
       const get = transaction.get.bind(transaction);
       vi.spyOn(transaction, 'get').mockImplementation(((ref: any) => {
@@ -1450,10 +1639,12 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       }) as any);
       return update(transaction);
     }, options)) as any);
+
     try {
       const duplicate = await prepareTrainingLoadMetadata(uid, event);
       await source(uid, event); await duplicate();
     } finally { spy.mockRestore(); }
+
     expect(policyQueries).toBe(0);
     expect((await bucket.get()).updateTime?.isEqual(cachedTime!)).toBe(false);
     expect((await db.doc(metadataPath(uid)).get()).data()?.loadRevision).toBe(first.loadRevision + 1);
@@ -1467,8 +1658,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); const event = workout(); await importWorkout(uid, event);
     const before = (await db.doc(metadataPath(uid)).get()).data();
     const evaluate = vi.spyOn(ActivityUtilities, 'getTrainingStressScoreEvaluations').mockImplementationOnce(() => { throw new Error('invalid input'); });
+
     try { await expect(prepareTrainingLoadMetadata(uid, event)).rejects.toThrow('invalid input'); }
     finally { evaluate.mockRestore(); }
+
     expect((await db.doc(metadataPath(uid)).get()).data()).toEqual(before);
   });
 
@@ -1480,18 +1673,22 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     // A later parser recognizes an additional zero-load leg without changing
     // the independently recorded parent summary or the original leg.
     const revised = workout();
+
     const extra = EventImporterJSON.getEventFromJSON({ name: 'Transition', startDate: +revised.endDate, endDate: +revised.endDate,
       activities: [{ startDate: +revised.endDate, endDate: +revised.endDate, type: ActivityTypes.Cycling,
         creator: { name: 'Test' }, laps: [], intensityZones: [], streams: [],
         stats: { Duration: 0, 'Training Stress Score': 0 } }] } as any).getFirstActivity().setID('transition');
+
     revised.addActivity(extra);
     const finishNewer = await prepareTrainingLoadMetadata(uid, revised);
     await source(uid, revised);
+
     if (phase === 'completed') await finishNewer();
     const ref = db.doc(metadataPath(uid));
     const before = (await ref.get()).data();
     await expect(finishOlder()).rejects.toThrow(/superseded|source changed/);
     expect((await ref.get()).data()).toEqual(before);
+
     if (phase === 'pending') await finishNewer();
     const saved = (await ref.get()).data() as TrainingLoadMetadata;
     expect(Object.values(saved.legs!).map(leg => leg.activityId).sort()).toEqual(['leg', 'transition']);
@@ -1507,6 +1704,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const ref = db.doc(metadataPath(uid));
     const bucket = db.doc(`users/${uid}/trainingLoadCache/b_${trainingLoadCacheKey('workout')[0]}`);
     const cachedTime = (await bucket.get()).updateTime!;
+
     if (missing === 'reservation') await ref.update({ sourceWriteId: admin.firestore.FieldValue.delete() });
     else await ref.delete();
     const before = (await ref.get()).data();
@@ -1522,6 +1720,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const metadata = db.doc(metadataPath(uid)); const originalMetadata = (await metadata.get()).data();
     const bucket = db.doc(`users/${uid}/trainingLoadCache/b_${trainingLoadCacheKey('workout')[0]}`);
     const cachedTime = (await bucket.get()).updateTime!;
+
     for (const feedback of [
       { 'stats.Feeling': 3, 'stats.Rated Perceived Exertion': 1 },
       { 'stats.Feeling': 5, 'stats.Rated Perceived Exertion': 8 },
@@ -1607,6 +1806,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const uid = setup(); const event = workout(); await importWorkout(uid, event);
     await completeTrainingLoadCacheWarmup(uid);
     const leg = db.doc(`users/${uid}/activities/leg`);
+
     if (mutation === 'changed') await leg.update({ 'stats.Energy': 999 });
     else if (mutation === 'deleted') await leg.delete();
     else await leg.update({ eventID: 'another-workout' });
@@ -1630,22 +1830,43 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const metadata = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
     const parent = (await db.doc(`users/${uid}/events/workout`).get()).data()!;
     const roots: Record<string, Record<string, any>> = {};
+
     for (let i = 0; i < 1001; i++) {
       const id = `event-${i}`; const key = trainingLoadCacheKey(id);
       (roots[key[0]] ??= {})[key] = summarizeTrainingLoad(id, parent, metadata)!;
     }
+
     const batch = db.batch();
+
     for (const [prefix, entries] of Object.entries(roots)) for (const [id, bucket] of splitTrainingLoadBucket(prefix, entries))
       batch.set(db.doc(`users/${uid}/trainingLoadCache/b_${id}`), bucket);
     await batch.commit(); await completeTrainingLoadCacheWarmup(uid);
     let reads = 0;
-    const countedDb = { doc: (path: string) => ({ get: async () => { reads++; return db.doc(path).get(); } }),
-      collection: (path: string) => ({ where: (...args: [string, admin.firestore.WhereFilterOp, unknown]) => ({ get: async () => {
-        const snapshot = await db.collection(path).where(...args).get(); reads += Math.max(1, snapshot.size); return snapshot;
-      } }) }) };
+
+    const countedDb = {
+      doc: (path: string) => ({
+        get: async () => {
+          reads++;
+
+          return db.doc(path).get();
+        }
+      }),
+      collection: (path: string) => ({
+        where: (...args: [string, admin.firestore.WhereFilterOp, unknown]) => ({
+          get: async () => {
+            const snapshot = await db.collection(path).where(...args).get();
+            reads += Math.max(1, snapshot.size);
+
+            return snapshot;
+          }
+        })
+      })
+    };
+
     expect((await readTrainingLoadSummaries(uid, countedDb as any))?.size).toBe(1001);
     expect(reads).toBe(17);
     const ids: string[] = [];
+
     // Five overlapping source deliveries must retain every entry when the shared bucket splits.
     for (let i = 0; ids.length < 105; i++) if (trainingLoadCacheKey(`split-${i}`)[0] === 'a') ids.push(`split-${i}`);
     await db.doc(`users/${uid}/trainingLoadCache/b_a`).set({ version: 1, leaf: true,
@@ -1710,14 +1931,17 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       await importWorkout(uid, event);
       const ref = db.doc(metadataPath(uid));
       const before = (await ref.get()).data() as TrainingLoadMetadata;
+
       // Use the public encoder and importer, not fabricated evaluation metadata or athlete overrides.
       const field = (number: number, value: number, baseType = FitBaseType.Uint8) => ({ number, value, baseType,
         size: baseType === FitBaseType.Uint32 ? 4 : baseType === FitBaseType.Uint16 ? 2 : 1 });
+
       const encoder = new FitEncoder();
       const start = FitEncoder.toFitTimestamp(new Date(Date.UTC(2026, 0, 2)));
       encoder.writeMessage(0, [field(0, 4, FitBaseType.Enum), field(1, 1, FitBaseType.Uint16),
         field(4, start, FitBaseType.Uint32)]);
       encoder.writeMessage(3, [field(4, 700, FitBaseType.Uint16)], 4);
+
       for (let second = 0; second <= 3600; second += 60)
         encoder.writeMessage(20, [field(253, start + second, FitBaseType.Uint32), field(3, hr)], 1);
       encoder.writeMessage(18, [field(254, 0, FitBaseType.Uint16), field(253, start + 3600, FitBaseType.Uint32),
@@ -1727,8 +1951,10 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       encoder.writeMessage(216, [field(0, 18, FitBaseType.Uint16), field(1, 0, FitBaseType.Uint16),
         field(11, 0), field(12, 0), field(13, 165)], 3);
       const bytes = encoder.close();
+
       const changed = await EventImporterFIT.getFromArrayBuffer(
         bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+
       changed.setID('workout'); changed.getFirstActivity().setID('new-leg');
       expect(changed.getFirstActivity().type).toBe(type);
       expect(JSON.stringify(changed.toJSON())).not.toMatch(/hrAlgorithm|threshold-hr-fallback/);
@@ -1833,6 +2059,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
     const ref = db.doc(metadataPath(uid));
     await ref.update({ controls: { leg: { override: 0 }, second: { included: false } }, revision: 2 });
     const retry = workout(changedIdentity ? 'leg' : 'renamed');
+
     if (changedIdentity) retry.getFirstActivity().type = ActivityTypes.Cycling;
     retry.addActivity(workout('second-renamed', original.endDate.getTime()).getFirstActivity());
     // A second interruption must not replace the first attempt's frozen identity.
@@ -1880,6 +2107,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
 
     const returned = workout('returned'); returned.addActivity(current.getActivities()[0]);
     returned.endDate = current.endDate;
+
     for (let pass = 0; pass < 2; pass++) {
       const finish = await prepareTrainingLoadMetadata(uid, returned);
       await source(uid, returned); await finish();
@@ -1892,6 +2120,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         score: null, status: 'unavailable', reasons: ['activity-match-needs-review'],
       });
     }
+
     const before = (await ref.get()).data()!;
     await ref.update({ controls: { leg: { override: 0, activityId: 'returned' } }, revision: before.revision + 1,
       updatedAt: admin.firestore.FieldValue.serverTimestamp() });
@@ -1925,11 +2154,14 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
   ])('evaluates uncached power inputs before saving source statistics: $calibration', async ({ calibrated, method, score }) => {
     const uid = setup(); await db.doc(`users/${uid}`).set({ test: true });
     const start = Date.UTC(2026, 0, 2);
+
     const event = EventImporterJSON.getEventFromJSON({ name: 'Ride', startDate: start, endDate: start + 3600000,
       activities: [{ startDate: start, endDate: start + 3600000, type: ActivityTypes.Cycling,
         creator: { name: 'Test' }, laps: [], intensityZones: [], streams: [],
         stats: { FTP: 200, 'Power Normalized': 200, Duration: 3600, Energy: 210, Weight: 70 } }] } as any);
+
     event.setID('workout'); event.getActivities()[0].setID('leg');
+
     if (calibrated) {
       // Exercise the library's compatible explicit override path; QS ingestion
       // supplies no athlete overrides and cannot trust a restored FTP statistic.
@@ -1937,6 +2169,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
         tss: { overrides: { functionalThresholdPower: 200 } },
       });
     }
+
     // JSON imports do not run the stream/stat generator used by FIT importers.
     // Evaluating their power candidate also derives Power Intensity Factor.
     expect(event.getActivities()[0].getStat('Power Intensity Factor')).toBeUndefined();
@@ -1947,6 +2180,7 @@ describe.skipIf(!enabled)('Training load persistence in Firestore', { timeout: 3
       .toBe(calibrated ? 1 : undefined);
     const result = (await db.doc(metadataPath(uid)).get()).data() as TrainingLoadMetadata;
     expect(result.legs!.leg.evaluations?.automatic).toMatchObject({ method, score });
+
     if (!calibrated) expect(result.legs!.leg.evaluations?.automatic.reasons).toContain('missing-power-inputs');
     const docs = await attachEventTrainingLoads(uid, [(await db.doc(`users/${uid}/events/workout`).get())]);
     expect(attachedEffectiveTrainingLoad(docs[0].data()!)).toMatchObject({ score, status: 'available' });

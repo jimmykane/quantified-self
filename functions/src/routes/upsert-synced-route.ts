@@ -82,6 +82,7 @@ async function resolveRouteUploadLimitForUser(userID: string, hasProRouteSyncAcc
     if (hasProRouteSyncAccess) {
         return null;
     }
+
     return ROUTE_USAGE_LIMITS.free;
 }
 
@@ -92,6 +93,7 @@ async function getRouteCountForUser(userID: string): Promise<number> {
         .collection('routes')
         .count()
         .get();
+
     return countSnapshot.data().count;
 }
 
@@ -102,6 +104,7 @@ function buildSyncedRouteOriginalFileMetadata(
     bucketName?: string,
 ): OriginalRouteFileMetaData {
     const fileId = randomUUID();
+
     const metadata: OriginalRouteFileMetaData = {
         path: `users/${userID}/routes/${routeID}/uploads/provider-sync/original-${fileId}.${originalFile.extension}`,
         startDate: originalFile.startDate,
@@ -111,6 +114,7 @@ function buildSyncedRouteOriginalFileMetadata(
     if (bucketName) {
         metadata.bucket = bucketName;
     }
+
     if (originalFile.originalFilename) {
         metadata.originalFilename = originalFile.originalFilename;
     }
@@ -125,6 +129,7 @@ async function uploadSyncedRouteOriginalFile(
     const bucket = metadata.bucket
         ? admin.storage().bucket(metadata.bucket)
         : admin.storage().bucket();
+
     await saveChecksummedStorageFile(bucket.file(metadata.path), originalFile.data as Buffer);
 }
 
@@ -134,16 +139,21 @@ async function deleteOriginalRouteFiles(
 ): Promise<OriginalRouteFileMetaData[]> {
     const results = await Promise.all(originalFiles.map(async (file) => {
         const filePath = `${file?.path || ''}`.trim();
+
         if (!filePath) {
             return null;
         }
+
         const attempts = Math.max(1, Math.min(Math.floor(maxAttempts), 3));
+
         for (let attempt = 1; attempt <= attempts; attempt += 1) {
             try {
                 const bucket = file.bucket
                     ? admin.storage().bucket(file.bucket)
                     : admin.storage().bucket();
+
                 await bucket.file(filePath).delete({ ignoreNotFound: true });
+
                 return null;
             } catch (error) {
                 logger.warn('[RouteSync] Failed to delete original route file', {
@@ -155,8 +165,10 @@ async function deleteOriginalRouteFiles(
                 });
             }
         }
+
         return file;
     }));
+
     return results.filter((file): file is OriginalRouteFileMetaData => file !== null);
 }
 
@@ -164,6 +176,7 @@ function getExistingOriginalFiles(routeDocument?: FirestoreRouteJSON | null): Or
     if (Array.isArray(routeDocument?.originalFiles) && routeDocument.originalFiles.length > 0) {
         return routeDocument.originalFiles.filter(file => typeof file?.path === 'string' && file.path.trim().length > 0);
     }
+
     return routeDocument?.originalFile?.path ? [routeDocument.originalFile] : [];
 }
 
@@ -174,6 +187,7 @@ async function assertSyncedRouteWriteAllowedInTransaction(
     phase: string,
 ): Promise<void> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
@@ -192,6 +206,7 @@ export async function upsertSyncedRoute(
     params: UpsertSyncedRouteParams,
 ): Promise<UpsertSyncedRouteResult> {
     const hasProRouteSyncAccess = await hasProAccess(params.userID);
+
     if (!hasProRouteSyncAccess) {
         logger.warn(`[RouteSync] Skipping synced route upsert for non-pro user ${params.userID}`);
         throw new SyncedRouteProAccessRequiredError(params.userID);
@@ -199,12 +214,14 @@ export async function upsertSyncedRoute(
 
     const uploadLimit = await resolveRouteUploadLimitForUser(params.userID, hasProRouteSyncAccess);
     const storageBucket = admin.storage().bucket();
+
     const uploadedOriginalFile = buildSyncedRouteOriginalFileMetadata(
         params.userID,
         params.routeID,
         params.originalFile,
         storageBucket.name,
     );
+
     const parsedPayload = buildFirestoreRoutePayload(params.userID, params.routeFile);
     const db = admin.firestore();
     const routeRef = db.doc(`users/${params.userID}/routes/${params.routeID}`);
@@ -212,6 +229,7 @@ export async function upsertSyncedRoute(
     const sourceRef = getRouteSourceMetadataRef(db, params.userID, params.routeID);
     const counterRef = db.doc(getRouteQuotaCounterPath(params.userID));
     const initialRouteCount = uploadLimit === null ? null : await getRouteCountForUser(params.userID);
+
     const routePayloadForWrite = {
         parsedPayload,
         uploadedOriginalFile,
@@ -224,6 +242,7 @@ export async function upsertSyncedRoute(
             transaction,
             'route_sync_original_reservation',
         );
+
         return reserveRejectedRouteOriginalCleanupInTransaction({
             db,
             transaction,
@@ -241,6 +260,7 @@ export async function upsertSyncedRoute(
         originalFileUploadOutcomeAmbiguous = true;
         await uploadSyncedRouteOriginalFile(uploadedOriginalFile, params.originalFile);
         originalFileUploadOutcomeAmbiguous = false;
+
         const result = await db.runTransaction(async (transaction): Promise<UpsertSyncedRouteResult> => {
             // Firestore may retry this callback. Reset on every attempt so a
             // callback rejection remains distinguishable from an ambiguous
@@ -257,6 +277,7 @@ export async function upsertSyncedRoute(
                 transaction.get(routeRef),
                 transaction.get(counterRef),
             ]);
+
             const existingRouteDocument = routeSnapshot.exists
                 ? routeSnapshot.data() as FirestoreRouteJSON
                 : null;
@@ -264,6 +285,7 @@ export async function upsertSyncedRoute(
             if (!existingRouteDocument && uploadLimit !== null) {
                 const counterRouteCount = normalizeRouteCount(counterSnapshot.data()?.routeCount);
                 const currentRouteCount = counterRouteCount ?? initialRouteCount ?? 0;
+
                 if (currentRouteCount >= uploadLimit) {
                     throw new SyncedRouteLimitExceededError(currentRouteCount, uploadLimit);
                 }
@@ -304,7 +326,9 @@ export async function upsertSyncedRoute(
                 routeID: params.routeID,
                 routeCountAfterWrite,
             };
+
             routeTransactionMayHaveCommitted = true;
+
             return transactionResult;
         });
 
@@ -331,6 +355,7 @@ export async function upsertSyncedRoute(
         }
 
         const cleanupFailures = await deleteOriginalRouteFiles([uploadedOriginalFile], 3);
+
         if (originalFileUploadOutcomeAmbiguous) {
             logger.warn('[RouteSync] Route-original upload outcome is ambiguous; preserving its delayed cleanup reservation.', {
                 cleanupID: cleanupReservation.cleanupID,
@@ -357,6 +382,7 @@ export async function upsertSyncedRoute(
                 });
             }
         }
+
         throw error;
     }
 }

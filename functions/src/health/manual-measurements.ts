@@ -77,6 +77,7 @@ function validatedValue(value: unknown, metricId: keyof typeof MANUAL_DATA_CLASS
         || !new MANUAL_DATA_CLASSES[metricId](value).isValueTypeValid(value)) {
         throw new ManualHealthValidationError('Measurement value is outside the supported range.');
     }
+
     return value;
 }
 
@@ -104,10 +105,13 @@ function plainObject(value: unknown, field: string): Record<string, unknown> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         throw new ManualHealthValidationError(`${field} must be an object.`);
     }
+
     const prototype = Object.getPrototypeOf(value);
+
     if (prototype !== Object.prototype && prototype !== null) {
         throw new ManualHealthValidationError(`${field} must be a plain object.`);
     }
+
     return value as Record<string, unknown>;
 }
 
@@ -117,6 +121,7 @@ function assertExactKeys(
     optional: readonly string[] = [],
 ): void {
     const permitted = new Set([...required, ...optional]);
+
     if (required.some(key => !Object.prototype.hasOwnProperty.call(value, key))
         || Object.keys(value).some(key => !permitted.has(key))) {
         throw new ManualHealthValidationError('Manual Health measurement has unknown or missing fields.');
@@ -127,14 +132,17 @@ function safeInteger(value: unknown, field: string): number {
     if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
         throw new ManualHealthValidationError(`${field} must be a safe integer.`);
     }
+
     return value;
 }
 
 function positiveRevision(value: unknown): number {
     const revision = safeInteger(value, 'expectedRevisionOrder');
+
     if (revision < 1 || revision >= Number.MAX_SAFE_INTEGER) {
         throw new ManualHealthValidationError('expectedRevisionOrder is outside the supported range.');
     }
+
     return revision;
 }
 
@@ -142,6 +150,7 @@ function enumString<T extends string>(value: unknown, allowed: readonly T[], fie
     if (typeof value !== 'string' || !allowed.includes(value as T)) {
         throw new ManualHealthValidationError(`${field} is not supported.`);
     }
+
     return value as T;
 }
 
@@ -152,23 +161,30 @@ function validateMeasurementFields(
     if (!isManualHealthMetricId(raw.metricId)) {
         throw new ManualHealthValidationError('metricId is not supported for manual entry.');
     }
+
     const canonicalValue = validatedValue(raw.canonicalValue, raw.metricId);
     const observedAtMs = safeInteger(raw.observedAtMs, 'observedAtMs');
+
     if (observedAtMs < EARLIEST_MANUAL_MEASUREMENT_MS || observedAtMs > nowMs + MAX_FUTURE_SKEW_MS) {
         throw new ManualHealthValidationError('observedAtMs is outside the supported range.');
     }
+
     const timezoneOffsetSeconds = safeInteger(raw.timezoneOffsetSeconds, 'timezoneOffsetSeconds');
+
     if (Math.abs(timezoneOffsetSeconds) >= MAX_TIMEZONE_OFFSET_SECONDS) {
         throw new ManualHealthValidationError('timezoneOffsetSeconds is outside the supported range.');
     }
+
     if (raw.metricId !== HEALTH_METRIC_IDS.BloodPressureSystolic
         && (Object.prototype.hasOwnProperty.call(raw, 'diastolicValue') || Object.prototype.hasOwnProperty.call(raw, 'pulseValue'))) {
         throw new ManualHealthValidationError('Only blood pressure can include paired readings.');
     }
+
     if (raw.metricId !== HEALTH_METRIC_IDS.Vo2Max) {
         if (raw.vo2Context !== undefined || raw.vo2Method !== undefined) {
             throw new ManualHealthValidationError('Only VO2 measurements can include VO2 metadata.');
         }
+
         return {
             metricId: raw.metricId,
             canonicalValue,
@@ -182,6 +198,7 @@ function validateMeasurementFields(
             } : {}),
         };
     }
+
     return {
         metricId: raw.metricId,
         canonicalValue,
@@ -197,30 +214,36 @@ export function validateSaveManualHealthMeasurementRequest(
     nowMs = Date.now(),
 ): SaveManualHealthMeasurementRequest {
     const raw = plainObject(value, 'Manual Health measurement');
+
     if (raw.mode === 'create') {
         assertExactKeys(
             raw,
             ['mode', 'clientMutationId', 'metricId', 'canonicalValue', 'observedAtMs', 'timezoneOffsetSeconds'],
             ['vo2Context', 'vo2Method', 'diastolicValue', 'pulseValue'],
         );
+
         if (typeof raw.clientMutationId !== 'string' || !UUID_PATTERN.test(raw.clientMutationId)) {
             throw new ManualHealthValidationError('clientMutationId must be a UUID.');
         }
+
         return {
             mode: 'create',
             clientMutationId: raw.clientMutationId.toLowerCase(),
             ...validateMeasurementFields(raw, nowMs),
         };
     }
+
     if (raw.mode === 'update') {
         assertExactKeys(
             raw,
             ['mode', 'sourceRecordId', 'expectedRevisionOrder', 'metricId', 'canonicalValue', 'observedAtMs', 'timezoneOffsetSeconds'],
             ['vo2Context', 'vo2Method', 'diastolicValue', 'pulseValue'],
         );
+
         if (typeof raw.sourceRecordId !== 'string' || !OPAQUE_ID_PATTERN.test(raw.sourceRecordId)) {
             throw new ManualHealthValidationError('sourceRecordId must be an opaque Health record ID.');
         }
+
         return {
             mode: 'update',
             sourceRecordId: raw.sourceRecordId,
@@ -228,6 +251,7 @@ export function validateSaveManualHealthMeasurementRequest(
             ...validateMeasurementFields(raw, nowMs),
         };
     }
+
     throw new ManualHealthValidationError('mode must be create or update.');
 }
 
@@ -236,9 +260,11 @@ export function validateDeleteManualHealthMeasurementRequest(
 ): DeleteManualHealthMeasurementRequest {
     const raw = plainObject(value, 'Manual Health deletion');
     assertExactKeys(raw, ['sourceRecordId', 'expectedRevisionOrder']);
+
     if (typeof raw.sourceRecordId !== 'string' || !OPAQUE_ID_PATTERN.test(raw.sourceRecordId)) {
         throw new ManualHealthValidationError('sourceRecordId must be an opaque Health record ID.');
     }
+
     return {
         sourceRecordId: raw.sourceRecordId,
         expectedRevisionOrder: positiveRevision(raw.expectedRevisionOrder),
@@ -259,6 +285,7 @@ function buildManualMetric(
     const unit = HEALTH_METRIC_CATALOG[metricId].canonicalUnit;
     const nativeMetric = MANUAL_DATA_CLASSES[metricId].type;
     const qualifiers = isVo2 ? { context: fields.vo2Context!, method: fields.vo2Method! } : undefined;
+
     return {
         kind: 'value',
         metricId,
@@ -283,20 +310,26 @@ function buildManualMetric(
 
 function buildManualMetrics(fields: ManualHealthMeasurementFields): HealthMetricValue[] {
     const metrics = [buildManualMetric(fields)];
+
     if (fields.metricId === HEALTH_METRIC_IDS.BloodPressureSystolic) {
         metrics.push(buildManualMetric(fields, HEALTH_METRIC_IDS.BloodPressureDiastolic, fields.diastolicValue!));
+
         if (fields.pulseValue !== undefined) metrics.push(buildManualMetric(fields, HEALTH_METRIC_IDS.PulseRate, fields.pulseValue));
     }
+
     return metrics;
 }
 
 function encodeManualMetricForFirestore(metric: HealthMetricValue): HealthMetricValue {
     const encoded = encodeHealthMetricSportsLibData(metric);
+
     if (encoded.kind !== 'value') {
         throw new ManualHealthValidationError('Manual Health metric could not be encoded.');
     }
+
     const persisted = { ...encoded };
     delete persisted.canonical;
+
     return persisted;
 }
 
@@ -307,6 +340,7 @@ function isEditableManualRecord(
 ): value is HealthSourceRecord {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
     const record = value as HealthSourceRecord;
+
     return record.schemaVersion === HEALTH_SCHEMA_VERSION
         && record.id === sourceRecordId
         && record.userID === uid
@@ -334,15 +368,19 @@ function isEditableManualRecord(
 
 function manualRecordEntryMetric(record: HealthSourceRecord): ManualHealthMetricId | null {
     const ids = record.metrics.map(metric => metric.metricId);
+
     if (new Set(ids).size !== ids.length) return null;
+
     if (ids.length === 1 && isManualHealthMetricId(ids[0])
         && ids[0] !== HEALTH_METRIC_IDS.BloodPressureSystolic) return ids[0];
+
     if ((ids.length === 2 || ids.length === 3)
         && ids.includes(HEALTH_METRIC_IDS.BloodPressureSystolic)
         && ids.includes(HEALTH_METRIC_IDS.BloodPressureDiastolic)
         && ids.every(id => manualHealthEntryMetric(id) === HEALTH_METRIC_IDS.BloodPressureSystolic)) {
         return HEALTH_METRIC_IDS.BloodPressureSystolic;
     }
+
     return null;
 }
 
@@ -355,11 +393,15 @@ export function decodeManualHealthMeasurementFields(
         const record = decodeHealthSourceRecordSportsLibData(value);
         const metricId = manualRecordEntryMetric(record)!;
         const primary = record.metrics.find(metric => metric.metricId === metricId);
+
         if (primary?.kind !== 'value' || record.startTimeMs !== record.endTimeMs) return null;
+
         const scalar = (id: string) => {
             const metric = record.metrics.find(item => item.metricId === id);
+
             return metric?.kind === 'value' ? metric.canonical?.value : undefined;
         };
+
         return validateMeasurementFields({
             metricId, canonicalValue: scalar(metricId), observedAtMs: record.startTimeMs,
             timezoneOffsetSeconds: record.timezoneOffsetSeconds,
@@ -383,10 +425,13 @@ async function updateManualMeasurement(
     dependencies: ManualHealthMutationDependencies,
 ): Promise<SaveManualHealthMeasurementResponse> {
     const db = dependencies.db || admin.firestore();
+
     const ref = db.collection('users').doc(uid)
         .collection(HEALTH_SOURCE_RECORDS_COLLECTION_ID).doc(request.sourceRecordId);
+
     return db.runTransaction(async transaction => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
         } catch (error) {
@@ -396,35 +441,44 @@ async function updateManualMeasurement(
         if (deletionGuard.shouldSkip || deletionGuard.demo) throw new ManualHealthWriteBlockedError();
         await dependencies.transactionPrecondition?.(transaction);
         const snapshot = await transaction.get(ref);
+
         if (!snapshot.exists) throw new ManualHealthMeasurementNotFoundError();
         const existing = snapshot.data();
+
         if (!isEditableManualRecord(existing, uid, request.sourceRecordId)) {
             throw new ManualHealthMeasurementNotFoundError();
         }
+
         if (manualRecordEntryMetric(existing) !== request.metricId) {
             throw new ManualHealthValidationError('A manual measurement cannot change metric type.');
         }
+
         const nextRevisionOrder = request.expectedRevisionOrder + 1;
+
         const revisionDigest = await generateIDFromParts([
             'manual-health-content-v1',
             request.sourceRecordId,
             String(nextRevisionOrder),
             JSON.stringify(request),
         ]);
+
         // Only an identical retry of the immediately accepted revision is safe.
         if (existing.source.revision.order === nextRevisionOrder
             && existing.source.revision.digest === revisionDigest) {
             return { sourceRecordId: request.sourceRecordId, revisionOrder: nextRevisionOrder };
         }
+
         if (existing.source.revision.order !== request.expectedRevisionOrder) {
             throw new ManualHealthRevisionConflictError();
         }
+
         const revisionToken = await generateIDFromParts([
             'manual-health-revision-v1',
             request.sourceRecordId,
             String(nextRevisionOrder),
             revisionDigest,
         ]);
+
         const updated: HealthSourceRecord = {
             ...existing,
             calendarDate: calendarDateAtOffset(request.observedAtMs, request.timezoneOffsetSeconds),
@@ -446,8 +500,10 @@ async function updateManualMeasurement(
             },
             updatedAtMs: nowMs,
         };
+
         assertHealthSourceRecordWriteSize(updated, []);
         transaction.set(ref, updated);
+
         return { sourceRecordId: request.sourceRecordId, revisionOrder: nextRevisionOrder };
     });
 }
@@ -459,20 +515,27 @@ export async function saveManualHealthMeasurement(
 ): Promise<SaveManualHealthMeasurementResponse> {
     const nowMs = dependencies.now?.() ?? Date.now();
     const request = validateSaveManualHealthMeasurementRequest(value, nowMs);
+
     if (request.mode === 'update') {
         return updateManualMeasurement(uid, request, nowMs, dependencies);
     }
+
     const db = dependencies.db || admin.firestore();
+
     const source = {
         provider: HEALTH_PROVIDERS.QuantifiedSelf,
         providerAccountId: MANUAL_HEALTH_ACCOUNT_ID,
         sourceRecordType: MANUAL_HEALTH_SOURCE_RECORD_TYPE,
         sourceRecordKey: request.clientMutationId,
     };
+
     const sourceRecordId = await buildHealthSourceRecordId(uid, source, dependencies.generateId);
+
     const deletionMarkerRef = db.collection('users').doc(uid)
         .collection(MANUAL_HEALTH_DELETIONS_COLLECTION_ID).doc(sourceRecordId);
+
     let result;
+
     try {
         result = await replaceHealthSourceRecord(uid, {
             ...source,
@@ -494,14 +557,18 @@ export async function saveManualHealthMeasurement(
         if (error instanceof HealthSourceRecordRevisionConflictError) {
             throw new ManualHealthRevisionConflictError();
         }
+
         throw error;
     }
+
     if (result.status === 'skipped_lifecycle_guard') {
         throw new ManualHealthMeasurementNotFoundError();
     }
+
     if (result.status === 'skipped_deleted_user') {
         throw new ManualHealthWriteBlockedError();
     }
+
     return { sourceRecordId: result.sourceRecordId, revisionOrder: 1 };
 }
 
@@ -513,10 +580,13 @@ export async function deleteManualHealthMeasurement(
     const request = validateDeleteManualHealthMeasurementRequest(value);
     const nowMs = dependencies.now?.() ?? Date.now();
     const db = dependencies.db || admin.firestore();
+
     const ref = db.collection('users').doc(uid)
         .collection(HEALTH_SOURCE_RECORDS_COLLECTION_ID).doc(request.sourceRecordId);
+
     return db.runTransaction(async transaction => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
         } catch (error) {
@@ -526,14 +596,18 @@ export async function deleteManualHealthMeasurement(
         if (deletionGuard.shouldSkip || deletionGuard.demo) throw new ManualHealthWriteBlockedError();
         await dependencies.transactionPrecondition?.(transaction);
         const snapshot = await transaction.get(ref);
+
         if (!snapshot.exists) return { deleted: false };
         const existing = snapshot.data();
+
         if (!isEditableManualRecord(existing, uid, request.sourceRecordId)) {
             throw new ManualHealthMeasurementNotFoundError();
         }
+
         if (existing.source.revision.order !== request.expectedRevisionOrder) {
             throw new ManualHealthRevisionConflictError();
         }
+
         // Persist only the terminal outcome, atomically with deletion. The opaque
         // marker has no measurement data or TTL and follows recursive user cleanup.
         transaction.set(db.collection('users').doc(uid)
@@ -541,6 +615,7 @@ export async function deleteManualHealthMeasurement(
         // Manual source records are permanent leaf documents and are accepted here only
         // when their validated sampleChunkIds array is empty.
         transaction.delete(ref);
+
         return { deleted: true };
     });
 }

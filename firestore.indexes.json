@@ -2858,6 +2858,42 @@
       "indexes": []
     },
     {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "stages",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "respirationSamples",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "spo2Samples",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "hrvSamples",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "providerFields",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "score",
+      "ttl": false,
+      "indexes": []
+    },
+    {
       "collectionGroup": "googleHealthWebhookIngress",
       "fieldPath": "expireAt",
       "ttl": true,

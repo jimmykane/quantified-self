@@ -56,6 +56,7 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
 }));
 
 import { reprocessEvent } from './reprocess-event';
+
 vi.mock('./activity-ascent.service', () => ({
     updateActivityElevation: (...args: unknown[]) => hoisted.mockUpdateActivityElevation(...args),
     updateActivityAscent: (...args: unknown[]) => hoisted.mockUpdateActivityAscent(...args),
@@ -95,8 +96,10 @@ describe('reprocessEvent', () => {
         const edit = { activityId: 'leg', ascent: 75, expectedSourceFingerprint: 'a'.repeat(64), expectedCorrection: null };
         const saved = { activityId: 'leg', ascent: 75, eventAscent: 275, correction: { value: 75, sourceValue: 100 } };
         hoisted.mockUpdateActivityAscent.mockResolvedValueOnce(saved);
+
         const result = await reprocessEvent({ auth: { uid: 'u1' }, app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'correct_ascent', expectedOwner: 'u1', edit } } as any);
+
         expect(hoisted.mockUpdateActivityAscent).toHaveBeenCalledWith('u1', 'event-1', edit);
         expect(hoisted.mockReparseEventFromOriginalFiles).not.toHaveBeenCalled();
         expect(result).toEqual({ eventId: 'event-1', mode: 'correct_ascent', status: 'completed', ascent: saved });
@@ -104,6 +107,7 @@ describe('reprocessEvent', () => {
     it('rejects an owner change and unexpected ascent-call fields', async () => {
         const request = { auth: { uid: 'u1' }, app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'correct_ascent', expectedOwner: 'other', edit: {} } };
+
         await expect(reprocessEvent(request as any)).rejects.toMatchObject({ code: 'permission-denied' });
         await expect(reprocessEvent({ ...request, data: { ...request.data, expectedOwner: 'u1', stats: {} } } as any))
             .rejects.toMatchObject({ code: 'invalid-argument' });
@@ -113,8 +117,10 @@ describe('reprocessEvent', () => {
     it('routes descent through the owner-bound elevation service and rejects expanded requests', async () => {
         const edit = { activityId: 'leg', metric: 'descent', value: 75, expectedSourceFingerprint: 'a'.repeat(64), expectedCorrection: null };
         const saved = { activityId: 'leg', metric: 'descent', value: 75, eventValue: 75, correction: { value: 75, sourceValue: 100 } };
+
         const request = { auth: { uid: 'u1' }, app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'correct_elevation', expectedOwner: 'u1', edit } };
+
         hoisted.mockUpdateActivityElevation.mockResolvedValueOnce(saved);
         expect(await reprocessEvent(request as any)).toEqual({ eventId: 'event-1', mode: 'correct_elevation', status: 'completed', elevation: saved });
         expect(hoisted.mockUpdateActivityElevation).toHaveBeenCalledWith('u1', 'event-1', edit);
@@ -165,8 +171,10 @@ describe('reprocessEvent', () => {
         hoisted.mockReparseEventFromOriginalFiles.mockResolvedValue({ status: 'skipped', reason: 'ROUTE_SOURCE',
             sourceFilesCount: 1, parsedActivitiesCount: 0, staleActivitiesDeleted: 0,
             nonActivitySources: { sources: [{ path: 'private-path', md5: 'private-checksum' }] } });
+
         const result = await reprocessEvent({ auth: { uid: 'u1' }, app: { appId: 'app-id' },
             data: { eventId: 'e1', mode: 'reimport' } } as any);
+
         expect(result).toMatchObject({ status: 'skipped', reason: 'ROUTE_SOURCE' });
         expect(result).not.toHaveProperty('nonActivitySources');
     });

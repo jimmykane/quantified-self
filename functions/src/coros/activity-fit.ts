@@ -20,12 +20,15 @@ const MULTISPORT = 18;
 const SWIMMING = 5;
 const OPEN_WATER = 18; // FIT sub_sport; 17 is lap_swimming, not open water.
 const GENERIC = 0;
+
 // Keep #600's mappings AND its exclusions, including GPS-less outdoor files
 // and other Fitness Equipment, Ice Skating and Multisport subtypes.
 const GENERIC_RETRY_EXCLUDED_SPORTS = new Set([
   GENERIC, SNORKELING, SAILING, FISHING, DIVING, ICE_SKATING, MOBILITY, FITNESS_EQUIPMENT, MULTISPORT,
 ]);
+
 const MAX_BYTES = MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES;
+
 const CATEGORY_FIELDS = new Map([
   [12, { sport: 0, subSport: 1 }],
   [18, { sport: 5, subSport: 6 }],
@@ -38,14 +41,17 @@ export interface COROSActivityFITCategory { sport: number | null; subSport: numb
 export function readCOROSActivityFITCategory(input: Buffer): COROSActivityFITCategory {
   try {
     const parsed = readFitMessages(input, { messageNumbers: [18], maxInputBytes: MAX_BYTES });
+
     if (!parsed.issues.length && parsed.messages.length === 1) {
       const session = parsed.messages[0];
+
       return {
         sport: readFitUnsignedField(session.fields.find(field => field.fieldNumber === 5), 0, 1, session.littleEndian) ?? null,
         subSport: readFitUnsignedField(session.fields.find(field => field.fieldNumber === 6), 0, 1, session.littleEndian) ?? null,
       };
     }
   } catch { /* Diagnostics must not change upload behavior. */ }
+
   return { sport: null, subSport: null };
 }
 
@@ -73,6 +79,7 @@ export function logCOROSGenericActivityFallback(
 }
 
 interface FieldDefinition { number: number; size: number; baseType: number }
+
 interface Definition {
   global: number;
   littleEndian: boolean;
@@ -83,6 +90,7 @@ interface Definition {
   offset: number;
   patched: boolean;
 }
+
 interface Patch { offset: number; remove: number; bytes: Buffer }
 
 /**
@@ -105,24 +113,34 @@ export function createCOROSGenericRetryFIT(input: Buffer): Buffer | null {
     const parsed = readFitMessages(input, { messageNumbers: [0, 12, 18, 19, 34], maxInputBytes: MAX_BYTES });
     const sessions = parsed.messages.filter(message => message.globalMessageNumber === 18);
     const activities = parsed.messages.filter(message => message.globalMessageNumber === 34);
+
     if (parsed.issues.length || sessions.length !== 1 || activities.length !== 1) return null;
+
     const field = (message: typeof parsed.messages[number], number: number, baseType = 0, size: 1 | 2 = 1) => {
       const definition = message.fields.find(f => f.fieldNumber === number);
       const value = readFitUnsignedField(definition, baseType, size, message.littleEndian);
+
       if (definition && value === undefined) throw new Error('Invalid FIT classification or activity summary.');
+
       return value;
     };
+
     if (field(activities[0], 1, 0x84, 2) !== 1 || (field(activities[0], 2) ?? 0) !== 0) return null;
     const sport = field(sessions[0], 5);
     const subSport = field(sessions[0], 6) ?? GENERIC;
+
     if (sport === undefined || sport === 254 || subSport === 254 || !getFitSportName(sport) || !getFitSubSportName(subSport)
       || GENERIC_RETRY_EXCLUDED_SPORTS.has(sport) || (sport === TRAINING && subSport === STRENGTH_TRAINING)) return null;
+
     for (const message of parsed.messages) {
       const category = CATEGORY_FIELDS.get(message.globalMessageNumber);
+
       if (!category) continue;
+
       if ((field(message, category.sport) ?? sport) !== sport
         || (field(message, category.subSport) ?? subSport) !== subSport) return null;
     }
+
     return createCategoryCopy(input, sport, GENERIC, GENERIC, 'Generic retry source', false, subSport, parsed);
   } catch {
     return null;
@@ -140,8 +158,10 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
   let output: Buffer;
   let sourceSport: number | undefined;
   let sourceSubSport: number | undefined;
+
   try {
     let parsed;
+
     try {
       parsed = readFitMessages(prepared, { messageNumbers: [18], maxInputBytes: MAX_BYTES });
     } catch (error) {
@@ -155,19 +175,23 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
       });
       parsed = readFitMessages(prepared, { messageNumbers: [18], maxInputBytes: MAX_BYTES });
     }
+
     if (parsed.messages.length === 0) {
       const repaired = FitActivitySessionRepair.createCopy(prepared);
+
       if (repaired !== prepared) {
         prepared = repaired;
         logger.info('[COROS] Restored missing activity FIT Session summary.', { restoredSessions: 1 });
         parsed = readFitMessages(prepared, { messageNumbers: [18], maxInputBytes: MAX_BYTES });
       }
     }
+
     if (parsed.messages.length !== 1) return prepared;
     const session = parsed.messages[0];
     sourceSport = readFitUnsignedField(session.fields.find(field => field.fieldNumber === 5), 0, 1, session.littleEndian);
     const sourceSubSportField = session.fields.find(field => field.fieldNumber === 6);
     sourceSubSport = readFitUnsignedField(sourceSubSportField, 0, 1, session.littleEndian);
+
     if (sourceSport === SNORKELING) output = createCOROSSnorkelingFIT(prepared);
     else if (sourceSport === SAILING) output = createCOROSSailingFIT(prepared, true);
     else if (sourceSport === FISHING) output = createCategoryCopy(prepared, FISHING, 0, 0, 'fishing', true);
@@ -187,6 +211,7 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
     // A fallback must not reject files the existing upload path might accept.
     return prepared;
   }
+
   logger.info('[COROS] Applied activity FIT category fallback.', {
     mapping: sourceSport === SNORKELING ? 'snorkeling_to_open_water_swim'
       : sourceSport === SAILING ? 'sailing_to_gps_cardio'
@@ -198,6 +223,7 @@ export function prepareCOROSActivityFITUpload(input: Buffer): Buffer {
                   ? (sourceSubSport === STRENGTH_TRAINING ? 'fitness_equipment_strength_to_training' : 'indoor_rowing_to_generic')
                   : 'single_session_multisport_to_generic',
   });
+
   return output;
 }
 
@@ -210,27 +236,36 @@ function removeCOROSEmptyFieldDefinitions(input: Buffer): { output: Buffer; remo
   let output: Buffer | undefined;
   let fileCount = 0, sessionCount = 0;
   const reject = () => { throw new Error('FIT is outside the verified COROS empty-field repair.'); };
+
   const take = (size: number) => {
     if (cursor + size > dataEnd) reject();
     const offset = cursor;
     cursor += size;
+
     return offset;
   };
+
   while (cursor < dataEnd) {
     const header = input[take(1)], compressed = (header & 0x80) !== 0;
     const local = compressed ? (header >> 5) & 3 : header & 15;
+
     if (!compressed && (header & 0x10) !== 0) reject();
+
     if (!compressed && (header & 0x40) !== 0) {
       const offset = take(5);
+
       if (input[offset] !== 0 || input[offset + 1] > 1) reject();
       const global = input[offset + 1] === 0 ? input.readUInt16LE(offset + 2) : input.readUInt16BE(offset + 2);
       const count = input[offset + 4], fields: FieldDefinition[] = [], numbers = new Set<number>();
+
       for (let index = 0; index < count; index++) {
         const fieldOffset = take(3);
         const field = { number: input[fieldOffset], size: input[fieldOffset + 1], baseType: input[fieldOffset + 2] };
+
         if (numbers.has(field.number)) reject();
         numbers.add(field.number);
         fields.push(field);
+
         if (field.size === 0) {
           if (field.baseType !== 0x86 || !((global === 21 && field.number === 3)
             || (global === 19 && field.number === 10))) reject();
@@ -243,44 +278,60 @@ function removeCOROSEmptyFieldDefinitions(input: Buffer): { output: Buffer; remo
           removedFieldDefinitions++;
         } else {
           const type = getFitBaseTypeId(field.baseType);
+
           if (type === null || field.size % widths[type] !== 0
             || (field.number === 253 && (field.size !== 4 || type !== 6))) reject();
         }
       }
+
       let developerSize = 0;
+
       if ((header & 0x20) !== 0) {
         const developerCount = input[take(1)], keys = new Set<number>();
+
         for (let index = 0; index < developerCount; index++) {
           const fieldOffset = take(3), size = input[fieldOffset + 1];
           const key = input[fieldOffset + 2] * 256 + input[fieldOffset];
+
           if (size === 0 || keys.has(key)) reject();
           keys.add(key);
           developerSize += size;
         }
       }
+
       definitions.set(local, { global, fields, developerSize });
       continue;
     }
+
     if (!compressed && (header & 0x20) !== 0) reject();
     const definition = definitions.get(local);
+
     if (!definition) return reject();
+
     if (definition.global === 0 && ++fileCount > 1) reject();
+
     if (definition.global === 18 && ++sessionCount > 1) reject();
+
     for (const field of definition.fields) {
       if (!(compressed && field.number === 253)) take(field.size);
     }
+
     take(definition.developerSize);
   }
+
   if (!output || fileCount !== 1 || sessionCount !== 1) return reject();
   outputCursor += input.copy(output, outputCursor, copiedUntil, dataEnd);
   output = output.subarray(0, outputCursor + 2);
   output.writeUInt32LE(output.length - input[0] - 2, 4);
+
   if (input[0] === 14) output.writeUInt16LE(FitEncoder.calculateCRC(output.subarray(0, 12)), 12);
   output.writeUInt16LE(FitEncoder.calculateCRC(output.subarray(0, -2)), output.length - 2);
   const parsed = readFitMessages(output, { messageNumbers: [0, 18], maxInputBytes: MAX_BYTES });
   const fileId = parsed.messages.find(message => message.globalMessageNumber === 0)!;
+
   if (parsed.issues.length || readFitUnsignedField(fileId.fields.find(field => field.fieldNumber === 0),
     0, 1, fileId.littleEndian) !== 4) reject();
+
   return { output, removedFieldDefinitions };
 }
 
@@ -290,21 +341,28 @@ function createCategoryCopy(input: Buffer, sourceSport: number, targetSport: num
   const value = (message: typeof parsed.messages[number], number: number) => readFitUnsignedField(
     message.fields.find(field => field.fieldNumber === number), 0, 1, message.littleEndian,
   );
+
   const fileIds = parsed.messages.filter(message => message.globalMessageNumber === 0);
   const sessions = parsed.messages.filter(message => message.globalMessageNumber === 18);
+
   if (parsed.issues.length || fileIds.length !== 1 || value(fileIds[0], 0) !== 4
     || sessions.length !== 1 || value(sessions[0], 5) !== sourceSport) {
     throw new Error(`Conversion requires a valid single-session ${sourceName} activity FIT.`);
   }
+
   for (const message of parsed.messages) {
     const category = CATEGORY_FIELDS.get(message.globalMessageNumber);
+
     if (!category) continue;
     const sport = value(message, category.sport);
+
     if (sport !== undefined && sport !== sourceSport) {
       throw new Error('Conversion refuses conflicting FIT sport classifications.');
     }
+
     // Validate the scalar shape even though the selected fallback replaces it.
     const subSport = value(message, category.subSport);
+
     if (expectedSourceSubSport !== undefined && subSport !== undefined && subSport !== expectedSourceSubSport) {
       throw new Error('Conversion refuses conflicting FIT sub-sport classifications.');
     }
@@ -316,70 +374,94 @@ function createCategoryCopy(input: Buffer, sourceSport: number, targetSport: num
   // Semantic decode/re-export would not provide those preservation guarantees.
   const definitions = new Map<number, Definition>();
   const patches: Patch[] = [];
+
   const replace = (offset: number, byte: number) => {
     if (input[offset] !== byte) patches.push({ offset, remove: 1, bytes: Buffer.from([byte]) });
   };
+
   const dataEnd = input[0] + input.readUInt32LE(4);
   let hasGPS = false;
   let cursor = input[0];
+
   while (cursor < dataEnd) {
     const start = cursor;
     const header = input[cursor++];
     const compressed = (header & 0x80) !== 0;
     const local = compressed ? (header >> 5) & 3 : header & 15;
+
     if (!compressed && (header & 0x40) !== 0) {
       const littleEndian = input[cursor + 1] === 0;
       const global = littleEndian ? input.readUInt16LE(cursor + 2) : input.readUInt16BE(cursor + 2);
       const count = input[cursor + 4];
       cursor += 5;
       const fields: FieldDefinition[] = [];
+
       for (let index = 0; index < count; index++, cursor += 3) {
         fields.push({ number: input[cursor], size: input[cursor + 1], baseType: input[cursor + 2] });
       }
+
       let developerSize = 0;
+
       if ((header & 0x20) !== 0) {
         const developerCount = input[cursor++];
+
         for (let index = 0; index < developerCount; index++, cursor += 3) developerSize += input[cursor + 1];
       }
+
       const category = CATEGORY_FIELDS.get(global);
+
       const additions = category ? [
         { number: category.sport, value: targetSport },
         { number: category.subSport, value: targetSubSport },
       ].filter(field => !fields.some(existing => existing.number === field.number)) : [];
+
       definitions.set(local, { global, littleEndian, fields, developerSize, category, additions, offset: start, patched: false });
       continue;
     }
+
     const definition = definitions.get(local)!; // Strict reader proved definition/record bounds.
+
     if (definition.category && !definition.patched) {
       if (definition.fields.length + definition.additions.length > 255) {
         throw new Error('Conversion cannot extend a full FIT field definition.');
       }
+
       if (definition.additions.length) {
         replace(definition.offset + 5, definition.fields.length + definition.additions.length);
         patches.push({ offset: definition.offset + 6 + definition.fields.length * 3, remove: 0,
           bytes: Buffer.from(definition.additions.flatMap(field => [field.number, 1, 0])) });
       }
+
       definition.patched = true;
     }
+
     let latitude: number | undefined;
     let longitude: number | undefined;
+
     for (const field of definition.fields) {
       if (compressed && field.number === 253) continue;
+
       if (definition.category) {
         if (field.number === definition.category.sport) replace(cursor, targetSport);
+
         if (field.number === definition.category.subSport) replace(cursor, targetSubSport);
       }
+
       if (definition.global === 20 && (field.number === 0 || field.number === 1)
         && field.size === 4 && field.baseType === 0x85) {
         const coordinate = definition.littleEndian ? input.readInt32LE(cursor) : input.readInt32BE(cursor);
+
         if (coordinate !== 0x7fffffff) {
           if (field.number === 0) latitude = coordinate;
           else longitude = coordinate;
         }
       }
+
       cursor += field.size;
     }
+
     if (latitude !== undefined && longitude !== undefined && Math.abs(latitude) <= 0x40000000) hasGPS = true;
+
     if (definition.additions.length) patches.push({ offset: cursor, remove: 0,
       bytes: Buffer.from(definition.additions.map(field => field.value)) });
     cursor += definition.developerSize;
@@ -390,17 +472,22 @@ function createCategoryCopy(input: Buffer, sourceSport: number, targetSport: num
   patches.sort((left, right) => left.offset - right.offset);
   const parts: Buffer[] = [];
   cursor = 0;
+
   for (const patch of patches) {
     parts.push(input.subarray(cursor, patch.offset), patch.bytes);
     cursor = patch.offset + patch.remove;
   }
+
   parts.push(input.subarray(cursor, dataEnd));
   const outputSize = input.length + patches.reduce((growth, patch) => growth + patch.bytes.length - patch.remove, 0);
+
   if (outputSize > MAX_BYTES) throw new Error('Converted copy exceeds the FIT size bound.');
   const output = Buffer.concat([...parts, Buffer.alloc(2)]);
   output.writeUInt32LE(output.length - input[0] - 2, 4);
+
   if (input[0] === 14) output.writeUInt16LE(FitEncoder.calculateCRC(output.subarray(0, 12)), 12);
   output.writeUInt16LE(FitEncoder.calculateCRC(output.subarray(0, -2)), output.length - 2);
   readFitMessages(output, { messageNumbers: [0, 12, 18, 19], maxInputBytes: MAX_BYTES });
+
   return output;
 }

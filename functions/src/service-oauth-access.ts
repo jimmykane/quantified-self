@@ -17,6 +17,7 @@ export async function hasServiceOAuthConnectAccess(userID: string, serviceName: 
   }
 
   const serviceMeta = await getServiceConnectionMeta(userID, serviceName);
+
   return isDisconnectPendingServiceConnection(serviceMeta)
     && serviceMeta?.disconnectManualReviewRequired === true;
 }

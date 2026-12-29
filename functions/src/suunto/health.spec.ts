@@ -25,12 +25,14 @@ const RECEIVED_AT_MS = Date.parse('2026-08-27T12:00:00.000Z');
 describe('Suunto activity Health mapping', () => {
   it.each(['activity', 'recovery'])('bounds normalized %s samples independently of duplicate raw rows', feed => {
     const parse = feed === 'activity' ? parseSuuntoActivitySamples : parseSuuntoRecoverySamples;
+
     const rows = Array.from({ length: 10_664 }, (_, index) => ({
       timestamp: new Date(RECEIVED_AT_MS + (index % 1_226) * 60_000).toISOString(),
       entryData: feed === 'activity'
         ? (index < 1_226 ? { HR: 60, HRV: 42 } : { HR: 61 })
         : (index < 1_226 ? { Balance: 0.9, StressState: 3 } : { Balance: 0.8 }),
     }));
+
     const parsed = parse(rows);
     expect(parsed).toHaveLength(1_226);
     expect(parsed[0]).toMatchObject(feed === 'activity'
@@ -72,6 +74,7 @@ describe('Suunto activity Health mapping', () => {
         },
       },
     ]);
+
     const mapped = mapSuuntoActivityHealth(samples, ACCOUNT_ID, RECEIVED_AT_MS);
 
     expect(samples).toHaveLength(1);
@@ -123,6 +126,7 @@ describe('Suunto activity Health mapping', () => {
     const payload = Array.from({ length: SUUNTO_HEALTH_MAX_SERIES_SOURCE_RECORDS + 1 }, (_, index) => {
       const offsetHours = Math.floor(index / 60);
       const offsetMinutes = index % 60;
+
       return {
         timestamp: `2026-08-26T12:00:00+${`${offsetHours}`.padStart(2, '0')}:${`${offsetMinutes}`.padStart(2, '0')}`,
         entryData: { HR: 60 },
@@ -170,6 +174,7 @@ describe('Suunto recovery Health mapping', () => {
       { timestamp: '2026-08-27T08:00:00Z', entryData: { Balance: 0.93, StressState: 3 } },
       { timestamp: '2026-08-27T09:00:00Z', entryData: { Balance: 0.8, StressState: 0 } },
     ]);
+
     const input = validateHealthSourceRecordInput(
       mapSuuntoRecoveryHealth(samples, ACCOUNT_ID, RECEIVED_AT_MS)[0].input,
     );
@@ -294,6 +299,7 @@ describe('Suunto daily statistics Health mapping', () => {
   it('rejects daily-statistics payloads that fan out into too many source records', () => {
     const sourcesPerGroup = 64;
     const groupCount = Math.floor(SUUNTO_HEALTH_MAX_DAILY_SOURCE_RECORDS / sourcesPerGroup) + 1;
+
     const oversizedPayload = Array.from({ length: groupCount }, (_, groupIndex) => ({
       Name: 'stepcount',
       Aggregation: 'sum',
@@ -328,6 +334,7 @@ describe('Suunto Health request bounds', () => {
     const samples = parseSuuntoRecoverySamples([
       { timestamp: '2026-08-02T00:00:00Z', entryData: { Balance: 0.5 } },
     ]);
+
     expect(() => assertSuuntoHealthSamplesInRange(
       samples,
       Date.parse('2026-08-02T00:00:01Z'),

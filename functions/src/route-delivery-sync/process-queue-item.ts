@@ -94,6 +94,7 @@ function toNormalizedErrorCode(value: unknown): string {
 
 function toFiniteNumber(value: unknown): number | null {
     const numericValue = Number(value);
+
     return Number.isFinite(numericValue) ? numericValue : null;
 }
 
@@ -124,12 +125,14 @@ function isTransientRouteDeliveryError(error: unknown): boolean {
     const errorLike = asErrorLike(error);
     const normalizedCode = toNormalizedErrorCode(errorLike.code);
     const normalizedStatus = toNormalizedErrorCode(errorLike.status);
+
     if (TRANSIENT_ROUTE_DELIVERY_ERROR_CODES.has(normalizedCode) || TRANSIENT_ROUTE_DELIVERY_ERROR_CODES.has(normalizedStatus)) {
         return true;
     }
 
     const grpcCode = toFiniteNumber(errorLike.code);
     const grpcStatus = toFiniteNumber(errorLike.status);
+
     if (
         (grpcCode !== null && TRANSIENT_ROUTE_DELIVERY_GRPC_CODES.has(grpcCode)) ||
         (grpcStatus !== null && TRANSIENT_ROUTE_DELIVERY_GRPC_CODES.has(grpcStatus))
@@ -138,6 +141,7 @@ function isTransientRouteDeliveryError(error: unknown): boolean {
     }
 
     const statusCode = toFiniteNumber(errorLike.statusCode);
+
     return statusCode !== null && TRANSIENT_ROUTE_DELIVERY_STATUS_CODES.has(statusCode);
 }
 
@@ -147,11 +151,13 @@ function toError(error: unknown): Error {
 
 function toErrorCode(error: unknown): string {
     const errorLike = asErrorLike(error);
+
     return `${errorLike.code || errorLike.statusCode || (error instanceof Error ? error.name : '') || 'unknown'}`;
 }
 
 function toErrorMessage(error: unknown): string {
     const errorLike = asErrorLike(error);
+
     return `${errorLike.message || error || 'Unknown error'}`.slice(0, 500);
 }
 
@@ -164,9 +170,11 @@ function getPendingDisconnectServiceFromError(
     queueItem: RouteDeliverySyncQueueItemInterface,
 ): ServiceNames {
     const errorServiceName = normalizeNonEmptyString(asErrorLike(error).serviceName);
+
     if (errorServiceName === queueItem.sourceServiceName) {
         return queueItem.sourceServiceName;
     }
+
     if (errorServiceName === queueItem.destinationServiceName) {
         return queueItem.destinationServiceName;
     }
@@ -230,6 +238,7 @@ function getSourceSummary(routeDocument: FirestoreRouteJSON | null | undefined):
 
 function normalizeNonEmptyString(value: unknown): string | null {
     const normalized = `${value || ''}`.trim();
+
     return normalized.length > 0 ? normalized : null;
 }
 
@@ -265,6 +274,7 @@ function getPersistedProviderAcceptance(
     queueItem: RouteDeliverySyncQueueItemInterface,
 ): RouteProviderSendResult | null {
     const acceptedAt = Number(queueItem.destinationDeliveryAcceptedAt);
+
     if (!Number.isFinite(acceptedAt) || acceptedAt <= 0) {
         return null;
     }
@@ -310,9 +320,11 @@ function getRouteDeliverySourceLifecycleFence(
         queueItem.sourceTokenCredentialGeneration,
         queueItem.sourceRootOAuthCredentialGeneration,
     ];
+
     if (lifecycleValues.every(value => value === undefined || value === null)) {
         return null;
     }
+
     return parseRouteDeliverySourceLifecycleFence({
         connectionStateGeneration: queueItem.sourceConnectionStateGeneration,
         tokenCredentialGeneration: queueItem.sourceTokenCredentialGeneration,
@@ -336,12 +348,15 @@ async function recheckRouteDeliverySourceLifecycle(
 ): Promise<RouteDeliverySourceLifecycleResult | null> {
     const fence = getRouteDeliverySourceLifecycleFence(queueItem);
     const sourceProviderUserId = normalizeNonEmptyString(queueItem.sourceProviderUserId);
+
     if (fence === null) return null;
+
     if (fence === 'invalid'
         || !hasSuuntoRouteDeliverySource(queueItem)
         || !sourceProviderUserId) {
         return { status: 'inactive' };
     }
+
     return recheckCurrentSuuntoRouteDeliverySourceLifecycle(
         admin.firestore(),
         queueItem.userID,
@@ -427,6 +442,7 @@ function withDestinationProviderOperationDiagnostics(
 
     const providerUserId = normalizeNonEmptyString(error.providerUserId);
     const providerOperation = normalizeNonEmptyString(error.operation);
+
     if (!providerUserId && !providerOperation) {
         return queueItem;
     }
@@ -513,10 +529,12 @@ async function markDestinationProviderOperationInFlight(
     if (!queueItem.ref) {
         throw new Error('Destination provider operation cannot start without a queue document reference.');
     }
+
     const expectedQueueItem = { ...queueItem };
     const sourceLifecycleFence = getRouteDeliverySourceLifecycleFence(expectedQueueItem);
     const sourceProviderUserId = normalizeNonEmptyString(expectedQueueItem.sourceProviderUserId);
     const providerOperationStartedAt = Date.now();
+
     const updateResult = await updateQueueItemIfUserActive({
         queueItemDocument: queueItem.ref,
         queueItemId: queueItem.id,
@@ -546,11 +564,14 @@ async function markDestinationProviderOperationInFlight(
             }
             : {}),
     });
+
     if (updateResult !== QueueItemUserGuardedUpdateResult.Updated) {
         return false;
     }
+
     queueItem.dispatchedToCloudTask = PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
     queueItem.providerOperationStartedAt = providerOperationStartedAt;
+
     return true;
 }
 
@@ -567,6 +588,7 @@ async function persistProviderAcceptance(
     const destinationProviderRouteId = normalizeNonEmptyString(providerResult.providerRouteId) || null;
     const destinationDeliveries = normalizeProviderDeliveries(providerResult.deliveries);
     const expectedQueueItem = { ...queueItem };
+
     const updateResult = await updateQueueItemIfUserActive({
         queueItemDocument: queueItem.ref,
         queueItemId: queueItem.id,
@@ -583,6 +605,7 @@ async function persistProviderAcceptance(
         actionDescription: 'accepted provider route persistence',
         isCurrent: currentQueueItem => isSameRouteDeliveryProviderState(currentQueueItem, expectedQueueItem),
     });
+
     if (updateResult !== QueueItemUserGuardedUpdateResult.Updated) {
         return false;
     }
@@ -592,6 +615,7 @@ async function persistProviderAcceptance(
     queueItem.destinationProviderRouteId = destinationProviderRouteId;
     queueItem.destinationDeliveries = destinationDeliveries;
     queueItem.dispatchedToCloudTask = PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
+
     return true;
 }
 
@@ -603,6 +627,7 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
 ): Promise<QueueResult.Processed | QueueResult.MovedToDLQ | QueueResult.Skipped | QueueResult.Failed> {
     const acceptedAt = Date.now();
     const expectedProviderOperationStartedAt = queueItem.providerOperationStartedAt;
+
     const failedQueueItem: RouteDeliverySyncQueueItemInterface = {
         ...queueItem,
         destinationDeliveryAcceptedAt: acceptedAt,
@@ -610,6 +635,7 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
         destinationProviderRouteId: normalizeNonEmptyString(providerResult.providerRouteId) || null,
         destinationDeliveries: normalizeProviderDeliveries(providerResult.deliveries),
     };
+
     const stateError = Object.assign(
         new Error(`Could not persist the accepted ${queueItem.destinationServiceName} route delivery safely.`),
         {
@@ -617,6 +643,7 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
             dlqContext: 'ROUTE_DELIVERY_PROVIDER_ACCEPTANCE_PERSIST_FAILED',
         },
     );
+
     logger.error('[RouteDeliverySync] Moving an accepted route delivery to DLQ because provider acceptance could not be persisted.', {
         queueItemId: queueItem.id,
         userID: queueItem.userID,
@@ -633,6 +660,7 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
         stateError.dlqContext,
         queueItem,
     );
+
     if (dlqResult === QueueResult.Failed && queueItem.ref) {
         try {
             const terminalResult = await updateQueueItemIfUserActive({
@@ -659,9 +687,11 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
                         === Number(expectedProviderOperationStartedAt || 0)
                     && isSameRouteDeliverySyncQueueItem(currentQueueItem, queueItem),
             });
+
             if (terminalResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser) {
                 return QueueResult.Processed;
             }
+
             if (terminalResult === QueueItemUserGuardedUpdateResult.Updated) {
                 recordRouteQueueCommit(queueItem, 'manual_reconciliation');
                 logger.error('[RouteDeliverySync] Persisted a terminal manual-reconciliation marker after acceptance-state and DLQ persistence failed.', {
@@ -671,6 +701,7 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
                     providerRouteId: failedQueueItem.destinationProviderRouteId,
                     dlqContext: stateError.dlqContext,
                 });
+
                 return QueueResult.Skipped;
             }
         } catch (terminalPersistenceError) {
@@ -684,6 +715,7 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
             });
         }
     }
+
     if (dlqResult === QueueResult.Failed) {
         logger.error('[RouteDeliverySync] Accepted provider work has no durable reconciliation record; leaving the provider claim in place and retrying until it can be moved to DLQ safely.', {
             queueItemId: queueItem.id,
@@ -692,8 +724,10 @@ async function moveProviderAcceptancePersistenceFailureToDlq(
             providerRouteId: failedQueueItem.destinationProviderRouteId,
             dlqContext: stateError.dlqContext,
         });
+
         return QueueResult.Failed;
     }
+
     return dlqResult;
 }
 
@@ -704,6 +738,7 @@ async function finalizeAcceptedRouteDelivery(
     if (providerResult.complete === false) {
         throw buildPartialDestinationProviderAcceptanceError(queueItem);
     }
+
     await persistRouteDeliveryMetadataAfterSend({
         userID: queueItem.userID,
         routeID: queueItem.savedRouteID,
@@ -718,11 +753,13 @@ async function finalizeAcceptedRouteDelivery(
     if (!queueItem.ref) {
         throw new Error(`No document reference supplied for queue item ${queueItem.id}`);
     }
+
     const expectedDispatchMarker = queueItem.dispatchedToCloudTask;
     const expectedAcceptedAt = Number(queueItem.destinationDeliveryAcceptedAt);
     const expectedProviderRouteId = normalizeNonEmptyString(queueItem.destinationProviderRouteId);
     const expectedDeliveries = normalizeProviderDeliveries(queueItem.destinationDeliveries);
     const expectedProviderOperationStartedAt = queueItem.providerOperationStartedAt;
+
     const updateResult = await updateQueueItemIfUserActive({
         queueItemDocument: queueItem.ref,
         queueItemId: queueItem.id,
@@ -754,10 +791,13 @@ async function finalizeAcceptedRouteDelivery(
             )) === JSON.stringify(expectedDeliveries)
             && isSameRouteDeliverySyncQueueItem(currentQueueItem, queueItem),
     });
+
     if (updateResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
         logger.info(`[RouteDeliverySync] Successful queue item ${queueItem.id} was already advanced or replaced; skipping stale finalization.`);
     }
+
     if (updateResult === QueueItemUserGuardedUpdateResult.Updated) recordRouteQueueCommit(queueItem, 'success');
+
     return QueueResult.Processed;
 }
 
@@ -766,17 +806,20 @@ function hasMatchingSourceProvenance(
     routeDocument: FirestoreRouteJSON,
 ): boolean {
     const sourceSummary = getSourceSummary(routeDocument);
+
     if (normalizeNonEmptyString(sourceSummary?.sourceServiceName) !== queueItem.sourceServiceName) {
         return false;
     }
 
     const expectedProviderRouteId = normalizeNonEmptyString(queueItem.sourceProviderRouteId);
+
     if (expectedProviderRouteId && normalizeNonEmptyString(sourceSummary?.providerRouteId) !== expectedProviderRouteId) {
         return false;
     }
 
     const expectedProviderUserId = normalizeNonEmptyString(queueItem.sourceProviderUserId);
     const currentProviderUserId = normalizeNonEmptyString(sourceSummary?.providerUserId);
+
     if (expectedProviderUserId && currentProviderUserId && currentProviderUserId !== expectedProviderUserId) {
         return false;
     }
@@ -789,6 +832,7 @@ function getCurrentRouteSourceRevisionKey(
     routeDocument: FirestoreRouteJSON,
 ): string {
     const sourceSummary = getSourceSummary(routeDocument);
+
     return buildRouteDeliverySourceRevisionKeyForRouteSource({
         sourceServiceName: queueItem.sourceServiceName,
         sourceSummary,
@@ -813,12 +857,15 @@ function getDeadLetterContext(error: unknown): string {
     if (isProviderOperationError(error) && error.dlqContext) {
         return error.dlqContext;
     }
+
     if (isDeliveryMetadataPersistenceError(error)) {
         return 'ROUTE_DELIVERY_METADATA_PERSIST_FAILED';
     }
+
     if (error instanceof RouteSendItemError) {
         return `ROUTE_DELIVERY_${error.reason}`;
     }
+
     return 'ROUTE_DELIVERY_SYNC_PERMANENT_FAILURE';
 }
 
@@ -837,6 +884,7 @@ function logRouteProviderFailureDecision(
         retryCount: queueItem.retryCount || 0,
         outcome,
     };
+
     if (outcome === 'dlq') {
         logger.error('[RouteDeliverySync] Destination provider failure moved to DLQ.', details);
     } else {
@@ -856,6 +904,7 @@ async function getPendingDisconnectServiceForRoute(
     if (isDisconnectPendingServiceConnection(sourceMeta)) {
         return route.sourceServiceName;
     }
+
     if (isDisconnectPendingServiceConnection(destinationMeta)) {
         return route.destinationServiceName;
     }
@@ -870,6 +919,7 @@ async function isWahooReconnectRequiredForRouteDelivery(
     if (destinationServiceName !== ServiceNames.WahooAPI) {
         return false;
     }
+
     return isReconnectRequiredServiceConnection(
         await getServiceConnectionMeta(userID, destinationServiceName),
     );
@@ -882,12 +932,14 @@ async function deferRouteDeliverySyncQueueItemForPendingDisconnect(
     requireCurrentProviderState = false,
 ): Promise<QueueResult.Deferred | QueueResult.Processed | QueueResult.Failed> {
     const additionalData = { deferredServiceName: `${serviceName}` };
+
     if (!requireCurrentProviderState) {
         return deferQueueItemForPendingDisconnect(queueItem, bulkWriter, additionalData, {
             userID: queueItem.userID,
             serviceName,
         });
     }
+
     return deferQueueItemForPendingDisconnectIfCurrentUserActive({
         queueItem,
         additionalData,
@@ -926,6 +978,7 @@ async function markRouteDeliverySyncQueueItemProcessedIfCurrent(
     if (!queueItem.ref) {
         throw new Error(`No document reference supplied for queue item ${queueItem.id}`);
     }
+
     try {
         const updateResult = await updateQueueItemIfUserActive({
             queueItemDocument: queueItem.ref,
@@ -941,13 +994,17 @@ async function markRouteDeliverySyncQueueItemProcessedIfCurrent(
             actionDescription,
             isCurrent: currentQueueItem => isSameRouteDeliveryProviderState(currentQueueItem, queueItem),
         });
+
         if (updateResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(`[RouteDeliverySync] Queue item ${queueItem.id} was already advanced or replaced; skipping stale ${actionDescription}.`);
         }
+
         if (updateResult === QueueItemUserGuardedUpdateResult.Updated) recordRouteQueueCompletion(queueItem, additionalData);
+
         return QueueResult.Processed;
     } catch (error) {
         logger.error(`[RouteDeliverySync] Could not complete ${actionDescription} for queue item ${queueItem.id}.`, error);
+
         return QueueResult.Failed;
     }
 }
@@ -971,6 +1028,7 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const route = ROUTE_DELIVERY_SYNC_ROUTES[queueItem.routeId];
+
         if (!route) {
             throw Object.assign(new Error(`Unknown route delivery sync route ${queueItem.routeId}`), {
                 dlqContext: 'UNKNOWN_ROUTE_DELIVERY_SYNC_ROUTE',
@@ -978,20 +1036,25 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const persistedProviderAcceptance = getPersistedProviderAcceptance(queueItem);
+
         if (persistedProviderAcceptance && persistedProviderAcceptance.complete !== false) {
             const finalResult = await finalizeAcceptedRouteDelivery(queueItem, persistedProviderAcceptance);
+
             return finalResult;
         }
+
         if (persistedProviderAcceptance && isProviderOperationInFlightLeaseActive(queueItem)) {
             throw new ProviderOperationStillInFlightError(
                 queueItem.id,
                 Number(queueItem.providerOperationStartedAt),
             );
         }
+
         if (persistedProviderAcceptance?.complete === false) {
             const partialAcceptanceError = buildPartialDestinationProviderAcceptanceError(queueItem);
             logRouteProviderFailureDecision(queueItem, partialAcceptanceError, 'dlq');
             await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(queueItem, partialAcceptanceError));
+
             return moveRouteDeliverySyncQueueItemToDlqIfCurrent(
                 queueItem,
                 partialAcceptanceError,
@@ -999,6 +1062,7 @@ export async function processRouteDeliverySyncQueueItem(
                 partialAcceptanceError.dlqContext,
             );
         }
+
         if (hasUnresolvedDestinationProviderOperation(queueItem)) {
             if (isProviderOperationInFlightLeaseActive(queueItem)) {
                 throw new ProviderOperationStillInFlightError(
@@ -1006,9 +1070,11 @@ export async function processRouteDeliverySyncQueueItem(
                     Number(queueItem.providerOperationStartedAt),
                 );
             }
+
             const unresolvedOperationError = buildUnresolvedDestinationProviderOperationError(queueItem);
             logRouteProviderFailureDecision(queueItem, unresolvedOperationError, 'dlq');
             await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(queueItem, unresolvedOperationError));
+
             return moveRouteDeliverySyncQueueItemToDlqIfCurrent(
                 queueItem,
                 unresolvedOperationError,
@@ -1018,8 +1084,10 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const allowlistConfigError = getRouteDeliverySyncRouteAllowlistConfigError(queueItem.routeId);
+
         if (allowlistConfigError) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'allowlist_misconfigured', allowlistConfigError));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'allowlist_misconfigured',
                 resultStatus: 'skipped',
@@ -1028,6 +1096,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         if (!isRouteDeliverySyncRouteUserAllowlisted(queueItem.routeId, queueItem.userID)) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'user_not_allowlisted', 'User is not allowlisted for this route delivery sync route.'));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'user_not_allowlisted',
                 resultStatus: 'skipped',
@@ -1036,6 +1105,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         if (!(await hasProAccess(queueItem.userID))) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'no_pro_access', 'Route delivery sync is a Pro feature.'));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'no_pro_access',
                 resultStatus: 'skipped',
@@ -1044,6 +1114,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         const enabled = await isRouteDeliverySyncRouteEnabledForUser(queueItem.userID, queueItem.routeId);
         const pendingDisconnectService = await getPendingDisconnectServiceForRoute(queueItem.userID, route);
+
         if (pendingDisconnectService) {
             return deferRouteDeliverySyncQueueItemForPendingDisconnect(
                 queueItem,
@@ -1053,6 +1124,7 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const sourceLifecycle = await recheckRouteDeliverySourceLifecycle(queueItem);
+
         if (sourceLifecycle?.status === 'disconnect_pending') {
             return deferRouteDeliverySyncQueueItemForPendingDisconnect(
                 queueItem,
@@ -1060,6 +1132,7 @@ export async function processRouteDeliverySyncQueueItem(
                 queueItem.sourceServiceName,
             );
         }
+
         if (sourceLifecycle?.status === 'inactive') {
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'source_connection_changed',
@@ -1083,6 +1156,7 @@ export async function processRouteDeliverySyncQueueItem(
                 serviceNames: [route.sourceServiceName, route.destinationServiceName],
                 isCurrent: currentQueueItem => isSameRouteDeliveryProviderState(currentQueueItem, queueItem),
             });
+
             if (routeDisabledResult.result === DisabledSyncRouteTransitionResult.Enabled) {
                 // Route restoration won after the earlier settings read.
                 // Continue with the now-enabled route.
@@ -1119,11 +1193,13 @@ export async function processRouteDeliverySyncQueueItem(
             } else {
                 if (routeDisabledResult.result === DisabledSyncRouteTransitionResult.ProcessedAsDisabled) recordRouteQueueCommit(queueItem, 'skipped');
                 await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'route_disabled', 'Route delivery sync route is disabled in user settings.'));
+
                 return QueueResult.Processed;
             }
         }
 
         const adapter = getRouteSendAdapter(queueItem.destinationServiceName);
+
         if (!adapter) {
             throw Object.assign(new Error(`Unsupported route delivery destination ${queueItem.destinationServiceName}`), {
                 dlqContext: 'UNSUPPORTED_ROUTE_DELIVERY_DESTINATION',
@@ -1142,8 +1218,10 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const preparedRoute = await prepareSavedRouteForSending(queueItem.userID, queueItem.savedRouteID);
+
         if (!hasMatchingSourceProvenance(queueItem, preparedRoute.routeDocument)) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'source_route_mismatch', 'Saved route source metadata no longer matches this route delivery queue item.'));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'source_route_mismatch',
                 resultStatus: 'skipped',
@@ -1151,8 +1229,10 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const currentSourceRevisionKey = getCurrentRouteSourceRevisionKey(queueItem, preparedRoute.routeDocument);
+
         if (currentSourceRevisionKey !== queueItem.sourceRevisionKey) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'stale_source_revision', 'Saved route has a newer source revision than this route delivery queue item.'));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'stale_source_revision',
                 resultStatus: 'skipped',
@@ -1161,6 +1241,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         await assertRouteSendUserActive(queueItem.userID, 'route_delivery_before_context');
         let context: unknown;
+
         try {
             context = await adapter.createContext(queueItem.userID);
         } catch (error) {
@@ -1173,20 +1254,25 @@ export async function processRouteDeliverySyncQueueItem(
             ) {
                 return deferRouteDeliverySyncQueueItemForReconnectRequired(queueItem, bulkWriter);
             }
+
             if (isDestinationAuthRequiredError(error)) {
                 await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'destination_not_connected', toErrorMessage(error)));
+
                 return updateToProcessed(queueItem, bulkWriter, {
                     skippedReason: 'destination_not_connected',
                     resultStatus: 'skipped',
                 });
             }
+
             if (isDestinationPermissionRequiredError(error)) {
                 await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'destination_permission_required', toErrorMessage(error)));
+
                 return updateToProcessed(queueItem, bulkWriter, {
                     skippedReason: 'destination_permission_required',
                     resultStatus: 'skipped',
                 });
             }
+
             throw error;
         }
 
@@ -1202,11 +1288,13 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const operationMarked = await markDestinationProviderOperationInFlight(queueItem);
+
         if (!operationMarked) {
             return QueueResult.Processed;
         }
 
         const sourceLifecycleBeforeSend = await recheckRouteDeliverySourceLifecycle(queueItem);
+
         if (sourceLifecycleBeforeSend?.status === 'disconnect_pending') {
             return deferRouteDeliverySyncQueueItemForPendingDisconnect(
                 queueItem,
@@ -1215,6 +1303,7 @@ export async function processRouteDeliverySyncQueueItem(
                 true,
             );
         }
+
         if (sourceLifecycleBeforeSend?.status === 'inactive') {
             return markRouteDeliverySyncQueueItemProcessedIfCurrent(
                 queueItem,
@@ -1230,6 +1319,7 @@ export async function processRouteDeliverySyncQueueItem(
         providerSendInProgress = true;
         let acceptancePersistedDuringSend = false;
         let providerResult: RouteProviderSendResult;
+
         try {
             providerResult = await sendPreparedRouteToDestination(
                 queueItem.userID,
@@ -1238,14 +1328,17 @@ export async function processRouteDeliverySyncQueueItem(
                 context,
                 async (acceptedResult) => {
                     let persisted: boolean;
+
                     try {
                         persisted = await persistProviderAcceptance(queueItem, acceptedResult);
                     } catch (persistenceError) {
                         throw new RouteProviderAcceptancePersistenceError(acceptedResult, persistenceError);
                     }
+
                     if (!persisted) {
                         throw new RouteProviderAcceptancePersistenceSkippedError();
                     }
+
                     acceptancePersistedDuringSend = true;
                 },
             );
@@ -1253,6 +1346,7 @@ export async function processRouteDeliverySyncQueueItem(
             if (error instanceof RouteProviderAcceptancePersistenceSkippedError) {
                 return QueueResult.Processed;
             }
+
             if (error instanceof RouteProviderAcceptancePersistenceError) {
                 return moveProviderAcceptancePersistenceFailureToDlq(
                     queueItem,
@@ -1261,11 +1355,15 @@ export async function processRouteDeliverySyncQueueItem(
                     bulkWriter,
                 );
             }
+
             throw error;
         }
+
         providerSendInProgress = false;
+
         if (!acceptancePersistedDuringSend) {
             let acceptancePersisted: boolean;
+
             try {
                 acceptancePersisted = await persistProviderAcceptance(queueItem, providerResult);
             } catch (persistenceError) {
@@ -1276,12 +1374,14 @@ export async function processRouteDeliverySyncQueueItem(
                     bulkWriter,
                 );
             }
+
             if (!acceptancePersisted) {
                 return QueueResult.Processed;
             }
         }
 
         const finalResult = await finalizeAcceptedRouteDelivery(queueItem, providerResult);
+
         return finalResult;
     } catch (error) {
         if (error instanceof ProviderOperationStillInFlightError) {
@@ -1300,10 +1400,12 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const partialProviderAcceptance = getPersistedProviderAcceptance(queueItem);
+
         if (partialProviderAcceptance?.complete === false) {
             const partialAcceptanceError = buildPartialDestinationProviderAcceptanceError(queueItem);
             logRouteProviderFailureDecision(queueItem, partialAcceptanceError, 'dlq');
             await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(queueItem, partialAcceptanceError));
+
             return moveRouteDeliverySyncQueueItemToDlqIfCurrent(
                 queueItem,
                 partialAcceptanceError,
@@ -1332,7 +1434,9 @@ export async function processRouteDeliverySyncQueueItem(
             if (isProviderOperationError(error)) {
                 logRouteProviderFailureDecision(queueItem, error, 'skip');
             }
+
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'destination_not_connected', toErrorMessage(error)));
+
             return markRouteDeliverySyncQueueItemProcessedIfCurrent(queueItem, {
                 skippedReason: 'destination_not_connected',
                 resultStatus: 'skipped',
@@ -1343,7 +1447,9 @@ export async function processRouteDeliverySyncQueueItem(
             if (isProviderOperationError(error)) {
                 logRouteProviderFailureDecision(queueItem, error, 'skip');
             }
+
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'destination_permission_required', error.message));
+
             return markRouteDeliverySyncQueueItemProcessedIfCurrent(queueItem, {
                 skippedReason: 'destination_permission_required',
                 resultStatus: 'skipped',
@@ -1352,6 +1458,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         if (isDestinationAuthRequiredError(error)) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'destination_not_connected', toErrorMessage(error)));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'destination_not_connected',
                 resultStatus: 'skipped',
@@ -1360,6 +1467,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         if (isDestinationPermissionRequiredError(error)) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, 'destination_permission_required', toErrorMessage(error)));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: 'destination_permission_required',
                 resultStatus: 'skipped',
@@ -1372,6 +1480,7 @@ export async function processRouteDeliverySyncQueueItem(
             error.reason === 'SOURCE_SERVICE_BLOCKED'
         )) {
             await safelyWriteDeliveryMetadata(() => setSkippedDeliveryMetadata(queueItem, error.reason.toLowerCase(), error.message));
+
             return updateToProcessed(queueItem, bulkWriter, {
                 skippedReason: error.reason.toLowerCase(),
                 resultStatus: 'skipped',
@@ -1379,6 +1488,7 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const normalizedError = toError(error);
+
         if (isDeliveryMetadataPersistenceError(error) && getPersistedProviderAcceptance(queueItem)) {
             logger.warn('[RouteDeliverySync] Retrying delivery metadata persistence without repeating the accepted provider send.', {
                 queueItemId: queueItem.id,
@@ -1386,6 +1496,7 @@ export async function processRouteDeliverySyncQueueItem(
                 destinationServiceName: queueItem.destinationServiceName,
                 providerRouteId: queueItem.destinationProviderRouteId || null,
             });
+
             return increaseRouteDeliverySyncRetryCountIfCurrent(
                 queueItem,
                 normalizedError,
@@ -1396,22 +1507,26 @@ export async function processRouteDeliverySyncQueueItem(
 
         if (providerSendInProgress && isProviderOperationError(error) && error.disposition === 'retryable') {
             await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(queueItem, normalizedError));
+
             const retryResult = await increaseRouteDeliverySyncRetryCountIfCurrent(
                 queueItem,
                 normalizedError,
                 bulkWriter,
                 error.dlqContext || 'DESTINATION_PROVIDER_RETRY_EXHAUSTED',
             );
+
             logRouteProviderFailureDecision(
                 queueItem,
                 error,
                 retryResult === QueueResult.MovedToDLQ ? 'dlq' : 'retry',
             );
+
             return retryResult;
         }
 
         if (!isProviderOperationError(error) && isTransientRouteDeliveryError(error)) {
             await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(queueItem, normalizedError));
+
             return increaseRouteDeliverySyncRetryCountIfCurrent(
                 queueItem,
                 normalizedError,
@@ -1421,6 +1536,7 @@ export async function processRouteDeliverySyncQueueItem(
 
         if (isPermanentRouteSendItemError(error)) {
             await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(queueItem, normalizedError));
+
             return moveRouteDeliverySyncQueueItemToDlqIfCurrent(
                 queueItem,
                 normalizedError,
@@ -1434,12 +1550,15 @@ export async function processRouteDeliverySyncQueueItem(
         }
 
         const dlqContext = (normalizedError as Error & { dlqContext?: string }).dlqContext || getDeadLetterContext(error);
+
         const failedQueueItem = withDestinationProviderOperationDiagnostics(
             queueItem,
             error,
             dlqContext,
         );
+
         await safelyWriteDeliveryMetadata(() => setFailedDeliveryMetadata(failedQueueItem, normalizedError));
+
         return moveRouteDeliverySyncQueueItemToDlqIfCurrent(
             failedQueueItem,
             normalizedError,

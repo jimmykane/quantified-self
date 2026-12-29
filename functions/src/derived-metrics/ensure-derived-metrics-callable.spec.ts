@@ -14,19 +14,24 @@ vi.mock('firebase-functions/v2/https', async (importOriginal) => ({
     ...await importOriginal<typeof import('firebase-functions/v2/https')>(),
     onCall: vi.fn((_options, handler) => handler),
 }));
+
 vi.mock('firebase-admin', () => ({ firestore: mocks.firestore }));
+
 vi.mock('./derived-metrics.service', () => ({ markDerivedMetricsDirtyAndMaybeQueue: mocks.markDirty }));
+
 vi.mock('../mcp/data.service', () => ({ isMcpTrainingMetricPayloadReadable: vi.fn(() => false) }));
 
 import { ensureDerivedMetrics } from './ensure-derived-metrics';
 
 const invoke = ensureDerivedMetrics as unknown as (request: unknown) => Promise<unknown>;
+
 const request = () => ({
     auth: { uid: 'synthetic-private-owner', token: { email: 'private@example.invalid' } },
     app: { appId: 'synthetic-private-app', token: 'synthetic-private-token' },
     data: { metricKinds: [DERIVED_METRIC_KINDS.FormNow], privateValue: 'synthetic-private-payload' },
     rawRequest: { headers: { authorization: 'synthetic-private-credentials' } },
 });
+
 const response = { accepted: true, queued: true, generation: 2, metricKinds: [DERIVED_METRIC_KINDS.FormNow] };
 
 describe('ensureDerivedMetrics rejection diagnostics', () => {

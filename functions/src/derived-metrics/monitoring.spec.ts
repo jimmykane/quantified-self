@@ -3,6 +3,7 @@ import * as logger from 'firebase-functions/logger';
 import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metrics';
 import { observeDerivedMetricAttempt, recordDerivedIngress, recordDerivedMetricCommit,
     recordDerivedMetricsSample, recordDerivedMetricsUnavailable } from './monitoring';
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
 
 describe('derived metrics privacy-safe observations', () => {
@@ -37,10 +38,12 @@ describe('derived metrics privacy-safe observations', () => {
         const sample = { state: 'queued' as const, pendingSample: 0, ageLowerBoundMs: 0, unknownSample: 0, excludedSample: 0, truncated: false };
         recordDerivedMetricsSample({ ...sample, uid: 'private-owner-canary' } as typeof sample);
         expect(logger.info).toHaveBeenLastCalledWith('[DerivedMetrics]', expect.objectContaining({ pendingSample: 0, ageLowerBoundMs: 0 }));
+
         for (const extra of [{ unknownSample: 1 }, { truncated: true }]) {
             recordDerivedMetricsSample({ ...sample, ...extra });
             expect(vi.mocked(logger.info).mock.calls.at(-1)![1]).not.toHaveProperty('pendingSample');
         }
+
         recordDerivedMetricsSample({ ...sample, truncated: true, pendingSample: 1, ageLowerBoundMs: 1_800_000 });
         expect(logger.info).toHaveBeenLastCalledWith('[DerivedMetrics]', expect.objectContaining({ pendingSample: 1, ageLowerBoundMs: 1_800_000 }));
         expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain('private-owner-canary');

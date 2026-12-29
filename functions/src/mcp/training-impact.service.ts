@@ -32,12 +32,14 @@ export const MCP_TRAINING_IMPACT_MAX_ACTIVITIES = 32;
 export const MCP_TRAINING_IMPACT_SCHEMA_VERSION = 1 as const;
 
 export type McpTrainingImpactMode = 'session' | 'day';
+
 export type McpTrainingImpactStatus =
   | 'ready'
   | 'partial'
   | 'updating'
   | 'unavailable'
   | 'excluded';
+
 export type McpTrainingImpactReason =
   | 'partial_coverage'
   | 'form_updating'
@@ -169,9 +171,11 @@ interface TrainingImpactCounts {
 
 function chunkValues<T>(values: readonly T[]): T[][] {
   const chunks: T[][] = [];
+
   for (let offset = 0; offset < values.length; offset += FIRESTORE_IN_LIMIT) {
     chunks.push(values.slice(offset, offset + FIRESTORE_IN_LIMIT));
   }
+
   return chunks;
 }
 
@@ -182,6 +186,7 @@ export const firestoreTrainingImpactReads: McpTrainingImpactReads = {
   )).shouldSkip,
   fetchActivities: async (uid, activityIds) => {
     const uniqueIds = [...new Set(activityIds)];
+
     const snapshots = await Promise.all(chunkValues(uniqueIds).map(ids => (
       admin.firestore()
         .collection('users')
@@ -196,6 +201,7 @@ export const firestoreTrainingImpactReads: McpTrainingImpactReads = {
         )
         .get()
     )));
+
     return snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -203,6 +209,7 @@ export const firestoreTrainingImpactReads: McpTrainingImpactReads = {
   },
   fetchEvents: async (uid, eventIds) => {
     const uniqueIds = [...new Set(eventIds)];
+
     const snapshots = await Promise.all(chunkValues(uniqueIds).map(ids => (
       admin.firestore()
         .collection('users')
@@ -212,6 +219,7 @@ export const firestoreTrainingImpactReads: McpTrainingImpactReads = {
         .select('mergeType', 'isMerge', 'startDate', 'endDate', 'stats', 'type')
         .get()
     )));
+
     return snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -225,6 +233,7 @@ export const firestoreTrainingImpactReads: McpTrainingImpactReads = {
       .collection('derivedMetrics')
       .doc(DERIVED_METRIC_KINDS.Form)
       .get();
+
     return snapshot.exists
       ? snapshot.data() as Record<string, unknown>
       : null;
@@ -233,16 +242,19 @@ export const firestoreTrainingImpactReads: McpTrainingImpactReads = {
 
 function requireRealLocalDate(value: string | null): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+
   if (!match) {
     throw new McpTrainingImpactError(
       'invalid_request',
       'Day Training impact requires a real localDate in YYYY-MM-DD format.',
     );
   }
+
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
   const parsed = new Date(Date.UTC(year, month - 1, day));
+
   if (
     parsed.getUTCFullYear() !== year
     || parsed.getUTCMonth() !== month - 1
@@ -253,17 +265,20 @@ function requireRealLocalDate(value: string | null): string {
       'Day Training impact requires a real localDate in YYYY-MM-DD format.',
     );
   }
+
   return value as string;
 }
 
 function requireTimeZone(value: string | null): string {
   const normalized = `${value || ''}`.trim();
+
   if (!isValidIanaTimeZone(normalized)) {
     throw new McpTrainingImpactError(
       'invalid_request',
       'Day Training impact requires a valid IANA timeZone.',
     );
   }
+
   return normalized;
 }
 
@@ -274,12 +289,14 @@ function localDateForTime(timeMs: number, timeZone: string): string {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(timeMs).map(part => [part.type, part.value]));
+
   if (!parts.year || !parts.month || !parts.day) {
     throw new McpTrainingImpactError(
       'temporarily_unavailable',
       'Training impact could not resolve the selected calendar date.',
     );
   }
+
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
@@ -287,14 +304,17 @@ function timestampMs(value: unknown): number | null {
   if (value instanceof Date) {
     return Number.isSafeInteger(value.getTime()) ? value.getTime() : null;
   }
+
   if (
     value
     && typeof value === 'object'
     && typeof (value as { toMillis?: unknown }).toMillis === 'function'
   ) {
     const result = Number((value as { toMillis: () => unknown }).toMillis());
+
     return Number.isSafeInteger(result) ? result : null;
   }
+
   return typeof value === 'number' && Number.isSafeInteger(value)
     ? value
     : null;
@@ -302,6 +322,7 @@ function timestampMs(value: unknown): number | null {
 
 function utcDayMs(timeMs: number): number {
   const date = new Date(timeMs);
+
   return Date.UTC(
     date.getUTCFullYear(),
     date.getUTCMonth(),
@@ -372,12 +393,14 @@ function result(
     sessionRole,
     outcomes,
   };
+
   if (Buffer.byteLength(JSON.stringify(output), 'utf8') > TRAINING_IMPACT_RESPONSE_MAX_BYTES) {
     throw new McpTrainingImpactError(
       'query_too_large',
       'The Training impact response exceeds the processing limit.',
     );
   }
+
   return output;
 }
 
@@ -398,6 +421,7 @@ function formSnapshotState(snapshot: Record<string, unknown> | null):
   | { status: 'ready'; payload: DerivedFormMetricPayload }
   | { status: 'updating' | 'failed'; payload: null } {
   if (snapshot?.status === 'failed') return { status: 'failed', payload: null };
+
   if (
     !snapshot
     || snapshot.status !== 'ready'
@@ -407,10 +431,13 @@ function formSnapshotState(snapshot: Record<string, unknown> | null):
   ) {
     return { status: 'updating', payload: null };
   }
+
   const parsed = resolveDerivedFormMetricPayload(snapshot.payload);
+
   if (!parsed) {
     return { status: 'updating', payload: null };
   }
+
   return {
     status: 'ready',
     payload: parsed,
@@ -433,15 +460,18 @@ function validateInput(input: McpTrainingImpactInput): {
       `Choose between 1 and ${MCP_TRAINING_IMPACT_MAX_ACTIVITIES} completed activities.`,
     );
   }
+
   const uniqueReferences = new Set(input.references.map(reference => (
     `${reference.activityId}\0${reference.eventId}`
   )));
+
   if (uniqueReferences.size !== input.references.length) {
     throw new McpTrainingImpactError(
       'invalid_request',
       'Training impact activity references must be unique.',
     );
   }
+
   if (input.mode === 'session') {
     if (
       input.references.length !== 1
@@ -453,8 +483,10 @@ function validateInput(input: McpTrainingImpactInput): {
         'Session Training impact requires exactly one activity and no day fields.',
       );
     }
+
     return { localDate: null, timeZone: null };
   }
+
   return {
     localDate: requireRealLocalDate(input.localDate),
     timeZone: requireTimeZone(input.timeZone),
@@ -472,31 +504,38 @@ async function loadCandidates(
     reads.fetchEvents(input.uid, input.references.map(reference => reference.eventId)),
     reads.fetchLoadMetadata?.(input.uid, input.references.map(reference => reference.eventId)) ?? Promise.resolve(new Map<string, TrainingLoadMetadata>()),
   ]);
+
   const activities = new Map(activityDocuments.map(document => [document.id, document.data]));
   const events = new Map(eventDocuments.map(document => [document.id, document.data]));
+
   return input.references.map((reference) => {
     const activity = activities.get(reference.activityId);
     const event = events.get(reference.eventId);
+
     if (!activity || !event || activity.eventID !== reference.eventId) {
       throw new McpTrainingImpactError(
         'detail_not_available',
         'The selected completed activity is not available.',
       );
     }
+
     const startTimeMs = timestampMs(activity.startDate);
     const endTimeMs = timestampMs(activity.endDate);
+
     if (startTimeMs === null) {
       throw new McpTrainingImpactError(
         'detail_not_available',
         'The selected completed activity has no usable Training day.',
       );
     }
+
     if (endTimeMs !== null && endTimeMs < startTimeMs) {
       throw new McpTrainingImpactError(
         'detail_not_available',
         'The selected completed activity has no usable completion time.',
       );
     }
+
     if (
       input.mode === 'day'
       && localDateForTime(startTimeMs, timeZone as string) !== localDate
@@ -506,14 +545,18 @@ async function loadCandidates(
         'Every day Training impact activity must belong to the selected localDate and timeZone.',
       );
     }
+
     const metadata = loadMetadata.get(reference.eventId);
     const leg = Object.values(metadata?.legs ?? {}).find(item => item.activityId === reference.activityId);
+
     const modeled = resolveEffectiveTrainingLoad({}, metadata,
       [{ ...activity, id: reference.activityId }], reference.activityId);
+
     const sourceUpdating = modeled.status !== 'excluded' && (
       modeled.reasons.includes('source-updating')
       || (!!metadata?.parentFingerprint && metadata.parentFingerprint !== trainingLoadSourceFingerprint(event))
       || (!!leg?.sourceFingerprint && leg.sourceFingerprint !== trainingLoadSourceFingerprint(activity)));
+
     return {
       trainingStressScore: modeled.score,
       sourceUpdating,
@@ -534,19 +577,23 @@ export async function getMcpTrainingImpact(
   reads: McpTrainingImpactReads,
 ): Promise<McpTrainingImpactResult> {
   const normalized = validateInput(input);
+
   if (!await reads.activeOwner(input.uid)) {
     throw new McpTrainingImpactError(
       'temporarily_unavailable',
       'Training impact is unavailable for this account.',
     );
   }
+
   const candidates = await loadCandidates(
     input,
     reads,
     normalized.localDate,
     normalized.timeZone,
   );
+
   const counts = emptyCounts(candidates.length);
+
   const eligible = candidates.filter((candidate) => {
     if (candidate.exclusion) {
       counts.excludedSessionCount += 1;
@@ -574,19 +621,24 @@ export async function getMcpTrainingImpact(
   // pending source validation, not evidence that the activity has no load.
   if (candidates.some(candidate => !candidate.exclusion && candidate.sourceUpdating)) {
     counts.unavailableSessionCount = counts.eligibleSessionCount;
+
     if (!await reads.activeOwner(input.uid)) {
       throw new McpTrainingImpactError('temporarily_unavailable', 'Training impact is unavailable for this account.');
     }
+
     return result({ ...input, ...normalized }, 'updating', 'form_updating', counts);
   }
 
   if (!eligible.length) {
     const onlyExcluded = counts.excludedSessionCount === counts.requestedSessionCount;
     const onlyMissing = counts.missingTssSessionCount === counts.requestedSessionCount;
+
     const onlyBenchmarkOrMerge = counts.benchmarkOrMergeSessionCount
       === counts.requestedSessionCount;
+
     const onlyNotCompleted = counts.notCompletedSessionCount
       === counts.requestedSessionCount;
+
     const reason: McpTrainingImpactReason = onlyBenchmarkOrMerge
       ? 'benchmark_or_merge'
       : onlyNotCompleted
@@ -594,12 +646,14 @@ export async function getMcpTrainingImpact(
       : onlyMissing && input.mode === 'session'
         ? 'missing_tss'
         : 'no_usable_sessions';
+
     if (!await reads.activeOwner(input.uid)) {
       throw new McpTrainingImpactError(
         'temporarily_unavailable',
         'Training impact is unavailable for this account.',
       );
     }
+
     return result(
       { ...input, ...normalized },
       onlyExcluded ? 'excluded' : 'unavailable',
@@ -609,20 +663,25 @@ export async function getMcpTrainingImpact(
   }
 
   const rawSnapshot = await reads.fetchFormSnapshot(input.uid);
+
   // User exclusion may have removed prior modeled load, so it still waits for
   // Form. Benchmarks and incomplete selections cannot hold up other sessions.
   const hasNewerLoad = candidates.some(candidate =>
     (candidate.exclusion === null || candidate.exclusion === 'user_excluded')
     && candidate.loadUpdatedAtMs > (timestampMs(rawSnapshot?.updatedAtMs) ?? 0));
+
   const snapshot = formSnapshotState(hasNewerLoad ? null : rawSnapshot);
+
   if (snapshot.status !== 'ready') {
     counts.unavailableSessionCount = counts.eligibleSessionCount;
+
     if (!await reads.activeOwner(input.uid)) {
       throw new McpTrainingImpactError(
         'temporarily_unavailable',
         'Training impact is unavailable for this account.',
       );
     }
+
     return result(
       { ...input, ...normalized },
       snapshot.status === 'failed' ? 'unavailable' : 'updating',
@@ -633,35 +692,45 @@ export async function getMcpTrainingImpact(
 
   const requestedDays = eligible.map(candidate => candidate.dayMs);
   const latestRequestedDay = Math.max(...requestedDays);
+
   const points = buildTrainingLoadPoints(
     snapshot.payload.dailyLoads,
     Math.max(snapshot.payload.rangeEndDayMs ?? latestRequestedDay, latestRequestedDay),
   );
+
   const selectedLoadByDay = eligible.reduce((totals, candidate) => {
     const total = totals.get(candidate.dayMs) ?? { load: 0, count: 0 };
     total.load += candidate.trainingStressScore;
     total.count++;
     totals.set(candidate.dayMs, total);
+
     return totals;
   }, new Map<number, { load: number; count: number }>());
+
   const impacts: TrainingSessionLoadImpact[] = [];
   let hasUpdatingUnavailable = false;
+
   for (const candidate of eligible) {
     const outsideEarlierRange = snapshot.payload.rangeStartDayMs !== null
       && candidate.dayMs < snapshot.payload.rangeStartDayMs;
+
     const outsideLaterRange = snapshot.payload.rangeEndDayMs !== null
       && candidate.dayMs > snapshot.payload.rangeEndDayMs;
+
     if (outsideEarlierRange) {
       counts.unavailableSessionCount += 1;
       continue;
     }
+
     if (outsideLaterRange) {
       counts.unavailableSessionCount += 1;
       hasUpdatingUnavailable = true;
       continue;
     }
+
     const dayImpact = resolveTrainingLoadDayImpact(points, candidate.dayMs);
     const selected = selectedLoadByDay.get(candidate.dayMs)!;
+
     if (
       dayImpact
       && !isTrainingLoadWithinTotal(selected.load, dayImpact.trainingStressScore, selected.count)
@@ -670,27 +739,34 @@ export async function getMcpTrainingImpact(
       hasUpdatingUnavailable = true;
       continue;
     }
+
     const impact = dayImpact
       ? buildTrainingSessionLoadImpact(candidate.trainingStressScore, dayImpact)
       : null;
+
     if (!impact) {
       counts.unavailableSessionCount += 1;
       hasUpdatingUnavailable = true;
       continue;
     }
+
     impacts.push(impact);
   }
+
   counts.modeledSessionCount = impacts.length;
+
   if (!impacts.length) {
     const unavailableReason: McpTrainingImpactReason = hasUpdatingUnavailable
       ? 'form_updating'
       : 'training_day_not_available';
+
     if (!await reads.activeOwner(input.uid)) {
       throw new McpTrainingImpactError(
         'temporarily_unavailable',
         'Training impact is unavailable for this account.',
       );
     }
+
     return result(
       { ...input, ...normalized },
       unavailableReason === 'form_updating' ? 'updating' : 'unavailable',
@@ -710,19 +786,23 @@ export async function getMcpTrainingImpact(
     atlContribution: 0,
     formContribution: 0,
   });
+
   const outcomes = [...new Map(impacts.map(impact => [
     impact.day.dayMs,
     impact.day,
   ])).values()]
     .sort((left, right) => left.dayMs - right.dayMs)
     .map(projectOutcome);
+
   const partial = counts.modeledSessionCount < counts.requestedSessionCount;
+
   if (!await reads.activeOwner(input.uid)) {
     throw new McpTrainingImpactError(
       'temporarily_unavailable',
       'Training impact is unavailable for this account.',
     );
   }
+
   return result(
     { ...input, ...normalized },
     partial ? 'partial' : 'ready',

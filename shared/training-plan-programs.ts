@@ -2,6 +2,7 @@ export type TrainingProgram = {
   id: string; version: number; name: string; description: string; cycle?: boolean; fourth?: boolean;
   easy: number; steady: number; long: number[]; finishMeters?: number;
 };
+
 export const TRAINING_PROGRAMS: TrainingProgram[] = [
   { id: 'first-run', version: 1, name: 'First 30-Minute Run', description: 'For walkers comfortable with a 30-minute walk. Build toward running continuously at a conversational effort.',
     easy: 20, steady: 20, long: [20,22,24,20,25,26,24,28,30] },

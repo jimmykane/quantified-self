@@ -21,12 +21,14 @@ export const deleteSelf = functions
                 'The function must be called from an allowed origin.'
             );
         }
+
         if (!context.auth) {
             throw new functions.https.HttpsError(
                 'failed-precondition',
                 'The function must be called while authenticated.'
             );
         }
+
         if (!context.app) {
             throw new functions.https.HttpsError(
                 'failed-precondition',
@@ -41,6 +43,7 @@ export const deleteSelf = functions
 
         try {
             let userEmail: string | undefined;
+
             try {
                 const userRecord = await admin.auth().getUser(uid);
                 userEmail = userRecord.email ?? undefined;
@@ -52,6 +55,7 @@ export const deleteSelf = functions
                 const pendingMarker = pendingAccountDeletionMarker('deleteSelf');
                 await firestore.runTransaction(async transaction => {
                     const existing = await transaction.get(deletionMarkerRef);
+
                     // Another deletion can complete after the Auth lookup. Always
                     // preserve its verified receipt atomically: a repeated deleteUser
                     // may find Auth absent and emit no new event to finish a reset fence.

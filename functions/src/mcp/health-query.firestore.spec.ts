@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocumentReference, DocumentSnapshot, Firestore, Query } from 'firebase-admin/firestore';
+
 const { firestoreMock } = vi.hoisted(() => ({ firestoreMock: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: firestoreMock }));
+
 import { createMcpDataService } from './data.service';
 
 // Real SDK query construction and snapshot cursors, with network I/O stubbed.
@@ -9,10 +12,13 @@ import { createMcpDataService } from './data.service';
 const factory = DocumentSnapshot as typeof DocumentSnapshot & {
   fromObject(ref: DocumentReference, data: Record<string, unknown>): DocumentSnapshot;
 };
+
 function selectFields(raw: Record<string, unknown>, fields: string[]) {
   const selected: Record<string, unknown> = {};
+
   for (const field of fields) {
     const parts = field.split('.');
+
     if (parts.length === 1) {
       if (raw[field] !== undefined) selected[field] = raw[field];
     } else {
@@ -20,6 +26,7 @@ function selectFields(raw: Record<string, unknown>, fields: string[]) {
       (selected[parts[0]] as Record<string, unknown>)[parts[1]] = (raw[parts[0]] as Record<string, unknown>)[parts[1]];
     }
   }
+
   return selected;
 }
 
@@ -31,15 +38,18 @@ describe('MCP Health Firestore adapter', () => {
     const select = vi.spyOn(Query.prototype, 'select');
     const where = vi.spyOn(Query.prototype, 'where');
     const startAfter = vi.spyOn(Query.prototype, 'startAfter');
+
     const docGet = vi.spyOn(DocumentReference.prototype, 'get').mockResolvedValue(
       factory.fromObject(db.doc('users/fixture-owner'), { settings: { unitSettings: {} } }),
     );
+
     const write = vi.spyOn(DocumentReference.prototype, 'set');
     const collection = db.collection('users').doc('fixture-owner').collection('healthSourceRecords');
     const revision = { order: 1, token: 'private-token', digest: 'private-digest' };
     let offset = 0;
     vi.spyOn(Query.prototype, 'get').mockImplementation(async () => {
       const fields = select.mock.calls.at(-1) as string[];
+
       const docs = Array.from({ length: Math.min(32, count - offset) }, (_, i) => {
         const raw = {
           userID: 'fixture-owner', schemaVersion: 1, kind: 'daily_summary', calendarDate: '2026-09-01',
@@ -52,15 +62,20 @@ describe('MCP Health Firestore adapter', () => {
             native: { metric: 'private-native', value: 60 } }],
           device: { displayName: 'private-device' },
         };
+
         return factory.fromObject(collection.doc(`private-${offset + i}`), selectFields(raw, fields));
       });
+
       offset += docs.length;
+
       return { docs } as Awaited<ReturnType<Query['get']>>;
     });
+
     const result = await createMcpDataService().queryHealthMetric({
       uid: 'fixture-owner', metricId: 'heart_rate', startDate: '2026-09-01', endDate: '2026-09-02',
       mode: 'summaries', maxPoints: 200, measurementsAllowed: false,
     });
+
     expect(result.recordsRead).toBe(count);
     expect(result.series[0]?.readingCount ?? 0).toBe(count);
     expect(startAfter).toHaveBeenCalledTimes(Math.floor(count / 32));

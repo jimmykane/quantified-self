@@ -13,6 +13,7 @@ import { HRV_PERSONAL_RANGE_VARIANTS } from './personal-metric-range';
 
 /** Read-time evidence only. Never persist these identities or expose them through MCP. */
 export type NightlyHrvSleepSession = SleepSession & { nightlyHrvSourceKey?: string };
+
 export interface NightlyHrvRecord {
   userID: string;
   schemaVersion: number;
@@ -23,6 +24,7 @@ export interface NightlyHrvRecord {
   endTimeMs: number;
   metrics: HealthMetricEntry[];
 }
+
 export const NIGHTLY_HRV_LIMITS = Object.freeze({ records: 2048, bytes: 16 * 1024 * 1024, pageSize: 32 });
 
 export function healthAccountIdentityParts(uid: string, provider: string, providerAccountId: string): string[] {
@@ -32,9 +34,11 @@ export function healthAccountIdentityParts(uid: string, provider: string, provid
 /** Exactly the shared Health writer's JSON-framed, SHA-256 account identity. */
 export async function nightlyHealthAccountKey(uid: string, provider: string, providerAccountId: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
+
   if (!subtle) throw new Error('Secure Health account matching is unavailable.');
   const bytes = new TextEncoder().encode(JSON.stringify(healthAccountIdentityParts(uid, provider, providerAccountId)));
   const digest = await subtle.digest('SHA-256', bytes);
+
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
@@ -56,15 +60,19 @@ export function positiveNightlyHrv(value: unknown): value is number {
 
 export function sleepHrvSourceKey(session: NightlyHrvSleepSession): string | undefined {
   if (session.nightlyHrvSourceKey) return session.nightlyHrvSourceKey;
+
   const field = positiveNightlyHrv(session.vitals?.averageHrvMs) ? 'average'
     : positiveNightlyHrv(session.vitals?.overnightHrvMs) ? 'overnight' : null;
+
   return field ? JSON.stringify(['sleep', sleepEvidenceSourceKey(session), field]) : undefined;
 }
 
 export function isSleepAverageHrvSourceKey(sourceKey: string | null | undefined): boolean {
   if (!sourceKey) return false;
+
   try {
     const parts = JSON.parse(sourceKey) as unknown;
+
     return Array.isArray(parts) && parts.length === 3 && parts[0] === 'sleep' && parts[2] === 'average';
   } catch {
     return false;
@@ -81,22 +89,30 @@ export function aggregateNightlyHrvEvidence<T extends {
   options: { requireEveryPoint?: boolean } = {},
 ): { averageHrvMs: number | null; hrvSampleCount?: number; hrvSourceKey?: string } {
   const values = points.filter(point => positiveNightlyHrv(point.averageHrvMs));
+
   if (options.requireEveryPoint && values.length !== points.length) return { averageHrvMs: null };
   const keys = new Set(values.map(point => point.hrvSourceKey));
+
   if (!values.length || keys.size !== 1) return { averageHrvMs: null };
   const hrvSourceKey = values[0].hrvSourceKey;
+
   const sampleCounts = values.map(point => point.hrvSampleCount)
     .filter((value): value is number => Number.isSafeInteger(value) && (value as number) > 0);
+
   if (values.length > 1 && sampleCounts.length !== values.length) {
     const distinctValues = new Set(values.map(point => point.averageHrvMs));
+
     if (distinctValues.size !== 1) return { averageHrvMs: null };
   }
+
   const hrvSampleCount = sampleCounts.length === values.length
     ? sampleCounts.reduce((sum, value) => sum + value, 0)
     : undefined;
+
   const averageHrvMs = hrvSampleCount
     ? values.reduce((sum, point, index) => sum + point.averageHrvMs! * sampleCounts[index], 0) / hrvSampleCount
     : values[0].averageHrvMs!;
+
   return {
     averageHrvMs,
     ...(hrvSampleCount !== undefined ? { hrvSampleCount } : {}),
@@ -133,9 +149,11 @@ function nightlyHrvSleepCandidateGroups(
     const sleepDate = resolveSleepDisplayDate(session);
     const startTimeMs = resolveSleepEffectiveStartTimeMs(session);
     const endTimeMs = session.endTimeMs;
+
     if (session.isNap || !provider || !validDate(sleepDate)
       || !validTimestamp(startTimeMs) || !validTimestamp(endTimeMs)
       || endTimeMs <= startTimeMs) return;
+
     const candidate: NightlyHrvSleepCandidate = {
       index,
       provider,
@@ -147,13 +165,17 @@ function nightlyHrvSleepCandidateGroups(
       startTimeMs,
       endTimeMs,
     };
+
     if (provider === SLEEP_PROVIDERS.SuuntoApp) {
       suunto.push(candidate);
+
       return;
     }
+
     const key = JSON.stringify([sleepEvidenceSourceKey(session), sleepDate]);
     other.set(key, [...(other.get(key) || []), candidate]);
   });
+
   return [
     ...other.values(),
     ...groupCanonicalSleepNightFragments(suunto),
@@ -164,11 +186,14 @@ export function nightlyHrvDateRange(sessions: readonly SleepSession[]): { startD
   const dates = nightlyHrvSleepCandidateGroups(sessions).flatMap(group => {
     if (!group[0]?.providerUserId || group.some(candidate => {
       const session = sessions[candidate.index];
+
       return positiveNightlyHrv(session.vitals?.averageHrvMs)
         || positiveNightlyHrv(session.vitals?.overnightHrvMs);
     })) return [];
+
     return [group[0].sleepDate];
   }).sort();
+
   return dates.length ? { startDate: dates[0], endDate: dates[dates.length - 1] } : null;
 }
 
@@ -192,9 +217,11 @@ export async function enrichSleepWithNightlyHrv(
 ): Promise<NightlyHrvSleepSession[]> {
   assertNightlyHrvRecordBudget(records);
   const sessions = input.map(session => decodeSleepSessionSportsLibData(session));
+
   if (!records.length) return sessions;
   const accountKeys = new Map<string, Promise<string>>();
   const result: NightlyHrvSleepSession[] = [...sessions];
+
   const groups = [] as Array<{
     candidates: NightlyHrvSleepCandidate[];
     latest: NightlyHrvSleepCandidate;
@@ -203,14 +230,18 @@ export async function enrichSleepWithNightlyHrv(
     identity: string;
     hasNativeHrv: boolean;
   }>;
+
   for (const candidates of nightlyHrvSleepCandidateGroups(sessions)) {
     const latest = [...candidates].sort((left, right) => right.endTimeMs - left.endTimeMs
       || right.startTimeMs - left.startTimeMs
       || (sessions[right.index].id || '').localeCompare(sessions[left.index].id || ''))[0];
+
     const session = sessions[latest.index];
     const providerAccountId = session.source.providerUserId;
+
     if (!providerAccountId || providerAccountId.length > 1024 || (session.userID && session.userID !== uid)) continue;
     const identity = sleepEvidenceSourceKey(session);
+
     if (!accountKeys.has(identity)) accountKeys.set(identity, nightlyHealthAccountKey(uid, session.source.provider, providerAccountId));
     const accountKey = await accountKeys.get(identity)!;
     groups.push({ candidates, latest, session, accountKey, identity,
@@ -230,11 +261,13 @@ export async function enrichSleepWithNightlyHrv(
         || record.endTimeMs <= record.startTimeMs
         || !candidates.some(candidate => record.startTimeMs < candidate.endTimeMs && record.endTimeMs > candidate.startTimeMs)) continue;
       const previousGroup = matchedGroup.get(record);
+
       if (previousGroup === undefined) matchedGroup.set(record, groupIndex);
       else if (previousGroup !== groupIndex) matchedGroup.set(record, null);
     }
   });
   const uniqueRecords = groups.map(() => [] as NightlyHrvRecord[]);
+
   for (const [record, groupIndex] of matchedGroup) {
     if (groupIndex !== null) uniqueRecords[groupIndex].push(record);
   }
@@ -242,10 +275,13 @@ export async function enrichSleepWithNightlyHrv(
   groups.forEach(({ latest, session, identity, hasNativeHrv }, groupIndex) => {
     if (hasNativeHrv) return;
     const candidates = new Map<string, Set<number>>();
+
     for (const record of uniqueRecords[groupIndex]) {
       for (const raw of record.metrics) {
         let entry: HealthMetricEntry;
+
         try { entry = decodeHealthMetricSportsLibData(raw); } catch { continue; }
+
         if (entry.kind !== 'value' || entry.metricId !== 'heart_rate_variability'
           || entry.normalizationStatus !== 'canonical' || entry.valueType !== 'number'
           || entry.canonical?.unit !== HEALTH_UNITS.Millisecond || !positiveNightlyHrv(entry.canonical.value)
@@ -253,15 +289,19 @@ export async function enrichSleepWithNightlyHrv(
           || !['provider_summary', 'recorded'].includes(entry.origin)
           || !['provider_calculated', 'device'].includes(entry.recordingMethod)) continue;
         const key = JSON.stringify(['health', identity, entry.semanticVariant, entry.aggregation, entry.origin, entry.recordingMethod]);
+
         if (!candidates.has(key)) candidates.set(key, new Set());
         candidates.get(key)!.add(entry.canonical.value);
       }
     }
+
     if (candidates.size !== 1) return;
     const [sourceKey, values] = [...candidates][0];
+
     if (values.size !== 1) return;
     result[latest.index] = { ...session, nightlyHrvSourceKey: sourceKey,
       vitals: { ...session.vitals, overnightHrvMs: [...values][0] } };
   });
+
   return result;
 }

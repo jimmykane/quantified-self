@@ -41,23 +41,28 @@ function createInMemoryCoordinator(initialToken: StoredToken) {
   let tokenRootData: Record<string, unknown> = {};
   let tokenRootExists = false;
   let deletionInProgress = false;
+
   const companionWrites: Array<{
     ref: admin.firestore.DocumentReference;
     data: Record<string, unknown>;
     options: { merge: boolean };
   }> = [];
+
   let transactionTail = Promise.resolve();
   const userRef = { id: 'user-1', path: 'users/user-1' } as unknown as admin.firestore.DocumentReference;
   const tombstoneRef = { id: 'user-1', path: 'userDeletionTombstones/user-1' } as unknown as admin.firestore.DocumentReference;
   const tokenRootRef = { id: 'user-1', path: 'testTokens/user-1' } as unknown as admin.firestore.DocumentReference;
+
   const ref = {
     path: 'testTokens/user-1/tokens/token-1',
     parent: { parent: tokenRootRef },
   } as unknown as admin.firestore.DocumentReference;
+
   const db: InMemoryFirestore = {
     collection: (collectionName: string) => ({
       doc: (id: string) => {
         if (collectionName === 'users' && id === 'user-1') return userRef;
+
         if (collectionName === 'userDeletionTombstones' && id === 'user-1') return tombstoneRef;
         throw new Error(`Unexpected document lookup: ${collectionName}/${id}`);
       },
@@ -68,18 +73,21 @@ function createInMemoryCoordinator(initialToken: StoredToken) {
           if (requestedRef === userRef) {
             return { exists: true, data: () => ({}) };
           }
+
           if (requestedRef === tombstoneRef) {
             return {
               exists: deletionInProgress,
               data: () => deletionInProgress ? { expireAt: Date.now() + 60_000 } : undefined,
             };
           }
+
           if (requestedRef === tokenRootRef) {
             return {
               exists: tokenRootExists,
               data: () => tokenRootExists ? { ...tokenRootData } : undefined,
             };
           }
+
           return {
             exists: storedToken !== null,
             data: () => storedToken ? { ...storedToken } : undefined,
@@ -87,6 +95,7 @@ function createInMemoryCoordinator(initialToken: StoredToken) {
         },
         update: (_ref: unknown, update: Record<string, unknown>) => {
           if (!storedToken) throw new Error('missing token');
+
           for (const [key, value] of Object.entries(update)) {
             if (isDeleteTransform(value)) {
               delete storedToken[key];
@@ -99,7 +108,9 @@ function createInMemoryCoordinator(initialToken: StoredToken) {
           companionWrites.push({ ref: writeRef, data, options });
         },
       }));
+
       transactionTail = execution.then(() => undefined, () => undefined);
+
       return execution;
     },
   };
@@ -206,10 +217,13 @@ describe('token refresh coordinator', () => {
     const store = createInMemoryCoordinator(token());
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     store.setTokenRoot({ activeOAuthCredentialGeneration: 'generation-1' });
+
     const claim = await store.coordinator.claim(store.ref, credential, Date.now(), {
       expectedActiveOAuthCredentialGeneration: 'generation-1',
     });
+
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
 
     store.setTokenRoot({ activeOAuthCredentialGeneration: 'generation-2' });
@@ -252,6 +266,7 @@ describe('token refresh coordinator', () => {
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     const claim = await store.coordinator.claim(store.ref, credential, 1_000);
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
 
     store.setStoredToken(token({
@@ -280,7 +295,9 @@ describe('token refresh coordinator', () => {
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     const claim = await store.coordinator.claim(store.ref, credential, Date.now());
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
+
     const metaRef = {
       path: 'users/user-1/meta/wahooAPI',
     } as unknown as admin.firestore.DocumentReference;
@@ -305,6 +322,7 @@ describe('token refresh coordinator', () => {
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     const claim = await store.coordinator.claim(store.ref, credential, Date.now());
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
     store.beginExplicitDisconnect('disconnect-operation-1');
 
@@ -321,10 +339,13 @@ describe('token refresh coordinator', () => {
     const store = createInMemoryCoordinator(token());
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     store.beginExplicitDisconnect('disconnect-operation-1');
+
     const claim = await store.coordinator.claim(store.ref, credential, Date.now(), {
       expectedDisconnectOperationGeneration: 'disconnect-operation-1',
     });
+
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
 
     await expect(store.coordinator.persist(
@@ -342,12 +363,15 @@ describe('token refresh coordinator', () => {
   it('does not persist after its refresh lease expires', async () => {
     const store = createInMemoryCoordinator(token());
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
+
     const claim = await store.coordinator.claim(
       store.ref,
       credential,
       Date.now() - TOKEN_REFRESH_LEASE_MS,
     );
+
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
 
     await expect(store.coordinator.persist(
@@ -363,6 +387,7 @@ describe('token refresh coordinator', () => {
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     const claim = await store.coordinator.claim(store.ref, credential, 1_000);
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
 
     store.setStoredToken(null);
@@ -381,6 +406,7 @@ describe('token refresh coordinator', () => {
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
     const claim = await store.coordinator.claim(store.ref, credential, 1_000);
     expect(claim.kind).toBe('owner');
+
     if (claim.kind !== 'owner') return;
 
     store.beginDeletion();
@@ -406,6 +432,7 @@ describe('token refresh coordinator', () => {
       tokenRefreshLeaseOwner: 'crashed-worker',
       tokenRefreshLeaseExpiresAt: 10_000,
     }));
+
     const credential = getTokenCredentialSnapshot(store.getStoredToken()!);
 
     const busy = await store.coordinator.claim(store.ref, credential, 9_999);

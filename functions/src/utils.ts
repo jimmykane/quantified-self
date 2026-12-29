@@ -4,8 +4,11 @@ import { ALLOWED_CORS_ORIGINS } from './shared/callable-policy';
 import { assertHistoryWrite, currentHistoryExecution } from './connection-history/context';
 import { TrainingLoadSourceWrite } from './training-load/training-load-source-write';
 import * as functions from 'firebase-functions/v1';
+
 type Request = functions.https.Request;
+
 type Response = functions.Response;
+
 import * as admin from 'firebase-admin';
 import { createFirebaseCustomToken } from './bootstrap';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -57,10 +60,12 @@ export async function getUserIDFromFirebaseToken(req: Request): Promise<string |
       'Make sure you authorize your request by providing the following HTTP header:',
       'Authorization: Bearer <Firebase ID Token>',
       'or by passing a "__session" cookie.');
+
     return null;
   }
 
   let idToken;
+
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
     logger.info('Found "Authorization" header');
     // Read the ID Token from the Authorization header.
@@ -81,6 +86,7 @@ export async function getUserIDFromFirebaseToken(req: Request): Promise<string |
     return decodedIdToken.uid;
   } catch (error) {
     logger.error('Error while verifying Firebase ID token:', error);
+
     return null;
   }
 }
@@ -106,6 +112,7 @@ export function determineRedirectURI(req: Request): string {
 
   if (!isAllowed) {
     logger.warn(`Blocked invalid redirect_uri: ${uri}`);
+
     return '';
   }
 
@@ -116,6 +123,7 @@ export function setAccessControlHeadersOnResponse(req: Request, res: Response) {
   res.set('Access-Control-Allow-Origin', `${req.get('origin')}`);
   res.set('Access-Control-Allow-Methods', 'POST');
   res.set('Access-Control-Allow-Headers', 'origin, content-type, accept, authorization');
+
   return res;
 }
 
@@ -125,10 +133,12 @@ export { ALLOWED_CORS_ORIGINS, ENFORCE_APP_CHECK, isFunctionsEmulator, shouldEnf
 export function isCorsAllowed(req: Request) {
   const origin = <string>req.get('origin') || '';
   logger.info(`CORS check for origin: ${origin}`);
+
   return ALLOWED_CORS_ORIGINS.some(allowed => {
     if (allowed instanceof RegExp) {
       return allowed.test(origin);
     }
+
     return allowed === origin;
   });
 }
@@ -187,6 +197,7 @@ export interface SetEventWriteOptions {
 
 export async function assertEventWriteUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -210,6 +221,7 @@ async function assertEventWriteAuthorizationInTransaction(
   phase: string,
 ): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
   } catch (error) {
@@ -231,6 +243,7 @@ async function assertEventWriteAuthorizationCurrent(
   await db.runTransaction(async (transaction) => {
     await assertHistoryWrite(transaction);
     await assertEventWriteAuthorizationInTransaction(db, transaction, userID, phase);
+
     if (assertAdditionalAuthorization) {
       await assertAdditionalAuthorization(db, transaction);
     }
@@ -252,24 +265,30 @@ export async function setEventDocumentIfUserActive(
   privateImportIdentity?: admin.firestore.DocumentReference,
 ): Promise<boolean> {
   const db = admin.firestore();
+
   return db.runTransaction(async (transaction) => {
     await assertHistoryWrite(transaction);
     await assertEventWriteAuthorizationInTransaction(db, transaction, userID, phase);
+
     if (assertAdditionalAuthorization) {
       await assertAdditionalAuthorization(db, transaction);
     }
 
     const incomingData = data as admin.firestore.DocumentData;
     let resolvedData = incomingData;
+
     const isEventDocument = docRef.path.startsWith(`users/${userID}/events/`)
       && docRef.path.split('/').length === 4;
+
     const needsExistingTags = isEventDocument && storedEventTagNames(incomingData).length > 0;
     let existingData: admin.firestore.DocumentData | null = null;
     let created = false;
+
     if (transformExistingData || needsExistingTags) {
       const existingSnapshot = await transaction.get(docRef);
       created = isEventDocument && !existingSnapshot.exists;
       existingData = existingSnapshot.exists ? existingSnapshot.data() || null : null;
+
       if (transformExistingData) resolvedData = transformExistingData(incomingData, existingData);
     }
 
@@ -287,10 +306,12 @@ export async function setEventDocumentIfUserActive(
 
     if (options) {
       transaction.set(docRef, resolvedData, options);
+
       return created;
     }
 
     transaction.set(docRef, resolvedData);
+
     return created;
   });
 }
@@ -348,8 +369,10 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
 
   // Pre-assign Activity IDs to match legacy behavior (deterministic IDs)
   const activities = event.getActivities();
+
   for (let i = 0; i < activities.length; i++) {
     const activity = activities[i];
+
     if (!activity.getID()) {
       activity.setID(await generateIDFromParts([<string>event.getID(), i.toString()]));
     }
@@ -384,12 +407,15 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
     await authorizeWrite(db, transaction);
     await sourceWrite.assertCurrent(db, transaction);
   };
+
   let created = false;
+
   const adapter: FirestoreAdapter = {
     prepareTrainingLoad: sourceWrite.prepareTrainingLoad,
     setDoc: async (path: string[], data: any) => {
       // path is ['users', userID, 'events', eventID, ...]
       let ref: any = admin.firestore();
+
       for (const part of path) {
         if (ref.collection) {
           ref = ref.collection(part);
@@ -407,11 +433,14 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
       // admin.firestore().collection(p0).doc(p1).collection(p2).doc(p3)
 
       let docRef = admin.firestore().collection(path[0]).doc(path[1]);
+
       for (let i = 2; i < path.length; i += 2) {
         docRef = docRef.collection(path[i]).doc(path[i + 1]);
       }
+
       const isEventDocument = path.length === 4 && path[0] === 'users' && path[2] === 'events';
       const isActivityDocument = path.length === 4 && path[0] === 'users' && path[2] === 'activities';
+
       const wasCreated = await setEventDocumentIfUserActive(
         userID,
         `event_writer:${path.join('/')}`,
@@ -423,6 +452,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
         isEventDocument && commitProviderWithParent ? metaData : undefined,
         writeOptions.privateImportIdentity,
       );
+
       if (isEventDocument) created = wasCreated === true;
     },
     createBlob: (data: Uint8Array) => {
@@ -441,18 +471,22 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
         authorizeWrite,
       );
       const targetPath = getContentAddressedOriginalPath(path, data);
+
       if (stagingBucket) {
         // These objects are backend-only: no user ID appears in the path, so
         // they cannot match the Storage rules' user-readable `/users/**` paths.
         const stagingPath = `event-write-staging/${crypto.randomUUID()}`;
         stagedOriginalFiles.push({ stagingPath, targetPath });
         await saveChecksummedStorageFile(stagingBucket.file(stagingPath), data);
+
         return { path: targetPath };
       }
+
       const bucket = admin.storage().bucket();
       const file = bucket.file(targetPath);
       await saveChecksummedStorageFile(file, data);
       const [metadata] = await file.getMetadata();
+
       return { path: targetPath, generation: metadata.generation };
     },
     getBucketName: () => {
@@ -468,6 +502,7 @@ export async function setEvent(userID: string, eventID: string, event: EventInte
   };
 
   const writer = new EventWriter(adapter, storageAdapter, undefined, logAdapter);
+
   try {
     const savedOriginalFiles = await writer.writeAllEventData(userID, event, originalFile);
 
@@ -582,9 +617,11 @@ export async function createFirebaseAccount(serviceUserID: string) {
       });
     }
   }
+
   // Create a Firebase custom auth token.
   const token = await createFirebaseCustomToken(uid);
   logger.info('Created Custom token for UID "', uid, '" Token:', token);
+
   return token;
 }
 
@@ -597,6 +634,7 @@ export async function getUserRoleAndGracePeriod(userID: string): Promise<{ role:
     if (e.code === 'auth/user-not-found') {
       throw new UserNotFoundError(`User ${userID} not found in Auth`);
     }
+
     logger.error('[getUserRoleAndGracePeriod] Could not resolve role context.', {
       errorName: e instanceof Error ? e.name : 'unknown',
       errorCode: typeof e?.code === 'string' ? e.code : 'unknown',
@@ -652,24 +690,31 @@ async function reserveEventUsage(userID: string, usageCache?: Map<string, Promis
 
   if (usageCache) {
     let usagePromise = usageCache.get(userID);
+
     if (!usagePromise) {
       usagePromise = (async () => {
         const limit = getUsageLimitForRole(role);
+
         if (limit === null) {
           throw new Error(`Role '${role}' should not reach limited usage checks.`);
         }
+
         const eventsCollection = admin.firestore().collection('users').doc(userID).collection('events');
         const snapshot = await eventsCollection.count().get();
+
         return { role, limit, currentCount: snapshot.data().count, gracePeriodUntil };
       })();
       usageCache.set(userID, usagePromise);
     }
+
     roleData = await usagePromise;
   } else {
     const limit = getUsageLimitForRole(role);
+
     if (limit === null) {
       throw new Error(`Role '${role}' should not reach limited usage checks.`);
     }
+
     const eventsCollection = admin.firestore().collection('users').doc(userID).collection('events');
     const snapshot = await eventsCollection.count().get();
     roleData = { role, limit, currentCount: snapshot.data().count, gracePeriodUntil };
@@ -705,9 +750,11 @@ export const PRO_REQUIRED_MESSAGE = 'Service sync is a Pro feature. Please upgra
 export async function hasProAccess(userID: string): Promise<boolean> {
   const { role, gracePeriodUntil } = await getUserRoleAndGracePeriod(userID);
   const hasAccess = role === 'pro' || isGracePeriodActive(gracePeriodUntil);
+
   if (!hasAccess) {
     logger.warn(`[hasProAccess] Access Denied. User: ${userID}, Role: ${role}, GracePeriodUntil: ${gracePeriodUntil}, Active: ${isGracePeriodActive(gracePeriodUntil)}`);
   }
+
   return hasAccess;
 }
 

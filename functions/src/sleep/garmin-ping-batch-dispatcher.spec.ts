@@ -90,6 +90,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
         const ref = {
             get: vi.fn().mockResolvedValue({ exists: !!currentItem, data: () => currentItem }),
         } as unknown as admin.firestore.DocumentReference;
+
         const event = {
             data: {
                 before: { exists: !!beforeItem, data: () => beforeItem },
@@ -97,7 +98,9 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
             },
             params: { queueItemId: 'batch-1' }, id: 'private-event-id',
         };
+
         const run = () => (dispatchGarminPingBatchOnWrite as unknown as (value: typeof event) => Promise<void>)(event);
+
         return { run, ref, event };
     }
 
@@ -149,6 +152,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
         const replacement = queueItem({ queueRevision: 'revision-2' });
         hoisted.markQueueItemDispatchedIfUserActive.mockImplementationOnce(async ({ isCurrent }) => {
             expect(isCurrent(replacement)).toBe(false);
+
             return QueueDispatchMarkerResult.NotCurrent;
         });
 
@@ -174,6 +178,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
             processingOwner: 'private-worker', processingRevision: 'revision:revision-1',
             processingLeaseExpiresAt: Date.now() + 60_000,
         });
+
         const { run, ref } = writeEvent(undefined, leaseInEvent ? leasedItem : queueItem(), leasedItem);
 
         await expect(run()).resolves.toBeUndefined();
@@ -204,6 +209,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('dispatches creates and genuinely new queue revisions', () => {
         const firstRevision = queueItem();
+
         const secondRevision = queueItem({
             queueRevision: 'revision-2',
             retryCount: 0,
@@ -226,6 +232,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
         const dispatchedRevision = queueItem({
             dispatchedToCloudTask: 1_700_000_000_500,
         });
+
         const retryState = queueItem({
             retryCount: 1,
             dispatchedToCloudTask: null,
@@ -242,6 +249,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
         const ref = {
             get: vi.fn(),
         } as unknown as admin.firestore.DocumentReference;
+
         const handler = dispatchGarminPingBatchOnWrite as unknown as (event: {
             data: {
                 before: { exists: boolean; data: () => SleepSyncQueueItemInterface };
@@ -284,10 +292,12 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('uses the creation timestamp to distinguish legacy queue revisions', () => {
         const firstRevision = queueItem({ queueRevision: undefined });
+
         const retryState = queueItem({
             queueRevision: undefined,
             retryCount: 1,
         });
+
         const replacement = queueItem({
             queueRevision: undefined,
             dateCreated: firstRevision.dateCreated + 1,
@@ -307,6 +317,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('dispatches the current batch revision and guards the marker write', async () => {
         const item = queueItem();
+
         const ref = {
             get: vi.fn().mockResolvedValue({ exists: true, data: () => item }),
             parent: { id: 'sleepSyncQueue' },
@@ -340,6 +351,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('does not dispatch a stale event snapshot after the queue revision changes', async () => {
         const eventItem = queueItem();
+
         const ref = {
             get: vi.fn().mockResolvedValue({
                 exists: true,
@@ -358,10 +370,12 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('revision-guards cleanup when deletion begins after task creation', async () => {
         const item = queueItem();
+
         const ref = {
             get: vi.fn().mockResolvedValue({ exists: true, data: () => item }),
             parent: { id: 'sleepSyncQueue' },
         } as unknown as admin.firestore.DocumentReference;
+
         hoisted.markQueueItemDispatchedIfUserActive
             .mockResolvedValueOnce(QueueDispatchMarkerResult.SkippedDeletedUser);
 
@@ -383,6 +397,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('guards a legacy batch marker with its exact creation timestamp', async () => {
         const item = queueItem({ queueRevision: undefined });
+
         const ref = {
             get: vi.fn().mockResolvedValue({ exists: true, data: () => item }),
             parent: { id: 'sleepSyncQueue' },
@@ -405,10 +420,12 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
 
     it('cleans up instead of dispatching after account deletion begins', async () => {
         const item = queueItem();
+
         const ref = {
             get: vi.fn().mockResolvedValue({ exists: true, data: () => item }),
             parent: { id: 'sleepSyncQueue' },
         } as unknown as admin.firestore.DocumentReference;
+
         hoisted.getUserDeletionGuardState.mockResolvedValue({
             userExists: true,
             deletionInProgress: true,

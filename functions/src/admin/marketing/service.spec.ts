@@ -31,6 +31,7 @@ describe('marketing audience and content', () => {
 
   it('accepts one test address and rejects malformed or injected recipients', () => {
     expect(checkedTestEmail('  qa+campaign@example.org  ')).toBe('qa+campaign@example.org');
+
     for (const value of ['', 'one@example.org,two@example.org', 'Name <one@example.org>',
       'one@example.org\r\nBcc:other@example.org', 'one@localhost', 42]) {
       expect(() => checkedTestEmail(value)).toThrow();
@@ -39,6 +40,7 @@ describe('marketing audience and content', () => {
   it.each(['password', 'google.com', 'github.com'])('accepts consented %s accounts even when emailVerified is false', providerId => {
     const user = { uid: 'uid', email: 'person@example.com', emailVerified: false, disabled: false,
       customClaims: {}, providerData: [{ providerId }] } as UserRecord;
+
     expect(authAllowed(user)).toBe(true);
     expect(authAllowed({ ...user, disabled: true } as UserRecord)).toBe(false);
     expect(authAllowed({ ...user, customClaims: { admin: true } } as UserRecord)).toBe(false);
@@ -58,8 +60,10 @@ describe('marketing audience and content', () => {
     const document = new JSDOM(message.html).window.document;
     const letter = document.querySelector('table.letter');
     const body = letter?.querySelector('td.letter-body');
+
     const footer = [...(letter?.querySelectorAll('td') || [])]
       .find(cell => cell.textContent?.includes('Unsubscribe from product updates'));
+
     expect(body?.textContent).toContain('Hi friend');
     expect(body?.textContent).toContain('Hello & welcome.');
     expect(body?.textContent).toContain('Best regards');
@@ -73,6 +77,7 @@ describe('marketing audience and content', () => {
     const hostile = previewCampaign({ ...draft, content: { type: 'doc', content: [
       { type: 'paragraph', content: [{ type: 'text', text: '<img src=x onerror=alert(1)>' }] },
     ] } });
+
     expect(hostile.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(hostile.html).not.toContain('<img');
   });

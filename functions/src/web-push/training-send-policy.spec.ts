@@ -1,16 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { trainingSendConfiguration } from './training-send-admission';
 import { trainingSendPayload, trainingSendTerminal } from './training-send-policy';
 import { observeTrainingSend } from './training-send-service';
+
 const mocks = vi.hoisted(() => ({ template: vi.fn(), log: vi.fn() }));
+
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: mocks.template }) }));
+
 vi.mock('firebase-functions/logger', () => ({ error: mocks.log }));
+
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+
 describe('Training send policy', () => {
   it.each(['missing', 'off', 'conditional', 'enabled'])('requires an unconditional foundation and sender flag: %s', async kind => {
     const parameters: Record<string, unknown> = { web_push_enabled: { defaultValue: { value: 'true' } },
       web_push_vapid_public_key: { defaultValue: { value: 'public-key' } } };
+
     if (kind !== 'missing') parameters.web_push_training_sync_enabled = { defaultValue: { value: kind === 'off' ? 'false' : 'true' },
       ...(kind === 'conditional' ? { conditionalValues: { beta: { value: 'true' } } } : {}) };
     mocks.template.mockResolvedValue({ parameters });
@@ -35,6 +43,7 @@ describe('Training send policy', () => {
   });
   it('keeps intermediate retries pending and closes attention states as one failed member', () => {
     expect(trainingSendTerminal('retrying')).toBe('waiting'); expect(trainingSendTerminal('delivered')).toBe('sent');
+
     for (const status of ['failed', 'needs_attention', 'unsupported', 'reconnect_required', 'approval_required']) expect(trainingSendTerminal(status)).toBe('failed');
     expect(trainingSendTerminal('completed')).toBe('cancelled');
   });
@@ -42,6 +51,7 @@ describe('Training send policy', () => {
     const raw = { schemaVersion: 1, id: 'a'.repeat(64), workoutId: 'w', planId: null, provider: 'garmin', status,
       differsFromQS: true, hasRemoteCopy: false, timeZone: 'UTC', approvalDigest: null, issues: [],
       lastAttemptAtMs: null, lastAcceptedAtMs: null, retryCount: 0, nextRetryAtMs: null, updatedAtMs: 1 };
+
     await expect(observeTrainingSend('owner', raw, { db: {} as never, now: () => 1, sendReady: vi.fn() })).resolves.toBe(false);
   });
 });

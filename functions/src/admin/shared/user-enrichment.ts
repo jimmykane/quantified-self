@@ -41,6 +41,7 @@ export async function enrichUsers(
                 getUserSubcollectionCountStats(db, user.uid, 'events'),
                 getUserSubcollectionCountStats(db, user.uid, 'routes'),
             ]);
+
             eventStatsByUid.set(user.uid, eventStats);
             routeStatsByUid.set(user.uid, routeStats);
         }));
@@ -91,16 +92,19 @@ export async function enrichUsers(
                     const docData = doc.data();
                     connectedServices.push({ provider: 'Garmin', connectedAt: docData?.dateCreated || doc.createTime });
                 }
+
                 if (!suuntoSnapshot.empty) {
                     const doc = suuntoSnapshot.docs[0];
                     const docData = doc.data();
                     connectedServices.push({ provider: 'Suunto', connectedAt: docData?.dateCreated || doc.createTime });
                 }
+
                 if (!corosSnapshot.empty) {
                     const doc = corosSnapshot.docs[0];
                     const docData = doc.data();
                     connectedServices.push({ provider: 'COROS', connectedAt: docData?.dateCreated || doc.createTime });
                 }
+
                 if (!wahooSnapshot.empty) {
                     const doc = wahooSnapshot.docs[0];
                     const docData = doc.data();

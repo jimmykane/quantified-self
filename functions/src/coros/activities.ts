@@ -105,9 +105,11 @@ function parseCOROSResponse(rawResponse: unknown, operation: ProviderOperation):
       });
     }
   }
+
   if (rawResponse && typeof rawResponse === 'object') {
     return rawResponse as COROSUploadResponse;
   }
+
   throw new ProviderOperationError({
     serviceName: ServiceNames.COROSAPI,
     operation,
@@ -124,6 +126,7 @@ function responseData(response: COROSUploadResponse): COROSUploadResponseData {
 
 function buildCOROSActivityMultipartBody(openId: string, fileBuffer: Buffer): { body: Buffer; contentType: string } {
   const boundary = `----qsCorosBoundary${crypto.randomUUID().replace(/-/g, '')}`;
+
   const parts: Buffer[] = [
     Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="openId"\r\n\r\n${openId}\r\n`),
     Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="fileType"\r\n\r\n4\r\n`),
@@ -131,19 +134,23 @@ function buildCOROSActivityMultipartBody(openId: string, fileBuffer: Buffer): { 
     fileBuffer,
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ];
+
   return { body: Buffer.concat(parts), contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
 async function assertCOROSActivityUploadAllowed(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
     throw new UserDeletionGuardReadError(userID, `coros_activity_upload:${phase}`, error);
   }
+
   if (deletionGuard.shouldSkip) {
     throw new COROSActivityUploadSkippedForDeletedUserError(userID, phase);
   }
+
   if (await isServiceDisconnectPendingForUser(userID, SERVICE_NAME)) {
     throw new ProviderPendingDisconnectError(userID, ServiceNames.COROSAPI, phase);
   }
@@ -170,6 +177,7 @@ function toCOROSResultError(
 ): ProviderOperationError {
   const providerCode = `${response.result || ''}`.trim() || 'unknown';
   const common = { serviceName: ServiceNames.COROSAPI, operation, providerCode, providerUserId, providerOperationId };
+
   if (providerCode === '30009') {
     return new ProviderOperationError({
       ...common,
@@ -179,6 +187,7 @@ function toCOROSResultError(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_PERMISSION_REQUIRED',
     });
   }
+
   if (providerCode === '5006' || providerCode === '5010') {
     return new ProviderOperationError({
       ...common,
@@ -188,6 +197,7 @@ function toCOROSResultError(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_AUTH_REQUIRED',
     });
   }
+
   return new ProviderOperationError({
     ...common,
     disposition: 'permanent',
@@ -201,6 +211,7 @@ function toCOROSResultError(
 
 function statusCodeFromError(error: unknown): number | undefined {
   const value = Number((error as { statusCode?: unknown } | null)?.statusCode);
+
   return Number.isFinite(value) ? value : undefined;
 }
 
@@ -211,6 +222,7 @@ function toCOROSRequestError(
   providerOperationId?: string,
 ): ProviderOperationError {
   if (isProviderOperationError(error)) return error;
+
   if (error instanceof Error && (
     error.name === 'TokenRefreshSkippedForDeletedUserError'
     || error.name === 'TokenUseSkippedForPendingDisconnectError'
@@ -220,10 +232,12 @@ function toCOROSRequestError(
   )) {
     throw error;
   }
+
   const statusCode = statusCodeFromError(error);
   const retryMode = operation === 'activity_upload_status' ? 'resume' : 'restart';
   const common = { serviceName: ServiceNames.COROSAPI, operation, providerUserId, providerOperationId, statusCode };
   const callableCode = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
   if (isTerminalServiceAuthError(error) || statusCode === 401 || callableCode === 'unauthenticated') {
     return new ProviderOperationError({
       ...common,
@@ -233,6 +247,7 @@ function toCOROSRequestError(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_AUTH_REQUIRED',
     });
   }
+
   if (statusCode === 403 || callableCode === 'permission-denied') {
     return new ProviderOperationError({
       ...common,
@@ -242,6 +257,7 @@ function toCOROSRequestError(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_PERMISSION_REQUIRED',
     });
   }
+
   if (callableCode === 'invalid-argument' || callableCode === 'failed-precondition') {
     return new ProviderOperationError({
       ...common,
@@ -251,6 +267,7 @@ function toCOROSRequestError(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_REJECTED',
     });
   }
+
   if (statusCode === 429 || statusCode === 408 || (statusCode !== undefined && statusCode >= 500)
     || isTransientProviderTransportError(error)) {
     return new ProviderOperationError({
@@ -264,6 +281,7 @@ function toCOROSRequestError(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_RETRY_EXHAUSTED',
     });
   }
+
   return new ProviderOperationError({
     ...common,
     disposition: 'permanent',
@@ -284,31 +302,39 @@ async function withActiveCOROSToken<T>(
   const selectedSnapshot = await getActiveCOROSTokenSnapshot(userID, expectedProviderUserId);
   const providerUserId = selectedSnapshot.id;
   const generation = requireStableCredentialGeneration ? selectedSnapshot.data()?.tokenCredentialGeneration : undefined;
+
   const isSameAccount = (snapshot: typeof selectedSnapshot) => snapshot.id === providerUserId
     && (!requireStableCredentialGeneration || snapshot.data()?.tokenCredentialGeneration === generation);
+
   if (expectedProviderUserId && providerUserId !== expectedProviderUserId) {
     throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
   }
 
   const execute = async (forceRefresh: boolean): Promise<T> => {
     const currentSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
+
     if (!isSameAccount(currentSnapshot)) {
       throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
     }
+
     const token = await getTokenData(currentSnapshot, ServiceNames.COROSAPI, forceRefresh) as COROSAPIAuth2ServiceTokenInterface;
     await assertCOROSActivityUploadAllowed(userID, 'before_provider_request');
     const finalSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
+
     if (!isSameAccount(finalSnapshot)) {
       throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
     }
+
     if (beforeProviderRequest) {
       await beforeProviderRequest();
       await assertCOROSActivityUploadAllowed(userID, 'after_pre_request_write');
       const postWriteSnapshot = await getActiveCOROSTokenSnapshot(userID, providerUserId);
+
       if (!isSameAccount(postWriteSnapshot)) {
         throw new HttpsError('unauthenticated', 'The selected COROS account changed before the activity could be sent.');
       }
     }
+
     return operation(token, providerUserId);
   };
 
@@ -316,9 +342,11 @@ async function withActiveCOROSToken<T>(
     return await execute(false);
   } catch (error) {
     const statusCode = statusCodeFromError(error);
+
     if (statusCode === 401 || (isProviderOperationError(error) && error.providerCode === '5006')) {
       return execute(true);
     }
+
     throw error;
   }
 }
@@ -330,6 +358,7 @@ function getOpenId(
   providerOperationId?: string,
 ): string {
   const openId = normalizeCOROSOpenId(token.openId || providerUserId);
+
   if (!openId || openId !== providerUserId) {
     throw new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI,
@@ -342,6 +371,7 @@ function getOpenId(
       dlqContext: 'COROS_ACTIVITY_UPLOAD_AUTH_REQUIRED',
     });
   }
+
   return openId;
 }
 
@@ -351,11 +381,13 @@ export async function uploadActivityFileToCOROS(
   options: COROSActivityUploadOptions = {},
 ): Promise<COROSActivityUploadResult> {
   if (fileBuffer.length === 0) throw new HttpsError('invalid-argument', 'File content is empty.');
+
   if (fileBuffer.length > MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES) {
     throw new HttpsError('invalid-argument', `Cannot upload activity because the size is greater than ${MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES_LABEL}.`);
   }
 
   let providerUserId = options.expectedProviderUserId || '';
+
   try {
     return await withActiveCOROSToken<COROSActivityUploadResult>(userID, options.expectedProviderUserId, async (token, selectedProviderUserId) => {
       providerUserId = selectedProviderUserId;
@@ -372,6 +404,7 @@ export async function uploadActivityFileToCOROS(
         timeout: COROS_API_REQUEST_TIMEOUT_MS,
       }).catch((error: unknown) => {
         const statusCode = statusCodeFromError(error);
+
         // A definitive auth/permission or quota rejection has the existing
         // policy. Missing responses, request timeouts and 5xx don't prove
         // COROS failed to accept the multipart bytes.
@@ -382,9 +415,12 @@ export async function uploadActivityFileToCOROS(
             providerUserId, statusCode, dlqContext: 'DESTINATION_PROVIDER_OUTCOME_UNKNOWN',
           });
         }
+
         throw error;
       });
+
       const response = parseCOROSResponse(rawResponse, 'activity_upload_init');
+
       if (options.reconcileUncertainPost
         && (typeof response?.result !== 'string' || !/^\d{4,5}$/.test(response.result.trim()))) {
         throw new ProviderOperationError({
@@ -393,15 +429,20 @@ export async function uploadActivityFileToCOROS(
           providerUserId, dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
       }
+
       const resultCode = `${response.result || ''}`.trim();
+
       if (resultCode === COROS_DUPLICATE_CODE) {
         return { status: 'duplicate', code: 'ALREADY_EXISTS', message: 'Activity already exists in COROS.', providerUserId };
       }
+
       if (resultCode !== COROS_SUCCESS_CODE) {
         throw toCOROSResultError('activity_upload_init', response, providerUserId);
       }
+
       const uploadId = options.reconcileUncertainPost && Array.isArray(response.data) && response.data.length !== 1
         ? undefined : normalizeUploadId(responseData(response).uploadId);
+
       if (!uploadId) {
         throw new ProviderOperationError({
           serviceName: ServiceNames.COROSAPI,
@@ -413,6 +454,7 @@ export async function uploadActivityFileToCOROS(
           dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
       }
+
       return { status: 'pending', message: 'COROS is processing the activity.', uploadId, providerUserId };
     }, options.beforeProviderRequest, options.reconcileUncertainPost);
   } catch (error) {
@@ -428,6 +470,7 @@ export async function getCOROSActivityUploadStatus(
 ): Promise<COROSActivityUploadResult> {
   const uploadId = normalizeUploadId(uploadIdValue);
   const expectedProviderUserId = normalizeCOROSOpenId(providerUserIdValue);
+
   if (!uploadId || !expectedProviderUserId) {
     throw new HttpsError('invalid-argument', 'Invalid COROS upload resume identifiers.');
   }
@@ -435,13 +478,16 @@ export async function getCOROSActivityUploadStatus(
   try {
     const result = await withActiveCOROSToken<COROSActivityUploadResult>(userID, expectedProviderUserId, async (token, providerUserId) => {
       const openId = getOpenId(token, providerUserId, 'activity_upload_status', uploadId);
+
       const rawResponse = await requestPromise.get({
         url: `${getCOROSBaseUrl()}/coros/file/upload/get?openId=${encodeURIComponent(openId)}&uploadId=${encodeURIComponent(uploadId)}`,
         headers: { token: token.accessToken },
         json: false,
         timeout: COROS_API_REQUEST_TIMEOUT_MS,
       });
+
       const response = parseCOROSResponse(rawResponse, 'activity_upload_status');
+
       if (countOptions.requireUniqueStatusResult && typeof response?.result !== 'string') {
         throw new ProviderOperationError({
           serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status', disposition: 'permanent',
@@ -449,13 +495,17 @@ export async function getCOROSActivityUploadStatus(
           providerUserId, providerOperationId: uploadId, dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
       }
+
       const resultCode = `${response.result || ''}`.trim();
+
       if (resultCode === COROS_DUPLICATE_CODE) {
         return { status: 'duplicate', code: 'ALREADY_EXISTS', message: 'Activity already exists in COROS.', uploadId, providerUserId };
       }
+
       if (resultCode !== COROS_SUCCESS_CODE) {
         throw toCOROSResultError('activity_upload_status', response, providerUserId, uploadId);
       }
+
       if (countOptions.requireUniqueStatusResult && Array.isArray(response.data) && response.data.length !== 1) {
         throw new ProviderOperationError({
           serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status', disposition: 'permanent',
@@ -463,8 +513,10 @@ export async function getCOROSActivityUploadStatus(
           providerUserId, providerOperationId: uploadId, dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
       }
+
       const data = responseData(response);
       const responseUploadId = normalizeUploadId(data.uploadId);
+
       if (responseUploadId !== uploadId) {
         throw new ProviderOperationError({
           serviceName: ServiceNames.COROSAPI,
@@ -477,16 +529,20 @@ export async function getCOROSActivityUploadStatus(
           dlqContext: 'COROS_ACTIVITY_UPLOAD_INVALID_RESPONSE',
         });
       }
+
       // Structured values can coerce to -1/2 and authorize a resend/false success.
       const status = typeof data.status === 'number' || typeof data.status === 'string'
         ? Number(data.status)
         : Number.NaN;
+
       if (status === 1) {
         return { status: 'pending', message: 'COROS is processing the activity.', uploadId, providerUserId };
       }
+
       if (status === 2) {
         return { status: 'success', message: 'Activity uploaded to COROS.', uploadId, providerUserId };
       }
+
       if (status === -1) {
         logCOROSActivityProcessingFailure(countOptions.sourceFIT);
         throw new ProviderOperationError({
@@ -502,6 +558,7 @@ export async function getCOROSActivityUploadStatus(
           dlqContext: 'COROS_ACTIVITY_UPLOAD_FAILED',
         });
       }
+
       throw new ProviderOperationError({
         serviceName: ServiceNames.COROSAPI,
         operation: 'activity_upload_status',
@@ -531,6 +588,7 @@ export async function getCOROSActivityUploadStatus(
         });
       }
     }
+
     return result;
   } catch (error) {
     throw toCOROSRequestError('activity_upload_status', error, expectedProviderUserId, uploadId);
@@ -541,39 +599,52 @@ function decodeActivityUpload(value: unknown): Buffer {
   if (typeof value !== 'string' || value.length === 0) {
     throw new HttpsError('invalid-argument', 'File content missing.');
   }
+
   if (value.length > MAX_BASE64_ACTIVITY_UPLOAD_LENGTH || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
     throw new HttpsError('invalid-argument', 'File content is not valid base64.');
   }
+
   const fileBuffer = Buffer.from(value, 'base64');
+
   if (fileBuffer.length === 0) throw new HttpsError('invalid-argument', 'File content is empty.');
+
   if (fileBuffer.length > MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES) {
     throw new HttpsError('invalid-argument', `Cannot upload activity because the size is greater than ${MAX_ACTIVITY_CALLABLE_UPLOAD_BYTES_LABEL}.`);
   }
+
   return fileBuffer;
 }
 
 async function requireCOROSActivityUploadAccess(request: { auth?: { uid: string } | null }): Promise<string> {
   enforceAppCheck(request as Parameters<typeof enforceAppCheck>[0]);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
+
   if (!(await hasProAccess(request.auth.uid))) throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
+
   return request.auth.uid;
 }
 
 function toCallableError(error: unknown): never {
   if (error instanceof HttpsError) throw error;
+
   if (error instanceof UserDeletionGuardReadError) {
     throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
   }
+
   if (error instanceof ActivitySyncOutboundFingerprintSkippedForDeletedUserError) {
     throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
   }
+
   if (error instanceof COROSActivityUploadSkippedForDeletedUserError) {
     throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
   }
+
   if (!isProviderOperationError(error)) {
     logger.warn('[COROSActivityUpload] Unexpected upload failure', { errorName: error instanceof Error ? error.name : typeof error });
     throw new HttpsError('unavailable', 'COROS activity uploads are temporarily unavailable. Please retry.');
   }
+
   const details = {
     retryMode: error.operation === 'activity_upload_status' && error.code === 'provider-processing-failed'
       ? 'restart'
@@ -582,15 +653,20 @@ function toCallableError(error: unknown): never {
     ...(error.providerOperationId ? { resumeUploadId: error.providerOperationId } : {}),
     ...(error.providerUserId ? { resumeProviderUserId: error.providerUserId } : {}),
   };
+
   if (error.disposition === 'auth_required') throw new HttpsError('unauthenticated', error.message, details);
+
   if (error.disposition === 'permission_required') throw new HttpsError('permission-denied', error.message, details);
+
   // Direct uploads still require the existing explicit failed-file retry action.
   if (error.operation === 'activity_upload_status' && error.code === 'provider-processing-failed') {
     throw new HttpsError('failed-precondition', error.message, details);
   }
+
   if (error.disposition === 'retryable') {
     throw new HttpsError(error.code === 'resource-exhausted' ? 'resource-exhausted' : 'unavailable', error.message, details);
   }
+
   throw new HttpsError(error.code === 'invalid-argument' ? 'invalid-argument' : 'failed-precondition', error.message, details);
 }
 
@@ -602,8 +678,10 @@ export const importActivityToCOROSAPI = onCall({
   maxInstances: 10,
 }, async (request) => {
   const userID = await requireCOROSActivityUploadAccess(request);
+
   try {
     const fileBuffer = prepareCOROSActivityFITUpload(decodeActivityUpload(request.data?.file));
+
     return await uploadActivityFileToCOROS(userID, fileBuffer, {
       beforeProviderRequest: async () => {
         await recordActivitySyncOutboundFingerprint({
@@ -626,6 +704,7 @@ export const getCOROSAPIWorkoutFileUploadStatus = onCall({
   maxInstances: 10,
 }, async (request) => {
   const userID = await requireCOROSActivityUploadAccess(request);
+
   try {
     return await getCOROSActivityUploadStatus(userID, request.data?.uploadId, request.data?.providerUserId);
   } catch (error) {

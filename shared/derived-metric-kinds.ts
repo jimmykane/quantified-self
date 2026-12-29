@@ -26,6 +26,7 @@ export const DERIVED_METRIC_KINDS = {
 } as const;
 
 export type DerivedMetricKind = typeof DERIVED_METRIC_KINDS[keyof typeof DERIVED_METRIC_KINDS];
+
 export const DERIVED_METRICS_COLLECTION_ID = 'derivedMetrics';
 export const DERIVED_METRICS_COORDINATOR_DOC_ID = 'coordinator';
 export const DERIVED_METRICS_ENTRY_TYPES = { Coordinator: 'coordinator', Snapshot: 'snapshot' } as const;

@@ -6,6 +6,7 @@ import type { ConnectionIncident } from './connection-policy';
 
 async function connectionConfiguration() {
   let timer: ReturnType<typeof setTimeout> | undefined;
+
   try {
     // Bound only this read. Racing the whole admission could leave writes running after auth cleanup resumes.
     return await Promise.race([

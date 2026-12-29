@@ -7,6 +7,7 @@ import { browserTrainingLoadSourceFingerprint, canonicalTrainingLoadValue } from
 const leg = (activityId: string, startMs = 1000): TrainingLoadLeg => ({ activityId,
   identity: { startMs, endMs: startMs + 3600000, type: 'Walking', duration: 3600, distance: 4000 },
   evaluations: null, recordedTss: 87.3, policy: defaultAppliedTrainingLoadPolicy('Walking') });
+
 const previous = (): TrainingLoadMetadata => ({ version: 1, revision: 5, excluded: false,
   controls: { old: { override: 0 } }, legs: { old: { ...leg('old'), policy: {
     ...defaultAppliedTrainingLoadPolicy('Walking'), method: 'HR', included: false, revision: 3, effectiveAtMs: 500 } } } });
@@ -16,9 +17,11 @@ describe('training load reconciliation', () => {
     const prior = previous();
     prior.legs!.old.calibration = { version: 2, weight: { status: 'available', kilograms: 70,
       observedAtMs: 0, sourceRecordId: 'private-weight', sourceRevision: 'original' } };
+
     const next = reconcileTrainingLoadLegs(prior, [{ ...leg('new'),
       calibration: { version: 2, weight: { status: 'available', kilograms: 90,
         observedAtMs: 0, sourceRecordId: 'other-weight', sourceRevision: 'later' } } }]);
+
     expect(next.legs!.old.calibration).toEqual(prior.legs!.old.calibration);
     delete prior.legs!.old.calibration;
     expect(reconcileTrainingLoadLegs(prior, [{ ...leg('new'), calibration: { version: 2, weight: null } }])
@@ -46,10 +49,13 @@ describe('training load reconciliation', () => {
   });
   it('refreshes HR algorithm evaluations across changed IDs and retries while preserving controls and saved policies', () => {
     const prior = previous();
+
     const hr = { preference: 'AUTOMATIC' as const, method: 'HR' as const, score: 70, estimated: true,
       provenance: 'calculated' as const, reasons: [], hrAlgorithm: 'THRESHOLD' as const };
+
     const candidate: TrainingLoadLeg = { ...leg('new'), recordedTss: 70, evaluations: { version: 1,
       automatic: hr, hr: { ...hr, preference: 'HR' }, met: { ...hr, method: 'MET', preference: 'MET', score: 9 } } };
+
     const next = reconcileTrainingLoadLegs(prior, [candidate]);
     expect(next.legs!.old.evaluations).toEqual(candidate.evaluations);
     expect(next.controls).toEqual(prior.controls);
@@ -63,8 +69,10 @@ describe('training load reconciliation', () => {
   });
   it.each([0, 2400])('retains saved controls when source timer recovery corrects active duration to %s', duration => {
     const prior = previous();
+
     const candidate = { ...leg('new'), identity: { ...leg('new').identity, duration },
       recordedTss: duration === 0 ? null : 66.7 };
+
     const next = reconcileTrainingLoadLegs(prior, [candidate]);
     expect(Object.keys(next.legs!)).toEqual(['old']);
     expect(next.legs!.old).toMatchObject({ activityId: 'new', identity: { duration }, recordedTss: candidate.recordedTss });
@@ -94,7 +102,9 @@ describe('training load reconciliation', () => {
   it('does not retain uncontrolled legacy context or count it against the saved-leg bound', () => {
     const prior = previous();
     prior.legacyLegs = Object.fromEntries(Array.from({ length: 100 }, (_, index) => {
-      const id = `legacy-${index}`; return [id, leg(id, 10000 + index)];
+      const id = `legacy-${index}`;
+
+      return [id, leg(id, 10000 + index)];
     }));
     const candidates = Array.from({ length: 100 }, (_, index) => leg(`parsed-${index}`, 20000 + index));
     const next = reconcileTrainingLoadLegs(prior, candidates);
@@ -142,10 +152,13 @@ describe('training load reconciliation', () => {
   });
   it('matches Firestore omission of undefined array entries without changing explicit values', async () => {
     const values = [undefined, 'Example device', null, 0, false, 'Example device'];
+
     const data = { startDate: 1000, endDate: 2000, stats: { 'Device Names': values,
       nested: [{ names: [undefined, 'Second device'], absent: undefined }] } };
+
     const persisted = { ...data, stats: { 'Device Names': ['Example device', null, 0, false, 'Example device'],
       nested: [{ names: ['Second device'] }] } };
+
     expect(trainingLoadSourceFingerprint(data)).toBe(trainingLoadSourceFingerprint(persisted));
     expect(await browserTrainingLoadSourceFingerprint(data)).toBe(trainingLoadSourceFingerprint(persisted));
     expect(values).toEqual([undefined, 'Example device', null, 0, false, 'Example device']);
@@ -155,7 +168,9 @@ describe('training load reconciliation', () => {
   it('still distinguishes real source changes, explicit nulls and array order', () => {
     const data = { startDate: 1000, endDate: 2000, type: 'Walking', stats: {
       Distance: 1000, 'Device Names': [undefined, 'First', 'Second'] } };
+
     const fingerprint = trainingLoadSourceFingerprint(data);
+
     for (const changed of [
       { ...data, startDate: 1001 },
       { ...data, endDate: 2001 },

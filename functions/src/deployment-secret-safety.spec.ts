@@ -62,8 +62,10 @@ describe('Function secret deployment safety', () => {
       'emulator-export',
       'firestore_export',
     ]));
+
     const gcloudIgnore = readRepositoryFile('functions/.gcloudignore').split(/\r?\n/)
       .map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+
     expect(gcloudIgnore).toEqual(expect.arrayContaining([
       '.env*', '.secret*', '*.csv', '**/*.csv', '**/*.log', 'node_modules/',
     ]));
@@ -125,8 +127,10 @@ describe('Function secret deployment safety', () => {
       .split(/\r?\n/)
       .map(line => line.trim())
       .filter(line => line && !line.startsWith('#'));
+
     const entries = templateLines.map((line) => {
       const separator = line.indexOf('=');
+
       return {
         name: separator >= 0 ? line.slice(0, separator) : line,
         value: separator >= 0 ? line.slice(separator + 1) : '',
@@ -146,12 +150,14 @@ describe('Function secret deployment safety', () => {
 
   it('does not materialize Function runtime secrets in GitHub workflows', () => {
     const workflowDirectory = resolve(REPOSITORY_ROOT, '.github/workflows');
+
     const workflowSource = readdirSync(workflowDirectory)
       .filter(name => /\.ya?ml$/i.test(name))
       .map(name => readFileSync(resolve(workflowDirectory, name), 'utf8'))
       .join('\n');
 
     expect(workflowSource).not.toContain('functions/.env');
+
     for (const secretName of ALL_SECRET_NAMES) {
       expect(workflowSource).not.toContain(`secrets.${secretName}`);
     }
@@ -159,6 +165,7 @@ describe('Function secret deployment safety', () => {
 
   it('keeps dotenv loading out of deployed runtime configuration', () => {
     const runtimeConfigSource = readFileSync(resolve(FUNCTIONS_ROOT, 'src/config.ts'), 'utf8');
+
     const packageJson = JSON.parse(readFileSync(resolve(FUNCTIONS_ROOT, 'package.json'), 'utf8')) as {
       scripts?: Record<string, string>;
     };

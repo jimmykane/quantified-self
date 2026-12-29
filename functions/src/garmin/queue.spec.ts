@@ -44,9 +44,11 @@ const {
         readonly firebaseUserID = 'firebase-user-123';
         readonly providerUserId = 'garmin-user-id';
     }
+
     class MockTokenRefreshSkippedForDeletedUserError extends Error {
         readonly name = 'TokenRefreshSkippedForDeletedUserError';
     }
+
     class MockTokenRefreshInProgressError extends Error {
         readonly name = 'TokenRefreshInProgressError';
     }
@@ -387,12 +389,14 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
         it.each([999, 1000, 1001])('uses server-owned manual restoration permission only within its dates (%s)', async startTimeInSeconds => {
             const permission = { id: '00000000-0000-4000-8000-000000000001', startMs: 1000000, endMs: 1000000,
                 providerUserId: 'garmin-user-id', connectionGeneration: 'connection', credentialGeneration: 'credential' };
+
             mockGetServiceConnectionMeta.mockResolvedValue({ providerUserId: 'garmin-user-id', connectionState: 'connected',
                 connectionStateGeneration: 'connection', activityHistoryRestoration: permission });
             req.body.activityFiles[0].startTimeInSeconds = startTimeInSeconds;
             req.body.activityFiles[0].historyRestoration = permission; // A provider payload cannot grant this permission.
             await insertGarminAPIActivityFileToQueue(req, res);
             const queued = vi.mocked(addToQueueForGarmin).mock.calls[0][0];
+
             if (startTimeInSeconds === 1000) expect(queued.historyRestoration).toEqual(permission);
             else expect(queued).not.toHaveProperty('historyRestoration');
             expect(mockGetServiceConnectionMeta).toHaveBeenCalledOnce();
@@ -570,6 +574,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 maxActive = Math.max(maxActive, active);
                 await new Promise((resolve) => setTimeout(resolve, 5));
                 active -= 1;
+
                 return { id: 'queued-doc' } as admin.firestore.DocumentReference;
             });
 
@@ -656,6 +661,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             const checkedURL = queueItem.callbackURL;
             mockGetTokenData.mockImplementationOnce(async () => {
                 queueItem.callbackURL = 'https://evil.example/file';
+
                 return { accessToken: 'fresh-token', userID: 'garmin-user-id' };
             });
             await processGarminAPIActivityQueueItem(queueItem);
@@ -667,6 +673,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             vi.mocked(EventImporterGPX.getFromString).mockRejectedValueOnce(new Error('try FIT'));
             await processGarminAPIActivityQueueItem(queueItem);
             expect(mockRequestGet).toHaveBeenCalledTimes(2);
+
             for (const [options] of mockRequestGet.mock.calls) {
                 expect(options).toEqual(expect.objectContaining({
                     url: queueItem.callbackURL, redirect: 'error', timeout: GARMIN_ACTIVITY_DOWNLOAD_TIMEOUT_MS,
@@ -677,10 +684,12 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
 
         it.each(['FIT', 'GPX'])('stops oversized %s downloads without retrying or writing events', async fileType => {
             queueItem.activityFileType = fileType;
+
             if (fileType === 'GPX') {
                 mockRequestGet.mockResolvedValueOnce('initial');
                 vi.mocked(EventImporterGPX.getFromString).mockRejectedValueOnce(new Error('try FIT'));
             }
+
             mockRequestGet.mockRejectedValueOnce(new ResponseBodyTooLargeError(GARMIN_ACTIVITY_MAX_RESPONSE_BYTES, GARMIN_ACTIVITY_MAX_RESPONSE_BYTES + 1));
             await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('MOVED_TO_DLQ');
             expect(mockMoveToDeadLetterQueue).toHaveBeenCalledWith(queueItem, expect.any(Error), undefined, 'GARMIN_ACTIVITY_FILE_TOO_LARGE');
@@ -812,6 +821,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             await expect(processGarminAPIActivityQueueItem(queueItem)).resolves.toBe('PROCESSED');
             expect(mockSetEvent).toHaveBeenCalledOnce();
             expect(updateToProcessed).toHaveBeenCalledWith(queueItem, undefined);
+
             if (suppressAutomaticActivitySync) expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
             else expect(mockEnqueueActivitySyncJobsForImportedEvent).toHaveBeenCalledOnce();
         });
@@ -896,6 +906,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             expect(mockSetEvent.mock.calls[0][0]).toBe(firebaseUserID);
             expect(mockGetServiceConnectionMeta).not.toHaveBeenCalled();
             expect(mockUpdateQueueItemIfUserActive).not.toHaveBeenCalled();
+
             if (cache) expect(cache.has(`GarminAPI:${queueItem.userID}:${firebaseUserID}`)).toBe(true);
         });
 
@@ -967,6 +978,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 const cache = new Map<string, Promise<admin.firestore.QuerySnapshot>>([
                     ['GarminAPI:garmin-user-id:another-owner', Promise.resolve({ size: 1, docs: [] } as unknown as admin.firestore.QuerySnapshot)],
                 ]);
+
                 await expect(processGarminAPIActivityQueueItem(queueItem, undefined, cache)).resolves.toBe('PROCESSED');
                 expect(mockGet).toHaveBeenCalledOnce();
                 expect(mockGetTokenData).not.toHaveBeenCalled();
@@ -977,10 +989,12 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 await processGarminAPIActivityQueueItem(queueItem);
                 const { isCurrent } = mockUpdateQueueItemIfUserActive.mock.calls[0][0];
                 expect(isCurrent({ ...queueItem, processed: false })).toBe(true);
+
                 for (const replacement of [
                     { processed: true }, { firebaseUserID: 'replacement-owner' }, { userID: 'replacement-provider' },
                     { dateCreated: 5678 }, { queueRevision: 'replacement-revision' },
                 ]) expect(isCurrent({ ...queueItem, ...replacement })).toBe(false);
+
                 for (const refresh of [
                     { callbackURL: 'https://apis.garmin.com/wellness-api/rest/activityFile?id=file-id&token=fresh' },
                     { token: 'fresh-pull-token' }, { userAccessToken: 'fresh-access-token' },
@@ -992,6 +1006,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 const current = { ...queueItem };
                 mockGetServiceConnectionMeta.mockImplementationOnce(async () => {
                     current.callbackURL = `${current.callbackURL}-fresh`;
+
                     return disconnectedMeta;
                 });
                 mockUpdateQueueItemIfUserActive.mockImplementationOnce(async ({ isCurrent }) =>
@@ -1017,6 +1032,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             it('captures the attempted payload before asynchronous disconnect reads', async () => {
                 mockGetServiceConnectionMeta.mockImplementationOnce(async () => {
                     queueItem.callbackURL = `${queueItem.callbackURL}-fresh`;
+
                     return disconnectedMeta;
                 });
                 mockUpdateQueueItemIfUserActive.mockImplementationOnce(async ({ isCurrent }) =>
@@ -1036,8 +1052,11 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
 
             it.each(['token_query', 'connection_read', 'completion'])('keeps %s failures retryable instead of claiming a disconnect skip', async stage => {
                 const error = new Error('temporary Firestore failure');
+
                 if (stage === 'token_query') mockGet.mockRejectedValueOnce(error);
+
                 if (stage === 'connection_read') mockGetServiceConnectionMeta.mockRejectedValueOnce(error);
+
                 if (stage === 'completion') mockUpdateQueueItemIfUserActive.mockRejectedValueOnce(error);
                 await expect(processGarminAPIActivityQueueItem(queueItem)).rejects.toBe(error);
                 expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
@@ -1352,6 +1371,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
 
         it('should use tokenCache if provided', async () => {
             const tokenCache = new Map();
+
             const tokenPromise = Promise.resolve({
                 size: 1,
                 docs: [{
@@ -1360,6 +1380,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                     data: () => ({ accessToken: 'cached-token', userID: 'garmin-user-id', serviceName: 'GarminAPI' }),
                 }]
             });
+
             tokenCache.set(`GarminAPI:${queueItem.userID}`, tokenPromise);
 
             const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache as any);
@@ -1447,12 +1468,14 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 const { EventImporterGPX, EventImporterTCX } = await import('@sports-alliance/sports-lib');
                 queueItem.activityFileType = fileType;
                 queueItem.firebaseUserID = firebaseUserID;
+
                 if (fileType === 'GPX') {
                     vi.mocked(EventImporterGPX.getFromString).mockRejectedValueOnce(new Error('Invalid GPX'));
                     mockRequestGet.mockResolvedValueOnce(Buffer.from('<gpx/>')).mockResolvedValueOnce(bytes);
                 } else {
                     mockRequestGet.mockResolvedValueOnce(bytes);
                 }
+
                 if (fileType === 'TCX') vi.mocked(EventImporterTCX.getFromXML).mockResolvedValueOnce({
                     startDate: new Date('2023-11-14T22:13:20.000Z'),
                 } as Awaited<ReturnType<typeof EventImporterTCX.getFromXML>>);

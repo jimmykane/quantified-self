@@ -3,6 +3,7 @@ import { ROUTE_DELIVERY_SYNC_ROUTE_ALLOWED_UIDS, isRouteDeliverySyncRouteUIDAllo
 
 export function getRouteDeliverySyncRouteAllowlistConfigError(routeId: RouteDeliverySyncRouteId): string | null {
     const allowlist = ROUTE_DELIVERY_SYNC_ROUTE_ALLOWED_UIDS[routeId];
+
     if (!Array.isArray(allowlist)) {
         return `Route delivery sync route ${routeId} is missing an allowlist configuration.`;
     }

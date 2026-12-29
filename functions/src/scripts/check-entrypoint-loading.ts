@@ -9,15 +9,18 @@ import {
 } from '../function-target-loader';
 
 const NO_TARGET = '__NO_TARGET__';
+
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
 const EXPECTED_FULL_EXPORT_COUNT = 217;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
+
 const ACCOUNT_CLEANUP_SECRETS = [
   'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
   'SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'WAHOOAPI_CLIENT_ID', 'WAHOOAPI_CLIENT_SECRET',
 ];
+
 const BILLING_SUPPORT_TARGET_METADATA: Readonly<Record<string, {
   memoryMb: number | null;
   timeoutSeconds: number | null;
@@ -39,10 +42,12 @@ const BILLING_SUPPORT_TARGET_METADATA: Readonly<Record<string, {
   cleanupStripeCustomer: { memoryMb: null, timeoutSeconds: null, trigger: 'callable', secrets: ['STRIPE_SECRET_KEY'], minInstances: 0, maxInstances: 10 },
   cleanupUserAccounts: { memoryMb: 1024, timeoutSeconds: 540, trigger: 'event', secrets: ACCOUNT_CLEANUP_SECRETS, platform: 'gcfv1' },
 };
+
 const LIGHTWEIGHT_BILLING_TARGETS = new Set([
   'linkExistingStripeCustomer', 'restoreUserClaims', 'getUpcomingRenewalAmount',
   'cleanupStripeCustomer', 'checkSubscriptionNotifications',
 ]);
+
 const MARKETING_TARGETS = new Set([
   'listMarketingCampaigns',
   'saveMarketingCampaign',
@@ -56,18 +61,21 @@ const MARKETING_TARGETS = new Set([
   'trackMarketingDelivery',
   'marketingUnsubscribe',
 ]);
+
 const MARKETING_SECRET_TARGETS = new Set([
   'sendMarketingTest',
   'changeMarketingCampaignStatus',
   'dispatchMarketingCampaigns',
   'marketingUnsubscribe',
 ]);
+
 const CONNECTION_HISTORY_TARGETS = new Set([
   'processConnectionHistoryTask',
   'onConnectionHistoryImportWritten',
   'recoverConnectionHistoryImports',
   'retryConnectionHistoryImport',
 ]);
+
 const CONNECTION_HISTORY_TASK_SECRETS = [
   'COROSAPI_CLIENT_ID',
   'COROSAPI_CLIENT_SECRET',
@@ -109,14 +117,17 @@ const ADMIN_TARGET_METADATA: Readonly<Record<string, {
   previewAdminSubscriptionGift: { ownerModule: 'subscription-gifts.handlers', memoryMb: 512, timeoutSeconds: null, trigger: 'callable', secrets: ['STRIPE_ADMIN_BILLING_KEY'] },
   grantAdminSubscriptionGift: { ownerModule: 'subscription-gifts.handlers', memoryMb: 512, timeoutSeconds: 60, trigger: 'callable', secrets: ['STRIPE_ADMIN_BILLING_KEY'] },
 };
+
 const CONNECTION_PROJECTION_TARGET_DOCUMENTS: Readonly<Record<string, string>> = {
   projectSuuntoConnectionOnTokenWrite: 'suuntoAppAccessTokens/{userID}/tokens/{tokenID}',
   projectGarminConnectionOnTokenWrite: 'garminAPITokens/{userID}/tokens/{tokenID}',
 };
+
 const PROVIDER_CONNECTION_AND_HEALTH_TARGETS = [
   ...Object.keys(CONNECTION_PROJECTION_TARGET_DOCUMENTS),
   'receiveGarminAPIHealthData',
 ];
+
 const QUEUE_AND_CLEANUP_TARGETS = [
   'processGarminHealthBackfillTask',
   'processActivitySyncTask',
@@ -144,9 +155,11 @@ const GEN1_DISPATCHER_METADATA = {
 } satisfies DispatcherMetadata;
 
 const DispatcherMetadataByTarget = new Map<string, DispatcherMetadata[string]>(Object.entries(GEN1_DISPATCHER_METADATA));
+
 // Every runtime target is compared against a separate fresh discovery process,
 // including all trigger, resource, retry, scaling, IAM and secret metadata.
 const RUNTIME_CONTRACT_TARGETS = OPTIMIZED_FUNCTION_TARGETS;
+
 const REMAINING_GEN1_TARGETS = new Set([
   'addCOROSAPIHistoryToQueue',
   'backfillGarminAPIActivities',
@@ -168,10 +181,12 @@ const REMAINING_GEN1_TARGETS = new Set([
   'requestAndSetGarminAPIAccessToken',
   'wahooAPIWebhook',
 ]);
+
 const ASSISTANT_TARGETS = new Set([
   'generateDayWorkout', 'generateBenchmarkAnalysis', 'applyAssistantTrainingProposal', 'assistantChat', 'getAssistantConversation',
   'getAssistantQuotaStatus', 'resetAssistantConversation', 'cancelAssistantChat',
 ]);
+
 const MCP_AUTHORIZATION_TARGETS = new Set([
   'decideMcpAuthorization', 'getMcpAuthorizationRequest', 'listMcpConnections', 'revokeMcpConnection',
 ]);
@@ -209,7 +224,7 @@ const INGESTION_TARGET_METADATA = {
   processWorkoutTask: { maxAttempts: 20, memoryMb: 1024, timeoutSeconds: 540, trigger: 'task', secrets: [
     'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
     'SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'SUUNTOAPP_SUBSCRIPTION_KEY',
-    'GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET', 'WAHOOAPI_ALLOWED_FILE_HOSTS',
+    'GOOGLE_HEALTH_CLIENT_ID', 'GOOGLE_HEALTH_CLIENT_SECRET', 'WAHOOAPI_CLIENT_ID', 'WAHOOAPI_CLIENT_SECRET', 'WAHOOAPI_ALLOWED_FILE_HOSTS',
   ] },
   processActivitySyncTask: { maxAttempts: 20,
     memoryMb: 1024, timeoutSeconds: 540, trigger: 'task',
@@ -285,6 +300,7 @@ const SCHEDULED_MAINTENANCE_TARGET_METADATA: Readonly<Record<string, {
     'SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'WAHOOAPI_CLIENT_ID', 'WAHOOAPI_CLIENT_SECRET',
   ] },
 };
+
 const DERIVED_SOURCE_TRIGGER_TARGETS = new Set([
   'onDashboardDerivedMetricsActivityWrite', 'onDashboardDerivedMetricsEventWrite',
   'onDashboardDerivedMetricsSleepWrite', 'onDashboardDerivedMetricsHealthWrite', 'onTrainingLoadMetadataWrite',
@@ -397,6 +413,7 @@ interface DiscoveredStack {
 }
 
 type DiscoveryMode = 'none' | 'control-api' | 'manifest-output';
+
 type CheckShard = 'all' | 'discovery' | 'isolated';
 
 function sortedKeys(value: Record<string, unknown>): string[] {
@@ -419,12 +436,15 @@ function probe(targetArgument: string): void {
   const runtimeTarget = resolveRuntimeFunctionTarget(process.env);
   const exports = sortedKeys(entrypoint);
   const compatibilityId = 'ext-firestore-stripe-payments-createPortalLink';
+
   if (entrypoint[compatibilityId]) {
     const dotted = compatibilityId.split('-').reduce<unknown>((value, key) => (value as Record<string, unknown>)?.[key], entrypoint);
     assert(dotted === entrypoint[compatibilityId], 'Legacy portal dotted runtime target must preserve the handler identity.');
     assert(!exports.includes('ext'), 'Legacy portal runtime alias must not create duplicate discovered endpoints.');
   }
+
   const isolatedRuntimeContracts: Record<string, unknown> = {};
+
   for (const contractTarget of RUNTIME_CONTRACT_TARGETS) {
     if (!exports.includes(contractTarget)) continue;
     const handler = entrypoint[contractTarget] as { __endpoint?: unknown; __trigger?: unknown };
@@ -436,6 +456,7 @@ function probe(targetArgument: string): void {
       trigger: handler.__trigger,
     })) as unknown;
   }
+
   let matchesFullEntrypoint: boolean | null = null;
   let preservesHandlerIdentity: boolean | null = null;
 
@@ -446,24 +467,29 @@ function probe(targetArgument: string): void {
     const fullEntrypoint = module.require(
       resolve(__dirname, '..', 'full-entrypoint'),
     ) as Record<string, unknown>;
+
     matchesFullEntrypoint = arraysEqual(exports, sortedKeys(fullEntrypoint));
   }
 
   const normalizedModules = Object.keys(require.cache).map(path => path.replace(/\\/g, '/'));
+
   if (runtimeTarget === 'stageAndroidProviderReturn') {
     assert(normalizedModules.some(path => path.endsWith('/android-provider-return-handler.js')),
       'Android provider callback owner module was not loaded.');
     assert(!normalizedModules.some(path => path.endsWith('/OAuth2.js')),
       'Android provider callback must not initialize provider token exchange.');
   }
+
   const marketingTarget = runtimeTarget != null && MARKETING_TARGETS.has(runtimeTarget);
   const adminTarget = runtimeTarget ? ADMIN_TARGET_METADATA[runtimeTarget] : undefined;
   const assistantTarget = runtimeTarget != null && ASSISTANT_TARGETS.has(runtimeTarget);
   const mcpAuthorizationTarget = runtimeTarget != null && MCP_AUTHORIZATION_TARGETS.has(runtimeTarget);
   const derivedRefreshTarget = runtimeTarget === 'ensureDerivedMetrics';
   const mcpTarget = runtimeTarget === 'mcpApi';
+
   const forbiddenModules = normalizedModules.filter(path => {
     if (path.endsWith('/lib/functions/src/full-entrypoint.js')) return true;
+
     // Account erasure owns OAuth grant revocation and marketing-recipient removal.
     // Permit only those existing implementation modules, not MCP/admin endpoints.
     if (runtimeTarget === 'cleanupUserAccounts' && [
@@ -471,10 +497,12 @@ function probe(targetArgument: string): void {
       '/lib/functions/src/admin/marketing/cleanup.js',
       '/lib/functions/src/admin/marketing/core.js',
     ].some(suffix => path.endsWith(suffix))) return false;
+
     if (mcpAuthorizationTarget && [
       '/lib/functions/src/mcp/callables.js',
       '/lib/functions/src/mcp/oauth.service.js',
     ].some(suffix => path.endsWith(suffix))) return false;
+
     if (runtimeTarget && LIGHTWEIGHT_BILLING_TARGETS.has(runtimeTarget) && (
       path.endsWith('/lib/functions/src/utils.js')
       || path.includes('/node_modules/@sports-alliance/sports-lib/')
@@ -483,14 +511,24 @@ function probe(targetArgument: string): void {
       || path.includes('/lib/functions/src/reparse/')
       || path.endsWith('/lib/functions/src/stripe/billing/handlers.js')
     )) return true;
+
     if (runtimeTarget === 'processMailOutbox' && (path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/') || path.includes('/lib/functions/src/admin/'))) return true;
+
+    if ((runtimeTarget === 'scheduleSuuntoSleepSync' || runtimeTarget === 'scheduleSuuntoHealthSync') && (
+      path.includes('/node_modules/@sports-alliance/sports-lib/')
+      || path.includes('/node_modules/@google-cloud/tasks/')
+      || path.endsWith('/lib/functions/src/sleep/queue.js')
+      || path.endsWith('/lib/functions/src/sleep/coros-polling.js')
+    )) return true;
+
     if (runtimeTarget === 'observeDerivedMetricsHealth' && (
       path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/')
       || path.endsWith('/lib/functions/src/derived-metrics/derived-metrics.service.js')
       || path.endsWith('/lib/functions/src/shared/cloud-tasks.js')
     )) return true;
+
     if (runtimeTarget && DERIVED_SOURCE_TRIGGER_TARGETS.has(runtimeTarget) && (
       path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/')
@@ -499,6 +537,7 @@ function probe(targetArgument: string): void {
       || path.endsWith('/lib/functions/src/derived-metrics/derived-metrics.service.js')
       || path.endsWith('/lib/functions/src/shared/cloud-tasks.js')
     )) return true;
+
     if (
       (path.includes('/node_modules/@genkit-ai/') && !assistantTarget)
       || (path.includes('/node_modules/genkit/') && !assistantTarget)
@@ -506,7 +545,9 @@ function probe(targetArgument: string): void {
       || (path.includes('/lib/functions/src/mcp/')
         && !assistantTarget && !derivedRefreshTarget && !mcpTarget && !adminTarget?.allowsMcp)
     ) return true;
+
     if (!path.includes('/lib/functions/src/admin/')) return false;
+
     if (adminTarget) {
       return !(
         path.endsWith('/lib/functions/src/admin/handlers/' + adminTarget.ownerModule + '.js')
@@ -515,6 +556,7 @@ function probe(targetArgument: string): void {
           && path.endsWith('/lib/functions/src/admin/handlers/training-delivery-queue.stats.js'))
       );
     }
+
     return !marketingTarget || !(
       path.includes('/lib/functions/src/admin/marketing/')
       || path.endsWith('/lib/functions/src/admin/shared/subscription.constants.js')
@@ -528,6 +570,7 @@ function probe(targetArgument: string): void {
     const fullEntrypoint = module.require(
       resolve(__dirname, '..', 'full-entrypoint'),
     ) as Record<string, unknown>;
+
     matchesFullEntrypoint = entrypoint[runtimeTarget] === fullEntrypoint[runtimeTarget];
   }
 
@@ -539,6 +582,7 @@ function probe(targetArgument: string): void {
     forbiddenModules,
     isolatedRuntimeContracts,
   };
+
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 
@@ -547,26 +591,32 @@ function runProbe(target: string, discoveryMode: DiscoveryMode = 'none'): ProbeR
     ...process.env,
     GCLOUD_PROJECT: process.env.GCLOUD_PROJECT || 'quantified-self-io',
   };
+
   delete env.FUNCTIONS_CONTROL_API;
   delete env.FUNCTIONS_MANIFEST_OUTPUT_PATH;
+
   if (target === NO_TARGET) {
     delete env.FUNCTION_TARGET;
   } else {
     env.FUNCTION_TARGET = target;
   }
+
   if (discoveryMode === 'control-api') {
     env.FUNCTIONS_CONTROL_API = 'true';
   } else if (discoveryMode === 'manifest-output') {
     env.FUNCTIONS_MANIFEST_OUTPUT_PATH = '/tmp/functions.yaml';
   }
+
   const child = spawnSync(process.execPath, [__filename, '--probe', target], {
     cwd: resolve(__dirname, '..', '..', '..', '..'),
     env,
     encoding: 'utf8',
   });
+
   if (child.status !== 0) {
     throw new Error(`Entrypoint probe failed for ${target}: ${child.stderr || child.stdout}`);
   }
+
   return JSON.parse(child.stdout.trim()) as ProbeResult;
 }
 
@@ -580,11 +630,13 @@ function checkSecretBindingsWithInheritedTarget(target: string): void {
   // discovery mode hide an inherited-target regression.
   delete env.FUNCTIONS_CONTROL_API;
   delete env.FUNCTIONS_MANIFEST_OUTPUT_PATH;
+
   const child = spawnSync(process.execPath, [resolve(__dirname, 'check-secret-bindings.js')], {
     cwd: resolve(__dirname, '..', '..', '..', '..'),
     env,
     encoding: 'utf8',
   });
+
   assert(child.status === 0,
     `Secret-binding validation failed with inherited ${target}: ${child.stderr || child.stdout}`);
 }
@@ -599,6 +651,7 @@ async function loadFirebaseManifest(): Promise<DiscoveredStack> {
     databaseURL: `https://${process.env.GCLOUD_PROJECT}.firebaseio.com`,
   });
   const functionsDirectory = resolve(__dirname, '..', '..', '..', '..');
+
   const runtimeLoader = module.require(resolve(
     functionsDirectory,
     'node_modules',
@@ -609,6 +662,7 @@ async function loadFirebaseManifest(): Promise<DiscoveredStack> {
   )) as {
     loadStack: (directory: string) => Promise<DiscoveredStack>;
   };
+
   return runtimeLoader.loadStack(functionsDirectory);
 }
 
@@ -626,6 +680,7 @@ function verifyFullDiscovery(): ProbeResult {
 
   assert(arraysEqual(discovery.exports, [...OPTIMIZED_FUNCTION_TARGETS].sort()),
     'Every discovered function must have an isolated loader; remove stale loaders too.');
+
   return discovery;
 }
 
@@ -639,6 +694,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
 
   const canaryTarget = OPTIMIZED_FUNCTION_TARGETS[0];
   assert(canaryTarget, 'The optimized target registry is empty.');
+
   for (const target of [
     'linkExistingStripeCustomer',
     ...BILLING_TARGETS,
@@ -653,6 +709,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
   ]) {
     assert(OPTIMIZED_FUNCTION_TARGETS.includes(target), `${target} is missing its isolated loader.`);
   }
+
   for (const target of [
     canaryTarget,
     'generateDayWorkout', 'generateBenchmarkAnalysis', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
@@ -693,11 +750,13 @@ function verifyIsolatedTargets(discovery: ProbeResult): void {
     );
     assert(optimized.preservesHandlerIdentity, `${target} did not preserve its Firebase handler object.`);
     assert(optimized.matchesFullEntrypoint, `${target} differs from the full-entrypoint handler.`);
+
     if (RUNTIME_CONTRACT_TARGETS.includes(target)) {
       assert(isDeepStrictEqual(optimized.isolatedRuntimeContracts[target],
         discovery.isolatedRuntimeContracts[target]),
       `${target} isolated runtime endpoint/trigger metadata differs from fresh full discovery.`);
     }
+
     assert(
       optimized.forbiddenModules.length === 0,
       `${target} loaded unrelated modules: ${optimized.forbiddenModules.join(', ')}`,
@@ -726,10 +785,12 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
   const stack = await loadFirebaseManifest();
   const endpointNames = Object.keys(stack.endpoints).sort();
   const adminExports = Object.keys(module.require(resolve(__dirname, '..', 'admin')) as Record<string, unknown>);
+
   for (const target of adminExports) {
     assert(OPTIMIZED_FUNCTION_TARGETS.includes(target), target + ' is missing its isolated admin loader.');
     assert(stack.endpoints[target] !== undefined, target + ' is missing from Firebase discovery.');
   }
+
   assert(
     arraysEqual(discovery.exports, endpointNames),
     'Firebase manifest endpoints differ from the complete discovery exports.',
@@ -751,9 +812,11 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
   for (const target of OPTIMIZED_FUNCTION_TARGETS) {
     const endpoint = stack.endpoints[target];
     const billingSupport = BILLING_SUPPORT_TARGET_METADATA[target];
+
     const expectedPlatform = target === 'receiveSuunto247Data' || target === 'receiveGarminAPIHealthData'
       || DispatcherMetadataByTarget.get(target) || REMAINING_GEN1_TARGETS.has(target)
       ? 'gcfv1' : billingSupport?.platform || 'gcfv2';
+
     assert(endpoint?.platform === expectedPlatform, `${target} runtime generation changed.`);
     assert(endpoint.entryPoint === target.replace(/-/g, '.'), `${target} entrypoint metadata changed.`);
     const west3 = BILLING_TARGETS.includes(target) || ['sendRegistrationWelcomeEmail', 'processMailOutbox'].includes(target);
@@ -761,6 +824,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
       arraysEqual(endpoint.region || [], [billingSupport?.region || (west3 ? 'europe-west3' : 'europe-west2')]),
       `${target} region metadata changed.`,
     );
+
     const secretKeys = (endpoint.secretEnvironmentVariables || [])
       .map(secret => secret.key || '')
       .sort();
@@ -788,12 +852,17 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         assert(expected == null ? isDefaultRuntimeValue(actual) : actual === expected,
           `${target} ${property} changed.`);
       }
+
       assert(arraysEqual(secretKeys, billingSupport.secrets), `${target} secret bindings changed.`);
+
       const triggers = ['callableTrigger', 'scheduleTrigger', 'eventTrigger', 'httpsTrigger', 'taskQueueTrigger']
         .filter(key => endpoint[key as keyof DiscoveredEndpoint] !== undefined);
+
       assert(arraysEqual(triggers, [`${billingSupport.trigger}Trigger`]), `${target} trigger kind changed.`);
+
       if (billingSupport.trigger === 'schedule') {
         assert(endpoint.scheduleTrigger?.schedule === 'every 24 hours', `${target} schedule changed.`);
+
         if (target === 'processInactiveAccounts') {
           assert(endpoint.scheduleTrigger?.retryConfig?.retryCount === 0, 'Inactivity scheduler must not retry ambiguous deletion calls.');
         }
@@ -812,6 +881,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
       const task = target === 'processStripeBillingTask';
       assert(endpoint.availableMemoryMb === 512 && endpoint.timeoutSeconds === (callable || webhook ? 60 : 300), `${target} billing runtime changed.`);
       assert(arraysEqual(secretKeys, callable || task ? ['STRIPE_BILLING_KEY'] : webhook ? ['STRIPE_BILLING_WEBHOOK_SECRET'] : []), `${target} billing secrets changed.`);
+
       if (callable) assert(endpoint.callableTrigger !== undefined, `${target} callable changed.`);
       else if (webhook) assert(endpoint.httpsTrigger !== undefined, `${target} webhook changed.`);
       else if (task) {
@@ -829,6 +899,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
           dispatchStripeBillingJob: ['written', 'stripeBillingJobs/{id}'],
           deleteStripeCustomerOnDocumentDeleted: ['deleted', 'customers/{uid}'],
         };
+
         assert(endpoint.eventTrigger?.eventType === `google.cloud.firestore.document.v1.${events[target][0]}`
           && endpoint.eventTrigger.eventFilterPathPatterns?.document === events[target][1]
           && endpoint.eventTrigger.retry === true, `${target} billing event contract changed.`);
@@ -914,6 +985,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && JSON.stringify(endpoint.minInstances) === 'null',
       `${target} instance settings changed.`);
       assert(arraysEqual(secretKeys, [...(expected.secrets || [])].sort()), `${target} secret bindings changed.`);
+
       const triggers = {
         http: endpoint.httpsTrigger,
         event: endpoint.eventTrigger,
@@ -921,10 +993,12 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         callable: endpoint.callableTrigger,
         schedule: endpoint.scheduleTrigger,
       };
+
       assert(arraysEqual(Object.entries(triggers)
         .filter(([, trigger]) => trigger !== undefined)
         .map(([kind]) => kind), [expected.trigger]),
       `${target} trigger kind changed.`);
+
       if (expected.trigger === 'http') {
         assert(JSON.stringify(endpoint.httpsTrigger) === '{}', `${target} HTTP invoker configuration changed.`);
       } else if (expected.trigger === 'callable') {
@@ -997,8 +1071,10 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && JSON.stringify(endpoint.minInstances) === 'null',
       `${target} instance settings changed.`);
       assert(secretKeys.length === 0, `${target} secret bindings changed.`);
+
       const expectedSchedule = target === 'reconcileTrainingPlanCleanup' ? 'every 15 minutes'
         : target === 'reconcileTrainingWorkoutExpiry' ? '0 3 * * *' : 'every 5 minutes';
+
       assert(endpoint.scheduleTrigger?.schedule === expectedSchedule
         && endpoint.scheduleTrigger.timeZone === 'UTC'
         && JSON.stringify(endpoint.scheduleTrigger.retryConfig) === '{}',
@@ -1017,6 +1093,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
       assert(JSON.stringify(endpoint.minInstances) === JSON.stringify(expected.minInstances ?? null),
         `${target} min instances changed.`);
       assert(arraysEqual(secretKeys, [...(expected.secrets || [])].sort()), `${target} secret bindings changed.`);
+
       if (expected.trigger === 'callable') {
         assert(endpoint.callableTrigger !== undefined, `${target} callable trigger changed.`);
       } else if (expected.trigger === 'event') {
@@ -1056,6 +1133,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && JSON.stringify(endpoint.maxInstances) === 'null',
       target + ' CPU or instance settings changed.');
       assert(arraysEqual(secretKeys, [...(expected.secrets || [])].sort()), target + ' secret bindings changed.');
+
       if (expected.trigger === 'schedule') {
         assert(endpoint.scheduleTrigger?.schedule === '10 0 * * *'
           && endpoint.scheduleTrigger.timeZone === 'UTC'
@@ -1067,6 +1145,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
       } else {
         assert(JSON.stringify(endpoint.callableTrigger) === '{}', target + ' callable trigger changed.');
       }
+
       assert(endpoint.httpsTrigger === undefined
         && endpoint.eventTrigger === undefined
         && endpoint.taskQueueTrigger === undefined
@@ -1079,6 +1158,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         `${target} memory configuration changed.`);
       assert(arraysEqual(secretKeys, isTask ? CONNECTION_HISTORY_TASK_SECRETS : []),
         `${target} secret bindings changed.`);
+
       if (isTask) {
         assert(endpoint.availableMemoryMb === 512 && endpoint.timeoutSeconds === 300,
           `${target} runtime limits changed.`);
@@ -1111,10 +1191,14 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
     } else if (MARKETING_TARGETS.has(target)) {
       const expectedMemory = target === 'trackMarketingDelivery' || target === 'marketingUnsubscribe'
         ? 256 : 512;
+
       assert(endpoint.availableMemoryMb === expectedMemory, `${target} memory configuration changed.`);
+
       const expectedSecrets = MARKETING_SECRET_TARGETS.has(target)
         ? ['MARKETING_UNSUBSCRIBE_SIGNING_KEY'] : [];
+
       assert(arraysEqual(secretKeys, expectedSecrets), `${target} secret bindings changed.`);
+
       if (target === 'trackMarketingDelivery') {
         assert(
           endpoint.eventTrigger?.eventType === 'google.cloud.firestore.document.v1.updated'
@@ -1161,17 +1245,22 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
 function parseShard(args: readonly string[]): CheckShard {
   if (args.length === 0) return 'all';
   const [flag, shard] = args;
+
   if (args.length === 2 && flag === '--shard' && (shard === 'discovery' || shard === 'isolated')) {
     return shard;
   }
+
   throw new Error('Usage: entrypoint:check:compiled [--shard discovery|isolated]');
 }
 
 async function check(): Promise<void> {
   const shard = parseShard(process.argv.slice(2));
   const discovery = verifyFullDiscovery();
+
   if (shard !== 'isolated') verifyDiscoveryOverrides(discovery);
+
   if (shard !== 'discovery') verifyIsolatedTargets(discovery);
+
   if (shard !== 'isolated') await verifySecretBindingsAndManifest(discovery);
 
   if (shard === 'discovery') {

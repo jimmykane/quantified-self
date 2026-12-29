@@ -215,6 +215,7 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Local plugin tooling | `npm run plugin:tools` | Installs the isolated pinned Codex CLI dependency |
 | Local plugin setup | `npm run plugin:setup` | Explicitly builds, validates, registers, and installs the configured plugin |
 | Local plugin validation | `npm run plugin:validate` | Uses an isolated temporary Codex profile |
+| Public plugin submission ZIP | `npm run plugin:submission` | Validates and packages a portable, versioned ZIP for [the public submission workflow](docs/mcp-server.md#public-submission-releases) |
 | Local plugin refresh | `npm run plugin:sync` | Explicitly rebuilds and reinstalls; normal app builds never do this |
 
 The repository-local Quantified Self plugin bundles the registered permission-scoped MCP app with seven discoverable workflows

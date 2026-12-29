@@ -1,4 +1,5 @@
 import { validateTarget } from '../monitoring/target.mjs';
+
 export const OWNER = 'qs-activity-delivery-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_activity_delivery_${key}_v1`;
 const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/activity-delivery-monitoring.md';
@@ -12,19 +13,27 @@ export function buildActivityDeliveryMonitoring(project, channel) {
   validateTarget(project, channel);
   const metrics = [];
   const base = `resource.labels.project_id="${project}" jsonPayload.message="[ActivityDelivery]" jsonPayload.telemetryVersion=1 jsonPayload.source=${choices(['garmin', 'suunto', 'coros', 'wahoo', 'manualUpload', 'unknown', 'all'])} jsonPayload.destination=${choices([...destinations, 'unknown'])} jsonPayload.mode=${choices(['automatic', 'historical', 'direct', 'unknown', 'all'])}`;
+
   function metric(key, resource, selection, description, labels = ['destination'], field) {
-    metrics.push({ name: `qs_activity_delivery_${key}_v1`, description: `[${OWNER}] ${description}`,
+    const definition = { name: `qs_activity_delivery_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} resource.type="${resource}" ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: field ? 'DISTRIBUTION' : 'INT64', unit: field?.endsWith('Ms') ? 'ms' : '1',
         labels: labels.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(labels.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(field ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: {
+    };
+
+    if (field) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: {
         bounds: key === 'review_age' ? [0, 3600000, 86400000, 172800000, 259200000, 604800000, 1209600000, 2592000000, 7776000000]
           : field === 'durationMs' ? [0, 100, 1000, 10000, 60000, 300000, 540000]
           : field === 'ageLowerBoundMs' ? [0, 60000, 1800000, 3600000, 7200000, 86400000] : [0, 1, 5, 10, 20],
-      } } } : {}),
-    });
+      } };
+    }
+
+    metrics.push(definition);
   }
+
   metric('committed', 'cloud_run_revision', `jsonPayload.event="committed" jsonPayload.outcome=${choices(outcomes)}`, 'Post-commit transitions. Only delivered is final success; pending, retries, manual reconciliation and DLQ are distinct.', ['source', 'destination', 'mode', 'outcome']);
   metric('worker_attempts', 'cloud_run_revision', `jsonPayload.event="worker_attempt" jsonPayload.outcome=${choices(attempts)}`, 'Whole task attempt outcomes. Acknowledgement/HTTP success is not confirmed delivery.', ['source', 'destination', 'mode', 'outcome']);
   metric('worker_latency', 'cloud_run_revision', 'jsonPayload.event="worker_attempt" jsonPayload.durationMs>=0', 'Whole invocation latency including asynchronous status polls.', ['source', 'destination', 'mode'], 'durationMs');
@@ -42,6 +51,7 @@ export function buildActivityDeliveryMonitoring(project, channel) {
   metric('review_samples', 'cloud_function', 'jsonPayload.event=("review_sample" OR "review_sample_unavailable") jsonPayload.reviewKind=("manual_reconciliation" OR "dead_letter")', 'Retained-review observation heartbeat, independent of pending/retry work.', ['destination', 'reviewKind']);
   metric('review_age', 'cloud_function', 'jsonPayload.event="review_sample" jsonPayload.ageLowerBoundMs>=0', 'Retained unresolved outcome age lower bound, not a global failure total.', ['destination', 'reviewKind'], 'ageLowerBoundMs');
   metric('overdue_review_samples', 'cloud_function', 'jsonPayload.event="review_sample" jsonPayload.overdueSample>0 jsonPayload.ageLowerBoundMs>=86400000', 'Observations with at least one retained outcome still unresolved after 24h. Never authorizes resending.', ['destination', 'reviewKind']);
+
   const corosSportFailures = { name: 'qs_activity_delivery_coros_sport_failures_v1',
     description: `[${OWNER}] Confirmed COROS processing-failure observations by original FIT sport/sub-sport. Counts attempts, including retries, not distinct workouts or proven unsupported sports.`,
     filter: `resource.type="cloud_run_revision" resource.labels.project_id="${project}" severity=WARNING jsonPayload.message="[COROSActivityUpload] Processing failed." jsonPayload.telemetryVersion=1 jsonPayload.fit_sport:* jsonPayload.fit_sub_sport:*`,
@@ -49,16 +59,20 @@ export function buildActivityDeliveryMonitoring(project, channel) {
       labels: ['fit_sport', 'fit_sub_sport'].map(key => ({ key, valueType: 'STRING', description: 'Original FIT enum code 0-254, or unknown; no names or identifiers.' })) },
     labelExtractors: Object.fromEntries(['fit_sport', 'fit_sub_sport'].map(key => [key, `EXTRACT(jsonPayload.${key})`])),
   };
+
   metrics.push(corosSportFailures);
 
   const sum = (period, fields = ['metric.label.destination']) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: fields });
   const filter = (key, resource = 'cloud_run_revision', extra = '') => `metric.type="${metricType(key)}" resource.type="${resource}" resource.labels.project_id="${project}" ${extra}`.trim();
   const native = key => `metric.type="cloudtasks.googleapis.com/queue/${key}" resource.type="cloud_tasks_queue" resource.labels.project_id="${project}" resource.labels.location="europe-west2" resource.labels.queue_id="processActivitySyncTask"`;
+
   function threshold(key, resource, count, period, fields = ['metric.label.destination']) {
     return { displayName: key, conditionThreshold: { filter: filter(key, resource), aggregations: [sum(period, fields)], comparison: 'COMPARISON_GT',
       thresholdValue: count - 1, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };
   }
+
   const policies = [];
+
   function policy(id, title, severity, conditions, instructions, alertStrategy = { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] }) {
     policies.push({ displayName: `QS Activity Delivery: ${title}`, userLabels: { managed_by: OWNER, policy_id: id }, enabled: true, severity, combiner: 'OR', conditions,
       notificationChannels: channel ? [channel] : [], alertStrategy,
@@ -69,6 +83,7 @@ export function buildActivityDeliveryMonitoring(project, channel) {
         content: `${instructions}\n\n${runbook}\n\nRecorded-activity delivery only, not Training workouts or inbound imports. Inspect aggregate source/destination/mode. Do not publish user/event/upload IDs, titles, original files, credentials, continuation URLs or raw errors. Never blindly resend, purge, change retries or clear a provider claim to silence an incident. Thresholds are initial values to tune against actual volume.` },
     });
   }
+
   policy('backlog', 'Sustained eligible work', 'ERROR', [threshold('overdue_samples', 'cloud_function', 2, '5400s')], 'Two >=1h-old eligible observations per destination in 90m. Future work, retry backoff and lifecycle waits are excluded. This shared twenty-row sample is a lower bound, not a global health guarantee.');
   policy('dispatch', 'Repeated dispatch failures', 'ERROR', [threshold('dispatch_failures', 'cloud_function', 3, '5400s')], 'Three dispatch/deletion-guard read failures in 90m. Deterministic task deduplication and stale marker refusals do not count. Correlate with native task transport and privately inspect original exceptions.');
   policy('processing', 'Repeated processing failures', 'ERROR', [threshold('worker_failures', 'cloud_run_revision', 10, '900s')], 'Ten failed attempts or actual retries per destination in 15m. Expected asynchronous polls, stale acknowledgements, lifecycle skips and contention do not count.');
@@ -92,9 +107,11 @@ export function buildActivityDeliveryMonitoring(project, channel) {
   policy('heartbeat', 'Required observation heartbeat missing', 'WARNING', destinations.map(destination => ({ displayName: `${destination} heartbeat absent`,
     conditionAbsent: { filter: filter('queue_samples', 'cloud_function', `metric.labels.destination="${destination}"`), aggregations: [sum('1800s')], duration: '7200s', trigger: { count: 1 } },
   })), 'No operational observation for two hours. Idle destinations still report; lack of new athlete activity never pages. Absence requires initial series, so activation needs positive sample proof.');
+
   function chart(title, queryFilter, aggregation, unit = '1') {
     return { title, xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: queryFilter, aggregation }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } };
   }
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Recorded-activity delivery to Suunto/Wahoo/COROS, NOT Training or inbound parsing. HTTP ACK is not final success. Pending provider processing, actual retries, newly unresolved outcomes and DLQ are separate. Manual reconciliation and DLQ may overlap. Native attempts include expected polls/contention; diagnostic only. The shared 20-row probe excludes normal backoff, future work and lifecycle waits. Counts/last-write ages are lower bounds, never complete backlog coverage. Unknown data is not zero. No automatic resends. [Runbook](${runbook})` } },
     chart('Unresolved outcome age — sampled lower bound', filter('review_age', 'cloud_function'), { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_PERCENTILE_99', crossSeriesReducer: 'REDUCE_MAX', groupByFields: ['metric.label.destination', 'metric.label.reviewKind'] }, 'ms'),
     chart('Retained outcomes over 24h — observations requiring review', filter('overdue_review_samples', 'cloud_function'), sum('3600s', ['metric.label.destination', 'metric.label.reviewKind'])),
@@ -108,6 +125,7 @@ export function buildActivityDeliveryMonitoring(project, channel) {
     ...[['send_cleanup_runs', 'Temporary source cleanup heartbeat'], ['send_cleanup_failures', 'Temporary source cleanup failures'], ['worker_failures', 'Failed attempts / actual retries'], ['new_dead_letters', 'Newly committed permanent failures'], ['new_reconciliation', 'New unresolved provider outcomes'], ['dispatch_failures', 'Dispatch failures'], ['queue_samples', 'Observation heartbeats'], ['probe_failures', 'Unknown / unavailable observations']].map(([key, title]) => chart(title, filter(key, ['dispatch_failures', 'queue_samples', 'probe_failures'].includes(key) ? 'cloud_function' : 'cloud_run_revision'), sum('900s'))),
     ...[['sampled_due', 'Eligible due sample — hourly mean/lower bound', '1'], ['sampled_age', 'Last-write delay lower bound — hourly mean', 'ms']].map(([key, title, unit]) => chart(title, filter(key, 'cloud_function'), { alignmentPeriod: '3600s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_MEAN', groupByFields: ['metric.label.destination'] }, unit)),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Activity Delivery', labels: { [OWNER]: '' }, mosaicLayout: { columns: 12,
     tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

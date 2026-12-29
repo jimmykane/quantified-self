@@ -21,9 +21,11 @@ export async function getUserSubcollectionCountStats(
             .collection(subcollectionName)
             .count()
             .get();
+
         return { total: normalizeCount(snapshot.data().count) };
     } catch {
         logger.warn(`Admin ${subcollectionName} count unavailable`);
+
         return { total: null };
     }
 }

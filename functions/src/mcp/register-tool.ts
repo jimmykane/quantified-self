@@ -38,11 +38,13 @@ export function registerMcpTool<Input extends z.ZodType>(
   callback: ToolCallback<StandardSchemaWithJSON<z.input<Input>, z.output<Input>>>,
 ): void {
   const { inputSchemaReuse = 'inline', ...publicConfig } = config;
+
   const tool = server.registerTool(name, {
     ...publicConfig,
     inputSchema: registeredSchema(config.inputSchema, inputSchemaReuse),
     outputSchema: registeredSchema(config.outputSchema, 'inline'),
   }, callback);
+
   // This public registration field preserves the frozen 2025-era contract.
   // The SDK's 2026 wire codec removes execution, as required by that revision.
   tool.execution = { taskSupport: 'forbidden' };

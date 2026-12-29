@@ -79,24 +79,32 @@ function toDateOrUndefined(value: unknown): Date | undefined {
   if (!value) {
     return undefined;
   }
+
   if (value instanceof Date) {
     return value;
   }
+
   if (typeof (value as { toDate?: unknown }).toDate === 'function') {
     return ((value as { toDate: () => Date }).toDate());
   }
+
   if (typeof (value as { toMillis?: unknown }).toMillis === 'function') {
     return new Date((value as { toMillis: () => number }).toMillis());
   }
+
   if (typeof value === 'object' && value !== null && 'seconds' in (value as Record<string, unknown>)) {
     const seconds = Number((value as Record<string, unknown>).seconds);
     const nanos = Number((value as Record<string, unknown>).nanoseconds || 0);
+
     return new Date((seconds * 1000) + Math.floor(nanos / 1000000));
   }
+
   if (typeof value === 'number' || typeof value === 'string') {
     const date = new Date(value);
+
     return Number.isNaN(date.getTime()) ? undefined : date;
   }
+
   return undefined;
 }
 
@@ -110,6 +118,7 @@ function normalizeEventIds(value: unknown): string[] {
   }
 
   const normalized = (value as string[]).map(id => id.trim());
+
   if (normalized.some(id => !isSafeMergeDocumentId(id))) {
     throw new HttpsError('invalid-argument', 'eventIds contains an invalid event ID.');
   }
@@ -117,6 +126,7 @@ function normalizeEventIds(value: unknown): string[] {
   if (normalized.length < 2) {
     throw new HttpsError('invalid-argument', 'At least 2 event IDs are required to merge.');
   }
+
   if (normalized.length > MAX_SOURCE_EVENTS) {
     throw new HttpsError('invalid-argument', `You can merge up to ${MAX_SOURCE_EVENTS} events at once.`);
   }
@@ -130,9 +140,11 @@ function normalizeEventIds(value: unknown): string[] {
 
 function normalizeMergeType(value: unknown): MergeType {
   const normalized = `${value || ''}`.trim();
+
   if (normalized !== 'benchmark' && normalized !== 'multi') {
     throw new HttpsError('invalid-argument', 'mergeType must be either "benchmark" or "multi".');
   }
+
   return normalized;
 }
 
@@ -140,15 +152,19 @@ function normalizeBucketName(bucketName?: string): string | null {
   if (!bucketName) {
     return null;
   }
+
   const normalized = bucketName.trim();
+
   return normalized.length > 0 ? normalized : null;
 }
 
 function pushBucketCandidate(candidates: string[], bucketName?: string | null): void {
   const normalized = normalizeBucketName(bucketName || undefined);
+
   if (!normalized) {
     return;
   }
+
   if (!candidates.includes(normalized)) {
     candidates.push(normalized);
   }
@@ -171,11 +187,14 @@ function resolveBucketCandidates(metadataBucket?: string): string[] {
 
 function isObjectNotFoundError(error: unknown): boolean {
   const code = (error as { code?: unknown })?.code;
+
   if (typeof code === 'number' && code === 404) {
     return true;
   }
+
   if (typeof code === 'string') {
     const normalizedCode = code.toLowerCase();
+
     if (
       normalizedCode === '404'
       || normalizedCode === 'not_found'
@@ -186,6 +205,7 @@ function isObjectNotFoundError(error: unknown): boolean {
   }
 
   const message = ((error as { message?: unknown })?.message || '').toString().toLowerCase();
+
   return message.includes('no such object') || message.includes('not found');
 }
 
@@ -196,12 +216,14 @@ async function downloadSourceBytesWithBucketFallback(sourceFile: SourceFileMeta)
   for (const bucketName of bucketCandidates) {
     try {
       const [rawBytes] = await admin.storage().bucket(bucketName).file(sourceFile.path).download();
+
       return rawBytes;
     } catch (error) {
       if (isObjectNotFoundError(error)) {
         lastNotFoundReason = (error as Error)?.message || `${error}`;
         continue;
       }
+
       throw error;
     }
   }
@@ -253,6 +275,7 @@ function getNormalizedBytesForDuplicateHashing(path: string, bytes: Buffer): Buf
       path,
       error,
     });
+
     return bytes;
   }
 }
@@ -284,6 +307,7 @@ function assertNoDuplicateSourceFileReferences(sourceFiles: SourceFileMeta[]): v
     const normalizedPath = normalizeSourceFilePath(sourceFile.path);
     const referenceKey = toSourceFileReferenceKey(normalizedPath);
     const existingPath = seenPathByReferenceKey.get(referenceKey);
+
     if (existingPath) {
       throw new HttpsError(
         'already-exists',
@@ -308,14 +332,18 @@ function sortActivityDocs(
       if (aStart !== bStart) {
         return (aStart as number) - (bStart as number);
       }
+
       return a.id.localeCompare(b.id);
     }
+
     if (aHasStart) {
       return -1;
     }
+
     if (bHasStart) {
       return 1;
     }
+
     return a.id.localeCompare(b.id);
   });
 }
@@ -328,6 +356,7 @@ function ensureObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return {};
   }
+
   return value as Record<string, unknown>;
 }
 
@@ -358,23 +387,27 @@ function serializeError(error: unknown): Record<string, unknown> {
       stack: error.stack,
     };
   }
+
   return { value: `${error}` };
 }
 
 function clearGeneratedMergeDescription(event: EventInterface): void {
   const eventAny = event as { description?: unknown; setDescription?: (description: string) => unknown };
   const description = eventAny.description;
+
   if (typeof description !== 'string') {
     return;
   }
 
   const normalized = description.trim().toLowerCase();
+
   if (!normalized.startsWith(GENERATED_MERGE_DESCRIPTION_PREFIX)) {
     return;
   }
 
   if (typeof eventAny.setDescription === 'function') {
     eventAny.setDescription('');
+
     return;
   }
 
@@ -387,9 +420,11 @@ function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrit
     try { return await work(); }
     catch (error) { rememberTrainingLoadError(error); throw error; }
   };
+
   return {
     prepareTrainingLoad: async event => {
       const finish = await retainFailure(() => sourceWrite.prepareTrainingLoad(event));
+
       return () => retainFailure(finish);
     },
     setDoc: async (path: string[], data: unknown) => {
@@ -417,6 +452,7 @@ function getStorageAdapter(userID: string): StorageAdapter {
       const file = admin.storage().bucket().file(targetPath);
       await saveChecksummedStorageFile(file, data as Buffer);
       const [metadata] = await file.getMetadata();
+
       return { path: targetPath, generation: metadata.generation };
     },
     getBucketName: () => admin.storage().bucket().name,
@@ -447,6 +483,7 @@ async function finalizeMergedEventMetadata(userID: string, eventID: string, merg
     isMerge: mergeType === 'benchmark',
     mergeType,
   });
+
   const results = await Promise.allSettled([
     setEventDocumentIfUserActive(
       userID,
@@ -485,6 +522,7 @@ async function resolveUploadLimitForUser(userID: string): Promise<number | null>
   if (await hasProAccess(userID)) {
     return null;
   }
+
   return USAGE_LIMITS.free;
 }
 
@@ -495,6 +533,7 @@ async function getEventCountForUser(userID: string): Promise<number> {
     .collection('events')
     .count()
     .get();
+
   return countSnapshot.data().count;
 }
 
@@ -505,13 +544,16 @@ async function loadSourceEventDocuments(
   const eventSnapshots = await Promise.all(eventIDs.map(eventID => (
     admin.firestore().doc(`users/${userID}/events/${eventID}`).get()
   )));
+
   const eventDocuments = new Map<string, SourceEventDocumentData>();
 
   eventSnapshots.forEach((eventSnapshot, index) => {
     const eventID = eventIDs[index];
+
     if (!eventSnapshot.exists) {
       throw new HttpsError('not-found', `Event ${eventID} was not found for this user.`);
     }
+
     eventDocuments.set(eventID, eventSnapshot.data() as SourceEventDocumentData);
   });
 
@@ -527,9 +569,11 @@ async function loadSourceEvent(
     .collection(`users/${userID}/activities`)
     .where('eventID', '==', eventID)
     .get();
+
   const sortedActivityDocs = sortActivityDocs(activitiesSnapshot.docs);
 
   let event: EventInterface;
+
   try {
     event = normalizePersistedEventMetricSemantics(
       EventImporterJSON.getEventFromJSON(eventData as unknown as EventJSONInterface)
@@ -543,12 +587,14 @@ async function loadSourceEvent(
     const activity = EventImporterJSON
       .getActivityFromJSON(toActivityJSON(docSnapshot))
       .setID(docSnapshot.id);
+
     for (const metric of ACTIVITY_ELEVATION_METRICS) {
       const { field } = activityElevationMetric(metric);
       applyActivityAscentCorrection(activity as AscentCorrectedActivity, docSnapshot.data()?.[field], false, metric);
     }
 
     const creatorName = `${docSnapshot.data()?.creator?.name ?? ''}`.trim();
+
     if (creatorName && (activity as any).creator) {
       (activity as any).creator.name = creatorName;
     }
@@ -559,6 +605,7 @@ async function loadSourceEvent(
   if (typeof (event as { clearActivities?: () => void }).clearActivities === 'function') {
     (event as { clearActivities: () => void }).clearActivities();
   }
+
   if (typeof (event as { addActivities?: (activities: unknown[]) => void }).addActivities === 'function') {
     (event as { addActivities: (activities: unknown[]) => void }).addActivities(activities);
   } else {
@@ -566,6 +613,7 @@ async function loadSourceEvent(
   }
 
   const sourceFiles = extractSourceFiles(eventData);
+
   if (sourceFiles.length === 0) {
     throw new HttpsError('failed-precondition', `Event ${eventID} has no original source files.`);
   }
@@ -584,12 +632,14 @@ async function downloadOriginalFilesForMerge(sourceFiles: SourceFileMeta[]): Pro
       const normalizedBytes = getNormalizedBytesForDuplicateHashing(sourceFile.path, bytes);
       const fileHash = createHash('sha256').update(normalizedBytes).digest('hex');
       const duplicatePath = seenHashesByPath.get(fileHash);
+
       if (duplicatePath) {
         throw new HttpsError(
           'already-exists',
           buildDuplicateSourceFilesMessage(duplicatePath, sourceFile.path),
         );
       }
+
       seenHashesByPath.set(fileHash, sourceFile.path);
 
       originalFiles.push({
@@ -602,6 +652,7 @@ async function downloadOriginalFilesForMerge(sourceFiles: SourceFileMeta[]): Pro
       if (error instanceof HttpsError) {
         throw error;
       }
+
       logger.warn('[mergeEvents] Failed to load source file for merge', {
         path: sourceFile.path,
         bucket: sourceFile.bucket,
@@ -632,12 +683,14 @@ export const mergeEvents = onCall({
   const mergeType = normalizeMergeType(payload?.mergeType);
   const requestFingerprint = buildMergeRequestFingerprint(eventIDs, mergeType);
   let executionClaim: Extract<MergeOperationClaim, { kind: 'execute' }> | null = null;
+
   const sourceEventPreparation: {
     documents: Map<string, SourceEventDocumentData> | null;
   } = { documents: null };
 
   try {
     await assertEventWriteUserActive(userID, 'merge_event_start');
+
     const operationClaim = await claimMergeOperation({
       userID,
       eventIDs,
@@ -647,22 +700,29 @@ export const mergeEvents = onCall({
         sourceEventPreparation.documents = await loadSourceEventDocuments(userID, eventIDs);
       },
     });
+
     if (operationClaim.kind === 'completed') {
       return operationClaim.response;
     }
+
     if (operationClaim.kind === 'in-progress') {
       throw new HttpsError('aborted', 'This merge is already in progress. Retry the same selection shortly.');
     }
+
     executionClaim = operationClaim;
 
     const resultEventSnapshot = await admin.firestore()
       .doc(`users/${userID}/events/${executionClaim.resultEventId}`)
       .get();
+
     const currentCount = await getEventCountForUser(userID);
+
     const currentCountWithoutClaimedResult = resultEventSnapshot.exists
       ? Math.max(0, currentCount - 1)
       : currentCount;
+
     const uploadLimit = await resolveUploadLimitForUser(userID);
+
     if (uploadLimit !== null && currentCountWithoutClaimedResult >= uploadLimit) {
       throw new HttpsError(
         'resource-exhausted',
@@ -671,13 +731,16 @@ export const mergeEvents = onCall({
     }
 
     const sourceEventDocuments = sourceEventPreparation.documents;
+
     if (!sourceEventDocuments) {
       throw new HttpsError('internal', 'Source events were not prepared for merge execution.');
     }
 
     const sourceLoadResults: SourceEventLoadResult[] = [];
+
     for (const eventID of eventIDs) {
       const eventData = sourceEventDocuments.get(eventID);
+
       if (!eventData) {
         throw new HttpsError('internal', `Prepared source event ${eventID} is unavailable.`);
       }
@@ -699,10 +762,13 @@ export const mergeEvents = onCall({
     clearGeneratedMergeDescription(mergedEvent);
 
     let trainingLoadError: unknown;
+
     const sourceWrite = new TrainingLoadSourceWrite(userID, event =>
       prepareMergedTrainingLoad(userID, event, sourceLoadResults.map(result => result.trainingLoadSource)));
+
     const writer = new EventWriter(getFirestoreAdapter(userID, sourceWrite,
       error => { trainingLoadError = error; }), getStorageAdapter(userID));
+
     try {
       await writer.writeAllEventData(userID, mergedEvent as any, originalFiles);
     } catch (error) {
@@ -710,6 +776,7 @@ export const mergeEvents = onCall({
       // changing other writers or exposing storage/internal errors as callable preconditions.
       throw trainingLoadError instanceof HttpsError ? trainingLoadError : error;
     }
+
     await finalizeMergedEventMetadata(userID, mergedEventID, mergeType, sourceWrite);
 
     const response: MergeEventResponse = {
@@ -721,6 +788,7 @@ export const mergeEvents = onCall({
       uploadLimit,
       uploadCountAfterWrite: currentCountWithoutClaimedResult + 1,
     };
+
     return await completeMergeOperation({
       userID,
       claim: executionClaim,

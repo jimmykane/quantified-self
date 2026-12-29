@@ -16,14 +16,17 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     const user = db.collection('users').doc(uid);
     const reads = createFirestoreTrainingReads(() => db);
     const codec: TrainingReadCodec = { encode: value => JSON.stringify(value), decode: value => JSON.parse(value) };
+
     const run = (tool: TrainingReadTool, args: unknown) => readTrainingPlans({ tool, arguments: args, uid,
       connectionId: 'connection', scopes: ['training-plans:read'] }, reads, codec);
+
     await user.set({});
     await user.collection('mcpConnections').doc('connection').set({ status: 'active', scopes: ['training-plans:read'] });
     await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: null });
     await user.collection('trainingPlanState').doc('current').collection('workoutLibraryState').doc('current')
       .set({ revision: 1 });
     const batch = db.batch();
+
     for (let index = 0; index < 26; index++) batch.set(user.collection('workoutLibrary').doc(`saved-${index}`), {
       schemaVersion: 1, id: `saved-${index}`, title: `Easy ${index}`, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1, privateCanary: 'PRIVATE',
@@ -35,13 +38,17 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     expect(first.workouts).toHaveLength(25);
     expect(first.scanComplete).toBe(false);
     expect(JSON.stringify(first)).not.toContain('PRIVATE');
+
     const second = TRAINING_READ_OUTPUTS.list_saved_workouts.parse(await run('list_saved_workouts', {
       limit: 25, cursor: first.nextCursor,
     }));
+
     expect(second.workouts).toHaveLength(1);
+
     const detail = TRAINING_READ_OUTPUTS.get_saved_workout.parse(await run('get_saved_workout', {
       savedWorkoutRef: first.workouts[0].savedWorkoutRef,
     }));
+
     expect(detail.savedWorkout.structure.sport).toBe(ActivityTypes.Running);
     expect(JSON.stringify(detail)).not.toContain('PRIVATE');
     await user.collection('trainingPlanState').doc('current').collection('workoutLibraryState').doc('current')
@@ -56,41 +63,56 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     const user = db.collection('users').doc(uid);
     const reads = createFirestoreTrainingReads(() => db);
     const codec: TrainingReadCodec = { encode: value => JSON.stringify(value), decode: value => JSON.parse(value) };
+
     const run = (tool: TrainingReadTool, args: unknown) => readTrainingPlans({ tool, arguments: args, uid,
       connectionId: 'connection', scopes: ['training-plans:read'] }, reads, codec);
+
     await user.set({});
     await user.collection('mcpConnections').doc('connection').set({ status: 'active', scopes: ['training-plans:read'] });
     await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: null });
+
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Heavy squat', sets: [
       { id: 'set-1', ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80, restAfterSeconds: 90 },
       { id: 'set-2', ending: { kind: 'time' as const, seconds: 30 }, externalLoadKg: 60 },
     ] }] };
+
     const metadata = { schemaVersion: 1, revision: 2, createdAtMs: 1, updatedAtMs: 2,
       providerId: 'PRIVATE', completion: 'PRIVATE', templateOrigin: { itemId: 'PRIVATE' } };
+
     await user.collection('workoutLibrary').doc('strength').set({ ...metadata, id: 'strength', title: 'Heavy squat',
       status: 'archived', strength, structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'saved', revision: 2 }) });
+
     const structure = { version: 1 as const, sport: ActivityTypes.MountainBiking, nodes: [{ kind: 'step' as const,
       id: 'manual', purpose: 'work' as const, ending: { kind: 'manual' as const }, targets: [], note: 'Stop at the summit' },
     { kind: 'step' as const, id: 'descent', purpose: 'cooldown' as const,
       ending: { kind: 'time' as const, seconds: 300, allowEarlyLap: true }, targets: [], note: 'Lap when back at the trailhead' }] };
+
     await user.collection('workoutLibrary').doc('bike').set({ ...metadata, id: 'bike', title: 'Summit ride', status: 'active', structure });
     const active = TRAINING_READ_OUTPUTS.list_saved_workouts.parse(await run('list_saved_workouts', { status: 'active' }));
     expect(active.workouts.map(item => item.title)).toEqual(['Summit ride']);
+
     const exact = TRAINING_READ_OUTPUTS.get_saved_workout_v2.parse(await run('get_saved_workout_v2', {
       savedWorkoutRef: active.workouts[0].savedWorkoutRef,
     }));
+
     expect(exact.savedWorkout.structure).toEqual(structure);
+
     const archived = TRAINING_READ_OUTPUTS.list_saved_workouts.parse(await run('list_saved_workouts', {
       status: 'archived', search: 'SQUAT',
     }));
+
     expect(archived.workouts).toHaveLength(1);
+
     const detail = TRAINING_READ_OUTPUTS.get_saved_workout.parse(await run('get_saved_workout', {
       savedWorkoutRef: archived.workouts[0].savedWorkoutRef,
     }));
+
     expect(detail.savedWorkout.strength).toEqual(JSON.parse(JSON.stringify(strength)));
+
     const latestStrength = TRAINING_READ_OUTPUTS.get_saved_workout_v2.parse(await run('get_saved_workout_v2', {
       savedWorkoutRef: archived.workouts[0].savedWorkoutRef,
     }));
+
     expect(latestStrength.savedWorkout.strength).toEqual(JSON.parse(JSON.stringify(strength)));
     expect(detail.savedWorkout.status).toBe('archived');
     expect(JSON.stringify([active, exact, archived, detail, latestStrength])).not.toMatch(/PRIVATE|providerId|completion|templateOrigin/);
@@ -101,9 +123,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     const uid = `training-scale-${randomUUID()}`, user = db.collection('users').doc(uid);
     const reads = createFirestoreTrainingReads(() => db);
     const codec: TrainingReadCodec = { encode: value => JSON.stringify(value), decode: value => JSON.parse(value) };
+
     const run = () => readTrainingPlans({ tool: 'get_training_sync_status',
       arguments: { scope: 'plan', reference: JSON.stringify({ kind: 'plan', id: 'plan', createdAtMs: 1 }) },
       uid, connectionId: 'connection', scopes: ['training-plans:read'] }, reads, codec);
+
     await user.set({});
     await user.collection('mcpConnections').doc('connection').set({ scopes: ['training-plans:read'], status: 'active' });
     await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: 'plan' });
@@ -113,26 +137,33 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     await user.collection('trainingPlans').doc('plan').set({ schemaVersion: 1, name: 'Scale fixture', lifecycle: 'active',
       startLocalDate: '2026-12-01', endLocalDate: '2027-01-31', revision: 1, workoutCount: 400, createdAtMs: 1, updatedAtMs: 1 });
     let batch = db.batch(), pending = 0;
+
     const queue = async (collection: string, id: string, data: Record<string, unknown>) => {
       batch.set(user.collection(collection).doc(id), data);
+
       if (++pending === 400) { await batch.commit(); batch = db.batch(); pending = 0; }
     };
+
     for (let index = 0; index < 400; index++) {
       await queue('scheduledWorkouts', `w${index}`, { schemaVersion: 1, planId: 'plan', localDate: '2027-01-01',
         lifecycle: 'planned', title: 'Scale fixture', revision: 1, createdAtMs: 1, updatedAtMs: 1, structure: { privateCanary: 'PRIVATE' } });
     }
+
     const status = { planId: 'plan', status: 'delivered', hasRemoteCopy: true, differsFromQS: false,
       timeZone: 'Europe/Helsinki', lastAttemptAtMs: 1, lastAcceptedAtMs: 1, updatedAtMs: 1,
       issues: [{ message: 'PRIVATE' }], approvalDigest: 'PRIVATE', remoteArtifactIds: ['PRIVATE'] };
+
     for (const provider of ['garmin', 'coros', 'wahoo', 'suunto'] as const) {
       await queue('trainingDeliverySettings', provider, { scope: 'plan', scopeId: 'plan', provider, enabled: true, suppressed: false,
         timeZone: 'Europe/Helsinki', destinationKey: 'private-destination', associationPlanId: null, updatedAtMs: 1, approvedDigest: 'PRIVATE' });
+
       for (let index = 0; index < 400; index++) {
         const workoutId = `w${index}`;
         const id = await trainingDeliverySummaryIdentity(uid, provider, 'private-destination', workoutId);
         await queue('trainingDeliveryStatuses', id, { ...status, provider, workoutId });
       }
     }
+
     if (pending) await batch.commit();
     const limit = vi.spyOn(Query.prototype, 'limit');
     const complete = TRAINING_READ_OUTPUTS.get_training_sync_status.parse(await run());
@@ -152,8 +183,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     const reference = { kind: 'plan', id: 'private-plan-id', createdAtMs: 1 };
     const codec: TrainingReadCodec = { encode: value => JSON.stringify(value), decode: value => JSON.parse(value) };
     const reads = createFirestoreTrainingReads(() => db);
+
     const run = (tool: TrainingReadTool, args: unknown) => readTrainingPlans({ tool, arguments: args, uid,
       connectionId: 'connection', scopes: ['training-plans:read'] }, reads, codec);
+
     await user.set({ settings: { unitSettings: {} }, email: 'PRIVATE' });
     await user.collection('mcpConnections').doc('connection').set({ status: 'active', scopes: ['training-plans:read'], grantId: 'grant1', revokedAtMs: null });
     await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: 'private-plan-id', receipt: 'PRIVATE' });
@@ -161,6 +194,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
       startLocalDate: '2026-12-01', endLocalDate: '2027-01-31', revision: 1, workoutCount: 26,
       createdAtMs: 1, updatedAtMs: 1, lastCheckpointRevision: 1, privateCanary: 'PRIVATE' });
     const batch = db.batch();
+
     for (let i = 0; i < 26; i++) batch.set(user.collection('scheduledWorkouts').doc(`workout-${i.toString().padStart(2,'0')}`), {
       schemaVersion: 1, planId: 'private-plan-id', localDate: '2027-01-01', lifecycle: 'planned', title: 'Fixture workout',
       revision: 1, createdAtMs: 1, updatedAtMs: 1, privateCanary: 'PRIVATE', structure: { version: 1, sport: ActivityTypes.Running,
@@ -181,8 +215,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     expect(sync.scanComplete).toBe(true); expect(sync.services).toEqual([]);
     expect(set).not.toHaveBeenCalled(); expect(update).not.toHaveBeenCalled();
     set.mockRestore(); update.mockRestore();
+
     const assistantRead = await readTrainingPlans({ tool: 'list_training_plans', arguments: {}, uid,
       connectionId: 'first-party-assistant-v1:conversation-generation', scopes: ['training-plans:read'] }, reads, codec);
+
     expect(TRAINING_READ_OUTPUTS.list_training_plans.parse(assistantRead).plans).toHaveLength(1);
     await expect(readTrainingPlans({ tool: 'list_training_plans', arguments: {}, uid,
       connectionId: 'first-party-assistant-v1-lookalike', scopes: ['training-plans:read'] }, reads, codec))
@@ -200,17 +236,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training MCP loopback Fir
     const uid = `training-date-order-${randomUUID()}`, user = db.collection('users').doc(uid);
     const codec: TrainingReadCodec = { encode: value => JSON.stringify(value), decode: value => JSON.parse(value) };
     const reads = createFirestoreTrainingReads(() => db);
+
     const run = (args: unknown) => readTrainingPlans({ tool: 'query_planned_workouts_by_date', arguments: args, uid,
       connectionId: 'connection', scopes: ['training-plans:read'] }, reads, codec);
+
     await user.set({});
     await user.collection('mcpConnections').doc('connection').set({ status: 'active', scopes: ['training-plans:read'] });
     await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: null });
     const batch = db.batch();
+
     for (const [id, localDate] of [['a-late', '2027-01-20'], ['z-early', '2027-01-10'],
       ['b-same', '2027-01-15'], ['a-same', '2027-01-15']] as const) {
       batch.set(user.collection('scheduledWorkouts').doc(id), { schemaVersion: 1, planId: null, localDate,
         lifecycle: 'planned', title: id, revision: 1, createdAtMs: 1, updatedAtMs: 1 });
     }
+
     await batch.commit();
     const args = { startDate: '2027-01-01', endDate: '2027-01-31', limit: 2 };
     const first = TRAINING_READ_OUTPUTS.query_planned_workouts_by_date.parse(await run(args));

@@ -23,7 +23,9 @@ export const NOTIFICATION_CATEGORIES = [{
   id: 'connection_attention', label: 'Connection issues',
   description: 'When a connected service needs reconnecting so syncing can resume. One alert per unresolved problem.',
 }] as const;
+
 export type NotificationCategoryId = typeof NOTIFICATION_CATEGORIES[number]['id'];
+
 export interface NotificationCategoryPreference { enabled: boolean; revision: number; timeZone?: string; }
 
 export function isNotificationCategory(value: unknown): value is NotificationCategoryId {
@@ -40,23 +42,32 @@ function isMorningCheckInTimeZoneIdentifier(value: unknown): value is string {
 
 export function isSupportedMorningCheckInTimeZone(value: unknown): value is string {
   if (!isMorningCheckInTimeZoneIdentifier(value)) return false;
-  try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; }
-  catch { return false; }
+
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+
+    return true;
+  } catch { return false; }
 }
 
 /** Categories default on. Morning check-in still needs a saved time zone before it can send. */
 export function readNotificationCategoryPreference(value: unknown, category?: NotificationCategoryId): NotificationCategoryPreference | null {
   const morningCheckIn = category === MORNING_CHECK_IN_CATEGORY;
+
   if (value === undefined) return { enabled: true, revision: 0 };
+
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
+
   if (row.schemaVersion !== 1 || typeof row.enabled !== 'boolean' || !Number.isSafeInteger(row.revision)
     || (row.revision as number) < 1
     || Object.keys(row).some(key => !['schemaVersion', 'enabled', 'revision', 'updatedAt', 'timeZone'].includes(key))) return null;
   const preference = { enabled: row.enabled, revision: row.revision as number };
+
   if (morningCheckIn && row.enabled) {
     // Devices can have different time zone databases. A saved choice must still be editable.
     return isMorningCheckInTimeZoneIdentifier(row.timeZone) ? { ...preference, timeZone: row.timeZone } : null;
   }
+
   return 'timeZone' in row ? null : preference;
 }

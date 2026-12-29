@@ -42,11 +42,13 @@ const defaultDependencies: ActivityChartRateLimitDependencies = {
     .doc(documentId),
   runTransaction: (operation) => {
     const db = admin.firestore();
+
     return db.runTransaction(async transaction => operation({
       get: async reference => {
         const snapshot = await transaction.get(
           reference as admin.firestore.DocumentReference,
         );
+
         return {
           exists: snapshot.exists,
           data: () => snapshot.data(),
@@ -62,6 +64,7 @@ const defaultDependencies: ActivityChartRateLimitDependencies = {
           uid,
           nowMs,
         );
+
         if (guard.shouldSkip) {
           throw new McpActivityChartRateLimitError();
         }
@@ -78,6 +81,7 @@ export function buildActivityChartRateLimitBucketId(
   windowStartMs: number,
 ): string {
   const subject = subjectKind === 'connection' ? `${uid}:${connectionId}` : uid;
+
   return createHash('sha256')
     .update(`activity-chart:${subjectKind}:${subject}:${windowStartMs}`, 'utf8')
     .digest('base64url');
@@ -85,6 +89,7 @@ export function buildActivityChartRateLimitBucketId(
 
 function nextCount(snapshot: CounterSnapshot): number {
   const previous = snapshot.exists ? Number(snapshot.data()?.count || 0) : 0;
+
   return Number.isSafeInteger(previous) && previous >= 0 ? previous + 1 : 1;
 }
 
@@ -96,6 +101,7 @@ export async function consumeActivityChartRateLimit(
   const resolved = { ...defaultDependencies, ...dependencies };
   const nowMs = resolved.now();
   const windowStartMs = Math.floor(nowMs / 60_000) * 60_000;
+
   const counters = [
     {
       kind: 'connection' as const,
@@ -121,13 +127,17 @@ export async function consumeActivityChartRateLimit(
 
   await resolved.runTransaction(async (transaction) => {
     await transaction.assertUserAvailable(uid, nowMs);
+
     const snapshots = await Promise.all(
       counters.map(counter => transaction.get(counter.reference)),
     );
+
     const counts = snapshots.map(nextCount);
+
     if (counts.some((count, index) => count > counters[index].maximum)) {
       throw new McpActivityChartRateLimitError();
     }
+
     counters.forEach((counter, index) => transaction.set(counter.reference, {
       rateLimitType: 'activity_chart',
       subjectKind: counter.kind,

@@ -45,6 +45,7 @@ describe('onAdminCall Wrapper', () => {
     it('should throw "permission-denied" if user is not an admin', async () => {
         const handler = vi.fn();
         const wrapped = onAdminCall({}, handler);
+
         const request = {
             auth: { token: { admin: false } },
             app: { appId: 'mock-app-id' }
@@ -57,6 +58,7 @@ describe('onAdminCall Wrapper', () => {
     it('should throw "unauthenticated" if request is not App Check verified', async () => {
         const handler = vi.fn();
         const wrapped = onAdminCall({}, handler);
+
         const request = {
             auth: { token: { admin: true } },
             app: undefined
@@ -69,6 +71,7 @@ describe('onAdminCall Wrapper', () => {
     it('should execute handler if user is an admin', async () => {
         const handler = vi.fn().mockResolvedValue({ success: true });
         const wrapped = onAdminCall({}, handler);
+
         const request = {
             auth: { token: { admin: true } },
             app: { appId: 'mock-app-id' }

@@ -5,18 +5,22 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { generateIDFromParts } from '../shared/id-generator';
 
 vi.unmock('firebase-admin');
+
 vi.mock('./queue', async importOriginal => {
     const actual = await importOriginal<typeof import('./queue')>();
     return { ...actual, addSleepSyncQueueItem: vi.fn(actual.addSleepSyncQueueItem) };
 });
+
 vi.mock('../utils', async importOriginal => {
     const actual = await importOriginal<typeof import('../utils')>();
     return { ...actual, enqueueSleepSyncTask: vi.fn().mockResolvedValue(true) };
 });
+
 vi.mock('../request-helper', () => ({
     get: vi.fn().mockRejectedValue(new Error('Provider I/O is forbidden in emulator tests')),
     post: vi.fn().mockRejectedValue(new Error('Provider I/O is forbidden in emulator tests')),
 }));
+
 import { addSleepSyncQueueItem, processSleepSyncQueueItem } from './queue';
 import * as providerTransport from '../request-helper';
 import { enqueueSleepSyncTask } from '../utils';
@@ -24,10 +28,12 @@ import { COROS_POLL_STATE_DOCUMENT, enqueueCOROSDailyPoll } from './coros-pollin
 
 const hour = 3_600_000;
 const day = 24 * hour;
+
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage receipts', () => {
     if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
         throw new Error('Loopback Firestore emulator required.');
     }
+
     let db: admin.firestore.Firestore;
     let uid: string;
     const account = 'test-coros-account';
@@ -58,6 +64,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
             queueIds.add(id);
             const ref = await actual.addSleepSyncQueueItem(input);
             queueIds.add(ref.id);
+
             return ref;
         });
     });
@@ -65,16 +72,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
         await db.recursiveDelete(db.doc(`users/${uid}`));
         await db.recursiveDelete(root());
         await db.recursiveDelete(db.doc(`userDeletionTombstones/${uid}`));
+
         for (const id of queueIds) {
             await db.recursiveDelete(db.doc(`sleepSyncQueue/${id}`));
             await db.recursiveDelete(db.doc(`failed_jobs/${id}`));
         }
+
         queueIds.clear();
     });
     afterAll(async () => { await admin.app().delete(); });
+
     async function pendingRef() {
         return db.doc(`sleepSyncQueue/${(await state().get()).get('pending.queueId')}`);
     }
+
     async function finish(status = 'success') { await (await pendingRef()).update({ processed: true, resultStatus: status }); }
 
     it('admits one immediate seven-day poll without claiming successful coverage', async () => {
@@ -94,9 +105,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
         expect(input.requiredDocumentFieldValues?.map(guard => guard.documentRef.path)).toEqual([
             root().path, token().path, meta().path, state().path,
         ]);
+
         // Queue admission compares top-level data fields, not dotted Firestore paths.
         for (const guard of input.requiredDocumentFieldValues ?? []) {
             const data = (await guard.documentRef.get()).data();
+
             for (const [field, expected] of Object.entries(guard.expectedFields)) {
                 expect(data?.[field]).toEqual(expected);
             }
@@ -182,11 +195,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
     it.each(['connection', 'credential'])('resets coverage when the same account changes %s generation', async generation => {
         await enqueueCOROSDailyPoll(uid, account, now);
         await finish();
+
         if (generation === 'connection') await meta().update({ connectionStateGeneration: 'replacement' });
         else {
             await root().update({ activeOAuthCredentialGeneration: 'replacement' });
             await token().update({ tokenCredentialGeneration: 'replacement' });
         }
+
         await enqueueCOROSDailyPoll(uid, account, now + hour);
         expect((await state().get()).get('lastSuccessfulEndMs')).toBeNull();
         expect((await state().get()).get('pending.reconciliation')).toBe(true);
@@ -200,11 +215,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
     it.each(['connection', 'credential'])('retires queued work before provider I/O after %s changes', async kind => {
         await enqueueCOROSDailyPoll(uid, account, now);
         const ref = await pendingRef();
+
         if (kind === 'connection') await meta().update({ connectionStateGeneration: 'replacement' });
         else {
             await root().update({ activeOAuthCredentialGeneration: 'replacement' });
             await token().update({ tokenCredentialGeneration: 'replacement' });
         }
+
         const snapshot = await ref.get();
         await processSleepSyncQueueItem({ ...snapshot.data(), id: ref.id, ref } as Parameters<typeof processSleepSyncQueueItem>[0]);
         expect((await ref.get()).data()).toMatchObject({ processed: true, resultStatus: 'skipped',
@@ -216,6 +233,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
         const enqueue = vi.mocked(addSleepSyncQueueItem).getMockImplementation()!;
         vi.mocked(addSleepSyncQueueItem).mockImplementationOnce(async input => {
             await meta().update({ connectionStateGeneration: 'replacement' });
+
             return enqueue(input);
         });
         await expect(enqueueCOROSDailyPoll(uid, account, now)).rejects.toMatchObject({ name: 'ProviderQueueUserNotConnectedError' });
@@ -224,13 +242,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
     it.each(['disconnect', 'root disconnect', 'reconnect required', 'missing root', 'missing token', 'credential mismatch', 'account changed', 'missing user', 'deletion'])(
         'does not reserve or enqueue after %s', async reason => {
             if (reason === 'disconnect') await meta().update({ connectionState: 'disconnect_pending' });
+
             if (reason === 'root disconnect') await root().update({ disconnectOperationGeneration: 'pending' });
+
             if (reason === 'reconnect required') await meta().update({ connectionState: 'reconnect_required' });
+
             if (reason === 'missing root') await db.recursiveDelete(root());
+
             if (reason === 'missing token') await db.recursiveDelete(token());
+
             if (reason === 'credential mismatch') await token().update({ tokenCredentialGeneration: 'old' });
+
             if (reason === 'account changed') await meta().update({ providerUserId: 'other-account' });
+
             if (reason === 'missing user') await db.recursiveDelete(db.doc(`users/${uid}`));
+
             if (reason === 'deletion') await db.doc(`userDeletionTombstones/${uid}`).set({});
             expect(await enqueueCOROSDailyPoll(uid, account, now)).toBe(false);
             expect((await state().get()).exists).toBe(false);
@@ -249,19 +275,26 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
         let winner: admin.firestore.DocumentSnapshot | undefined;
         vi.mocked(addSleepSyncQueueItem).mockImplementationOnce(async input => {
             const runTransaction = db.runTransaction.bind(db);
+
             // The duplicate has already observed a missing queue row. Let the
             // first admission win before the duplicate's write transaction.
             const transactionSpy = vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (...args) => {
                 const ref = await actual.addSleepSyncQueueItem(input);
+
                 if (status === 'retrying') await ref.update({ retryCount: 4, dispatchedToCloudTask: null });
+
                 if (status === 'completed') await ref.update({ processed: true, resultStatus: 'success' });
+
                 if (status === 'dead-lettered') {
                     await db.doc(`failed_jobs/${ref.id}`).set({ originalCollection: 'sleepSyncQueue' });
                     await db.recursiveDelete(ref);
                 }
+
                 winner = await ref.get();
+
                 return runTransaction(...args);
             });
+
             try { return await enqueue(input); }
             finally { transactionSpy.mockRestore(); }
         });
@@ -269,6 +302,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS polling coverage re
         const current = await (await pendingRef()).get();
         expect(winner).toBeDefined();
         expect(current.data()).toEqual(winner!.data());
+
         if (winner!.exists) expect(current.updateTime!.isEqual(winner!.updateTime!)).toBe(true);
         else expect((await db.doc(`failed_jobs/${current.id}`).get()).get('originalCollection')).toBe('sleepSyncQueue');
         expect(enqueueSleepSyncTask).toHaveBeenCalledTimes(1);

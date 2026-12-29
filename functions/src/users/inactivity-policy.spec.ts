@@ -7,18 +7,23 @@ import { emailFingerprint, finalReminderDue, INACTIVITY_DAY_MS, INACTIVITY_NOTIC
 it('retains submillisecond server timestamp precision without accepting malformed values', () => {
     const time = { toMillis: () => 1_800_000_000_123.456 };
     expect(timestampMillis(time)).toBe(1_800_000_000_123.456);
+
     for (const n of [NaN, Infinity, -1, Number.MAX_SAFE_INTEGER + 1]) {
         expect(timestampMillis({ toMillis: () => n })).toBeNull();
     }
+
     expect(timestampMillis('2026-11-13')).toBeNull();
 });
 
 const now = Date.parse('2026-11-13T12:00:00Z');
+
 describe('final reminder window', () => {
     const deadline = now + INACTIVITY_REMINDER_MS;
+
     const episode = () => ({ state: 'warned', queuedAt: Timestamp.fromMillis(deadline - INACTIVITY_NOTICE_MS - 1000),
         acceptedAt: Timestamp.fromMillis(deadline - INACTIVITY_NOTICE_MS),
         deleteAfter: Timestamp.fromMillis(deadline), expireAt: Timestamp.fromMillis(deadline + INACTIVITY_DAY_MS) });
+
     it('opens at seven days remaining and closes at the original deadline', () => {
         expect(finalReminderDue(episode(), now - 1)).toBe(false);
         expect(finalReminderDue(episode(), now)).toBe(true);
@@ -41,8 +46,10 @@ describe('final reminder window', () => {
         expect(finalReminderDue(extended, now + INACTIVITY_DAY_MS)).toBe(true);
     });
 });
+
 const user = (patch: Record<string, unknown> = {}) => ({ uid: 'synthetic', email: 'synthetic@example.com',
     metadata: { creationTime: '2020-01-01T00:00:00Z', lastSignInTime: '2026-01-01T00:00:00Z' }, ...patch } as UserRecord);
+
 describe('inactivity eligibility', () => {
     it('distinguishes every Auth email edit from normalized SMTP acceptance', () => {
         expect(emailFingerprint('synthetic@example.com')).not.toBe(emailFingerprint('Synthetic@example.com'));
@@ -81,11 +88,14 @@ describe('inactivity eligibility', () => {
         expect(isTerminalSubscription(status)).toBe(false);
     });
 });
+
 describe('warning acceptance evidence', () => {
     const queued = now - 10000;
+
     const mail = () => ({ uid: 'synthetic', to: 'synthetic@example.com', template: { name: 'account_inactivity_warning' },
         inactivity: { generation: 'episode' }, delivery: { state: 'SUCCESS', endTime: Timestamp.fromMillis(now - 1000),
             info: { accepted: ['synthetic@example.com'], rejected: [], pending: [] } } });
+
     const accepted = (value: Record<string, unknown>) => warningAcceptedAt(value, 'synthetic', 'episode', 'synthetic@example.com', queued, now);
     it('starts from SMTP acceptance, not queue creation', () => expect(accepted(mail())).toBe(now - 1000));
     it('accepts the same recipient when SMTP normalizes address casing', () => {
@@ -108,6 +118,7 @@ describe('warning acceptance evidence', () => {
             { accepted: ['synthetic@example.com'], rejected: [], pending: ['pending'] }]) {
             expect(accepted({ ...mail(), delivery: { ...mail().delivery, info } })).toBeNull();
         }
+
         for (const time of [queued - 1, now + 1]) {
             expect(accepted({ ...mail(), delivery: { ...mail().delivery, endTime: Timestamp.fromMillis(time) } })).toBeNull();
         }

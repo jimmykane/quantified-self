@@ -248,6 +248,7 @@ vi.mock('../queue-utils', () => ({
     ServiceReconnectRequired: 'service_reconnect_required',
   },
 }));
+
 vi.mock('../queue/sync-route-eligibility', () => ({
   DisabledSyncRouteTransitionResult: {
     Enabled: 'enabled',
@@ -486,6 +487,7 @@ describe('activity-sync/process-queue-item', () => {
     mockGetServiceConnectionMeta.mockImplementation(async (_userID: string, serviceName: ServiceNames) => (
       serviceName === ServiceNames.GarminAPI ? { connectionState: 'disconnect_pending' } : null
     ));
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
       manual: true,
@@ -525,6 +527,7 @@ describe('activity-sync/process-queue-item', () => {
       deliveryMode: 'historical',
       originalFile: { ...baseQueueItem.originalFile, generation: '42' },
     };
+
     mockFileMetadata.mockResolvedValue([{ generation: '42', size: undefined }]);
 
     await processActivitySyncQueueItem(queueItem);
@@ -539,6 +542,7 @@ describe('activity-sync/process-queue-item', () => {
 
   it('skips a historical send when its event was deleted before delivery', async () => {
     mockHistoricalEventGet.mockResolvedValue({ exists: false, data: () => undefined });
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, manual: true, deliveryMode: 'historical',
       originalFile: { ...baseQueueItem.originalFile, generation: '42' },
@@ -562,6 +566,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem, manual: true, deliveryMode: 'historical',
       originalFile: { ...baseQueueItem.originalFile, generation: '42' },
     };
+
     mockFileMetadata.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 404 }));
     await processActivitySyncQueueItem(queueItem);
     expect(mockSetActivitySyncSkippedMetadata).toHaveBeenCalledWith(expect.objectContaining({
@@ -586,6 +591,7 @@ describe('activity-sync/process-queue-item', () => {
 
   it('retries transient Storage failures when reading a historical original', async () => {
     mockFileMetadata.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 503 }));
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, manual: true, deliveryMode: 'historical',
       originalFile: { ...baseQueueItem.originalFile, generation: '42' },
@@ -601,6 +607,7 @@ describe('activity-sync/process-queue-item', () => {
 
   it('retries a transient Storage connection reset before historical upload', async () => {
     mockFileMetadata.mockRejectedValueOnce(Object.assign(new Error('connection reset'), { code: 'ECONNRESET' }));
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, manual: true, deliveryMode: 'historical',
       originalFile: { ...baseQueueItem.originalFile, generation: '42' },
@@ -615,6 +622,7 @@ describe('activity-sync/process-queue-item', () => {
 
   it('retains reconciliation for a prior accepted upload even if its historical event disappears', async () => {
     mockHistoricalEventGet.mockResolvedValue({ exists: false, data: () => undefined });
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, manual: true, deliveryMode: 'historical',
       outboundFingerprintID: null,
@@ -636,6 +644,7 @@ describe('activity-sync/process-queue-item', () => {
       sourceServiceName: 'manualUpload', manual: true, deliveryMode: 'historical',
       originalFile: { ...baseQueueItem.originalFile, generation: '42' },
     };
+
     mockHistoricalEventGet.mockResolvedValue({
       exists: true,
       data: () => ({ originalFiles: [{ path: 'users/user-1/events/event-1/replaced.fit', generation: '42' }] }),
@@ -661,6 +670,7 @@ describe('activity-sync/process-queue-item', () => {
       exists: true,
       data: () => ({ originalFiles: [{ path, generation: '42' }] }),
     });
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
       routeId: HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS.SuuntoApp,
@@ -686,9 +696,11 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.SuuntoApp,
       fileBuffer: Buffer.from('FITDATA'),
     });
+
     const markerCall = mockUpdateQueueItemIfUserActive.mock.calls.find(
       ([params]) => params.phase === 'before_activity_sync_outbound_fingerprint_marker',
     );
+
     expect(markerCall?.[0]).toEqual(expect.objectContaining({
       updateData: { outboundFingerprintID: 'exact-v1-new' },
     }));
@@ -699,19 +711,23 @@ describe('activity-sync/process-queue-item', () => {
   it('continues after the initial dispatch marker arrives behind a fast fingerprint write', async () => {
     delete baseQueueItem.outboundFingerprintID;
     const dispatchedAtMs = Date.now();
+
     const currentQueueItem = {
       ...baseQueueItem,
       processed: false,
       dispatchedToCloudTask: dispatchedAtMs,
     };
+
     baseQueueItem.ref = createMockActivitySyncQueueItemRef(currentQueueItem);
     mockUpdateQueueItemIfUserActive
       .mockImplementationOnce(async ({ isCurrent }) => {
         expect(isCurrent(currentQueueItem)).toBe(false);
+
         return 'not_current';
       })
       .mockImplementationOnce(async ({ isCurrent }) => {
         expect(isCurrent(currentQueueItem)).toBe(true);
+
         return 'updated';
       });
 
@@ -847,6 +863,7 @@ describe('activity-sync/process-queue-item', () => {
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, destinationUploadID: 'upload-1', destinationProviderUserID: 'suunto-user-1',
     };
+
     mockUpdateQueueItemIfUserActive.mockImplementation(async ({ phase }) => phase === 'before_activity_sync_success_finalize' ? state : 'updated');
     await expect(processActivitySyncQueueItem(queueItem)).resolves.toBe(QueueResult.Processed);
     const deliveries = vi.mocked(logger.info).mock.calls.filter(([message, fields]) => message === '[ActivityDelivery]' && fields.outcome === 'delivered');
@@ -917,15 +934,19 @@ describe('activity-sync/process-queue-item', () => {
       baseQueueItem.ref,
       'upload-1',
     );
+
     const claim = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_destination_provider_operation');
+
     const receipt = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_suunto_upload_state_persist');
+
     const finalization = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_success_finalize');
+
     const providerOperationStartedAt = claim?.updateData.providerOperationStartedAt;
     expect(providerOperationStartedAt).toEqual(expect.any(Number));
     expect(claim?.isCurrent({
@@ -1016,18 +1037,22 @@ describe('activity-sync/process-queue-item', () => {
 
   it('claims once when the initial dispatch marker arrives behind a fast provider claim', async () => {
     const dispatchedAtMs = Date.now();
+
     const currentQueueItem = {
       ...baseQueueItem,
       dispatchedToCloudTask: dispatchedAtMs,
     };
+
     baseQueueItem.ref = createMockActivitySyncQueueItemRef(currentQueueItem);
     mockUpdateQueueItemIfUserActive
       .mockImplementationOnce(async ({ isCurrent }) => {
         expect(isCurrent(currentQueueItem)).toBe(false);
+
         return 'not_current';
       })
       .mockImplementationOnce(async ({ isCurrent }) => {
         expect(isCurrent(currentQueueItem)).toBe(true);
+
         return 'updated';
       });
 
@@ -1040,6 +1065,7 @@ describe('activity-sync/process-queue-item', () => {
   it('persists a fresh Suunto upload ID through the guarded queue write before blob delivery continues', async () => {
     mockUploadActivityFileToSuunto.mockImplementationOnce(async (_userID, _fileBuffer, options) => {
       expect(baseQueueItem.destinationUploadID).toBeUndefined();
+
       const persisted = await options.persistUploadStateBeforeBlob({
         uploadId: 'pre-blob-upload',
         providerUserId: 'suunto-user-1',
@@ -1048,8 +1074,10 @@ describe('activity-sync/process-queue-item', () => {
           uploadHeaders: { 'x-ms-blob-type': 'BlockBlob' },
         },
       });
+
       expect(persisted).toBe(true);
       expect(baseQueueItem.destinationUploadID).toBe('pre-blob-upload');
+
       return {
         status: 'success',
         message: 'ok',
@@ -1097,9 +1125,11 @@ describe('activity-sync/process-queue-item', () => {
       },
       ref: {} as unknown as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     mockResumeSuuntoActivityBlobUpload.mockImplementationOnce(async (_userID, loadFile) => {
       expect(mockDownload).not.toHaveBeenCalled();
       await expect(loadFile()).resolves.toEqual(Buffer.from('FITDATA'));
+
       return {
         status: 'success',
         message: 'ok',
@@ -1320,6 +1350,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: {} as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     const result = await processActivitySyncQueueItem(queueItem);
 
     expect(result).toBe(QueueResult.Deferred);
@@ -1341,6 +1372,7 @@ describe('activity-sync/process-queue-item', () => {
       name: 'WahooReconnectRequiredError',
       code: 'unauthenticated',
     });
+
     mockIsWahooReconnectRequiredError.mockReturnValue(true);
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(reconnectError);
 
@@ -1367,6 +1399,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockEventGet.mockResolvedValueOnce({
       exists: true, data: () => ({ stats: { 'Activity Types': [sport] } }),
     });
@@ -1388,6 +1421,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockEventGet.mockResolvedValueOnce({
       exists: true,
       data: () => ({ stats: { 'Activity Types': ['Running', 'Cycling'] } }),
@@ -1408,6 +1442,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockEventGet.mockResolvedValueOnce({
       exists: true,
       data: () => ({ stats: { 'Activity Types': ['Soccer'] } }),
@@ -1454,6 +1489,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockEventGet.mockRejectedValueOnce(Object.assign(new Error('Firestore unavailable'), {
       code: 'unavailable',
     }));
@@ -1471,6 +1507,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.WahooAPI,
       operation: 'activity_upload_status',
@@ -1488,6 +1525,7 @@ describe('activity-sync/process-queue-item', () => {
     expect(firstResult).toBe(QueueResult.RetryIncremented);
     expect(queueItem.destinationUploadID).toBe('wahoo-correction-resume');
     expect(mockUploadActivityFileToWahoo).toHaveBeenCalledTimes(1);
+
     if (code === 'resource-exhausted') {
       expect(queueItem.dispatchedToCloudTask).toBeGreaterThanOrEqual(Date.now() + 3_599_000);
       expect(queueItem.dispatchedToCloudTask).toBeLessThanOrEqual(Date.now() + 3_631_000);
@@ -1515,6 +1553,7 @@ describe('activity-sync/process-queue-item', () => {
       errors: [{ error: 'previous real failure', date: 1 }],
       ...(accepted ? { destinationUploadID: 'accepted-1', destinationExpectedWorkoutTypeID: 9 } : {}),
     };
+
     mockGetWahooRateLimitCooldownSeconds.mockResolvedValueOnce(7200);
     const before = Date.now();
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.ProviderQuotaDeferred);
@@ -1540,8 +1579,10 @@ describe('activity-sync/process-queue-item', () => {
     const expiresAt = Date.now() + 60_000;
     mockActivitySendGet.mockResolvedValueOnce({ data: () => ({ state: 'confirmed', expiresAt }) });
     mockGetWahooRateLimitCooldownSeconds.mockResolvedValueOnce(86400);
+
     const queueItem = { ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI, sendBatchID: 'batch' };
+
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.ProviderQuotaDeferred);
     expect(queueItem.dispatchedToCloudTask).toBe(expiresAt);
     const params = mockUpdateQueueItemIfUserActive.mock.calls[0][0];
@@ -1552,11 +1593,13 @@ describe('activity-sync/process-queue-item', () => {
   it.each(['read', 'write'])('retries a failed cooldown %s without changing delivery state or business retries', async phase => {
     const queueItem = { ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI, destinationUploadID: 'accepted-1' };
+
     if (phase === 'read') mockGetWahooRateLimitCooldownSeconds.mockRejectedValueOnce(new Error('synthetic failure'));
     else {
       mockGetWahooRateLimitCooldownSeconds.mockResolvedValueOnce(300);
       mockUpdateQueueItemIfUserActive.mockRejectedValueOnce(new Error('synthetic failure'));
     }
+
     await expect(processActivitySyncQueueItem(queueItem)).rejects.toThrow('synthetic failure');
     expect(queueItem.destinationUploadID).toBe('accepted-1');
     expect(queueItem.dispatchedToCloudTask).toBeNull();
@@ -1576,8 +1619,10 @@ describe('activity-sync/process-queue-item', () => {
   it.each(['disconnect_pending', 'reconnect_required'])('honors Wahoo %s before considering the quota wait', async connectionState => {
     mockGetServiceConnectionMeta.mockResolvedValue({ connectionState });
     mockGetWahooRateLimitCooldownSeconds.mockResolvedValue(86400);
+
     const queueItem = { ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI };
+
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.Deferred);
     expect(mockGetWahooRateLimitCooldownSeconds).not.toHaveBeenCalled();
     expect(mockUploadActivityFileToWahoo).not.toHaveBeenCalled();
@@ -1588,6 +1633,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI, providerOperationStartedAt: Date.now(),
       dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
       ...(accepted ? { destinationUploadID: 'accepted-1' } : {}) };
+
     await expect(processActivitySyncQueueItem(queueItem)).rejects.toThrow('still in flight');
     expect(mockGetWahooRateLimitCooldownSeconds).not.toHaveBeenCalled();
     expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
@@ -1600,6 +1646,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ...(accepted ? { destinationUploadID: 'accepted-1', destinationExpectedWorkoutTypeID: 9 } : {}),
     };
+
     const error = new HttpsError('resource-exhausted', 'Wahoo API quota exceeded.', { retryAfterSeconds: 7200 });
     (accepted ? mockGetWahooActivityUploadStatus : mockUploadActivityFileToWahoo).mockRejectedValueOnce(error);
     const before = Date.now();
@@ -1609,6 +1656,7 @@ describe('activity-sync/process-queue-item', () => {
     expect(queueItem.destinationUploadID).toBe(accepted ? 'accepted-1' : undefined);
     expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ event: 'committed', outcome: 'expected_contention' }));
+
     if (accepted) {
       expect(mockDownload).not.toHaveBeenCalled();
       expect(mockUploadActivityFileToWahoo).not.toHaveBeenCalled();
@@ -1621,6 +1669,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI, destinationUploadID: 'accepted-1',
       retryCount: PROVIDER_MAX_RETRY_COUNT - 1,
     };
+
     mockGetWahooActivityUploadStatus.mockRejectedValueOnce(new HttpsError('resource-exhausted', 'Rate limited.', { retryAfterSeconds: 3600 }));
     mockIncreaseRetryCountForQueueItem.mockResolvedValueOnce(QueueResult.MovedToDLQ);
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.MovedToDLQ);
@@ -1637,6 +1686,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'wahoo-accepted-upload',
       destinationExpectedWorkoutTypeID: 9,
     };
+
     mockEventGet.mockResolvedValueOnce({
       exists: true,
       data: () => ({ stats: { 'Activity Types': ['Cycling'] } }),
@@ -1660,6 +1710,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.WahooAPI,
       operation: 'activity_upload_status',
@@ -1698,6 +1749,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.WahooAPI,
       operation: 'activity_upload_status',
@@ -1733,6 +1785,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUpdateQueueItemIfUserActive
       .mockResolvedValueOnce('updated')
       .mockResolvedValueOnce('updated')
@@ -1810,12 +1863,14 @@ describe('activity-sync/process-queue-item', () => {
   it('persists a pending Wahoo upload token and retries status checks without posting the FIT file again', async () => {
     const pollSchedulingStartedAtMs = 1_700_000_000_000;
     const dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(pollSchedulingStartedAtMs);
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'pending',
       message: 'processing',
@@ -1878,6 +1933,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'pending',
       message: 'processing',
@@ -1908,6 +1964,7 @@ describe('activity-sync/process-queue-item', () => {
   it('persists COROS async identifiers and resumes status without uploading the FIT file again', async () => {
     const pollSchedulingStartedAtMs = 1_700_000_000_000;
     const dateNowSpy = vi.spyOn(Date, 'now').mockReturnValue(pollSchedulingStartedAtMs);
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
@@ -1968,10 +2025,12 @@ describe('activity-sync/process-queue-item', () => {
   it('retains an unmapped original sport for later status checks without changing the file or adding writes', async () => {
     const input = createCOROSActivityFITFixture({ sport: 51, withSubSport: true, subSport: 0 });
     mockDownload.mockResolvedValue([input]);
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
       destinationServiceName: ServiceNames.COROSAPI, outboundFingerprintID: null,
     };
+
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.ProviderStatusPending);
     expect(mockUploadActivityFileToCOROS.mock.calls[0][1]).toBe(input);
     expect(mockUpdateQueueItemIfUserActive.mock.calls.filter(([p]) => p.phase === 'before_activity_sync_outbound_fingerprint_marker'))
@@ -1991,10 +2050,12 @@ describe('activity-sync/process-queue-item', () => {
   it('sends the shared Session-repaired copy once and keeps accepted work status-only', async () => {
     const input = sessionlessFixture({ bigEndian: true }), original = Buffer.from(input);
     mockDownload.mockResolvedValue([input]);
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
       destinationServiceName: ServiceNames.COROSAPI,
     };
+
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.ProviderStatusPending);
     const sent = mockUploadActivityFileToCOROS.mock.calls[0][1] as Buffer;
     expect(sent).toEqual(prepareCOROSActivityFITUpload(input));
@@ -2019,12 +2080,15 @@ describe('activity-sync/process-queue-item', () => {
     'queued sport %i refreshes the prepared receipt and then only polls (GPS=%s, empty fields=%s, restart=%s)', async (sport, withGPS, emptyFields, restart) => {
       const input = createCOROSActivityFITFixture({ sport, withGPS, subSport: sport === 4 ? 14 : undefined,
         withSubSport: sport === 4, emptyNativeFields: emptyFields ? 'zero' : undefined });
+
       const original = Buffer.from(input);
       mockDownload.mockResolvedValue([input]);
+
       const queueItem: ActivitySyncQueueItemInterface = {
         ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
         destinationServiceName: ServiceNames.COROSAPI, destinationRestartProviderUserID: restart ? 'coros-user-1' : undefined,
       };
+
       expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.ProviderStatusPending);
       const sent = mockUploadActivityFileToCOROS.mock.calls[0][1] as Buffer;
       expect(sent).toEqual(prepareCOROSActivityFITUpload(input));
@@ -2055,11 +2119,13 @@ describe('activity-sync/process-queue-item', () => {
     'does not prepare an accepted COROS sport %i upload while repairing its receipt (empty fields=%s)', async (sport, emptyFields) => {
       const input = createCOROSActivityFITFixture({ sport, emptyNativeFields: emptyFields ? 'zero' : undefined });
       mockDownload.mockResolvedValue([input]);
+
       const queueItem: ActivitySyncQueueItemInterface = {
         ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
         destinationServiceName: ServiceNames.COROSAPI, destinationUploadID: '9223372036854775806',
         destinationProviderUserID: 'coros-user-1', outboundFingerprintID: undefined,
       };
+
       expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.Processed);
       expect(mockRecordActivitySyncOutboundFingerprint).toHaveBeenCalledWith(expect.objectContaining({ fileBuffer: input }));
       expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
@@ -2072,10 +2138,12 @@ describe('activity-sync/process-queue-item', () => {
     mockUpdateQueueItemIfUserActive.mockImplementation(async params => (
       params.phase === 'before_activity_sync_outbound_fingerprint_marker' ? 'not_current' : 'updated'
     ));
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
       destinationServiceName: ServiceNames.COROSAPI,
     };
+
     await expect(processActivitySyncQueueItem(queueItem)).rejects.toThrow('changed before provider upload but remains unclaimed');
     expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
     expect(mockGetCOROSActivityUploadStatus).not.toHaveBeenCalled();
@@ -2086,11 +2154,13 @@ describe('activity-sync/process-queue-item', () => {
     [ServiceNames.SuuntoApp, 33], [ServiceNames.WahooAPI, 33]] as const)('leaves %s FIT sport %i unchanged', async (destinationServiceName, sport) => {
     const input = createCOROSActivityFITFixture({ sport, emptyNativeFields: 'zero' });
     mockDownload.mockResolvedValue([input]);
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem, destinationServiceName,
       routeId: destinationServiceName === ServiceNames.SuuntoApp
         ? ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp : ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
     };
+
     await processActivitySyncQueueItem(queueItem);
     const upload = destinationServiceName === ServiceNames.SuuntoApp ? mockUploadActivityFileToSuunto : mockUploadActivityFileToWahoo;
     expect(upload.mock.calls[0][1]).toBe(input);
@@ -2103,6 +2173,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.COROSAPI,
       ref: {} as unknown as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     mockIncreaseRetryCountForQueueItem.mockResolvedValueOnce(QueueResult.MovedToDLQ);
 
     const result = await processActivitySyncQueueItem(queueItem);
@@ -2127,10 +2198,12 @@ describe('activity-sync/process-queue-item', () => {
     const account = 'coros-user-1';
     const originalID = '9223372036854775806';
     const genericID = '9223372036854775807';
+
     const fallbackItem = (overrides: Partial<ActivitySyncQueueItemInterface> = {}): ActivitySyncQueueItemInterface => ({
       ...baseQueueItem, routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
       destinationServiceName: ServiceNames.COROSAPI, ...overrides,
     });
+
     const failure = (overrides: Partial<ConstructorParameters<typeof ProviderOperationError>[0]> = {}) =>
       new ProviderOperationError({ serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status',
         disposition: 'retryable', retryMode: 'restart', code: 'provider-processing-failed', message: 'Synthetic rejection',
@@ -2183,6 +2256,7 @@ describe('activity-sync/process-queue-item', () => {
     it('retains the terminal Generic receipt without restarting again', async () => {
       const item = fallbackItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
         destinationRestartProviderUserID: account, destinationProviderUserID: account, destinationUploadID: genericID });
+
       mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure({ providerOperationId: genericID }));
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
       expect(mockMoveToDeadLetterQueueIfCurrentParams).toHaveBeenCalledWith(expect.objectContaining({
@@ -2196,6 +2270,7 @@ describe('activity-sync/process-queue-item', () => {
     it('rechecks claim ownership immediately before Generic provider I/O', async () => {
       const item = fallbackItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
         destinationRestartProviderUserID: account });
+
       mockDownload.mockResolvedValue([original]);
       const providerPost = vi.fn();
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
@@ -2213,6 +2288,7 @@ describe('activity-sync/process-queue-item', () => {
     it('honors a source disconnect that starts after claiming the Generic send', async () => {
       const item = fallbackItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
         destinationRestartProviderUserID: account });
+
       mockDownload.mockResolvedValue([original]);
       const providerPost = vi.fn();
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
@@ -2232,6 +2308,7 @@ describe('activity-sync/process-queue-item', () => {
       'does not clear a known receipt for nonmatching terminal evidence: %j', async details => {
         const item = fallbackItem({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest,
           destinationProviderUserID: account, destinationUploadID: originalID });
+
         mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure(details));
         expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
         expect(item.destinationUploadID).toBe(originalID);
@@ -2245,6 +2322,7 @@ describe('activity-sync/process-queue-item', () => {
     ] as const)('leaves out-of-scope and legacy accepted rows on the old path: %j', async overrides => {
       const item = fallbackItem({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest,
         destinationProviderUserID: account, destinationUploadID: originalID, ...overrides });
+
       mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.RetryIncremented);
       expect(mockDownload).not.toHaveBeenCalled();
@@ -2255,6 +2333,7 @@ describe('activity-sync/process-queue-item', () => {
     it('does not prepare a Generic copy when the last retry is already spent', async () => {
       const item = fallbackItem({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest,
         destinationProviderUserID: account, destinationUploadID: originalID, retryCount: PROVIDER_MAX_RETRY_COUNT - 1 });
+
       mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
       mockIncreaseRetryCountForQueueItem.mockResolvedValueOnce(QueueResult.MovedToDLQ);
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
@@ -2266,6 +2345,7 @@ describe('activity-sync/process-queue-item', () => {
     it('does not clear the receipt if the retained bytes no longer match the original attempt', async () => {
       const item = fallbackItem({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest,
         destinationProviderUserID: account, destinationUploadID: originalID });
+
       mockDownload.mockResolvedValue([createCOROSActivityFITFixture({ sport: 1 })]);
       mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.MovedToDLQ);
@@ -2276,6 +2356,7 @@ describe('activity-sync/process-queue-item', () => {
     it('uses the bounded retry transition without clearing an ID when original storage is temporarily unavailable', async () => {
       const item = fallbackItem({ corosUploadVariant: 'original_v1', corosOriginalFITSHA256: digest,
         destinationProviderUserID: account, destinationUploadID: originalID });
+
       mockDownload.mockRejectedValueOnce(Object.assign(new Error('PRIVATE'), { code: 503 }));
       mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(failure());
       expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.RetryIncremented);
@@ -2287,18 +2368,21 @@ describe('activity-sync/process-queue-item', () => {
     it('lets just one of two workers acquire the Generic POST claim', async () => {
       const item = fallbackItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
         destinationRestartProviderUserID: account });
+
       mockDownload.mockResolvedValue([original]);
       const current: Record<string, unknown> = { ...item };
       vi.mocked(item.ref!.get).mockResolvedValue({ exists: true, data: () => ({ ...current }) } as never);
       mockUpdateQueueItemIfUserActive.mockImplementation(async ({ isCurrent, updateData }) => {
         if (!isCurrent(current)) return 'not_current';
         Object.assign(current, updateData);
+
         return 'updated';
       });
       const providerPost = vi.fn();
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, bytes, options) => {
         await options.beforeProviderRequest();
         providerPost(bytes);
+
         return { status: 'pending', uploadId: genericID, providerUserId: account };
       });
       expect(await Promise.all([processActivitySyncQueueItem({ ...item }), processActivitySyncQueueItem({ ...item })]))
@@ -2310,12 +2394,14 @@ describe('activity-sync/process-queue-item', () => {
     it('reconciles an unjournaled acceptance after a crash without POSTing again', async () => {
       const item = fallbackItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
         destinationRestartProviderUserID: account });
+
       mockDownload.mockResolvedValue([original]);
       mockUploadActivityFileToCOROS.mockResolvedValueOnce({ status: 'pending', uploadId: genericID, providerUserId: account });
       mockUpdateQueueItemIfUserActive.mockImplementation(async ({ phase }) => {
         if (phase === 'before_activity_sync_coros_upload_state_persist' || phase === 'before_activity_sync_manual_reconciliation_persist') {
           throw new Error('Synthetic database outage');
         }
+
         return 'updated';
       });
       mockMoveToDeadLetterQueue.mockResolvedValueOnce(QueueResult.Failed);
@@ -2334,6 +2420,7 @@ describe('activity-sync/process-queue-item', () => {
     it('schedules a same-variant retry after a definitive rate limit, without clearing a receipt', async () => {
       const item = fallbackItem({ corosUploadVariant: 'generic_v1', corosOriginalFITSHA256: digest,
         destinationRestartProviderUserID: account });
+
       mockDownload.mockResolvedValue([original]);
       mockUploadActivityFileToCOROS.mockRejectedValueOnce(failure({ operation: 'activity_upload_init',
         providerOperationId: undefined, providerStatus: undefined, statusCode: 429, code: 'resource-exhausted' }));
@@ -2661,6 +2748,7 @@ describe('activity-sync/process-queue-item', () => {
       retryCount: 1,
       ref: {} as unknown as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI,
       operation: 'activity_upload_status',
@@ -2701,17 +2789,21 @@ describe('activity-sync/process-queue-item', () => {
     expect(queueItem.destinationUploadID).toBeNull();
     expect(queueItem.destinationProviderUserID).toBeNull();
     expect(queueItem.destinationRestartProviderUserID).toBe('coros-user-1');
+
     const restartUpdate = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_pending_upload_restart');
+
     expect(restartUpdate.updateData).toMatchObject({
       destinationUploadID: null,
       destinationProviderUserID: null,
       destinationRestartProviderUserID: 'coros-user-1',
     });
+
     const providerClaim = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_destination_provider_operation');
+
     const claimedState = {
       ...queueItem,
       destinationUploadID: '9223372036854775806',
@@ -2720,6 +2812,7 @@ describe('activity-sync/process-queue-item', () => {
       dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
       providerOperationStartedAt: providerClaim.updateData.providerOperationStartedAt,
     };
+
     expect(restartUpdate.isCurrent(claimedState)).toBe(true);
     expect(restartUpdate.isCurrent({ ...claimedState, destinationRestartProviderUserID: 'coros-user-2' })).toBe(false);
 
@@ -2759,6 +2852,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationProviderUserID: 'coros-user-1',
       retryCount: PROVIDER_MAX_RETRY_COUNT - 1,
     };
+
     mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI,
       operation: 'activity_upload_status',
@@ -2792,6 +2886,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.COROSAPI,
       destinationUploadID: '42', destinationProviderUserID: 'coros-user-1',
     };
+
     mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status',
       disposition: 'retryable', retryMode: 'restart', code: 'provider-processing-failed',
@@ -2818,6 +2913,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.COROSAPI,
       destinationUploadID: '42', destinationProviderUserID: 'coros-user-1',
     };
+
     mockGetCOROSActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_status',
       disposition: 'permanent', message: 'COROS rejected the file or returned an unknown status.',
@@ -2839,6 +2935,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationProviderUserID: 'coros-user-1',
       ref: {} as unknown as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     mockSetActivitySyncSuccessMetadata.mockRejectedValueOnce(Object.assign(
       new Error('Firestore unavailable'),
       { code: 'unavailable' },
@@ -2864,6 +2961,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.COROSAPI,
       ref: {} as unknown as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     mockGetActiveCOROSTokenSnapshot.mockRejectedValueOnce(Object.assign(
       new Error('Reconnect COROS before sending data.'),
       { code: 'unauthenticated' },
@@ -2909,6 +3007,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.COROSAPI,
       ref: {} as unknown as NonNullable<ActivitySyncQueueItemInterface['ref']>,
     };
+
     mockUploadActivityFileToCOROS.mockResolvedValueOnce({
       status: 'duplicate',
       code: 'ALREADY_EXISTS',
@@ -2941,6 +3040,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToSuunto.mockResolvedValueOnce({
       status: 'pending',
       message: 'Suunto is still processing the activity.',
@@ -3044,6 +3144,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToSuunto.mockResolvedValueOnce({
       status: 'pending',
       message: 'Suunto is still processing the activity.',
@@ -3076,6 +3177,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'pending',
       message: 'processing',
@@ -3106,6 +3208,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     const invalidResponseError = Object.assign(
       new Error('Wahoo completed the upload without a token.'),
       {
@@ -3113,6 +3216,7 @@ describe('activity-sync/process-queue-item', () => {
         dlqContext: 'WAHOO_ACTIVITY_UPLOAD_INVALID_RESPONSE',
       },
     );
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(invalidResponseError);
 
     const result = await processActivitySyncQueueItem(queueItem);
@@ -3134,6 +3238,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'pending',
       message: 'processing',
@@ -3172,6 +3277,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'pending',
       message: 'processing',
@@ -3197,6 +3303,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_status',
@@ -3227,6 +3334,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_init',
@@ -3266,6 +3374,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'accepted-upload-1',
       destinationProviderUserID: 'suunto-user-1',
     };
+
     const authError = new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_status',
@@ -3277,6 +3386,7 @@ describe('activity-sync/process-queue-item', () => {
       providerOperationId: 'accepted-upload-1',
       dlqContext: 'SUUNTO_AUTH_REQUIRED',
     });
+
     mockGetSuuntoActivityUploadStatus.mockRejectedValueOnce(authError);
 
     const result = await processActivitySyncQueueItem(queueItem);
@@ -3310,9 +3420,11 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'accepted-upload-legacy-auth',
       destinationProviderUserID: 'suunto-user-1',
     };
+
     const authError = Object.assign(new Error('No connected Suunto account found.'), {
       code: 'unauthenticated',
     });
+
     mockGetSuuntoActivityUploadStatus.mockRejectedValueOnce(authError);
 
     const result = await processActivitySyncQueueItem(queueItem);
@@ -3363,6 +3475,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToSuunto.mockResolvedValueOnce({
       status: 'pending',
       message: 'Suunto is still processing the activity.',
@@ -3395,6 +3508,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'suunto-existing-upload',
       destinationProviderUserID: 'suunto-existing-user',
     };
+
     mockGetSuuntoActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_status',
@@ -3424,6 +3538,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationProviderUserID: 'suunto-existing-user',
       destinationWorkoutKey: 'suunto-existing-workout',
     };
+
     mockGetSuuntoActivityUploadStatus.mockResolvedValueOnce({
       status: 'success',
       message: 'Activity uploaded to Suunto',
@@ -3456,6 +3571,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationWorkoutKey: 'stale-workout',
       destinationInfoCode: 'PROCESSING',
     };
+
     mockUploadActivityFileToSuunto.mockResolvedValueOnce({
       status: 'success',
       message: 'Activity uploaded to Suunto',
@@ -3513,6 +3629,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'suunto-failed-1',
       destinationProviderUserID: 'suunto-user-1',
     };
+
     mockGetSuuntoActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_status',
@@ -3542,12 +3659,15 @@ describe('activity-sync/process-queue-item', () => {
     }));
     expect(queueItem.destinationUploadID).toBeNull();
     expect(queueItem.destinationProviderUserID).toBeNull();
+
     const restartUpdate = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_pending_upload_restart');
+
     const providerClaim = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_activity_sync_destination_provider_operation');
+
     expect(restartUpdate?.isCurrent({
       ...queueItem,
       dateCreated: baseQueueItem.dateCreated,
@@ -3582,6 +3702,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       destinationUploadID: 'wahoo-definitively-failed-upload',
     };
+
     mockGetWahooActivityUploadStatus.mockRejectedValueOnce(Object.assign(
       new Error('Wahoo could not process this activity: FIT file is malformed'),
       {
@@ -3645,6 +3766,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       destinationUploadID: 'wahoo-status-failure-without-restart-confirmation',
     };
+
     mockGetWahooActivityUploadStatus.mockRejectedValueOnce(Object.assign(
       new Error('Wahoo could not process this activity.'),
       { code: 'failed-precondition' },
@@ -3672,6 +3794,7 @@ describe('activity-sync/process-queue-item', () => {
       retryCount,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     const providerError = new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_init',
@@ -3681,6 +3804,7 @@ describe('activity-sync/process-queue-item', () => {
       message: 'Invalid response from Suunto initialization.',
       dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_INVALID_RESPONSE',
     });
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(providerError);
     mockIncreaseRetryCountForQueueItem.mockResolvedValueOnce(expectedResult);
 
@@ -3696,6 +3820,7 @@ describe('activity-sync/process-queue-item', () => {
     expect(mockSetActivitySyncSuccessMetadata).not.toHaveBeenCalled();
     expect(mockUpdateToProcessed).not.toHaveBeenCalled();
     expect(mockMoveToDeadLetterQueue).not.toHaveBeenCalled();
+
     if (expectedResult === QueueResult.MovedToDLQ) {
       expect(mockSetActivitySyncFailedMetadata).toHaveBeenCalled();
     } else {
@@ -3710,6 +3835,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row',
       destinationPinnedProviderUserID: 'reviewed-account', retryCount: 2,
     };
+
     const error = new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init',
       disposition: 'retryable', retryMode: 'restart', code: 'unavailable', statusCode,
@@ -3717,6 +3843,7 @@ describe('activity-sync/process-queue-item', () => {
       message: 'Synthetic initialization failure.',
       dlqContext: statusCode ? 'SUUNTO_ACTIVITY_UPLOAD_RETRY_EXHAUSTED' : 'SUUNTO_ACTIVITY_UPLOAD_INVALID_RESPONSE',
     });
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(error);
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.RetryIncremented);
     expect(mockIncreaseRetryCountIfCurrentParams).toHaveBeenCalledWith(expect.objectContaining({ queueItem, error, incrementBy: 1 }));
@@ -3781,6 +3908,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row', destinationServiceName: serviceName,
       routeId: serviceName === ServiceNames.SuuntoApp ? ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp : ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
     };
+
     const upload = serviceName === ServiceNames.SuuntoApp ? mockUploadActivityFileToSuunto : mockUploadActivityFileToWahoo;
     upload.mockRejectedValueOnce(new ProviderOperationError({ serviceName, operation, disposition: 'retryable', retryMode: 'restart', code: 'unavailable', message: 'Synthetic uncertain failure.' }));
     expect(await processActivitySyncQueueItem(queueItem)).toBe(QueueResult.Processed);
@@ -3793,6 +3921,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row',
       destinationUploadID: 'accepted-canary', destinationProviderUserID: 'reviewed-account',
     };
+
     mockGetSuuntoActivityUploadStatus.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init', disposition: 'retryable',
       retryMode: 'restart', code: 'unavailable', statusCode: 401, message: 'Synthetic conflicting phase.', providerOperationId: 'accepted-canary',
@@ -3808,6 +3937,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem, sendBatchID: 'reviewed-batch', sendRowID: 'row',
       ...(evidence === 'destinationWorkoutKey' ? { destinationWorkoutKey: 'accepted-workout' } : {}),
     };
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp, operation: 'activity_upload_init', disposition: 'retryable',
       retryMode: 'restart', code: 'unavailable', message: 'Synthetic conflicting acceptance evidence.',
@@ -3825,6 +3955,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationWorkoutKey: 'stale-workout',
       destinationInfoCode: 'PROCESSING',
     };
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_init',
@@ -3866,6 +3997,7 @@ describe('activity-sync/process-queue-item', () => {
       providerOperationId: 'suunto-rejected-1',
       dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_REJECTED',
     });
+
     mockUploadActivityFileToSuunto.mockRejectedValueOnce(providerError);
 
     const result = await processActivitySyncQueueItem(baseQueueItem);
@@ -3886,9 +4018,11 @@ describe('activity-sync/process-queue-item', () => {
         providerMessage: 'Suunto processing failed: Unsupported FIT file format',
       }),
     );
+
     const providerFailureLog = vi.mocked(logger.error).mock.calls.find(
       ([summary]) => summary === '[ActivitySync] Destination provider failure moved to DLQ.',
     );
+
     expect(providerFailureLog?.[1]).not.toHaveProperty('message');
   });
 
@@ -3899,6 +4033,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(new ProviderOperationError({
       serviceName: ServiceNames.WahooAPI,
       operation: 'activity_upload_init',
@@ -3955,6 +4090,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'pending',
       message: 'processing',
@@ -4043,6 +4179,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(Object.assign(
       new Error('Reconnect Wahoo and allow workout access.'),
       { name: 'WahooWorkoutWriteScopeRequiredError', code: 'failed-precondition' },
@@ -4091,6 +4228,7 @@ describe('activity-sync/process-queue-item', () => {
         headers: { Authorization: 'signed-secret' },
       },
     };
+
     mockShouldSkipQueueWorkForDeletedUser.mockResolvedValue(true);
 
     const result = await processActivitySyncQueueItem(queueItem);
@@ -4210,6 +4348,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       ref: createMockActivitySyncQueueItemRef(),
     };
+
     mockUploadActivityFileToWahoo.mockResolvedValueOnce({
       status: 'duplicate',
       code: 'ALREADY_EXISTS',
@@ -4241,6 +4380,7 @@ describe('activity-sync/process-queue-item', () => {
       ...baseQueueItem,
       originalFile: { path: 'users/user-1/events/event-1/original.tcx', extension: 'tcx' },
     };
+
     const result = await processActivitySyncQueueItem(unsupportedOriginalFileQueueItem);
 
     expect(result).toBe(QueueResult.Processed);
@@ -4282,6 +4422,7 @@ describe('activity-sync/process-queue-item', () => {
       sourceServiceName: ServiceNames.GarminAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockIsActivitySyncRouteEnabledForUser.mockResolvedValue(false);
     mockFinalizeDisabledSyncRouteIfCurrent.mockResolvedValueOnce({
       result: 'reconnect_required',
@@ -4329,6 +4470,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'accepted-upload-reconnect-required',
       destinationProviderUserID: 'suunto-user-1',
     };
+
     const authError = new ProviderOperationError({
       serviceName: ServiceNames.SuuntoApp,
       operation: 'activity_upload_status',
@@ -4340,6 +4482,7 @@ describe('activity-sync/process-queue-item', () => {
       providerOperationId: 'accepted-upload-reconnect-required',
       dlqContext: 'SUUNTO_AUTH_REQUIRED',
     });
+
     mockGetServiceConnectionMeta.mockImplementation(async (_userID: string, serviceName: ServiceNames) => (
       serviceName === ServiceNames.SuuntoApp
         ? { connectionState: 'reconnect_required' }
@@ -4391,6 +4534,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationUploadID: 'accepted-upload-before-eligibility-check',
       destinationProviderUserID: 'suunto-user-1',
     };
+
     configureEligibilitySkip();
     mockGetSuuntoActivityUploadStatus.mockResolvedValueOnce({
       status: 'success',
@@ -4421,6 +4565,7 @@ describe('activity-sync/process-queue-item', () => {
       destinationServiceName: ServiceNames.WahooAPI,
       destinationUploadID: 'accepted-wahoo-upload-before-eligibility-check',
     };
+
     mockIsActivitySyncRouteEnabledForUser.mockResolvedValue(false);
     mockGetWahooActivityUploadStatus.mockResolvedValueOnce({
       status: 'success',
@@ -4484,6 +4629,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI,
       destinationServiceName: ServiceNames.COROSAPI,
     };
+
     mockGetActiveCOROSTokenSnapshot.mockRejectedValueOnce(Object.assign(
       new Error('COROS disconnect is pending.'),
       {
@@ -4508,6 +4654,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(Object.assign(
       new Error('Wahoo disconnect is pending.'),
       {
@@ -4545,6 +4692,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(Object.assign(
       new Error('Wahoo disconnect is pending.'),
       {
@@ -4566,6 +4714,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(Object.assign(
       new Error('Wahoo disconnect is pending.'),
       {
@@ -4598,11 +4747,13 @@ describe('activity-sync/process-queue-item', () => {
 
   it('defers an enabled Wahoo route when its source service is pending disconnect', async () => {
     const route = ACTIVITY_SYNC_ROUTES[ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI];
+
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockGetServiceConnectionMeta.mockImplementation(async (_userID: string, serviceName: ServiceNames) => (
       serviceName === route.sourceServiceName
         ? { connectionState: 'disconnect_pending' }
@@ -4663,6 +4814,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockIsActivitySyncRouteEnabledForUser.mockResolvedValue(false);
     mockGetServiceConnectionMeta.mockResolvedValue({ connectionState: 'reconnect_required' });
 
@@ -4689,6 +4841,7 @@ describe('activity-sync/process-queue-item', () => {
       sourceServiceName: ServiceNames.WahooAPI,
       destinationServiceName: ServiceNames.SuuntoApp,
     };
+
     mockIsActivitySyncRouteEnabledForUser.mockResolvedValue(false);
     mockGetServiceConnectionMeta.mockResolvedValue({ connectionState: 'reconnect_required' });
 
@@ -4710,6 +4863,7 @@ describe('activity-sync/process-queue-item', () => {
 
   it('processes manual queue items when route is disabled at worker time', async () => {
     mockIsActivitySyncRouteEnabledForUser.mockResolvedValue(false);
+
     const manualQueueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
       manual: true,
@@ -4813,6 +4967,7 @@ describe('activity-sync/process-queue-item', () => {
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockUploadActivityFileToWahoo.mockRejectedValueOnce(Object.assign(new Error('deleted during Wahoo upload'), {
       name: 'WahooActivityUploadSkippedForDeletedUserError',
       code: 'user_deleted_or_deleting',

@@ -8,6 +8,7 @@ export async function createPublicSnapshotFetch({
   fetchImpl = fetch,
 } = {}) {
   let client;
+
   try {
     client = await auth.getClient();
   } catch {
@@ -19,22 +20,27 @@ export async function createPublicSnapshotFetch({
     const resource = url.origin + url.pathname;
     const suffix = resource.startsWith(FIRESTORE_DOCUMENTS_URL) ? resource.slice(FIRESTORE_DOCUMENTS_URL.length) : '';
     const method = options.method ?? 'GET';
+
     if (!((suffix === ':runQuery' && method === 'POST')
       || (/^\/products(?:\/[^/]+\/prices)?$/.test(suffix) && method === 'GET'))) {
       throw new Error('Public snapshot request is outside the allowed Firestore resources.');
     }
 
     let headers;
+
     try {
       headers = new Headers(await client.getRequestHeaders(url.href));
+
       if (!headers.has('authorization')) throw new Error('Missing ADC authorization.');
     } catch {
       throw new Error('Could not authenticate public snapshots with Application Default Credentials.');
     }
+
     // Request options cannot replace the ADC Authorization header.
     for (const [key, value] of new Headers(options.headers)) {
       if (key !== 'authorization') headers.set(key, value);
     }
+
     try {
       return await fetchImpl(url, {
         ...options,

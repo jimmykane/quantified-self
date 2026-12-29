@@ -9,6 +9,7 @@ export const getInactivityAdmin = onAdminCall({
 }, async request => {
     if ('impersonatedBy' in request.auth!.token) throw new HttpsError('permission-denied', 'Leave impersonation before opening account retention.');
     const input = inactivityAdminRequest(request.data);
+
     try { return await readInactivityAdmin(admin.firestore(), admin.auth(), input); }
     catch { throw new HttpsError('internal', 'Unable to load account retention. Refresh to try again.'); }
 });

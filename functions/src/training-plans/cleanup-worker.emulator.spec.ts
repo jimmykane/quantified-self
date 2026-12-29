@@ -17,11 +17,13 @@ import {
 
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
 const demoProjectId = 'demo-training-657';
+
 describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { timeout: 360_000 }, () => {
     if (emulatorHost && (!/^(127\.0\.0\.1|localhost):\d+$/.test(emulatorHost)
         || process.env.TRAINING_TEST_DEMO_PROJECT_ID !== demoProjectId)) {
         throw new Error('A loopback Firestore emulator with the exact demo-training-657 project is required.');
     }
+
     const db = new Firestore({ projectId: demoProjectId });
     const uids: string[] = [];
     const nowMs = Date.parse('2026-09-28T10:00:00Z');
@@ -47,9 +49,12 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         // a monotonic clock, leaving the real worker/lease tests unchanged.
         const wallStartedAtMs = Date.now();
         const monotonicStartedAt = performance.now();
+
         const clock = vi.spyOn(Date, 'now').mockImplementation(() =>
             wallStartedAtMs + Math.floor(performance.now() - monotonicStartedAt));
+
         const writer = db.bulkWriter({ throttling: false });
+
         try {
             for (const uid of uids) await db.recursiveDelete(db.collection('users').doc(uid), writer);
             await db.recursiveDelete(db.doc(WORKOUT_EXPIRY_CHECKPOINT_PATH), writer);
@@ -100,15 +105,19 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         await user.collection('scheduledWorkouts').doc('plan-old').set({
             ...deletedWorkout('plan-old', deletedAtMs), planId: 'plan',
         });
+
         const pastCleanup = user.collection('trainingDeliveryState').doc('current')
             .collection('pastCleanup').doc('workout_plan-old');
+
         await pastCleanup.set({ schemaVersion: 1, scope: 'workout', scopeId: 'plan-old',
             enabled: true, deletedAtMs, mutationId: 'original-delete', requestedAtMs: deletedAtMs });
         const ledger = user.collection('trainingDeliveryLedger').doc('delivery-1');
         await ledger.set({ workoutId: 'plan-old', privateRemoteCopy: true });
+
         const results = await Promise.all([
             reconcileExpiredDeletedWorkouts(db, nowMs), reconcileExpiredDeletedWorkouts(db, nowMs),
         ]);
+
         expect(results.reduce((total, result) => total + result.deleted, 0)).toBe(1);
         expect(results.every(result => result.failed === 0)).toBe(true);
         expect((await user.collection('scheduledWorkouts').doc('plan-old').get()).exists).toBe(false);
@@ -128,16 +137,21 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         await history.set({ privateHistory: true });
 
         const recursiveDelete = db.recursiveDelete.bind(db);
+
         const interrupted = vi.spyOn(db, 'recursiveDelete').mockImplementation(async ref => {
             if (ref.path === workout.path) throw new Error('simulated recursive cleanup interruption');
+
             return recursiveDelete(ref);
         });
+
         let result;
+
         try {
             result = await runTrainingWorkoutExpiry(db, nowMs);
         } finally {
             interrupted.mockRestore();
         }
+
         expect(result).toMatchObject({ scanned: 1, deleted: 1, failed: 1, moreDue: false });
         expect((await workout.get()).exists).toBe(false);
         expect((await history.get()).exists).toBe(true);
@@ -162,17 +176,24 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         const tombstonePath = user.collection('trainingPlanState').doc('current')
             .collection(TRAINING_SCHEDULE_DELETION_TOMBSTONES_COLLECTION_ID)
             .doc(trainingScheduleDeletionTombstoneDocumentId('workout', first.id)).path;
+
         const tombstonePrototype = Object.getPrototypeOf(user);
         const getDocument = user.get;
+
         const getSpy = vi.spyOn(tombstonePrototype, 'get').mockImplementation(function (this: typeof user) {
             if (this.path === tombstonePath) throw new Error('simulated tombstone read interruption');
+
             return getDocument.call(this);
         });
+
         const recursiveDelete = db.recursiveDelete.bind(db);
+
         const deleteSpy = vi.spyOn(db, 'recursiveDelete').mockImplementation(async ref => {
             if (ref.path === first.path) throw new Error('simulated recursive cleanup interruption');
+
             return recursiveDelete(ref);
         });
+
         try {
             await expect(runTrainingWorkoutExpiry(db, nowMs))
                 .rejects.toThrow('simulated recursive cleanup interruption');
@@ -180,6 +201,7 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
             deleteSpy.mockRestore();
             getSpy.mockRestore();
         }
+
         expect((await first.get()).exists).toBe(false);
         expect((await second.get()).exists).toBe(true);
         expect((await trainingCleanupJobRef(db, uid, 'workout', first.id).get()).exists).toBe(true);
@@ -197,6 +219,7 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         await workout.set(deletedWorkout('account-deleting', nowMs - DELETED_WORKOUT_RECOVERY_MS));
         const tombstone = db.collection('userDeletionTombstones').doc(uid);
         await tombstone.set({ deletionStartedAtMs: nowMs });
+
         try {
             const result = await reconcileExpiredDeletedWorkouts(db, nowMs);
             expect(result).toMatchObject({ deleted: 0, failed: 0 });
@@ -214,6 +237,7 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         const malformedDeletedAtMs = nowMs - DELETED_WORKOUT_RECOVERY_MS - 1_000;
         await Promise.all(Array.from({ length: 30 }, (_, index) => {
             const id = `invalid-${String(index).padStart(2, '0')}`;
+
             return user.collection('scheduledWorkouts').doc(id).set({
                 ...deletedWorkout(id, malformedDeletedAtMs), title: '',
             });
@@ -234,30 +258,39 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         const owners = Array.from({ length: 2 }, () => `expiry-stress-${randomUUID()}`);
         uids.push(...owners);
         const batch = db.batch();
+
         for (const uid of owners) {
             const user = db.collection('users').doc(uid);
             batch.set(user, { test: true });
             batch.set(user.collection('trainingPlanState').doc('current'), createEmptyTrainingPlanState(stressNowMs));
         }
+
         const roots = Array.from({ length: 125 }, (_, index) => {
             const id = `stress-${String(index).padStart(3, '0')}`;
+
             const root = db.collection('users').doc(owners[index < 80 ? 0 : 1])
                 .collection('scheduledWorkouts').doc(id);
+
             // Shared timestamps cross both query pages and 10-delete batch
             // boundaries, exercising Firestore's implicit document-ID tie-break.
             batch.set(root, deletedWorkout(id, stressNowMs - DELETED_WORKOUT_RECOVERY_MS - 125
                 + Math.floor(index / 17)));
+
             return root;
         });
+
         const recent = db.collection('users').doc(owners[1]).collection('scheduledWorkouts').doc('recent');
         const active = db.collection('users').doc(owners[1]).collection('scheduledWorkouts').doc('active');
         batch.set(recent, deletedWorkout(recent.id, stressNowMs - DELETED_WORKOUT_RECOVERY_MS + 1));
+
         const activeRecord: Record<string, unknown> = {
             ...deletedWorkout(active.id, stressNowMs - DELETED_WORKOUT_RECOVERY_MS - 1), lifecycle: 'planned',
         };
+
         delete activeRecord.deletedAtMs;
         batch.set(active, activeRecord);
         await batch.commit();
+
         for (const index of [0, 99, 124]) {
             await roots[index].collection('revisions').doc('0000000001').set({ privateHistory: true });
         }
@@ -285,27 +318,35 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         const batch = db.batch();
         batch.set(user, { test: true });
         batch.set(user.collection('trainingPlanState').doc('current'), createEmptyTrainingPlanState(stressNowMs));
+
         const roots = Array.from({ length: 105 }, (_, index) => {
             const id = `interrupted-${String(index).padStart(3, '0')}`;
             const ref = user.collection('scheduledWorkouts').doc(id);
             batch.set(ref, deletedWorkout(id, stressNowMs - DELETED_WORKOUT_RECOVERY_MS - 1));
+
             return ref;
         });
+
         await batch.commit();
 
         const recursiveDelete = db.recursiveDelete.bind(db);
+
         const interrupted = vi.spyOn(db, 'recursiveDelete').mockImplementation(async ref => {
             if (ref.path.startsWith(`${user.path}/scheduledWorkouts/`)) {
                 throw new Error('simulated recursive cleanup interruption');
             }
+
             return recursiveDelete(ref);
         });
+
         let result;
+
         try {
             result = await runTrainingWorkoutExpiry(db, stressNowMs);
         } finally {
             interrupted.mockRestore();
         }
+
         expect(result).toMatchObject({ scanned: 100, deleted: 100, failed: 100,
             moreDue: true, stopReason: 'deletion-limit' });
         expect((await roots[99].get()).exists).toBe(false);
@@ -390,22 +431,28 @@ describe.skipIf(!emulatorHost)('Training cleanup in isolated demo Firestore', { 
         const deletedAtMs = sweepNowMs - DELETED_WORKOUT_RECOVERY_MS - 1;
         const owners = Array.from({ length: 2 }, () => `expiry-cursor-${randomUUID()}`).sort();
         uids.push(...owners);
+
         for (const uid of owners) {
             const user = db.collection('users').doc(uid);
             await user.set({ test: true });
             await user.collection('trainingPlanState').doc('current').set(createEmptyTrainingPlanState(sweepNowMs));
         }
+
         const roots = Array.from({ length: 1_005 }, (_, index) => db.collection('users')
             .doc(owners[index < 600 ? 0 : 1]).collection('scheduledWorkouts').doc(`blocked-${index}`));
+
         for (let offset = 0; offset < roots.length; offset += 400) {
             const writes = db.batch();
+
             for (const root of roots.slice(offset, offset + 400)) {
                 writes.set(root, root.parent.parent!.id === owners[0]
                     ? { ...deletedWorkout(root.id, deletedAtMs), title: '' }
                     : { ...deletedWorkout(root.id, deletedAtMs), planId: 'missing-plan' });
             }
+
             await writes.commit();
         }
+
         const valid = db.collection('users').doc(owners[1]).collection('scheduledWorkouts').doc('valid-after-prefix');
         await valid.set(deletedWorkout(valid.id, deletedAtMs + 1));
         const checkpoint = db.doc(WORKOUT_EXPIRY_CHECKPOINT_PATH);

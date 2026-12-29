@@ -2,21 +2,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Stripe from 'stripe';
 import { stripeBillingWebhook } from './handlers';
 import { admitBillingEvent } from './queue';
+
 vi.mock('./queue', () => ({ admitBillingEvent: vi.fn(), observeBilling: vi.fn(), admitBillingCheckout: vi.fn(), processBillingJob: vi.fn(), writeCheckoutError: vi.fn() }));
+
 const secret = 'whsec_synthetic';
 const event = { id: 'evt_synthetic', created: 1, livemode: false, type: 'product.updated', data: { object: { id: 'prod_synthetic' } } };
+
 async function invoke(body: object, signatureBody = body, signingSecret = secret) {
   const rawBody = Buffer.from(JSON.stringify(body));
   const signature = Stripe.webhooks.generateTestHeaderString({ payload: JSON.stringify(signatureBody), secret: signingSecret });
   const response = { sendStatus: vi.fn(), status: vi.fn().mockReturnThis(), send: vi.fn() };
   await stripeBillingWebhook({ method: 'POST', rawBody, body: { malicious: 'parsed body is not the signed body' }, header: () => signature } as any, response as any);
+
   return response;
 }
+
 describe('Stripe webhook admission boundary', () => {
   beforeEach(() => { vi.clearAllMocks(); vi.stubEnv('GCLOUD_PROJECT', 'demo-stripe-billing'); vi.stubEnv('STRIPE_BILLING_WEBHOOK_SECRET', secret); });
   it('verifies the raw body and commits minimal admission before acknowledging', async () => {
     let committed = false;
-    vi.mocked(admitBillingEvent).mockImplementationOnce(async () => { committed = true; return 'job'; });
+    vi.mocked(admitBillingEvent).mockImplementationOnce(async () => {
+      committed = true;
+
+      return 'job';
+    });
     const response = await invoke(event);
     expect(committed).toBe(true); expect(response.status).toHaveBeenCalledWith(200);
     expect(admitBillingEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ eventId: event.id, objectId: 'prod_synthetic' }));

@@ -28,11 +28,13 @@ const mockCollectionInstance = {
 };
 
 mockDoc.mockReturnValue(mockDocInstance);
+
 mockCollection.mockReturnValue(mockCollectionInstance);
 
 const mockCollectionGroup = vi.fn().mockReturnThis();
 const mockBatchUpdate = vi.fn();
 const mockBatchCommit = vi.fn().mockResolvedValue([]);
+
 const mockBatch = {
     update: mockBatchUpdate,
     commit: mockBatchCommit
@@ -192,6 +194,7 @@ describe('Garmin Auth Wrapper', () => {
                 retryAt: Date.now() + 2_000,
                 retryDeadlineAt: Date.now() + 60_000,
             };
+
             vi.mocked(OAuth2.getServiceOAuth2CodeRedirectAndSaveStateToUser).mockRejectedValueOnce(
                 Object.assign(new Error('Garmin API is already being disconnected. Please retry shortly.'), {
                     name: 'ServiceDisconnectInProgressError',
@@ -261,6 +264,7 @@ describe('Garmin Auth Wrapper', () => {
                 retryAt: Date.now() + 1_000,
                 retryDeadlineAt: Date.now() + 90_000,
             };
+
             vi.mocked(OAuth2.disconnectServiceForUser).mockRejectedValue(
                 Object.assign(new Error('Garmin credentials are being refreshed.'), {
                     name: 'ServiceDisconnectInProgressError',
@@ -428,6 +432,7 @@ describe('Garmin Auth Wrapper', () => {
             const mockTokenDoc2 = { id: 'doc2', ref: { parent: { parent: { id: 'fb2' } } } };
 
             const mockWhere = vi.fn().mockReturnThis();
+
             const mockGet = vi.fn()
                 .mockResolvedValueOnce({ empty: false, docs: [mockTokenDoc1] })
                 .mockResolvedValueOnce({ empty: false, docs: [mockTokenDoc2] });
@@ -457,6 +462,7 @@ describe('Garmin Auth Wrapper', () => {
             const mockTokenDocSuccess = { id: 'docSuccess', ref: { parent: { parent: { id: 'fbSuccess' } } } };
 
             const mockWhere = vi.fn().mockReturnThis();
+
             const mockGet = vi.fn()
                 .mockResolvedValueOnce({ empty: false, docs: [mockTokenDocFail] })
                 .mockResolvedValueOnce({ empty: false, docs: [mockTokenDocSuccess] });
@@ -616,10 +622,12 @@ describe('Garmin Auth Wrapper', () => {
             };
 
             const mockTokenDoc = { ref: { path: 'tokens/doc1' } };
+
             const mockQuerySnapshot = {
                 empty: false,
                 docs: [mockTokenDoc]
             };
+
             const mockWhere = vi.fn().mockReturnThis();
             mockCollectionGroup.mockReturnValue({
                 where: mockWhere,

@@ -8,11 +8,14 @@ const benchmarkCases = [
   { id: 'benchmark-indoor-reference', mode: 'indoor', devices: 2, reference: 0, review: 'Explain reference-relative HR difference, with GPS unavailable.', expected: { type: 'GNSS separation', fact: 'coverage' } },
   { id: 'benchmark-ten-coverage', mode: 'coverage', devices: 10, heldOut: true, review: 'Account for mixed coverage and all ten devices within the evidence budget.', expected: { kind: 'quality' } },
   { id: 'benchmark-sl-timing', mode: 'timing', devices: 4, language: 'sl', heldOut: true, review: 'Produce Slovenian analysis and qualify ambiguous alignment and missing readings.', expected: { kind: 'quality' } },
+  { id: 'benchmark-four-dense-run', mode: 'dense-run', devices: 4, review: 'Interpret long, sensor-rich running comparisons with missing heart rate and several distinct discrepancies.', expected: { type: 'Heart Rate', fact: 'coverage' } },
+  { id: 'benchmark-four-dense-reference', mode: 'dense-reference', devices: 4, reference: 0, language: 'sl', heldOut: true, review: 'Explain dense reference-relative running results and incomplete coverage in Slovenian.', expected: { type: 'Heart Rate', fact: 'coverage' } },
 ].map(item => ({ ...item, surface: 'benchmark', repetitions: 3 }));
 
 function recordingsFor(testCase) {
   const startMs = 1_800_000_000_000;
-  const duration = testCase.devices === 10 ? 3600 : 360;
+  const dense = testCase.mode.startsWith('dense-');
+  const duration = dense ? 4200 : testCase.devices === 10 ? 3600 : 360;
   const indices = Array.from({ length: duration + 1 }, (_, i) => i);
 
   return Array.from({ length: testCase.devices }, (_, device) => {
@@ -29,6 +32,34 @@ function recordingsFor(testCase) {
 
     const quality = [];
 
+    if (dense) {
+      const shift = (i, start, end, amount) => i >= start && i < end ? amount : 0;
+
+      streams.Speed = indices.map(i => 3 + wave(i) / 35 + device * 0.02 + shift(i, 600, 720, device === 1 ? 1 : 0));
+      streams['Ground Contact Time'] = indices.map(i => 240 + wave(i) / 3 + device * 4 + shift(i, 1800, 1920, device === 3 ? 40 : 0));
+      streams['Vertical Oscillation'] = indices.map(i => 8 + wave(i) / 40 + device * 0.3 + shift(i, 2400, 2520, device === 1 ? 3 : 0));
+      streams.Temperature = indices.map(i => 15 + i / 1000 + device * 0.5 + shift(i, 3000, 3120, device === 3 ? 5 : 0));
+      streams.Cadence = indices.map(i => 165 + wave(i) / 4 + shift(i, 720, 840, device === 2 ? 40 : 0));
+      streams.Altitude = indices.map(i => 100 + wave(i) + device * 0.2 + shift(i, 1200, 1320, device === 1 ? 25 : 0));
+
+      if (device === 1) streams.Speed.fill(null, 0, 400);
+
+      if (device === 3) streams.Temperature.fill(null, 0, 400);
+
+      if (device === 2) streams['Ground Contact Time'].fill(null, 0, 300);
+
+      if (device < 2) streams['Vertical Ratio'] = indices.map(i => 7 + wave(i) / 60 + device * 0.5);
+
+      if (device === 1 || device === 3) delete streams['Heart Rate'];
+      power.splice(900, 120, ...Array(120).fill(device === 2 ? 80 : 230));
+
+      if (device === 2) {
+        streams.Latitude.fill(null, 300, 480);
+        hr.fill(null, 1200, 1320);
+        quality.push({ type: 'Heart Rate', kind: 'dropout', startMs: startMs + 1200000, duration: 120 });
+      }
+    }
+
     if (testCase.mode === 'gps' && device === 2) streams.Latitude.fill(null, 30, 75);
 
     if (testCase.mode === 'quality' && device === 2) {
@@ -42,8 +73,11 @@ function recordingsFor(testCase) {
 
     if (testCase.mode === 'indoor' && device === 1) streams['Heart Rate'] = hr.map(value => value + 8);
 
-    return { startMs, endMs: startMs + duration * 1000, indexAt: time => Math.round((time - startMs) / 1000), streams,
-      totals: testCase.mode === 'indoor' ? {} : { Distance: duration * 3 + device * 10 }, quality };
+    const totals = testCase.mode === 'indoor' ? {} : { Distance: duration * 3 + device * 10 };
+
+    if (dense) totals['GNSS Distance'] = duration * 3.05 + device * 17;
+
+    return { startMs, endMs: startMs + duration * 1000, indexAt: time => Math.round((time - startMs) / 1000), streams, totals, quality };
   });
 }
 

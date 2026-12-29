@@ -35,6 +35,7 @@ function requirePathSegment(value: unknown, fieldName: 'userID' | 'eventID'): st
   }
 
   const normalized = value.trim();
+
   if (!normalized || normalized.includes('/')) {
     throw new HttpsError('invalid-argument', `${fieldName} is invalid.`);
   }
@@ -52,14 +53,17 @@ function requireBoolean(value: unknown): boolean {
 
 function resolveHydrationSourceFileCandidates(eventData: Record<string, unknown>): Record<string, unknown>[] {
   const originalFiles = Array.isArray(eventData.originalFiles) ? eventData.originalFiles : [];
+
   if (originalFiles.length > 0) {
     return originalFiles.flatMap((originalFile) => {
       const candidate = asRecord(originalFile);
+
       return candidate ? [candidate] : [];
     });
   }
 
   const legacyOriginalFile = asRecord(eventData.originalFile);
+
   return legacyOriginalFile ? [legacyOriginalFile] : [];
 }
 
@@ -78,11 +82,13 @@ function resolveSourceFilesRequiredForPublicHydration(
     }
 
     const rawPath = candidate.path;
+
     if (typeof rawPath !== 'string') {
       throw new HttpsError('failed-precondition', 'Event source file metadata is invalid.');
     }
 
     const path = rawPath.trim();
+
     if (!path || path !== rawPath) {
       throw new HttpsError('failed-precondition', 'Event source file metadata is invalid.');
     }
@@ -94,6 +100,7 @@ function resolveSourceFilesRequiredForPublicHydration(
     const bucket = typeof candidate.bucket === 'string' && candidate.bucket.trim()
       ? candidate.bucket.trim()
       : undefined;
+
     if (bucket && bucket !== defaultBucketName) {
       throw new HttpsError('failed-precondition', 'Event source file metadata points outside this storage bucket.');
     }
@@ -102,6 +109,7 @@ function resolveSourceFilesRequiredForPublicHydration(
   }
 
   const sourceFiles = [...sourceFilesByPath.values()];
+
   if (!sourceFiles.length) {
     throw new HttpsError('failed-precondition', 'Event has no original source files to share.');
   }
@@ -113,6 +121,7 @@ function isStorageNotFound(error: unknown): boolean {
   const errorRecord = asRecord(error);
   const code = errorRecord?.code;
   const statusCode = errorRecord?.statusCode;
+
   return code === 404 || code === '404' || statusCode === 404 || statusCode === '404';
 }
 
@@ -170,6 +179,7 @@ export const setEventSharing = onCall({
   await requireRegularAccount(userID);
   const eventRef = admin.firestore().doc(`users/${userID}/events/${eventID}`);
   const eventSnapshot = await eventRef.get();
+
   if (!eventSnapshot.exists) {
     throw new HttpsError('not-found', `Event ${eventID} was not found for this user.`);
   }
@@ -179,12 +189,14 @@ export const setEventSharing = onCall({
 
     if (isPrivateWorkout(eventData)) throw new HttpsError('failed-precondition', 'Google Health workouts are private.');
     const defaultBucket = admin.storage().bucket();
+
     const sourceFiles = resolveSourceFilesRequiredForPublicHydration(
       eventData,
       userID,
       eventID,
       defaultBucket.name,
     );
+
     await validateSourceFilesAvailableForPublicHydration({
       bucket: defaultBucket,
       sourceFiles,

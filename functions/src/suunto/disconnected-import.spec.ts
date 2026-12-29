@@ -5,6 +5,7 @@ import { getServiceTokenRootDocumentRef } from '../service-token-store';
 import { isSuuntoImportDisconnected } from './disconnected-import';
 
 vi.mock('../service-connection-meta', () => ({ getServiceConnectionMeta: vi.fn() }));
+
 vi.mock('../service-token-store', () => ({ getServiceTokenRootDocumentRef: vi.fn() }));
 
 describe('confirmed Suunto import disconnect', () => {
@@ -13,6 +14,7 @@ describe('confirmed Suunto import disconnect', () => {
     connectionAccountsRevisionKey: 'empty-accounts-revision',
     connectionAccounts: [],
   };
+
   const query = { select: vi.fn(), limit: vi.fn(), get: vi.fn() };
   const root = { collection: vi.fn(), get: vi.fn() };
 
@@ -62,6 +64,7 @@ describe('confirmed Suunto import disconnect', () => {
 
   it.each(['metadata', 'credentials'])('propagates %s read failures instead of inventing a disconnect', async stage => {
     const error = new Error('temporary Firestore failure');
+
     if (stage === 'metadata') vi.mocked(getServiceConnectionMeta).mockRejectedValueOnce(error);
     else query.get.mockRejectedValueOnce(error);
     await expect(isSuuntoImportDisconnected('owner')).rejects.toBe(error);

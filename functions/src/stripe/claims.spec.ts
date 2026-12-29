@@ -15,6 +15,7 @@ let customerData: Record<string, unknown> = {};
 
 const getDocSnapshot = (path?: string) => {
     if (path?.startsWith('stripeBillingAccounts/')) return { exists: true, data: () => ({ deleting: billingDeleting }) };
+
     if (path?.startsWith('userDeletionTombstones/')) {
         if (deletionMarkerState === 'missing') {
             return {
@@ -61,6 +62,7 @@ const mockDoc = vi.fn((path?: string) => ({
     update: mockUpdate,
     delete: mockDelete
 }));
+
 const mockAuth = {
     setCustomUserClaims: mockSetCustomUserClaims,
     getUser: vi.fn().mockResolvedValue({ customClaims: {}, email: 'test@example.com', emailVerified: true })
@@ -73,6 +75,7 @@ const mockLimit = vi.fn().mockReturnValue({ get: mockGet });
 const mockOrderBy = vi.fn().mockReturnValue({ limit: mockLimit });
 const mockWhere = vi.fn().mockReturnValue({ orderBy: mockOrderBy, get: mockGet });
 const mockRunTransaction = vi.fn();
+
 const mockCollection = vi.fn((path?: string) => {
     if (path?.includes('subscriptions')) {
         return {
@@ -85,6 +88,7 @@ const mockCollection = vi.fn((path?: string) => {
         doc: (id: string) => mockDoc(`${path}/${id}`)
     };
 });
+
 const mockFirestore = {
     collection: mockCollection,
     doc: mockDoc,
@@ -129,6 +133,7 @@ const { mockStripeInstance, mockStripeCustomersSearch, mockStripeCustomersRetrie
     const list = vi.fn();
     const subscriptionsUpdate = vi.fn().mockResolvedValue({}); // Mocks stripe.subscriptions.update
     const retrieve = vi.fn();
+
     return {
         mockStripeCustomersSearch: search,
         mockStripeCustomersRetrieve: customersRetrieve,
@@ -640,6 +645,7 @@ describe('Stripe email recovery ownership', () => {
         auth: { uid: 'user1', token: { email_verified: true, firebase: { sign_in_provider: 'google.com' } } },
         app: { appId: 'test' }
     };
+
     const customer = { id: 'cus_paid', email: 'test@example.com', metadata: {} };
     const subscription = { id: 'sub_paid', metadata: { role: 'pro' }, items: { data: [{ price: { product: 'prod_paid' } }] } };
 
@@ -781,6 +787,7 @@ describe('Stripe email recovery ownership', () => {
             expect(mockStripeSubscriptionsUpdate).not.toHaveBeenCalled();
             expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
             mockCustomerOwnersGet.mockResolvedValue({ docs: [{ id: 'other-user' }] });
+
             return updateFunction({ get: (ref: { get: () => Promise<unknown> }) => ref.get(), set: mockSet });
         });
 
@@ -876,8 +883,10 @@ describe('UID-bound Stripe recovery', () => {
         mockGetDoc.mockImplementation(async (path?: string) => {
             if (path === 'customers/user1') {
                 customerReads += 1;
+
                 return { exists: true, data: () => ({ stripeId: customerReads === 1 ? customer.id : stripeId }) };
             }
+
             return getDocSnapshot(path);
         });
 
@@ -945,6 +954,7 @@ describe('UID-bound Stripe recovery', () => {
 describe('Stripe recovery entitlement authority', () => {
     const request = { auth: { uid: 'user1' }, app: { appId: 'test' } };
     const customer = { id: 'cus_buyer', email: 'test@example.com', metadata: { firebaseUID: 'user1' } };
+
     const subscription = {
         id: 'sub_basic', metadata: { firebaseUID: 'user1', role: 'pro' },
         items: { data: [{ price: { product: 'prod_basic' } }] }

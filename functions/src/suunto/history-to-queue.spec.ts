@@ -8,6 +8,7 @@ import * as logger from 'firebase-functions/logger';
 import { SERVICE_NAME } from './constants';
 import { startManualActivityHistory } from '../connection-history/manual-activity';
 import { HistoryImportAdmissionError, HistoryLifecycleChangedError } from '../connection-history/execution';
+
 vi.mock('../connection-history/manual-activity', () => ({ startManualActivityHistory: vi.fn() }));
 
 // Mock firebase-functions/v2/https
@@ -65,6 +66,7 @@ describe('Suunto History to Queue', () => {
       input.auth = { ...input.auth, token: kind === 'impersonated' ? { impersonatedBy: 'admin' } : {} };
       input.rawRequest = { get: () => kind === 'unsupported site' ? 'https://evil.example' : kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' };
       input.data = { ...input.data, background: kind !== 'legacy', notification: { ...target, ...(kind === 'forged origin' ? { origin: 'https://quantified-self.io' } : {}) } };
+
       if (kind === 'valid' || kind === 'beta') {
         await addSuuntoAppHistoryToQueue(input as any);
         expect(vi.mocked(startManualActivityHistory).mock.calls[0][4]).toEqual({ ...target, origin: kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' });
@@ -123,6 +125,7 @@ describe('Suunto History to Queue', () => {
         it('should throw error if start date is after end date', async () => {
             const startDate = new Date();
             const endDate = new Date(startDate.getTime() - 86400000); // 1 day before
+
             const request = createMockRequest({
                 data: {
                     startDate: startDate.toISOString(),
@@ -136,6 +139,7 @@ describe('Suunto History to Queue', () => {
 
         it('should work if start date and end date are the same', async () => {
             const sameDate = new Date().toISOString();
+
             const request = createMockRequest({
                 data: {
                     startDate: sameDate,
@@ -174,6 +178,7 @@ describe('Suunto History to Queue', () => {
         ])('preserves the busy reservation response "%s" without logging an error', async message => {
             const error = new HttpsError('already-exists', message);
             vi.mocked(history.addHistoryToQueue).mockRejectedValueOnce(error);
+
             const request = createMockRequest({ data: {
                 startDate: new Date(Date.now() - 86400000).toISOString(),
                 endDate: new Date().toISOString(),
@@ -189,6 +194,7 @@ describe('Suunto History to Queue', () => {
         it('does not downgrade a generic failure that happens to have an already-exists code', async () => {
             const error = Object.assign(new Error('Unexpected queue failure'), { code: 'already-exists' });
             vi.mocked(history.addHistoryToQueue).mockRejectedValueOnce(error);
+
             const request = createMockRequest({ data: {
                 startDate: new Date(Date.now() - 86400000).toISOString(),
                 endDate: new Date().toISOString(),
@@ -250,6 +256,7 @@ describe('Suunto History to Queue', () => {
 
         it('should throw error for non-pro user', async () => {
             (utils.hasProAccess as any).mockResolvedValue(false);
+
             const request = createMockRequest({
                 data: {
                     startDate: new Date().toISOString(),
@@ -269,6 +276,7 @@ describe('Suunto History to Queue', () => {
 
         it('should throw error if history import not allowed', async () => {
             (history.getNextAllowedHistoryImportDate as any).mockResolvedValue(new Date(Date.now() + 86400000));
+
             const request = createMockRequest({
                 data: {
                     startDate: new Date().toISOString(),
@@ -334,9 +342,13 @@ describe('Suunto history rejection diagnostics', () => {
         ['cooldown', 'legacy_cooldown', 'cooldown_active'],
     ])('covers the %s guard without logging account data or dates', async (guard, failureStage, reason) => {
         const request = createMockRequest({ data: { ...dates, background: false } });
+
         if (guard === 'app_check') request.app = null as never;
+
         if (guard === 'authentication') request.auth = null as never;
+
         if (guard === 'subscription') vi.mocked(utils.hasProAccess).mockResolvedValueOnce(false);
+
         if (guard === 'cooldown') vi.mocked(history.getNextAllowedHistoryImportDate).mockResolvedValueOnce(new Date(Date.now() + 86400000));
         await expect(addSuuntoAppHistoryToQueue(request as never)).rejects.toBeInstanceOf(HttpsError);
         expect(logger.warn).toHaveBeenCalledWith('[SuuntoHistoryImport] Request failed.', expect.objectContaining({ failureStage, reason }));

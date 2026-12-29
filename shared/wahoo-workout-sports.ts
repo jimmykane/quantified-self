@@ -52,10 +52,13 @@ export interface WahooWorkoutSportProfileV1 {
 
 export function wahooWorkoutSportProfileV1(sport: ActivityTypes): WahooWorkoutSportProfileV1 | null {
   const mappedSport = plannedWorkoutSportAliasV1('wahoo', sport);
+
   if (mappedSport !== sport) {
     const profile = wahooWorkoutSportProfileV1(mappedSport);
+
     return profile ? { ...profile, foldedTo: profile.foldedTo ?? mappedSport } : null;
   }
+
   switch (sport) {
     case ActivityTypes.Cycling: return { family: 0, workoutType: 0, location: 1 };
     case ActivityTypes.MountainBiking: return { family: 0, workoutType: 13, location: 1 };
@@ -94,6 +97,7 @@ export function wahooWorkoutSportProfileV1(sport: ActivityTypes): WahooWorkoutSp
 
 export function isWahooWalkingWorkoutSportV1(sport: ActivityTypes): boolean {
   const mappedSport = plannedWorkoutSportAliasV1('wahoo', sport);
+
   return mappedSport === ActivityTypes.Walking || mappedSport === ActivityTypes.Hiking;
 }
 
@@ -106,12 +110,14 @@ export function isWahooUntargetedWorkoutSportV1(sport: ActivityTypes): boolean {
  * Repeat counts are total passes. Never infer duration from distance or reps. */
 export function wahooDurationSeconds(structure: WorkoutStructureV1): number | null {
   let total = 0;
+
   for (const node of structure.nodes) {
     for (const step of node.kind === 'step' ? [node] : node.steps) {
       if (step.ending.kind !== 'time') return null;
       total += step.ending.seconds * (node.kind === 'step' ? 1 : node.count);
     }
   }
+
   return Number.isFinite(total) && total > 0 ? total : null;
 }
 
@@ -120,9 +126,12 @@ export function wahooDurationSeconds(structure: WorkoutStructureV1): number | nu
 export function wahooWholeMinutes(structure: WorkoutStructureV1): number | null {
   let total = 0n;
   let scale = 1n;
+
   for (const node of structure.nodes) {
     const passes = node.kind === 'step' ? 1 : node.count;
+
     if (!Number.isSafeInteger(passes) || passes < 1) return null;
+
     for (const step of node.kind === 'step' ? [node] : node.steps) {
       if (step.ending.kind !== 'time' || !Number.isFinite(step.ending.seconds) || step.ending.seconds <= 0) return null;
       const [coefficient, exponent = '0'] = String(step.ending.seconds).split('e');
@@ -130,23 +139,30 @@ export function wahooWholeMinutes(structure: WorkoutStructureV1): number | null 
       const places = fraction.length - Number(exponent);
       const stepScale = 10n ** BigInt(Math.max(places, 0));
       const value = BigInt(whole + fraction) * 10n ** BigInt(Math.max(-places, 0)) * BigInt(passes);
+
       if (stepScale > scale) {
         total *= stepScale / scale;
         scale = stepScale;
       }
+
       total += value * (scale / stepScale);
     }
   }
+
   const minuteScale = scale * 60n;
+
   if (total <= 0n || total % minuteScale !== 0n) return null;
   const minutes = total / minuteScale;
+
   return minutes <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minutes) : null;
 }
 
 /** The dated Workout API rejects fractional minutes (including numeric JSON values).
  * The Plan file still retains exact seconds; never round the authored prescription. */
 export const WAHOO_WHOLE_MINUTE_ISSUE = 'Wahoo requires a whole-minute total duration for its dated Workout record. Adjust the authored steps to a whole-minute total before sending; QS keeps the exact prescription and does not round it.';
+
 export function wahooHasFractionalMinutes(structure: WorkoutStructureV1): boolean {
   const seconds = wahooDurationSeconds(structure);
+
   return seconds !== null && wahooWholeMinutes(structure) === null;
 }

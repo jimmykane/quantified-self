@@ -13,6 +13,7 @@ export class SuuntoTokenIdentityError extends Error {
 function normalizeProviderUserId(value: unknown): string | null {
     if (typeof value !== 'string') return null;
     const normalized = value.trim();
+
     return normalized
         && normalized === value
         && normalized.length <= SUUNTO_PROVIDER_USER_ID_MAX_LENGTH
@@ -26,7 +27,9 @@ function providerUserIdFromAccessToken(value: unknown): string | null {
         || value.length > SUUNTO_ACCESS_TOKEN_MAX_LENGTH) {
         return null;
     }
+
     const segments = value.split('.');
+
     if (segments.length !== 3 || !/^[A-Za-z0-9_-]+$/.test(segments[1])) {
         return null;
     }
@@ -35,9 +38,11 @@ function providerUserIdFromAccessToken(value: unknown): string | null {
         const payload = JSON.parse(
             Buffer.from(segments[1], 'base64url').toString('utf8'),
         ) as unknown;
+
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
             return null;
         }
+
         return normalizeProviderUserId((payload as Record<string, unknown>).user);
     } catch {
         return null;
@@ -57,19 +62,23 @@ export function resolveSuuntoProviderUserIdFromTokenResponse(
 ): string {
     const rawProviderUserId = normalizeProviderUserId(tokenResponse.user);
     const claimProviderUserId = providerUserIdFromAccessToken(tokenResponse.access_token);
+
     if (rawProviderUserId && claimProviderUserId
         && rawProviderUserId !== claimProviderUserId) {
         throw new SuuntoTokenIdentityError();
     }
 
     const providerUserId = rawProviderUserId || claimProviderUserId;
+
     const expected = expectedProviderUserId === undefined || expectedProviderUserId === null
         ? null
         : normalizeProviderUserId(expectedProviderUserId);
+
     if (!providerUserId
         || (expectedProviderUserId !== undefined && expectedProviderUserId !== null && !expected)
         || (expected && providerUserId !== expected)) {
         throw new SuuntoTokenIdentityError();
     }
+
     return providerUserId;
 }

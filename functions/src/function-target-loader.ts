@@ -1,4 +1,5 @@
 type FunctionModule = Record<string, unknown>;
+
 type ModuleLoader = () => FunctionModule;
 
 const loadGoogleHealthWebhook = (): typeof import('./google-health/webhook') =>
@@ -12,34 +13,49 @@ const loadDemoHandlers = (): typeof import('./demo/handlers') =>
 
 const loadMarketingHandlers = (): FunctionModule =>
   module.require('./admin/marketing/handlers') as FunctionModule;
+
 const loadAdminUsersHandlers = (): FunctionModule =>
   module.require('./admin/handlers/users.handlers') as FunctionModule;
+
 const loadAdminQueuesHandlers = (): FunctionModule =>
   module.require('./admin/handlers/queues.handlers') as FunctionModule;
+
 const loadAdminDashboardHistoryHandlers = (): FunctionModule =>
   module.require('./admin/handlers/dashboard-history.handlers') as FunctionModule;
+
 const loadAdminTrendsHandlers = (): FunctionModule =>
   module.require('./admin/handlers/trends.handlers') as FunctionModule;
+
 const loadAdminMaintenanceHandlers = (): FunctionModule =>
   module.require('./admin/handlers/maintenance.handlers') as FunctionModule;
+
 const loadAdminImpersonationHandlers = (): FunctionModule =>
   module.require('./admin/handlers/impersonation.handlers') as FunctionModule;
+
 const loadAdminSubscriptionGiftHandlers = (): FunctionModule =>
   module.require('./admin/handlers/subscription-gifts.handlers') as FunctionModule;
+
 const loadTrainingScheduleHistory = (): FunctionModule =>
   module.require('./training-plans/history-callables') as FunctionModule;
+
 const loadTrainingDeliveryCommands = (): FunctionModule =>
   module.require('./training-plans/delivery/commands') as FunctionModule;
+
 const loadTrainingDeliveryTasks = (): FunctionModule =>
   module.require('./training-plans/delivery/tasks') as FunctionModule;
+
 const loadTrainingDeliveryLifecycle = (): FunctionModule =>
   module.require('./training-plans/delivery/lifecycle') as FunctionModule;
+
 const loadDashboardDerivedMetricsTriggers = (): FunctionModule =>
   module.require('./derived-metrics/derived-metrics.trigger') as FunctionModule;
+
 const loadSleepPolling = (): FunctionModule =>
   module.require('./sleep/polling') as FunctionModule;
+
 const loadServiceConnectionAccountProjection = (): FunctionModule =>
   module.require('./service-connection-account-projection') as FunctionModule;
+
 const loadActivityImportDispatchers = (): FunctionModule =>
   module.require('./queue') as FunctionModule;
 
@@ -336,6 +352,7 @@ export function resolveRuntimeFunctionTarget(
   }
 
   const target = environment.FUNCTION_TARGET?.trim();
+
   return target === 'ext.firestore.stripe.payments.createPortalLink'
     ? 'ext-firestore-stripe-payments-createPortalLink' : target || undefined;
 }
@@ -347,12 +364,15 @@ export function loadFunctionTarget(
   const loader = Object.prototype.hasOwnProperty.call(targetLoaders, target)
     ? targetLoaders[target]
     : undefined;
+
   if (!loader) return undefined;
 
   const handler = loader()[target];
+
   if (!handler) {
     throw new Error(`Function target "${target}" was not exported by its configured module.`);
   }
+
   return handler;
 }
 

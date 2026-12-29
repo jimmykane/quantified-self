@@ -531,39 +531,45 @@ async function resolveAssistantQuotaWindow(
   };
 }
 
+type QuotaDocumentHandler<T> = (
+  transaction: FirebaseFirestore.Transaction,
+  docRef: FirebaseFirestore.DocumentReference,
+  usageDoc: AssistantQuotaUsageDoc,
+  nowMs: number,
+  nowIso: string,
+) => Promise<T> | T;
+
+async function withQuotaDocumentInTransaction<T>(
+  db: FirebaseFirestore.Firestore,
+  transaction: FirebaseFirestore.Transaction,
+  userID: string,
+  periodDocId: string,
+  dependencies: AssistantQuotaDependencies,
+  handler: QuotaDocumentHandler<T>,
+): Promise<T> {
+  const docRef = getUsageDocRef(db, userID, periodDocId);
+  const now = dependencies.now();
+  const deletionGuard = await dependencies.getDeletionGuard(db, transaction, userID, now.getTime());
+
+  if (deletionGuard.shouldSkip || deletionGuard.demo) {
+    throw new HttpsError('permission-denied', 'Assistant request quota is unavailable for this account.');
+  }
+
+  const snapshot = await transaction.get(docRef);
+  const usageDoc = normalizeUsageDoc(snapshot, now.getTime());
+
+  return handler(transaction, docRef, usageDoc, now.getTime(), now.toISOString());
+}
+
 async function withQuotaDocumentTransaction<T>(
   userID: string,
   periodDocId: string,
   dependencies: AssistantQuotaDependencies,
-  handler: (
-    transaction: FirebaseFirestore.Transaction,
-    docRef: FirebaseFirestore.DocumentReference,
-    usageDoc: AssistantQuotaUsageDoc,
-    nowMs: number,
-    nowIso: string,
-  ) => Promise<T> | T,
+  handler: QuotaDocumentHandler<T>,
 ): Promise<T> {
   const db = dependencies.db();
-  const docRef = getUsageDocRef(db, userID, periodDocId);
-  return db.runTransaction(async (transaction) => {
-    const now = dependencies.now();
-    const deletionGuard = await dependencies.getDeletionGuard(
-      db,
-      transaction,
-      userID,
-      now.getTime(),
-    );
 
-    if (deletionGuard.shouldSkip || deletionGuard.demo) {
-      throw new HttpsError(
-        'permission-denied',
-        'Assistant request quota is unavailable for this account.',
-      );
-    }
-    const snapshot = await transaction.get(docRef);
-    const usageDoc = normalizeUsageDoc(snapshot, now.getTime());
-    return handler(transaction, docRef, usageDoc, now.getTime(), now.toISOString());
-  });
+  return db.runTransaction(transaction => withQuotaDocumentInTransaction(db, transaction, userID, periodDocId, dependencies, handler));
 }
 
 export async function getAssistantQuotaStatus(
@@ -655,7 +661,9 @@ export async function reserveAssistantQuotaForRequest(
   };
 }
 
-export async function finalizeAssistantQuotaReservation(
+export async function finalizeAssistantQuotaReservationInTransaction(
+  db: FirebaseFirestore.Firestore,
+  transaction: FirebaseFirestore.Transaction,
   reservation: AssistantQuotaReservation,
   dependencies: AssistantQuotaDependencies = defaultAssistantQuotaDependencies,
 ): Promise<AssistantQuotaStatus> {
@@ -668,8 +676,9 @@ export async function finalizeAssistantQuotaReservation(
     resetMode: reservation.resetMode,
     isEligible: reservation.isEligible,
   };
-  const result = await withQuotaDocumentTransaction(
-    reservation.userID,
+
+  return withQuotaDocumentInTransaction(
+    db, transaction, reservation.userID,
     reservation.periodDocId,
     dependencies,
     async (transaction, docRef, usageDoc, _nowMs, nowIso) => {
@@ -694,6 +703,14 @@ export async function finalizeAssistantQuotaReservation(
       return buildQuotaStatus(reservationStatus, successfulRequestCount, Object.keys(reservationMap).length);
     },
   );
+}
+
+export async function finalizeAssistantQuotaReservation(
+  reservation: AssistantQuotaReservation,
+  dependencies: AssistantQuotaDependencies = defaultAssistantQuotaDependencies,
+): Promise<AssistantQuotaStatus> {
+  const db = dependencies.db();
+  const result = await db.runTransaction(transaction => finalizeAssistantQuotaReservationInTransaction(db, transaction, reservation, dependencies));
 
   logger.info('[assistantQuota] Finalized successful Assistant request quota usage', {
     periodDocId: reservation.periodDocId,

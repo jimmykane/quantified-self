@@ -181,6 +181,7 @@ export function resolveCompatibleActivityType(value: unknown): ActivityTypes | n
   if (typeof value !== 'string') {
     return null;
   }
+
   return ActivityTypesHelper.resolveActivityType(value)
     || refinedNames.get(value.trim().toLowerCase())
     || null;

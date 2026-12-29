@@ -174,6 +174,7 @@ export function resolveActivityTypeGroup(value: unknown): ActivityTypeGroup | nu
   }
 
   const raw = String(value).trim();
+
   if (!raw) {
     return null;
   }
@@ -182,12 +183,14 @@ export function resolveActivityTypeGroup(value: unknown): ActivityTypeGroup | nu
 
   const directIdMatch = (Object.values(ActivityTypeGroups) as ActivityTypeGroup[])
     .find(activityTypeGroup => normalizeActivityTypeGroupLookupKey(activityTypeGroup) === normalizedRaw);
+
   if (directIdMatch) {
     return directIdMatch;
   }
 
   for (const [enumKey, enumValue] of Object.entries(ActivityTypeGroups) as Array<[string, ActivityTypeGroup]>) {
     const metadata = getActivityTypeGroupMetadata(enumValue);
+
     const searchValues = [
       enumKey,
       metadata?.label || enumValue,

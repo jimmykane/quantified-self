@@ -131,11 +131,13 @@ const EXCLUDED_NUMERIC_TYPES = new Set([
 
 function asNonEmptyString(value: unknown): string | null {
   const normalized = `${value ?? ''}`.trim();
+
   return normalized.length > 0 ? normalized : null;
 }
 
 function buildNumericDescriptor(DataClass: SportsLibDataClass): McpMetricDescriptor | null {
   const type = asNonEmptyString(DataClass?.type);
+
   if (!type || EXCLUDED_NUMERIC_TYPES.has(type)) {
     return null;
   }
@@ -143,6 +145,7 @@ function buildNumericDescriptor(DataClass: SportsLibDataClass): McpMetricDescrip
   try {
     const instance = new DataClass(0);
     const value = instance.getValue?.();
+
     if (
       typeof value !== 'number'
       || !Number.isFinite(value)
@@ -154,9 +157,11 @@ function buildNumericDescriptor(DataClass: SportsLibDataClass): McpMetricDescrip
     const displayType = asNonEmptyString(DataClass.displayType)
       || asNonEmptyString(instance.getDisplayType?.())
       || type;
+
     const unit = asNonEmptyString(DataClass.unit)
       || asNonEmptyString(instance.getUnit?.())
       || '';
+
     const unitSystem = DataClass.unitSystem ?? instance.getUnitSystem?.();
 
     return {
@@ -177,9 +182,11 @@ export function buildSportsLibNumericMetricCatalog(
 
   Object.values(dataStore).forEach((DataClass) => {
     const descriptor = buildNumericDescriptor(DataClass);
+
     if (!descriptor || byCanonicalType.has(descriptor.type)) {
       return;
     }
+
     byCanonicalType.set(descriptor.type, descriptor);
   });
 
@@ -198,6 +205,7 @@ export function resolveSportsLibNumericMetric(
   catalogByType: ReadonlyMap<string, McpMetricDescriptor> = defaultMetricCatalogByType,
 ): McpMetricDescriptor | null {
   const normalized = asNonEmptyString(requestedType);
+
   if (!normalized) {
     return null;
   }
@@ -206,9 +214,12 @@ export function resolveSportsLibNumericMetric(
   const endurance = /^(?:(minimum|maximum|average) )?(?:suunto )?energysense endurance$/i.exec(normalized);
   const distance = /^(?:(minimum|ending) )?(?:suunto )?energysense sustainable distance$/i.exec(normalized);
   const prefix = (value?: string) => value ? `${value[0].toUpperCase()}${value.slice(1).toLowerCase()} ` : '';
+
   const alias = endurance ? `${prefix(endurance[1])}Stamina`
     : distance ? `${distance[1]?.toLowerCase() === 'minimum' ? 'Minimum ' : ''}Estimated Sustainable Distance` : normalized;
+
   const exact = catalogByType.get(alias);
+
   if (exact) {
     return exact;
   }
@@ -216,9 +227,11 @@ export function resolveSportsLibNumericMetric(
   try {
     const DataClass = DynamicDataLoader.getDataClassFromDataType(normalized) as unknown as SportsLibDataClass;
     const canonicalType = asNonEmptyString(DataClass?.type);
+
     if (!canonicalType || EXCLUDED_NUMERIC_TYPES.has(canonicalType)) {
       return null;
     }
+
     return catalogByType.get(canonicalType) || null;
   } catch {
     return null;
@@ -230,6 +243,7 @@ export function projectSportsLibNumericMetricValue(
   persistedValue: unknown,
 ): number | null {
   const descriptor = resolveSportsLibNumericMetric(canonicalType);
+
   if (!descriptor || descriptor.type !== canonicalType) {
     return null;
   }
@@ -238,8 +252,10 @@ export function projectSportsLibNumericMetricValue(
     const DataClass = DynamicDataLoader.getDataClassFromDataType(
       canonicalType,
     ) as unknown as SportsLibDataClass;
+
     const instance = new DataClass(persistedValue);
     const value = instance.getValue?.();
+
     if (
       typeof value !== 'number'
       || !Number.isFinite(value)
@@ -247,6 +263,7 @@ export function projectSportsLibNumericMetricValue(
     ) {
       return null;
     }
+
     return value;
   } catch {
     return null;
@@ -263,6 +280,7 @@ export function resolveAvailableSportsLibMetrics(
   persistedStatMaps.forEach((stats) => {
     Object.keys(stats || {}).forEach((persistedType) => {
       const descriptor = resolveSportsLibNumericMetric(persistedType, byType);
+
       if (descriptor) {
         availableTypes.add(descriptor.type);
       }

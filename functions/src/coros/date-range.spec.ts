@@ -34,6 +34,7 @@ describe('COROS calendar date ranges', () => {
       '2024-02-29T23:30:00.000Z',
       '2024-03-31T00:30:00.000Z',
     );
+
     expect(windows.map(window => [
       formatCOROSCalendarDate(window.startDate),
       formatCOROSCalendarDate(window.endDate),

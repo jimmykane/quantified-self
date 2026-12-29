@@ -26,6 +26,7 @@ interface Summary {
 
 function summarize(values: number[]): Summary {
   const sorted = [...values].sort((left, right) => left - right);
+
   return {
     minimum: sorted[0],
     median: sorted[Math.floor(sorted.length / 2)],
@@ -44,6 +45,7 @@ function probe(targetArgument: string): void {
   const exposedGlobal = global as typeof globalThis & { gc?: () => void };
   exposedGlobal.gc?.();
   const memoryAfter = process.memoryUsage();
+
   const loadedModuleCount = Object.keys(require.cache)
     .filter(path => !loadedBefore.has(path))
     .length;
@@ -57,6 +59,7 @@ function probe(targetArgument: string): void {
     loadedModuleCount,
     exportCount: Object.keys(entrypoint).length,
   };
+
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 
@@ -65,23 +68,28 @@ function runProbe(target: string): ProbeResult {
     ...process.env,
     GCLOUD_PROJECT: process.env.GCLOUD_PROJECT || 'quantified-self-io',
   };
+
   // Benchmarks model runtime startup even when the caller's shell previously
   // ran Firebase discovery commands.
   delete env.FUNCTIONS_CONTROL_API;
   delete env.FUNCTIONS_MANIFEST_OUTPUT_PATH;
+
   if (target === NO_TARGET) {
     delete env.FUNCTION_TARGET;
   } else {
     env.FUNCTION_TARGET = target;
   }
+
   const child = spawnSync(process.execPath, ['--expose-gc', __filename, '--probe', target], {
     cwd: resolve(__dirname, '..', '..', '..', '..'),
     env,
     encoding: 'utf8',
   });
+
   if (child.status !== 0) {
     throw new Error(`Entrypoint benchmark failed for ${target}: ${child.stderr || child.stdout}`);
   }
+
   return JSON.parse(child.stdout.trim()) as ProbeResult;
 }
 
@@ -91,14 +99,17 @@ function benchmarkTargets(): readonly string[] {
   const targetLoader = module.require(
     resolve(__dirname, '..', 'function-target-loader'),
   ) as FunctionTargetLoaderModule;
+
   return [NO_TARGET, ...targetLoader.OPTIMIZED_FUNCTION_TARGETS];
 }
 
 function benchmark(): void {
   const requestedRuns = Number.parseInt(process.env.ENTRYPOINT_BENCHMARK_RUNS || '', 10);
   const runs = Number.isFinite(requestedRuns) && requestedRuns > 0 ? requestedRuns : DEFAULT_RUNS;
+
   const scenarios = benchmarkTargets().map(target => {
     const samples = Array.from({ length: runs }, () => runProbe(target));
+
     return {
       target: target === NO_TARGET ? null : target,
       runs,
