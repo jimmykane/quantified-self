@@ -231,12 +231,14 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     expect(await evaluate(`ng.getComponent(document.querySelector('app-benchmark-analysis')).chartDomain()`)).toEqual({ start: 240, end: 300 });
     await expectCompactLayout();
     await screenshot('07-findings-phone');
-    await click('All metrics', 'app-compact-select button');
+    await expectSettledTab('Findings');
+    await click('All metrics', '.mat-mdc-tab-body-active .filters app-compact-select button');
     await click('Heart Rate', '[role="menuitemradio"]');
-    await click('All findings', 'app-compact-select button');
+    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !document.querySelector('[role="menuitemradio"]')`), 'metric selection applied and menu closed');
+    await click('All findings', '.mat-mdc-tab-body-active .filters app-compact-select button');
     await click('Agreement', '[role="menuitemradio"]');
-    await waitFor(() => evaluate(`document.querySelector('.filters').textContent.includes('Heart Rate') && document.querySelector('.filters').textContent.includes('Agreement')`), 'both restrictive filters applied');
-    const filteredCount = await evaluate(`document.querySelectorAll('.library-scroll .finding-row').length`);
+    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Finding type: Agreement"]') && !document.querySelector('[role="menuitemradio"]')`), 'both restrictive filters applied');
+    const filteredCount = await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`);
     await expectSettledTab('Findings');
     await click('Overview', '[role="tab"]');
     await expectSettledTab('Overview');
