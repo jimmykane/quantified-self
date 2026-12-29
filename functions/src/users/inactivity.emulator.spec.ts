@@ -1254,6 +1254,47 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(saved.lastCompletedDryRun.eligibleCount).toBe(0);
         expect(saved.lastCompletedDryRun.inactivityMonths).toBe(12);
     });
+
+    it.each(['scheduler', 'continuation'])('drains a legacy dry-run draft during the paused cutover when the %s runs first', async first => {
+        const draftId = '00000000-0000-4000-8000-000000000001';
+        const reportId = '00000000-0000-4000-8000-000000000002';
+        const continuationId = 'old-cutover-ticket';
+        authUser = { ...authUser, metadata: { ...authUser.metadata, lastSignInTime: '2026-02-13T12:00:00Z' } };
+        auth.listUsers.mockResolvedValue({ users: [authUser] });
+        await config().set({
+            mode: 'dry-run', settingsRevision: 1, scanCursor: 'legacy-cursor',
+            dryRunDraft: { id: draftId, slot: 'b', settingsRevision: 1, eligibleCount: 1 },
+            lastCompletedDryRun: { id: reportId, slot: 'a', eligibleCount: 1, finishedAt: Timestamp.fromMillis(now - INACTIVITY_DAY_MS) },
+        });
+        await db.doc(`users/${uid}/inactivityDryRunMatches/a`).set({ scanId: reportId });
+        await db.doc(`users/${uid}/inactivityDryRunMatches/b`).set({ scanId: draftId });
+        await db.doc(INACTIVITY_CONTINUATION).set({ id: continuationId, mode: 'dry-run', revision: 1, due: null, authPageSize: 100 });
+        await config().update({ mode: 'off', settingsRevision: 2 });
+
+        if (first === 'continuation') {
+            expect((await runInactivitySweep(ctx, continuationId)).outcome).toBe('stale');
+        }
+
+        expect((await runInactivitySweep(ctx)).outcome).toBe('off');
+        expect((await runInactivitySweep(ctx, continuationId)).outcome).toBe('stale');
+        expect(auth.listUsers).not.toHaveBeenCalled();
+        expect(stripe.customers.list).not.toHaveBeenCalled();
+        expect((await pendingBatch()).exists).toBe(false);
+        expect((await config().get()).get('dryRunDraft.id')).toBe(draftId);
+        expect((await config().get()).get('lastCompletedDryRun.id')).toBe(reportId);
+        expect((await db.collection('mail').where('uid', '==', uid).get()).empty).toBe(true);
+
+        // Both workers have now been upgraded, so a new settings revision starts a clean inventory.
+        await config().update({ mode: 'dry-run', settingsRevision: 3 });
+        expect((await runInactivitySweep(ctx)).outcome).toBe('completed');
+        expect(auth.listUsers).toHaveBeenCalledExactlyOnceWith(100, undefined);
+        const report = await readInactivityAdmin(db, { getUsers: vi.fn().mockResolvedValue({ users: [] }) }, { view: 'eligible' }, now);
+        expect(report.lastCompletedDryRun).toMatchObject({ eligibleCount: 0, inactivityMonths: 12 });
+        expect(report.lastCompletedDryRun!.id).not.toBe(draftId);
+        expect(report.accounts).toEqual([]);
+        expect((await inactivityRef(db, uid).get()).exists).toBe(false);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
     it('rechecks an unfinished page before publishing and keeps the report through later live scans', async () => {
         await config().set({ mode: 'dry-run' });
         auth.listUsers.mockResolvedValue({ users: [authUser, { ...authUser, disabled: true }] });

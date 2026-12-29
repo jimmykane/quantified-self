@@ -247,12 +247,26 @@ mail without extending the deadline. Lifecycle emulator tests use real loopback 
 and Stripe; the existing cleanup suite verifies its recursive data boundary. These do not prove real SMTP delivery,
 remote Stripe permissions or production Auth trigger delivery.
 
-For the 12-month policy cutover, seed the updated `account_inactivity_warning` template before deploying either
-worker. The HTML and plain-text templates use `inactivity_months` from new mail records and fall back to six months
-for older queued mail. After confirming the workers are idle, deploy `continueInactiveAccounts` followed by
-`processInactiveAccounts` and `getInactivityAdmin`. Release the updated Hosting copy once these Functions are ready.
-Existing notices and completed reports require no production data migration. Initial warnings from this cutover
-use the new eligibility cutoff, with the original 30-day return period and seven-day reminder window.
+For an approved 12-month policy cutover:
+
+1. Record the current mode and daily limits. Use the existing admin settings to switch to `off`, incrementing the
+   settings revision. Keep both retention entry points paused for the entire cutover. A scheduled invocation in
+   `off` mode skips discovery, warnings and deletion. An earlier continuation is superseded by the new settings revision.
+2. Drain both workers before changing their code. Verify that there is no active lease or pending continuation and
+   that previous invocations have finished using the worker logs. Let any already-initiated account cleanup continue.
+   If a continuation is still pending, wait for the off-mode scheduler heartbeat or separately approve a manual
+   off-mode invocation to consume the ticket. Verify the mode remains `off`.
+3. Seed the updated `account_inactivity_warning` template before deploying either worker. The HTML and plain-text
+   templates use `inactivity_months` from new mail records and fall back to six months for older queued mail.
+4. While still paused, deploy `continueInactiveAccounts` followed by `processInactiveAccounts` and `getInactivityAdmin`.
+   Verify that both workers' updated revisions serve traffic and previous invocations have drained. A scheduler
+   invocation between deployments must observe `off`. Publish the updated Hosting copy with the normal release workflow.
+5. Restore the recorded mode with another settings revision and keep the recorded limits. This supersedes any
+   remaining legacy continuation or unfinished dry-run draft. Verify a fresh dry-run report or the next active sweep
+   against the new cutoff, with existing notice generations and deadlines intact.
+
+Existing notices and completed reports require no production data migration. Initial warnings from this cutover use
+the new eligibility cutoff, with the original 30-day return period and seven-day reminder window.
 
 Before an approved initial rollout:
 
