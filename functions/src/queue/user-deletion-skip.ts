@@ -6,6 +6,7 @@ import { getUserDeletionGuardState, UserDeletionGuardReadError } from '../shared
 export type QueueUserDeletionGuardPhase =
     | 'before_token_refresh'
     | 'before_event_write'
+    | 'before_wahoo_recovered_download'
     | 'before_activity_sync_enqueue'
     | 'before_activity_sync_processing'
     | 'before_activity_sync_upload'

@@ -1,5 +1,7 @@
 export type MarketingPlan = 'free' | 'basic' | 'pro';
+
 export type MarketingCampaignStatus = 'draft' | 'deleting' | 'preparing' | 'ready' | 'running' | 'paused' | 'completed';
+
 export type MarketingRecipientStatus = 'pending' | 'queued' | 'accepted' | 'failed' | 'skipped';
 
 export const DEFAULT_MARKETING_SENDER_NAME = 'Dimitrios from Quantified Self';
@@ -9,12 +11,16 @@ export const MARKETING_SENDER_EMAIL = 'updates@quantified-self.io';
 /** Shared by the form and server; inspect controls before trimming. */
 export function marketingSenderNameError(value: unknown): string {
   if (typeof value !== 'string') return 'Sender name must be text.';
+
   if (Array.from(value).some(character => {
     const code = character.charCodeAt(0);
+
     return code < 32 || (code >= 127 && code <= 159) || code === 0x2028 || code === 0x2029;
   })) return 'Sender name cannot contain line breaks or control characters.';
   const name = value.trim();
+
   if (!name) return 'Enter a sender name.';
+
   return name.length > MARKETING_SENDER_NAME_MAX_LENGTH
     ? `Use ${MARKETING_SENDER_NAME_MAX_LENGTH} characters or fewer for the sender name.` : '';
 }
@@ -90,7 +96,9 @@ export function canDeleteMarketingCampaign(campaign: {
   stats?: Partial<MarketingCampaignStats> | null;
 } | null | undefined): boolean {
   if (!campaign) return false;
+
   if (campaign.status === 'draft' || campaign.status === 'deleting') return true;
+
   return campaign.status === 'ready' && campaign.startedAt == null &&
     campaign.stats?.queued === 0 && campaign.stats.accepted === 0 &&
     campaign.stats.failed === 0 && campaign.stats.skipped === 0;

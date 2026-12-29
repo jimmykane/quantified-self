@@ -130,19 +130,24 @@ export function validateSportsLibReparseTargetUid(value: unknown): SportsLibRepa
     if (value === undefined || value === null) {
         return { valid: true, targetUid: null };
     }
+
     if (typeof value !== 'string') {
         return { valid: false, targetUid: null, reason: 'Target user ID must be a string or null.' };
     }
 
     const targetUid = value.trim();
+
     if (!targetUid) {
         return { valid: true, targetUid: null };
     }
+
     if (targetUid.length > 128) {
         return { valid: false, targetUid: null, reason: 'Target user ID must be at most 128 characters.' };
     }
+
     for (let index = 0; index < targetUid.length; index += 1) {
         const characterCode = targetUid.charCodeAt(index);
+
         if (targetUid[index] === '/' || characterCode <= 31 || characterCode === 127) {
             return { valid: false, targetUid: null, reason: 'Target user ID contains unsupported characters.' };
         }

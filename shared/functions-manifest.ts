@@ -180,4 +180,5 @@ export const FUNCTIONS_MANIFEST = {
 } as const;
 
 export type FunctionName = keyof typeof FUNCTIONS_MANIFEST;
+
 export type FunctionConfig = typeof FUNCTIONS_MANIFEST[FunctionName];

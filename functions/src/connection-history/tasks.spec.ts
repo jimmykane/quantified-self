@@ -439,8 +439,11 @@ describe('durable history coordinator', () => {
     { service: ServiceNames.GarminAPI, collection: 'garminAPIActivityQueue', tokenRoot: 'garminAPITokens' },
   ];
 
-  const handledWorkoutCases = duplicateWorkoutQueues.flatMap(queue =>
-    ['cross_provider_duplicate', 'outbound_provider_echo'].map(skippedReason => ({ ...queue, skippedReason })));
+  const handledWorkoutCases = [
+    ...duplicateWorkoutQueues.flatMap(queue =>
+      ['cross_provider_duplicate', 'outbound_provider_echo'].map(skippedReason => ({ ...queue, skippedReason }))),
+    { service: ServiceNames.WahooAPI, collection: 'wahooAPIWorkoutQueue', tokenRoot: 'wahooAPIAccessTokens', skippedReason: 'wahoo_third_party_recording' },
+  ];
 
   it.each(handledWorkoutCases)('continues and finishes $service history after $skippedReason', async ({ service, collection, tokenRoot, skippedReason }) => {
     run = createHistoryRun('owner', service, { requested: true, rangePreset: '30_days', runId,
@@ -475,6 +478,43 @@ describe('durable history coordinator', () => {
       .toMatchObject({ active: false, canRetry: false, steps: [{ status }] });
     expect(signals()).toContainEqual(expect.objectContaining({ event: 'checkpoint', outcome: status }));
   });
+  it('continues Wahoo history while another workout retries and reports an unavailable recording at completion', async () => {
+    run = createHistoryRun('owner', ServiceNames.WahooAPI, { requested: true, rangePreset: '30_days', runId,
+      tokenPath: 'wahooAPIAccessTokens/owner/tokens/account', rootPath: 'wahooAPIAccessTokens/owner',
+      providerUserId: 'account', credentialGeneration: 'credential' }, 'connection', now);
+    const unavailable = 'wahooAPIWorkoutQueue/unavailable';
+    const pending = 'wahooAPIWorkoutQueue/pending';
+    run.steps[0].childPaths = [unavailable, pending];
+    mocks.rows.set(path(), run); mocks.rows.set(run.rootPath, { activeOAuthCredentialGeneration: 'credential' });
+    mocks.rows.set(run.tokenPath, { tokenCredentialGeneration: 'credential' });
+    mocks.rows.set(`users/owner/meta/${run.serviceName}`, { connectionState: 'connected', connectionStateGeneration: 'connection' });
+    mocks.rows.set(unavailable, { processed: true, resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable' });
+    mocks.rows.set(pending, { processed: false, retryCount: 1 });
+    mocks.execute.mockResolvedValueOnce({ count: 1, nextStartMs: run.endMs + 1, nextPage: 2 });
+
+    await processConnectionHistoryRun(run.id, '0');
+
+    expect(mocks.execute).toHaveBeenCalledTimes(1);
+    expect(saved()).toMatchObject({ processed: false, steps: [{ done: false, childPaths: [pending], hadUnavailableWorkouts: true }] });
+    const waiting = saved();
+    mocks.rows.set(pending, { processed: true });
+    vi.mocked(Date.now).mockReturnValue(waiting.nextAttemptAt);
+    await processConnectionHistoryRun(run.id, `${waiting.revision}`);
+    expect(saved()).toMatchObject({ processed: true, steps: [{ status: 'processed', done: true, childPaths: [],
+      message: 'Some Wahoo recordings were unavailable and were skipped.' }] });
+    expect(mocks.rows.get(`users/owner/meta/${run.serviceName}`).connectionHistoryImport).toMatchObject({ active: false, canRetry: false,
+      steps: [{ message: 'Some Wahoo recordings were unavailable and were skipped.' }] });
+  });
+
+  it.each(['wahoo_recording_unavailable', 'wahoo_third_party_recording'])('limits %s skips to Wahoo workouts and preserves connection-change skips', async skippedReason => {
+    const unavailable = { processed: true, resultStatus: 'skipped', skippedReason };
+    mocks.rows.set('wahooAPIWorkoutQueue/missing', unavailable);
+    mocks.rows.set('suuntoAppWorkoutQueue/missing', unavailable);
+    expect(await observeHistoryChildren(['suuntoAppWorkoutQueue/missing'])).toBe('skipped');
+    mocks.rows.set('wahooAPIWorkoutQueue/disconnected', { processed: true, resultStatus: 'skipped', skippedReason: 'provider_not_connected' });
+    expect(await observeHistoryChildren(['wahooAPIWorkoutQueue/missing', 'wahooAPIWorkoutQueue/disconnected'])).toBe('skipped');
+  });
+
   it.each(['sleepSyncQueue', 'activitySyncQueue', 'routeSyncQueue', 'queue'].flatMap(collection =>
     ['cross_provider_duplicate', 'outbound_provider_echo'].map(skippedReason => ({ collection, skippedReason }))))('does not broaden $skippedReason completion to $collection', async ({ collection, skippedReason }) => {
     const child = `${collection}/copy`;
