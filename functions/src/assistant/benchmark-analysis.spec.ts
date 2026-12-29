@@ -85,6 +85,15 @@ describe('group benchmark evidence', () => {
     const projected = JSON.parse(benchmarkModelProjection(input));
     expect(projected.metrics.find((item: { type: string }) => item.type === 'Heart Rate').referencePaired).toBe(false);
   });
+  it('covers an hour-long sensor-rich four-device comparison with asymmetric sensor coverage', () => {
+    const testCase = cases.find(item => item.id === 'benchmark-four-dense-run')!;
+    const input = fixtures.benchmarkRequest(testCase, api);
+    expect(input.evidence.duration).toBeGreaterThan(3600);
+    expect(input.evidence.metrics.find(metric => metric.type === 'Heart Rate')?.counts.filter(count => count > 0)).toHaveLength(2);
+    expect(input.evidence.findings).toHaveLength(40);
+    expect(input.evidence.metrics.filter(metric => metric.counts.some(count => count > 0)).length).toBeGreaterThan(9);
+    expect(() => benchmarkModelProjection(input)).not.toThrow();
+  });
   it('represents all 45 pairs for ten recordings and excludes missing HR samples', () => {
     const input = fixtures.benchmarkRequest(cases[4], api);
     const altitude = input.evidence.metrics.find(metric => metric.type === 'Altitude')!;
