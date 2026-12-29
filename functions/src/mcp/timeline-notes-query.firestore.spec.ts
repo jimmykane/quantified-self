@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DocumentReference, FieldPath, Firestore, Query } from 'firebase-admin/firestore';
+
 const { firestoreMock } = vi.hoisted(() => ({ firestoreMock: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: firestoreMock }));
+
 import { firestoreTimelineNotesReads } from './timeline-notes.service';
 
 // Exercise real SDK query construction without any network access or production data.
@@ -18,8 +21,10 @@ describe('MCP Timeline notes Firestore adapter', () => {
     const set = vi.spyOn(DocumentReference.prototype, 'set');
     const collection = vi.spyOn(DocumentReference.prototype, 'collection');
     vi.spyOn(Query.prototype, 'get').mockResolvedValue({ docs: [] } as never);
+
     const position = { endDate: phase === 'closed' ? '2026-09-09' : null,
       startDate: '2025-01-01', id: 'a'.repeat(64) };
+
     await firestoreTimelineNotesReads.fetchPage('fixture-owner', { startDate: '2026-09-01', endDate: '2026-09-30' }, phase, 64, position);
     expect(collection.mock.instances[0].path).toBe('users/fixture-owner');
     expect(collection).toHaveBeenCalledWith('timelineNotes');
@@ -38,9 +43,11 @@ describe('MCP Timeline notes Firestore adapter', () => {
     'requires an existing owner (%s) without an active deletion tombstone (%s)', async (exists, tombstone, expected) => {
       const db = new Firestore({ projectId: 'demo-notes-query' });
       firestoreMock.mockReturnValue(db);
+
       const getAll = vi.spyOn(db, 'getAll').mockResolvedValue([
         { exists }, { exists: tombstone, data: () => ({}) },
       ] as never);
+
       expect(await firestoreTimelineNotesReads.activeOwner('fixture-owner')).toBe(expected);
       expect(getAll.mock.calls[0].map(ref => (ref as DocumentReference).path))
         .toEqual(['users/fixture-owner', 'userDeletionTombstones/fixture-owner']);

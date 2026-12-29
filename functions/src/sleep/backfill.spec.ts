@@ -281,6 +281,7 @@ function seedSuuntoToken(serviceName: string | undefined = undefined) {
         data: () => serviceName ? { serviceName } : {},
         ref: { get: vi.fn() },
     };
+
     tokenDoc.ref.get.mockResolvedValue(tokenDoc);
     hoisted.tokenDocs.push(tokenDoc);
 }
@@ -296,6 +297,7 @@ function seedGarminToken(id = 'garmin-user-1') {
         }),
         ref: { get: vi.fn() },
     };
+
     tokenDoc.ref.get.mockResolvedValue(tokenDoc);
     hoisted.tokenDocs.push(tokenDoc);
 }
@@ -322,6 +324,7 @@ function seedCorosToken() {
         data: () => ({ serviceName: 'COROS API' }),
         ref: { get: vi.fn() },
     };
+
     tokenDoc.ref.get.mockResolvedValue(tokenDoc);
     hoisted.tokenDocs.push(tokenDoc);
 }
@@ -389,9 +392,11 @@ describe('backfillSuuntoAppSleep', () => {
     ])('covers every millisecond of a manual Health-only range lasting %i ms', async durationMs => {
         seedSuuntoToken();
         const selectedStartMs = nowMs - durationMs;
+
         const result = await queueSuuntoSleepHealthHistory('user-1', {
             startMs: selectedStartMs, endMs: nowMs, resources: ['health'],
         });
+
         const jobs = hoisted.addSleepSyncQueueItem.mock.calls.map(([job]) => job);
         expect(result).toMatchObject({
             queued: Math.ceil(durationMs / (26 * 86_400_000)),
@@ -400,6 +405,7 @@ describe('backfillSuuntoAppSleep', () => {
         expect(jobs.every(job => job.type === 'suunto_health_poll' && job.healthTrigger === 'backfill')).toBe(true);
         expect(jobs.every((job, index) => index === 0 || job.rangeEndMs <= jobs[index - 1].rangeStartMs)).toBe(true);
         let cursor = selectedStartMs;
+
         for (const job of [...jobs].reverse()) {
             expect(job.rangeStartMs).toBe(cursor);
             expect(job.rangeEndMs).toBeGreaterThan(cursor);
@@ -407,6 +413,7 @@ describe('backfillSuuntoAppSleep', () => {
             expect(job.dedupeKey).toBe(`health-backfill:user-1:suunto-user-1:${job.rangeStartMs}:${job.rangeEndMs}`);
             cursor = job.rangeEndMs;
         }
+
         expect(cursor).toBe(nowMs);
     });
 
@@ -415,19 +422,23 @@ describe('backfillSuuntoAppSleep', () => {
         const dayMs = 86_400_000;
         const selectedStartMs = nowMs - 56 * dayMs;
         hoisted.addSleepSyncQueueItem.mockResolvedValue({ path: 'sleepSyncQueue/legacy-child' });
+
         const execution = {
             runId: 'legacy-run', tokenPath: 'suuntoAppAccessTokens/user-1/tokens/suunto-token-1',
             providerUserId: 'suunto-user-1', cooldownStartedAtMs: nowMs,
             requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         const result = await queueSuuntoSleepHealthHistory('user-1', {
             execution, startMs: selectedStartMs, endMs: nowMs, resources: ['health'],
         });
+
         const jobs = hoisted.addSleepSyncQueueItem.mock.calls.map(([job]) => job);
         expect(result).toMatchObject({ queued: 2, sleepQueued: 0, healthQueued: 2 });
         expect(jobs.map(job => [job.rangeStartMs, job.rangeEndMs])).toEqual([
             [selectedStartMs + 28 * dayMs, nowMs], [selectedStartMs, selectedStartMs + 28 * dayMs],
         ]);
+
         for (const job of jobs) expect(job).toMatchObject({
             preserveExisting: true, dispatchImmediately: true, connectionHistoryRunId: 'legacy-run',
             dedupeKey: `connection-history:legacy-run:suunto_health_poll:${job.rangeStartMs}:${job.rangeEndMs}`,
@@ -437,13 +448,16 @@ describe('backfillSuuntoAppSleep', () => {
 
     it.each(['Suunto', 'COROS'])('dispatches new automatic %s history batches without waiting for the scheduled scan', async provider => {
         if (provider === 'Suunto') seedSuuntoToken(); else seedCorosToken();
+
         if (provider === 'COROS') {
             hoisted.getTokenData.mockResolvedValue({ openId: 'coros-token-1' });
             hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(hoisted.tokenDocs[0]);
         }
+
         const childPath = 'sleepSyncQueue/history-child';
         hoisted.addSleepSyncQueueItem.mockResolvedValue({ id: 'history-child', path: childPath });
         const guards = [{ documentRef: { path: 'users/user-1/meta/service' }, expectedFields: { connectionState: 'connected' } }];
+
         const execution = {
             runId: 'run', tokenPath: provider === 'Suunto'
                 ? 'suuntoAppAccessTokens/user-1/tokens/suunto-token-1'
@@ -452,10 +466,12 @@ describe('backfillSuuntoAppSleep', () => {
             cooldownStartedAtMs: nowMs, requiredDocumentFieldValues: guards,
             beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         const operation = provider === 'Suunto' ? queueSuuntoSleepHealthHistory : queueCorosSleepHealthHistory;
         await operation('user-1', { execution, startMs: nowMs - 86400000, endMs: nowMs });
         const inputs = hoisted.addSleepSyncQueueItem.mock.calls.map(([input]) => input);
         expect(inputs).toHaveLength(provider === 'Suunto' ? 2 : 1);
+
         for (const input of inputs) {
             expect(input).toEqual(expect.objectContaining({
                 dispatchImmediately: true, preserveExisting: true, connectionHistoryRunId: 'run',
@@ -463,6 +479,7 @@ describe('backfillSuuntoAppSleep', () => {
                 dedupeKey: `connection-history:run:${input.type}:${input.rangeStartMs}:${input.rangeEndMs}`,
             }));
         }
+
         expect(execution.onQueued).toHaveBeenCalledWith(childPath);
         expect(execution.beforeRequest.mock.invocationCallOrder[0])
             .toBeLessThan(hoisted.addSleepSyncQueueItem.mock.invocationCallOrder[0]);
@@ -474,17 +491,23 @@ describe('backfillSuuntoAppSleep', () => {
     ])('admits four bounded $resource targets after child $failedIndex fails without resetting retained children', async ({ resource, failedIndex }) => {
         seedSuuntoToken();
         const width = (resource === 'health' ? 26 : 28) * 86400000;
+
         const execution = { runId: 'run', tokenPath: 'suuntoAppAccessTokens/user-1/tokens/suunto-token-1', providerUserId: 'suunto-user-1',
             cooldownStartedAtMs: nowMs, requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn() };
+
         const options = { execution, startMs: nowMs - 4 * width, endMs: nowMs, resources: [resource], suuntoWindowBatchVersion: 1 as const };
         const retained = new Map<string, unknown>();
         let fail = true;
         hoisted.addSleepSyncQueueItem.mockImplementation(async input => {
             // Fail by range identity, independent of concurrent admission order.
             const index = (input.rangeStartMs - options.startMs) / width;
+
             for (let delay = index; delay > 0; delay--) await Promise.resolve();
+
             if (fail && index === failedIndex) throw new Error('Interrupted queue write');
+
             if (!retained.has(input.dedupeKey)) retained.set(input.dedupeKey, { revision: 'original', processed: true });
+
             return { path: input.dedupeKey };
         });
         await expect(queueSuuntoSleepHealthHistory('user-1', options)).rejects.toThrow('Interrupted queue write');
@@ -495,13 +518,16 @@ describe('backfillSuuntoAppSleep', () => {
         const result = await queueSuuntoSleepHealthHistory('user-1', options);
         expect(result).toMatchObject({ queued: 4, sleepQueued: resource === 'sleep' ? 4 : 0, healthQueued: resource === 'health' ? 4 : 0 });
         expect(retained.size).toBe(4);
+
         for (const [key, value] of previous) expect(retained.get(key)).toBe(value);
         const inputs = hoisted.addSleepSyncQueueItem.mock.calls.map(([input]) => input);
+
         for (const input of inputs) {
             expect(input.rangeEndMs - input.rangeStartMs).toBe(width);
             expect(input).toMatchObject({ preserveExisting: true, dispatchImmediately: true, connectionHistoryRunId: 'run',
                 providerUserId: 'suunto-user-1', requiredDocumentFieldValues: [] });
         }
+
         expect(execution.onQueued).toHaveBeenCalledTimes(inputs.length - 1);
         await expect(queueSuuntoSleepHealthHistory('user-1', { ...options, endMs: nowMs + 1 })).rejects.toThrow('batch bound');
     });
@@ -510,13 +536,16 @@ describe('backfillSuuntoAppSleep', () => {
         if (provider === 'Suunto') seedSuuntoToken(); else seedCorosToken();
         const error = Object.assign(new Error('Temporary credential read failure'), { retryAt: nowMs + 120000 });
         hoisted.getTokenData.mockRejectedValueOnce(error);
+
         const tokenPath = provider === 'Suunto'
             ? 'suuntoAppAccessTokens/user-1/tokens/suunto-token-1'
             : 'corosAPIAccessTokens/user-1/tokens/coros-token-1';
+
         const execution = {
             runId: 'run', tokenPath, providerUserId: provider === 'Suunto' ? 'suunto-user-1' : 'coros-token-1',
             cooldownStartedAtMs: nowMs, requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         const operation = provider === 'Suunto' ? queueSuuntoSleepHealthHistory : queueCorosSleepHealthHistory;
         await expect(operation('user-1', { execution, startMs: nowMs - 86400000, endMs: nowMs })).rejects.toBe(error);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -527,10 +556,12 @@ describe('backfillSuuntoAppSleep', () => {
         seedSuuntoToken();
         const error = Object.assign(new Error('Queue admission unavailable'), { statusCode, retryAt: nowMs + 120000 });
         hoisted.addSleepSyncQueueItem.mockRejectedValueOnce(error);
+
         const execution = {
             runId: 'run', tokenPath: 'suuntoAppAccessTokens/user-1/tokens/suunto-token-1', providerUserId: 'suunto-user-1',
             cooldownStartedAtMs: nowMs, requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         await expect(queueSuuntoSleepHealthHistory('user-1', {
             execution, startMs: nowMs - 86400000, endMs: nowMs, resources: ['sleep'],
         })).rejects.toBe(error);
@@ -625,6 +656,7 @@ describe('backfillSuuntoAppSleep', () => {
             await Promise.resolve();
             await Promise.resolve();
             active--;
+
             return { id: 'queue-item' };
         });
         const result = await backfillSuuntoAppSleep(createRequest());
@@ -656,9 +688,11 @@ describe('backfillSuuntoAppSleep', () => {
         const pending = new Promise<void>(resolve => { release = resolve; });
         hoisted.addSleepSyncQueueItem.mockImplementation(async input => {
             if (input.type === 'suunto_health_poll' && input.rangeStartMs > selectedStartMs) await pending;
+
             return { id: 'queue-item' };
         });
         const result = queueSuuntoSleepHealthHistory('user-1', { startMs: selectedStartMs, endMs: nowMs });
+
         try {
             await vi.waitFor(() => expect(hoisted.addSleepSyncQueueItem.mock.calls.some(([job]) =>
                 job.type === 'suunto_health_poll' && job.rangeStartMs === selectedStartMs)).toBe(true));
@@ -676,16 +710,20 @@ describe('backfillSuuntoAppSleep', () => {
         const pending = new Promise<void>(resolve => { release = resolve; });
         hoisted.addSleepSyncQueueItem.mockImplementation(async input => {
             if (input.rangeEndMs === nowMs) await pending;
+
             return { path: 'sleepSyncQueue/legacy-child' };
         });
+
         const execution = {
             runId: 'legacy-run', tokenPath: 'suuntoAppAccessTokens/user-1/tokens/suunto-token-1',
             providerUserId: 'suunto-user-1', cooldownStartedAtMs: nowMs,
             requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         const result = queueSuuntoSleepHealthHistory('user-1', {
             execution, startMs: selectedStartMs, endMs: nowMs, resources: ['health'],
         });
+
         try {
             await vi.waitFor(() => expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(4));
             await vi.advanceTimersByTimeAsync(0);
@@ -696,6 +734,7 @@ describe('backfillSuuntoAppSleep', () => {
             release();
             await result;
         }
+
         expect(await result).toMatchObject({ queued: 5, sleepQueued: 0, healthQueued: 5 });
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(5);
         expect(execution.onQueued).toHaveBeenCalledTimes(5);
@@ -703,9 +742,11 @@ describe('backfillSuuntoAppSleep', () => {
 
     it.each([1, 2, 8])('keeps manual admission bounded and responsive with %i Health accounts', async accounts => {
         seedSuuntoToken();
+
         for (let index = 2; index <= accounts; index++) {
             hoisted.tokenDocs.push({ id: `suunto-token-${index}`, data: () => ({}) });
         }
+
         hoisted.getTokenData.mockImplementation(async (tokenDoc: { id: string }) => ({
             userName: tokenDoc.id.replace('token', 'user'),
         }));
@@ -716,11 +757,14 @@ describe('backfillSuuntoAppSleep', () => {
             peak = Math.max(peak, active);
             await new Promise(resolve => setTimeout(resolve, 100));
             active--;
+
             return { id: 'queue-item' };
         });
+
         const result = queueSuuntoSleepHealthHistory('user-1', {
             startMs: nowMs - 56 * 86_400_000, endMs: nowMs,
         });
+
         await vi.advanceTimersByTimeAsync(0);
         await vi.runAllTimersAsync();
         expect(await result).toMatchObject({ queued: 2, sleepQueued: 2, healthQueued: 3 * accounts });
@@ -755,6 +799,7 @@ describe('backfillSuuntoAppSleep', () => {
             if (input.type === 'suunto_health_poll' && input.rangeStartMs === selectedStartMs) {
                 throw new Error('health queue unavailable');
             }
+
             return { id: 'queue-item' };
         });
         await expect(queueSuuntoSleepHealthHistory('user-1', {
@@ -770,7 +815,11 @@ describe('backfillSuuntoAppSleep', () => {
         let release: () => void = () => {};
         const blocked = new Promise<void>(resolve => { release = resolve; });
         hoisted.addSleepSyncQueueItem.mockRejectedValueOnce(new Error('queue unavailable'))
-            .mockImplementation(async () => { await blocked; return { id: 'queue-item' }; });
+            .mockImplementation(async () => {
+                await blocked;
+
+                return { id: 'queue-item' };
+            });
         const result = backfillSuuntoAppSleep(createRequest());
         const rejection = expect(result).rejects.toMatchObject({ code: 'internal' });
         await vi.waitFor(() => expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(4));
@@ -797,12 +846,15 @@ describe('backfillSuuntoAppSleep', () => {
         hoisted.addSleepSyncQueueItem.mockImplementation(async input => {
             if (input.type === 'suunto_health_poll') {
                 if (input.rangeEndMs === nowMs) await recentFailure;
+
                 if (input.rangeStartMs === selectedStartMs + 104 * dayMs
                     && input.providerUserId === `suunto-user-${pendingAccount}`) await pending;
             }
+
             // Let completed Sleep slots refill, then keep those writes pending
             // while a newer Health window fails. Older windows remain unstarted.
             if (input.rangeEndMs <= selectedStartMs + 104 * dayMs) await pending;
+
             return { id: 'queue-item' };
         });
         const result = queueSuuntoSleepHealthHistory('user-1', { startMs: selectedStartMs, endMs: nowMs });
@@ -880,9 +932,11 @@ describe('backfillSuuntoAppSleep', () => {
             rangeStartMs: expectedHealthWindows[0].startMs,
             rangeEndMs: expectedHealthWindows[0].endMs,
         }));
+
         for (const account of ['suunto-user-1', 'suunto-user-2']) {
             const accountJobs = hoisted.addSleepSyncQueueItem.mock.calls.map(([job]) => job)
                 .filter(job => job.type === 'suunto_health_poll' && job.providerUserId === account);
+
             expect(accountJobs.map(job => [job.rangeStartMs, job.rangeEndMs]))
                 .toEqual(expectedHealthWindows.map(window => [window.startMs, window.endMs]));
         }
@@ -1082,9 +1136,11 @@ describe('backfillCorosAPISleep', () => {
         hoisted.getTokenData.mockResolvedValue({ openId: 'coros-user-1' });
         hoisted.getActiveCOROSTokenSnapshot.mockImplementation(async () => {
             const token = hoisted.tokenDocs[0];
+
             if (!token) {
                 throw new Error('No COROS token');
             }
+
             return { ...token, id: 'coros-user-1' };
         });
         hoisted.isSleepProviderEnabled.mockReturnValue(true);
@@ -1360,6 +1416,7 @@ describe('backfillGarminAPIHealth', () => {
                     permissions: ['HISTORICAL_DATA_EXPORT'],
                 };
             }
+
             return {
                 accessToken: 'fresh-access-token',
                 userID: 'fresh-garmin-user',
@@ -1410,6 +1467,7 @@ describe('backfillGarminAPIHealth', () => {
                     permissions: ['HISTORICAL_DATA_EXPORT'],
                 };
             }
+
             throw new Error('refresh unavailable');
         });
 
@@ -1558,11 +1616,14 @@ describe('backfillGarminAPIHealth', () => {
     it.each([409, 400])('distinguishes already requested automatic Sleep history from an unavailable range (%s)', async statusCode => {
         seedGarminToken();
         hoisted.requestGet.mockRejectedValueOnce({ statusCode, error: 'Requested range is before minimum start time' });
+
         const execution = {
             runId: 'run', tokenPath: 'garminAPITokens/user-1/tokens/garmin-user-1', providerUserId: 'garmin-user-1',
             cooldownStartedAtMs: nowMs, requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         const result = queueGarminSleepHealthHistory('user-1', { execution, startMs: nowMs - 86400000, endMs: nowMs, resources: ['sleep'] });
+
         if (statusCode === 409) await expect(result).resolves.toMatchObject({ sleepQueued: 1 });
         else await expect(result).rejects.toMatchObject({ name: 'HistoryUnavailableError' });
     });
@@ -1571,10 +1632,12 @@ describe('backfillGarminAPIHealth', () => {
         seedGarminToken();
         const error = Object.assign(new Error('provider busy'), { statusCode, response: { headers: { 'retry-after': '7200' } } });
         hoisted.requestGet.mockRejectedValueOnce(error);
+
         const execution = {
             runId: 'run', tokenPath: 'garminAPITokens/user-1/tokens/garmin-user-1', providerUserId: 'garmin-user-1',
             cooldownStartedAtMs: nowMs, requiredDocumentFieldValues: [], beforeRequest: vi.fn(), inTransaction: vi.fn(), onQueued: vi.fn(),
         };
+
         await expect(queueGarminSleepHealthHistory('user-1', {
             execution, startMs: nowMs - 86400000, endMs: nowMs, resources: ['sleep'],
         })).rejects.toBe(error);
@@ -1631,6 +1694,7 @@ describe('backfillGarminAPIHealth', () => {
         seedGarminToken();
         hoisted.requestGet.mockImplementation(async () => {
             hoisted.tombstoneData = {};
+
             return undefined;
         });
 
@@ -1667,12 +1731,14 @@ describe('backfillGarminAPIHealth', () => {
     it.each([false, true])('recovers from a moving Garmin cutoff with a remembered cutoff: %s', async (remembered) => {
         seedGarminToken();
         const initialMinStartMs = nowMs - (30 * 24 * 60 * 60 * 1000);
+
         if (remembered) {
             hoisted.stateData = {
                 providerMinBackfillStartMs: initialMinStartMs,
                 providerMinBackfillStartProviderUserId: 'garmin-user-1',
             };
         }
+
         hoisted.updateSleepSyncState.mockImplementation(async (_userID, _provider, state) => {
             if (state.providerMinBackfillStartMs) {
                 vi.setSystemTime(Date.now() + 3000);
@@ -1684,12 +1750,14 @@ describe('backfillGarminAPIHealth', () => {
             vi.setSystemTime(Date.now() + 4000);
             const providerMinStartMs = initialMinStartMs + (Date.now() - nowMs);
             const requestStartMs = Number(new URL(url).searchParams.get('summaryStartTimeInSeconds')) * 1000;
+
             if (requestStartMs < providerMinStartMs) {
                 throw {
                     statusCode: 400,
                     error: { errorMessage: `start before min start time of ${new Date(providerMinStartMs).toISOString()}` },
                 };
             }
+
             acceptedMinStartMs = providerMinStartMs;
         });
 

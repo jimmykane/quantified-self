@@ -18,10 +18,13 @@ export function addSuuntoRestCountdownAlerts(steps: SuuntoGuideStepV1[]): Suunto
   const decorate = <T extends SuuntoGuideFieldsStepV1>(screen: T): T => {
     if (screen.title !== 'Rest') return screen;
     const timer = screen.fields.find(field => field.type === 'stepDurationCountdown');
+
     if (!timer || timer.type !== 'stepDurationCountdown'
       || !screen.transitions?.some(transition => matchesDuration(transition.condition, timer.value))) return screen;
+
     return { ...screen, alerts: [{ type: 'default', condition: { type: 'stepDuration', value: timer.value },
       countdown: { type: 'standard' } }] };
   };
+
   return steps.map(step => step.type === 'repeat' ? { ...step, steps: step.steps.map(decorate) } : decorate(step));
 }

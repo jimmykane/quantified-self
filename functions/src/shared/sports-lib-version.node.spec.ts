@@ -31,9 +31,11 @@ describe('SPORTS_LIB_VERSION (node)', () => {
 
     it('locks the browser and Functions to the same published artifact', () => {
         const browserRoot = path.dirname(browserPackageJsonPath);
+
         const readLock = (directory: string) => JSON.parse(
             readFileSync(path.join(directory, 'package-lock.json'), 'utf8'),
         ) as { packages: Record<string, { version?: string; resolved?: string; integrity?: string }> };
+
         const browserLock = readLock(browserRoot);
         const functionsLock = readLock(path.join(browserRoot, 'functions'));
         const browserEntry = browserLock.packages['node_modules/@sports-alliance/sports-lib'];
@@ -54,19 +56,24 @@ describe('SPORTS_LIB_VERSION (node)', () => {
 
 function resolveBrowserPackageJsonPath(startDirectory: string): string {
     let directory = startDirectory;
+
     while (true) {
         const packageJsonPath = path.join(directory, 'package.json');
+
         if (existsSync(packageJsonPath)) {
             const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { name?: string };
+
             if (packageJson.name === 'quantified-self-io-functions') {
                 return path.resolve(directory, '..', 'package.json');
             }
         }
 
         const parentDirectory = path.dirname(directory);
+
         if (parentDirectory === directory) {
             throw new Error('Could not locate the Functions package root.');
         }
+
         directory = parentDirectory;
     }
 }

@@ -19,6 +19,7 @@ export const sendTestPushNotification = onCall({
 }, async request => {
   enforceAppCheck(request);
   let pair: ReturnType<typeof parseVapidKeyPair> | undefined;
+
   try {
     return await sendPushTest({ uid: request.auth?.uid, impersonatedBy: request.auth?.token.impersonatedBy,
       origin: request.rawRequest.get('origin'), appId: request.app?.appId, data: request.data }, {
@@ -30,6 +31,7 @@ export const sendTestPushNotification = onCall({
         const key = template.parameters.web_push_vapid_public_key?.defaultValue;
         pair = parseVapidKeyPair(SECRET_PARAMS.WEB_PUSH_VAPID_KEYPAIR.value());
         const publicKey = key && 'value' in key ? key.value : '';
+
         return { enabled: !!enabled && 'value' in enabled && enabled.value === 'true' && publicKey === pair.publicKey, publicKey };
       },
       send: (subscription, payload) => webpush.sendNotification(subscription, payload, {
@@ -41,6 +43,7 @@ export const sendTestPushNotification = onCall({
       android: {
         enabled: async () => {
           const value = (await getRemoteConfig().getTemplate()).parameters.web_push_enabled?.defaultValue;
+
           return !!value && 'value' in value && value.value === 'true';
         },
         send: (registration, installationId) => getMessaging().send({

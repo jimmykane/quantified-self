@@ -17,13 +17,16 @@ import {
 
 function fakeFirestore() {
   const documents = new Map<string, { name: string }>();
+
   const create = vi.fn((ref: { path: string }, data: { name: string }) => {
     documents.set(ref.path, data);
   });
+
   const transaction = {
     get: vi.fn(async (ref: { path: string }) => ({ exists: documents.has(ref.path) })),
     create,
   };
+
   const db = {
     collection: (name: string) => ({
       doc: (id: string) => ({
@@ -34,6 +37,7 @@ function fakeFirestore() {
     }),
     runTransaction: async <T>(callback: (value: typeof transaction) => Promise<T>) => callback(transaction),
   };
+
   return { db, documents, create };
 }
 

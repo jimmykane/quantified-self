@@ -9,14 +9,18 @@ import { buildPushTestPayload, isPushEndpoint, isAutomaticPushOrigin, type PushR
 const id = '00000000-0000-4000-8000-000000000001';
 const generation = '00000000-0000-4000-8000-000000000002';
 const publicKey = 'B' + 'A'.repeat(86);
+
 function harness(origin = 'https://quantified-self.io') {
   const registration: PushRegistration = { schemaVersion: 1, origin, generation, vapidPublicKey: publicKey,
     endpoint: 'https://web.push.apple.com/test', keys: { p256dh: publicKey, auth: 'A'.repeat(22) } };
+
   const records = new Map<string, Record<string, unknown>>([
     ['users/owner', {}], [`users/owner/pushSubscriptions/${id}`, { ...registration }],
   ]);
+
   const snapshot = (path: string) => ({ exists: records.has(path), data: () => records.get(path), get: (key: string) => records.get(path)?.[key] });
   let lock = Promise.resolve();
+
   const db = { doc: (path: string) => ({ path }), collection: (name: string) => ({ doc: (uid: string) => ({ path: `${name}/${uid}` }) }),
     runTransaction: (fn: (tx: unknown) => Promise<unknown>) => {
       const job = lock.then(() => fn({ get: async (ref: { path: string }) => snapshot(ref.path),
@@ -24,11 +28,15 @@ function harness(origin = 'https://quantified-self.io') {
         delete: (ref: { path: string }) => records.delete(ref.path) }));
       lock = job.then(() => undefined, () => undefined); return job;
     } } as unknown as Firestore;
+
   const deps: PushServiceDependencies = { db, emulator: false, now: () => Date.UTC(2026, 10, 3, 12),
     configuration: vi.fn(async () => ({ enabled: true, publicKey })), send: vi.fn(async () => ({})), outcome: vi.fn() };
+
   const input = { uid: 'owner', origin, data: { installationId: id } };
+
   return { records, registration, deps, input };
 }
+
 describe('Web Push test sender', () => {
   it.each(['https://quantified-self.io', 'https://beta.quantified-self.io'])('sends one fixed compatible notification to its own origin %s', async origin => {
     const h = harness(origin);
@@ -60,7 +68,9 @@ describe('Web Push test sender', () => {
     expect(h.deps.send).not.toHaveBeenCalled();
   });
   it.each(['missing', 'deleted'])('rejects %s accounts', async state => {
-    const h = harness(); if (state === 'missing') h.records.delete('users/owner'); else h.records.set('userDeletionTombstones/owner', {});
+    const h = harness();
+
+    if (state === 'missing') h.records.delete('users/owner'); else h.records.set('userDeletionTombstones/owner', {});
     await expect(sendPushTest(h.input, h.deps)).rejects.toMatchObject({ code: 'failed-precondition' }); expect(h.deps.send).not.toHaveBeenCalled();
   });
   it('serializes concurrent admission and enforces the minute limit', async () => {
@@ -82,8 +92,10 @@ describe('Web Push test sender', () => {
         if (change === 'delete-account') h.records.set('userDeletionTombstones/owner', {});
         else if (change === 'delete-registration') h.records.delete(`users/owner/pushSubscriptions/${id}`);
         else h.records.set(`users/owner/pushSubscriptions/${id}`, { ...h.registration, generation: id });
+
         return { enabled: true, publicKey };
       };
+
       await expect(sendPushTest(h.input, h.deps)).rejects.toMatchObject({ code: 'failed-precondition' }); expect(h.deps.send).not.toHaveBeenCalled();
     }
   });
@@ -107,6 +119,7 @@ describe('Web Push test sender', () => {
   it('skips the diagnostic if account deletion starts during transport', async () => {
     vi.mocked(info).mockClear();
     const h = harness(); h.deps.send = async () => { h.records.set('userDeletionTombstones/owner', {}); throw { statusCode: 410 }; };
+
     await sendPushTest(h.input, h.deps);
     expect(info).not.toHaveBeenCalled();
     expect(h.records.has(`users/owner/pushState/removed_${id}`)).toBe(false);
@@ -114,6 +127,7 @@ describe('Web Push test sender', () => {
   it('does not delete a replacement registration after an old request expires', async () => {
     vi.mocked(info).mockClear();
     const h = harness(); h.deps.send = async () => { h.records.set(`users/owner/pushSubscriptions/${id}`, { ...h.registration, generation: id }); throw { statusCode: 410 }; };
+
     await sendPushTest(h.input, h.deps); expect(h.records.get(`users/owner/pushSubscriptions/${id}`)?.generation).toBe(id);
     expect(info).not.toHaveBeenCalled();
     expect(h.records.has(`users/owner/pushState/removed_${id}`)).toBe(false);
@@ -126,6 +140,7 @@ describe('Web Push test sender', () => {
     expect(info).not.toHaveBeenCalled();
   });
 });
+
 describe('Push credentials and destinations', () => {
   it('validates an ephemeral matching key pair and redacts invalid input', () => {
     const pair = webpush.generateVAPIDKeys(); expect(parseVapidKeyPair(JSON.stringify(pair))).toEqual(pair);
@@ -147,6 +162,7 @@ describe('Android notification self-test', () => {
   const token = 'synthetic_android_registration_token';
   const betaAppId = '1:242713487388:android:3d0cce3aec93d3cd9917d9';
   const distributionAppId = '1:242713487388:android:dcc9364afa0be12c9917d9';
+
   function androidHarness() {
     const h = harness();
     const registration = { schemaVersion: 1, generation, token };
@@ -154,8 +170,10 @@ describe('Android notification self-test', () => {
     const android = { enabled: vi.fn().mockResolvedValue(true), send: vi.fn().mockResolvedValue({}) };
     h.deps.android = android;
     const input = { ...h.input, origin: 'https://localhost', appId: betaAppId, data: { transport: 'android', installationId: id } };
+
     return { ...h, registration, android, input };
   }
+
   it.each([betaAppId, distributionAppId])('uses the owner registration and shares the browser rate limit for %s', async appId => {
     const h = androidHarness();
     await expect(sendPushTest({ ...h.input, appId }, h.deps)).resolves.toEqual({ status: 'accepted' });
@@ -173,7 +191,11 @@ describe('Android notification self-test', () => {
     });
   it('rechecks opt-out after admission', async () => {
     const h = androidHarness();
-    h.android.enabled.mockImplementation(async () => { h.records.delete(path); return true; });
+    h.android.enabled.mockImplementation(async () => {
+      h.records.delete(path);
+
+      return true;
+    });
     await expect(sendPushTest(h.input, h.deps)).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(h.android.send).not.toHaveBeenCalled();
   });

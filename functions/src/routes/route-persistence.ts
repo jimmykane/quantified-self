@@ -73,6 +73,7 @@ function normalizeRouteSourceSummary(value: unknown): RouteSourceSummary | null 
   }
 
   const sourceSummary = value as RouteSourceSummary;
+
   if (!normalizeNonEmptyString(sourceSummary.sourceType)) {
     return null;
   }
@@ -163,6 +164,7 @@ function normalizeRouteDeliverySummary(value: unknown): RouteDeliverySummary | n
   }
 
   const serviceName = normalizeNonEmptyString((value as RouteDeliverySummary).serviceName);
+
   if (!serviceName) {
     return null;
   }
@@ -174,6 +176,7 @@ function normalizeRouteDeliverySummary(value: unknown): RouteDeliverySummary | n
         .filter((providerUserId): providerUserId is string => providerUserId !== null) || [],
     )).sort()
     : [];
+
   const latestProviderUserId = normalizeNonEmptyString((value as RouteDeliverySummary).latestProviderUserId);
 
   return {
@@ -202,6 +205,7 @@ function mergeRouteDeliverySummaries(
   updatedAt?: unknown,
 ): RouteDeliverySummary[] {
   const normalizedServiceName = normalizeNonEmptyString(serviceName);
+
   if (!normalizedServiceName) {
     return normalizeRouteDeliverySummaries(existingValues);
   }
@@ -209,13 +213,16 @@ function mergeRouteDeliverySummaries(
   const existingSummaries = normalizeRouteDeliverySummaries(existingValues);
   const existingSummary = existingSummaries.find(summary => summary.serviceName === normalizedServiceName) || null;
   const normalizedProviderUserId = normalizeNonEmptyString(providerUserId);
+
   const providerUserIds = Array.from(new Set([
     ...(existingSummary?.providerUserIds || []),
     ...(normalizedProviderUserId ? [normalizedProviderUserId] : []),
   ])).sort();
+
   const normalizedUpdatedAt = updatedAt instanceof Date || typeof updatedAt === 'number'
     ? updatedAt
     : new Date();
+
   const nextSummary: RouteDeliverySummary = {
     serviceName: normalizedServiceName,
     providerUserIds,
@@ -231,9 +238,11 @@ function mergeRouteDeliverySummaries(
 
 export function getUserOwnedRouteFields(routeDocument?: FirestoreRouteJSON | null): Record<string, unknown> {
   const userOwnedFields: Record<string, unknown> = { ...(routeDocument || {}) };
+
   for (const field of ROUTE_SERVER_OWNED_FIELDS) {
     delete userOwnedFields[field];
   }
+
   return userOwnedFields;
 }
 
@@ -294,10 +303,13 @@ export function toRouteSourceSummary(sourceMetadata: RouteSourceMetadata | null 
 
 export function buildRouteDocumentForWrite(params: BuildRouteDocumentForWriteParams): FirestoreRouteJSON {
   const existingRouteDocument = params.existingRouteDocument || null;
+
   const resolvedOriginalFiles = params.originalFiles && params.originalFiles.length > 0
     ? params.originalFiles
     : getExistingOriginalFiles(existingRouteDocument);
+
   const originalFile = resolvedOriginalFiles[0] || null;
+
   const sourceSummary = params.sourceMetadata
     ? toRouteSourceSummary(params.sourceMetadata)
     : normalizeRouteSourceSummary(existingRouteDocument?.sourceSummary);
@@ -359,16 +371,19 @@ export function isRouteFromSourceService(
   providerUserId?: string | null,
 ): boolean {
   const sourceSummary = normalizeRouteSourceSummary(routeDocument?.sourceSummary);
+
   if (sourceSummary?.sourceServiceName !== serviceName) {
     return false;
   }
 
   const normalizedProviderUserId = normalizeNonEmptyString(providerUserId);
+
   if (!normalizedProviderUserId) {
     return true;
   }
 
   const currentProviderUserId = normalizeNonEmptyString(sourceSummary?.providerUserId);
+
   return currentProviderUserId ? currentProviderUserId === normalizedProviderUserId : true;
 }
 
@@ -377,6 +392,7 @@ export async function setRouteDeliveryMetadata(
 ): Promise<boolean> {
   const db = admin.firestore();
   const routeRef = db.collection('users').doc(params.userID).collection('routes').doc(params.routeID);
+
   const deliveryRef = getRouteDeliveryMetadataRef(
     db,
     params.userID,
@@ -387,6 +403,7 @@ export async function setRouteDeliveryMetadata(
 
   return db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
@@ -400,10 +417,12 @@ export async function setRouteDeliveryMetadata(
         serviceName: params.deliveryMetadata.serviceName,
         providerUserId: params.deliveryMetadata.providerUserId || null,
       });
+
       return false;
     }
 
     const routeSnapshot = await transaction.get(routeRef);
+
     if (!routeSnapshot.exists) {
       return false;
     }
@@ -415,10 +434,12 @@ export async function setRouteDeliveryMetadata(
 
     if (params.deliveryMetadata.status === 'success') {
       const routeDocument = routeSnapshot.data() as FirestoreRouteJSON;
+
       const syncedDestinationServiceNames = mergeSyncedDestinationServiceNames(
         routeDocument.syncedDestinationServiceNames,
         `${params.deliveryMetadata.serviceName}`,
       );
+
       const deliverySummaries = mergeRouteDeliverySummaries(
         routeDocument.deliverySummaries,
         `${params.deliveryMetadata.serviceName}`,

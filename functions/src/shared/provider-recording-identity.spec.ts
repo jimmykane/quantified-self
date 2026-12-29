@@ -18,6 +18,7 @@ describe('provider recording revision authorization', () => {
   ])('requires exact persisted account and workout identifiers for $serviceName', metadata => {
     expect(isSameProviderRecording(metadata, { ...metadata, date: 999, serviceWorkoutSummaryID: 'new-summary' })).toBe(true);
     expect(isSameProviderRecording(undefined, metadata)).toBe(false);
+
     for (const field of Object.keys(metadata)) {
       expect(isSameProviderRecording(metadata, { ...metadata, [field]: 'another' })).toBe(false);
       expect(isSameProviderRecording(metadata, { ...metadata, [field]: '' })).toBe(false);
@@ -26,6 +27,7 @@ describe('provider recording revision authorization', () => {
   it('never treats different COROS multipart components as the same recording', () => {
     const first = { serviceName: ServiceNames.COROSAPI, serviceOpenId: 'account', serviceWorkoutID: 'workout',
       serviceWorkoutComponentKey: 'part-1', serviceWorkoutComponentIndex: 0 };
+
     expect(isSameProviderRecording(first, first)).toBe(true);
     expect(isSameProviderRecording(first, { ...first, serviceWorkoutComponentKey: 'part-2' })).toBe(false);
     expect(isSameProviderRecording(first, { ...first, serviceWorkoutComponentIndex: 1 })).toBe(false);

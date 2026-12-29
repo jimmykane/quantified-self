@@ -141,9 +141,11 @@ function parseBoundedInteger(
 ): number {
     const raw = values.get(argument);
     const value = raw === undefined ? defaultValue : Number(raw);
+
     if (!Number.isSafeInteger(value) || value < 1 || value > maximum) {
         throw new Error(`${argument} must be an integer from 1 to ${maximum}.`);
     }
+
     return value;
 }
 
@@ -157,39 +159,53 @@ export function parseSportsLibDataGlobalMigrationOptions(
         '--document-concurrency',
         '--start-after',
     ]);
+
     const values = new Map<string, string>();
     const booleans = new Set<string>();
+
     for (let index = 0; index < argv.length; index += 1) {
         const argument = argv[index];
         const name = argument.split('=', 1)[0];
+
         if (name === '--execute' || name === '--remove-legacy-scalars') {
             if (argument !== name || booleans.has(name)) {
                 throw new Error(`${name} is a boolean flag and may be specified only once.`);
             }
+
             booleans.add(name);
             continue;
         }
+
         if (!knownValueArguments.has(name)) {
             throw new Error(`Unknown global migration argument: ${name}`);
         }
+
         if (values.has(name)) throw new Error(`${name} may be specified only once.`);
+
         const inlineValue = argument.includes('=')
             ? argument.slice(argument.indexOf('=') + 1)
             : undefined;
+
         const nextValue = inlineValue === undefined ? argv[index + 1] : undefined;
+
         if (inlineValue === undefined && (nextValue === undefined || nextValue.startsWith('--'))) {
             throw new Error(`${name} requires a value.`);
         }
+
         const value = inlineValue ?? nextValue!;
+
         if (value.length === 0) throw new Error(`${name} requires a value.`);
         values.set(name, value);
+
         if (inlineValue === undefined) index += 1;
     }
 
     const startAfter = values.get('--start-after');
+
     if (startAfter !== undefined && !CHECKPOINT_PATTERN.test(startAfter)) {
         throw new Error('--start-after must be an opaque 64-character checkpoint.');
     }
+
     return {
         execute: booleans.has('--execute'),
         removeLegacyScalars: booleans.has('--remove-legacy-scalars'),
@@ -219,6 +235,7 @@ export function sportsLibDataGlobalCheckpoint(
     const checkpointDomain = removeLegacyScalars
         ? CLEANUP_CHECKPOINT_DOMAIN
         : CHECKPOINT_DOMAIN;
+
     return createHash('sha256')
         .update(
             `${checkpointDomain}\0${execute ? 'execute' : 'dry-run'}\0${userID}`,
@@ -234,19 +251,25 @@ async function resolveCheckpointUserID(
     removeLegacyScalars: boolean,
 ): Promise<string> {
     let lastUserID: string | undefined;
+
     while (true) {
         let query = db.collection('users')
             .orderBy(FieldPath.documentId())
             .limit(CHECKPOINT_LOOKUP_PAGE_SIZE);
+
         if (lastUserID) query = query.startAfter(lastUserID);
         const snapshot = await query.select().get();
+
         const match = snapshot.docs.find(document => (
             sportsLibDataGlobalCheckpoint(document.id, execute, removeLegacyScalars) === checkpoint
         ));
+
         if (match) return match.id;
+
         if (snapshot.size < CHECKPOINT_LOOKUP_PAGE_SIZE) break;
         lastUserID = snapshot.docs[snapshot.docs.length - 1].id;
     }
+
     throw new Error('The opaque global migration checkpoint could not be resolved.');
 }
 
@@ -260,11 +283,14 @@ export async function listUsersForGlobalMigration(
     const startAfterUserID = startAfter
         ? await resolveCheckpointUserID(db, startAfter, execute, removeLegacyScalars)
         : undefined;
+
     let query = db.collection('users')
         .orderBy(FieldPath.documentId())
         .limit(scanLimit + 1);
+
     if (startAfterUserID) query = query.startAfter(startAfterUserID);
     const snapshot = await query.select().get();
+
     return {
         userIDs: snapshot.docs.slice(0, scanLimit).map(document => document.id),
         hasMore: snapshot.size > scanLimit,
@@ -276,10 +302,12 @@ async function userDataPresence(
     userID: string,
 ): Promise<UserDataPresence> {
     const userRef = db.collection('users').doc(userID);
+
     const [health, sleep] = await Promise.all([
         userRef.collection(HEALTH_SOURCE_RECORDS_COLLECTION_ID).limit(1).select().get(),
         userRef.collection(SLEEP_SESSIONS_COLLECTION_ID).limit(1).select().get(),
     ]);
+
     return { health: !health.empty, sleep: !sleep.empty };
 }
 
@@ -328,6 +356,7 @@ async function runKindPass(
     const totals = emptyPassTotals();
     let startAfter: string | undefined;
     const seenCursors = new Set<string>();
+
     for (let page = 0; page < MAX_DOCUMENT_PAGES_PER_KIND; page += 1) {
         const argv = [
             '--uid', userID,
@@ -335,27 +364,40 @@ async function runKindPass(
             '--limit', `${options.documentLimit}`,
             '--concurrency', `${options.documentConcurrency}`,
         ];
+
         if (execute) argv.unshift('--execute');
+
         if (options.removeLegacyScalars) argv.unshift('--remove-legacy-scalars');
+
         if (startAfter) argv.push('--start-after', startAfter);
         let summary: SportsLibDataMigrationSummary;
+
         try {
             summary = await runMigration(argv, { db });
         } catch {
             totals.failed += 1;
+
             return { clean: false, totals };
         }
+
         mergePassSummary(totals, summary);
+
         if (!passIsClean(totals)) return { clean: false, totals };
+
         if (!summary.nextStartAfter) return { clean: true, totals };
+
         if (seenCursors.has(summary.nextStartAfter)) {
             totals.failed += 1;
+
             return { clean: false, totals };
         }
+
         seenCursors.add(summary.nextStartAfter);
         startAfter = summary.nextStartAfter;
     }
+
     totals.failed += 1;
+
     return { clean: false, totals };
 }
 
@@ -414,6 +456,7 @@ async function migrateOneUser(
         options,
         runMigration,
     );
+
     const sleepPreflight = healthPreflight.clean
         ? await runKindPass(
             db,
@@ -424,6 +467,7 @@ async function migrateOneUser(
             runMigration,
         )
         : { clean: false, totals: emptyPassTotals() };
+
     const result: UserMigrationResult = {
         clean: healthPreflight.clean && sleepPreflight.clean,
         alreadyCurrent: healthPreflight.totals.candidates === 0
@@ -432,6 +476,7 @@ async function migrateOneUser(
         health: { preflight: healthPreflight.totals },
         sleep: { preflight: sleepPreflight.totals },
     };
+
     if (!result.clean || !options.execute || result.alreadyCurrent) return result;
 
     const healthExecution = healthPreflight.totals.candidates > 0
@@ -444,11 +489,15 @@ async function migrateOneUser(
             runMigration,
         )
         : { clean: true, totals: emptyPassTotals() };
+
     result.health.execution = healthExecution.totals;
+
     if (!healthExecution.clean) {
         result.clean = false;
+
         return result;
     }
+
     const healthPostcheck = await runKindPass(
         db,
         userID,
@@ -457,9 +506,12 @@ async function migrateOneUser(
         options,
         runMigration,
     );
+
     result.health.postcheck = healthPostcheck.totals;
+
     if (!healthPostcheck.clean || healthPostcheck.totals.candidates !== 0) {
         result.clean = false;
+
         return result;
     }
 
@@ -473,11 +525,15 @@ async function migrateOneUser(
             runMigration,
         )
         : { clean: true, totals: emptyPassTotals() };
+
     result.sleep.execution = sleepExecution.totals;
+
     if (!sleepExecution.clean) {
         result.clean = false;
+
         return result;
     }
+
     const sleepPostcheck = await runKindPass(
         db,
         userID,
@@ -486,12 +542,17 @@ async function migrateOneUser(
         options,
         runMigration,
     );
+
     result.sleep.postcheck = sleepPostcheck.totals;
+
     if (!sleepPostcheck.clean || sleepPostcheck.totals.candidates !== 0) {
         result.clean = false;
+
         return result;
     }
+
     result.migrated = healthExecution.totals.migrated + sleepExecution.totals.migrated;
+
     return result;
 }
 
@@ -516,12 +577,14 @@ export async function runSportsLibDataGlobalMigration(
     dependencies: SportsLibDataGlobalMigrationDependencies = {},
 ): Promise<SportsLibDataGlobalMigrationSummary> {
     const options = parseSportsLibDataGlobalMigrationOptions(argv);
+
     if (!dependencies.db && !admin.apps.length) admin.initializeApp();
     const db = dependencies.db || admin.firestore();
     const listUsers = dependencies.listUsers || listUsersForGlobalMigration;
     const hasUserData = dependencies.hasUserData || userDataPresence;
     const getDeletionGuard = dependencies.getDeletionGuard || getUserDeletionGuardState;
     const runMigration = dependencies.runMigration || runSportsLibDataMigration;
+
     const inventory = await listUsers(
         db,
         options.startAfter,
@@ -529,6 +592,7 @@ export async function runSportsLibDataGlobalMigration(
         options.execute,
         options.removeLegacyScalars,
     );
+
     const summary: SportsLibDataGlobalMigrationSummary = {
         dryRun: !options.execute,
         removeLegacyScalars: options.removeLegacyScalars,
@@ -546,6 +610,7 @@ export async function runSportsLibDataGlobalMigration(
         hasMoreUsers: false,
         nextStartAfter: null,
     };
+
     let lastSafeUserID: string | null = null;
     let stoppedForCohort = false;
 
@@ -554,9 +619,11 @@ export async function runSportsLibDataGlobalMigration(
             stoppedForCohort = true;
             break;
         }
+
         summary.scannedUsers += 1;
         let guard: UserDeletionGuardState;
         let presence: UserDataPresence;
+
         try {
             [guard, presence] = await Promise.all([
                 getDeletionGuard(db, userID),
@@ -569,19 +636,23 @@ export async function runSportsLibDataGlobalMigration(
             });
             break;
         }
+
         if (guard.shouldSkip) {
             summary.skippedInactiveUsers += 1;
             lastSafeUserID = userID;
             continue;
         }
+
         if (!presence.health && !presence.sleep) {
             lastSafeUserID = userID;
             continue;
         }
+
         summary.usersWithData += 1;
         const userResult = await migrateOneUser(db, userID, options, runMigration);
         collectUserKindResult(summary.health, userResult.health);
         collectUserKindResult(summary.sleep, userResult.sleep);
+
         if (!userResult.clean) {
             summary.failedUsers += 1;
             logger.error(`${LOG_PREFIX} Stopped at one unclean user.`, {
@@ -589,8 +660,11 @@ export async function runSportsLibDataGlobalMigration(
             });
             break;
         }
+
         summary.usersProcessed += 1;
+
         if (userResult.alreadyCurrent) summary.usersAlreadyCurrent += 1;
+
         if (userResult.migrated > 0) summary.usersMigrated += 1;
         lastSafeUserID = userID;
     }
@@ -598,6 +672,7 @@ export async function runSportsLibDataGlobalMigration(
     summary.hasMoreUsers = hasBlockingSportsLibDataGlobalMigrationResult(summary)
         || stoppedForCohort
         || inventory.hasMore;
+
     if (summary.hasMoreUsers) {
         summary.nextStartAfter = lastSafeUserID
             ? sportsLibDataGlobalCheckpoint(
@@ -607,9 +682,11 @@ export async function runSportsLibDataGlobalMigration(
             )
             : options.startAfter ?? null;
     }
+
     logger.info(`${LOG_PREFIX} ${options.execute ? 'Execution' : 'Dry run'} complete.`, {
         ...summary,
         nextStartAfter: summary.nextStartAfter ? 'available' : null,
     });
+
     return summary;
 }

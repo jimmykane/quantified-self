@@ -15,12 +15,14 @@ export const MCP_MEASUREMENT_TYPE_IDS = [
 ] as const;
 
 export type McpMeasurementType = typeof MCP_MEASUREMENT_TYPE_IDS[number];
+
 export type McpMeasurementAggregation =
   | 'median'
   | 'average'
   | 'minimum'
   | 'maximum'
   | 'latest';
+
 export type McpMeasurementInterval = 'day' | 'week' | 'month';
 
 interface McpMeasurementDefinition {
@@ -107,12 +109,15 @@ function normalizeMeasurementType(value: string): string {
 export function getMcpMeasurementCatalog(): McpMeasurementDescriptor[] {
   return MCP_MEASUREMENT_TYPE_IDS.flatMap((id) => {
     const definition = MCP_MEASUREMENT_DEFINITIONS[id];
+
     const canonicalMetric = resolveSportsLibNumericMetric(
       definition.canonicalMetricType,
     );
+
     if (!canonicalMetric) {
       return [];
     }
+
     return [{
       id: definition.id,
       displayName: definition.displayName,
@@ -133,6 +138,7 @@ export function resolveMcpMeasurementDefinition(
   requestedType: string,
 ): McpMeasurementDefinition | null {
   const normalized = normalizeMeasurementType(requestedType);
+
   return MCP_MEASUREMENT_TYPE_IDS
     .map(id => MCP_MEASUREMENT_DEFINITIONS[id])
     .find(definition => (

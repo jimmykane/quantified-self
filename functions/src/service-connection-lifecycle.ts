@@ -89,7 +89,9 @@ function getHealthLifecycleProjectionClaim(
   const generation = typeof meta?.healthLifecycleProjectionConnectionGeneration === 'string'
     ? meta.healthLifecycleProjectionConnectionGeneration.trim()
     : '';
+
   const transitionAtMs = meta?.healthLifecycleProjectionTransitionAtMs;
+
   return {
     connectionStateGeneration: generation || null,
     transitionAtMs: typeof transitionAtMs === 'number'
@@ -102,10 +104,13 @@ function getHealthLifecycleProjectionClaim(
 
 function healthProviderForService(serviceName: ServiceNames): HealthProvider | null {
   if (serviceName === ServiceNames.COROSAPI) return HEALTH_PROVIDERS.COROSAPI;
+
   if (serviceName === ServiceNames.GarminAPI) return HEALTH_PROVIDERS.GarminAPI;
+
   if (serviceName === ServiceNames.SuuntoApp) {
     return HEALTH_PROVIDERS.SuuntoApp;
   }
+
   return null;
 }
 
@@ -126,8 +131,10 @@ async function clearHealthLifecycleProjectionMarker(
 ): Promise<boolean> {
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, serviceName);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -137,13 +144,17 @@ async function clearHealthLifecycleProjectionMarker(
         error,
       );
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const snapshot = await transaction.get(ref);
+
     const meta = snapshot.exists
       ? snapshot.data() as ServiceConnectionMetaFields | undefined
       : undefined;
+
     const currentClaim = getHealthLifecycleProjectionClaim(meta);
+
     if (
       !meta
       || meta.healthLifecycleProjectionPending !== true
@@ -158,6 +169,7 @@ async function clearHealthLifecycleProjectionMarker(
     }
 
     transaction.set(ref, healthLifecycleProjectionDeletes(), { merge: true });
+
     return true;
   });
 }
@@ -176,8 +188,10 @@ export async function supersedePendingHealthLifecycleProjectionForTokenRootDelet
   const db = admin.firestore();
   const metaRef = serviceMetaRef(db, userID, serviceName);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -187,17 +201,20 @@ export async function supersedePendingHealthLifecycleProjectionForTokenRootDelet
         error,
       );
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const [metaSnapshot, tokenRootSnapshot] = await Promise.all([
       transaction.get(metaRef),
       transaction.get(tokenRootRef),
     ]);
+
     if (tokenRootSnapshot.exists) return false;
 
     const meta = metaSnapshot.exists
       ? metaSnapshot.data() as ServiceConnectionMetaFields | undefined
       : undefined;
+
     if (meta && (
       meta.healthLifecycleProjectionPending !== undefined
       || meta.healthLifecycleProjectionConnectionGeneration !== undefined
@@ -205,6 +222,7 @@ export async function supersedePendingHealthLifecycleProjectionForTokenRootDelet
     )) {
       transaction.set(metaRef, healthLifecycleProjectionDeletes(), { merge: true });
     }
+
     return true;
   });
 }
@@ -240,6 +258,7 @@ async function updateHealthLifecycleState(
       },
       authoritativeLifecycleTransition: true,
     });
+
     if (!written) return false;
 
     const markerCleared = await clearHealthLifecycleProjectionMarker(userID, serviceName, {
@@ -249,6 +268,7 @@ async function updateHealthLifecycleState(
       connectionState,
       connectionStateGeneration,
     });
+
     return markerCleared;
   } catch (error) {
     // Service connection state remains authoritative and must not be rolled
@@ -258,6 +278,7 @@ async function updateHealthLifecycleState(
       serviceName,
       errorName: error instanceof Error ? error.name : 'UnknownError',
     });
+
     return false;
   }
 }
@@ -269,23 +290,29 @@ export async function retryPendingHealthLifecycleProjection(
 ): Promise<boolean> {
   if (!supportsHealthLifecycleProjection(serviceName)) return false;
   const meta = await getServiceConnectionMeta(userID, serviceName);
+
   if (meta?.healthLifecycleProjectionPending !== true) return false;
 
   const claim = getHealthLifecycleProjectionClaim(meta);
   const healthProvider = healthProviderForService(serviceName);
+
   if (!healthProvider) {
     await clearHealthLifecycleProjectionMarker(userID, serviceName, claim);
+
     return false;
   }
+
   const currentGeneration = typeof meta.connectionStateGeneration === 'string'
     ? meta.connectionStateGeneration.trim()
     : '';
+
   if (
     !claim.connectionStateGeneration
     || claim.transitionAtMs === null
     || claim.connectionStateGeneration !== currentGeneration
   ) {
     await clearHealthLifecycleProjectionMarker(userID, serviceName, claim);
+
     return false;
   }
 
@@ -301,6 +328,7 @@ export async function retryPendingHealthLifecycleProjection(
       claim.connectionStateGeneration,
     );
   }
+
   if (meta.connectionState === SERVICE_CONNECTION_STATES.ReconnectRequired) {
     return updateHealthLifecycleState(
       userID,
@@ -315,6 +343,7 @@ export async function retryPendingHealthLifecycleProjection(
   }
 
   await clearHealthLifecycleProjectionMarker(userID, serviceName, claim);
+
   return false;
 }
 
@@ -337,11 +366,13 @@ export async function restoreRoutesAndReleaseDeferredWork(
   requireServiceConnected: boolean,
 ): Promise<void> {
   const tokenRootSnapshot = await getServiceTokenRootDocumentRef(userID, serviceName).get();
+
   const disconnectLifecycleGuard = getServiceDisconnectLifecycleGuardFromRootData(
     tokenRootSnapshot.exists
       ? tokenRootSnapshot.data() as Record<string, unknown>
       : null,
   );
+
   if (
     disconnectLifecycleGuard.disconnectGeneration
     || getServiceDisconnectOperationGeneration(
@@ -352,11 +383,13 @@ export async function restoreRoutesAndReleaseDeferredWork(
   ) {
     throw new ServiceRecoveryDeferredError(`Cannot restore ${serviceName} routes while disconnect is still active.`);
   }
+
   const restoreOptions = {
     requireServiceConnected,
     expectedConnectionStateGeneration: connectionStateGeneration,
     expectedDisconnectLifecycleGuard: disconnectLifecycleGuard,
   };
+
   // A later recovery stage can retry independently after these routes have
   // already been restored. Do not treat that completed stage as superseded.
   if (await isRouteRestoreCompleteForLifecycle(
@@ -368,6 +401,7 @@ export async function restoreRoutesAndReleaseDeferredWork(
   )) {
     return;
   }
+
   // Keep routeRestorePending durable until every parked row has been either
   // reopened or finalized against the restored settings. Any failure before
   // the final transaction therefore remains visible to the repair scheduler.
@@ -375,6 +409,7 @@ export async function restoreRoutesAndReleaseDeferredWork(
     ...restoreOptions,
     clearRouteRestoreMarker: false,
   });
+
   const parkingClosed = await closeRouteRestoreParkingIfCurrent(
     userID,
     serviceName,
@@ -382,9 +417,11 @@ export async function restoreRoutesAndReleaseDeferredWork(
     requireServiceConnected,
     disconnectLifecycleGuard,
   );
+
   if (!parkingClosed) {
     throw new ServiceRecoveryDeferredError(`Route restoration for ${serviceName} was superseded before its release barrier closed.`);
   }
+
   await releaseQueueItemsDeferredForRouteRestore(
     userID,
     serviceName,
@@ -395,6 +432,7 @@ export async function restoreRoutesAndReleaseDeferredWork(
     ...restoreOptions,
     clearRouteRestoreMarker: true,
   });
+
   const restorationCompleted = await isRouteRestoreCompleteForLifecycle(
     userID,
     serviceName,
@@ -402,6 +440,7 @@ export async function restoreRoutesAndReleaseDeferredWork(
     requireServiceConnected,
     disconnectLifecycleGuard,
   );
+
   if (!restorationCompleted) {
     throw new ServiceRecoveryDeferredError(`Route restoration for ${serviceName} was superseded before its marker was cleared.`);
   }
@@ -417,14 +456,19 @@ async function closeRouteRestoreParkingIfCurrent(
   const db = admin.firestore();
   const metaRef = serviceMetaRef(db, userID, serviceName);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   return db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
+
     if (deletionGuard.shouldSkip) return false;
+
     const [metaSnapshot, tokenRootSnapshot] = await Promise.all([
       transaction.get(metaRef),
       transaction.get(tokenRootRef),
     ]);
+
     const meta = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (
       meta?.routeRestorePending !== true
       || meta.routeRestoreConnectionGeneration !== connectionStateGeneration
@@ -437,9 +481,11 @@ async function closeRouteRestoreParkingIfCurrent(
         lifecycleGuard,
       )
     ) return false;
+
     if (meta.routeRestoreParkingClosed !== true) {
       transaction.set(metaRef, { routeRestoreParkingClosed: true }, { merge: true });
     }
+
     return true;
   });
 }
@@ -454,14 +500,19 @@ async function isRouteRestoreCompleteForLifecycle(
   const db = admin.firestore();
   const metaRef = serviceMetaRef(db, userID, serviceName);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   return db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
+
     if (deletionGuard.shouldSkip) return false;
+
     const [metaSnapshot, tokenRootSnapshot] = await Promise.all([
       transaction.get(metaRef),
       transaction.get(tokenRootRef),
     ]);
+
     const meta = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
+
     return meta?.connectionStateGeneration === connectionStateGeneration
       && (!requireServiceConnected || meta.connectionState === SERVICE_CONNECTION_STATES.Connected)
       && meta.routeRestorePending !== true
@@ -489,6 +540,7 @@ async function setServiceMetaIfUserActive(
 
   return db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -499,6 +551,7 @@ async function setServiceMetaIfUserActive(
       logger.warn(
         `[ServiceConnectionMeta] Skipping ${serviceName} meta write for user ${userID} because the user is missing or deletion is in progress.`,
       );
+
       return false;
     }
 
@@ -513,6 +566,7 @@ async function setServiceMetaIfUserActive(
         ? transaction.get(getServiceTokenRootDocumentRef(userID, serviceName))
         : Promise.resolve(null),
     ]);
+
     if (expectedTokenCredentialGeneration && credentialGenerationSnapshot && (
       !credentialGenerationSnapshot.exists
       || credentialGenerationSnapshot.data()?.[expectedTokenCredentialGeneration.fieldName]
@@ -520,6 +574,7 @@ async function setServiceMetaIfUserActive(
     )) {
       return false;
     }
+
     if (expectedOAuthFlowGeneration && oauthFlowGenerationSnapshot && (
       !oauthFlowGenerationSnapshot.exists
       || oauthFlowGenerationSnapshot.data()?.[expectedOAuthFlowGeneration.fieldName]
@@ -527,6 +582,7 @@ async function setServiceMetaIfUserActive(
     )) {
       return false;
     }
+
     if (requireNoPendingDisconnect && (
       !pendingDisconnectRootSnapshot?.exists
       || isServiceDisconnectPendingData(
@@ -538,6 +594,7 @@ async function setServiceMetaIfUserActive(
 
     transaction.set(ref, payload, { merge: true });
     stageHistory?.(transaction);
+
     if (expectedOAuthFlowGeneration) {
       transaction.set(expectedOAuthFlowGeneration.documentRef, {
         [expectedOAuthFlowGeneration.fieldName]: FieldValue.delete(),
@@ -548,6 +605,7 @@ async function setServiceMetaIfUserActive(
         [OAUTH_FLOW_EXPIRES_AT_FIELD]: FieldValue.delete(),
       }, { merge: true });
     }
+
     return true;
   });
 }
@@ -567,13 +625,16 @@ export async function beginPendingDisconnectQueueReleaseRepair(
   nowMs = Date.now(),
 ): Promise<boolean> {
   const releaseGeneration = normalizedGeneration(pendingDisconnectGeneration);
+
   if (!releaseGeneration) return false;
 
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, serviceName);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -583,6 +644,7 @@ export async function beginPendingDisconnectQueueReleaseRepair(
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'pending_disconnect_queue_release_repair', error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const [metaSnapshot, tokenRootSnapshot, credentialSnapshot, oauthFlowSnapshot] = await Promise.all([
@@ -595,11 +657,13 @@ export async function beginPendingDisconnectQueueReleaseRepair(
         ? transaction.get(expectedOAuthFlowGeneration.documentRef)
         : Promise.resolve(null),
     ]);
+
     if (expectedTokenCredentialGeneration && credentialSnapshot && (
       !credentialSnapshot.exists
       || credentialSnapshot.data()?.[expectedTokenCredentialGeneration.fieldName]
         !== expectedTokenCredentialGeneration.expectedGeneration
     )) return false;
+
     if (expectedOAuthFlowGeneration && oauthFlowSnapshot && (
       !oauthFlowSnapshot.exists
       || oauthFlowSnapshot.data()?.[expectedOAuthFlowGeneration.fieldName]
@@ -609,10 +673,13 @@ export async function beginPendingDisconnectQueueReleaseRepair(
     const meta = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
     const rootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
     const existingReleaseGeneration = normalizedGeneration(meta?.pendingDisconnectQueueReleaseGeneration);
+
     const hasCurrentRootPendingDisconnect = isServiceDisconnectPendingData(rootData)
       && normalizedGeneration(rootData?.disconnectGeneration) === releaseGeneration;
+
     const hasCurrentMetaPendingDisconnect = meta?.connectionState === SERVICE_CONNECTION_STATES.DisconnectPending
       && normalizedGeneration(meta.disconnectGeneration) === releaseGeneration;
+
     if (
       (!hasCurrentRootPendingDisconnect && !hasCurrentMetaPendingDisconnect)
       || (isServiceDisconnectPendingData(rootData) && !hasCurrentRootPendingDisconnect)
@@ -631,6 +698,7 @@ export async function beginPendingDisconnectQueueReleaseRepair(
       pendingDisconnectQueueReleaseLastAttemptAt: nowMs,
       pendingDisconnectQueueReleaseAttemptCount: 0,
     }, { merge: true });
+
     return true;
   });
 }
@@ -643,8 +711,10 @@ async function notePendingDisconnectQueueReleaseRepairAttempt(
 ): Promise<boolean> {
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, serviceName);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -654,10 +724,12 @@ async function notePendingDisconnectQueueReleaseRepairAttempt(
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'pending_disconnect_queue_release_retry', error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const snapshot = await transaction.get(ref);
     const meta = snapshot.data() as ServiceConnectionMetaFields | undefined;
+
     if (
       meta?.pendingDisconnectQueueReleasePending !== true
       || normalizedGeneration(meta.pendingDisconnectQueueReleaseGeneration) !== pendingDisconnectGeneration
@@ -671,6 +743,7 @@ async function notePendingDisconnectQueueReleaseRepairAttempt(
         Number(meta.pendingDisconnectQueueReleaseAttemptCount) || 0,
       ) + 1,
     }, { merge: true });
+
     return true;
   });
 }
@@ -683,8 +756,10 @@ export async function completePendingDisconnectQueueReleaseRepair(
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, serviceName);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -694,14 +769,17 @@ export async function completePendingDisconnectQueueReleaseRepair(
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'pending_disconnect_queue_release_complete', error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     const [metaSnapshot, tokenRootSnapshot] = await Promise.all([
       transaction.get(ref),
       transaction.get(tokenRootRef),
     ]);
+
     const meta = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
     const rootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
+
     if (
       meta?.pendingDisconnectQueueReleasePending !== true
       || normalizedGeneration(meta.pendingDisconnectQueueReleaseGeneration) !== pendingDisconnectGeneration
@@ -716,6 +794,7 @@ export async function completePendingDisconnectQueueReleaseRepair(
       pendingDisconnectQueueReleaseLastAttemptAt: FieldValue.delete(),
       pendingDisconnectQueueReleaseAttemptCount: FieldValue.delete(),
     }, { merge: true });
+
     return true;
   });
 }
@@ -727,6 +806,7 @@ export async function retryPendingDisconnectQueueRelease(
 ): Promise<boolean> {
   const meta = await getServiceConnectionMeta(userID, serviceName);
   const pendingDisconnectGeneration = normalizedGeneration(meta?.pendingDisconnectQueueReleaseGeneration);
+
   if (
     meta?.pendingDisconnectQueueReleasePending !== true
     || !pendingDisconnectGeneration
@@ -746,6 +826,7 @@ export async function retryPendingDisconnectQueueRelease(
         serviceName,
         pendingDisconnectGeneration,
       );
+
       if (recorded && !(error instanceof DeferredQueueReleaseIncompleteError)) {
         cleanupObservation('recovery', cleanupProvider(serviceName), 'retry', 'queue_release',
           cleanupAge(meta.pendingDisconnectQueueReleaseLastAttemptAt));
@@ -757,11 +838,13 @@ export async function retryPendingDisconnectQueueRelease(
         error: attemptError instanceof Error ? attemptError.message : `${attemptError}`,
       });
     }
+
     logger.error('[ServiceConnectionMeta] Failed to continue a bounded pending-disconnect queue release.', {
       userID,
       serviceName,
       error: error instanceof Error ? error.message : `${error}`,
     });
+
     return false;
   }
 
@@ -780,6 +863,7 @@ export async function retryPendingDisconnectQueueRelease(
       serviceName,
       error: error instanceof Error ? error.message : `${error}`,
     });
+
     return true;
   }
 }
@@ -811,24 +895,30 @@ export async function markServiceReconnectRequired(
   const ref = serviceMetaRef(db, userID, serviceName);
   const healthProvider = healthProviderForService(serviceName);
   const connectionStateGeneration = crypto.randomUUID();
+
   const guardsConnectionGeneration = Object.prototype.hasOwnProperty.call(
     options,
     'expectedConnectionStateGeneration',
   );
+
   const expectedTokenCredential = options.expectedTokenCredential;
   const expectedTokenRootCredentialGeneration = options.expectedTokenRootCredentialGeneration;
   const providerUserId = `${options.providerUserId || ''}`.trim();
+
   const didWrite = await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `service_reconnect_required:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       logger.warn(
         `[ServiceConnectionMeta] Skipping ${serviceName} reconnect-required transition for user ${userID} because the user is missing or deletion is in progress.`,
       );
+
       return false;
     }
 
@@ -853,10 +943,13 @@ export async function markServiceReconnectRequired(
         ? transaction.get(expectedTokenRootCredentialGeneration.documentRef)
         : Promise.resolve(null),
     ]);
+
     const currentGeneration = typeof metaSnapshot.data()?.connectionStateGeneration === 'string'
       ? `${metaSnapshot.data()?.connectionStateGeneration}`
       : null;
+
     const currentProviderUserId = `${metaSnapshot.data()?.providerUserId || ''}`.trim();
+
     if (
       (guardsConnectionGeneration
         && currentGeneration !== (options.expectedConnectionStateGeneration || null))
@@ -880,17 +973,21 @@ export async function markServiceReconnectRequired(
     }
 
     const previousState = metaSnapshot.data()?.connectionState;
+
     const newNotificationEpisode = previousState !== SERVICE_CONNECTION_STATES.ReconnectRequired
       && previousState !== SERVICE_CONNECTION_STATES.DisconnectPending;
+
     const notificationFields = newNotificationEpisode ? {
       reconnectNotificationId: connectionStateGeneration, reconnectNotificationStartedAtMs: nowMs,
     } : previousState === SERVICE_CONNECTION_STATES.DisconnectPending ? {
       reconnectNotificationId: FieldValue.delete(), reconnectNotificationStartedAtMs: FieldValue.delete(),
     } : {};
+
     const notification = newNotificationEpisode ? connectionIncident(serviceName, {
       ...metaSnapshot.data(), ...notificationFields, connectionState: SERVICE_CONNECTION_STATES.ReconnectRequired,
       providerUserId: providerUserId || currentProviderUserId,
     }) : null;
+
     transaction.set(ref, {
       connectionState: SERVICE_CONNECTION_STATES.ReconnectRequired,
       ...notificationFields,
@@ -908,11 +1005,14 @@ export async function markServiceReconnectRequired(
       lastDisconnectedAt: nowMs,
       ...(providerUserId ? { providerUserId } : {}),
     }, { merge: true });
+
     return { notification };
   });
+
   if (!didWrite) {
     return false;
   }
+
   if (healthProvider) {
     await updateHealthLifecycleState(
       userID,
@@ -938,7 +1038,9 @@ export async function markServiceReconnectRequired(
       error,
     );
   }
+
   if (didWrite.notification) await notifyConnectionAfterTransition(userID, didWrite.notification);
+
   return true;
 }
 
@@ -983,6 +1085,7 @@ function pendingDisconnectRootFieldDeletes(): Record<string, FieldValue> {
 
 export function normalizedGeneration(value: unknown): string | null {
   const generation = typeof value === 'string' ? value.trim() : '';
+
   return generation || null;
 }
 
@@ -1001,13 +1104,16 @@ export async function mirrorServiceDisconnectPendingToUserMeta(
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, serviceName);
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   const didWrite = await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `service_disconnect_pending_mirror:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     // The token root is authoritative. OAuth recovery may clear the pending
@@ -1015,6 +1121,7 @@ export async function mirrorServiceDisconnectPendingToUserMeta(
     // still-current pending generation.
     const rootSnapshot = await transaction.get(tokenRootRef);
     const rootData = rootSnapshot.data() as Record<string, unknown> | undefined;
+
     if (
       !rootSnapshot.exists
       || !isServiceDisconnectPendingData(rootData)
@@ -1048,8 +1155,10 @@ export async function mirrorServiceDisconnectPendingToUserMeta(
       disconnectManualReviewRequired: input.manualReviewRequired === true,
       lastDisconnectedAt: Date.now(),
     }, { merge: true });
+
     return true;
   });
+
   if (!didWrite) {
     return false;
   }
@@ -1066,6 +1175,7 @@ export async function mirrorServiceDisconnectPendingToUserMeta(
       error,
     );
   }
+
   return true;
 }
 
@@ -1088,8 +1198,10 @@ export async function markServiceConnectedLifecycle(
   const healthProvider = healthProviderForService(serviceName);
   const connectionStateGeneration = crypto.randomUUID();
   const nowMs = Date.now();
+
   const historyRun = historyContext?.requested && isConnectionHistoryAdmissionEnabled()
     ? createHistoryRun(userID, serviceName, historyContext, connectionStateGeneration, nowMs) : null;
+
   const didWrite = await setServiceMetaIfUserActive(userID, serviceName, {
     connectionState: SERVICE_CONNECTION_STATES.Connected,
     connectionStateGeneration,
@@ -1129,10 +1241,12 @@ export async function markServiceConnectedLifecycle(
   }, expectedTokenCredentialGeneration, expectedOAuthFlowGeneration, !!expectedOAuthFlowGeneration,
     transaction => {
       if (historyRun) transaction.create(admin.firestore().collection(CONNECTION_HISTORY_COLLECTION).doc(historyRun.id), historyRun);
+
       if (healthProvider && historyRun) transaction.set(admin.firestore().collection('users').doc(userID).collection('sleepSyncState').doc(healthProvider), {
         connectionHistoryReservation: FieldValue.delete(), connectionHistoryReservationExpiresAt: FieldValue.delete(),
       }, { merge: true });
     });
+
   if (!didWrite) {
     return didWrite;
   }
@@ -1152,6 +1266,7 @@ export async function markServiceConnectedLifecycle(
 
   if (recovery?.releaseReconnectWork) {
     await recovery.releaseReconnectWork(userID, connectionStateGeneration);
+
     return true;
   }
 
@@ -1170,6 +1285,7 @@ export async function markServiceConnectedLifecycle(
       error,
     );
   }
+
   return true;
 }
 
@@ -1183,9 +1299,11 @@ export async function setServiceConnectionProviderUserId(
   providerUserId: string | null | undefined,
 ): Promise<boolean> {
   const normalizedProviderUserId = `${providerUserId || ''}`.trim();
+
   if (!normalizedProviderUserId) {
     return false;
   }
+
   return setServiceMetaIfUserActive(userID, serviceName, {
     providerUserId: normalizedProviderUserId,
   });
@@ -1218,19 +1336,23 @@ export async function pinServiceConnectionProviderUserIdIfUnset(
   options: ServiceConnectionProviderUserIdPinOptions = {},
 ): Promise<ServiceConnectionProviderUserIdPinResult> {
   const normalizedProviderUserId = `${providerUserId || ''}`.trim();
+
   if (!normalizedProviderUserId) {
     return 'invalid';
   }
 
   const db = admin.firestore();
   const ref = serviceMetaRef(db, userID, serviceName);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `service_connection_provider_pin:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       return 'user_inactive';
     }
@@ -1241,6 +1363,7 @@ export async function pinServiceConnectionProviderUserIdIfUnset(
         ? transaction.get(options.expectedProviderToken.documentRef)
         : Promise.resolve(null),
     ]);
+
     if (options.expectedProviderToken && expectedTokenSnapshot && (
       !expectedTokenSnapshot.exists
       || `${expectedTokenSnapshot.data()?.[options.expectedProviderToken.providerUserIdField] || ''}`.trim()
@@ -1248,12 +1371,15 @@ export async function pinServiceConnectionProviderUserIdIfUnset(
     )) {
       return 'token_unavailable';
     }
+
     const existingProviderUserId = `${snapshot.data()?.providerUserId || ''}`.trim();
+
     if (existingProviderUserId) {
       return existingProviderUserId === normalizedProviderUserId ? 'already_pinned' : 'conflict';
     }
 
     transaction.set(ref, { providerUserId: normalizedProviderUserId }, { merge: true });
+
     return 'pinned';
   });
 }
@@ -1269,16 +1395,20 @@ export async function clearServiceConnectionStateLifecycle(
   const tokenRootRef = getServiceTokenRootDocumentRef(userID, serviceName);
   const connectionStateGeneration = crypto.randomUUID();
   const nowMs = Date.now();
+
   const didWrite = await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `service_connection_clear:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) return false;
 
     let lifecycleRootSnapshot: admin.firestore.DocumentSnapshot | null = null;
+
     if (options.expectedPendingDisconnectGeneration
       || options.expectedTokenCredentialGeneration
       || options.expectedOAuthFlowGeneration
@@ -1296,15 +1426,19 @@ export async function clearServiceConnectionStateLifecycle(
           ? transaction.get(tokenRootRef)
           : Promise.resolve(null),
       ]);
+
       lifecycleRootSnapshot = rootSnapshot;
       const meta = metaSnapshot.data() as ServiceConnectionMetaFields | undefined;
+
       const expectedPendingDisconnectMatches = !options.expectedPendingDisconnectGeneration || (
         meta?.connectionState === SERVICE_CONNECTION_STATES.DisconnectPending
         && meta.disconnectGeneration === options.expectedPendingDisconnectGeneration
       );
+
       const pendingDisconnectWasAlreadyCleared = !!options.expectedPendingDisconnectGeneration
         && !meta?.connectionState
         && !meta?.disconnectGeneration;
+
       if (
         (!expectedPendingDisconnectMatches && !pendingDisconnectWasAlreadyCleared)
         || (options.expectedTokenCredentialGeneration && tokenSnapshot
@@ -1375,8 +1509,10 @@ export async function clearServiceConnectionStateLifecycle(
       providerBindingCheckLeaseExpiresAt: FieldValue.delete(),
       providerBindingCheckNextRetryAt: FieldValue.delete(),
     }, { merge: true });
+
     return true;
   });
+
   if (!didWrite || !options.restorePendingDisconnectActivitySyncRoutes) {
     return didWrite;
   }
@@ -1394,6 +1530,7 @@ export async function clearServiceConnectionStateLifecycle(
       error,
     );
   }
+
   return true;
 }
 
@@ -1404,7 +1541,9 @@ export async function retryPendingServiceRouteRestore(
 ): Promise<boolean> {
   const meta = await getServiceConnectionMeta(userID, serviceName);
   const generation = `${meta?.routeRestoreConnectionGeneration || ''}`.trim();
+
   if (meta?.routeRestorePending !== true || !generation) return false;
+
   if (isServiceUnavailableForSyncConnection(meta)) return false;
 
   await restoreRoutesAndReleaseDeferredWork(
@@ -1413,6 +1552,7 @@ export async function retryPendingServiceRouteRestore(
     generation,
     meta.connectionState === SERVICE_CONNECTION_STATES.Connected,
   );
+
   return true;
 }
 
@@ -1421,6 +1561,7 @@ export async function getServiceConnectionMeta(
   serviceName: ServiceNames,
 ): Promise<ServiceConnectionMetaFields | null> {
   const snapshot = await serviceMetaRef(admin.firestore(), userID, serviceName).get();
+
   return snapshot.exists ? snapshot.data() as ServiceConnectionMetaFields : null;
 }
 

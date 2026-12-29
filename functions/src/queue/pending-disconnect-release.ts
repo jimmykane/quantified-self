@@ -29,6 +29,7 @@ import {
 } from '../shared/user-deletion-guard';
 
 type QueueDocData = Record<string, unknown>;
+
 type ProviderIdentifierField = 'userName' | 'openId' | 'userID';
 
 interface ProviderQueueLookup {
@@ -60,11 +61,13 @@ export class DeferredQueueReleaseIncompleteError extends ServiceRecoveryDeferred
 
 function asNonEmptyString(value: unknown): string | null {
     const normalized = typeof value === 'string' ? value.trim() : '';
+
     return normalized || null;
 }
 
 function buildDeferredQueueReleaseUpdate(): Record<string, unknown> {
     const deleteField = FieldValue.delete();
+
     return {
         processed: false,
         processedAt: deleteField,
@@ -109,6 +112,7 @@ function getProviderIdentifierFieldForService(serviceName: ServiceNames): Provid
 
 function isActivitySyncDeferredForService(data: QueueDocData, serviceName: ServiceNames): boolean {
     const deferredServiceName = `${data.deferredServiceName || ''}`.trim();
+
     if (deferredServiceName) {
         return deferredServiceName === serviceName;
     }
@@ -118,6 +122,7 @@ function isActivitySyncDeferredForService(data: QueueDocData, serviceName: Servi
 
 function isRouteDeliverySyncDeferredForService(data: QueueDocData, serviceName: ServiceNames): boolean {
     const deferredServiceName = `${data.deferredServiceName || ''}`.trim();
+
     if (deferredServiceName) {
         return deferredServiceName === serviceName;
     }
@@ -127,6 +132,7 @@ function isRouteDeliverySyncDeferredForService(data: QueueDocData, serviceName: 
 
 function isRouteSyncDeferredForService(data: QueueDocData, serviceName: ServiceNames): boolean {
     const deferredServiceName = `${data.deferredServiceName || ''}`.trim();
+
     if (deferredServiceName) {
         return deferredServiceName === serviceName;
     }
@@ -136,6 +142,7 @@ function isRouteSyncDeferredForService(data: QueueDocData, serviceName: ServiceN
 
 function isMissingOrMatchingLocalUser(data: QueueDocData, fieldName: 'firebaseUserID' | 'userID', userID: string): boolean {
     const localUserID = asNonEmptyString(data[fieldName]);
+
     return !localUserID || localUserID === userID;
 }
 
@@ -144,6 +151,7 @@ async function collectProviderQueueLookupsForUser(
     serviceName: ServiceNames,
 ): Promise<ProviderQueueLookup[]> {
     const fieldName = getProviderIdentifierFieldForService(serviceName);
+
     if (!fieldName) {
         return [];
     }
@@ -154,12 +162,15 @@ async function collectProviderQueueLookupsForUser(
         const lookups: ProviderQueueLookup[] = [];
         snapshot.docs.forEach((doc) => {
             const providerUserID = asNonEmptyString((doc.data() as QueueDocData)[fieldName]);
+
             if (!providerUserID || seenProviderIDs.has(providerUserID)) {
                 return;
             }
+
             seenProviderIDs.add(providerUserID);
             lookups.push({ fieldName, providerUserID });
         });
+
         return lookups;
     } catch (error) {
         const message = error instanceof Error ? error.message : `${error}`;
@@ -193,10 +204,13 @@ async function releaseDeferredDocsForQuery(
         let pageQuery = deferredQuery
             .orderBy(FieldPath.documentId())
             .limit(DEFERRED_QUEUE_RELEASE_PAGE_SIZE);
+
         if (cursor) {
             pageQuery = pageQuery.startAfter(cursor);
         }
+
         const snapshot = await pageQuery.get();
+
         if (snapshot.empty) {
             return releasedCount;
         }
@@ -216,15 +230,19 @@ async function releaseDeferredDocsForQuery(
                 updateData,
             ),
         );
+
         const failedCount = results.filter(result => result === 'failed').length;
+
         if (failedCount > 0) {
             throw new Error(`Failed to release ${failedCount} deferred queue item(s) for pending disconnect.`);
         }
+
         releasedCount += results.filter(result => result === true).length;
 
         if (snapshot.docs.length < DEFERRED_QUEUE_RELEASE_PAGE_SIZE) {
             return releasedCount;
         }
+
         cursor = snapshot.docs[snapshot.docs.length - 1];
     }
 
@@ -241,6 +259,7 @@ async function mapWithConcurrency<T, R>(
 ): Promise<R[]> {
     const results = new Array<R>(values.length);
     let nextIndex = 0;
+
     const workers = Array.from({ length: Math.min(concurrency, values.length) }, async () => {
         while (nextIndex < values.length) {
             const index = nextIndex;
@@ -248,7 +267,9 @@ async function mapWithConcurrency<T, R>(
             results[index] = await operation(values[index]);
         }
     });
+
     await Promise.all(workers);
+
     return results;
 }
 
@@ -264,6 +285,7 @@ async function releaseDeferredQueueDocument(
     updateData: Record<string, unknown>,
 ): Promise<boolean | 'failed'> {
     const data = doc.data() as QueueDocData;
+
     if (!isQueueItemDeferredForReason(data, deferredReason) || !matchesService(data)) {
         return false;
     }
@@ -278,8 +300,10 @@ async function releaseDeferredQueueDocument(
         // otherwise apply a stale release after the scheduler has already
         // dispatched the first released row to a provider worker.
         const db = admin.firestore();
+
         const released = await db.runTransaction(async transaction => {
             let deletionGuard;
+
             try {
                 deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
             } catch (error) {
@@ -289,6 +313,7 @@ async function releaseDeferredQueueDocument(
                     error,
                 );
             }
+
             if (deletionGuard.shouldSkip) {
                 return false;
             }
@@ -304,7 +329,9 @@ async function releaseDeferredQueueDocument(
                     ),
                     transaction.get(getServiceTokenRootDocumentRef(userID, serviceName)),
                 ]);
+
                 const tokenRootData = tokenRootSnapshot.data() as Record<string, unknown> | undefined;
+
                 if (
                     serviceMetaSnapshot.data()?.connectionState !== SERVICE_CONNECTION_STATES.Connected
                     || (expectedGeneration
@@ -321,7 +348,9 @@ async function releaseDeferredQueueDocument(
                         : Promise.resolve(null),
                     transaction.get(getServiceTokenRootDocumentRef(userID, serviceName)),
                 ]);
+
                 const repairMetaData = repairMetaSnapshot?.data();
+
                 if (
                     expectedGeneration
                     && (
@@ -330,6 +359,7 @@ async function releaseDeferredQueueDocument(
                     )
                 ) return false;
                 const pendingRootData = pendingRootSnapshot.data() as Record<string, unknown> | undefined;
+
                 if (
                     isServiceDisconnectPendingData(pendingRootData)
                     || getServiceDisconnectOperationGeneration(pendingRootData) !== null
@@ -337,27 +367,36 @@ async function releaseDeferredQueueDocument(
             }
 
             const currentSnapshot = await transaction.get(doc.ref);
+
             if (!currentSnapshot.exists) {
                 return false;
             }
+
             const currentData = currentSnapshot.data() as QueueDocData;
+
             if (!isQueueItemDeferredForReason(currentData, deferredReason) || !matchesService(currentData)) {
                 return false;
             }
+
             if (typeof currentData.sendBatchID === 'string') {
                 // Reconnection cannot reopen expired/stopped workspace authority.
                 // Accepted operations retain their independent status continuation.
                 if (!currentData.destinationUploadID && !currentData.providerOperationStartedAt) {
                     const operation = await transaction.get(db.collection('users').doc(userID).collection('activitySendOperations').doc(currentData.sendBatchID));
+
                     if (!isSendWindowOpen(operation.data())) return false;
                 }
+
                 transaction.update(doc.ref, { ...updateData, ...(currentData.expireAt ? { expireAt: currentData.expireAt } : {}) });
             } else transaction.update(doc.ref, updateData);
+
             return true;
         });
+
         if (released) {
             releasedQueueItemPaths.add(doc.ref.path);
         }
+
         return released;
     } catch (error) {
         logger.error('[PendingDisconnectQueueRelease] Failed to release deferred queue item.', {
@@ -365,6 +404,7 @@ async function releaseDeferredQueueDocument(
             queueItemPath: doc.ref.path,
             error: error instanceof Error ? error.message : `${error}`,
         });
+
         return 'failed' as const;
     }
 }
@@ -378,6 +418,7 @@ async function releaseDeferredDocsForQueries(
     expectedGeneration?: string,
 ): Promise<number> {
     let releasedCount = 0;
+
     for (const spec of specs) {
         releasedCount += await releaseDeferredDocsForQuery(
             userID,
@@ -390,6 +431,7 @@ async function releaseDeferredDocsForQueries(
             expectedGeneration,
         );
     }
+
     return releasedCount;
 }
 
@@ -532,6 +574,7 @@ async function releaseQueueItemsDeferredForServiceState(
     ]);
 
     const releasedCount = workoutCount + activitySyncCount + routeDeliverySyncCount + sleepSyncCount + routeSyncCount;
+
     if (releasedCount > 0) {
         logger.info('[PendingDisconnectQueueRelease] Released deferred queue items after pending disconnect cleared.', {
             userID,

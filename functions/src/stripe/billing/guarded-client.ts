@@ -13,5 +13,6 @@ export function guardedBillingStripe(stripe: Stripe, beforeCall: () => Promise<v
       return member && typeof member === 'object' ? wrap(member) : member;
     },
   });
+
   return wrap(stripe) as Stripe;
 }

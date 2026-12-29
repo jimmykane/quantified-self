@@ -9,6 +9,7 @@ interface TaskRequestMock {
 }
 
 type TaskHandlerMock = (request: TaskRequestMock) => unknown;
+
 type TaskCallableMock = (request: TaskRequestMock) => Promise<void>;
 
 const {
@@ -258,6 +259,7 @@ describe('processActivitySyncTask', () => {
         atRetryCount: 1,
         date: 1,
       }];
+
       return 'RETRY_INCREMENTED';
     });
 
@@ -279,6 +281,7 @@ describe('processActivitySyncTask', () => {
       const originalErrors = previousError
         ? [{ error: previousError, atRetryCount: 8, date: 1 }]
         : undefined;
+
       const queueItem = { processed: false, errors: originalErrors };
       mockQueueGet.mockResolvedValueOnce({
         exists: true,
@@ -292,6 +295,7 @@ describe('processActivitySyncTask', () => {
           ...(processingQueueItem.errors || []),
           { error: 'COROS could not process this activity file.', atRetryCount: 9, date: 2 },
         ];
+
         return 'RETRY_INCREMENTED';
       });
 
@@ -323,13 +327,17 @@ describe('processActivitySyncTask', () => {
   it('hands off the committed Generic restart to the same delayed task on redelivery', async () => {
     const now = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(now);
+
     try {
       const due = now + 900_000;
+
       const row = { processed: false, userID: 'user-1', destinationServiceName: 'corosAPI',
         destinationRestartProviderUserID: 'pinned', corosUploadVariant: 'generic_v1', dispatchedToCloudTask: due,
         destinationUploadID: null, destinationProviderUserID: null };
+
       mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
         Object.assign(item, row);
+
         return 'RETRY_INCREMENTED';
       });
       mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
@@ -369,6 +377,7 @@ describe('processActivitySyncTask', () => {
       // Use a due time below the 30-minute retry fallback so this verifies that
       // the worker honors the durable transaction marker.
       queueItem.dispatchedToCloudTask = nowMs + (25 * 60 * 1000);
+
       return 'PROVIDER_STATUS_PENDING';
     });
     mockEnqueueActivitySyncTask.mockResolvedValueOnce(true);
@@ -424,6 +433,7 @@ describe('processActivitySyncTask', () => {
       queueItem.retryCount = 1;
       queueItem.destinationUploadID = 'wahoo-upload-1';
       queueItem.dispatchedToCloudTask = nowMs + (15 * 60 * 1000);
+
       return 'PROVIDER_STATUS_PENDING';
     });
     mockEnqueueActivitySyncTask.mockResolvedValueOnce(true);
@@ -466,6 +476,7 @@ describe('processActivitySyncTask', () => {
     });
     mockProcessActivitySyncQueueItem.mockImplementationOnce(async queueItem => {
       queueItem.dispatchedToCloudTask = scheduledAtMs;
+
       return 'RETRY_INCREMENTED';
     });
     await expect(invokeWorker({ data: { queueItemId: 'queue-item-1' } })).resolves.toBeUndefined();
@@ -481,6 +492,7 @@ describe('processActivitySyncTask', () => {
       data: () => ({ processed: false, userID: 'user-1', destinationServiceName: 'wahooAPI', retryCount: 19 }) });
     mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
       item.dispatchedToCloudTask = scheduledAtMs;
+
       return 'PROVIDER_QUOTA_DEFERRED';
     });
     mockEnqueueActivitySyncTask.mockResolvedValueOnce(taskEnqueued);
@@ -496,6 +508,7 @@ describe('processActivitySyncTask', () => {
     mockQueueGet.mockImplementation(async () => ({ exists: true, id: 'queue-item-1', data: () => ({ ...item }) }));
     mockProcessActivitySyncQueueItem.mockImplementationOnce(async processingItem => {
       item.dispatchedToCloudTask = processingItem.dispatchedToCloudTask = scheduledAtMs;
+
       return 'PROVIDER_QUOTA_DEFERRED';
     });
     mockEnqueueActivitySyncTask.mockRejectedValueOnce(new Error('enqueue unavailable')).mockResolvedValueOnce(false);
@@ -512,6 +525,7 @@ describe('processActivitySyncTask', () => {
       data: () => ({ processed: false, userID: 'user-1', destinationServiceName: 'wahooAPI' }) });
     mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
       item.dispatchedToCloudTask = scheduledAtMs;
+
       return result;
     });
     mockEnqueueActivitySyncTask.mockResolvedValueOnce(false);
@@ -543,6 +557,7 @@ describe('processActivitySyncTask', () => {
     mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({ processed: false, destinationServiceName: 'wahooAPI' }) });
     mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
       item.dispatchedToCloudTask = deadline;
+
       return 'PROVIDER_QUOTA_DEFERRED';
     });
     await expect(invokeWorker({ data: { queueItemId: 'queue-item-1' } })).rejects.toThrow('valid delayed-task deadline');
@@ -566,6 +581,7 @@ describe('processActivitySyncTask', () => {
       data: () => ({ processed: false, userID: 'user-1', destinationServiceName: 'wahooAPI' }) });
     mockProcessActivitySyncQueueItem.mockImplementationOnce(async queueItem => {
       queueItem.dispatchedToCloudTask = Date.now() + 3600_000;
+
       return 'RETRY_INCREMENTED';
     });
     mockEnqueueActivitySyncTask.mockRejectedValueOnce(new Error('enqueue unavailable'));
@@ -677,6 +693,7 @@ describe('processActivitySyncTask', () => {
     });
     mockShouldSkipQueueWorkForDeletedUser.mockImplementationOnce(async () => {
       currentNowMs = scheduledAtMs + 1;
+
       return false;
     });
     mockEnqueueActivitySyncTask.mockResolvedValueOnce(true);

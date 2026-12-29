@@ -28,10 +28,12 @@ const rows: Array<[string, ActivityTypes, 'RUNNING' | 'CYCLING' | 'GENERIC', 'ru
   ...['Speed Walking', 'Nordic Walking', 'Indoor Walking'].map(name => [name, ActivityTypes.Walking, 'GENERIC', null, ActivityTypes.Walking] as typeof rows[number]),
   ['Trekking', ActivityTypes.Hiking, 'GENERIC', null, ActivityTypes.Hiking],
 ];
+
 const recipe = (sport: ActivityTypes): WorkoutStructureV1 => ({ version: 1, sport, nodes: [
   { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] },
   { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 60 }, targets: [] },
 ] });
+
 // Approved Suunto additions: expected IDs/fidelity do not come from the mapper.
 const additionalSuuntoRows: Array<[string, number, boolean]> = [
   ['Kettlebell', 63, true], ['Calisthenics', 104, true],
@@ -42,8 +44,10 @@ const additionalSuuntoRows: Array<[string, number, boolean]> = [
   ['Aerobics', 69, true], ['Crosstrainer', 55, true], ['Elliptical Trainer', 55, false],
   ['Meditation', 112, true], ['Breathwork', 112, false],
 ];
+
 const suuntoOptions = { name: 'Alias fixture', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
   sourceWorkoutId: 'alias-fixture', localDate: '2026-10-11', allowDegraded: true };
+
 const corosOptions = { athleteId: 24680, workoutId: 13579, title: 'Alias fixture', localDate: '2026-10-11',
   lastModifiedDate: '2026-10-10T12:00:00', allowDegraded: true };
 
@@ -59,6 +63,7 @@ describe('approved planned-workout sport aliases', () => {
     expect(guide.artifact.steps[0]).toMatchObject({ type: 'fields', fields: expect.arrayContaining([
       expect.objectContaining({ type: 'heartRate' }), expect.objectContaining({ type: 'targetHeartRate', min: 100, max: 130 }),
     ]), transitions: [{ condition: { type: 'manualLap' } }] });
+
     if (native) {
       expect(guide.issues).toEqual([]);
       // Stationary HR-only presentation must not invent pace or extra recorded laps.
@@ -68,15 +73,20 @@ describe('approved planned-workout sport aliases', () => {
       expect(guide.issues).toContainEqual(expect.objectContaining({ code: 'sport_profile_degraded', message: expect.stringContaining(name) }));
       expect(() => serializeSuuntoGuideJsonV1(structure, { ...suuntoOptions, allowDegraded: false })).toThrow();
     }
+
     for (const provider of ['garmin', 'coros', 'wahoo'] as const) {
       if (provider === 'garmin' && (name === 'Yoga' || name === 'Pilates')) continue;
+
       if (provider !== 'coros' && !['Kettlebell', 'Calisthenics', 'Core Training', 'LES MILLS CORE', 'LES MILLS GRIT Strength', 'LES MILLS BODYPUMP'].includes(name)) continue;
       expect(assessPlannedWorkoutProviderMappingV1(provider, recipe(structure.sport)).level).toBe('unsupported');
     }
+
     expect(structure).toEqual(before);
     expect(parseWorkoutStructureV1(JSON.parse(JSON.stringify(structure)))).toEqual(before);
+
     const repetitions = { ...structure, nodes: [{ kind: 'step', id: 'reps', purpose: 'work',
       ending: { kind: 'repetitions', repetitions: 10 }, targets: [] }] };
+
     expect(assessPlannedWorkoutProviderMappingV1('suunto', repetitions)).toMatchObject({ level: 'unsupported',
       issues: expect.arrayContaining([expect.objectContaining({ code: 'unsupported_ending' })]) });
   });
@@ -103,6 +113,7 @@ describe('approved planned-workout sport aliases', () => {
     expect(() => serializeWahooPlanJsonV1(structure, { ...wahooOptions, allowDegraded: false })).toThrow();
     expect(() => serializeWahooPlanJsonV1(structure, { ...wahooOptions, location: 'outdoor' })).toThrow();
     expect(assessPlannedWorkoutProviderMappingV1('coros', structure).level).toBe('unsupported');
+
     for (const step of [
       { kind: 'step', id: 'manual', purpose: 'work', ending: { kind: 'manual' }, targets: [] },
       { kind: 'step', id: 'distance', purpose: 'work', ending: { kind: 'distance', meters: 500 }, targets: [] },
@@ -111,6 +122,7 @@ describe('approved planned-workout sport aliases', () => {
     ]) {
       expect(assessPlannedWorkoutProviderMappingV1('wahoo', { ...structure, nodes: [step] }).level).toBe('unsupported');
     }
+
     expect(structure).toEqual(before);
     expect(parseWorkoutStructureV1(JSON.parse(JSON.stringify(structure)))).toEqual(before);
   });
@@ -132,13 +144,16 @@ describe('approved planned-workout sport aliases', () => {
     expect(guide.issues).toContainEqual(expect.objectContaining({ code: 'sport_profile_degraded', path: '$.sport',
       message: expect.stringContaining('Weight Training using its Strength Training profile') }));
     expect(() => serializeSuuntoGuideJsonV1(structure, { ...suuntoOptions, allowDegraded: false })).toThrow();
+
     for (const provider of ['garmin', 'coros', 'wahoo'] as const) {
       expect(assessPlannedWorkoutProviderMappingV1(provider, recipe(ActivityTypes.WeightTraining))).toMatchObject({
         level: 'unsupported', issues: expect.arrayContaining([expect.objectContaining({ code: 'provider_contract_unavailable' })]),
       });
     }
+
     const repetitions = { ...structure, nodes: [{ kind: 'step', id: 'reps', purpose: 'work',
       ending: { kind: 'repetitions', repetitions: 10 }, targets: [] }] };
+
     expect(assessPlannedWorkoutProviderMappingV1('suunto', repetitions)).toMatchObject({ level: 'unsupported',
       issues: expect.arrayContaining([expect.objectContaining({ code: 'unsupported_ending' })]) });
     expect(structure).toEqual(before);
@@ -163,6 +178,7 @@ describe('approved planned-workout sport aliases', () => {
     const wahooOptions = { name: 'Alias fixture', location: profile.location === 0 ? 'indoor' as const : 'outdoor' as const, allowDegraded: true };
     expect(serializeWahooPlanJsonV1(structure, wahooOptions).artifact)
       .toEqual(serializeWahooPlanJsonV1(recipe(wahoo), wahooOptions).artifact);
+
     if (coros) expect(serializeCorosTrainingPlanV1(structure, corosOptions).artifact.Workouts[0].WorkoutType).toBe(coros);
     else expect(assessPlannedWorkoutProviderMappingV1('coros', structure).level).toBe('unsupported');
     expect(JSON.stringify(structure)).toBe(before);

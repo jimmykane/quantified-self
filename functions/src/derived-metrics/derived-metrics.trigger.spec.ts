@@ -23,6 +23,7 @@ vi.mock('firebase-functions/v2/firestore', () => ({
 vi.mock('firebase-admin', () => ({
     firestore: hoisted.firestore,
 }));
+
 vi.mock('./derived-metrics-uid-gate', () => ({
     isDerivedMetricsUidAllowed: hoisted.isDerivedMetricsUidAllowed,
 }));
@@ -70,6 +71,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
             if (`${ref.path || ''}`.startsWith('users/')) {
                 return { exists: true, data: () => ({}) };
             }
+
             return { exists: false, data: () => undefined };
         }));
         hoisted.metadata.mockReset().mockResolvedValue({ data: () => undefined });
@@ -80,6 +82,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
                 if (collectionId === 'userDeletionTombstones') {
                     return hoisted.tombstonesCollection();
                 }
+
                 return hoisted.usersCollection();
             }),
             getAll: hoisted.getAll,
@@ -97,6 +100,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         ['sleep', onDashboardDerivedMetricsSleepWrite],
         ['health', onDashboardDerivedMetricsHealthWrite],
     ] as const;
+
     const deletionEvent = () => ({
         params: { uid: 'user-1', eventId: 'event-1', activityId: 'leg', sleepSessionId: 'sleep-1', sourceRecordId: 'health-1' },
         data: { before: { exists: true, data: () => ({ eventID: 'event-1', metricIds: ['body_weight'] }) },
@@ -107,37 +111,53 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         it.each(['same owner', 'different owners'])('keeps owners and invalidation scopes isolated across five overlapping writes (%s)', async scope => {
             let release!: () => void;
             const blocked = new Promise<void>(resolve => { release = resolve; });
-            hoisted.enqueueDerivedMetricsIngressTask.mockImplementation(async () => { await blocked; return true; });
+            hoisted.enqueueDerivedMetricsIngressTask.mockImplementation(async () => {
+                await blocked;
+
+                return true;
+            });
+
             const events = Array.from({ length: 5 }, (_, index) => {
                 const uid = scope === 'same owner' ? 'owner-shared' : `owner-${index}`;
+
                 const data = source === 'health' ? { metricIds: ['body_weight'] }
                     : source === 'activity' ? { eventID: 'workout' }
                         : source === 'training-load' ? { controls: {}, excluded: true } : {};
+
                 return { source, uid, handler, event: {
                     params: { uid, eventId: 'workout', activityId: 'leg', sleepSessionId: 'night', sourceRecordId: 'weight' },
                     data: { before: { exists: false, data: () => undefined }, after: { exists: true, data: () => data } },
                 } };
             });
+
             const pending = Promise.allSettled(events.map(({ handler, event }) =>
                 (handler as unknown as (event: unknown) => Promise<void>)(event)));
+
             try {
                 await vi.waitFor(() => expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenCalledTimes(5));
+
                 for (const { source, uid } of events) {
                     const calls = hoisted.enqueueDerivedMetricsIngressTask.mock.calls.filter(call => call[0] === uid);
+
                     const taskScope = source === 'training-load' ? 'training-load' : source === 'sleep' ? 'sleep'
                         : source === 'health' ? 'health-body_weight_trend' : undefined;
+
                     expect(calls.some(call => call[3]?.taskScope === taskScope)).toBe(true);
+
                     if (source === 'health') {
                         expect(calls.find(call => call[3]?.taskScope === taskScope)?.[3]).toEqual({
                             taskScope, metricKinds: [DERIVED_METRIC_KINDS.BodyWeightTrend], incrementEventMutationVersion: false,
                         });
                     }
                 }
+
                 expect(hoisted.refresh).toHaveBeenCalledTimes(source === 'training-load' ? 5 : 0);
+
                 if (source === 'training-load') {
                     for (const { uid } of events) expect(hoisted.refresh).toHaveBeenCalledWith(uid, 'workout');
                 }
             } finally { release(); await pending; }
+
             expect(await pending).toEqual(events.map(() => ({ status: 'fulfilled', value: undefined })));
         });
     });
@@ -150,13 +170,16 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         hoisted.enqueueDerivedMetricsIngressTask.mockImplementation(async (uid: string) => {
             if (uid === failedUid && unavailable) throw failure;
             completed.add(uid);
+
             return true;
         });
         const owners = [failedUid, 'owner-1', 'owner-2', 'owner-3', 'owner-4'];
+
         const run = (uid: string) => (onDashboardDerivedMetricsSleepWrite as unknown as (event: unknown) => Promise<void>)({
             params: { uid, sleepSessionId: 'night' },
             data: { before: { exists: false }, after: { exists: true, data: () => ({}) } },
         });
+
         const results = await Promise.allSettled(owners.map(run));
         expect(results[0]).toEqual({ status: 'rejected', reason: failure });
         expect(results.slice(1)).toEqual(owners.slice(1).map(() => ({ status: 'fulfilled', value: undefined })));
@@ -191,6 +214,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         hoisted.metadata.mockResolvedValue({ data: () => ({ controls: { leg: { override: 0 } } }) });
         await (handler as unknown as (event: unknown) => Promise<void>)(deletionEvent());
         expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenCalledTimes(1);
+
         if (['event', 'activity', 'training-load'].includes(source)) {
             expect(hoisted.refresh).toHaveBeenCalledExactlyOnceWith('user-1', 'event-1');
         } else {
@@ -213,6 +237,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
     it('defers pending imports and suppresses delayed source triggers after final persistence', async () => {
         const event = { params: { uid: 'user-1', eventId: 'e' }, data: {
             before: { exists: false }, after: { exists: true, data: () => ({}), updateTime: { seconds: 2, nanoseconds: 3 } } } };
+
         hoisted.metadata.mockResolvedValueOnce({ data: () => ({ sourceWritePending: true }) });
         await (onDashboardDerivedMetricsEventWrite as any)(event);
         hoisted.metadata.mockResolvedValueOnce({ data: () => ({ sourceWriteTimes: { event: '2:3' } }) });
@@ -280,6 +305,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
             before: { exists: true, data: () => ({ eventID: 'old' }) },
             after: { exists: true, data: () => ({ eventID: 'new' }) } } });
         expect(hoisted.refresh).toHaveBeenCalledWith('user-1', 'old');
+
         if (!destinationPending) expect(hoisted.refresh).toHaveBeenCalledWith('user-1', 'new');
         expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenCalledTimes(1);
     });
@@ -287,7 +313,12 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
     it('selects the cache invalidation bucket after a slow deletion guard finishes', async () => {
         const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
         const readGuard = hoisted.getAll.getMockImplementation()!;
-        hoisted.getAll.mockImplementation(async (...args: unknown[]) => { now.mockReturnValue(90000); return readGuard(...args); });
+        hoisted.getAll.mockImplementation(async (...args: unknown[]) => {
+            now.mockReturnValue(90000);
+
+            return readGuard(...args);
+        });
+
         try {
             await (onTrainingLoadMetadataWrite as any)({ params: { uid: 'user-1', eventId: 'e' }, data: {
                 before: { exists: true, data: () => ({ controls: {} }) },
@@ -318,6 +349,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         const event = { params: { uid: 'user-1', eventId: 'e' }, data: {
             before: { exists: true, data: () => ({ version: 1, controls: {} }) },
             after: { exists: true, data: () => ({ version: 1, controls: {}, excluded: true }) } } };
+
         hoisted.isDerivedMetricsUidAllowed.mockReturnValue(false);
         await (onTrainingLoadMetadataWrite as any)(event);
         expect(hoisted.refresh).toHaveBeenCalledTimes(1);
@@ -425,10 +457,13 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         const pendingTasks = new Map<string, readonly string[]>();
         hoisted.enqueueDerivedMetricsIngressTask.mockImplementation(async (uid, _delay, time, options) => {
             const key = `${uid}-${time}-${options.taskScope}`;
+
             if (pendingTasks.has(key)) return false;
             pendingTasks.set(key, options.metricKinds);
+
             return true;
         });
+
         for (const [before, after] of [
             [[], ['body_weight']],
             [[], ['vo2_max']],
@@ -482,6 +517,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
             ],
             incrementEventMutationVersion: false,
         };
+
         expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenCalledTimes(2);
         expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenNthCalledWith(
             1, 'user-1', undefined, undefined, expectedOptions,

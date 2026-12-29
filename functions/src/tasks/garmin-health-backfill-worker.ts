@@ -36,10 +36,12 @@ export const processGarminHealthBackfillTask = onTaskDispatched({
   const started = performance.now();
   let item: SleepSyncQueueItemInterface | undefined;
   let outcome = 'error';
+
   try {
     const { queueItemId, queueRevision, queueDateCreated } = (
       request.data as unknown as GarminHealthBackfillTaskPayload
     );
+
     if (typeof queueItemId !== 'string' || !queueItemId.trim()) {
       throw new Error('[GarminHealthBackfillTaskWorker] Missing queue item id.');
     }
@@ -47,8 +49,10 @@ export const processGarminHealthBackfillTask = onTaskDispatched({
     const db = admin.firestore();
     const queueRef = db.collection(SLEEP_SYNC_QUEUE_COLLECTION_NAME).doc(queueItemId);
     const queueDoc = await queueRef.get();
+
     if (!queueDoc.exists) {
       const failedJobDoc = await db.collection('failed_jobs').doc(queueItemId).get();
+
       if (failedJobDoc.exists
         || await isQueueItemDeletedForUserCleanup(
           SLEEP_SYNC_QUEUE_COLLECTION_NAME,
@@ -56,27 +60,39 @@ export const processGarminHealthBackfillTask = onTaskDispatched({
         )) {
         outcome = failedJobDoc.exists ? 'already_failed' : 'deleted_for_cleanup';
         logger.info(`[GarminHealthBackfillTaskWorker] Queue item ${queueItemId} already reached a terminal state.`);
+
         return;
       }
+
       throw new Error(`[GarminHealthBackfillTaskWorker] Queue item ${queueItemId} is missing.`);
     }
 
     const queueItem = queueDoc.data() as SleepSyncQueueItemInterface | undefined;
     item = queueItem;
+
     const hasBoundIdentity = typeof queueRevision === 'string' && queueRevision.trim().length > 0
       || Number.isFinite(Number(queueDateCreated));
+
     if (queueItem && hasBoundIdentity && !isCurrentSleepQueueRevision(queueItem, {
       queueRevision,
       dateCreated: Number(queueDateCreated),
     })) {
       outcome = 'stale_revision';
       logger.info(`[GarminHealthBackfillTaskWorker] Task identity for ${queueItemId} is stale.`);
+
       return;
     }
-    if (queueItem?.processed) { outcome = 'already_processed'; return; }
+
+    if (queueItem?.processed) {
+      outcome = 'already_processed';
+
+      return;
+    }
+
     if (queueItem?.type !== 'garmin_health_backfill') {
       outcome = 'wrong_worker';
       logger.warn(`[GarminHealthBackfillTaskWorker] Queue item ${queueItemId} belongs to the ordinary Sleep worker.`);
+
       return;
     }
 
@@ -88,9 +104,11 @@ export const processGarminHealthBackfillTask = onTaskDispatched({
     switch (result) {
       case QueueResult.Processed:
         outcome = 'processed';
+
         return;
       case QueueResult.MovedToDLQ:
         outcome = 'moved_to_dlq';
+
         return;
       case QueueResult.RetryIncremented:
         outcome = 'retry_incremented';

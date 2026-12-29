@@ -41,13 +41,17 @@ export async function deferWorkoutQueueItemForTokenRefreshContention(
 ): Promise<QueueResult.TokenRefreshDeferred | QueueResult.Processed | QueueResult.Failed> {
   if (!params.queueItem.ref) {
     logger.error(`[WorkoutQueue] Cannot defer queue item ${params.queueItem.id} without a document reference.`);
+
     return QueueResult.Failed;
   }
+
   const queueRevision = normalizeQueueRevision(params.queueItem.queueRevision);
   const persistedRecoveryGeneration = normalizeRecoveryGeneration(params.queueItem.dispatchRecoveryGeneration);
+
   const taskRecoveryGeneration = typeof params.taskRecoveryGeneration === 'number'
     ? normalizeRecoveryGeneration(params.taskRecoveryGeneration)
     : null;
+
   if (taskRecoveryGeneration !== null && taskRecoveryGeneration < persistedRecoveryGeneration) {
     logger.info('[WorkoutQueue] Skipping stale token-refresh contention task because a later recovery is already pending.', {
       serviceName: params.serviceName,
@@ -55,10 +59,12 @@ export async function deferWorkoutQueueItemForTokenRefreshContention(
       taskRecoveryGeneration,
       persistedRecoveryGeneration,
     });
+
     return QueueResult.TokenRefreshDeferred;
   }
 
   const recoveryGeneration = Math.max(taskRecoveryGeneration ?? 0, persistedRecoveryGeneration) + 1;
+
   if (!Number.isSafeInteger(recoveryGeneration)) {
     logger.error('[WorkoutQueue] Could not advance the token-refresh contention recovery generation.', {
       serviceName: params.serviceName,
@@ -66,9 +72,12 @@ export async function deferWorkoutQueueItemForTokenRefreshContention(
       taskRecoveryGeneration,
       persistedRecoveryGeneration,
     });
+
     return QueueResult.Failed;
   }
+
   const recoveryDispatchedAtMs = Date.now();
+
   const recoveryTaskCreated = await enqueueWorkoutTask(
     params.serviceName,
     params.queueItem.id,
@@ -81,11 +90,13 @@ export async function deferWorkoutQueueItemForTokenRefreshContention(
       ...(queueRevision ? { queueRevision } : {}),
     },
   );
+
   if (!recoveryTaskCreated) {
     logger.error('[WorkoutQueue] Could not enqueue token-refresh contention recovery; retaining the current Cloud Task retry.', {
       serviceName: params.serviceName,
       queueItemId: params.queueItem.id,
     });
+
     return QueueResult.Failed;
   }
 
@@ -106,11 +117,13 @@ export async function deferWorkoutQueueItemForTokenRefreshContention(
         && normalizeRecoveryGeneration(currentQueueItem.dispatchRecoveryGeneration)
           === persistedRecoveryGeneration,
     });
+
     return result === QueueItemUserGuardedUpdateResult.Updated
       ? QueueResult.TokenRefreshDeferred
       : QueueResult.Processed;
   } catch (error) {
     logger.error(`Could not record token-refresh contention recovery for queue item ${params.queueItem.id}.`, error);
+
     return QueueResult.Failed;
   }
 }

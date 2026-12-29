@@ -6,6 +6,7 @@ import { notificationExpiry, trainingIssueExpiry, trainingResultExpiry } from '.
 describe('notification retention policy', () => {
   it('configures real TTL on both parent state and issue descendants', () => {
     const config = JSON.parse(readFileSync(resolve(__dirname, '../../../firestore.indexes.json'), 'utf8'));
+
     for (const group of ['pushState', 'issues']) expect(config.fieldOverrides).toContainEqual({ collectionGroup: group, fieldPath: 'expireAt', ttl: true, indexes: [] });
   });
   it('retains suppression beyond the manual 30-day replay window, while Training tracking expires in two days', () => {

@@ -39,14 +39,18 @@ export const processRouteSyncTask = onTaskDispatched({
 
         if (!queueDoc.exists) {
             const failedJobDoc = await admin.firestore().collection('failed_jobs').doc(queueItemId).get();
+
             if (failedJobDoc.exists) {
                 outcome = 'already_failed';
                 logger.warn(`[RouteSyncTaskWorker] Queue item ${queueItemId} not found in ${ROUTE_SYNC_QUEUE_COLLECTION_NAME} but exists in failed_jobs. Stopping retry.`);
+
                 return;
             }
+
             if (await isQueueItemDeletedForUserCleanup(ROUTE_SYNC_QUEUE_COLLECTION_NAME, queueItemId)) {
                 outcome = 'cleanup_removed';
                 logger.warn(`[RouteSyncTaskWorker] Queue item ${queueItemId} was deleted during queue cleanup. Stopping retry.`);
+
                 return;
             }
 
@@ -55,21 +59,26 @@ export const processRouteSyncTask = onTaskDispatched({
 
         const queueItem = queueDoc.data() as RouteSyncQueueItemInterface | undefined;
         observedItem = queueItem;
+
         if (queueItem?.processed) {
             outcome = 'already_processed';
             logger.info(`[RouteSyncTaskWorker] Item ${queueItemId} already processed, skipping.`);
+
             return;
         }
+
         if (payload.queueRevision !== undefined || payload.queueDateCreated !== undefined) {
             const invalidIdentity = payload.queueRevision !== undefined && !normalizeQueueRevision(payload.queueRevision)
                 || payload.queueDateCreated !== undefined && (typeof payload.queueDateCreated !== 'number'
                     || !Number.isSafeInteger(payload.queueDateCreated) || payload.queueDateCreated < 0
                     || payload.queueDateCreated !== queueItem?.dateCreated);
+
             if (invalidIdentity || !hasMatchingQueueRevision({ currentQueueItem: queueItem || {}, attemptedQueueItem: payload,
                 legacyIdentityMatches: payload.queueDateCreated !== undefined && payload.queueDateCreated === queueItem?.dateCreated })) {
                 // ACK only the obsolete task, without a committed import outcome.
                 outcome = 'acknowledged';
                 logger.info('[RouteSyncTaskWorker] Task identity is stale; leaving the replacement revision queued.');
+
                 return;
             }
         }
@@ -83,14 +92,17 @@ export const processRouteSyncTask = onTaskDispatched({
             case QueueResult.Processed:
                 outcome = 'acknowledged';
                 logger.info(`[RouteSyncTaskWorker] Successfully processed item ${queueItemId}`);
+
                 return;
             case QueueResult.Deferred:
                 outcome = 'deferred';
                 logger.warn(`[RouteSyncTaskWorker] Deferred item ${queueItemId}; it remains queued for a future dispatcher run.`);
+
                 return;
             case QueueResult.MovedToDLQ:
                 outcome = 'dead_lettered';
                 logger.warn(`[RouteSyncTaskWorker] Item ${queueItemId} was moved to DLQ.`);
+
                 return;
             case QueueResult.RetryIncremented:
                 outcome = 'retry';

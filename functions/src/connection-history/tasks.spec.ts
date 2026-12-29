@@ -1,24 +1,41 @@
 import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({
   flushDerived: vi.fn(), replayFinalCommit: false, rejectFinalCommit: false, rows: new Map<string, any>(), pro: vi.fn(), routeEnqueue: vi.fn(), depth: vi.fn(), enqueue: vi.fn(), execute: vi.fn(), appCheck: vi.fn(), skip: vi.fn(), probe: vi.fn(), probeUnavailable: vi.fn(),
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
+
 vi.mock('./monitoring-probe', () => ({ historyProbeDue: (time: string) => time.endsWith(':00:00Z'), observeConnectionHistory: mocks.probe, recordHistoryProbeUnavailable: mocks.probeUnavailable }));
+
 vi.mock('firebase-functions/v2/tasks', () => ({ onTaskDispatched: (_: unknown, handler: unknown) => handler }));
+
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentWritten: (_: unknown, handler: unknown) => handler }));
+
 vi.mock('firebase-functions/v2/scheduler', () => ({ onSchedule: (_: unknown, handler: unknown) => handler }));
+
 vi.mock('firebase-functions/v2/https', async original => ({ ...await original<any>(), onCall: (_: unknown, handler: unknown) => handler }));
+
 vi.mock('../routes/route-sync-queue', () => ({ enqueueRouteSyncQueueItem: mocks.routeEnqueue }));
+
 vi.mock('../utils', () => ({ hasProAccess: mocks.pro, enforceAppCheck: mocks.appCheck, ALLOWED_CORS_ORIGINS: [] }));
+
 vi.mock('../config', () => ({ config: { cloudtasks: { workoutQueue: 'workout', sleepSyncQueue: 'sleep', garminHealthBackfillQueue: 'health', connectionHistoryQueue: 'history' } } }));
+
 vi.mock('../secrets', () => ({ FUNCTION_SECRET_BINDINGS: { processConnectionHistoryTask: [] } }));
+
 vi.mock('../shared/cloud-tasks', () => ({ enqueueConnectionHistoryTask: mocks.enqueue, getCloudTaskQueueDepthForQueue: mocks.depth }));
+
 vi.mock('../derived-metrics/derived-metrics.service', () => ({ flushPendingDerivedMetricsAfterHistory: mocks.flushDerived }));
+
 vi.mock('../queue-utils', () => ({ markQueueItemSkipped: mocks.skip }));
+
 vi.mock('./adapters', () => ({ executeHistoryOperation: mocks.execute, historyAdmissionQueue: () => ({ taskQueue: 'workout', collection: 'workoutQueue' }), historySleepProvider: () => 'garmin', historyCooldownUntil: (_: unknown, meta: any) => Number(meta?.testCooldownUntil || 0), isHistoryWindowTooLarge: () => false,
   HistorySkippedError: class HistorySkippedError extends Error {} }));
+
 vi.mock('firebase-admin', () => {
   const doc = (path: string): any => ({ path, id: path.split('/').at(-1), parent: { id: path.split('/').at(-2) },
     collection: (name: string) => collection(`${path}/${name}`), get: async () => snapshot(path) });
@@ -47,6 +64,7 @@ vi.mock('firebase-admin', () => {
     } };
   return { firestore: () => db };
 });
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
 import { GOOGLE_HEALTH_TOKENS, GOOGLE_HEALTH_WORKOUT_QUEUE } from '../google-health/constants';
@@ -56,11 +74,13 @@ import { historyExecution, HistoryLifecycleChangedError, HistoryUnavailableError
 import type { QueueItemInterface } from '../queue/queue-item.interface';
 import type { QueueResult } from '../queue-utils';
 import { currentHistoryExecution, withHistoryExecution } from './context';
+
 const now = Date.parse('2026-09-14T12:00:00Z');
 const runId = '11111111-1111-4111-8111-111111111111';
 let run: ConnectionHistoryRun;
 const path = () => `${CONNECTION_HISTORY_COLLECTION}/${run.id}`;
 const saved = () => mocks.rows.get(path()) as ConnectionHistoryRun;
+
 beforeEach(() => {
   mocks.replayFinalCommit = false; mocks.rejectFinalCommit = false; vi.restoreAllMocks(); vi.clearAllMocks(); vi.spyOn(Date, 'now').mockReturnValue(now); mocks.rows.clear();
   mocks.probe.mockReset().mockResolvedValue(undefined); mocks.probeUnavailable.mockReset();
@@ -73,9 +93,12 @@ beforeEach(() => {
   mocks.rows.set(`users/owner/meta/${run.serviceName}`, { connectionState: 'connected', connectionStateGeneration: 'connection' });
   mocks.execute.mockReset().mockResolvedValue({ count: 0, nextStartMs: now + 1000, nextPage: 1 });
 });
+
 afterEach(() => vi.unstubAllEnvs());
+
 const signals = () => [...vi.mocked(logger.info).mock.calls, ...vi.mocked(logger.warn).mock.calls]
   .filter(([, fields]) => fields?.telemetryVersion === 1).map(([, fields]) => fields);
+
 describe('independent Suunto history lifecycle snapshots', () => {
   beforeEach(() => {
     run.serviceName = ServiceNames.SuuntoApp;
@@ -127,8 +150,10 @@ describe('independent Suunto history lifecycle snapshots', () => {
   });
   it('allows the exact queued child without borrowing a replacement account', async () => {
     const operation = vi.fn(async () => 'PROCESSED' as QueueResult);
+
     const item = { connectionHistoryRunId: run.id, firebaseUserID: 'owner', sourceServiceName: ServiceNames.SuuntoApp,
       providerUserId: 'account' } as QueueItemInterface;
+
     await withHistoryQueueExecution(item, operation);
     expect(operation).toHaveBeenCalledOnce(); expect(mocks.skip).not.toHaveBeenCalled();
     mocks.rows.get(run.tokenPath).tokenCredentialGeneration = 'new-token';
@@ -147,12 +172,19 @@ describe('independent Suunto history lifecycle snapshots', () => {
   it.each(['root', 'token', 'connection', 'disconnect', 'deleted', 'pro', 'legacy run', 'other provider'])(
     'stops provider work after %s changes', async change => {
       if (change === 'root') mocks.rows.get(run.rootPath).activeOAuthCredentialGeneration = 'new-root';
+
       if (change === 'token') mocks.rows.get(run.tokenPath).tokenCredentialGeneration = 'new-token';
+
       if (change === 'connection') mocks.rows.get(`users/owner/meta/${run.serviceName}`).connectionStateGeneration = 'new-connection';
+
       if (change === 'disconnect') mocks.rows.get(run.rootPath).disconnectGeneration = 'disconnect';
+
       if (change === 'deleted') mocks.rows.set('userDeletionTombstones/owner', {});
+
       if (change === 'pro') mocks.pro.mockResolvedValue(false);
+
       if (change === 'legacy run') delete run.rootOAuthCredentialGeneration;
+
       if (change === 'other provider') run.serviceName = ServiceNames.WahooAPI;
       await expect(historyExecution(run, []).beforeRequest()).rejects.toBeInstanceOf(HistoryLifecycleChangedError);
       expect(mocks.execute).not.toHaveBeenCalled();
@@ -160,12 +192,14 @@ describe('independent Suunto history lifecycle snapshots', () => {
   it('rejects a root change between provider I/O and the final checkpoint', async () => {
     mocks.execute.mockImplementationOnce(async () => {
       mocks.rows.get(run.rootPath).activeOAuthCredentialGeneration = 'new-root';
+
       return { count: 2, nextStartMs: now + 1000, nextPage: 1 };
     });
     await processConnectionHistoryRun(run.id, '0');
     expect(saved().steps[0].count).toBe(0);
   });
 });
+
 describe('durable history coordinator', () => {
   it('finishes an empty import and projects only safe progress', async () => {
     await processConnectionHistoryRun(run.id, '0'); expect(saved().processed).toBe(true);
@@ -201,6 +235,7 @@ describe('durable history coordinator', () => {
     const cutoffs = { dailies: { minimumStartMs: now - 1000, observedAtMs: now } };
     mocks.execute.mockImplementationOnce(async () => {
       mocks.rows.get(path()).garminHealthBackfillCutoffs = cutoffs;
+
       return { count: 0, nextStartMs: now + 1000, nextPage: 1 };
     });
     await processConnectionHistoryRun(run.id, '0');
@@ -244,10 +279,15 @@ describe('durable history coordinator', () => {
   });
   it.each(['root', 'token', 'meta', 'disconnect', 'deleted', 'pro'])('stops before provider work after %s lifecycle changes', async kind => {
     if (kind === 'root') mocks.rows.set(run.rootPath, { activeOAuthCredentialGeneration: 'replacement' });
+
     if (kind === 'token') mocks.rows.set(run.tokenPath, { tokenCredentialGeneration: 'replacement' });
+
     if (kind === 'meta') mocks.rows.set(`users/owner/meta/${run.serviceName}`, { connectionState: 'connected', connectionStateGeneration: 'replacement' });
+
     if (kind === 'disconnect') mocks.rows.get(run.rootPath).disconnectOperationGeneration = 'disconnect';
+
     if (kind === 'deleted') mocks.rows.set('userDeletionTombstones/owner', { expireAt: now + 60000 });
+
     if (kind === 'pro') mocks.pro.mockResolvedValue(false);
     await processConnectionHistoryRun(run.id, '0'); expect(mocks.execute).not.toHaveBeenCalled();
     expect(mocks.rows.get(`users/owner/meta/${run.serviceName}`).connectionState).toBe('connected');
@@ -255,6 +295,7 @@ describe('durable history coordinator', () => {
   it('does not overwrite replacement status after the provider responds', async () => {
     mocks.execute.mockImplementation(async () => { mocks.rows.set(run.rootPath, { activeOAuthCredentialGeneration: 'new' });
       mocks.rows.set(`users/owner/meta/${run.serviceName}`, { connectionState: 'connected', connectionStateGeneration: 'new', connectionHistoryImport: { runId: 'new' } });
+
       return { count: 1, nextStartMs: now + 1000, nextPage: 1 }; });
     await processConnectionHistoryRun(run.id, '0'); expect(mocks.rows.get(`users/owner/meta/${run.serviceName}`).connectionHistoryImport).toEqual({ runId: 'new' });
   });
@@ -284,8 +325,10 @@ describe('durable history coordinator', () => {
   });
   it('recovers a persisted page receipt beside an older retry without repeating admission or changing the job', async () => {
     const step = run.steps[0]; step.count = 10; step.childPaths = ['workoutQueue/retrying'];
+
     const pending = { connectionHistoryRunId: run.id, processed: false, retryCount: 7, queueRevision: 'original',
       dispatchedToCloudTask: now - 1000 };
+
     mocks.rows.set(step.childPaths[0], pending);
     run.lastOperation = { key: historyOperationKey(step), result: { count: 1, nextStartMs: now + 1000,
       nextPage: 2, childPaths: ['workoutQueue/new'] } };
@@ -310,8 +353,10 @@ describe('durable history coordinator', () => {
   it.each(['authorization', 'unverified', 'lifecycle'])('does not admit a later page past a %s problem beside a retry', async problem => {
     run.steps[0].childPaths = ['workoutQueue/retrying', 'workoutQueue/problem'];
     mocks.rows.set('workoutQueue/retrying', { processed: false, retryCount: 7, connectionHistoryRunId: run.id });
+
     if (problem === 'authorization') mocks.rows.set('failed_jobs/problem', {
       connectionHistoryRunId: run.id, originalCollection: 'workoutQueue', context: 'NO_TOKEN_FOUND' });
+
     if (problem === 'lifecycle') mocks.rows.set('workoutQueue/problem', {
       processed: true, resultStatus: 'skipped', skippedReason: 'connection_history_superseded' });
     await processConnectionHistoryRun(run.id, '0');
@@ -386,6 +431,7 @@ describe('durable history coordinator', () => {
     mocks.rows.set('queue/item', { processed: true, resultStatus });
     expect(await observeHistoryChildren(['queue/item'])).toBe('skipped');
   });
+
   const duplicateWorkoutQueues = [
     { service: ServiceNames.SuuntoApp, collection: 'suuntoAppWorkoutQueue', tokenRoot: 'suuntoAppAccessTokens' },
     { service: ServiceNames.COROSAPI, collection: 'COROSAPIWorkoutQueue', tokenRoot: 'COROSAPIAccessTokens' },
@@ -521,9 +567,11 @@ describe('durable history coordinator', () => {
   it('retains a later authorization batch when earlier isolated failures make the scope retryable', async () => {
     const step = run.steps[0]; step.nextStartMs = run.endMs + 1000;
     step.failedChildPaths = ['workoutQueue/earlier']; step.childPaths = ['workoutQueue/auth'];
+
     for (const [id, context] of [['earlier', 'ACTIVITY_IDENTITY_CONFLICT'], ['auth', 'AUTH_RECONNECT_REQUIRED']]) {
       mocks.rows.set(`failed_jobs/${id}`, { connectionHistoryRunId: run.id, originalCollection: 'workoutQueue', context });
     }
+
     await processConnectionHistoryRun(run.id, '0');
     expect(saved()).toMatchObject({ processed: true, failed: true,
       steps: [{ status: 'failed', failedChildPaths: ['workoutQueue/earlier'], childPaths: ['workoutQueue/auth'] }] });
@@ -539,6 +587,7 @@ describe('durable history coordinator', () => {
     expect(mocks.rows.get('workoutQueue/auth')).toMatchObject({ processed: false, retryCount: 0 });
     expect(mocks.rows.get('workoutQueue/earlier')).toMatchObject({ processed: false, retryCount: 0 });
     expect(mocks.rows.has('failed_jobs/auth')).toBe(false);
+
     for (const id of ['auth', 'earlier']) mocks.rows.get(`workoutQueue/${id}`).processed = true;
     await processConnectionHistoryRun(run.id, String(saved().revision));
     expect(saved()).toMatchObject({ processed: true, failed: false, steps: [{ status: 'processed' }] });
@@ -581,8 +630,10 @@ describe('durable history coordinator', () => {
   it.each(['missing', 'foreign-run', 'foreign-collection', 'replacement'])('does not restore a retained %s record without exact recovery evidence', async kind => {
     run.processed = true; const step = run.steps[0]; step.status = 'failed'; step.done = true;
     step.failedChildPaths = ['workoutQueue/bad'];
+
     if (kind !== 'missing') mocks.rows.set('failed_jobs/bad', { connectionHistoryRunId: kind === 'foreign-run' ? 'other' : run.id,
       originalCollection: kind === 'foreign-collection' ? 'otherQueue' : 'workoutQueue' });
+
     if (kind === 'replacement') mocks.rows.set('workoutQueue/bad', { processed: false, connectionHistoryRunId: 'other', queueRevision: 'new' });
     const before = structuredClone(mocks.rows.get('workoutQueue/bad'));
     const retry = retryConnectionHistoryImport as unknown as (request: { auth: { uid: string }; data: { runId: string } }) => Promise<unknown>;
@@ -593,8 +644,11 @@ describe('durable history coordinator', () => {
   it.each(['disconnect', 'deleted', 'pro'])('does not restore isolated failures after %s', async kind => {
     run.processed = true; const step = run.steps[0]; step.status = 'failed'; step.done = true; step.failedChildPaths = ['workoutQueue/bad'];
     mocks.rows.set('failed_jobs/bad', { connectionHistoryRunId: run.id, originalCollection: 'workoutQueue' });
+
     if (kind === 'disconnect') mocks.rows.get(run.rootPath).disconnectOperationGeneration = 'disconnect';
+
     if (kind === 'deleted') mocks.rows.set('userDeletionTombstones/owner', { expireAt: now + 60000 });
+
     if (kind === 'pro') mocks.pro.mockResolvedValue(false);
     const retry = retryConnectionHistoryImport as unknown as (request: { auth: { uid: string }; data: { runId: string } }) => Promise<unknown>;
     await expect(retry({ auth: { uid: 'owner' }, data: { runId: run.id } })).rejects.toBeDefined();
@@ -641,10 +695,15 @@ describe('durable history coordinator', () => {
   it.each(['connection', 'missing-run', 'pro', 'foreign-provider', 'foreign-account'])('acknowledges a queued history child after %s changes without provider work or task retries', async change => {
     const item: QueueItemInterface = { id: 'child', dateCreated: now, processed: false, retryCount: 0, dispatchedToCloudTask: null,
       connectionHistoryRunId: run.id, firebaseUserID: 'owner', queueRevision: 'child-revision' };
+
     if (change === 'connection') mocks.rows.get(`users/owner/meta/${run.serviceName}`).connectionStateGeneration = 'replacement';
+
     if (change === 'missing-run') mocks.rows.delete(path());
+
     if (change === 'pro') mocks.pro.mockResolvedValue(false);
+
     if (change === 'foreign-provider') Object.assign(item, { sourceServiceName: ServiceNames.SuuntoApp });
+
     if (change === 'foreign-account') Object.assign(item, { providerUserId: 'foreign' });
     const operation = vi.fn(async () => 'PROCESSED' as QueueResult);
     await expect(withHistoryQueueExecution(item, operation)).resolves.toBe('PROCESSED');
@@ -654,6 +713,7 @@ describe('durable history coordinator', () => {
   it('keeps transient guard reads retryable and handles a lifecycle change during authorized work', async () => {
     const item: QueueItemInterface = { id: 'child', dateCreated: now, processed: false, retryCount: 0, dispatchedToCloudTask: null,
       connectionHistoryRunId: run.id, firebaseUserID: 'owner', queueRevision: 'child-revision' };
+
     mocks.pro.mockRejectedValueOnce(new Error('Transient read failure'));
     const operation = vi.fn(async () => 'PROCESSED' as QueueResult);
     await expect(withHistoryQueueExecution(item, operation)).rejects.toThrow('Transient read failure');
@@ -669,6 +729,7 @@ describe('durable history coordinator', () => {
       processingOwner: 'another-worker', processingRevision: 'child-revision', processingLeaseExpiresAt: now + 60000,
       ref: { parent: { id: 'sleepSyncQueue' } },
     } as unknown as QueueItemInterface;
+
     mocks.rows.delete(path());
     await withHistoryQueueExecution(item, vi.fn());
     const transitionItem = mocks.skip.mock.calls[0][0];
@@ -696,7 +757,9 @@ describe('durable history coordinator', () => {
     run.processed = true; run.steps[0].status = 'failed'; run.steps[0].done = true;
     run.steps[0].childPaths = ['workoutQueue/failed'];
     const meta = mocks.rows.get(`users/owner/meta/${run.serviceName}`);
+
     if (kind === 'lease') meta.historyImportLeaseExpiresAt = now + 60000;
+
     if (kind === 'cooldown') meta.testCooldownUntil = now + 60000;
     mocks.rows.set('failed_jobs/failed', { connectionHistoryRunId: run.id, originalCollection: 'workoutQueue' });
     const retry = retryConnectionHistoryImport as unknown as (request: any) => Promise<unknown>;
@@ -804,20 +867,24 @@ describe('durable history coordinator', () => {
   it('does not dispatch or flush derived work for a child cutoff-only update', async () => {
     const before = structuredClone(run);
     run.garminHealthBackfillCutoffs = { dailies: { minimumStartMs: now - 1000, observedAtMs: now } };
+
     const trigger = onConnectionHistoryImportWritten as unknown as (event: {
       params: { runId: string };
       data: { before: { exists: boolean; data: () => ConnectionHistoryRun }; after: { data: () => ConnectionHistoryRun } };
     }) => Promise<void>;
+
     await trigger({ params: { runId: run.id }, data: { before: { exists: true, data: () => before }, after: { data: () => run } } });
     expect(mocks.enqueue).not.toHaveBeenCalled();
     expect(mocks.flushDerived).not.toHaveBeenCalled();
   });
   it.each(['processed', 'failed', 'skipped'] as const)('flushes pending derived work on a committed terminal %s transition without configuration', async status => {
     const before = structuredClone(run); run.processed = true; run.revision++; run.steps[0].status = status;
+
     const trigger = onConnectionHistoryImportWritten as unknown as (event: {
       params: { runId: string };
       data: { before: { exists: boolean; data: () => ConnectionHistoryRun }; after: { data: () => ConnectionHistoryRun } };
     }) => Promise<void>;
+
     const event = { params: { runId: run.id }, data: { before: { exists: true, data: () => before }, after: { data: () => run } } };
     await trigger(event);
     expect(mocks.flushDerived).toHaveBeenCalledWith('owner', run.id, run.revision);
@@ -832,10 +899,12 @@ describe('durable history coordinator', () => {
     run.processed = true; run.revision = 1;
     const before = structuredClone(run);
     run.derivedMetricsFlush = { revision: 1, generation: 2 };
+
     const trigger = onConnectionHistoryImportWritten as unknown as (event: {
       params: { runId: string };
       data: { before: { exists: boolean; data: () => ConnectionHistoryRun }; after: { data: () => ConnectionHistoryRun } };
     }) => Promise<void>;
+
     const event = { params: { runId: run.id }, data: { before: { exists: true, data: () => before }, after: { data: () => run } } };
     await trigger(event);
     expect(mocks.flushDerived).toHaveBeenCalledExactlyOnceWith('owner', run.id, 1, { repairOnly: true });

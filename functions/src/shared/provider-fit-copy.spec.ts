@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   activities: [] as Array<{ id: string; data: Record<string, unknown>; version: number }>,
   read: vi.fn(), update: vi.fn(), deleted: false,
 }));
+
 vi.mock('firebase-admin', () => ({
   firestore: () => ({ doc: (path: string) => ref(path), collection: (path: string) => query(path),
     getAll: async (...refs: Array<{ path: string }>) => refs.map(snapshot),
@@ -23,33 +24,43 @@ vi.mock('firebase-admin', () => ({
   }),
   storage: () => ({ bucket: () => ({ name: 'test-bucket', file: state.read }) }),
 }));
+
 vi.mock('./user-deletion-guard', () => ({
   getUserDeletionGuardStateInTransaction: async () => ({ shouldSkip: state.deleted }),
   UserDeletionGuardReadError: class extends Error {},
 }));
+
 vi.mock('../queue-utils', () => ({ QueueResult: { Processed: 'PROCESSED', Failed: 'FAILED' } }));
+
 vi.mock('../queue/import-monitoring', () => ({ recordImportCompletion: vi.fn() }));
 
 function ref(path: string) { return { path, id: path.split('/').at(-1), parent: { id: path.split('/').at(-2) } }; }
+
 function snapshot(target: { path: string }) {
   const entry = state.docs.get(target.path);
+
   return { ref: ref(target.path), exists: !!entry, data: () => entry?.data,
     updateTime: entry ? Timestamp.fromMillis(entry.version) : undefined };
 }
+
 function children() {
   return { docs: state.activities.map(a => ({ id: a.id, ref: ref(`users/owner/activities/${a.id}`),
     data: () => a.data, exists: true, updateTime: Timestamp.fromMillis(a.version) })) };
 }
+
 function query(path: string) {
   const value = { path, isQuery: true, where: () => value, select: (...fields: string[]) => {
     expect(fields).toEqual(['type', 'sourceIdentity', 'startDate', 'endDate']);
+
     return value;
   }, limit: () => value,
     get: async () => children() };
+
   return value;
 }
 
 const start = new Date('2020-01-01T00:00:00Z');
+
 function fixture(options: {
   incoming?: boolean; split?: boolean; badGPS?: boolean; trim?: boolean; noGPS?: boolean;
   differentIdentity?: boolean; differentTimer?: boolean; differentDistance?: boolean; removePoint?: boolean; missingEnd?: boolean;
@@ -61,6 +72,7 @@ function fixture(options: {
     { number: 2, size: 2, baseType: T.Uint16, value: 66 },
     { number: 4, size: 4, baseType: T.Uint32, value: time + Number(!!options.differentIdentity) },
   ]);
+
   for (let i = 0; i < 20; i++) {
     if (options.trim && i > 10 || options.removePoint && i === 10) continue;
     e.writeMessage(20, [
@@ -71,7 +83,9 @@ function fixture(options: {
       ],
     ], 1);
   }
+
   const segments = options.split ? [[0, 300], [300, 571]] : [[0, options.incoming ? 570 : 571]];
+
   for (const [a, b] of segments) e.writeMessage(18, [
     { number: 2, size: 4, baseType: T.Uint32, value: time + a },
     ...options.missingEnd ? [] : [{ number: 253, size: 4, baseType: T.Uint32, value: time + b }],
@@ -82,6 +96,7 @@ function fixture(options: {
     ...options.split ? [] : [{ number: 9, size: 4, baseType: T.Uint32,
       value: Math.round((100_000 + Number(!!options.differentDistance) * 1000) * (b - a) / (options.incoming ? 570 : 571)) }],
   ], 2);
+
   return Buffer.from(e.close());
 }
 
@@ -119,8 +134,10 @@ describe('retained FIT copy evidence', () => {
 
 describe('verified provider copy completion', () => {
   const parent = 'users/owner/events/event';
+
   const queue = { id: 'job', ref: ref('garminAPIActivityQueue/job'), userID: 'provider', firebaseUserID: 'owner',
     dateCreated: 1000, activityFileID: 'file', activityFileType: 'FIT', callbackURL: 'private-callback', token: 'private-token' };
+
   const run = () => skipVerifiedProviderFITCopy(queue as never, 'owner', 'event', fixture({ incoming: true }));
   beforeEach(() => {
     vi.clearAllMocks(); state.docs.clear(); state.deleted = false;
@@ -140,6 +157,7 @@ describe('verified provider copy completion', () => {
       version: 1, activityId: 'first', startMs: +start, endMs: +start + 300_000, importedType: 'Hiking',
     } });
     const before = structuredClone({ parent: state.docs.get(parent), activities: state.activities });
+
     for (let i = 0; i < 2; i++) expect(await run()).toBe('PROCESSED');
     expect({ parent: state.docs.get(parent), activities: state.activities }).toEqual(before);
     expect(state.update).toHaveBeenCalledWith(expect.objectContaining({ path: queue.ref.path }), expect.objectContaining({
@@ -151,16 +169,27 @@ describe('verified provider copy completion', () => {
   it.each(['source', 'activity', 'provider', 'pending', 'connection', 'root', 'queue', 'token', 'revision', 'start', 'deletion'])('does not change queue state after a concurrent %s change', async kind => {
     state.read.mockReturnValue({ createReadStream: () => {
       if (kind === 'source') state.docs.get(parent)!.version++;
+
       if (kind === 'activity') state.activities[0].version++;
+
       if (kind === 'provider') state.docs.get(`${parent}/metaData/${ServiceNames.SuuntoApp}`)!.version++;
+
       if (kind === 'pending') state.docs.get(`${parent}/metaData/trainingLoad`)!.version++;
+
       if (kind === 'connection') state.docs.set(`users/owner/meta/${ServiceNames.GarminAPI}`, { version: 2, data: {} });
+
       if (kind === 'root') state.docs.set('garminAPITokens/owner', { version: 2, data: {} });
+
       if (kind === 'queue') state.docs.get(queue.ref.path)!.data.dateCreated = 2000;
+
       if (kind === 'token') state.docs.get(queue.ref.path)!.data.token = 'replacement';
+
       if (kind === 'revision') state.docs.get(queue.ref.path)!.data.queueRevision = 2;
+
       if (kind === 'start') state.docs.get(queue.ref.path)!.data.startTimeInSeconds = 2;
+
       if (kind === 'deletion') state.deleted = true;
+
       return Readable.from([fixture({ split: true })]);
     } });
     expect(await run()).toBe(kind === 'deletion' ? 'PROCESSED' : 'FAILED');
@@ -168,12 +197,19 @@ describe('verified provider copy completion', () => {
   });
   it.each(['foreign-path', 'foreign-bucket', 'missing-generation', 'pending', 'same-provider', 'extra-leg', 'different-sport'])('avoids Storage reads for %s', async kind => {
     const p = state.docs.get(parent)!.data;
+
     if (kind === 'foreign-path') p.originalFiles = [{ path: 'users/other/events/event/file.fit', generation: '123' }];
+
     if (kind === 'foreign-bucket') p.originalFiles = [{ path: `${parent}/file.fit`, bucket: 'other', generation: '123' }];
+
     if (kind === 'missing-generation') p.originalFiles = [{ path: `${parent}/file.fit` }];
+
     if (kind === 'pending') state.docs.get(`${parent}/metaData/trainingLoad`)!.data.sourceWritePending = true;
+
     if (kind === 'same-provider') state.docs.set(`${parent}/metaData/${ServiceNames.GarminAPI}`, { version: 1, data: {} });
+
     if (kind === 'extra-leg') state.activities.push(state.activities[0]);
+
     if (kind === 'different-sport') Object.assign(state.activities[0].data, { type: 'Running', sourceIdentity: { importedType: 'Hiking' } });
     expect(await run()).toBeNull();
     expect(state.read).not.toHaveBeenCalled(); expect(state.update).not.toHaveBeenCalled();
@@ -203,9 +239,12 @@ describe('verified provider copy completion', () => {
       connectionState: kind === 'disconnected' ? 'reconnect_required' : 'connected',
       providerUserId: kind === 'replaced-account' ? 'other' : 'provider',
     } });
+
     if (kind === 'pending-disconnect') state.docs.set('garminAPITokens/owner', { version: 1, data: { disconnectState: 'disconnect_pending' } });
+
     const attempt = { ...queue, ...(kind === 'wrong-owner' ? { firebaseUserID: 'other' } : {}),
       ...(kind === 'wrong-queue' ? { ref: ref('other/job') } : {}) };
+
     expect(await skipVerifiedProviderFITCopy(attempt as never, 'owner', 'event', fixture({ incoming: true }))).toBeNull();
     expect(state.read).not.toHaveBeenCalled(); expect(state.update).not.toHaveBeenCalled();
   });

@@ -50,11 +50,13 @@ const defaultDependencies: McpGeocodingRateLimitDependencies = {
     .doc(documentId),
   runTransaction: (operation) => {
     const db = admin.firestore();
+
     return db.runTransaction(async transaction => operation({
       get: async reference => {
         const snapshot = await transaction.get(
           reference as admin.firestore.DocumentReference,
         );
+
         return {
           exists: snapshot.exists,
           data: () => snapshot.data(),
@@ -73,6 +75,7 @@ const defaultDependencies: McpGeocodingRateLimitDependencies = {
           uid,
           nowMs,
         );
+
         if (guard.shouldSkip) {
           throw new McpGeocodingUnavailableError();
         }
@@ -101,8 +104,10 @@ export async function consumeMcpGeocodingRateLimit(
     ...defaultDependencies,
     ...dependencies,
   };
+
   const nowMs = resolvedDependencies.now();
   const windowStartMs = Math.floor(nowMs / 60_000) * 60_000;
+
   const document = resolvedDependencies.document(
     buildMcpGeocodingRateLimitBucketId(uid, connectionId, windowStartMs),
   );
@@ -111,12 +116,15 @@ export async function consumeMcpGeocodingRateLimit(
     await transaction.assertUserAvailable(uid, nowMs);
     const snapshot = await transaction.get(document);
     const previousCount = snapshot.exists ? Number(snapshot.data()?.count || 0) : 0;
+
     const nextCount = Number.isSafeInteger(previousCount) && previousCount >= 0
       ? previousCount + 1
       : 1;
+
     if (nextCount > MCP_GEOCODING_REQUESTS_PER_MINUTE) {
       throw new McpGeocodingRateLimitError();
     }
+
     transaction.set(document, {
       uid,
       connectionId,

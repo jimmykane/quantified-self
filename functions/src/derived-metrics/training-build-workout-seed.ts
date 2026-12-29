@@ -37,10 +37,12 @@ export interface TrainingBuildWorkoutSeedContext {
 
 function stableValue(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(stableValue);
+
     if (value && typeof value === 'object') {
         return Object.fromEntries(Object.entries(value).filter(([, child]) => child !== undefined)
             .sort(([a], [b]) => a.localeCompare(b)).map(([key, child]) => [key, stableValue(child)]));
     }
+
     return value;
 }
 
@@ -51,6 +53,7 @@ export function trainingBuildSettingsKey(normalizedSelections: unknown): string 
 function workoutDigest(payload: DerivedTrainingBuildComparisonMetricPayload): string {
     // Recovery is deliberately rebuilt, including after a recovery formula upgrade.
     const { recovery: _recovery, recoveryVersion: _version, disciplines, ...workout } = payload;
+
     return trainingBuildSettingsKey({ ...workout, disciplines: disciplines.map(({ recovery: _sleep, ...d }) => d) });
 }
 
@@ -66,8 +69,10 @@ export function createTrainingBuildWorkoutSeedMetadata(
 ): TrainingBuildWorkoutSeedMetadata {
     // A persisted future workout can become eligible without a Firestore mutation.
     const nextUtcDay = Math.floor(context.nowMs / DAY_MS) * DAY_MS + DAY_MS;
+
     const validUntilMs = activityStartTimes.reduce((until, start) => Number.isFinite(start) && start > context.nowMs
         ? Math.min(until, start) : until, nextUtcDay);
+
     return {
         version: WORKOUT_SEED_VERSION, sourceVersion: context.sourceVersion, settingsKey: context.settingsKey,
         builtAtMs: context.nowMs, validUntilMs, workoutDigest: workoutDigest(payload),
@@ -83,6 +88,7 @@ export function resolveTrainingBuildWorkoutSeed(
     const data = snapshot as Record<string, unknown>;
     const metadata = data.workoutInputsReuse as TrainingBuildWorkoutSeedMetadata | undefined;
     const payload = data.payload as DerivedTrainingBuildComparisonMetricPayload | undefined;
+
     if (data.entryType !== 'snapshot' || data.metricKind !== DERIVED_METRIC_KINDS.TrainingBuildComparison
         || data.status !== 'ready' || data.schemaVersion !== DERIVED_METRIC_SCHEMA_VERSION
         || data.builtFromEventMutationVersion !== context.eventMutationVersion
@@ -102,6 +108,7 @@ export function resolveTrainingBuildWorkoutSeed(
             && ['ready', 'not-configured', 'invalid-selection'].includes(d.status)
             && (d.status !== 'ready' || (d.current && d.benchmark && d.selection)))
     ) return null;
+
     try {
         return workoutDigest(payload) === metadata.workoutDigest
             ? { payload, sourceEventCount: data.sourceEventCount, metadata } : null;

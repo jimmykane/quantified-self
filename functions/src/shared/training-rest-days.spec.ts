@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseTrainingRestDayV1, parseTrainingCalendarRestDayReview, validateTrainingRestDayRange } from '../../../shared/training-rest-days';
 
 const value = { schemaVersion: 1, localDate: '2026-10-31', isRestDay: true, revision: 1 };
+
 describe('standalone calendar rest dates', () => {
   it('accepts authored intent and retained removal revisions without plans or workouts', () => {
     expect(parseTrainingRestDayV1(value, value.localDate)).toEqual(value);
@@ -23,6 +24,7 @@ describe('standalone calendar rest dates', () => {
 it('requires exact calendar review dates and booleans without identity or plan fields', () => {
   const review = { localDate: value.localDate, before: false, after: true };
   expect(parseTrainingCalendarRestDayReview(review)).toEqual(review);
+
   for (const bad of [{ ...review, before: undefined }, { ...review, after: 'true' }, { ...review, localDate: '2026-02-29' },
     { ...review, planId: 'private' }, { ...review, revision: 1 }]) expect(() => parseTrainingCalendarRestDayReview(bad)).toThrow();
 });

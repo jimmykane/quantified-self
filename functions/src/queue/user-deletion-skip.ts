@@ -27,6 +27,7 @@ export async function shouldSkipQueueWorkForDeletedUser(
     phase: QueueUserDeletionGuardPhase,
 ): Promise<boolean> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
     } catch (error) {
@@ -40,5 +41,6 @@ export async function shouldSkipQueueWorkForDeletedUser(
     logger.warn(
         `[QueueDeletionGuard] Skipping ${serviceName} queue item ${queueItemID} during ${phase} because user ${userID} is missing or deletion is in progress.`,
     );
+
     return true;
 }

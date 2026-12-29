@@ -39,6 +39,7 @@ function isProviderCode(code: unknown): code is string {
 
 function readHandoff(data: Record<string, unknown> | undefined, now: number): AndroidProviderHandoff | null {
   const value = data?.[ANDROID_PROVIDER_HANDOFF_FIELD] as Partial<AndroidProviderHandoff> | undefined;
+
   return value && isAndroidProviderTicket(value.ticket) && isProviderCode(value.code)
     && typeof value.expiresAt === 'number' && Number.isFinite(value.expiresAt) && value.expiresAt > now
     ? { ticket: value.ticket, code: value.code, expiresAt: value.expiresAt }
@@ -51,14 +52,17 @@ export function readAndroidProviderCallback(
 ): ProviderCallback | null {
   const handoff = readHandoff(data, now);
   const state = data?.state;
+
   if (!handoff || handoff.ticket !== ticket || typeof state !== 'string' || parseAndroidProviderState(state) !== service) {
     return null;
   }
+
   return { state, code: handoff.code, redirectUri: androidProviderCallbackUri(service) };
 }
 
 export async function stageAndroidProviderCallback(state: string, code: string): Promise<string | null> {
   const service = parseAndroidProviderState(state);
+
   if (!service || !isProviderCode(code)) return null;
   const collection = tokenCollections[service];
 
@@ -68,19 +72,23 @@ export async function stageAndroidProviderCallback(state: string, code: string):
 
   if (candidates.docs.length !== 1) return null;
   const match = candidates.docs[0];
+
   return db.runTransaction(async transaction => {
     const guard = await getUserDeletionGuardStateInTransaction(db, transaction, match.id);
+
     if (guard.shouldSkip) return null;
     const snapshot = await transaction.get(match.ref);
     const data = snapshot.data();
     const now = Date.now();
     const expiresAt = data?.oauthFlowExpiresAt;
+
     if (data?.state !== state || typeof data.oauthFlowGeneration !== 'string' || !data.oauthFlowGeneration
       || typeof expiresAt !== 'number' || !Number.isFinite(expiresAt) || expiresAt <= now) return null;
 
     // Keep retries idempotent and avoid replacing an already staged return.
     if (data[ANDROID_PROVIDER_HANDOFF_FIELD] !== undefined) {
       const prior = readHandoff(data, now);
+
       return prior?.code === code ? prior.ticket : null;
     }
 
@@ -88,6 +96,7 @@ export async function stageAndroidProviderCallback(state: string, code: string):
     transaction.update(match.ref, {
       [ANDROID_PROVIDER_HANDOFF_FIELD]: { ticket, code, expiresAt: Math.min(expiresAt, now + HANDOFF_LIFETIME_MS) },
     });
+
     return ticket;
   });
 }

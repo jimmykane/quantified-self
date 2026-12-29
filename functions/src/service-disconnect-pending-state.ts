@@ -23,6 +23,7 @@ export interface ServiceDisconnectLifecycleGuard {
 
 function normalizeGeneration(value: unknown): string | null {
   const normalized = typeof value === 'string' ? value.trim() : '';
+
   return normalized || null;
 }
 
@@ -45,6 +46,7 @@ export function doesRootMatchServiceDisconnectLifecycleGuard(
 ): boolean {
   if (!guard) return true;
   const current = getServiceDisconnectLifecycleGuardFromRootData(data);
+
   return current.disconnectGeneration === (guard.disconnectGeneration || null)
     && current.oauthCredentialGeneration === (guard.oauthCredentialGeneration || null)
     && current.oauthFlowGeneration === (guard.oauthFlowGeneration || null)
@@ -135,6 +137,7 @@ export function buildPendingServiceDisconnectNextAttemptAt(attemptCount: number,
     Math.max(0, attemptCount),
     PENDING_SERVICE_DISCONNECT_BACKOFF_MS.length - 1,
   );
+
   return Timestamp.fromMillis(nowMs + PENDING_SERVICE_DISCONNECT_BACKOFF_MS[backoffIndex]);
 }
 
@@ -147,9 +150,11 @@ export function sanitizePendingServiceDisconnectErrorMessage(value: string): str
 
 export function normalizePendingServiceDisconnectErrorMessage(value: string | null | undefined): string | null {
   const trimmed = `${value || ''}`.trim();
+
   if (!trimmed) {
     return null;
   }
+
   return sanitizePendingServiceDisconnectErrorMessage(trimmed).slice(0, 500);
 }
 
@@ -176,6 +181,7 @@ export function buildRestoredPendingDisconnectData(
 ): PendingServiceDisconnectRootData {
   const attemptCount = typeof data.disconnectAttemptCount === 'number' ? data.disconnectAttemptCount : 0;
   const manualReviewRequired = data.disconnectManualReviewRequired === true;
+
   return {
     disconnectGeneration: data.disconnectGeneration || null,
     disconnectState: SERVICE_CONNECTION_STATES.DisconnectPending,
@@ -202,12 +208,15 @@ export function buildPendingDisconnectMarkState(
   const initialNextAttemptAt = buildPendingServiceDisconnectNextAttemptAt(0, nowMs);
   const initialRetryExpiresAt = buildRetryWindowExpiresAt(nowMs);
   const alreadyPending = isServiceDisconnectPendingData(existing);
+
   const attemptCount = alreadyPending && typeof existing.disconnectAttemptCount === 'number'
     ? existing.disconnectAttemptCount
     : 0;
+
   const nextAttemptAt = alreadyPending
     ? asTimestamp(existing.disconnectNextAttemptAt, initialNextAttemptAt.toMillis())
     : initialNextAttemptAt;
+
   const retryExpiresAt = alreadyPending
     ? asTimestamp(existing.disconnectRetryExpiresAt, initialRetryExpiresAt.toMillis())
     : initialRetryExpiresAt;
@@ -259,9 +268,11 @@ export function buildPendingDisconnectRetryFailureTransition(
   nowMs = Date.now(),
 ): PendingDisconnectRetryFailureTransition {
   const nowTimestamp = Timestamp.fromMillis(nowMs);
+
   const previousAttemptCount = typeof existing.disconnectAttemptCount === 'number'
     ? existing.disconnectAttemptCount
     : 0;
+
   const nextAttemptCount = previousAttemptCount + 1;
   const retryExpiresAt = asTimestamp(existing.disconnectRetryExpiresAt, buildRetryWindowExpiresAt(nowMs).toMillis());
   const retryWindowExpired = retryExpiresAt.toMillis() <= nowMs;
@@ -280,6 +291,7 @@ export function buildPendingDisconnectRetryFailureTransition(
     disconnectLastErrorMessage: normalizePendingServiceDisconnectErrorMessage(failure.errorMessage),
     disconnectManualReviewRequired: false,
   };
+
   const finalData = manualReviewRequired
     ? {
       ...rootData,

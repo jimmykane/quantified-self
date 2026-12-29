@@ -57,6 +57,7 @@ describe('MCP measurement catalog', () => {
   it('rejects non-positive or non-finite body-weight values', () => {
     const bodyWeight = resolveMcpMeasurementDefinition('body_weight');
     expect(bodyWeight).not.toBeNull();
+
     if (!bodyWeight) {
       return;
     }

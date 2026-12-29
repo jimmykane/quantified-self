@@ -52,6 +52,7 @@ export {
   sanitizePendingServiceDisconnectErrorMessage,
   SERVICE_DISCONNECT_PENDING_REASON,
 } from './service-disconnect-pending-state';
+
 export type {
   PendingServiceDisconnectFailure,
   PendingServiceDisconnectRootData,
@@ -95,6 +96,7 @@ function withPendingDisconnectGeneration(
   const existingGeneration = isServiceDisconnectPendingData(existing)
     ? `${existing.disconnectGeneration || ''}`.trim()
     : '';
+
   return {
     ...data,
     disconnectGeneration: existingGeneration || crypto.randomUUID(),
@@ -109,6 +111,7 @@ async function shouldSkipPendingDisconnectWrite(
   operation: string,
 ): Promise<boolean> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
   } catch (error) {
@@ -126,6 +129,7 @@ async function shouldSkipPendingDisconnectWrite(
     userExists: deletionGuard.userExists,
     deletionInProgress: deletionGuard.deletionInProgress,
   });
+
   return true;
 }
 
@@ -135,6 +139,7 @@ async function isExpectedOAuthCredentialGenerationCurrent(
 ): Promise<boolean> {
   if (!expectedOAuthCredentialGeneration) return true;
   const generationSnapshot = await transaction.get(expectedOAuthCredentialGeneration.documentRef);
+
   return generationSnapshot.exists
     && (generationSnapshot.data()?.[expectedOAuthCredentialGeneration.fieldName] ?? null)
       === expectedOAuthCredentialGeneration.expectedGeneration;
@@ -145,6 +150,7 @@ export async function getServiceDisconnectPendingData(
   serviceName: ServiceNames,
 ): Promise<PendingServiceDisconnectRootData | null> {
   const snapshot = await getServiceTokenRootDocumentRef(userID, serviceName).get();
+
   return snapshot.exists ? snapshot.data() as PendingServiceDisconnectRootData : null;
 }
 
@@ -160,6 +166,7 @@ export async function isServiceDisconnectManualReviewRequiredForUser(
   serviceName: ServiceNames,
 ): Promise<boolean> {
   const data = await getServiceDisconnectPendingData(userID, serviceName);
+
   return isServiceDisconnectPendingData(data) && data?.disconnectManualReviewRequired === true;
 }
 
@@ -180,16 +187,19 @@ export async function markServiceDisconnectPending(
 
     const snapshot = await transaction.get(rootRef);
     const existing = snapshot.exists ? snapshot.data() as PendingServiceDisconnectRootData : {};
+
     if (!doesRootMatchServiceDisconnectLifecycleGuard(
       snapshot.exists ? snapshot.data() as Record<string, unknown> : null,
       failure.lifecycleGuard,
     )) {
       return null;
     }
+
     const nextState = buildPendingDisconnectMarkState(existing, failure, reason, nowMs);
     const rootData = withPendingDisconnectGeneration(nextState.rootData, existing);
 
     transaction.set(rootRef, rootData, { merge: true });
+
     return rootData;
   });
 
@@ -202,6 +212,7 @@ export async function markServiceDisconnectPending(
     serviceName,
     buildPendingDisconnectMetaInputFromRootData(rootData, nowMs),
   );
+
   return true;
 }
 
@@ -221,12 +232,14 @@ export async function recordServiceDisconnectRetryFailure(
 
     const snapshot = await transaction.get(rootRef);
     const existing = snapshot.exists ? snapshot.data() as PendingServiceDisconnectRootData : {};
+
     if (!doesRootMatchServiceDisconnectLifecycleGuard(
       snapshot.exists ? snapshot.data() as Record<string, unknown> : null,
       failure.lifecycleGuard,
     )) {
       return null;
     }
+
     const nextTransition = buildPendingDisconnectRetryFailureTransition(existing, failure, nowMs);
     nextTransition.rootData = withPendingDisconnectGeneration(nextTransition.rootData, existing);
     nextTransition.finalData = {
@@ -235,6 +248,7 @@ export async function recordServiceDisconnectRetryFailure(
     };
 
     transaction.set(rootRef, nextTransition.rootData, { merge: true });
+
     return nextTransition;
   });
 
@@ -257,6 +271,7 @@ export async function recordServiceDisconnectRetryFailure(
       attemptCount: retryUpdate.finalData.disconnectAttemptCount,
       retryExpiresAt: timestampToISOString(retryUpdate.finalData.disconnectRetryExpiresAt),
     });
+
     return false;
   }
 
@@ -267,26 +282,31 @@ export async function recordServiceDisconnectRetryFailure(
       }
 
       const snapshot = await transaction.get(rootRef);
+
       if (!snapshot.exists) {
         return false;
       }
 
       const current = snapshot.data() as PendingServiceDisconnectRootData;
+
       if (!doesRootMatchServiceDisconnectLifecycleGuard(
         snapshot.data() as Record<string, unknown>,
         failure.lifecycleGuard,
       )) {
         return false;
       }
+
       if (current.disconnectManualReviewRequired === true) {
         return true;
       }
+
       if (!isServiceDisconnectPendingData(current)
         || current.disconnectAttemptCount !== retryUpdate.rootData.disconnectAttemptCount) {
         return false;
       }
 
       transaction.set(rootRef, retryUpdate.finalData, { merge: true });
+
       return true;
     });
 
@@ -298,6 +318,7 @@ export async function recordServiceDisconnectRetryFailure(
         statusCode: failure.statusCode,
         attemptCount: retryUpdate.finalData.disconnectAttemptCount,
       });
+
       return false;
     }
 
@@ -311,6 +332,7 @@ export async function recordServiceDisconnectRetryFailure(
     });
     cleanupObservation('disconnect', cleanupProvider(serviceName), 'manual_review', 'subscription');
   }
+
   return true;
 }
 
@@ -330,18 +352,21 @@ export async function resumeServiceDisconnectRetryAfterRecoveryFailure(
 
     const snapshot = await transaction.get(rootRef);
     const existing = snapshot.exists ? snapshot.data() as PendingServiceDisconnectRootData : {};
+
     if (!doesRootMatchServiceDisconnectLifecycleGuard(
       snapshot.exists ? snapshot.data() as Record<string, unknown> : null,
       failure.lifecycleGuard,
     )) {
       return null;
     }
+
     const nextData = withPendingDisconnectGeneration(
       buildPendingDisconnectRecoveryRetryData(existing, failure, nowMs),
       existing,
     );
 
     transaction.set(rootRef, nextData, { merge: true });
+
     return nextData;
   });
 
@@ -354,6 +379,7 @@ export async function resumeServiceDisconnectRetryAfterRecoveryFailure(
     serviceName,
     buildPendingDisconnectMetaInputFromRootData(rootData, nowMs),
   );
+
   return true;
 }
 
@@ -366,6 +392,7 @@ async function restoreServiceDisconnectPendingAfterClearFailure(
 ): Promise<void> {
   const db = admin.firestore();
   const rootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   const restoredData = withPendingDisconnectGeneration(
     buildRestoredPendingDisconnectData(pendingData),
     pendingData,
@@ -375,18 +402,22 @@ async function restoreServiceDisconnectPendingAfterClearFailure(
     if (await shouldSkipPendingDisconnectWrite(db, transaction, userID, serviceName, 'restore_after_clear_failure')) {
       return false;
     }
+
     const snapshot = await transaction.get(rootRef);
+
     if (!doesRootMatchServiceDisconnectLifecycleGuard(
       snapshot.exists ? snapshot.data() as Record<string, unknown> : null,
       expectedPostClearLifecycleGuard,
     )) {
       return false;
     }
+
     if (isServiceDisconnectPendingData(snapshot.exists ? snapshot.data() as PendingServiceDisconnectRootData : null)) {
       return false;
     }
 
     transaction.set(rootRef, restoredData, { merge: true });
+
     return true;
   });
 
@@ -421,6 +452,7 @@ export async function clearServiceDisconnectPending(
     if (await shouldSkipPendingDisconnectWrite(db, transaction, userID, serviceName, 'clear')) {
       return { status: 'skipped' as const };
     }
+
     if (
       !(await isExpectedOAuthCredentialGenerationCurrent(transaction, expectedOAuthCredentialGeneration))
       || !(await isExpectedOAuthCredentialGenerationCurrent(transaction, expectedOAuthFlowGeneration))
@@ -429,9 +461,11 @@ export async function clearServiceDisconnectPending(
     }
 
     const snapshot = await transaction.get(rootRef);
+
     const rootData = snapshot.exists
       ? snapshot.data() as PendingServiceDisconnectRootData
       : null;
+
     // Entitlement recovery must never undo an explicit user disconnect,
     // including an interrupted episode waiting for its lease to expire.
     if (rootData?.disconnectOperationGeneration) return { status: 'skipped' as const };
@@ -455,6 +489,7 @@ export async function clearServiceDisconnectPending(
     if (pendingData) {
       return { status: 'pending_found' as const, pendingData, lifecycleGuard };
     }
+
     return { status: 'no_pending' as const };
   });
 
@@ -464,6 +499,7 @@ export async function clearServiceDisconnectPending(
   ) {
     return clearResult.status === 'skipped' ? 'skipped_user' : 'stale_lifecycle';
   }
+
   if (clearResult.status === 'no_pending') {
     return 'no_pending';
   }
@@ -472,6 +508,7 @@ export async function clearServiceDisconnectPending(
     const pendingDisconnectGeneration = clearResult.status === 'pending_found'
       ? `${clearResult.pendingData.disconnectGeneration || ''}`.trim() || undefined
       : undefined;
+
     if (clearResult.status === 'pending_found' && pendingDisconnectGeneration) {
       const didStartQueueReleaseRepair = await beginPendingDisconnectQueueReleaseRepair(
         userID,
@@ -480,10 +517,12 @@ export async function clearServiceDisconnectPending(
         expectedOAuthCredentialGeneration,
         expectedOAuthFlowGeneration,
       );
+
       if (!didStartQueueReleaseRepair) {
         return 'stale_lifecycle';
       }
     }
+
     const didClearConnectionState = await clearServiceConnectionState(userID, serviceName, {
       restorePendingDisconnectActivitySyncRoutes: true,
       clearPendingDisconnectRoot: true,
@@ -499,6 +538,7 @@ export async function clearServiceDisconnectPending(
         expectedPendingDisconnectGeneration: pendingDisconnectGeneration,
       } : {}),
     });
+
     if (!didClearConnectionState) {
       return 'stale_lifecycle';
     }
@@ -509,6 +549,7 @@ export async function clearServiceDisconnectPending(
         serviceName,
         pendingDisconnectGeneration,
       );
+
       if (pendingDisconnectGeneration) {
         try {
           await completePendingDisconnectQueueReleaseRepair(
@@ -528,6 +569,7 @@ export async function clearServiceDisconnectPending(
         }
       }
     }
+
     return 'cleared';
   } catch (error) {
     if (
@@ -539,8 +581,10 @@ export async function clearServiceDisconnectPending(
         serviceName,
         pendingDisconnectGeneration: `${clearResult.pendingData.disconnectGeneration || ''}`.trim(),
       });
+
       return 'cleared';
     }
+
     if (clearResult.status === 'pending_found') {
       await restoreServiceDisconnectPendingAfterClearFailure(
         userID,
@@ -553,6 +597,7 @@ export async function clearServiceDisconnectPending(
         },
       );
     }
+
     throw error;
   }
 }

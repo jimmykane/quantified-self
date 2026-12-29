@@ -1,16 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { notifyConnectionAfterTransition } from './connection-admission';
 import { admitConnectionNotification } from './connection-service';
 import { automaticPushConfiguration } from './history-consent';
+
 const mocks = vi.hoisted(() => ({ template: vi.fn(), error: vi.fn() }));
+
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
+
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: mocks.template }) }));
+
 vi.mock('firebase-functions/logger', () => ({ error: mocks.error }));
+
 vi.mock('./connection-service', () => ({ admitConnectionNotification: vi.fn() }));
+
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(admitConnectionNotification).mockResolvedValue(); });
+
 afterEach(() => vi.useRealTimers());
+
 describe('post-transition connection notification boundary', () => {
   it('bounds stalled configuration reads and never resumes admission after a late response', async () => {
     vi.useFakeTimers();
@@ -20,8 +30,10 @@ describe('post-transition connection notification boundary', () => {
     vi.mocked(admitConnectionNotification).mockImplementation(async (_uid, _incident, deps) => {
       await deps.configuration(); prepared();
     });
+
     const pending = notifyConnectionAfterTransition('owner', { service: ServiceNames.GarminAPI,
       id: '00000000-0000-4000-8000-000000000001', observedAt: Date.now(), providerUserId: 'account' }).then(finished);
+
     await vi.advanceTimersByTimeAsync(5001);
     expect(finished).toHaveBeenCalledOnce(); expect(prepared).not.toHaveBeenCalled();
     resolve({ parameters: {} }); await vi.advanceTimersByTimeAsync(1); await pending;
@@ -39,7 +51,9 @@ describe('post-transition connection notification boundary', () => {
     const parameters: Record<string, any> = { web_push_enabled: { defaultValue: { value: kind === 'foundation off' ? 'false' : 'true' } },
       web_push_connection_attention_enabled: { defaultValue: { value: kind === 'off' ? 'false' : 'true' } },
       web_push_vapid_public_key: { defaultValue: { value: 'public-key' } } };
+
     if (kind === 'missing') delete parameters.web_push_connection_attention_enabled;
+
     if (kind === 'conditional') parameters.web_push_connection_attention_enabled.conditionalValues = { beta: { value: 'true' } };
     mocks.template.mockResolvedValue({ parameters });
     await expect(automaticPushConfiguration('web_push_connection_attention_enabled')).resolves.toEqual({ enabled: kind === 'enabled', publicKey: 'public-key' });

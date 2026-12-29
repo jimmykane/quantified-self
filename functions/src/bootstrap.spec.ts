@@ -51,11 +51,13 @@ describe('initializeFirebase', () => {
     mocks.initializeApp.mockReset().mockImplementation((options, name = '[DEFAULT]') => {
       const app = { name, options };
       mocks.apps.push(app);
+
       return app;
     });
     mocks.initializeSignerApp.mockReset().mockImplementation((options, name) => {
       const app = { name, options };
       mocks.apps.push(app);
+
       return app;
     });
     mocks.settings.mockReset();

@@ -28,5 +28,6 @@ export const continueInactiveAccounts = onDocumentCreated({
     ...runtime, document: INACTIVITY_CONTINUATION, retry: true, secrets: FUNCTION_SECRET_BINDINGS.continueInactiveAccounts,
 }, async event => {
     const id = event.data?.get('id');
+
     if (typeof id === 'string' && id.length) await processBatch(id);
 });

@@ -11,13 +11,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../shared/cloud-tasks', () => ({
   enqueueWorkoutTask: mocks.enqueueWorkoutTask,
 }));
+
 vi.mock('./dispatch-marker', async importOriginal => ({
   ...(await importOriginal<typeof import('./dispatch-marker')>()),
   updateQueueItemIfUserActive: mocks.updateQueueItemIfUserActive,
 }));
+
 vi.mock('./revision-processing-lease', () => ({
   clearRevisionProcessingLeaseUpdate: () => ({ processingLeaseOwner: null }),
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 import { deferWorkoutQueueItemForTokenRefreshContention } from './token-refresh-contention';
@@ -33,6 +36,7 @@ describe('deferWorkoutQueueItemForTokenRefreshContention', () => {
     dispatchRecoveryGeneration: 3,
     ref: {} as DocumentReference,
   };
+
   const baseParams = {
     serviceName: ServiceNames.COROSAPI,
     queueItem,

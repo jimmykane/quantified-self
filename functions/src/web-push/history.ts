@@ -13,6 +13,7 @@ export const sendHistoryImportNotification = onDocumentWritten({
 }, async event => {
   const run = event.data?.after.data() as ConnectionHistoryRun | undefined;
   const before = event.data?.before.data() as ConnectionHistoryRun | undefined;
+
   // Filter unrelated checkpoint writes without configuration, credential or database reads.
   if (!run || before?.processed !== false || before.userID !== run.userID || run.id !== event.params.runId
     || !isConnectionHistoryRunId(run.id) || !historyNotificationResult(run)) return;

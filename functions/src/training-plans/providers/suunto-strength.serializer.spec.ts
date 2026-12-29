@@ -13,6 +13,7 @@ const details = { version: 1, workoutId: 'lift', revision: 1, exercises: [
     { id: 'two', ending: { kind: 'time', seconds: 30 } },
   ] },
 ] };
+
 const options = { name: 'Gym day', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
   localDate: '2026-10-01', sourceWorkoutId: 'lift' };
 
@@ -52,19 +53,23 @@ describe('Suunto Gym Guide strength mapping', () => {
   });
   it.each([undefined, WeightUnits.Kilograms, WeightUnits.Pounds])('formats loads in owner units %s without changing the prescription', weightUnits => {
     const canonical = DataWeight.fromDisplayValue(100, WeightUnits.Pounds).getValue();
+
     const draft = { ...details, exercises: [{ ...details.exercises[0], sets: [
       { ...details.exercises[0].sets[0], externalLoadKg: canonical },
       { ...details.exercises[0].sets[0], id: 'zero', externalLoadKg: 0 },
       { ...details.exercises[0].sets[0], id: 'fractional', externalLoadKg: 2.375 },
       details.exercises[0].sets[1],
     ] }] };
+
     const before = structuredClone(draft);
     const result = serializeSuuntoStrengthGuideV1(draft, { ...options, weightUnits, allowDegraded: false });
     const units = normalizeUserUnitSettings({ weightUnits });
     const serialized = JSON.stringify(result.artifact);
+
     for (const load of [canonical, 0, 2.375]) {
       expect(serialized).toContain(resolveUnitAwareDisplayStat(new DataWeight(load), units)!.text);
     }
+
     if (weightUnits === WeightUnits.Pounds) expect(serialized).toContain('100.0 lb');
     else expect(serialized).toContain('45.4 kg');
     const unloaded = result.artifact.steps[6];

@@ -33,6 +33,7 @@ import {
 import { trainingCleanupJobRef } from './cleanup-job-contract';
 
 const NOW_MS = Date.UTC(2026, 8, 2, 10);
+
 const STRUCTURE = {
     version: 1 as const,
     sport: ActivityTypes.Running,
@@ -77,6 +78,7 @@ class FakeQuery {
 
     async get(): Promise<{ empty: boolean; docs: FakeDocumentSnapshot[] }> {
         const docs = this.collectionRef.db.querySnapshots(this);
+
         return { empty: docs.length === 0, docs };
     }
 }
@@ -121,6 +123,7 @@ class FakeTransaction {
 
     async get(ref: FakeDocumentReference | FakeQuery): Promise<FakeDocumentSnapshot | { docs: FakeDocumentSnapshot[] }> {
         if (ref instanceof FakeDocumentReference) return this.db.documentSnapshot(ref);
+
         return { docs: this.db.querySnapshots(ref) };
     }
 
@@ -130,6 +133,7 @@ class FakeTransaction {
 
     update(ref: FakeDocumentReference, value: unknown): void {
         const current = this.db.documents.get(ref.path);
+
         if (!current) throw new Error(`Document does not exist: ${ref.path}`);
         this.db.updatedPaths.push(ref.path);
         this.set(ref, { ...current, ...(value as FakeDocumentData) });
@@ -161,6 +165,7 @@ class FakeFirestore {
 
     async runTransaction<T>(handler: (transaction: FakeTransaction) => Promise<T>): Promise<T> {
         this.transactionCount += 1;
+
         return handler(new FakeTransaction(this));
     }
 
@@ -170,14 +175,18 @@ class FakeFirestore {
 
     querySnapshots(query: FakeQuery): FakeDocumentSnapshot[] {
         const prefix = `${query.collectionRef.path}/`;
+
         return [...this.documents.entries()]
             .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
             .filter(([, value]) => {
                 if (!query.filter) return true;
+
                 if (query.filter.operator === 'in' && Array.isArray(query.filter.value)) {
                     return query.filter.value.includes(value[query.filter.field]);
                 }
+
                 if (query.filter.operator === '==') return value[query.filter.field] === query.filter.value;
+
                 return false;
             })
             .slice(0, query.limitCount)
@@ -245,6 +254,7 @@ describe('training schedule revision writes', () => {
     it('creates complete standalone snapshots for both sides of a scope transfer', () => {
         const sourcePlan = plan();
         const scheduled = workout({ planId: sourcePlan.id });
+
         const snapshot: TrainingScheduleSnapshotV1 = {
             state: {
                 ...createEmptyTrainingPlanState(),
@@ -255,6 +265,7 @@ describe('training schedule revision writes', () => {
             plans: new Map([[sourcePlan.id, sourcePlan]]),
             workouts: new Map([[scheduled.id, scheduled]]),
         };
+
         const moveRequest: MutateTrainingScheduleRequestV1 = {
             mutationId: 'detach',
             expectedRevisions: [
@@ -270,6 +281,7 @@ describe('training schedule revision writes', () => {
                 confirmPlanRangeExtension: false,
             },
         };
+
         const applied = applyTrainingScheduleMutation(snapshot, moveRequest, NOW_MS);
         const revisions = buildTrainingScheduleRevisionWrites(applied, moveRequest, NOW_MS);
 
@@ -278,13 +290,16 @@ describe('training schedule revision writes', () => {
             workoutChunkCount: 1,
             workoutEncoding: 'gzip-json-base64-v1',
         });
+
         const encodedDelta = (revisions.planRevisionChunks.get(sourcePlan.id) ?? [])
             .filter(chunk => chunk.kind === 'delta-workouts')
             .map(chunk => chunk.payloadBase64)
             .join('');
+
         const workoutDeltas = JSON.parse(
             gunzipSync(Buffer.from(encodedDelta, 'base64')).toString('utf8'),
         ) as unknown[];
+
         expect(workoutDeltas).toEqual([expect.objectContaining({
             workoutId: scheduled.id,
             before: expect.objectContaining({ planId: sourcePlan.id }),
@@ -305,12 +320,15 @@ describe('training schedule revision writes', () => {
             endLocalDate: '2026-09-30',
             activate: false,
         });
+
         const snapshot: TrainingScheduleSnapshotV1 = {
             state: createEmptyTrainingPlanState(),
             plans: new Map(),
             workouts: new Map(),
         };
+
         const applied = applyTrainingScheduleMutation(snapshot, newPlanRequest, NOW_MS);
+
         const revision = buildTrainingScheduleRevisionWrites(applied, newPlanRequest, NOW_MS)
             .planRevisions.get('plan-new');
 
@@ -327,6 +345,7 @@ describe('training schedule revision writes', () => {
 
         const existingPlan = plan();
         const scheduled = workout({ planId: existingPlan.id });
+
         const bulkSnapshot: TrainingScheduleSnapshotV1 = {
             state: {
                 ...createEmptyTrainingPlanState(),
@@ -337,6 +356,7 @@ describe('training schedule revision writes', () => {
             plans: new Map([[existingPlan.id, existingPlan]]),
             workouts: new Map([[scheduled.id, scheduled]]),
         };
+
         const shiftRequest: MutateTrainingScheduleRequestV1 = {
             mutationId: 'bulk-shift',
             expectedRevisions: [
@@ -345,16 +365,19 @@ describe('training schedule revision writes', () => {
             ],
             operation: { kind: 'shift-plan', planId: existingPlan.id, days: 1 },
         };
+
         const shifted = applyTrainingScheduleMutation(bulkSnapshot, shiftRequest, NOW_MS);
         const shiftedWrites = buildTrainingScheduleRevisionWrites(shifted, shiftRequest, NOW_MS);
         expect(shiftedWrites.planRevisions.get(existingPlan.id)?.checkpoint).toMatchObject({
             workoutCount: 1,
             workoutChunkCount: 1,
         });
+
         const checkpointPayload = shiftedWrites.planRevisionChunks.get(existingPlan.id)
             ?.filter(chunk => chunk.kind === 'checkpoint-workouts')
             .map(chunk => chunk.payloadBase64)
             .join('') ?? '';
+
         expect(JSON.parse(
             gunzipSync(Buffer.from(checkpointPayload, 'base64')).toString('utf8'),
         )).toEqual([expect.objectContaining({ id: scheduled.id, localDate: '2026-09-03' })]);
@@ -364,6 +387,7 @@ describe('training schedule revision writes', () => {
         const first = request({
             kind: 'rename-plan', planId: 'plan-1', name: 'Updated',
         }, [{ scope: 'plan', id: 'plan-1', revision: 1 }]);
+
         const second = {
             operation: { name: 'Updated', planId: 'plan-1', kind: 'rename-plan' as const },
             expectedRevisions: first.expectedRevisions.map(item => ({
@@ -371,6 +395,7 @@ describe('training schedule revision writes', () => {
             })),
             mutationId: first.mutationId,
         };
+
         expect(hashTrainingScheduleMutationRequest(first)).toBe(hashTrainingScheduleMutationRequest(second));
     });
 });
@@ -391,14 +416,17 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             ending: { kind: 'time' as const, seconds: 30 }, targets: [],
             note: 'High-complexity workout segment. '.repeat(14).slice(0, 490),
         })) };
+
         db.seed('users/user-1/trainingPlanState/current', {
             ...createEmptyTrainingPlanState(), activePlanId: 'plan-1', revision: 1, currentWorkoutCount: 400,
         });
         db.seed('users/user-1/trainingPlans/plan-1', plan({ workoutCount: 400 }));
+
         for (let index = 0; index < 400; index += 1) {
             const id = `workout-${`${index}`.padStart(3, '0')}`;
             db.seed(`users/user-1/scheduledWorkouts/${id}`, workout({ id, planId: 'plan-1', structure: largeStructure }));
         }
+
         const shift: MutateTrainingScheduleRequestV1 = {
             mutationId: 'shift-400',
             expectedRevisions: [
@@ -421,16 +449,20 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             ...createEmptyTrainingPlanState(), activePlanId: 'plan-1', revision: 1, currentWorkoutCount: 400,
         });
         db.seed('users/user-1/trainingPlans/plan-1', plan({ workoutCount: 400 }));
+
         for (let index = 0; index < 400; index += 1) {
             const id = `workout-${`${index}`.padStart(3, '0')}`;
+
             const structure = { ...STRUCTURE, nodes: Array.from({ length: 100 }, (_, step) => ({
                 kind: 'step' as const, id: `step-${step}`, purpose: 'work' as const,
                 ending: { kind: 'time' as const, seconds: 30 }, targets: [],
                 note: Array.from({ length: 3 }, (_, part) => createHash('sha256')
                     .update(`${index}:${step}:${part}`).digest('hex')).join(''),
             })) };
+
             db.seed(`users/user-1/scheduledWorkouts/${id}`, workout({ id, planId: 'plan-1', structure }));
         }
+
         const shift: MutateTrainingScheduleRequestV1 = {
             mutationId: 'oversized-shift',
             expectedRevisions: [
@@ -448,6 +480,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             ],
             operation: { kind: 'rename-plan', planId: 'plan-1', name: 'Shifted plan' },
         }], { db: db as never, nowMs: NOW_MS }).catch(error => error);
+
         expect(batchError).toBeInstanceOf(TrainingScheduleBatchWriteLimitError);
         expect(db.read('users/user-1/trainingPlanState/current')).toMatchObject({ revision: 1 });
         expect(db.read('users/user-1/trainingPlans/plan-1')).toMatchObject({ revision: 3 });
@@ -471,10 +504,13 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             kind: 'create-plan', planId: 'plan-1', name: 'Colored plan', color: 'blue',
             startLocalDate: '2026-09-01', endLocalDate: '2026-09-30', activate: false,
         }), { db: db as never, nowMs: NOW_MS });
+
         expect(created.plans[0].color).toBe('blue');
+
         const change = { ...request({ kind: 'set-plan-color', planId: 'plan-1', color: 'purple' }),
             expectedRevisions: [{ scope: 'state' as const, id: 'current', revision: 1 },
                 { scope: 'plan' as const, id: 'plan-1', revision: 1 }] };
+
         const first = await mutateTrainingScheduleForUser('user-1', change, { db: db as never, nowMs: NOW_MS + 1 });
         const retry = await mutateTrainingScheduleForUser('user-1', change, { db: db as never, nowMs: NOW_MS + 2 });
         expect(retry).toEqual(first);
@@ -488,6 +524,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
 
     it('persists chained schedule changes and proposal progress in one transaction', async () => {
         db.seed('users/user-1/trainingMcpProposals/proposal-1', { status: 'applying' });
+
         const create = request({
             kind: 'create-plan',
             planId: 'plan-batch',
@@ -496,6 +533,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             endLocalDate: '2026-09-30',
             activate: false,
         }, [], 'batch-create');
+
         const rename: MutateTrainingScheduleRequestV1 = {
             mutationId: 'batch-rename',
             expectedRevisions: [
@@ -565,6 +603,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             kind: 'create-plan', planId: 'pool-test', name: 'Pool test',
             startLocalDate: '2026-09-24', endLocalDate: '2026-10-01', activate: false,
         }), { db: db as never, nowMs: NOW_MS });
+
         const mutation: MutateTrainingScheduleRequestV1 = {
             ...request({
                 kind: 'create-workout', workoutId: 'pool-25m', planId: 'pool-test',
@@ -580,6 +619,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
                 { scope: 'plan', id: 'pool-test', revision: 1 },
             ],
         };
+
         await mutateTrainingScheduleForUser('user-1', mutation, { db: db as never, nowMs: NOW_MS + 1 });
 
         expect(db.read('users/user-1/trainingPlans/pool-test')).toMatchObject({ lifecycle: 'paused', workoutCount: 1 });
@@ -600,6 +640,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             structure: STRUCTURE,
             confirmPlanRangeExtension: false,
         });
+
         const first = await mutateTrainingScheduleForUser('user-1', mutation, { db: db as never, nowMs: NOW_MS });
         const second = await mutateTrainingScheduleForUser('user-1', mutation, { db: db as never, nowMs: NOW_MS + 100 });
 
@@ -617,18 +658,21 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             endLocalDate: '2026-09-30',
             activate: false,
         }, [], 'same-id');
+
         await mutateTrainingScheduleForUser('user-1', first, { db: db as never, nowMs: NOW_MS });
 
         const reused = {
             ...first,
             operation: { ...first.operation, name: 'Different' },
         } as MutateTrainingScheduleRequestV1;
+
         await expect(mutateTrainingScheduleForUser('user-1', reused, { db: db as never, nowMs: NOW_MS + 1 }))
             .rejects.toMatchObject({ code: 'failed-precondition' });
     });
 
     it('rechecks account deletion inside the transaction before every write', async () => {
         guard.result = { shouldSkip: true };
+
         const mutation = request({
             kind: 'create-plan',
             planId: 'plan-1',
@@ -645,9 +689,11 @@ describe('mutateTrainingScheduleForUser persistence', () => {
 
     it('runs caller authority inside the same transaction before writing or replaying a receipt', async () => {
         let authorized = false;
+
         const transactionPrecondition = vi.fn(async () => {
             if (!authorized) throw new Error('grant revoked');
         });
+
         const mutation = request({
             kind: 'create-plan',
             planId: 'plan-1',
@@ -685,6 +731,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             schemaVersion: 1,
             mutationId: 'delete-plan-1',
         });
+
         const mutation = request({
             kind: 'create-workout',
             workoutId: 'standalone-1',
@@ -719,6 +766,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
         db.seed('users/user-1/trainingActivityCompletionLinks/activity-link', {
             workoutId: deletedWorkout.id,
         });
+
         const mutation: MutateTrainingScheduleRequestV1 = {
             mutationId: 'permanent-delete',
             expectedRevisions: [
@@ -764,6 +812,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             structure: STRUCTURE,
             confirmPlanRangeExtension: false,
         });
+
         recreate.expectedRevisions[0].revision = 3;
         await expect(mutateTrainingScheduleForUser('user-1', recreate, {
             db: db as never,
@@ -776,6 +825,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
         db.seed('users/user-1/trainingPlanState/current', { ...createEmptyTrainingPlanState(), revision: 2 });
         db.seed(`users/user-1/scheduledWorkouts/${deletedWorkout.id}`, deletedWorkout);
         db.seed(`users/user-1/scheduledWorkouts/${deletedWorkout.id}/revisions/0000000002`, { revision: 2 });
+
         const mutation: MutateTrainingScheduleRequestV1 = {
             mutationId: 'cleanup-retry',
             expectedRevisions: [
@@ -784,6 +834,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
             ],
             operation: { kind: 'permanently-delete-workout', workoutId: deletedWorkout.id, confirmPermanentDeletion: true },
         };
+
         db.recursiveDelete.mockRejectedValueOnce(new Error('temporary cleanup failure'));
         await expect(mutateTrainingScheduleForUser('user-1', mutation, { db: db as never, nowMs: NOW_MS }))
             .rejects.toThrow('temporary cleanup failure');
