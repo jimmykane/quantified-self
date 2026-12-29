@@ -127,6 +127,20 @@ describe('group benchmark evidence', () => {
     expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
     expect(() => validateBenchmarkInterpretation(completed, input.evidence)).not.toThrow();
   });
+  it('describes a missing second saved total as insufficient comparable data', () => {
+    const testCase = cases[0], recordings = fixtures.recordingsFor(testCase);
+    const evidence = analyzeBenchmarkGroup([recordings[0], { ...recordings[1], totals: {} }], null, false);
+    const input = validateBenchmarkRequest({ ...fixtures.benchmarkRequest(testCase, api), evidence });
+    const distance = evidence.findings.find(finding => finding.type === 'Distance')!;
+    expect(distance).toMatchObject({ kind: 'quality', fact: 'summary' });
+    const output = interpretationFor(input);
+    output.findings = output.findings.filter(finding => finding.id !== distance.id);
+    output.metrics = output.metrics.filter(metric => metric.type !== 'Distance');
+    const completed = completeBenchmarkInterpretation(output, input);
+    const expected = 'There are insufficient comparable readings for this metric.';
+    expect(completed.findings.find(finding => finding.id === distance.id)?.interpretation).toBe(expected);
+    expect(completed.metrics.find(metric => metric.type === 'Distance')?.interpretation).toBe(expected);
+  });
   it('fails instead of inventing an AI analysis when no usable response is returned', () => {
     const input = request();
     expect(() => completeBenchmarkInterpretation({ summary: 'D99', metrics: [], findings: [] }, input)).toThrow('insufficient usable analysis');

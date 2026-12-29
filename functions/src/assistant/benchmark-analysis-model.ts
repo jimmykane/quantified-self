@@ -73,9 +73,13 @@ function measuredInterpretation(finding: BenchmarkFinding, language: BenchmarkAn
     case 'dropout': return language === 'sl' ? 'Zaznan je možen izpad signala.' : 'A possible signal dropout was detected.';
     case 'stuck': return language === 'sl' ? 'Signal ostaja nespremenjen v označenem obdobju.' : 'A recorded signal remains constant in the indicated period.';
     case 'cadence_lock': return language === 'sl' ? 'Zaznan je možen vpliv kadence na signal srčnega utripa.' : 'Possible cadence lock was detected in the heart rate signal.';
-    default: return finding.kind === 'agreement'
-      ? (language === 'sl' ? 'Primerljivi podatki kažejo relativno ujemanje.' : 'The comparable readings show relative agreement.')
-      : (language === 'sl' ? 'Med primerljivimi podatki so izmerjene razlike.' : 'There are measured differences between the comparable readings.');
+    default: {
+      if (finding.kind === 'quality') return language === 'sl' ? 'Za primerjavo ni dovolj primerljivih meritev.' : 'There are insufficient comparable readings for this metric.';
+
+      return finding.kind === 'agreement'
+        ? (language === 'sl' ? 'Primerljivi podatki kažejo relativno ujemanje.' : 'The comparable readings show relative agreement.')
+        : (language === 'sl' ? 'Med primerljivimi podatki so izmerjene razlike.' : 'There are measured differences between the comparable readings.');
+    }
   }
 }
 
