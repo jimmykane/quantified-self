@@ -30,6 +30,7 @@ describe('getUserCount authentication activity', () => {
         vi.setSystemTime(now);
         const beforeNow = (milliseconds: number) => new Date(now.getTime() - milliseconds).toISOString();
         const afterNow = (milliseconds: number) => new Date(now.getTime() + milliseconds).toISOString();
+
         const user = (uid: string, overrides: Record<string, unknown>) => ({
             uid,
             providerData: [],

@@ -65,15 +65,18 @@ const ACTIVITY_SYNC_DLQ_PREVIEW_LIMIT = 50;
 const ROUTE_DELIVERY_SYNC_DLQ_PREVIEW_LIMIT = 50;
 const ROUTE_SYNC_DLQ_PREVIEW_LIMIT = 50;
 const SLEEP_SYNC_DLQ_PREVIEW_LIMIT = 50;
+
 const SLEEP_PROVIDER_LABELS: Record<SleepProvider, string> = {
     [SLEEP_PROVIDERS.GarminAPI]: 'Garmin',
     [SLEEP_PROVIDERS.SuuntoApp]: 'Suunto',
     [SLEEP_PROVIDERS.COROSAPI]: 'COROS',
 };
+
 const SPORTS_LIB_REPARSE_MANUAL_HEAVY_RETRY_TASK_SUFFIX_PREFIX = 'manual';
 const SPORTS_LIB_REPARSE_STALE_PENDING_HEAVY_RETRY_THRESHOLD_MS = 30 * 60 * 1000;
 
 const DERIVED_METRICS_COORDINATOR_STATUSES = ['idle', 'queued', 'processing', 'failed'] as const;
+
 type DerivedMetricsCoordinatorStatus = typeof DERIVED_METRICS_COORDINATOR_STATUSES[number];
 
 function isDerivedMetricsCoordinatorStatus(value: unknown): value is DerivedMetricsCoordinatorStatus {
@@ -82,18 +85,23 @@ function isDerivedMetricsCoordinatorStatus(value: unknown): value is DerivedMetr
 
 function toFiniteEpochMs(value: unknown): number | null {
     const epochMs = toEpochMillis(value);
+
     if (epochMs !== null && Number.isFinite(epochMs)) {
         return epochMs;
     }
+
     const numericValue = Number(value);
+
     if (!Number.isFinite(numericValue)) {
         return null;
     }
+
     return numericValue;
 }
 
 function toFiniteNumberOrNull(value: unknown): number | null {
     const numericValue = Number(value);
+
     return Number.isFinite(numericValue) ? numericValue : null;
 }
 
@@ -103,11 +111,13 @@ function mapEventReparseOutcome(
     const data = doc.data() as SportsLibReparseJobDocData;
     const targetSportsLibVersion = `${data.targetSportsLibVersion || ''}`;
     const status = `${data.status || ''}`;
+
     const outcome = status === 'superseded'
         ? 'superseded'
         : (targetSportsLibVersion && targetSportsLibVersion !== SPORTS_LIB_REPARSE_TARGET_VERSION
             ? 'historical_failure'
             : 'active_failure');
+
     return {
         jobId: doc.id,
         uid: `${data.uid || ''}`,
@@ -133,6 +143,7 @@ async function getAdminCloudTaskQueueStats(queueId: string): Promise<CloudTaskQu
         };
     } catch (e) {
         logger.error(`Error getting Cloud Task stats for queue ${queueId}:`, e);
+
         return {
             queueId,
             pending: 0,
@@ -148,17 +159,21 @@ async function getActivitySyncBreakdownStats(
     value: 'historical' | 'direct' | 'manualUpload',
 ): Promise<ActivitySyncBreakdownStats> {
     const queue = db.collection(ACTIVITY_SYNC_QUEUE_COLLECTION_NAME).where(field, '==', value);
+
     const failed = db.collection('failed_jobs')
         .where('originalCollection', '==', ACTIVITY_SYNC_QUEUE_COLLECTION_NAME)
         .where(field, '==', value);
+
     const count = async (query: admin.firestore.Query, metric: keyof ActivitySyncBreakdownStats): Promise<number | null> => {
         try {
             return (await query.count().get()).data().count;
         } catch (error) {
             logger.error(`[admin/getQueueStats] Failed to count activity sync ${value} ${metric}:`, error);
+
             return null;
         }
     };
+
     const [pending, succeeded, stuck, manualReconciliationRequired, dead] = await Promise.all([
         count(queue.where('processed', '==', false).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT), 'pending'),
         count(queue.where('resultStatus', '==', 'success'), 'succeeded'),
@@ -166,6 +181,7 @@ async function getActivitySyncBreakdownStats(
         count(queue.where('resultStatus', '==', 'manual_reconciliation_required'), 'manualReconciliationRequired'),
         count(failed, 'dead'),
     ]);
+
     return { pending, succeeded, stuck, manualReconciliationRequired, dead };
 }
 
@@ -189,6 +205,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
 
     try {
         const db = admin.firestore();
+
         const {
             workoutQueue,
             trainingDeliveryQueue,
@@ -204,6 +221,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             derivedMetricsIngressQueue,
             derivedMetricsQueue,
         } = config.cloudtasks;
+
         const [
             workoutCloudTaskStats,
             trainingDeliveryCloudTaskStats,
@@ -233,7 +251,9 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             getAdminCloudTaskQueueStats(derivedMetricsIngressQueue),
             getAdminCloudTaskQueueStats(derivedMetricsQueue),
         ]);
+
         const reparseCloudTaskDepth = sportsLibReparseCloudTaskStats.pending + sportsLibReparseHeavyCloudTaskStats.pending;
+
         const totalCloudTaskDepth = workoutCloudTaskStats.pending
             + trainingDeliveryCloudTaskStats.pending
             + activitySyncCloudTaskStats.pending
@@ -246,6 +266,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             + sportsLibRouteReparseCloudTaskStats.pending
             + derivedMetricsIngressCloudTaskStats.pending
             + derivedMetricsCloudTaskStats.pending;
+
         const reparseJobsCollection = db.collection(SPORTS_LIB_REPARSE_JOBS_COLLECTION);
         const trainingDeliveryStats = getTrainingDeliveryQueueStats(db, Date.now());
         const routeReparseJobsCollection = db.collection(SPORTS_LIB_ROUTE_REPARSE_JOBS_COLLECTION);
@@ -267,22 +288,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         ] = await Promise.all([
             reparseJobsCollection.count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count total reparse jobs:`, e);
+
                 return null;
             }),
             reparseJobsCollection.where('status', '==', 'pending').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count pending reparse jobs:`, e);
+
                 return null;
             }),
             reparseJobsCollection.where('status', '==', 'processing').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count processing reparse jobs:`, e);
+
                 return null;
             }),
             reparseJobsCollection.where('status', '==', 'completed').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count completed reparse jobs:`, e);
+
                 return null;
             }),
             reparseJobsCollection.where('status', '==', 'failed').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count failed reparse jobs:`, e);
+
                 return null;
             }),
             reparseJobsCollection
@@ -292,34 +318,42 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .get()
                 .catch(e => {
                     logger.error(`[admin/getQueueStats] Failed to count current-target failed reparse jobs:`, e);
+
                     return null;
                 }),
             reparseJobsCollection.where('status', '==', 'superseded').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count superseded reparse jobs:`, e);
+
                 return null;
             }),
             routeReparseJobsCollection.count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count total route reparse jobs:`, e);
+
                 return null;
             }),
             routeReparseJobsCollection.where('status', '==', 'pending').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count pending route reparse jobs:`, e);
+
                 return null;
             }),
             routeReparseJobsCollection.where('status', '==', 'processing').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count processing route reparse jobs:`, e);
+
                 return null;
             }),
             routeReparseJobsCollection.where('status', '==', 'completed').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count completed route reparse jobs:`, e);
+
                 return null;
             }),
             routeReparseJobsCollection.where('status', '==', 'skipped').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count skipped route reparse jobs:`, e);
+
                 return null;
             }),
             routeReparseJobsCollection.where('status', '==', 'failed').count().get().catch(e => {
                 logger.error(`[admin/getQueueStats] Failed to count failed route reparse jobs:`, e);
+
                 return null;
             }),
         ]);
@@ -330,6 +364,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             .catch(e => {
                 // Keep queue observability available even if coordinator aggregation fails (e.g. missing index/transient read issue).
                 logger.error('[admin/getQueueStats] Failed to query derived metrics coordinators:', e);
+
                 return null;
             });
 
@@ -342,6 +377,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             failed: 0,
             total: 0,
         };
+
         const derivedFailures: DerivedMetricsFailurePreview[] = [];
         const nowMs = Date.now();
 
@@ -353,18 +389,22 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             const requestedAtMs = toFiniteEpochMs(rawData.requestedAtMs);
             const startedAtMs = toFiniteEpochMs(rawData.startedAtMs);
             const updatedAtMs = Math.max(0, toFiniteEpochMs(rawData.updatedAtMs) ?? 0);
+
             const dirtyMetricKinds = normalizeDerivedMetricKindsStrict(
                 Array.isArray(rawData.dirtyMetricKinds) ? rawData.dirtyMetricKinds : [],
             );
+
             const lastError = `${rawData.lastError || ''}`.trim();
             const uid = `${doc.ref.parent?.parent?.id || ''}`.trim();
             derivedCoordinatorCounts.total += 1;
 
             const queuedSinceMs = requestedAtMs ?? updatedAtMs;
             const processingSinceMs = startedAtMs ?? updatedAtMs;
+
             const isStaleQueued = status === 'queued'
                 && Number.isFinite(queuedSinceMs)
                 && (nowMs - queuedSinceMs) >= DERIVED_METRICS_STALE_QUEUED_THRESHOLD_MS;
+
             const isStaleProcessing = status === 'processing'
                 && Number.isFinite(processingSinceMs)
                 && (nowMs - processingSinceMs) >= DERIVED_METRICS_STALE_PROCESSING_THRESHOLD_MS;
@@ -376,9 +416,11 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 if (isStaleQueued) {
                     derivedCoordinatorCounts.staleQueued += 1;
                 }
+
                 if (isStaleProcessing) {
                     derivedCoordinatorCounts.staleProcessing += 1;
                 }
+
                 return;
             }
 
@@ -408,35 +450,46 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
 
         const checkpointSnapshot = await admin.firestore().doc(SPORTS_LIB_REPARSE_CHECKPOINT_PATH).get().catch(e => {
             logger.error('[admin/getQueueStats] Failed to read sports-lib reparse checkpoint:', e);
+
             return null;
         });
+
         const checkpointData = checkpointSnapshot?.data() as Record<string, unknown> | undefined;
+
         // Do not turn a failed checkpoint read into apparently valid code defaults. The admin UI
         // must be able to distinguish "no persisted setting" from "current setting unavailable"
         // before it offers a write control.
         const effectiveReparseSettings = checkpointSnapshot
             ? resolveSportsLibReparseRuntimeSettings(checkpointData)
             : null;
+
         const checkpointOverrideCursors = checkpointData?.overrideCursorByUid;
+
         const overrideCursorByUid = (checkpointOverrideCursors
             && typeof checkpointOverrideCursors === 'object'
             && !Array.isArray(checkpointOverrideCursors))
             ? (checkpointOverrideCursors as Record<string, unknown>)
             : {};
+
         const overrideUsersInProgress = effectiveReparseSettings?.uidAllowlist
             ? Array.from(effectiveReparseSettings.uidAllowlist)
                 .filter(uid => typeof overrideCursorByUid[uid] === 'string' && !!overrideCursorByUid[uid])
                 .length
             : 0;
+
         const routeCheckpointSnapshot = await admin.firestore().doc(SPORTS_LIB_ROUTE_REPARSE_CHECKPOINT_DOC_PATH).get().catch(e => {
             logger.error('[admin/getQueueStats] Failed to read sports-lib route reparse checkpoint:', e);
+
             return null;
         });
+
         const routeCheckpointData = routeCheckpointSnapshot?.data() as Record<string, unknown> | undefined;
         const routeCheckpointOverrideCursors = routeCheckpointData?.overrideCursorByUid;
+
         const routeOverrideCursorByUid = (routeCheckpointOverrideCursors && typeof routeCheckpointOverrideCursors === 'object')
             ? (routeCheckpointOverrideCursors as Record<string, string | null>)
             : {};
+
         const routeOverrideUsersInProgress = Object.values(routeOverrideCursorByUid).filter(cursor => !!cursor).length;
 
         const [currentTargetReparseFailuresSnapshot, recentReparseJobsSnapshot] = await Promise.all([
@@ -447,6 +500,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .get()
                 .catch(e => {
                     logger.error('[admin/getQueueStats] Failed to load current-target reparse failures:', e);
+
                     return null;
                 }),
             reparseJobsCollection
@@ -456,11 +510,14 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .get()
                 .catch(e => {
                     logger.error('[admin/getQueueStats] Failed to load recent reparse jobs:', e);
+
                     return null;
                 }),
         ]);
+
         const recentReparseFailures: EventReparseFailurePreview[] = [];
         const includedReparseJobIds = new Set<string>();
+
         for (const doc of [
             ...(currentTargetReparseFailuresSnapshot?.docs || []),
             ...(recentReparseJobsSnapshot?.docs || []),
@@ -468,9 +525,11 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             if (includedReparseJobIds.has(doc.id)) {
                 continue;
             }
+
             includedReparseJobIds.add(doc.id);
             recentReparseFailures.push(mapEventReparseOutcome(doc));
         }
+
         const recentRouteReparseJobsSnapshot = await routeReparseJobsCollection
             .where('status', '==', 'failed')
             .orderBy('updatedAt', 'desc')
@@ -478,8 +537,10 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             .get()
             .catch(e => {
                 logger.error('[admin/getQueueStats] Failed to load recent route reparse jobs:', e);
+
                 return null;
             });
+
         const recentRouteReparseFailures = (recentRouteReparseJobsSnapshot?.docs || [])
             .map(doc => ({
                 data: doc.data() as SportsLibRouteReparseJobDocData,
@@ -521,46 +582,57 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         ] = await Promise.all([
             activitySyncCollection.where('processed', '==', false).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync pending jobs:', e);
+
                 return null;
             }),
             activitySyncCollection.where('resultStatus', '==', 'success').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync succeeded jobs:', e);
+
                 return null;
             }),
             activitySyncCollection.where('resultStatus', '==', 'manual_reconciliation_required').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync jobs requiring manual reconciliation:', e);
+
                 return null;
             }),
             activitySyncCollection.where('processed', '==', false).where('retryCount', '>=', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync stuck jobs:', e);
+
                 return null;
             }),
             activitySyncCollection.where('processed', '==', false).where('retryCount', '<', 4).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync retry bucket 0-3:', e);
+
                 return null;
             }),
             activitySyncCollection.where('processed', '==', false).where('retryCount', '>=', 4).where('retryCount', '<', 8).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync retry bucket 4-7:', e);
+
                 return null;
             }),
             activitySyncCollection.where('processed', '==', false).where('retryCount', '>=', 8).where('retryCount', '<', 10).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync retry bucket 8-9:', e);
+
                 return null;
             }),
             activitySyncCollection.where('processed', '==', false).where('retryCount', '>=', 10).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync retry bucket 10-19:', e);
+
                 return null;
             }),
             activitySyncCollection.where('successProcessedAt', '>', ONE_HOUR_AGO).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync throughput:', e);
+
                 return null;
             }),
             activitySyncCollection.where('processed', '==', false).orderBy('dateCreated', 'asc').limit(1).get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to query oldest activity sync pending job:', e);
+
                 return null;
             }),
             db.collection('failed_jobs').where('originalCollection', '==', ACTIVITY_SYNC_QUEUE_COLLECTION_NAME).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count activity sync dead-letter jobs:', e);
+
                 return null;
             }),
         ]);
@@ -570,27 +642,34 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         const activitySyncManualReconciliationRequired = activitySyncManualReconciliationSnap?.data().count || 0;
         const activitySyncStuck = activitySyncStuckSnap?.data().count || 0;
         const activitySyncDead = activitySyncDeadSnap?.data().count || 0;
+
         const activitySyncRetryHistogram = {
             '0-3': activitySyncRetry0to3Snap?.data().count || 0,
             '4-7': activitySyncRetry4to7Snap?.data().count || 0,
             '8-9': activitySyncRetry8to9Snap?.data().count || 0,
             '10-19': activitySyncRetry10to19Snap?.data().count || 0,
         };
+
         const activitySyncThroughput = activitySyncThroughputSnap?.data().count || 0;
+
         const [historicalActivitySync, manualUploadActivitySync, directActivitySync] = await Promise.all([
             getActivitySyncBreakdownStats(db, 'deliveryMode', 'historical'),
             getActivitySyncBreakdownStats(db, 'sourceServiceName', 'manualUpload'),
             getActivitySyncBreakdownStats(db, 'deliveryMode', 'direct'),
         ]);
+
         let activitySyncMaxLagMs = 0;
+
         const activitySyncOldestPendingDate = activitySyncOldestPendingSnap?.empty === false
             ? activitySyncOldestPendingSnap.docs[0]?.data()?.dateCreated
             : null;
+
         if (activitySyncOldestPendingDate) {
             activitySyncMaxLagMs = Math.max(0, Date.now() - activitySyncOldestPendingDate);
         }
 
         const routeDeliverySyncCollection = db.collection(ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME);
+
         const [
             routeDeliverySyncPendingSnap,
             routeDeliverySyncSucceededSnap,
@@ -607,50 +686,62 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         ] = await Promise.all([
             routeDeliverySyncCollection.where('processed', '==', false).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync pending jobs:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('resultStatus', '==', 'success').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync succeeded jobs:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('resultStatus', '==', 'skipped').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync skipped jobs:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('resultStatus', '==', 'manual_reconciliation_required').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync jobs requiring manual reconciliation:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('processed', '==', false).where('retryCount', '>=', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync stuck jobs:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('processed', '==', false).where('retryCount', '<', 4).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync retry bucket 0-3:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('processed', '==', false).where('retryCount', '>=', 4).where('retryCount', '<', 8).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync retry bucket 4-7:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('processed', '==', false).where('retryCount', '>=', 8).where('retryCount', '<', 10).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync retry bucket 8-9:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('processed', '==', false).where('retryCount', '>=', 10).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync retry bucket 10-19:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('successProcessedAt', '>', ONE_HOUR_AGO).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync throughput:', e);
+
                 return null;
             }),
             routeDeliverySyncCollection.where('processed', '==', false).orderBy('dateCreated', 'asc').limit(1).get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to query oldest route delivery sync pending job:', e);
+
                 return null;
             }),
             db.collection('failed_jobs').where('originalCollection', '==', ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route delivery sync dead-letter jobs:', e);
+
                 return null;
             }),
         ]);
@@ -661,22 +752,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         const routeDeliverySyncManualReconciliationRequired = routeDeliverySyncManualReconciliationSnap?.data().count || 0;
         const routeDeliverySyncStuck = routeDeliverySyncStuckSnap?.data().count || 0;
         const routeDeliverySyncDead = routeDeliverySyncDeadSnap?.data().count || 0;
+
         const routeDeliverySyncRetryHistogram = {
             '0-3': routeDeliverySyncRetry0to3Snap?.data().count || 0,
             '4-7': routeDeliverySyncRetry4to7Snap?.data().count || 0,
             '8-9': routeDeliverySyncRetry8to9Snap?.data().count || 0,
             '10-19': routeDeliverySyncRetry10to19Snap?.data().count || 0,
         };
+
         const routeDeliverySyncThroughput = routeDeliverySyncThroughputSnap?.data().count || 0;
         let routeDeliverySyncMaxLagMs = 0;
+
         const routeDeliverySyncOldestPendingDate = routeDeliverySyncOldestPendingSnap?.empty === false
             ? routeDeliverySyncOldestPendingSnap.docs[0]?.data()?.dateCreated
             : null;
+
         if (routeDeliverySyncOldestPendingDate) {
             routeDeliverySyncMaxLagMs = Math.max(0, Date.now() - routeDeliverySyncOldestPendingDate);
         }
 
         const routeSyncCollection = db.collection(ROUTE_SYNC_QUEUE_COLLECTION_NAME);
+
         const [
             routeSyncPendingSnap,
             routeSyncSucceededSnap,
@@ -692,46 +788,57 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         ] = await Promise.all([
             routeSyncCollection.where('processed', '==', false).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync pending jobs:', e);
+
                 return null;
             }),
             routeSyncCollection.where('resultStatus', '==', 'success').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync succeeded jobs:', e);
+
                 return null;
             }),
             routeSyncCollection.where('resultStatus', '==', 'skipped').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync skipped jobs:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processed', '==', false).where('retryCount', '>=', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync stuck jobs:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processed', '==', false).where('retryCount', '<', 4).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync retry bucket 0-3:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processed', '==', false).where('retryCount', '>=', 4).where('retryCount', '<', 8).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync retry bucket 4-7:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processed', '==', false).where('retryCount', '>=', 8).where('retryCount', '<', 10).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync retry bucket 8-9:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processed', '==', false).where('retryCount', '>=', 10).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync retry bucket 10-19:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processedAt', '>', ONE_HOUR_AGO).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync throughput:', e);
+
                 return null;
             }),
             routeSyncCollection.where('processed', '==', false).orderBy('dateCreated', 'asc').limit(1).get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to query oldest route sync pending job:', e);
+
                 return null;
             }),
             db.collection('failed_jobs').where('originalCollection', '==', ROUTE_SYNC_QUEUE_COLLECTION_NAME).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count route sync dead-letter jobs:', e);
+
                 return null;
             }),
         ]);
@@ -741,22 +848,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         const routeSyncSkipped = routeSyncSkippedSnap?.data().count || 0;
         const routeSyncStuck = routeSyncStuckSnap?.data().count || 0;
         const routeSyncDead = routeSyncDeadSnap?.data().count || 0;
+
         const routeSyncRetryHistogram = {
             '0-3': routeSyncRetry0to3Snap?.data().count || 0,
             '4-7': routeSyncRetry4to7Snap?.data().count || 0,
             '8-9': routeSyncRetry8to9Snap?.data().count || 0,
             '10-19': routeSyncRetry10to19Snap?.data().count || 0,
         };
+
         const routeSyncThroughput = routeSyncThroughputSnap?.data().count || 0;
         let routeSyncMaxLagMs = 0;
+
         const routeSyncOldestPendingDate = routeSyncOldestPendingSnap?.empty === false
             ? routeSyncOldestPendingSnap.docs[0]?.data()?.dateCreated
             : null;
+
         if (routeSyncOldestPendingDate) {
             routeSyncMaxLagMs = Math.max(0, Date.now() - routeSyncOldestPendingDate);
         }
 
         const sleepSyncCollection = db.collection(SLEEP_SYNC_QUEUE_COLLECTION_NAME);
+
         const [
             sleepSyncPendingSnap,
             sleepSyncSucceededSnap,
@@ -772,46 +884,57 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         ] = await Promise.all([
             sleepSyncCollection.where('processed', '==', false).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync pending jobs:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('resultStatus', '==', 'success').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync succeeded jobs:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('resultStatus', '==', 'provider_disabled').count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync provider-disabled jobs:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processed', '==', false).where('retryCount', '>=', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync stuck jobs:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processed', '==', false).where('retryCount', '<', 4).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync retry bucket 0-3:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processed', '==', false).where('retryCount', '>=', 4).where('retryCount', '<', 8).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync retry bucket 4-7:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processed', '==', false).where('retryCount', '>=', 8).where('retryCount', '<', 10).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync retry bucket 8-9:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processed', '==', false).where('retryCount', '>=', 10).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync retry bucket 10-19:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processedAt', '>', ONE_HOUR_AGO).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync throughput:', e);
+
                 return null;
             }),
             sleepSyncCollection.where('processed', '==', false).orderBy('dateCreated', 'asc').limit(1).get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to query oldest sleep sync pending job:', e);
+
                 return null;
             }),
             db.collection('failed_jobs').where('originalCollection', '==', SLEEP_SYNC_QUEUE_COLLECTION_NAME).count().get().catch(e => {
                 logger.error('[admin/getQueueStats] Failed to count sleep sync dead-letter jobs:', e);
+
                 return null;
             }),
         ]);
@@ -821,23 +944,28 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
         const sleepSyncProviderDisabled = sleepSyncProviderDisabledSnap?.data().count || 0;
         const sleepSyncStuck = sleepSyncStuckSnap?.data().count || 0;
         const sleepSyncDead = sleepSyncDeadSnap?.data().count || 0;
+
         const sleepSyncRetryHistogram = {
             '0-3': sleepSyncRetry0to3Snap?.data().count || 0,
             '4-7': sleepSyncRetry4to7Snap?.data().count || 0,
             '8-9': sleepSyncRetry8to9Snap?.data().count || 0,
             '10-19': sleepSyncRetry10to19Snap?.data().count || 0,
         };
+
         const sleepSyncThroughput = sleepSyncThroughputSnap?.data().count || 0;
         let sleepSyncMaxLagMs = 0;
+
         const sleepSyncOldestPendingDate = sleepSyncOldestPendingSnap?.empty === false
             ? sleepSyncOldestPendingSnap.docs[0]?.data()?.dateCreated
             : null;
+
         if (sleepSyncOldestPendingDate) {
             sleepSyncMaxLagMs = Math.max(0, Date.now() - sleepSyncOldestPendingDate);
         }
 
         const sleepProviderStats = await Promise.all(Object.values(SLEEP_PROVIDERS).map(async (provider) => {
             const providerQuery = sleepSyncCollection.where('provider', '==', provider);
+
             const [
                 providerPendingSnap,
                 providerSucceededSnap,
@@ -847,18 +975,22 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
             ] = await Promise.all([
                 providerQuery.where('processed', '==', false).where('retryCount', '<', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                     logger.error(`[admin/getQueueStats] Failed to count sleep sync pending jobs for ${provider}:`, e);
+
                     return null;
                 }),
                 providerQuery.where('resultStatus', '==', 'success').count().get().catch(e => {
                     logger.error(`[admin/getQueueStats] Failed to count sleep sync succeeded jobs for ${provider}:`, e);
+
                     return null;
                 }),
                 providerQuery.where('resultStatus', '==', 'provider_disabled').count().get().catch(e => {
                     logger.error(`[admin/getQueueStats] Failed to count sleep sync provider-disabled jobs for ${provider}:`, e);
+
                     return null;
                 }),
                 providerQuery.where('processed', '==', false).where('retryCount', '>=', PROVIDER_MAX_RETRY_COUNT).count().get().catch(e => {
                     logger.error(`[admin/getQueueStats] Failed to count sleep sync stuck jobs for ${provider}:`, e);
+
                     return null;
                 }),
                 db.collection('failed_jobs')
@@ -868,6 +1000,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                     .get()
                     .catch(e => {
                         logger.error(`[admin/getQueueStats] Failed to count sleep sync dead-letter jobs for ${provider}:`, e);
+
                         return null;
                     }),
             ]);
@@ -916,10 +1049,13 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
 
                 // Max Lag (Oldest pending item)
                 const oldestPendingSnap = await col.where('processed', '==', false).orderBy('dateCreated', 'asc').limit(1).get();
+
                 if (!oldestPendingSnap.empty) {
                     const oldestDate = oldestPendingSnap.docs[0].data().dateCreated;
+
                     if (oldestDate) {
                         const lag = Date.now() - oldestDate;
+
                         if (lag > maxLagMs) maxLagMs = lag;
                     }
                 }
@@ -941,6 +1077,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .where('originalCollection', 'in', collections)
                 .count()
                 .get();
+
             const providerDead = deadSnap.data().count;
 
             totalPending += providerPending;
@@ -982,11 +1119,13 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                     .get()
                     .catch(async (e) => {
                         logger.error('[admin/getQueueStats] Failed to load ordered ingestion DLQ preview:', e);
+
                         return ingestionDlqQuery
                             .limit(INGESTION_DLQ_PREVIEW_LIMIT)
                             .get()
                             .catch(fallbackError => {
                                 logger.error('[admin/getQueueStats] Failed to load fallback ingestion DLQ preview:', fallbackError);
+
                                 return null;
                             });
                     })
@@ -1019,22 +1158,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .map(([error, count]) => ({ error, count }));
 
             const activitySyncDlqQuery = dlqCol.where('originalCollection', '==', ACTIVITY_SYNC_QUEUE_COLLECTION_NAME);
+
             const activitySyncRecentDlqSnap = await activitySyncDlqQuery
                 .orderBy('failedAt', 'desc')
                 .limit(ACTIVITY_SYNC_DLQ_PREVIEW_LIMIT)
                 .get()
                 .catch(async (e) => {
                     logger.error('[admin/getQueueStats] Failed to load ordered activity sync DLQ preview:', e);
+
                     return activitySyncDlqQuery
                         .limit(ACTIVITY_SYNC_DLQ_PREVIEW_LIMIT)
                         .get()
                         .catch(fallbackError => {
                             logger.error('[admin/getQueueStats] Failed to load fallback activity sync DLQ preview:', fallbackError);
+
                             return null;
                         });
                 });
+
             const activitySyncContextCounts: Record<string, number> = {};
             const activitySyncErrorCounts: Record<string, number> = {};
+
             for (const doc of (activitySyncRecentDlqSnap?.docs || [])) {
                 const data = doc.data();
                 const context = `${data.context || 'UNKNOWN'}`;
@@ -1042,6 +1186,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 activitySyncContextCounts[context] = (activitySyncContextCounts[context] || 0) + 1;
                 activitySyncErrorCounts[errorMsg] = (activitySyncErrorCounts[errorMsg] || 0) + 1;
             }
+
             activitySyncByContext = Object.entries(activitySyncContextCounts)
                 .map(([context, count]) => ({ context, count }))
                 .sort((a, b) => b.count - a.count);
@@ -1051,22 +1196,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .map(([error, count]) => ({ error, count }));
 
             const routeDeliverySyncDlqQuery = dlqCol.where('originalCollection', '==', ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME);
+
             const routeDeliverySyncRecentDlqSnap = await routeDeliverySyncDlqQuery
                 .orderBy('failedAt', 'desc')
                 .limit(ROUTE_DELIVERY_SYNC_DLQ_PREVIEW_LIMIT)
                 .get()
                 .catch(async (e) => {
                     logger.error('[admin/getQueueStats] Failed to load ordered route delivery sync DLQ preview:', e);
+
                     return routeDeliverySyncDlqQuery
                         .limit(ROUTE_DELIVERY_SYNC_DLQ_PREVIEW_LIMIT)
                         .get()
                         .catch(fallbackError => {
                             logger.error('[admin/getQueueStats] Failed to load fallback route delivery sync DLQ preview:', fallbackError);
+
                             return null;
                         });
                 });
+
             const routeDeliverySyncContextCounts: Record<string, number> = {};
             const routeDeliverySyncErrorCounts: Record<string, number> = {};
+
             for (const doc of (routeDeliverySyncRecentDlqSnap?.docs || [])) {
                 const data = doc.data();
                 const context = `${data.context || 'UNKNOWN'}`;
@@ -1074,6 +1224,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 routeDeliverySyncContextCounts[context] = (routeDeliverySyncContextCounts[context] || 0) + 1;
                 routeDeliverySyncErrorCounts[errorMsg] = (routeDeliverySyncErrorCounts[errorMsg] || 0) + 1;
             }
+
             routeDeliverySyncByContext = Object.entries(routeDeliverySyncContextCounts)
                 .map(([context, count]) => ({ context, count }))
                 .sort((a, b) => b.count - a.count);
@@ -1083,22 +1234,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .map(([error, count]) => ({ error, count }));
 
             const routeSyncDlqQuery = dlqCol.where('originalCollection', '==', ROUTE_SYNC_QUEUE_COLLECTION_NAME);
+
             const routeSyncRecentDlqSnap = await routeSyncDlqQuery
                 .orderBy('failedAt', 'desc')
                 .limit(ROUTE_SYNC_DLQ_PREVIEW_LIMIT)
                 .get()
                 .catch(async (e) => {
                     logger.error('[admin/getQueueStats] Failed to load ordered route sync DLQ preview:', e);
+
                     return routeSyncDlqQuery
                         .limit(ROUTE_SYNC_DLQ_PREVIEW_LIMIT)
                         .get()
                         .catch(fallbackError => {
                             logger.error('[admin/getQueueStats] Failed to load fallback route sync DLQ preview:', fallbackError);
+
                             return null;
                         });
                 });
+
             const routeSyncContextCounts: Record<string, number> = {};
             const routeSyncErrorCounts: Record<string, number> = {};
+
             for (const doc of (routeSyncRecentDlqSnap?.docs || [])) {
                 const data = doc.data();
                 const context = `${data.context || 'UNKNOWN'}`;
@@ -1106,6 +1262,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 routeSyncContextCounts[context] = (routeSyncContextCounts[context] || 0) + 1;
                 routeSyncErrorCounts[errorMsg] = (routeSyncErrorCounts[errorMsg] || 0) + 1;
             }
+
             routeSyncByContext = Object.entries(routeSyncContextCounts)
                 .map(([context, count]) => ({ context, count }))
                 .sort((a, b) => b.count - a.count);
@@ -1115,22 +1272,27 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 .map(([error, count]) => ({ error, count }));
 
             const sleepSyncDlqQuery = dlqCol.where('originalCollection', '==', SLEEP_SYNC_QUEUE_COLLECTION_NAME);
+
             const sleepSyncRecentDlqSnap = await sleepSyncDlqQuery
                 .orderBy('failedAt', 'desc')
                 .limit(SLEEP_SYNC_DLQ_PREVIEW_LIMIT)
                 .get()
                 .catch(async (e) => {
                     logger.error('[admin/getQueueStats] Failed to load ordered sleep sync DLQ preview:', e);
+
                     return sleepSyncDlqQuery
                         .limit(SLEEP_SYNC_DLQ_PREVIEW_LIMIT)
                         .get()
                         .catch(fallbackError => {
                             logger.error('[admin/getQueueStats] Failed to load fallback sleep sync DLQ preview:', fallbackError);
+
                             return null;
                         });
                 });
+
             const sleepSyncContextCounts: Record<string, number> = {};
             const sleepSyncErrorCounts: Record<string, number> = {};
+
             for (const doc of (sleepSyncRecentDlqSnap?.docs || [])) {
                 const data = doc.data();
                 const context = `${data.context || 'UNKNOWN'}`;
@@ -1138,6 +1300,7 @@ export const getQueueStats = onAdminCall<GetQueueStatsRequest, QueueStatsRespons
                 sleepSyncContextCounts[context] = (sleepSyncContextCounts[context] || 0) + 1;
                 sleepSyncErrorCounts[errorMsg] = (sleepSyncErrorCounts[errorMsg] || 0) + 1;
             }
+
             sleepSyncByContext = Object.entries(sleepSyncContextCounts)
                 .map(([context, count]) => ({ context, count }))
                 .sort((a, b) => b.count - a.count);
@@ -1332,6 +1495,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
     memory: '256MiB',
 }, async (request) => {
     const jobId = `${request.data?.jobId || ''}`.trim();
+
     if (!jobId) {
         throw new HttpsError('invalid-argument', 'jobId is required.');
     }
@@ -1340,8 +1504,10 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
     const jobRef = db.collection(SPORTS_LIB_REPARSE_JOBS_COLLECTION).doc(jobId);
     const allowPendingStale = request.data?.allowPendingStale === true;
     const nowMs = Date.now();
+
     const claimedRetry = await db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(jobRef);
+
         if (!snapshot.exists) {
             throw new HttpsError('not-found', `Reparse job ${jobId} was not found.`);
         }
@@ -1349,11 +1515,13 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
         const jobData = snapshot.data() as SportsLibReparseJobDocData;
         const status = `${jobData.status || ''}`;
         const enqueuedAtMs = toFiniteEpochMs(jobData.enqueuedAt);
+
         const isStalePendingHeavy = allowPendingStale
             && status === 'pending'
             && jobData.processingTier === SPORTS_LIB_REPARSE_PROCESSING_TIERS.Heavy
             && enqueuedAtMs !== null
             && nowMs - enqueuedAtMs >= SPORTS_LIB_REPARSE_STALE_PENDING_HEAVY_RETRY_THRESHOLD_MS;
+
         if (status !== 'failed' && !isStalePendingHeavy) {
             throw new HttpsError(
                 'failed-precondition',
@@ -1362,6 +1530,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
         }
 
         const targetSportsLibVersion = `${jobData.targetSportsLibVersion || ''}`.trim();
+
         if (targetSportsLibVersion && targetSportsLibVersion !== SPORTS_LIB_REPARSE_TARGET_VERSION) {
             throw new HttpsError(
                 'failed-precondition',
@@ -1371,11 +1540,13 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
         }
 
         const uid = `${jobData.uid || ''}`.trim();
+
         if (!uid) {
             throw new HttpsError('failed-precondition', `Reparse job ${jobId} is missing uid.`);
         }
 
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
         } catch (error) {
@@ -1386,6 +1557,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
             });
             throw new HttpsError('unavailable', `Could not verify user deletion state for ${uid}.`);
         }
+
         if (deletionGuard.shouldSkip) {
             logger.info('[admin/retrySportsLibReparseHeavyJob] Skipping heavy retry because user is missing or deletion is in progress.', {
                 jobId,
@@ -1433,6 +1605,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
     };
 
     let deletionGuardBeforeEnqueue;
+
     try {
         deletionGuardBeforeEnqueue = await getUserDeletionGuardState(db, claimedRetry.uid);
     } catch (error) {
@@ -1445,6 +1618,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
         await restoreFailedRetryClaim(`Could not verify user deletion state before enqueue: ${errorMessage}`);
         throw new HttpsError('unavailable', `Could not verify user deletion state for ${claimedRetry.uid}.`);
     }
+
     if (deletionGuardBeforeEnqueue.shouldSkip) {
         logger.info('[admin/retrySportsLibReparseHeavyJob] Skipping heavy retry enqueue because user is missing or deletion is in progress.', {
             jobId,
@@ -1460,14 +1634,17 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
         const taskCreated = await enqueueSportsLibReparseHeavyTask(jobId, {
             taskNameSuffix: `${SPORTS_LIB_REPARSE_MANUAL_HEAVY_RETRY_TASK_SUFFIX_PREFIX}-${Date.now()}-${randomUUID()}`,
         });
+
         if (!taskCreated) {
             throw new Error(`Manual heavy reparse retry task already exists for job ${jobId}.`);
         }
+
         logger.info('[admin/retrySportsLibReparseHeavyJob] Enqueued heavy reparse retry.', {
             jobId,
             taskCreated,
             recoveredStalePending: claimedRetry.recoveredStalePending,
         });
+
         return {
             success: true,
             jobId,
@@ -1476,6 +1653,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : `${error}`;
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardState(db, claimedRetry.uid);
         } catch (guardError) {
@@ -1488,6 +1666,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
             await restoreFailedRetryClaim(`Could not verify user deletion state before restoring failed status: ${guardErrorMessage}`);
             throw new HttpsError('unavailable', `Could not verify user deletion state for ${claimedRetry.uid}.`);
         }
+
         if (deletionGuard.shouldSkip) {
             logger.info('[admin/retrySportsLibReparseHeavyJob] Skipping failed-status restore because user is missing or deletion is in progress.', {
                 jobId,
@@ -1498,6 +1677,7 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
             await db.recursiveDelete(jobRef);
             throw new HttpsError('failed-precondition', `User ${claimedRetry.uid} is missing or deletion is in progress.`);
         }
+
         await restoreFailedRetryClaim(errorMessage);
         logger.error('[admin/retrySportsLibReparseHeavyJob] Failed to enqueue heavy retry.', {
             jobId,
@@ -1510,13 +1690,19 @@ export const retrySportsLibReparseHeavyJob = onAdminCall<
 async function getConnectionHistoryMonitoring(db: admin.firestore.Firestore): Promise<{ pending: number; finished: number; failed: number; maxLagMs: number } | null> {
     try {
         const queue = db.collection(CONNECTION_HISTORY_COLLECTION);
+
         const [pending, finished, failed, oldest] = await Promise.all([
             queue.where('processed', '==', false).count().get(),
             queue.where('processed', '==', true).count().get(),
             queue.where('failed', '==', true).count().get(),
             queue.where('processed', '==', false).orderBy('dateCreated').limit(1).get(),
         ]);
+
         return { pending: pending.data().count, finished: finished.data().count, failed: failed.data().count,
             maxLagMs: oldest.empty ? 0 : Math.max(0, Date.now() - Number(oldest.docs[0].data().dateCreated)) };
-    } catch { logger.warn('[ConnectionHistory]', { event: 'monitoring_unavailable' }); return null; }
+    } catch {
+        logger.warn('[ConnectionHistory]', { event: 'monitoring_unavailable' });
+
+        return null;
+    }
 }

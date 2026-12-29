@@ -1,0 +1,32 @@
+name: Classify version change
+
+on:
+  workflow_call:
+    outputs:
+      candidate:
+        value: ${{ jobs.classify.outputs.candidate }}
+      version_only:
+        value: ${{ jobs.classify.outputs.version_only }}
+      route:
+        value: ${{ jobs.classify.outputs.route }}
+
+permissions:
+  contents: read
+
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      candidate: ${{ steps.change.outputs.candidate }}
+      version_only: ${{ steps.change.outputs.version_only }}
+      route: ${{ steps.change.outputs.route }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: change
+        run: node tools/version-only-ci.mjs

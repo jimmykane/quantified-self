@@ -18,14 +18,17 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockTotalCount = vi.fn().mockResolvedValue({
             data: () => ({ count: 150 })
         });
+
         const mockOnboardingCount = vi.fn().mockResolvedValue({
             data: () => ({ count: 40 })
         });
+
         const mockActiveSubscriptionsGet = vi.fn().mockResolvedValue({
             docs: [
                 ...Array.from({ length: 50 }, (_, index) => ({
@@ -48,9 +51,11 @@ describe('getUserCount Cloud Function', () => {
                 }))
             ]
         });
+
         const mockEventCountGet = vi.fn().mockResolvedValue({
             data: () => ({ count: 1_000_000 })
         });
+
         const mockRouteCountGet = vi.fn().mockResolvedValue({
             data: () => ({ count: 25_000 })
         });
@@ -60,9 +65,11 @@ describe('getUserCount Cloud Function', () => {
             where: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnValue({ get: mockActiveSubscriptionsGet })
         };
+
         const mockEventsQuery = {
             count: vi.fn().mockReturnValue({ get: mockEventCountGet })
         };
+
         const mockRoutesQuery = {
             count: vi.fn().mockReturnValue({ get: mockRouteCountGet })
         };
@@ -80,16 +87,20 @@ describe('getUserCount Cloud Function', () => {
                     })
                 };
             }
+
             if (name === 'subscriptions') {
                 // This handles collectionGroup('subscriptions')
                 return mockQuery;
             }
+
             if (name === 'events') {
                 return mockEventsQuery;
             }
+
             if (name === 'routes') {
                 return mockRoutesQuery;
             }
+
             return {};
         });
 
@@ -127,12 +138,15 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 0 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 0 }) });
+
         const mockEventsCountGet = vi.fn().mockRejectedValue(new Error('event count failed'));
+
         const mockSubscriptionQuery = {
             where: vi.fn().mockReturnThis(),
             count: vi.fn().mockReturnValue({ get: mockCountGet }),
@@ -152,14 +166,17 @@ describe('getUserCount Cloud Function', () => {
                     })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'events') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                 };
             }
+
             return {};
         });
 
@@ -178,13 +195,16 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 0 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 0 }) });
+
         const mockEventsCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 10 }) });
         const mockRoutesCountGet = vi.fn().mockRejectedValue(new Error('route count failed'));
+
         const mockSubscriptionQuery = {
             where: vi.fn().mockReturnThis(),
             count: vi.fn().mockReturnValue({ get: mockCountGet }),
@@ -204,19 +224,23 @@ describe('getUserCount Cloud Function', () => {
                     })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'events') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                 };
             }
+
             if (name === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockRoutesCountGet })
                 };
             }
+
             return {};
         });
 
@@ -237,17 +261,21 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 0 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 0 }) });
+
         const mockRoutesCountGet = vi.fn().mockRejectedValue(new Error('route count failed'));
+
         const mockSubscriptionQuery = {
             where: vi.fn().mockReturnThis(),
             count: vi.fn().mockReturnValue({ get: mockCountGet }),
             select: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: [] }) }),
         };
+
         const staleComputedAt = '2026-05-07T05:00:00.000Z';
         const staleExpireAt = '2026-05-07T06:00:00.000Z';
 
@@ -267,6 +295,7 @@ describe('getUserCount Cloud Function', () => {
                     })),
                 };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -279,14 +308,17 @@ describe('getUserCount Cloud Function', () => {
                     })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockRoutesCountGet })
                 };
             }
+
             return {};
         });
 
@@ -305,15 +337,19 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockTotalCount = vi.fn().mockResolvedValue({ data: () => ({ count: 10 }) });
+
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 2 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 3 }) });
+
         const mockOnboardingCount = vi.fn().mockResolvedValue({ data: () => ({ count: 8 }) });
         const mockActiveSubscriptionsGet = vi.fn().mockResolvedValue({ docs: [] });
         const mockEventsCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 999 }) });
+
         const mockCacheGet = vi.fn().mockResolvedValue({
             exists: true,
             data: () => ({
@@ -322,6 +358,7 @@ describe('getUserCount Cloud Function', () => {
                 expireAt: '2999-05-07T06:00:00.000Z',
             }),
         });
+
         const mockCacheDoc = vi.fn().mockReturnValue({
             get: mockCacheGet,
             set: vi.fn(),
@@ -337,6 +374,7 @@ describe('getUserCount Cloud Function', () => {
             if (name === 'adminStats') {
                 return { doc: mockCacheDoc };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -345,14 +383,17 @@ describe('getUserCount Cloud Function', () => {
                     count: vi.fn().mockReturnValue({ get: mockTotalCount })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'events') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                 };
             }
+
             return {};
         });
 
@@ -373,16 +414,20 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockTotalCount = vi.fn().mockResolvedValue({ data: () => ({ count: 10 }) });
+
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 2 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 3 }) });
+
         const mockOnboardingCount = vi.fn().mockResolvedValue({ data: () => ({ count: 8 }) });
         const mockActiveSubscriptionsGet = vi.fn().mockResolvedValue({ docs: [] });
         const mockEventsCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 999 }) });
         const mockRoutesCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 999 }) });
+
         const mockCacheDoc = vi.fn((docId: string) => ({
             get: vi.fn().mockResolvedValue({
                 exists: true,
@@ -405,6 +450,7 @@ describe('getUserCount Cloud Function', () => {
             if (name === 'adminStats') {
                 return { doc: mockCacheDoc };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -413,19 +459,23 @@ describe('getUserCount Cloud Function', () => {
                     count: vi.fn().mockReturnValue({ get: mockTotalCount })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'events') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                 };
             }
+
             if (name === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockRoutesCountGet })
                 };
             }
+
             return {};
         });
 
@@ -447,16 +497,20 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockTotalCount = vi.fn().mockResolvedValue({ data: () => ({ count: 10 }) });
+
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 2 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 3 }) });
+
         const mockOnboardingCount = vi.fn().mockResolvedValue({ data: () => ({ count: 8 }) });
         const mockActiveSubscriptionsGet = vi.fn().mockResolvedValue({ docs: [] });
         const mockEventsCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 999 }) });
         const mockCacheSet = vi.fn().mockResolvedValue(undefined);
+
         const mockCacheDoc = vi.fn().mockReturnValue({
             get: vi.fn().mockResolvedValue({
                 exists: true,
@@ -479,6 +533,7 @@ describe('getUserCount Cloud Function', () => {
             if (name === 'adminStats') {
                 return { doc: mockCacheDoc };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -487,14 +542,17 @@ describe('getUserCount Cloud Function', () => {
                     count: vi.fn().mockReturnValue({ get: mockTotalCount })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'events') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                 };
             }
+
             return {};
         });
 
@@ -519,18 +577,22 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<any>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const mockTotalCount = vi.fn().mockResolvedValue({ data: () => ({ count: 10 }) });
+
         const mockCountGet = vi.fn()
             .mockResolvedValueOnce({ data: () => ({ count: 2 }) })
             .mockResolvedValueOnce({ data: () => ({ count: 3 }) });
+
         const mockOnboardingCount = vi.fn().mockResolvedValue({ data: () => ({ count: 8 }) });
         const mockActiveSubscriptionsGet = vi.fn().mockResolvedValue({ docs: [] });
         const mockEventsCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 999 }) });
         const mockRoutesCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 444 }) });
         const mockEventCacheSet = vi.fn().mockResolvedValue(undefined);
         const mockRouteCacheSet = vi.fn().mockResolvedValue(undefined);
+
         const mockCacheDoc = vi.fn((docId: string) => ({
             get: vi.fn().mockResolvedValue({
                 exists: true,
@@ -553,6 +615,7 @@ describe('getUserCount Cloud Function', () => {
             if (name === 'adminStats') {
                 return { doc: mockCacheDoc };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -561,19 +624,23 @@ describe('getUserCount Cloud Function', () => {
                     count: vi.fn().mockReturnValue({ get: mockTotalCount })
                 };
             }
+
             if (name === 'subscriptions') {
                 return mockSubscriptionQuery;
             }
+
             if (name === 'events') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                 };
             }
+
             if (name === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({ get: mockRoutesCountGet })
                 };
             }
+
             return {};
         });
 
@@ -604,15 +671,18 @@ describe('getUserCount Cloud Function', () => {
                 auth: { uid: 'admin-uid', token: { admin: true } },
                 app: { appId: 'mock-app-id' }
             } as unknown as CallableRequest<any>;
+
             mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
             const mockCountGet = vi.fn()
                 .mockResolvedValueOnce({ data: () => ({ count: 0 }) })
                 .mockResolvedValueOnce({ data: () => ({ count: 0 }) });
+
             const mockEventsCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 12 }) });
             const mockRoutesCountGet = vi.fn().mockResolvedValue({ data: () => ({ count: 34 }) });
             const mockEventCacheSet = vi.fn().mockResolvedValue(undefined);
             const mockRouteCacheSet = vi.fn().mockResolvedValue(undefined);
+
             const mockCacheDoc = vi.fn((docId: string) => ({
                 get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
                 set: docId === 'routeCounts' ? mockRouteCacheSet : mockEventCacheSet,
@@ -628,6 +698,7 @@ describe('getUserCount Cloud Function', () => {
                 if (name === 'adminStats') {
                     return { doc: mockCacheDoc };
                 }
+
                 if (name === 'users') {
                     return {
                         where: vi.fn().mockReturnValue({
@@ -640,19 +711,23 @@ describe('getUserCount Cloud Function', () => {
                         })
                     };
                 }
+
                 if (name === 'subscriptions') {
                     return mockSubscriptionQuery;
                 }
+
                 if (name === 'events') {
                     return {
                         count: vi.fn().mockReturnValue({ get: mockEventsCountGet })
                     };
                 }
+
                 if (name === 'routes') {
                     return {
                         count: vi.fn().mockReturnValue({ get: mockRoutesCountGet })
                     };
                 }
+
                 return {};
             });
 
@@ -684,6 +759,7 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<unknown>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const tokenDocument = (collectionName: string, uid: string) => ({
@@ -696,6 +772,7 @@ describe('getUserCount Cloud Function', () => {
                 },
             },
         });
+
         const mcpConnectionDocument = (uid: string, connectionId: string, data: Record<string, unknown>) => ({
             id: connectionId,
             ref: {
@@ -705,14 +782,18 @@ describe('getUserCount Cloud Function', () => {
             },
             data: () => data,
         });
+
         const supersedingConnectionId = createHash('sha256')
             .update('mcp-logical-connection-v1:client-e')
             .digest('base64url');
+
         const connectionCacheSet = vi.fn().mockResolvedValue(undefined);
+
         const cacheDoc = vi.fn((docId: string) => ({
             get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
             set: docId === 'connectionCounts' ? connectionCacheSet : vi.fn().mockResolvedValue(undefined),
         }));
+
         const subscriptionQuery = {
             where: vi.fn().mockReturnThis(),
             count: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ count: 0 }) }) }),
@@ -723,6 +804,7 @@ describe('getUserCount Cloud Function', () => {
             if (name === 'adminStats') {
                 return { doc: cacheDoc };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -735,14 +817,17 @@ describe('getUserCount Cloud Function', () => {
                     }),
                 };
             }
+
             if (name === 'subscriptions') {
                 return subscriptionQuery;
             }
+
             if (name === 'events' || name === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ count: 0 }) }) }),
                 };
             }
+
             if (name === 'tokens') {
                 return {
                     select: vi.fn().mockReturnValue({
@@ -758,6 +843,7 @@ describe('getUserCount Cloud Function', () => {
                     }),
                 };
             }
+
             if (name === 'mcpConnections') {
                 return {
                     select: vi.fn().mockReturnValue({
@@ -775,12 +861,14 @@ describe('getUserCount Cloud Function', () => {
                     }),
                 };
             }
+
             return {};
         });
 
         const getUserCountHandler = getUserCount as unknown as (input: CallableRequest<unknown>) => Promise<{
             connections: unknown;
         }>;
+
         const result = await getUserCountHandler(request);
 
         expect(result.connections).toEqual(expect.objectContaining({
@@ -808,15 +896,18 @@ describe('getUserCount Cloud Function', () => {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
         } as unknown as CallableRequest<unknown>;
+
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
         const tokenSelect = vi.fn();
         const mcpConnectionSelect = vi.fn();
+
         const subscriptionQuery = {
             where: vi.fn().mockReturnThis(),
             count: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ count: 0 }) }) }),
             select: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: [] }) }),
         };
+
         const connectionCacheGet = vi.fn().mockResolvedValue({
             exists: true,
             data: () => ({
@@ -840,6 +931,7 @@ describe('getUserCount Cloud Function', () => {
                     })),
                 };
             }
+
             if (name === 'users') {
                 return {
                     where: vi.fn().mockReturnValue({
@@ -852,26 +944,32 @@ describe('getUserCount Cloud Function', () => {
                     }),
                 };
             }
+
             if (name === 'subscriptions') {
                 return subscriptionQuery;
             }
+
             if (name === 'events' || name === 'routes') {
                 return {
                     count: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ count: 0 }) }) }),
                 };
             }
+
             if (name === 'tokens') {
                 return { select: tokenSelect };
             }
+
             if (name === 'mcpConnections') {
                 return { select: mcpConnectionSelect };
             }
+
             return {};
         });
 
         const getUserCountHandler = getUserCount as unknown as (input: CallableRequest<unknown>) => Promise<{
             connections: unknown;
         }>;
+
         const result = await getUserCountHandler(request);
 
         expect(result.connections).toEqual({

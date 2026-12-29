@@ -51,6 +51,7 @@ function subscription(overrides: Record<string, unknown> = {}): Stripe.Subscript
         },
         ...overrides,
     };
+
     return base as unknown as Stripe.Subscription;
 }
 
@@ -66,6 +67,7 @@ describe('admin subscription gift logic', () => {
 
     it('calculates from the later of the paid period end and existing trial end', () => {
         const existingTrialEnd = unixSeconds('2026-03-31T10:15:30Z');
+
         const snapshot = buildEligibleSubscriptionGiftSnapshot(
             subscription({ status: 'trialing', trial_end: existingTrialEnd }),
             'basic',
@@ -115,6 +117,7 @@ describe('admin subscription gift logic', () => {
 
     it('supports repeated grants by extending the existing gifted trial end', () => {
         const first = buildEligibleSubscriptionGiftSnapshot(subscription(), 'basic', 1);
+
         const second = buildEligibleSubscriptionGiftSnapshot(subscription({
             status: 'trialing',
             billing_cycle_anchor: first.targetAccessEndSeconds,
@@ -163,9 +166,11 @@ describe('admin subscription gift logic', () => {
 
     it('preserves cancellation intent when Stripe moves the derived cancellation date after a gift', () => {
         const before = subscription({ cancel_at_period_end: true, cancel_at: unixSeconds('2026-01-31T10:15:30Z') });
+
         const after = subscription({ ...before, status: 'trialing', trial_end: unixSeconds('2026-02-28T10:15:30Z'),
             cancel_at: unixSeconds('2026-02-28T10:15:30Z'), items: { ...before.items,
                 data: before.items.data.map(item => ({ ...item, current_period_end: unixSeconds('2026-02-28T10:15:30Z') })) } });
+
         expect(buildSubscriptionGiftInvariantVersion(after)).toBe(buildSubscriptionGiftInvariantVersion(before));
         expect(buildSubscriptionGiftInvariantVersion(subscription({ ...after, cancel_at_period_end: false })))
             .not.toBe(buildSubscriptionGiftInvariantVersion(before));
@@ -197,6 +202,7 @@ describe('admin subscription gift logic', () => {
     it('rejects targets beyond two calendar years from the billing-cycle anchor', () => {
         const billingCycleAnchor = unixSeconds('2026-01-01T00:00:00Z');
         const currentAccessEnd = maximumGiftTrialEndSeconds(billingCycleAnchor);
+
         const candidate = subscription({
             status: 'trialing',
             billing_cycle_anchor: billingCycleAnchor,
@@ -257,13 +263,17 @@ describe('admin subscription gift logic', () => {
     it('makes preview versions stale when a relevant subscription field changes', () => {
         const before = subscription();
         const after = subscription({ trial_end: unixSeconds('2026-02-15T00:00:00Z') });
+
         const taxChanged = subscription({
             automatic_tax: { enabled: false, disabled_reason: null, liability: null },
         });
+
         const anchorChanged = subscription({
             billing_cycle_anchor: unixSeconds('2026-02-01T10:15:30Z'),
         });
+
         const discountChanged = subscription({ discounts: ['di_new'] });
+
         const pendingUpdateAdded = subscription({
             pending_update: {
                 billing_cycle_anchor: null,
@@ -273,6 +283,7 @@ describe('admin subscription gift logic', () => {
                 trial_from_plan: null,
             },
         });
+
         const itemListTruncated = subscription({
             items: { ...before.items, has_more: true },
         });
@@ -295,6 +306,7 @@ describe('admin subscription gift logic', () => {
 
     it('keeps plan and tax invariants stable across the expected trial and gift metadata change', () => {
         const before = subscription();
+
         const after = subscription({
             status: 'trialing',
             trial_end: unixSeconds('2026-02-28T10:15:30Z'),
@@ -311,6 +323,7 @@ describe('admin subscription gift logic', () => {
     it('treats existing subscription and item discounts as protected invariants', () => {
         const before = subscription({ discounts: ['di_subscription'] });
         const subscriptionDiscountChanged = subscription({ discounts: ['di_replacement'] });
+
         const itemDiscountChanged = subscription({
             discounts: ['di_subscription'],
             items: {
@@ -328,6 +341,7 @@ describe('admin subscription gift logic', () => {
     it('detects an applied gift only with the matching operation and target', () => {
         const operationId = '00000000-0000-4000-8000-000000000001';
         const target = unixSeconds('2026-02-28T10:15:30Z');
+
         const candidate = subscription({
             status: 'trialing',
             trial_end: target,

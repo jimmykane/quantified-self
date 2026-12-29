@@ -31,29 +31,36 @@ interface WahooWorkoutPayload {
 
 function optionValue(name: string): string | undefined {
   const prefix = `--${name}=`;
+
   return process.argv.slice(2).find(argument => argument.startsWith(prefix))?.slice(prefix.length);
 }
 
 function parseOptions(): ScriptOptions {
   const uid = `${optionValue('uid') || ''}`.trim();
+
   const workoutIds = `${optionValue('workout-ids') || ''}`
     .split(',')
     .map(value => value.trim())
     .filter(Boolean);
+
   const expectedWorkoutTypeId = Number(optionValue('expected-type-id'));
   const apply = process.argv.slice(2).includes('--apply');
   const confirmation = optionValue('confirm');
 
   if (!uid) throw new Error('Missing --uid=<firebase-uid>.');
+
   if (workoutIds.length === 0 || workoutIds.some(id => !WORKOUT_ID_PATTERN.test(id))) {
     throw new Error('Provide numeric Wahoo IDs with --workout-ids=<id,id>.');
   }
+
   if (!getWahooWorkoutTypeById(expectedWorkoutTypeId)) {
     throw new Error('Provide an explicitly mapped numeric ID with --expected-type-id=<id>.');
   }
+
   if (apply && confirmation !== APPLY_CONFIRMATION) {
     throw new Error(`Apply mode requires --confirm=${APPLY_CONFIRMATION}.`);
   }
+
   return { uid, workoutIds, expectedWorkoutTypeId, apply, confirmation };
 }
 
@@ -67,6 +74,7 @@ export function safeWorkoutSummary(payload: WahooWorkoutPayload): SafeWorkoutSum
   const rawWorkoutTypeId = payload.workout_type_id ?? payload.workout_type?.id;
   const normalizedWorkoutTypeId = `${rawWorkoutTypeId ?? ''}`.trim();
   const workoutTypeId = normalizedWorkoutTypeId ? Number(normalizedWorkoutTypeId) : Number.NaN;
+
   return {
     id: `${payload.id ?? ''}` || null,
     workoutTypeId: Number.isFinite(workoutTypeId) ? workoutTypeId : null,
@@ -76,9 +84,11 @@ export function safeWorkoutSummary(payload: WahooWorkoutPayload): SafeWorkoutSum
 
 export async function assertWahooCorrectionMutationAllowed(uid: string): Promise<void> {
   const deletionGuard = await getUserDeletionGuardState(admin.firestore(), uid);
+
   if (deletionGuard.shouldSkip) {
     throw new Error(`Cannot update Wahoo workouts for deleted or deleting user ${uid}.`);
   }
+
   if (await isServiceDisconnectPendingForUser(uid, ServiceNames.WahooAPI)) {
     throw new Error(`Cannot update Wahoo workouts while Wahoo disconnect is pending for user ${uid}.`);
   }
@@ -99,35 +109,43 @@ export function assertWahooCorrectionApplied(
 export function buildWahooWorkoutTypeUpdateForm(workoutTypeId: number): URLSearchParams {
   const form = new URLSearchParams();
   form.set('workout[workout_type_id]', `${workoutTypeId}`);
+
   return form;
 }
 
 async function getAccessToken(uid: string): Promise<string> {
   const deletionGuard = await getUserDeletionGuardState(admin.firestore(), uid);
+
   if (deletionGuard.shouldSkip) {
     throw new Error(`Cannot inspect Wahoo workouts for deleted or deleting user ${uid}.`);
   }
+
   const tokenSnapshot = (await admin.firestore()
     .collection(WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME)
     .doc(uid)
     .collection('tokens')
     .limit(1)
     .get()).docs[0];
+
   if (!tokenSnapshot) {
     throw new Error(`No Wahoo token exists for user ${uid}.`);
   }
+
   const token = (await getTokenData(
     tokenSnapshot,
     ServiceNames.WahooAPI,
     false,
   )) as WahooAPIAuth2ServiceTokenInterface;
+
   return token.accessToken;
 }
 
 export async function runWahooWorkoutTypeCorrectionScript(): Promise<void> {
   const options = parseOptions();
+
   if (admin.apps.length === 0) admin.initializeApp();
   const accessToken = await getAccessToken(options.uid);
+
   const expectedWorkoutType = getWahooWorkoutTypeById(options.expectedWorkoutTypeId) as NonNullable<
     ReturnType<typeof getWahooWorkoutTypeById>
   >;
@@ -137,6 +155,7 @@ export async function runWahooWorkoutTypeCorrectionScript(): Promise<void> {
       accessToken,
       `/v1/workouts/${encodeURIComponent(workoutId)}`,
     );
+
     console.info(JSON.stringify({
       mode: options.apply ? 'apply' : 'verify',
       workoutId,
@@ -151,10 +170,12 @@ export async function runWahooWorkoutTypeCorrectionScript(): Promise<void> {
       `/v1/workouts/${encodeURIComponent(workoutId)}`,
       { method: 'PUT', form: buildWahooWorkoutTypeUpdateForm(expectedWorkoutType.id) },
     );
+
     const after = await requestWahooAPI<WahooWorkoutPayload>(
       accessToken,
       `/v1/workouts/${encodeURIComponent(workoutId)}`,
     );
+
     const afterSummary = safeWorkoutSummary(after.data || {});
     console.info(JSON.stringify({
       mode: 'verified_after_apply',

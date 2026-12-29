@@ -19,7 +19,7 @@ import {
   QUEUE_CLEANUP_TOMBSTONE_REASONS,
 } from '../queue/cleanup-tombstone';
 import { updateQueueItemIfUserActive, QueueItemUserGuardedUpdateResult } from '../queue/dispatch-marker';
-import { WahooAPIWorkoutQueueItemInterface } from '../queue/queue-item.interface';
+import { WahooAPIWorkoutQueueItemInterface, type QueueItemError } from '../queue/queue-item.interface';
 import { QueueResult } from '../queue-utils';
 import {
   clearRevisionProcessingLeaseUpdate,
@@ -32,7 +32,10 @@ import {
 
 export type WahooQueueDispatchMode = 'immediate' | 'deferred';
 
-export type WahooQueueClaimResult = 'claimed' | 'superseded' | 'busy';
+export type WahooQueueClaimResult =
+  | { status: 'claimed'; retryCount: number; lastError?: QueueItemError }
+  | { status: 'superseded' }
+  | { status: 'busy' };
 
 const PROCESSING_LEASE_MS = 10 * 60 * 1000;
 
@@ -195,7 +198,9 @@ export async function upsertWahooWorkoutQueueItem(
     }
 
     const existingSnapshot = await transaction.get(ref);
-    const existing = existingSnapshot.exists ? existingSnapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface> : null;
+    const existingData = existingSnapshot.exists ? existingSnapshot.data() : undefined;
+    // SAFETY: this is the canonical Wahoo queue document; the fields used below are guarded against absence and revision changes.
+    const existing = existingData ? existingData as Partial<WahooAPIWorkoutQueueItemInterface> & { skippedReason?: string } : null;
 
     if (existing?.firebaseUserID && existing.firebaseUserID !== input.firebaseUserID) {
       throw new Error('Wahoo queue ownership is still changing. Retry after connection cleanup.');
@@ -210,7 +215,12 @@ export async function upsertWahooWorkoutQueueItem(
       && existing.firebaseUserID === input.firebaseUserID && existing.queueRevision !== legacyHistoryRevision
       && isReimportableCompletedActivity(existing);
 
-    if (existing && !isNewerRevision(existing, input) && !reimportLegacy && !replacesSupersededHistoryWork(existing, {
+    const recordingAvailableAgain = existingData?.processed === true && existing?.resultStatus === 'skipped' && existing.skippedReason === 'wahoo_recording_unavailable'
+      && (existing.FITFileURI !== input.FITFileURI
+        || (input.connectionHistoryRunId && existing.connectionHistoryRunId !== input.connectionHistoryRunId)
+        || (legacyHistoryRevision && existing.queueRevision !== legacyHistoryRevision));
+
+    if (existing && !isNewerRevision(existing, input) && !reimportLegacy && !recordingAvailableAgain && !replacesSupersededHistoryWork(existing, {
       ...input, reimportCompletedActivities: currentHistoryExecution()?.reimportCompletedActivities,
     })) {
       if ((existing as Record<string, unknown>).processed !== true) {
@@ -309,17 +319,21 @@ export async function claimWahooWorkoutQueueRevision(
       now,
     );
 
-    if (deletionGuard.shouldSkip) return 'superseded';
+    if (deletionGuard.shouldSkip) return { status: 'superseded' };
     const snapshot = await transaction.get(queueItem.ref!);
+    const currentData = snapshot.data();
 
-    if (!snapshot.exists || !hasSameRevision(snapshot.data() || {}, queueItem)) return 'superseded';
+    if (!snapshot.exists || !currentData || currentData.processed === true || !hasSameRevision(currentData, queueItem)) {
+      return { status: 'superseded' };
+    }
 
-    const current = snapshot.data() as Partial<WahooAPIWorkoutQueueItemInterface>;
+    // SAFETY: this canonical row is the current unprocessed revision established above.
+    const current = currentData as Partial<WahooAPIWorkoutQueueItemInterface>;
     const activeOwner = `${current.processingOwner || ''}`.trim();
     const leaseExpiresAt = Number(current.processingLeaseExpiresAt || 0);
 
     if (activeOwner && activeOwner !== processingOwner && leaseExpiresAt > now) {
-      return 'busy';
+      return { status: 'busy' };
     }
 
     transaction.update(queueItem.ref!, {
@@ -328,7 +342,8 @@ export async function claimWahooWorkoutQueueRevision(
       processingLeaseExpiresAt: now + PROCESSING_LEASE_MS,
     });
 
-    return 'claimed';
+    return { status: 'claimed', retryCount: Number(current.retryCount || 0),
+      lastError: Array.isArray(current.errors) ? current.errors.slice(-1)[0] : undefined };
   });
 }
 
@@ -345,6 +360,28 @@ export async function isClaimedWahooWorkoutQueueRevisionCurrent(
   return current.processingOwner === processingOwner
     && current.processingRevision === queueItem.summaryUpdatedAt
     && Number(current.processingLeaseExpiresAt || 0) > Date.now();
+}
+
+/** Fence metadata recovery against a newer webhook, history run or worker. */
+export async function assertClaimedWahooWorkoutDownloadCurrentInTransaction(
+  transaction: admin.firestore.Transaction,
+  queueItem: WahooAPIWorkoutQueueItemInterface,
+  processingOwner: string,
+): Promise<void> {
+  await assertHistoryWrite(transaction);
+
+  if (!queueItem.ref) throw new Error('Wahoo workout download recovery requires a queue reference.');
+
+  const snapshot = await transaction.get(queueItem.ref);
+  const current = snapshot.data();
+
+  if (!current || current.processed !== false || !hasSameRevision(current, queueItem)
+    || current.firebaseUserID !== queueItem.firebaseUserID || current.wahooUserID !== queueItem.wahooUserID
+    || current.workoutID !== queueItem.workoutID || current.FITFileURI !== queueItem.FITFileURI
+    || current.processingOwner !== processingOwner || current.processingRevision !== queueItem.summaryUpdatedAt
+    || !(Number(current.processingLeaseExpiresAt) > Date.now())) {
+    throw new Error('Wahoo workout download changed during recovery.');
+  }
 }
 
 export async function completeWahooWorkoutQueueRevision(
@@ -419,7 +456,8 @@ export async function failWahooWorkoutQueueRevision(
   processingOwner: string,
   error: Error,
   review?: ProviderConflictReview,
-): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Failed> {
+  retryMode: 'increment' | 'record_confirmation' | 'defer_confirmation' = 'increment',
+): Promise<QueueResult.Processed | QueueResult.RetryIncremented | QueueResult.MovedToDLQ | QueueResult.Deferred | QueueResult.Failed> {
   await currentHistoryExecution()?.beforeRequest();
 
   if (!queueItem.ref) throw new Error(`No document reference supplied for Wahoo queue item ${queueItem.id}`);
@@ -458,12 +496,20 @@ export async function failWahooWorkoutQueueRevision(
         || wahooDispatchRecoveryGeneration(current) !== wahooDispatchRecoveryGeneration(queueItem)
         || getActiveRevisionProcessingLease(current)?.processingOwner !== processingOwner)) return QueueResult.Processed;
 
-      if (review && current.FITFileURI !== queueItem.FITFileURI) {
-        // A duplicate webhook can refresh the file URL on the same revision.
-        // Let Cloud Tasks retry the refreshed payload without consuming the provider budget.
-        transaction.update(queueItem.ref!, clearRevisionProcessingLeaseUpdate());
+      if (current.FITFileURI !== queueItem.FITFileURI) {
+        // A webhook or recovery can refresh the URL without changing the summary revision.
+        // Retry the current payload without charging it for a failure against an older URL.
+        transaction.update(queueItem.ref!, { dispatchedToCloudTask: null, ...clearRevisionProcessingLeaseUpdate() });
 
         return QueueResult.Failed;
+      }
+
+      if (retryMode === 'defer_confirmation') {
+        // A dispatcher can redeliver before the normal minimum backoff. Preserve
+        // the first absence observation and let the next scheduled run confirm it.
+        transaction.update(queueItem.ref!, { dispatchedToCloudTask: null, ...clearRevisionProcessingLeaseUpdate() });
+
+        return QueueResult.Deferred;
       }
 
       const retryCount = Number(current.retryCount || 0) + 1;
@@ -475,7 +521,12 @@ export async function failWahooWorkoutQueueRevision(
         date: Date.now(),
       }];
 
-      if (isActivityIdentityConflict(error) || retryCount >= PROVIDER_MAX_RETRY_COUNT) {
+      // A first missing-summary response needs one spaced confirmation even on
+      // the final retry. Record this actual attempt while keeping that last slot
+      // available; a subsequent ordinary failure still exhausts the budget.
+      const reserveConfirmation = retryMode === 'record_confirmation' && retryCount === PROVIDER_MAX_RETRY_COUNT;
+
+      if (isActivityIdentityConflict(error) || (retryCount >= PROVIDER_MAX_RETRY_COUNT && !reserveConfirmation)) {
         const failedItem: Record<string, unknown> = {
           ...current,
           error: error.message,
@@ -497,14 +548,14 @@ export async function failWahooWorkoutQueueRevision(
       }
 
       transaction.update(queueItem.ref!, {
-        retryCount,
+        retryCount: reserveConfirmation ? retryCount - 1 : retryCount,
         totalRetryCount,
         errors,
         dispatchedToCloudTask: null,
         ...clearRevisionProcessingLeaseUpdate(),
       });
 
-      return QueueResult.RetryIncremented;
+      return reserveConfirmation ? QueueResult.Deferred : QueueResult.RetryIncremented;
     });
 
     if (result === QueueResult.MovedToDLQ) {

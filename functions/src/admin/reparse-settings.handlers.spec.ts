@@ -65,6 +65,7 @@ describe('setSportsLibReparseSettings Cloud Function', () => {
             auth: undefined,
             app: { appId: 'test-app' },
         } as unknown as CallableRequest<unknown>;
+
         await expect(invokeSettingsRequest(requestWithoutAuth))
             .rejects.toMatchObject({ code: 'unauthenticated' });
 
@@ -73,6 +74,7 @@ describe('setSportsLibReparseSettings Cloud Function', () => {
             auth: { uid: 'user', token: { admin: false } },
             app: { appId: 'test-app' },
         } as unknown as CallableRequest<unknown>;
+
         await expect(invokeSettingsRequest(nonAdminRequest))
             .rejects.toMatchObject({ code: 'permission-denied' });
 

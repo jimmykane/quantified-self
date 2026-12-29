@@ -8,6 +8,7 @@ import {
 
 describe('getSubscriptionHistoryTrend Cloud Function', () => {
     const toSeconds = (value: string): number => Math.floor(new Date(value).getTime() / 1000);
+
     const getRequest = (data: Record<string, unknown> = {}) => ({
         data,
         auth: { uid: 'admin-uid', token: { admin: true } },
@@ -24,11 +25,13 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
                         if (createdEntry && typeof createdEntry === 'object') {
                             return createdEntry as Record<string, unknown>;
                         }
+
                         return { created: createdEntry };
                     }
                 }))
             })
         };
+
         const plannedCancellationsQuery = {
             where: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
@@ -38,6 +41,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
                         if (periodEndEntry && typeof periodEndEntry === 'object') {
                             return periodEndEntry as Record<string, unknown>;
                         }
+
                         return {
                             current_period_end: periodEndEntry,
                             cancel_at_period_end: true,
@@ -55,6 +59,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
                         if (field === 'created') {
                             return newSubscriptionsQuery;
                         }
+
                         return plannedCancellationsQuery;
                     })
                 };
@@ -167,6 +172,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
 
     it('should fail when required query indexes are missing', async () => {
         const missingIndexError = Object.assign(new Error('The query requires an index.'), { code: 9 });
+
         const failedQuery = {
             where: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
@@ -206,12 +212,14 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
             app: { appId: 'mock-app-id' },
             data: {}
         } as unknown as CallableRequest<any>;
+
         await expect((getSubscriptionHistoryTrend as any)(request)).rejects.toThrow('Only admins can call this function.');
     });
 });
 
 describe('getUserGrowthTrend Cloud Function', () => {
     const toSeconds = (value: string): number => Math.floor(new Date(value).getTime() / 1000);
+
     const getRequest = (data: Record<string, unknown> = {}) => ({
         data,
         auth: { uid: 'admin-uid', token: { admin: true } },
@@ -306,6 +314,7 @@ describe('getUserGrowthTrend Cloud Function', () => {
 
     it('should fail when growth query errors', async () => {
         const growthQueryError = new Error('growth query failed');
+
         const failedQuery = {
             where: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
@@ -343,6 +352,7 @@ describe('getUserGrowthTrend Cloud Function', () => {
             app: { appId: 'mock-app-id' },
             data: {}
         } as unknown as CallableRequest<any>;
+
         await expect((getUserGrowthTrend as any)(request)).rejects.toThrow('Only admins can call this function.');
     });
 });

@@ -17,17 +17,21 @@ const {
     loggerErrorMock
 } = vi.hoisted(() => {
     const mailSetMock = vi.fn().mockResolvedValue(undefined);
+
     const mailDocMock = vi.fn((_id?: string) => ({
         set: mailSetMock
     }));
+
     const deletionMarkerSetMock = vi.fn().mockResolvedValue(undefined);
     const deletionMarkerDeleteMock = vi.fn().mockResolvedValue(undefined);
     const deletionMarkerGetMock = vi.fn().mockResolvedValue({ get: () => undefined });
+
     const deletionMarkerDocMock = vi.fn((_id?: string) => ({
         set: deletionMarkerSetMock,
         delete: deletionMarkerDeleteMock,
         get: deletionMarkerGetMock
     }));
+
     const firestoreCollectionMock = vi.fn((name?: string) => {
         if (name === 'mail') {
             return {
@@ -165,17 +169,20 @@ describe('deleteSelf Cloud Function', () => {
 
     it('should throw "failed-precondition" error if CORS is not allowed', async () => {
         (isCorsAllowed as any).mockReturnValue(false);
+
         try {
             await (deleteSelf as any)({}, { rawRequest: {} });
         } catch (e: any) {
             expect(e.code).to.equal('failed-precondition');
             expect(e.message).to.equal('The function must be called from an allowed origin.');
         }
+
         (isCorsAllowed as any).mockReturnValue(true); // Reset
     });
 
     it('should successfully delete the authenticated user', async () => {
         const uid = 'test-uid';
+
         const context = {
             rawRequest: {},
             auth: {
@@ -218,6 +225,7 @@ describe('deleteSelf Cloud Function', () => {
 
     it('should skip confirmation email when user has no email', async () => {
         const uid = 'test-uid';
+
         const context = {
             rawRequest: {},
             auth: {
@@ -242,6 +250,7 @@ describe('deleteSelf Cloud Function', () => {
 
     it('should fail closed without deleting the user if writing the deletion marker fails', async () => {
         const uid = 'test-uid';
+
         const context = {
             rawRequest: {},
             auth: {
@@ -269,6 +278,7 @@ describe('deleteSelf Cloud Function', () => {
 
     it('should return success even when queuing confirmation email fails', async () => {
         const uid = 'test-uid';
+
         const context = {
             rawRequest: {},
             auth: {
@@ -294,6 +304,7 @@ describe('deleteSelf Cloud Function', () => {
 
     it('should return success if auth user is already deleted', async () => {
         const uid = 'test-uid';
+
         const context = {
             rawRequest: {},
             auth: {
@@ -302,12 +313,14 @@ describe('deleteSelf Cloud Function', () => {
             },
             app: { appId: 'mock-app-id' }
         };
+
         const userNotFoundError = {
             errorInfo: {
                 code: 'auth/user-not-found',
                 message: 'There is no user record corresponding to the provided identifier.'
             }
         };
+
         getUserMock.mockRejectedValueOnce(userNotFoundError);
         deleteUserMock.mockRejectedValueOnce(userNotFoundError);
 
@@ -323,9 +336,11 @@ describe('deleteSelf Cloud Function', () => {
         getUserMock.mockRejectedValueOnce(error);
         deleteUserMock.mockRejectedValueOnce(error);
         deletionMarkerGetMock.mockResolvedValueOnce({ get: () => 'complete' });
+
         const result = await (deleteSelf as unknown as (data: unknown, context: unknown) => Promise<unknown>)({}, {
             rawRequest: {}, auth: { uid: 'test-uid', token: {} }, app: { appId: 'mock-app-id' },
         });
+
         expect(result).toEqual({ success: true });
         expect(deletionMarkerSetMock).not.toHaveBeenCalled();
     });
@@ -347,6 +362,7 @@ describe('deleteSelf Cloud Function', () => {
 
     it('should throw "internal" error if deleteUser fails', async () => {
         const uid = 'test-uid';
+
         const context = {
             rawRequest: {},
             auth: {

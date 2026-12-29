@@ -2,6 +2,7 @@ name: Hosting build check
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches: [develop]
     paths:
       - '.github/workflows/hosting-build-check.yml'
@@ -20,11 +21,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: hosting-build-check-${{ github.event.pull_request.number }}
+  group: hosting-build-check-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && !github.event.changes.base && '-metadata' || '' }}
   cancel-in-progress: true
 
 jobs:
+  classify:
+    if: ${{ github.event.action != 'edited' || github.event.changes.base }}
+    uses: ./.github/workflows/_classify-version-change.yml
+
   build:
+    needs: classify
+    if: ${{ always() && (github.event.action != 'edited' || github.event.changes.base) && (needs.classify.result != 'success' || needs.classify.outputs.version_only != 'true') }}
     name: Build ${{ matrix.configuration }} Hosting output
     runs-on: ubuntu-latest
     strategy:

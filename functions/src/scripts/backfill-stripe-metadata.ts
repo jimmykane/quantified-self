@@ -6,6 +6,7 @@ import { STRIPE_API_VERSION } from '../stripe/client';
 // Load environment variables
 
 const stripeKey = process.env.STRIPE_API_KEY;
+
 if (!stripeKey) {
     console.error('ERROR: STRIPE_API_KEY is missing from environment variables.');
     process.exit(1);
@@ -35,6 +36,7 @@ async function backfillMetadata() {
 
         if (usersSnapshot.empty) {
             console.log('No users found in Firestore.');
+
             return;
         }
 
@@ -80,6 +82,7 @@ async function backfillMetadata() {
                 } else {
                     // 4. Update Metadata
                     console.log(`[UPDATE] Updating match: ${email} | Stripe: ${customer.id} | UID: ${uid}`);
+
                     if (currentMetadata['firebaseUID']) {
                         console.log(`   > Overwriting existing (mismatched) UID: ${currentMetadata['firebaseUID']}`);
                     }

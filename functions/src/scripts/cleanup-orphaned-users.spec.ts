@@ -99,10 +99,12 @@ describe('cleanupOrphanedUsers', () => {
 
         mockBatchDelete = vi.fn();
         mockBatchCommit = vi.fn().mockResolvedValue({});
+
         const mockBatch = {
             delete: mockBatchDelete,
             commit: mockBatchCommit,
         };
+
         firestoreMock.batch.mockReturnValue(mockBatch);
 
         mockMailWhere = vi.fn().mockReturnThis();

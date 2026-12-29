@@ -30,21 +30,26 @@ interface ScriptOptions {
 function getArgValue(args: string[], key: string): string | undefined {
     const prefix = `--${key}=`;
     const arg = args.find((value) => value.startsWith(prefix));
+
     return arg ? arg.slice(prefix.length) : undefined;
 }
 
 function parsePositiveInt(value: string | undefined, fallback: number, label: string): number {
     if (!value) return fallback;
     const parsed = Number.parseInt(value, 10);
+
     if (Number.isNaN(parsed) || parsed < 0) {
         throw new Error(`Invalid --${label} value: "${value}"`);
     }
+
     return parsed;
 }
 
 function parseBoolean(value: string | undefined, fallback: boolean): boolean {
     if (!value) return fallback;
+
     if (value === 'true') return true;
+
     if (value === 'false') return false;
     throw new Error(`Invalid boolean value "${value}" (expected true or false)`);
 }
@@ -79,8 +84,10 @@ function parseCsvUsers(fileContent: string): CsvUser[] {
 
         // Parse line: "email","FirstName","LastName"
         const match = line.match(/^"([^"]*)","([^"]*)","([^"]*)"/);
+
         if (!match) {
             console.warn(`Skipping invalid line: ${line}`);
+
             return;
         }
 
@@ -90,6 +97,7 @@ function parseCsvUsers(fileContent: string): CsvUser[] {
 
         if (!email) {
             console.warn(`Skipping missing email: ${line}`);
+
             return;
         }
 
@@ -115,6 +123,7 @@ async function wasAlreadyQueued(
     const trackingDocId = getTrackingDocId(email);
     const trackingRef = db.collection(TRACKING_COLLECTION).doc(trackingDocId);
     const snapshot = await trackingRef.get();
+
     return snapshot.exists;
 }
 
@@ -126,22 +135,27 @@ export async function queueSingleEmail(
     // This CSV contains app users. Resolve ownership at send time, and never
     // requeue mail for an exported account that has since been deleted.
     let uid: string;
+
     try {
         uid = (await admin.auth().getUserByEmail(user.email)).uid;
     } catch (error) {
         if ((error as { code?: string })?.code === 'auth/user-not-found') return 'skipped-deleted-user';
         throw error;
     }
+
     const trackingDocId = getTrackingDocId(user.email);
     const trackingRef = db.collection(TRACKING_COLLECTION).doc(trackingDocId);
     const mailRef = db.collection(MAIL_COLLECTION).doc();
 
     const result = await db.runTransaction(async (transaction) => {
         const existingTracking = await transaction.get(trackingRef);
+
         if (existingTracking.exists) {
             return 'already-queued' as const;
         }
+
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
         if (guard.shouldSkip) return 'skipped-deleted-user' as const;
 
         transaction.set(mailRef, {
@@ -182,6 +196,7 @@ export async function queueSingleEmail(
 
 async function queueEmails() {
     const options = parseOptions(process.argv.slice(2));
+
     if (admin.apps.length === 0) admin.initializeApp();
 
     console.log(`Reading CSV from ${CSV_FILE_PATH}...`);
@@ -199,6 +214,7 @@ async function queueEmails() {
 
     if (options.startAt >= users.length) {
         console.log(`No users to process. startAt=${options.startAt} is beyond user count ${users.length}.`);
+
         return;
     }
 
@@ -212,10 +228,12 @@ async function queueEmails() {
     for (const user of candidates) {
         if (selectedUsers.length >= options.batchSize) break;
         const alreadyQueued = await wasAlreadyQueued(db, user.email);
+
         if (alreadyQueued) {
             alreadyQueuedBeforeSelection++;
             continue;
         }
+
         selectedUsers.push(user);
     }
 
@@ -224,6 +242,7 @@ async function queueEmails() {
         console.log(
             `Summary: totalCsvUsers=${users.length}, startAt=${options.startAt}, alreadyQueuedInWindow=${alreadyQueuedBeforeSelection}`
         );
+
         return;
     }
 
@@ -247,11 +266,13 @@ async function queueEmails() {
             console.log(
                 `[DRY RUN] Would queue email to: ${user.email} (${user.firstName} ${user.lastName}) [csvIndex=${user.originalIndex}]`
             );
+
             return;
         }
 
         try {
             const status = await queueSingleEmail(db, user, options.runId);
+
             if (status === 'queued') {
                 queuedNow++;
             } else if (status === 'already-queued') {

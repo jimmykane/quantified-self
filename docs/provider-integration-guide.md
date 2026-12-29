@@ -76,6 +76,12 @@ finished scan awaiting child outcomes. Garmin submission semantics and Sleep/Hea
 See [independent activity retries](connection-history-import.md#continuing-activity-history-while-workouts-retry)
 for checkpoint recovery, monitoring coverage and the two-function release boundary. No migration or replay is needed.
 
+Wahoo history also continues past a committed `wahoo_recording_unavailable` result after two separate authenticated
+checks confirm an absent summary. The worker's [FIT URL recovery](wahoo-integration.md#recovering-denied-fit-download-urls)
+uses the existing account, revision and retry guards. The final history message discloses unavailable recordings. A current
+third-party Wahoo summary is also a handled exclusion (`wahoo_third_party_recording`), including when reclassified
+after queue admission.
+
 History child observation also accepts a workout worker's committed `cross_provider_duplicate` or
 `outbound_provider_echo` skip as already handled, restricted to the four recorded-workout queues. A returning QS
 upload must not stop the remaining history scan. Pending jobs, genuine failures and authorization/lifecycle skips

@@ -85,7 +85,7 @@ const EXPECTED_BINDINGS = {
   processTrainingDeliveryTask: [...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO, 'SUUNTOAPP_GUIDE_OWNER'],
   processGarminHealthBackfillTask: GARMIN,
   processConnectionHistoryTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO],
-  processWorkoutTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, 'WAHOOAPI_ALLOWED_FILE_HOSTS'],
+  processWorkoutTask: [...GOOGLE_HEALTH, ...COROS, ...GARMIN, ...SUUNTO_API, ...WAHOO, 'WAHOOAPI_ALLOWED_FILE_HOSTS'],
   previewAdminSubscriptionGift: ['STRIPE_ADMIN_BILLING_KEY'],
   mutateTrainingSchedule: ['SUUNTOAPP_GUIDE_OWNER'],
   previewTrainingProviderDelivery: ['SUUNTOAPP_GUIDE_OWNER'],
