@@ -2,7 +2,7 @@ import type { ModelMiddleware } from 'genkit/model';
 import { z } from 'zod';
 import * as logger from 'firebase-functions/logger';
 import {
-  BENCHMARK_MODEL_EVIDENCE_MAX_BYTES, BENCHMARK_TOTAL_METRICS, benchmarkInterpretationJSONSchema, benchmarkInterpretationSchema, validateBenchmarkInterpretation, validInterpretationAliases,
+  BENCHMARK_MODEL_EVIDENCE_MAX_BYTES, BENCHMARK_TOTAL_METRICS, benchmarkInterpretationSchema, validateBenchmarkInterpretation, validInterpretationAliases,
   type BenchmarkAnalysisRequest, type BenchmarkInterpretation, type BenchmarkFinding, type BenchmarkEvidence,
 } from '../../../shared/benchmark-analysis';
 import { assistantGenkit } from './model';
@@ -19,7 +19,7 @@ The JSON evidence was calculated by Quantified Self. Device labels are explicit 
 An optional reference is a comparison baseline only. If referencePaired is false, report missing comparable reference readings for that metric. Other valid peer pairs remain available in the measured matrix when present. Agreement among devices cannot establish accuracy. GNSS separation is relative distance between tracks in meters; its device values are mean separation from peers. Distance totals and R-R RMSSD are whole-recording saved statistics; their validSamples value of one denotes an available saved statistic. Other means and sample counts refer to the overlapping clock. Coverage values are counts of valid samples, including common count where supplied. Null means unavailable, not zero. When some devices lack readings, name the comparable and missing devices in the metric interpretation; describe agreement only among comparable devices. Constant streams and cadence-lock or dropout detections are possible signal-quality observations; refrain from speculating about their cause. Only when alignmentContext is unavailable, qualify timing certainty after describing the substantive measurements. When alignmentContext is recorded_time_selected or checked, do not add a generic timing caveat. Window evidence covers only the supplied interval. Different power algorithms can disagree without establishing which is correct.
 Begin the overall summary with the concrete main measurement observation: strongest relative discrepancy or meaningful agreement, then a short data limitation if relevant. Do not restate that this is a comparison or lead with methodology. Explain contemporaneous sensor differences as separate observations; a dropout does not explain another sensor. State that causes are uncertain if relevant. Write exactly one concise qualitative interpretation for EVERY supplied metric, including unavailable metrics. Reference its evidence IDs.
 The findings list is the reviewer's prioritized navigation. FIRST include EVERY ID in requiredFindingIds using its exact ID. These are the window and signal-quality findings. Those evidence IDs must appear in findings even when its metric already has a summary. Put the strongest sustained window first. Then for each metric without any included finding, include a representative summary or pair ID, including agreements and unavailable sensors. Verify that every metric is represented and every window and quality evidence ID is present. Add a separate pair finding only when it gives distinct evidence of a marked relative disagreement or meaningful agreement among peers. Avoid repeating a summary as a second finding. Each finding interpretation should be one short sentence, about 20 words or fewer. For a window finding, describe the participating devices and interval divergence qualitatively.
-Quantified Self renders exact measurements and chart intervals separately. Use qualitative wording without numerical measurements, percentages, units, or clock times in the summary or interpretations. Device aliases D1, D2, etc. are allowed. Explain uncertainty and relative agreement; do not invent facts, assert causes or rank accuracy. No checklist, action instructions or diagnosis. Use the requested language, preserving evidence IDs and device aliases. Return only structured JSON.`;
+Quantified Self renders exact measurements and chart intervals separately. Use qualitative wording without numerical measurements, percentages, units, or clock times in the summary or interpretations. Device aliases D1, D2, etc. are allowed. Explain uncertainty and relative agreement; do not invent facts, assert causes or rank accuracy. No checklist, action instructions or diagnosis. Use the requested language, preserving evidence IDs and device aliases. Return a JSON object with summary (text), metrics (array of objects with type, evidenceIds and interpretation), and findings (array of objects with id and interpretation). Return only this JSON.`;
 
 export function benchmarkModelProjection(request: BenchmarkAnalysisRequest): string {
   const { evidence, reference, language, autoAlignTime } = request;
@@ -55,7 +55,7 @@ function requiredFindings(evidence: BenchmarkEvidence): BenchmarkFinding[] {
 }
 
 const partialInterpretationSchema = z.strictObject({
-  summary: z.unknown(), metrics: z.array(z.unknown()).max(32).default([]), findings: z.array(z.unknown()).max(80).default([]),
+  summary: z.unknown().optional(), metrics: z.array(z.unknown()).max(32).default([]), findings: z.array(z.unknown()).max(80).default([]),
 });
 
 // The measured finding determines this wording. Never invent device accuracy, causes, or readings.
@@ -82,6 +82,10 @@ function measuredInterpretation(finding: BenchmarkFinding, language: BenchmarkAn
     }
   }
 }
+
+// The SDK validates this draft before recovery. The complete result is validated against the strict saved schema afterwards.
+const partialInterpretationJSONSchema = z.toJSONSchema(partialInterpretationSchema, { target: 'draft-7', io: 'input',
+  override: ({ jsonSchema }) => { delete jsonSchema.default; } });
 
 type PartialBenchmarkInterpretation = z.infer<typeof partialInterpretationSchema>;
 
@@ -178,7 +182,7 @@ export async function generateBenchmarkInterpretation(request: BenchmarkAnalysis
   const response = await assistantGenkit.generate({
     system: correction ? `${SYSTEM}\nThe previous response was invalid. Include every window and quality finding, one metric entry per metric, use exact supplied evidence IDs and aliases, and omit numeric measurements.` : SYSTEM,
     prompt: payload,
-    output: { format: 'json', jsonSchema: benchmarkInterpretationJSONSchema() },
+    output: { format: 'json', jsonSchema: partialInterpretationJSONSchema },
     config: { maxOutputTokens: 4096, temperature: 0.2 }, use: [middleware],
   });
 

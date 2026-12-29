@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { genkit, type GenerateResponseData } from 'genkit';
 import { benchmarkInterpretationSchema, benchmarkRequestSchema, validateBenchmarkRequest, validateBenchmarkInterpretation,
   type BenchmarkAnalysisRequest, type BenchmarkInterpretation } from '../../../shared/benchmark-analysis';
 import { analyzeBenchmarkGroup, benchmarkChartSamples } from '../../../shared/benchmark-group-evidence';
 import fixtures from '../../../tools/model-eval/benchmark.cjs';
 import evaluator from '../../../tools/model-eval/evaluate.cjs';
-import { benchmarkModelProjection, completeBenchmarkInterpretation, type BenchmarkModelUsage } from './benchmark-analysis-model';
+import { benchmarkModelProjection, completeBenchmarkInterpretation, generateBenchmarkInterpretation, type BenchmarkModelUsage } from './benchmark-analysis-model';
 import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { assistantGenkit } from './model';
 
 const api = { analyzeBenchmarkGroup, validateBenchmarkRequest, validateBenchmarkInterpretation, benchmarkModelProjection };
 const cases = fixtures.benchmarkCases;
@@ -149,6 +151,27 @@ describe('group benchmark evidence', () => {
     expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
     expect(completed.findings.length).toBeGreaterThanOrEqual(input.evidence.metrics.length);
     expect(() => validateBenchmarkInterpretation(completed, input.evidence)).not.toThrow();
+  });
+  it('recovers missing sections and malformed rows through the actual Genkit output validation', async () => {
+    const input = request(), output = interpretationFor(input);
+    const ai = genkit({});
+
+    const provider = vi.fn(async (): Promise<GenerateResponseData> => ({ finishReason: 'stop', message: { role: 'model', content: [{ text: JSON.stringify({
+      summary: output.summary, metrics: [output.metrics[0], { type: 'invalid' }, null],
+    }) }] }, usage: { inputTokens: 100, outputTokens: 20 } }));
+
+    const model = ai.defineModel({ name: 'test/partial-benchmark' }, provider);
+    // SAFETY: this test calls the object overload and forwards the same options through an in-memory Genkit model.
+    const generate = vi.spyOn(assistantGenkit, 'generate').mockImplementation(options => ai.generate({ ...options as object, model }) as never);
+
+    try {
+      const completed = await generateBenchmarkInterpretation(input, benchmarkModelProjection(input));
+      expect(provider).toHaveBeenCalledOnce();
+      expect(completed.summary).toBe(output.summary);
+      expect(completed.metrics[0]).toEqual(output.metrics[0]);
+      expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
+      expect(() => validateBenchmarkInterpretation(completed, input.evidence)).not.toThrow();
+    } finally { generate.mockRestore(); }
   });
   it('fails instead of inventing an AI analysis when no usable response is returned', () => {
     const input = request();

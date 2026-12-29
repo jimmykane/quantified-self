@@ -82,12 +82,6 @@ export const benchmarkInterpretationSchema = z.strictObject({
   findings: z.array(z.strictObject({ id: findingSchema.shape.id, interpretation: z.string().min(1).max(350) })).min(1).max(40),
 });
 
-export function benchmarkInterpretationJSONSchema() {
-  return z.toJSONSchema(benchmarkInterpretationSchema, { target: 'draft-7', override: ({ jsonSchema }) => {
-    for (const key of ['pattern', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const) delete jsonSchema[key];
-  } });
-}
-
 export type BenchmarkMetric = z.infer<typeof metricSchema>;
 
 export type BenchmarkPair = z.infer<typeof pairSchema>;
