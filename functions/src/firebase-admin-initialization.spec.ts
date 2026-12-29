@@ -20,6 +20,7 @@ describe('Firebase Admin custom-token signing', () => {
     await Promise.all(admin.apps.map(app => app!.delete()));
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+
     if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
   });
 
@@ -32,6 +33,7 @@ describe('Firebase Admin custom-token signing', () => {
       const originalInitializeApp = admin.initializeApp.bind(admin);
       vi.spyOn(admin, 'initializeApp').mockImplementation((options, name) => {
         initializationLogs.push(JSON.stringify(options));
+
         return originalInitializeApp(options, name);
       });
       const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -48,11 +50,13 @@ describe('Firebase Admin custom-token signing', () => {
       vi.stubEnv('QS_LOCAL_SIGNING_KEY_FILE', source === 'signing-override' ? credentialPath : '');
       vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '');
       vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', source === 'explicit' ? credentialPath : '');
+
       if (source === 'cli-user-adc') {
         const userAdcPath = resolve(temporaryDirectory, 'user-adc.json');
         writeFileSync(userAdcPath, JSON.stringify({ type: 'authorized_user' }));
         vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', userAdcPath);
       }
+
       vi.spyOn(process, 'cwd').mockReturnValue(resolve(temporaryDirectory, 'functions'));
 
       initializeFirebase();
@@ -61,6 +65,7 @@ describe('Firebase Admin custom-token signing', () => {
       const defaultCredential = admin.app().options.credential;
       expect(defaultCredential).not.toHaveProperty('privateKey');
       expect(admin.firestore().projectId).toBe('test-project');
+
       const accessToken = vi.spyOn(admin.app().options.credential!, 'getAccessToken')
         .mockRejectedValue(new Error('Token signing must not use the network'));
 
@@ -80,6 +85,7 @@ describe('Firebase Admin custom-token signing', () => {
         expect(verify('RSA-SHA256', Buffer.from(`${header}.${payload}`), publicKey,
           Buffer.from(signature, 'base64url'))).toBe(true);
       }
+
       expect(accessToken).not.toHaveBeenCalled();
       expect(admin.app().options.credential).toBe(defaultCredential);
       expect(initializationLogs.some(log => log.includes('PRIVATE KEY'))).toBe(false);

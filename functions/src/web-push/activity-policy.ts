@@ -10,14 +10,19 @@ export interface ActivityPushCandidate {
   eventID: string; service: ServiceNames; queueId: string; queueCreatedAt: number; queueRevision: string | null;
   startMs: number; endMs: number; connectedAtMs: number;
 }
+
 export interface ActivityPushEntry extends ActivityPushCandidate { connectionGeneration: string; }
 
 export function timestampMs(value: unknown): number {
   if (typeof value === 'number') return value;
+
   if (value instanceof Date) return value.getTime();
+
   if (value && typeof (value as { toMillis?: unknown }).toMillis === 'function') return (value as { toMillis(): number }).toMillis();
+
   return NaN;
 }
+
 export function recentActivity(candidate: ActivityPushCandidate, now: number): boolean {
   return [candidate.startMs, candidate.endMs, candidate.queueCreatedAt].every(Number.isFinite)
     && candidate.startMs > 0 && candidate.endMs >= candidate.startMs && candidate.endMs <= now
@@ -39,16 +44,22 @@ export function liveActivitySource(uid: string, candidate: ActivityPushCandidate
 
   const providerField = { [ServiceNames.SuuntoApp]: 'userName', [ServiceNames.COROSAPI]: 'openId',
     [ServiceNames.GarminAPI]: 'userID', [ServiceNames.WahooAPI]: 'wahooUserID' }[candidate.service];
+
   if (!providerField || !queue[providerField] || String(queue[providerField]) !== meta.providerUserId) return false;
+
   // The lifecycle marker fences reconnects immediately; token creation supports existing connections.
   const connectedAt = Math.max(Number.isFinite(candidate.connectedAtMs) ? candidate.connectedAtMs : 0,
     typeof meta.activityNotificationConnectedAtMs === 'number' ? meta.activityNotificationConnectedAtMs : 0);
+
   if (!Number.isFinite(connectedAt) || connectedAt <= 0 || candidate.startMs <= connectedAt) return false;
+
   if (candidate.service === ServiceNames.GarminAPI) {
     const cutoff = Math.max(meta.activitySyncCutoffMs ?? 0, meta.activityNotificationHistoryEndMs ?? 0,
       meta.connectionHistoryImport?.endMs ?? 0);
+
     if (!Number.isFinite(cutoff) || candidate.startMs <= cutoff) return false;
   }
+
   return true;
 }
 
@@ -59,8 +70,10 @@ function activityNotificationBody(count: number): string {
 
 export function activityNotificationPayload(origin: string, uid: string, entries: readonly Pick<ActivityPushEntry, 'eventID'>[]) {
   if (!isAutomaticPushOrigin(origin) || !entries.length) throw new Error('Invalid activity notification.');
+
   const path = entries.length === 1
     ? `/user/${encodeURIComponent(uid)}/event/${encodeURIComponent(entries[0].eventID)}` : '/activities';
+
   return { web_push: 8030, notification: { title: 'Quantified Self',
     body: activityNotificationBody(entries.length),
     // Renew attention for each permitted batch; admission and sending enforce grouping, deduplication and rate limits.

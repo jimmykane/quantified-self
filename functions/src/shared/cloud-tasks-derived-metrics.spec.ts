@@ -4,6 +4,7 @@ import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metrics';
 
 const hoisted = vi.hoisted(() => {
     const mockTaskQueue = { enqueue: vi.fn() };
+
     return {
         mockTaskQueue,
         mockFunctions: { taskQueue: vi.fn(() => mockTaskQueue) },
@@ -11,6 +12,7 @@ const hoisted = vi.hoisted(() => {
 });
 
 vi.mock('firebase-admin/functions', () => ({ getFunctions: () => hoisted.mockFunctions }));
+
 vi.mock('../config', () => ({
     config: {
         cloudtasks: {
@@ -22,6 +24,7 @@ vi.mock('../config', () => ({
         },
     },
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 describe('derived metrics task dispatch', () => {
@@ -135,6 +138,7 @@ describe('derived metrics task dispatch', () => {
         await enqueued;
 
         expect(hoisted.mockTaskQueue.enqueue).toHaveBeenCalledTimes(3);
+
         for (const [payload, options] of hoisted.mockTaskQueue.enqueue.mock.calls) {
             expect(payload).toEqual({ uid: 'user-1', generation: 7 });
             expect(options).toEqual({

@@ -15,10 +15,13 @@ async function refreshTrainingLoadSummary(uid: string, eventId: string): Promise
 
 function resolveEventTimeMs(event: { time?: unknown }): number | null {
     const eventTimeIso = `${event?.time || ''}`.trim();
+
     if (!eventTimeIso) {
         return null;
     }
+
     const parsedTimeMs = Date.parse(eventTimeIso);
+
     return Number.isFinite(parsedTimeMs) ? parsedTimeMs : null;
 }
 
@@ -33,6 +36,7 @@ function resolveDerivedMetricsSourceId(
             : source === 'sleep'
                 ? event.params?.sleepSessionId
                 : event.params?.sourceRecordId;
+
     return `${sourceId || ''}`.trim() || null;
 }
 
@@ -49,46 +53,56 @@ export async function handleDerivedMetricsSourceWrite(
     // Cache maintenance is independent of the derived-metrics rollout gate.
     // Always reread current metadata before invalidating, including redelivered older events.
     let cacheRefreshed = false;
+
     if (source === 'training-load' || (source === 'event' && !afterExists)) {
         await refreshTrainingLoadSummary(uid, sourceId!);
         cacheRefreshed = true;
     }
+
     if ((source === 'event' && afterExists) || source === 'activity') {
         const eventIds = new Set(source === 'event' ? [sourceId] : [after?.eventID, before?.eventID]);
         let coordinatedWrite = false;
+
         for (const eventId of eventIds) {
             if (typeof eventId !== 'string' || !eventId) continue;
             const metadata = (await admin.firestore().doc(`users/${uid}/events/${eventId}/metaData/trainingLoad`).get()).data();
             const key = source === 'event' ? 'event' : `activity:${sourceId}`;
             const time = trainingLoadWriteTime(event.data?.after?.updateTime);
+
             // The final metadata transaction owns import invalidation, even for delayed source deliveries.
             if (afterExists && (source === 'event' || eventId === after?.eventID) &&
                 (metadata?.sourceWritePending || (time && metadata?.sourceWriteTimes?.[key] === time))) {
                 coordinatedWrite = true;
                 continue;
             }
+
             // Parsed totals must also stop using candidates for changed/deleted/moved legs.
             // Names and device labels do not affect this guard or require extra leg reads.
             const parsedLegChanged = source === 'activity' && metadata?.legs && (!beforeExists || !afterExists ||
                 before?.eventID !== after?.eventID ||
                 trainingLoadSourceFingerprint(before ?? {}) !== trainingLoadSourceFingerprint(after ?? {}));
+
             // Legacy controls resolve against live recorded children until their first reparse.
             if (metadata && (parsedLegChanged || (!metadata.legs && Object.keys(metadata.controls ?? {}).length))) {
                 await refreshTrainingLoadSummary(uid, eventId);
                 cacheRefreshed = true;
             }
         }
+
         // A moved leg still invalidates its old parent even if the destination import owns its own refresh.
         if (coordinatedWrite && !cacheRefreshed) return;
     }
+
     if (!isDerivedMetricsUidAllowed(uid)) return;
 
     const healthMetricIds = source === 'health'
         ? new Set([before, after].flatMap((data) => {
             const metricIds = (data as { metricIds?: unknown } | undefined)?.metricIds;
+
             return Array.isArray(metricIds) ? metricIds.filter(value => typeof value === 'string') : [];
         }))
         : null;
+
     if (source === 'health' && !hasDerivedMetricsHealthSource(before, after)) return;
     const { DERIVED_METRIC_KINDS } = await import('../../../shared/derived-metrics');
 
@@ -107,6 +121,7 @@ export async function handleDerivedMetricsSourceWrite(
             incrementEventMutationVersion: false,
         } as const
         : undefined;
+
     const healthMetricKinds = healthMetricIds
         ? [
             ...(healthMetricIds.has(HEALTH_METRIC_IDS.BodyWeight) ? [DERIVED_METRIC_KINDS.BodyWeightTrend] : []),
@@ -119,17 +134,22 @@ export async function handleDerivedMetricsSourceWrite(
             ...(healthMetricIds.has(HEALTH_METRIC_IDS.Vo2Max) ? [DERIVED_METRIC_KINDS.TrainingCapacity] : []),
         ]
         : [];
+
     const deletionGuard = await getUserDeletionGuardState(admin.firestore(), uid);
+
     if (deletionGuard.shouldSkip) {
         logger.info('[derived-metrics] Skipping ingress enqueue because user deletion is in progress or user root is missing.', {
             uid, source, sourceId,
             userExists: deletionGuard.userExists,
             deletionInProgress: deletionGuard.deletionInProgress,
         });
+
         return;
     }
+
     const completedSourceWrite = source === 'training-load' && after?.sourceRevision !== undefined &&
         after.sourceRevision !== before?.sourceRevision;
+
     // Import preparation/finalization also writes metadata. Only actual owner-control
     // changes get priority; candidate refreshes must keep bulk reparse batching.
     const loadControlsChanged = source === 'training-load' && !completedSourceWrite && (
@@ -137,6 +157,7 @@ export async function handleDerivedMetricsSourceWrite(
         || (before?.excluded === true) !== (after?.excluded === true)
         || (before?.resetUnmatched === true) !== (after?.resetUnmatched === true)
     );
+
     const loadIngressOptions = source === 'training-load' && !completedSourceWrite ? {
         taskScope: 'training-load',
         ...(loadControlsChanged ? { immediate: true } : {}),
@@ -147,6 +168,7 @@ export async function handleDerivedMetricsSourceWrite(
             DERIVED_METRIC_KINDS.TrainingReadiness],
         incrementEventMutationVersion: true,
     } as const : undefined;
+
     const targetedIngressOptions = loadIngressOptions || sleepIngressOptions || (source === 'health'
         ? {
             // A deterministic task may coalesce only identical invalidation sets.
@@ -156,8 +178,10 @@ export async function handleDerivedMetricsSourceWrite(
             incrementEventMutationVersion: false,
         } as const
         : undefined);
+
     const { enqueueDerivedMetricsIngressTask } = await import('../shared/cloud-tasks');
     const eventTimeMs = cacheRefreshed ? Date.now() : resolveEventTimeMs(event);
+
     const queued = targetedIngressOptions
         ? await enqueueDerivedMetricsIngressTask(uid, undefined, eventTimeMs ?? undefined, targetedIngressOptions)
         : (Number.isFinite(eventTimeMs)

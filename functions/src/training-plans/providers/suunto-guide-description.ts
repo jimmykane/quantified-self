@@ -16,15 +16,20 @@ export function suuntoGuideDescription(structureValue: unknown, title: string,
   const structure = parseWorkoutStructureV1(structureValue);
   const settings = normalizeUserUnitSettings(units);
   const lines = [`## ${literal(title)}`, '', literal(structure.sport), '', '### Workout steps', ''];
+
   if (strength) {
     const details = parseStrengthWorkoutDetailsV1(strength);
+
     for (const exercise of details.exercises) {
       lines.push(`**${literal(exercise.name)}**`, '');
       exercise.sets.forEach((set, index) => {
         const load = set.externalLoadKg === undefined ? ''
           : ` · ${resolveUnitAwareDisplayStat(new DataWeight(set.externalLoadKg), settings)!.text}`;
+
         lines.push(`- Set ${index + 1} · ${literal(formatWorkoutEndingV1(set.ending, settings) + load)}`);
+
         if (set.ending.kind === 'repetitions') lines.push('  - Press Lap to finish this set.');
+
         if (set.restAfterSeconds !== undefined) lines.push(`- Rest · ${literal(formatWorkoutEndingV1({ kind: 'time', seconds: set.restAfterSeconds }, settings))}`);
       });
       lines.push('');
@@ -32,17 +37,23 @@ export function suuntoGuideDescription(structureValue: unknown, title: string,
   } else {
     for (const node of structure.nodes) {
       const repeat = node.kind === 'repeat';
+
       if (repeat) lines.push(`**Repeat ${node.count} times**`, '');
+
       for (const step of repeat ? node.steps : [node]) {
         const text = step.ending.kind === 'manual'
           ? formatWorkoutStepV1(step, settings, 'en-US', structure.sport).replace('Manual transition', 'Press Lap to finish')
           : formatWorkoutStepV1(step, settings, 'en-US', structure.sport);
+
         lines.push(`- ${literal(text)}`);
+
         if (step.note) lines.push(...step.note.split(/\r?\n/).map(line => `  ${literal(line)}  `));
       }
+
       lines.push('');
     }
   }
+
   return lines.join('\n').trim();
 }
 
@@ -55,9 +66,11 @@ function enriched(steps: SuuntoGuideStepV1[]): unknown[] {
 /** Never shorten instructions, alter watch screens or increase archive memory limits. */
 export function withSuuntoGuideDescription(artifact: SuuntoGuideJsonV1, text: string): SuuntoGuideJsonV1 {
   const candidate = { ...artifact, richText: text };
+
   if (!text.trim() || Array.from(text).length > 100_000
     || Buffer.byteLength(JSON.stringify({ ...candidate, steps: enriched(candidate.steps) }), 'utf8') > 256 * 1024) {
     return artifact; // The existing short description remains the documented fallback.
   }
+
   return candidate;
 }

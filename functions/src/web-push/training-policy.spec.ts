@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { trainingSyncNotificationPayload, TRAINING_SYNC_NOTIFICATION_PATH } from '../../../shared/training-sync-notifications';
 import { trainingAttention } from './training-policy';
+
 describe('training notification policy', () => {
   it.each(['https://quantified-self.io', 'https://beta.quantified-self.io'])('uses standard/declarative generic payloads on %s', origin => {
     const payload = trainingSyncNotificationPayload(origin);
@@ -15,6 +18,7 @@ describe('training notification policy', () => {
   });
   it('keeps temporary and deliberate pauses outside the actionable states', () => {
     for (const status of ['pending', 'retrying', 'paused_plan', 'paused_pro', 'outside_horizon', 'stopped', 'removed']) expect(trainingAttention(status)).toBe(false);
+
     for (const status of ['failed', 'needs_attention', 'reconnect_required', 'connection_repair']) expect(trainingAttention(status)).toBe(true);
   });
 });

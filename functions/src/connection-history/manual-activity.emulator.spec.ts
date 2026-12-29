@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { FieldValue, Firestore } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ db: null as unknown as Firestore }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => mocks.db }));
+
 vi.mock('../token-refresh-coordinator', () => ({ ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD: 'activeOAuthCredentialGeneration' }));
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { startManualActivityHistory } from './manual-activity';
 import { historyProjection, type ConnectionHistoryRun } from './model';
@@ -13,7 +18,9 @@ import { createGarminActivityHistoryRestoration, restoreCompletedGarminActivity 
 import type { GarminAPIActivityQueueItemInterface } from '../queue/queue-item.interface';
 import { buildSuuntoHealthWebhookAccountBinding, getSuuntoHealthWebhookAccountBindingRef } from '../suunto/health-webhook-binding';
 import { sendHistoryCompletion, type HistoryPushDependencies } from '../web-push/history-service';
+
 const pushMock = vi.hoisted(() => ({ template: vi.fn() }));
+
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: pushMock.template }) }));
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission transactions', () => {
@@ -21,6 +28,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
   beforeEach(() => { mocks.db = new Firestore({ projectId: `demo-manual-history-${randomUUID().slice(0, 8)}` }); });
   afterEach(async () => { vi.restoreAllMocks(); await mocks.db.terminate(); });
   const start = new Date('2026-10-01T00:00:00Z'), end = new Date('2026-10-02T23:59:59.999Z');
+
   async function seed(service: ServiceNames, missingProviderId = false) {
     const roots = { [ServiceNames.GarminAPI]: 'garminAPITokens', [ServiceNames.SuuntoApp]: 'suuntoAppAccessTokens', [ServiceNames.COROSAPI]: 'COROSAPIAccessTokens', [ServiceNames.WahooAPI]: 'wahooAPIAccessTokens' };
     const root = `${roots[service as keyof typeof roots]}/owner`;
@@ -28,26 +36,34 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     const batch = mocks.db.batch();
     batch.set(mocks.db.doc('users/owner'), { uid: 'owner' });
     batch.set(mocks.db.doc(root), { activeOAuthCredentialGeneration: 'credential' });
+
     const fields = { [ServiceNames.GarminAPI]: 'userID', [ServiceNames.SuuntoApp]: 'userName',
       [ServiceNames.COROSAPI]: 'openId', [ServiceNames.WahooAPI]: 'wahooUserID' };
+
     batch.set(mocks.db.doc(`${root}/tokens/account`), { tokenCredentialGeneration: 'credential',
       [fields[service as keyof typeof fields]]: 'account' });
     batch.set(meta, { connectionState: 'connected', connectionStateGeneration: 'connection',
       ...(!missingProviderId ? { providerUserId: 'account' } : {}) });
-    await batch.commit(); return meta;
+    await batch.commit();
+
+    return meta;
   }
+
   // Real contention can trigger Firestore SDK backoff beyond the five-second unit-test default.
   it('reopens a completed Garmin receipt only once under concurrent callbacks, without changing the saved workout', async () => {
     const meta = await seed(ServiceNames.GarminAPI);
     const admitted = await startManualActivityHistory('owner', ServiceNames.GarminAPI, start, end);
+
     const permission = createGarminActivityHistoryRestoration((await meta.get()).data(),
       (await mocks.db.doc('garminAPITokens/owner').get()).data(), admitted.runId, +start, +end, admitted.runId)!;
+
     await meta.set({ activityHistoryRestoration: permission }, { merge: true });
     const queue = mocks.db.doc('garminAPIActivityQueue/file');
     await queue.set({ firebaseUserID: 'owner', userID: 'account', activityFileID: 'file', processed: true, retryCount: 9 });
     const saved = mocks.db.doc('users/owner/events/saved');
     await saved.set({ name: 'Edited title', notes: 'Saved note' });
     const before = await saved.get();
+
     const payload: GarminAPIActivityQueueItemInterface = {
       id: 'file', firebaseUserID: 'owner', userID: 'account', activityFileID: 'file', activityFileType: 'FIT',
       manual: false, token: 'synthetic', userAccessToken: 'synthetic', callbackURL: 'https://apis.garmin.com/wellness-api/rest/activityFile?id=file',
@@ -55,6 +71,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
       queueRevision: admitted.runId, connectionHistoryRunId: admitted.runId, fromHistory: true, suppressAutomaticActivitySync: true,
       dispatchedToCloudTask: null,
     };
+
     const results = await Promise.all([restoreCompletedGarminActivity(queue, payload, permission), restoreCompletedGarminActivity(queue, payload, permission)]);
     expect(results.filter(Boolean)).toHaveLength(1);
     expect((await queue.get()).data()).toEqual(payload);
@@ -64,9 +81,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
   }, 30_000);
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])('admits only one of two concurrent %s requests with its matching reservation and projection', async service => {
     const meta = await seed(service);
+
     const results = await Promise.allSettled([
       startManualActivityHistory('owner', service, start, end), startManualActivityHistory('owner', service, start, end),
     ]);
+
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     const failed = results.find(result => result.status === 'rejected') as PromiseRejectedResult;
     expect(failed.reason.code).toBe('already-exists');
@@ -96,9 +115,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])(
     'atomically recovers the %s account during competing imports', async service => {
       const meta = await seed(service, true);
+
       const results = await Promise.allSettled([
         startManualActivityHistory('owner', service, start, end), startManualActivityHistory('owner', service, start, end),
       ]);
+
       expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
       const failure = results.find(result => result.status === 'rejected') as PromiseRejectedResult;
       expect(failure.reason.code).toBe('already-exists');
@@ -143,16 +164,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
       const meta = await seed(ServiceNames.SuuntoApp, true);
       const root = mocks.db.doc('suuntoAppAccessTokens/owner');
       const token = root.collection('tokens').doc('account');
+
       if (reason === 'second current token') await root.collection('tokens').doc('other').set({ tokenCredentialGeneration: 'credential', userName: 'other' });
+
       if (reason === 'stale token') await token.update({ tokenCredentialGeneration: 'old' });
+
       if (reason === 'deleted token') await token.delete(); // A synthetic token fixture has no descendants.
+
       if (reason === 'mismatched identity') await token.update({ userName: 'other' });
+
       if (reason === 'disconnect') await meta.update({ connectionState: FieldValue.delete() });
+
       if (reason === 'deletion') await mocks.db.doc('userDeletionTombstones/owner').set({});
       await expect(startManualActivityHistory('owner', ServiceNames.SuuntoApp, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect((await meta.get()).data()).not.toHaveProperty('providerUserId');
       expect((await mocks.db.collection('connectionHistoryImports').get()).empty).toBe(true);
     });
+
   async function completedNotificationRun(service = ServiceNames.SuuntoApp) {
     const meta = await seed(service);
     const publicKey = 'B' + 'A'.repeat(86);
@@ -168,6 +196,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
     Object.assign(run, { processed: true, revision: 1, updatedAtMs: Date.now() });
     Object.assign(run.steps[0], { status: 'processed', done: true, count: 2000, nextStartMs: run.endMs + 1 });
     await ref.set(run); await meta.set({ connectionHistoryImport: historyProjection(run) }, { merge: true });
+
     const deps: HistoryPushDependencies = { db: mocks.db, now: Date.now, configuration: async () => ({ enabled: true, publicKey }),
       send: vi.fn(async () => ({})), sendAndroid: vi.fn().mockResolvedValue(undefined), outcome: vi.fn() };
 
@@ -350,6 +379,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
   }, 30_000);
   it('enforces the two-alert rolling cap across concurrent providers in Firestore', async () => {
     const batches = [];
+
     for (const service of [ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI]) batches.push(await completedNotificationRun(service));
     await Promise.all(batches.map(({ run, deps }) => sendHistoryCompletion(run.id, run, deps)));
     expect(batches.reduce((count, { deps }) => count + vi.mocked(deps.send).mock.calls.length, 0)).toBe(2);
@@ -359,9 +389,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual history admission 
   it('does not send or leave a claim after an aborted claim transaction', async () => {
     const { run, deps } = await completedNotificationRun();
     const original = mocks.db.runTransaction.bind(mocks.db);
+
     const spy = vi.spyOn(mocks.db, 'runTransaction').mockImplementationOnce(operation => original(async tx => {
       await operation(tx); throw new Error('Rejected notification claim');
     }));
+
     await expect(sendHistoryCompletion(run.id, run, deps)).rejects.toThrow('Rejected notification claim');
     expect(deps.send).not.toHaveBeenCalled();
     expect((await mocks.db.doc('users/owner/pushState/historyCompletion').get()).exists).toBe(false);

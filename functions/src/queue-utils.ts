@@ -67,10 +67,12 @@ export const QUEUE_DEFERRED_REASONS = {
 } as const;
 
 export type QueueSkippedReason = typeof QUEUE_SKIPPED_REASONS[keyof typeof QUEUE_SKIPPED_REASONS] | string;
+
 export type QueueDeferredReason = typeof QUEUE_DEFERRED_REASONS[keyof typeof QUEUE_DEFERRED_REASONS] | string;
 
 export const PENDING_DISCONNECT_QUEUE_DISPATCH_MARKER = Number.MAX_SAFE_INTEGER;
 export const PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER = Number.MAX_SAFE_INTEGER - 1;
+
 // Provider task workers time out after 9 minutes. A 12-minute claim prevents
 // concurrent redelivery while still letting the first 15-minute task retry
 // recognize a crashed worker as stale.
@@ -102,6 +104,7 @@ function canTransitionQueueProcessingLease(
     nowMs = Date.now(),
 ): boolean {
     const activeLease = getActiveRevisionProcessingLease(currentQueueItem, nowMs);
+
     if (!activeLease) return true;
 
     // A queue snapshot can contain somebody else's lease. The Sleep worker
@@ -111,9 +114,11 @@ function canTransitionQueueProcessingLease(
     const attemptedOwner = typeof attemptedQueueItem.processingOwner === 'string'
         ? attemptedQueueItem.processingOwner.trim()
         : '';
+
     const attemptedRevision = typeof attemptedQueueItem.processingRevision === 'string'
         ? attemptedQueueItem.processingRevision.trim()
         : '';
+
     return attemptedOwner === activeLease.processingOwner
         && attemptedRevision === activeLease.processingRevision;
 }
@@ -124,6 +129,7 @@ export function isCurrentSleepQueueTransition(
 ): boolean {
     const queueRevision = normalizeQueueRevision(attemptedQueueItem.queueRevision);
     const legacyDateCreated = Number(attemptedQueueItem.dateCreated);
+
     return isCurrentQueueRevision({
         currentQueueItem,
         attemptedQueueItem,
@@ -136,23 +142,29 @@ export function isCurrentSleepQueueTransition(
 function getQueueRevisionGuard(queueItem: QueueItemInterface): QueueRevisionGuard | null {
     const queueRevision = normalizeQueueRevision(queueItem.queueRevision);
     const isSleepQueueItem = queueItem.ref?.parent?.id === SLEEP_SYNC_QUEUE_COLLECTION_NAME;
+
     const firebaseUserID = typeof queueItem.firebaseUserID === 'string'
         ? queueItem.firebaseUserID.trim()
         : '';
+
     const sleepUserID = isSleepQueueItem
         && typeof (queueItem as QueueItemInterface & { userID?: unknown }).userID === 'string'
         ? `${(queueItem as QueueItemInterface & { userID?: unknown }).userID}`.trim()
         : '';
+
     // Sleep rows are owned exclusively by their durable `userID`. Generic
     // queue metadata must never redirect a Sleep transition's deletion guard
     // to another account. Legacy provider-only Sleep rows intentionally fall
     // through to the revision+tombstone path until token resolution supplies
     // their authoritative userID in memory.
     const userID = isSleepQueueItem ? sleepUserID : firebaseUserID;
+
     if (!userID) return null;
     const legacyDateCreated = Number(queueItem.dateCreated);
+
     if (isSleepQueueItem) {
         if (!queueRevision && !Number.isFinite(legacyDateCreated)) return null;
+
         return {
             userID,
             phasePrefix: 'sleep_queue_revision',
@@ -160,10 +172,13 @@ function getQueueRevisionGuard(queueItem: QueueItemInterface): QueueRevisionGuar
             isCurrent: current => isCurrentSleepQueueTransition(current, queueItem),
         };
     }
+
     const legacyCOROSOpenId = typeof (queueItem as QueueItemInterface & { openId?: unknown }).openId === 'string'
         ? `${(queueItem as QueueItemInterface & { openId?: unknown }).openId}`.trim()
         : '';
+
     if (!queueRevision && (!legacyCOROSOpenId || !Number.isFinite(legacyDateCreated))) return null;
+
     return {
         userID,
         phasePrefix: 'workout_queue_revision',
@@ -182,6 +197,7 @@ export function isProviderOperationInFlightLeaseActive(
     nowMs = Date.now(),
 ): boolean {
     const startedAt = Number(queueItem.providerOperationStartedAt);
+
     return queueItem.dispatchedToCloudTask === PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
         && Number.isFinite(startedAt)
         && startedAt > 0
@@ -223,6 +239,7 @@ function buildFailedQueueItem(
     delete failedItem.processingOwner;
     delete failedItem.processingRevision;
     delete failedItem.processingLeaseExpiresAt;
+
     return failedItem;
 }
 
@@ -253,6 +270,7 @@ export async function moveToDeadLetterQueue(queueItem: QueueItemInterface, error
     }
 
     const revisionGuard = getQueueRevisionGuard(queueItem);
+
     if (revisionGuard) {
         return moveToDeadLetterQueueIfCurrentUserActive({
             queueItem,
@@ -285,10 +303,13 @@ export async function moveToDeadLetterQueue(queueItem: QueueItemInterface, error
             recordImportCommit(queueItem.ref?.parent?.id, 'dead_lettered');
             recordRouteQueueCommit(queueItem, 'dead_lettered');
         }
+
         logger.info(`Moved item ${queueItem.id} to Dead Letter Queue (failed_jobs)`);
+
         return QueueResult.MovedToDLQ;
     } catch (e) {
         logger.error(new Error(`Failed to move item ${queueItem.id} to DLQ: ${e}`));
+
         return QueueResult.Failed;
     }
 }
@@ -313,26 +334,32 @@ export async function moveToDeadLetterQueueIfCurrentAndNotCleanupTombstoned(
 ): Promise<QueueResult.MovedToDLQ | QueueResult.Processed | QueueResult.Failed> {
     await currentHistoryExecution()?.beforeRequest();
     const queueItemRef = params.queueItem.ref;
+
     if (!queueItemRef) {
         throw new Error(`No document reference supplied for queue item ${params.queueItem.id}`);
     }
 
     const db = admin.firestore();
     const failedDocRef = db.collection('failed_jobs').doc(params.queueItem.id);
+
     const tombstoneRef = getQueueCleanupTombstoneDocumentRef(
         db,
         params.collectionName,
         params.queueItem.id,
     );
+
     try {
         const moved = await db.runTransaction(async transaction => {
             await assertHistoryWrite(transaction);
+
             const [queueSnapshot, tombstoneSnapshot] = await Promise.all([
                 transaction.get(queueItemRef),
                 transaction.get(tombstoneRef),
             ]);
+
             if (tombstoneSnapshot.exists || !queueSnapshot.exists) return false;
             const currentQueueItem = queueSnapshot.data() as Record<string, unknown>;
+
             if (!params.isCurrent(currentQueueItem)
                 || !canTransitionQueueProcessingLease(currentQueueItem, params.queueItem)) return false;
 
@@ -341,27 +368,34 @@ export async function moveToDeadLetterQueueIfCurrentAndNotCleanupTombstoned(
                 id: params.queueItem.id,
                 ref: queueItemRef,
             } as unknown as QueueItemInterface;
+
             transaction.set(
                 failedDocRef,
                 buildFailedQueueItem(currentQueueItemForDLQ, params.error, params.context),
             );
             transaction.delete(queueItemRef);
+
             return true;
         });
+
         if (!moved) {
             logger.info(`[${params.logPrefix}] Skipped stale or cleanup-tombstoned DLQ transition for ${params.queueItem.id}.`);
+
             return QueueResult.Processed;
         }
+
         logger.info(`[${params.logPrefix}] Moved queue item ${params.queueItem.id} to failed_jobs.`);
         recordImportCommit(params.collectionName, 'dead_lettered');
         recordHealthSleepCommit(params.queueItem, 'dead_lettered');
         recordRouteQueueCommit(params.queueItem, 'dead_lettered');
+
         return QueueResult.MovedToDLQ;
     } catch (error) {
         if (error instanceof HistoryLifecycleChangedError) throw error;
         logger.error(`[${params.logPrefix}] Failed guarded DLQ transition for ${params.queueItem.id}.`, {
             errorName: error instanceof Error ? error.name : 'UnknownError',
         });
+
         return QueueResult.Failed;
     }
 }
@@ -409,14 +443,17 @@ async function runQueueItemTransitionIfCurrentUserActive(
     ) => void | Promise<void>,
 ): Promise<QueueItemUserGuardedUpdateResult> {
     const queueItemRef = params.queueItem.ref;
+
     if (!queueItemRef) {
         throw new Error(`No document reference supplied for queue item ${params.queueItem.id}`);
     }
 
     const db = admin.firestore();
+
     const transitionResult = await db.runTransaction(async transaction => {
         await assertHistoryWrite(transaction);
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(
                 db,
@@ -432,9 +469,11 @@ async function runQueueItemTransitionIfCurrentUserActive(
         }
 
         const queueItemSnapshot = await transaction.get(queueItemRef);
+
         const currentQueueItem = queueItemSnapshot.exists
             ? queueItemSnapshot.data() as Record<string, unknown>
             : null;
+
         if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
             return QueueItemUserGuardedUpdateResult.NotCurrent;
         }
@@ -444,6 +483,7 @@ async function runQueueItemTransitionIfCurrentUserActive(
         }
 
         await transition(transaction, currentQueueItem);
+
         return QueueItemUserGuardedUpdateResult.Updated;
     });
 
@@ -465,9 +505,11 @@ function buildManualReconciliationUpdate(
     additionalData: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
     const nowMs = Date.now();
+
     const safeAdditionalData = Object.fromEntries(
         Object.entries(additionalData || {}).filter(([, value]) => value !== undefined),
     );
+
     return {
         ...safeAdditionalData,
         processed: true,
@@ -502,6 +544,7 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
         }, async (transaction, currentQueueItem) => {
             await params.onBeforeMoveInTransaction?.(transaction, currentQueueItem);
             transaction.set(failedDocRef, failedItem);
+
             if (params.manualReconciliation) {
                 transaction.update(
                     queueItem.ref!,
@@ -519,6 +562,7 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
             logger.warn(
                 `[${params.logPrefix}] Skipping DLQ move for queue item ${queueItem.id} because user ${params.userID} is missing or deletion is in progress.`,
             );
+
             return QueueResult.Processed;
         }
 
@@ -526,6 +570,7 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
             logger.info(
                 `[${params.logPrefix}] Skipping stale DLQ move for queue item ${queueItem.id}; its live state has already advanced or been replaced.`,
             );
+
             return QueueResult.Processed;
         }
 
@@ -534,15 +579,19 @@ export async function moveToDeadLetterQueueIfCurrentUserActive(
         } else {
             logger.info(`Moved item ${queueItem.id} to Dead Letter Queue (failed_jobs)`);
         }
+
         recordImportCommit(queueItem.ref?.parent?.id, 'dead_lettered');
         recordHealthSleepCommit(queueItem, 'dead_lettered');
         recordRouteQueueCommit(queueItem, 'dead_lettered');
+
         if (params.manualReconciliation) recordRouteQueueCommit(queueItem, 'manual_reconciliation');
         await params.review?.capture(queueItem.ref!, failedDocRef);
+
         return QueueResult.MovedToDLQ;
     } catch (error) {
         if (error instanceof HistoryLifecycleChangedError) throw error;
         logger.error(new Error(`Failed to move item ${queueItem.id} to DLQ: ${error}`));
+
         return QueueResult.Failed;
     }
 }
@@ -620,11 +669,13 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
 ): Promise<QueueResult.Deferred | QueueResult.Processed | QueueResult.Failed> {
     const nowMs = Date.now();
     const queueItemRef = params.queueItem.ref;
+
     if (!queueItemRef) {
         throw new Error(`No document reference supplied for queue item ${params.queueItem.id}`);
     }
 
     const db = admin.firestore();
+
     const connectionMetaRef = db
         .collection('users')
         .doc(params.userID)
@@ -634,6 +685,7 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
     try {
         const transitionResult = await db.runTransaction(async transaction => {
             let deletionGuard;
+
             try {
                 deletionGuard = await getUserDeletionGuardStateInTransaction(
                     db,
@@ -643,6 +695,7 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
             } catch (error) {
                 throw new UserDeletionGuardReadError(params.userID, params.phase, error);
             }
+
             if (deletionGuard.shouldSkip) {
                 return QueueItemUserGuardedUpdateResult.SkippedDeletedUser;
             }
@@ -651,9 +704,11 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
                 transaction.get(queueItemRef),
                 transaction.get(connectionMetaRef),
             ]);
+
             const currentQueueItem = queueItemSnapshot.exists
                 ? queueItemSnapshot.data() as Record<string, unknown>
                 : null;
+
             if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
                 return QueueItemUserGuardedUpdateResult.NotCurrent;
             }
@@ -675,6 +730,7 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
                     expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
                     ...clearRevisionProcessingLeaseUpdate(),
                 });
+
                 return RECONNECT_REQUIRED_ALREADY_RESOLVED;
             }
 
@@ -690,6 +746,7 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
                 expireAt: getExpireAtTimestamp(TTL_CONFIG.PENDING_DISCONNECT_QUEUE_ITEM_IN_DAYS),
                 ...clearRevisionProcessingLeaseUpdate(),
             });
+
             return QueueItemUserGuardedUpdateResult.Updated;
         });
 
@@ -700,25 +757,32 @@ export async function deferQueueItemForReconnectRequiredIfCurrentUserActive(
                 logPrefix: params.logPrefix,
                 actionDescription: 'reconnect-required deferral',
             });
+
             return QueueResult.Processed;
         }
+
         if (transitionResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(
                 `[${params.logPrefix}] Skipping stale reconnect-required deferral for queue item ${params.queueItem.id}; its live state has already advanced or been replaced.`,
             );
+
             return QueueResult.Processed;
         }
+
         if (transitionResult === RECONNECT_REQUIRED_ALREADY_RESOLVED) {
             logger.info(
                 `[${params.logPrefix}] Re-opened queue item ${params.queueItem.id} because ${params.serviceName} reconnected before it could be parked.`,
             );
+
             return QueueResult.Processed;
         }
 
         logger.info(`Deferred queue item ${params.queueItem.id} because service state is service_reconnect_required.`);
+
         return QueueResult.Deferred;
     } catch (error) {
         logger.error(new Error(`Could not update guarded reconnect-required state for ${params.queueItem.id}: ${error}`));
+
         return QueueResult.Failed;
     }
 }
@@ -729,14 +793,18 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
     const nowMs = Date.now();
     const proposedGeneration = crypto.randomUUID();
     const queueItemRef = params.queueItem.ref;
+
     if (!queueItemRef) {
         throw new Error(`No document reference supplied for queue item ${params.queueItem.id}`);
     }
+
     const db = admin.firestore();
     const tokenRootRef = getServiceTokenRootDocumentRef(params.userID, params.serviceName);
+
     try {
         const transitionResult = await db.runTransaction(async transaction => {
             let deletionGuard;
+
             try {
                 deletionGuard = await getUserDeletionGuardStateInTransaction(
                     db,
@@ -746,6 +814,7 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
             } catch (error) {
                 throw new UserDeletionGuardReadError(params.userID, params.phase, error);
             }
+
             if (deletionGuard.shouldSkip) {
                 return QueueItemUserGuardedUpdateResult.SkippedDeletedUser;
             }
@@ -754,14 +823,17 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
                 transaction.get(queueItemRef),
                 transaction.get(tokenRootRef),
             ]);
+
             const currentQueueItem = queueItemSnapshot.exists
                 ? queueItemSnapshot.data() as Record<string, unknown>
                 : null;
+
             if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
                 return QueueItemUserGuardedUpdateResult.NotCurrent;
             }
 
             const pendingRootData = pendingRootSnapshot.data() as Record<string, unknown> | undefined;
+
             if (!isServiceDisconnectPendingData(pendingRootData)) {
                 transaction.update(queueItemRef, {
                     processed: false,
@@ -777,6 +849,7 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
                     expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
                     ...clearRevisionProcessingLeaseUpdate(),
                 });
+
                 return PENDING_DISCONNECT_ALREADY_RESOLVED;
             }
 
@@ -784,9 +857,11 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
                 && pendingRootData.disconnectGeneration.trim()
                 ? pendingRootData.disconnectGeneration.trim()
                 : proposedGeneration;
+
             if (generation === proposedGeneration) {
                 transaction.set(tokenRootRef, { disconnectGeneration: generation }, { merge: true });
             }
+
             transaction.update(queueItemRef, {
                 ...params.additionalData,
                 processed: true,
@@ -800,6 +875,7 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
                 expireAt: getExpireAtTimestamp(TTL_CONFIG.PENDING_DISCONNECT_QUEUE_ITEM_IN_DAYS),
                 ...clearRevisionProcessingLeaseUpdate(),
             });
+
             return QueueItemUserGuardedUpdateResult.Updated;
         });
 
@@ -807,25 +883,32 @@ async function deferQueueItemForServiceStateIfCurrentUserActive(
             logger.warn(
                 `[${params.logPrefix}] Skipping pending-disconnect deferral for queue item ${params.queueItem.id} because user ${params.userID} is missing or deletion is in progress.`,
             );
+
             return QueueResult.Processed;
         }
+
         if (transitionResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(
                 `[${params.logPrefix}] Skipping stale pending-disconnect deferral for queue item ${params.queueItem.id}; its live state has already advanced or been replaced.`,
             );
+
             return QueueResult.Processed;
         }
+
         if (transitionResult === PENDING_DISCONNECT_ALREADY_RESOLVED) {
             logger.info(
                 `[${params.logPrefix}] Re-opened queue item ${params.queueItem.id} because ${params.serviceName} pending disconnect cleared before it could be parked.`,
             );
+
             return QueueResult.Processed;
         }
 
         logger.info(`Deferred queue item ${params.queueItem.id} because service state is service_disconnect_pending.`);
+
         return QueueResult.Deferred;
     } catch (error) {
         logger.error(new Error(`Could not update guarded pending-disconnect state for ${params.queueItem.id}: ${error}`));
+
         return QueueResult.Failed;
     }
 }
@@ -834,6 +917,7 @@ export async function increaseRetryCountIfCurrentUserActive(
     params: IncreaseRetryCountIfCurrentUserActiveParams,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.RetryIncremented | QueueResult.Processed | QueueResult.Failed> {
     const incrementBy = params.incrementBy ?? 1;
+
     if (!Number.isInteger(incrementBy) || incrementBy <= 0) {
         throw new Error('Retry increment must be a positive integer.');
     }
@@ -852,12 +936,15 @@ export async function increaseRetryCountIfCurrentUserActive(
             actionDescription: 'retry-state transition',
         }, async (transaction, currentQueueItem) => {
             movedToDlq = false;
+
             const currentRetryCount = Number.isFinite(Number(currentQueueItem.retryCount))
                 ? Math.max(0, Math.floor(Number(currentQueueItem.retryCount)))
                 : 0;
+
             const currentTotalRetryCount = Number.isFinite(Number(currentQueueItem.totalRetryCount))
                 ? Math.max(0, Math.floor(Number(currentQueueItem.totalRetryCount)))
                 : 0;
+
             nextRetryCount = currentRetryCount + incrementBy;
             nextTotalRetryCount = currentTotalRetryCount + incrementBy;
             const requestedDispatchMarker = params.retryDispatchMarkerAtMs?.(nextRetryCount);
@@ -865,9 +952,11 @@ export async function increaseRetryCountIfCurrentUserActive(
                 && Number(requestedDispatchMarker) > 0
                 ? Math.floor(Number(requestedDispatchMarker))
                 : null;
+
             const currentErrors = Array.isArray(currentQueueItem.errors)
                 ? currentQueueItem.errors as NonNullable<QueueItemInterface['errors']>
                 : [];
+
             nextErrors = [
                 ...currentErrors,
                 {
@@ -883,6 +972,7 @@ export async function increaseRetryCountIfCurrentUserActive(
                     transaction,
                     currentQueueItem,
                 );
+
                 const currentQueueItemForDlq = {
                     ...currentQueueItem,
                     id: params.queueItem.id,
@@ -891,6 +981,7 @@ export async function increaseRetryCountIfCurrentUserActive(
                     totalRetryCount: nextTotalRetryCount,
                     errors: nextErrors,
                 } as unknown as QueueItemInterface;
+
                 transaction.set(
                     failedDocRef,
                     buildFailedQueueItem(
@@ -899,6 +990,7 @@ export async function increaseRetryCountIfCurrentUserActive(
                         params.maxRetryDlqContext,
                     ),
                 );
+
                 if (params.manualReconciliation) {
                     transaction.update(params.queueItem.ref!, {
                         retryCount: nextRetryCount,
@@ -914,6 +1006,7 @@ export async function increaseRetryCountIfCurrentUserActive(
                 } else {
                     transaction.delete(params.queueItem.ref!);
                 }
+
                 return;
             }
 
@@ -934,28 +1027,35 @@ export async function increaseRetryCountIfCurrentUserActive(
             logger.warn(
                 `[${params.logPrefix}] Skipping retry transition for queue item ${params.queueItem.id} because user ${params.userID} is missing or deletion is in progress.`,
             );
+
             return QueueResult.Processed;
         }
+
         if (transitionResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(
                 `[${params.logPrefix}] Skipping stale retry transition for queue item ${params.queueItem.id}; its live state has already advanced or been replaced.`,
             );
+
             return QueueResult.Processed;
         }
 
         params.queueItem.retryCount = nextRetryCount;
         params.queueItem.totalRetryCount = nextTotalRetryCount;
         params.queueItem.errors = nextErrors;
+
         if (movedToDlq) {
             recordImportCommit(params.queueItem.ref?.parent?.id, 'dead_lettered');
             recordHealthSleepCommit(params.queueItem, 'dead_lettered');
             recordRouteQueueCommit(params.queueItem, 'dead_lettered');
+
             if (params.manualReconciliation) recordRouteQueueCommit(params.queueItem, 'manual_reconciliation');
+
             if (params.manualReconciliation) {
                 logger.error(`Item ${params.queueItem.id} exceeded max retries (${PROVIDER_MAX_RETRY_COUNT}). Copied it to DLQ and retained a terminal manual-reconciliation marker.`);
             } else {
                 logger.warn(`Item ${params.queueItem.id} exceeded max retries (${PROVIDER_MAX_RETRY_COUNT}). Moved it to DLQ.`);
             }
+
             return QueueResult.MovedToDLQ;
         }
 
@@ -964,10 +1064,12 @@ export async function increaseRetryCountIfCurrentUserActive(
         recordHealthSleepRetry(params.queueItem, params.error);
         recordRouteQueueRetry(params.queueItem, params.error);
         logger.info(`Updated retry count for ${params.queueItem.id} to ${nextRetryCount}`);
+
         return QueueResult.RetryIncremented;
     } catch (error) {
         if (error instanceof HistoryLifecycleChangedError) throw error;
         logger.error(new Error(`Could not update guarded retry state on ${params.queueItem.id}: ${error}`));
+
         return QueueResult.Failed;
     }
 }
@@ -986,11 +1088,13 @@ export async function increaseRetryCountForQueueItem(
     // Provider handlers may replace the original error with safe telemetry.
     // Recheck history ownership before that error can consume retries or enter DLQ.
     await currentHistoryExecution()?.beforeRequest();
+
     if (!queueItem.ref) {
         throw new Error(`No document reference supplied for queue item ${queueItem.id}`);
     }
 
     const revisionGuard = getQueueRevisionGuard(queueItem);
+
     if (revisionGuard) {
         return increaseRetryCountIfCurrentUserActive({
             queueItem,
@@ -1009,6 +1113,7 @@ export async function increaseRetryCountForQueueItem(
     // Check if we overlap the max retry count
     if ((queueItem.retryCount || 0) + incrementBy >= PROVIDER_MAX_RETRY_COUNT) {
         logger.warn(`Item ${queueItem.id} exceeded max retries (${PROVIDER_MAX_RETRY_COUNT}). Moving to DLQ.`);
+
         return moveToDeadLetterQueue(queueItem, error, bulkWriter, maxRetryDlqContext);
     }
 
@@ -1024,12 +1129,14 @@ export async function increaseRetryCountForQueueItem(
 
     try {
         const ref = queueItem.ref;
+
         const updateData = {
             retryCount: queueItem.retryCount,
             totalRetryCount: queueItem.totalRetryCount,
             errors: queueItem.errors,
             dispatchedToCloudTask: null,
         };
+
         if (bulkWriter) {
             void bulkWriter.update(ref, updateData);
         } else {
@@ -1038,9 +1145,11 @@ export async function increaseRetryCountForQueueItem(
 
         if (!bulkWriter) recordRouteQueueRetry(queueItem, error);
         logger.info(`Updated retry count for ${queueItem.id} to ${queueItem.retryCount}`);
+
         return QueueResult.RetryIncremented;
     } catch {
         logger.error(new Error(`Could not update retry count on ${queueItem.id}`));
+
         return QueueResult.Failed;
     }
 }
@@ -1061,6 +1170,7 @@ async function updateToProcessedIfCurrentUserActive(
     duplicateGuard?: ProviderDuplicateCompletionGuard,
 ): Promise<QueueResult.Processed | QueueResult.Failed> {
     const nowMs = Date.now();
+
     try {
         const transitionResult = await runQueueItemTransitionIfCurrentUserActive({
             queueItem,
@@ -1080,19 +1190,23 @@ async function updateToProcessedIfCurrentUserActive(
                 ...clearRevisionProcessingLeaseUpdate(),
             });
         });
+
         if (transitionResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(`Skipping stale processed-state transition for queue item ${queueItem.id}; its revision already advanced.`);
         }
+
         if (transitionResult === QueueItemUserGuardedUpdateResult.Updated) {
             recordImportCompletion(queueItem.ref?.parent?.id, additionalData);
             recordHealthSleepCompletion(queueItem, additionalData);
             recordActivityDeliveryCompletion(queueItem, additionalData);
             recordRouteQueueCompletion(queueItem, additionalData);
         }
+
         return QueueResult.Processed;
     } catch (error) {
         if (error instanceof HistoryLifecycleChangedError || duplicateGuard?.throwOnFailure) throw error;
         logger.error(new Error(`Could not update guarded processed state for ${queueItem.id}: ${error}`));
+
         return QueueResult.Failed;
     }
 }
@@ -1103,20 +1217,25 @@ async function updateLegacySleepQueueToProcessedIfCurrentAndNotCleanupTombstoned
 ): Promise<QueueResult.Processed | QueueResult.Failed> {
     const queueItemRef = queueItem.ref!;
     const db = admin.firestore();
+
     const tombstoneRef = getQueueCleanupTombstoneDocumentRef(
         db,
         SLEEP_SYNC_QUEUE_COLLECTION_NAME,
         queueItem.id,
     );
+
     const nowMs = Date.now();
+
     try {
         const updated = await db.runTransaction(async transaction => {
             const [queueSnapshot, tombstoneSnapshot] = await Promise.all([
                 transaction.get(queueItemRef),
                 transaction.get(tombstoneRef),
             ]);
+
             if (tombstoneSnapshot.exists || !queueSnapshot.exists) return false;
             const currentQueueItem = queueSnapshot.data() as Record<string, unknown>;
+
             if (!isCurrentSleepQueueTransition(currentQueueItem, queueItem)) return false;
 
             transaction.update(queueItemRef, {
@@ -1126,18 +1245,22 @@ async function updateLegacySleepQueueToProcessedIfCurrentAndNotCleanupTombstoned
                 ...clearTerminalProviderCredentialUpdate(queueItem),
                 ...clearRevisionProcessingLeaseUpdate(),
             });
+
             return true;
         });
+
         if (!updated) {
             logger.info(`Skipping stale, leased, or cleanup-tombstoned legacy Sleep completion for queue item ${queueItem.id}.`);
         } else {
             recordHealthSleepCompletion(queueItem, additionalData);
         }
+
         return QueueResult.Processed;
     } catch (error) {
         logger.error(`Could not update guarded legacy Sleep processed state for ${queueItem.id}.`, {
             errorName: error instanceof Error ? error.name : 'UnknownError',
         });
+
         return QueueResult.Failed;
     }
 }
@@ -1161,22 +1284,27 @@ export async function updateToProcessed(
     }
 
     const revisionGuard = getQueueRevisionGuard(queueItem);
+
     if (revisionGuard) {
         return updateToProcessedIfCurrentUserActive(queueItem, additionalData, revisionGuard);
     }
+
     if (queueItem.ref.parent?.id === SLEEP_SYNC_QUEUE_COLLECTION_NAME) {
         return updateLegacySleepQueueToProcessedIfCurrentAndNotCleanupTombstoned(
             queueItem,
             additionalData,
         );
     }
+
     try {
         const ref = queueItem.ref;
         queueItem.ref = undefined;
+
         const updateData = Object.assign({
             'processed': true,
             'processedAt': (new Date()).getTime(),
         }, additionalData, clearTerminalProviderCredentialUpdate(queueItem));
+
         if (bulkWriter) {
             void bulkWriter.update(ref, updateData);
         } else {
@@ -1188,10 +1316,13 @@ export async function updateToProcessed(
             recordActivityDeliveryCompletion({ ...queueItem, ref }, additionalData);
             recordRouteQueueCompletion({ ...queueItem, ref }, additionalData);
         }
+
         logger.info(`Updated to processed  ${queueItem.id}`);
+
         return QueueResult.Processed;
     } catch {
         logger.error(new Error(`Could not update processed state for ${queueItem.id}`));
+
         return QueueResult.Failed;
     }
 }
@@ -1203,16 +1334,20 @@ function clearTerminalProviderCredentialUpdate(
     // credential only while the live row can retry; every terminal outcome
     // (success, skip, or provider-disabled) must remove it.
     const credentialFields: Record<string, unknown> = {};
+
     const providerQueueItem = queueItem as QueueItemInterface & {
         callbackURL?: unknown;
         garminCallbackURLs?: unknown;
     };
+
     if (typeof providerQueueItem.callbackURL === 'string') {
         credentialFields.callbackURL = FieldValue.delete();
     }
+
     if (Array.isArray(providerQueueItem.garminCallbackURLs)) {
         credentialFields.garminCallbackURLs = FieldValue.delete();
     }
+
     return credentialFields;
 }
 
@@ -1240,13 +1375,17 @@ export async function deferQueueItemForPendingDisconnect(
     }
 
     const revisionGuard = getQueueRevisionGuard(queueItem);
+
     const resolvedContext = context && context.userID.trim()
         ? context
         : null;
+
     if (!resolvedContext) {
         throw new Error(`No pending-disconnect service context supplied for queue item ${queueItem.id}`);
     }
+
     const expectedDateCreated = Number(queueItem.dateCreated);
+
     return deferQueueItemForPendingDisconnectIfCurrentUserActive({
         queueItem,
         additionalData,

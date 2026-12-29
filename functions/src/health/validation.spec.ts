@@ -237,6 +237,7 @@ describe('health write validation', () => {
         const pointCount = 3_000;
         const offsets = Array.from({ length: pointCount }, (_, index) => index * 1_000);
         const largeMultibyteValue = '💣'.repeat(256);
+
         const firstSeries = {
             ...(input.sampleSeries as Array<Record<string, unknown>>)[0],
             seriesKey: 'stress-state-primary',
@@ -252,14 +253,17 @@ describe('health write validation', () => {
             qualityCodes: null,
             coverage: { status: HEALTH_COVERAGE_STATUSES.Complete, sampleCount: pointCount },
         };
+
         const secondValues = new Proxy(Array(pointCount).fill(largeMultibyteValue), {
             get(target, property, receiver) {
                 if (typeof property === 'string' && /^\d+$/.test(property) && Number(property) >= 2_000) {
                     throw new Error('validator read beyond the cumulative UTF-8 budget');
                 }
+
                 return Reflect.get(target, property, receiver);
             },
         });
+
         input.sampleSeries = [firstSeries, {
             ...firstSeries,
             seriesKey: 'stress-state-secondary',
@@ -282,6 +286,7 @@ describe('health write validation', () => {
                 if (typeof property === 'string' && /^\d+$/.test(property) && Number(property) >= 11_500) {
                     throw new Error('validator read beyond the cumulative UTF-8 budget');
                 }
+
                 return Reflect.get(target, property, receiver);
             },
         });
@@ -328,6 +333,7 @@ describe('health write validation', () => {
                 if (typeof property === 'string' && /^\d+$/.test(property) && Number(property) >= 9_000) {
                     throw new Error('validator read beyond the raw UTF-8 budget');
                 }
+
                 return Reflect.get(target, property, receiver);
             },
         });

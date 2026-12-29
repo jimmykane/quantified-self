@@ -3,6 +3,7 @@ import * as logger from 'firebase-functions/logger';
 import { cleanupAge, cleanupHeartbeat, cleanupObservation, cleanupPage, cleanupProvider, observeAccountCleanup, observeCleanupSchedule, observeRemoteCleanup } from './cleanup-monitoring';
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
+
 describe('cleanup monitoring is non-authorizing and private-data-free', () => {
   beforeEach(() => vi.mocked(logger.info).mockReset());
   afterEach(() => vi.mocked(logger.info).mockReset());

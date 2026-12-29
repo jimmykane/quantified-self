@@ -3,10 +3,14 @@ import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ROUTE_DELIVERY_SYNC_ROUTES } from '../../../shared/route-delivery-sync-routes';
 import { recordRouteOriginalCleanup, recordRouteQueueAttempt, recordRouteQueueCommit, recordRouteQueueCompletion, recordRouteQueueDispatch, recordRouteQueueRetry, routeQueueFields, routeQueueLane } from './monitoring';
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const item = { ...ROUTE_DELIVERY_SYNC_ROUTES.SuuntoApp_to_WahooAPI, routeId: 'SuuntoApp_to_WahooAPI',
     ref: { parent: { id: 'routeDeliverySyncQueue' } }, userID: 'PRIVATE', savedRouteID: 'PRIVATE', errors: ['PRIVATE'], geometry: 'PRIVATE' };
+
 describe('route queue telemetry', () => {
     beforeEach(() => vi.clearAllMocks());
     it.each(Object.values(ROUTE_DELIVERY_SYNC_ROUTES))('uses registered labels for $id', route => {
@@ -15,6 +19,7 @@ describe('route queue telemetry', () => {
     });
     it('keeps imported routes separate from outgoing copies and rejects arbitrary labels', () => {
         expect(routeQueueFields('import', { sourceServiceName: ServiceNames.SuuntoApp })).toEqual({ lane: 'import', source: 'suunto', destination: 'qs', mode: 'automatic' });
+
         for (const routeId of ['PRIVATE', 'constructor', '__proto__']) expect(routeQueueFields('delivery', { ...item, routeId }).destination).toBe('unknown');
         expect(routeQueueFields('delivery', null).destination).toBe('unknown');
         expect(routeQueueFields('delivery', { ...item, destinationServiceName: 'PRIVATE', manual: 'PRIVATE' })).toMatchObject({ destination: 'unknown', mode: 'unknown' });

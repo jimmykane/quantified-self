@@ -20,9 +20,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
   { timeout: 30_000 },
   () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) {
       throw new Error('Loopback emulator required.');
     }
+
     const db = new Firestore({ projectId: 'demo-mcp-content-writes' });
     const users: string[] = [];
     const activityScopes = ['activity-details:read', 'events:write'];
@@ -35,6 +37,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
     const codec: McpContentWriteCodec = {
       decodeActivityRef(value, owner, connectionId) {
         if (value !== `activity:${owner}:${connectionId}`) throw new Error('invalid');
+
         return { activityId: 'activity-1', eventId: 'event-1' };
       },
       encodeNoteRef(value, owner, connectionId) {
@@ -42,7 +45,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       },
       decodeNoteRef(value, owner, connectionId) {
         const suffix = `:${owner}:${connectionId}`;
+
         if (!value.startsWith('note:') || !value.endsWith(suffix)) throw new Error('invalid');
+
         return { id: value.slice(5, -suffix.length) };
       },
       encodeEditCursor(value, owner, connectionId) {
@@ -52,7 +57,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         const decoded = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as {
           value: Record<string, unknown>; owner: string; connectionId: string;
         };
+
         if (decoded.owner !== owner || decoded.connectionId !== connectionId) throw new Error('invalid');
+
         return decoded.value;
       },
     };
@@ -79,7 +86,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
               .select('category', 'title', 'details', 'startDate', 'endDate', 'timeZone',
                 'showOnCharts', 'color', 'revision', 'createdAtMs', 'updatedAtMs')
               .limit(limit);
+
             if (position) query = query.startAfter(position.endDate, position.startDate, position.id);
+
             return (await query.get()).docs.map(document => ({ id: document.id, data: document.data() }));
           },
         },
@@ -91,6 +100,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         await db.recursiveDelete(db.collection('users').doc(owner));
         await db.collection('userDeletionTombstones').doc(owner).delete();
       }
+
       await db.terminate();
     });
 
@@ -103,6 +113,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         mergeType: 'multi',
         isMerge: true,
       });
+
       const input = {
         uid, connectionId: 'connection', grantId: 'grant-1', scopes: activityScopes,
         arguments: {
@@ -138,14 +149,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       await user.collection('events').doc('event-1').set({
         name: 'Morning run', description: 'Easy.', tags: ['Trail'],
       });
+
       const context = { uid, connectionId: 'connection', grantId: 'grant-1',
         scopes: descriptionScopes };
+
       const activityRef = `activity:${uid}:connection`;
       await expect(getMcpEventTitle({ ...context, arguments: { activityRef } }, codec, deps))
         .resolves.toEqual({ activityRef, title: 'Morning run' });
+
       const rename = { ...context, arguments: {
         activityRef, expectedTitle: 'Morning run', title: '  Evening ride  ',
       } };
+
       await expect(updateMcpEventTitle(rename, codec, deps)).resolves.toEqual({
         activityRef, title: '  Evening ride  ', changed: true,
       });
@@ -157,6 +172,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       const descriptionInput = { ...context, arguments: {
         activityRef, expectedDescription: 'Easy.', description: 'Long run.\nFelt good 🚴',
       } };
+
       await expect(updateMcpEventDescription(descriptionInput, codec, deps)).resolves.toEqual({
         activityRef, changed: true,
       });
@@ -252,6 +268,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
           showOnCharts: false, color: 'purple', mutationId: randomUUID(),
         },
       };
+
       const created = await createMcpTimelineNote(createInput, codec, deps);
       await expect(createMcpTimelineNote(createInput, codec, deps)).resolves.toEqual(created);
       await expect(createMcpTimelineNote({
@@ -266,6 +283,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         uid, connectionId: 'connection', grantId: 'grant-1', scopes: noteScopes,
         arguments: { startDate: '2026-09-01', endDate: '2026-09-30', limit: 25 },
       }, codec, deps);
+
       expect(query).toMatchObject({
         scanComplete: true,
         notes: [{
@@ -283,6 +301,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
           showOnCharts: false, color: 'purple',
         },
       };
+
       const updated = await updateMcpTimelineNote(updateInput, codec, deps);
       expect(updated).toMatchObject({ operation: 'updated', revision: 2, note: { details: null } });
       await expect(updateMcpTimelineNote(updateInput, codec, deps)).resolves.toEqual(updated);
@@ -336,10 +355,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       const connectionId = `first-party-assistant-v1:${conversationId}`;
       await user.collection('activities').doc('activity-1').set({ eventID: 'event-1' });
       await user.collection('events').doc('event-1').set({ tags: ['Easy'] });
+
       const proposalArguments = {
         activityRef: `activity:${uid}:${connectionId}`,
         expectedTags: ['Easy'], tags: ['Quality'],
       };
+
       await user.collection('assistantConversations').doc('active').set({
         conversationId,
         expireAt: Timestamp.fromMillis(now() + 60_000),
@@ -351,11 +372,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
           expiresAtMs: now() + 60_000, arguments: proposalArguments,
         },
       });
+
       const input = {
         uid, connectionId, assistantConversationId: conversationId,
         assistantProposalRef: 'proposal-1', scopes: activityScopes,
         arguments: proposalArguments,
       };
+
       await expect(updateMcpEventTags(input, codec, deps)).resolves.toMatchObject({ changed: true });
       await expect(updateMcpEventTags({
         ...input,

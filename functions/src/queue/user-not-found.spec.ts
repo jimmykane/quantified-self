@@ -75,6 +75,7 @@ const mockFirestore = {
             limit: vi.fn(() => queryBuilder),
             get: vi.fn(() => Promise.resolve(mockSnapshot))
         };
+
         return queryBuilder;
     }),
     getAll: vi.fn(() => Promise.resolve([
@@ -88,12 +89,14 @@ const mockFirestore = {
         delete: ReturnType<typeof vi.fn>;
     }) => unknown) => {
         let readCount = 0;
+
         return callback({
             // Event-write transactions always read the user and deletion
             // tombstone first. Other documents in this lightweight fixture
             // are intentionally absent.
             get: vi.fn(async () => {
                 readCount += 1;
+
                 return {
                     exists: readCount === 1,
                     data: () => ({}),

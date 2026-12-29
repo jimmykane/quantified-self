@@ -1,18 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+
 const mock = vi.hoisted(() => ({ get: vi.fn(), failed: vi.fn(), cleanup: vi.fn(), import: vi.fn(), delivery: vi.fn() }));
+
 vi.mock('firebase-functions/v2/tasks', () => ({ onTaskDispatched: (_options: unknown, handler: unknown) => handler }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({ collection: (collection: string) => ({ doc: () => ({ get: collection === 'failed_jobs' ? mock.failed : mock.get }) }) }) }));
+
 vi.mock('../queue/cleanup-tombstone', () => ({ isQueueItemDeletedForUserCleanup: mock.cleanup }));
+
 vi.mock('../routes/process-route-sync-queue-item', () => ({ processRouteSyncQueueItem: mock.import }));
+
 vi.mock('../route-delivery-sync/process-queue-item', () => ({ processRouteDeliverySyncQueueItem: mock.delivery }));
+
 vi.mock('../queue-utils', () => ({ QueueResult: { Processed: 'PROCESSED', Deferred: 'DEFERRED', MovedToDLQ: 'MOVED_TO_DLQ', Skipped: 'SKIPPED', RetryIncremented: 'RETRY_INCREMENTED', Failed: 'FAILED' } }));
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { processRouteSyncTask } from './route-sync-worker';
 import { processRouteDeliverySyncTask } from './route-delivery-sync-worker';
+
 const observed = () => vi.mocked(logger.info).mock.calls.filter(([message]) => message === '[RouteQueue]');
+
 describe.each([
     ['import', processRouteSyncTask, mock.import], ['delivery', processRouteDeliverySyncTask, mock.delivery],
 ] as const)('%s task observations', (lane, functionObject, processor) => {
@@ -45,6 +57,7 @@ describe.each([
         await expect(invoke()).rejects.toThrow('PRIVATE');
         expect(observed()[0][1]).toMatchObject({ lane, outcome: 'failed' });
     });
+
     if (lane === 'import') {
         it.each([
             { queueRevision: 'old', queueDateCreated: 1000 },
@@ -69,6 +82,7 @@ describe.each([
             expect(observed()[0][1]).toMatchObject({ outcome: 'acknowledged' });
         });
     }
+
     it.each([null, undefined])('observes malformed payload %s and still fails without processing', async data => {
         await expect(invoke({ data })).rejects.toThrow(TypeError);
         expect(observed()).toHaveLength(1);
@@ -81,6 +95,7 @@ describe.each([
         vi.mocked(logger.info).mockImplementation(message => {
             if (message === '[RouteQueue]') throw new Error('PRIVATE_LOGGER_FAILURE');
         });
+
         try {
             await expect(invoke()).resolves.toBeUndefined();
             expect(processor).toHaveBeenCalledOnce();

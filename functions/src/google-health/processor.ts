@@ -163,6 +163,7 @@ async function processRecording(item: GoogleHealthWorkoutQueueItem, execution: G
       target = resolved.eventID;
       matchedMetadata = resolved.matchedMetadata;
     }
+
     // A repeat listing may omit the code. Only then replay the same bytes with the
     // verified previous code so derived metrics and the saved sport stay in sync.
     const exerciseType = listedType ?? googleExerciseTypeSchema.safeParse(matchedMetadata?.exerciseType).data;

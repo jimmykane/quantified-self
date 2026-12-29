@@ -96,12 +96,14 @@ export const PUBLIC_MCP_TOOL_NAMES = [
   'get_daily_briefing',
   'list_activity_types',
   'list_activities',
+  'list_activities_with_location',
   'query_activities',
   'query_activities_with_tags',
   'find_activities_near_location',
   'search_activities_near_location',
   'list_activity_laps',
   'list_activity_jumps',
+  'list_activity_jumps_with_location',
   'list_activity_swim_lengths',
   'list_activity_chart_metrics',
   'list_activity_chart_metrics_v2',
@@ -116,6 +118,7 @@ export const PUBLIC_MCP_TOOL_NAMES = [
   'get_activity_overview',
   'rank_activities_by_metric',
   'list_routes',
+  'list_routes_with_location',
   'find_routes_near_location',
   'search_routes_near_location',
   'get_route_geometry',
@@ -126,6 +129,7 @@ export type PublicMcpToolName = typeof PUBLIC_MCP_TOOL_NAMES[number];
 
 export interface McpOutputSchemaScope {
   activityLocation: boolean;
+  assistantActivityLocation?: boolean;
   routeLocation: boolean;
 }
 
@@ -137,22 +141,27 @@ const positiveNumber = number.positive();
 const nullablePositiveNumber = positiveNumber.nullable();
 const readinessScore = number.min(0).max(100);
 const count = z.number().int().nonnegative();
+
 const timestampMs = z.number()
   .int()
   .min(Number.MIN_SAFE_INTEGER)
   .max(Number.MAX_SAFE_INTEGER);
+
 const isoTimestamp = z.string()
   .length(24)
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
   .refine((value) => {
     const timestampMs = Date.parse(value);
+
     return Number.isFinite(timestampMs)
       && new Date(timestampMs).toISOString() === value;
   });
+
 const nullableTimestampMs = timestampMs.nullable();
 const nullableNonNegativeTimestampMs = timestampMs.nonnegative().nullable();
 const cursor = z.string().min(1).max(512).nullable();
 const MIN_DAILY_REPORT_SLEEP_BASELINE_NIGHTS = 3;
+
 const unavailableLocationOutput = z.strictObject({}).superRefine(
   (_value, context) => {
     context.addIssue({
@@ -169,19 +178,23 @@ export const MCP_ACTIVITY_REFERENCE_OUTPUT_SCHEMA = z.string()
   .min(1)
   .max(512)
   .meta({ title: 'McpActivityReference' });
+
 export const MCP_ROUTE_REFERENCE_OUTPUT_SCHEMA = z.string()
   .min(1)
   .max(512)
   .meta({ title: 'McpRouteReference' });
+
 export const MCP_APP_URL_OUTPUT_SCHEMA = z.url()
   .max(2_048)
   .regex(/^https?:\/\//)
   .meta({ title: 'McpApplicationUrl' });
+
 export const MCP_DATE_RANGE_OUTPUT_SHAPE = {
   startTimeMs: timestampMs,
   endTimeMs: timestampMs,
   timeZone: z.string().min(1).max(80),
 } as const;
+
 export const MCP_PAGINATION_OUTPUT_SHAPE = {
   nextCursor: cursor,
 } as const;
@@ -204,6 +217,7 @@ export const MCP_BOUNDS_OUTPUT_SCHEMA = z.strictObject({
       message: 'Minimum latitude must not exceed maximum latitude.',
     });
   }
+
   if (value.minLongitudeDegrees > value.maxLongitudeDegrees) {
     context.addIssue({
       code: 'custom',
@@ -243,7 +257,9 @@ const measurementAggregation = z.enum([
   'maximum',
   'latest',
 ]);
+
 const measurementInterval = z.enum(['day', 'week', 'month']);
+
 const measurementDescriptor = z.strictObject({
   id: z.enum(MCP_MEASUREMENT_TYPE_IDS),
   displayName: z.string().min(1).max(120),
@@ -264,6 +280,7 @@ const measurementDescriptor = z.strictObject({
     readiness: z.literal('ready_snapshot_required'),
   }),
 }).meta({ title: 'McpMeasurementDescriptor' });
+
 const measurementPoint = z.strictObject({
   bucketStartTimeMs: timestampMs,
   value: number,
@@ -276,42 +293,54 @@ const derivedMetricKind = z.enum(
     ...DerivedMetricKind[],
   ],
 );
+
 const derivedPayloadSchemas = Object.values(
   MCP_DERIVED_PAYLOAD_SCHEMAS,
 ) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]];
+
 const derivedPayloadUnion = z.union(derivedPayloadSchemas);
 const derivedPayloadEntries = Object.entries(MCP_DERIVED_PAYLOAD_SCHEMAS);
+
 const derivedPayloadDefinitions: Record<string, Record<string, unknown>> =
   Object.fromEntries(
   derivedPayloadEntries.map(([metricKind, schema]) => {
     const schemaId = schema.meta()?.title;
+
     if (typeof schemaId !== 'string' || !schemaId) {
       throw new Error(
         `Missing MCP derived payload schema title for ${metricKind}.`,
       );
     }
+
     const definition = z.toJSONSchema(schema, {
       target: 'draft-7',
       io: 'output',
     });
+
     delete definition.$schema;
+
     return [schemaId, definition];
   }),
 );
+
 const derivedPayloadDefinitionName = 'McpDerivedPayload';
+
 derivedPayloadDefinitions[derivedPayloadDefinitionName] = {
   anyOf: derivedPayloadEntries.map(([metricKind, schema]) => ({
     title: metricKind,
     $ref: `#/definitions/${String(schema.meta()?.title)}`,
   })),
 };
+
 const derivedPayloadConditionals = Object.entries(
   MCP_DERIVED_PAYLOAD_SCHEMAS,
 ).map(([metricKind, schema]) => {
   const schemaId = schema.meta()?.title;
+
   if (typeof schemaId !== 'string' || !schemaId) {
     throw new Error(`Missing MCP derived payload schema id for ${metricKind}.`);
   }
+
   return {
     if: {
       properties: {
@@ -326,6 +355,7 @@ const derivedPayloadConditionals = Object.entries(
     },
   };
 });
+
 const trainingMetricOutput = z.strictObject({
   metricKind: derivedMetricKind,
   schemaVersion: z.literal(MCP_TRAINING_METRIC_SCHEMA_VERSION),
@@ -381,6 +411,7 @@ const trainingImpactContribution = z.strictObject({
   fatigueLoadAtlContribution: nonNegativeNumber,
   freshnessFormContribution: number,
 });
+
 const trainingImpactOutcome = z.strictObject({
   trainingDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   trainingStressScore: nonNegativeNumber,
@@ -395,6 +426,7 @@ const trainingImpactOutcome = z.strictObject({
   freshnessFormChange: number,
   fitnessLoadOutcome: z.enum(['raised', 'held', 'declined']),
 });
+
 const trainingImpactOutput = z.strictObject({
   schemaVersion: z.literal(MCP_TRAINING_IMPACT_SCHEMA_VERSION),
   mode: z.enum(['session', 'day']),
@@ -437,6 +469,7 @@ const trainingImpactOutput = z.strictObject({
   outcomes: z.array(trainingImpactOutcome).max(2),
 }).superRefine((value, context) => {
   const { coverage } = value;
+
   const reasonMatchesStatus = value.status === 'ready'
     ? value.reason === null
     : value.status === 'partial'
@@ -451,6 +484,7 @@ const trainingImpactOutput = z.strictObject({
             || value.reason === 'missing_tss'
             || value.reason === 'no_usable_sessions'
             || value.reason === 'training_day_not_available';
+
   if (!reasonMatchesStatus) {
     context.addIssue({
       code: 'custom',
@@ -458,6 +492,7 @@ const trainingImpactOutput = z.strictObject({
       message: 'Training impact status and reason must match.',
     });
   }
+
   if (
     coverage.eligibleSessionCount
       + coverage.missingTssSessionCount
@@ -475,6 +510,7 @@ const trainingImpactOutput = z.strictObject({
       message: 'Training impact coverage counts must reconcile.',
     });
   }
+
   if (value.mode === 'session') {
     if (
       value.localDate !== null
@@ -500,7 +536,9 @@ const trainingImpactOutput = z.strictObject({
       message: 'Day Training impact must retain its local date and timezone.',
     });
   }
+
   const calculated = value.status === 'ready' || value.status === 'partial';
+
   if (calculated) {
     if (
       value.contribution === null
@@ -539,6 +577,7 @@ const trainingImpactOutput = z.strictObject({
       message: 'Unavailable Training impact must not expose calculated fields.',
     });
   }
+
   if (new Set(value.outcomes.map(outcome => outcome.trainingDay)).size !== value.outcomes.length) {
     context.addIssue({
       code: 'custom',
@@ -553,6 +592,7 @@ const sleepProvider = z.enum([
   SLEEP_PROVIDERS.SuuntoApp,
   SLEEP_PROVIDERS.COROSAPI,
 ]);
+
 const sleepStageDurations = z.strictObject({
   [SLEEP_STAGES.Deep]: nonNegativeNumber.optional(),
   [SLEEP_STAGES.Light]: nonNegativeNumber.optional(),
@@ -561,6 +601,7 @@ const sleepStageDurations = z.strictObject({
   [SLEEP_STAGES.Unmeasurable]: nonNegativeNumber.optional(),
   [SLEEP_STAGES.Unknown]: nonNegativeNumber.optional(),
 }).meta({ title: 'McpSleepStageDurations' });
+
 const sleepVitalsShape = {
   averageHeartRateBpm: nonNegativeNumber.optional(),
   minimumHeartRateBpm: nonNegativeNumber.optional(),
@@ -571,9 +612,11 @@ const sleepVitalsShape = {
   maxSpo2Percent: nonNegativeNumber.optional(),
   averageRespirationBrpm: nonNegativeNumber.optional(),
 };
+
 const sleepVitals = z.strictObject({
   ...sleepVitalsShape,
 }).meta({ title: 'McpSleepVitals' });
+
 const sleepVitalAvailability = z.strictObject({
   type: z.enum(MCP_SLEEP_VITAL_TYPES),
   label: z.string().min(1).max(80),
@@ -586,6 +629,7 @@ const sleepVitalAvailability = z.strictObject({
   ]),
   sessionCount: count.positive(),
 }).meta({ title: 'McpSleepVitalAvailability' });
+
 const sleepSummaryBucket = z.strictObject({
   bucketStartMs: timestampMs,
   sessionCount: count,
@@ -599,6 +643,7 @@ const sleepSummaryBucket = z.strictObject({
     ...sleepVitalsShape,
   }),
 }).meta({ title: 'McpSleepSummaryBucket' });
+
 const sleepSession = z.strictObject({
   provider: sleepProvider,
   sleepDate: z.iso.date(),
@@ -650,6 +695,7 @@ const todayReadinessMetricStatus = z.enum([
   'insufficient_baseline',
   'not_recorded',
 ]);
+
 const todayReadinessLoadDriver = z.strictObject({
   status: z.enum(['available', 'not_ready']),
   weightPercent: z.literal(40),
@@ -659,6 +705,7 @@ const todayReadinessLoadDriver = z.strictObject({
   sourceUpdatedAtMs: nullableNonNegativeTimestampMs,
 }).superRefine((value, context) => {
   const hasLoad = value.form !== null || value.rampRate !== null;
+
   if (
     (value.status === 'available' && (!hasLoad || value.asOfDayMs === null))
     || (
@@ -676,6 +723,7 @@ const todayReadinessLoadDriver = z.strictObject({
     });
   }
 }).meta({ title: 'McpTodayReadinessLoadDriver' });
+
 const todayReadinessSleepDriver = z.strictObject({
   status: z.enum(['available', 'no_recent_session']),
   weightPercent: z.literal(25),
@@ -693,6 +741,7 @@ const todayReadinessSleepDriver = z.strictObject({
     value.sleepDate,
     value.durationSeconds,
   ];
+
   if (
     (value.status === 'available' && required.some(field => field === null))
     || (
@@ -709,6 +758,7 @@ const todayReadinessSleepDriver = z.strictObject({
     });
   }
 }).meta({ title: 'McpTodayReadinessSleepDriver' });
+
 const todayReadinessHrvDriver = z.strictObject({
   status: todayReadinessMetricStatus,
   weightPercent: z.literal(20),
@@ -722,6 +772,7 @@ const todayReadinessHrvDriver = z.strictObject({
       ? value.baselineMedianMs === null
       : value.baselineMedianMs !== null
   );
+
   if (
     !hasConsistentBaseline
     || (value.status === 'available' && (
@@ -746,6 +797,7 @@ const todayReadinessHrvDriver = z.strictObject({
     });
   }
 }).meta({ title: 'McpTodayReadinessHrvDriver' });
+
 const todayReadinessHeartRateDriver = z.strictObject({
   status: todayReadinessMetricStatus,
   latestBpm: nullablePositiveNumber,
@@ -758,6 +810,7 @@ const todayReadinessHeartRateDriver = z.strictObject({
       ? value.baselineMedianBpm === null
       : value.baselineMedianBpm !== null
   );
+
   if (
     !hasConsistentBaseline
     || (value.status === 'available' && (
@@ -782,6 +835,7 @@ const todayReadinessHeartRateDriver = z.strictObject({
     });
   }
 }).meta({ title: 'McpTodayReadinessHeartRateDriver' });
+
 const todayReadinessOvernightHeartRateDriver = z.strictObject({
   status: todayReadinessMetricStatus,
   weightPercent: z.literal(15),
@@ -791,8 +845,10 @@ const todayReadinessOvernightHeartRateDriver = z.strictObject({
 }).superRefine((value, context) => {
   const hasAvailableComponent = value.average.status === 'available'
     || value.minimum.status === 'available';
+
   const hasLatestValue = value.average.latestBpm !== null
     || value.minimum.latestBpm !== null;
+
   if (
     (value.status === 'available' && (
       value.combinedRatio === null
@@ -835,18 +891,21 @@ const dailyBriefingReadiness = z.strictObject({
     value.availableSignalCount,
     value.baselineEvidenceCount,
   ];
+
   if (value.status === 'available' && signalFields.some(field => field === null)) {
     context.addIssue({
       code: 'custom',
       message: 'Available readiness must include all safe signal fields.',
     });
   }
+
   if (value.status !== 'available' && signalFields.some(field => field !== null)) {
     context.addIssue({
       code: 'custom',
       message: 'Unavailable readiness must withhold all signal fields.',
     });
   }
+
   if (
     value.status === 'not_ready'
     && (
@@ -860,6 +919,7 @@ const dailyBriefingReadiness = z.strictObject({
       message: 'Not-ready readiness must not expose snapshot timestamps.',
     });
   }
+
   if (
     value.status !== 'not_ready'
     && (value.asOfDayMs === null || value.generatedAtMs === null)
@@ -912,9 +972,11 @@ const dailyTrainingSummary = z.strictObject({
     value.current28d,
     value.usual28d,
   ];
+
   const hasCompleteSummary = summaryFields.every(field => field !== null)
     && value.disciplines.length === 3
     && new Set(value.disciplines.map(discipline => discipline.discipline)).size === 3;
+
   if (
     value.status === 'available'
     && (value.asOfDayMs === null || !hasCompleteSummary)
@@ -924,6 +986,7 @@ const dailyTrainingSummary = z.strictObject({
       message: 'Available training summary must identify its day and include all three discipline summaries.',
     });
   }
+
   if (
     value.status !== 'available'
     && (
@@ -936,6 +999,7 @@ const dailyTrainingSummary = z.strictObject({
       message: 'Unavailable training summary must withhold summary values.',
     });
   }
+
   if (
     value.status === 'not_ready'
     && (value.asOfDayMs !== null || value.updatedAtMs !== null)
@@ -945,23 +1009,29 @@ const dailyTrainingSummary = z.strictObject({
       message: 'Not-ready training summary must not expose snapshot timestamps.',
     });
   }
+
   if (value.status === 'stale' && value.asOfDayMs === null) {
     context.addIssue({
       code: 'custom',
       message: 'A stale training summary must identify its snapshot day.',
     });
   }
+
   if (value.status === 'available' && hasCompleteSummary) {
     const approximatelyEqual = (left: number, right: number) => (
       Math.abs(left - right)
         <= 4 * Number.EPSILON * Math.max(1, Math.abs(left), Math.abs(right))
     );
+
     const totalMatchesDisciplines = (window: 'current28d' | 'usual28d') => {
       const total = value[window];
+
       if (total === null) {
         return false;
       }
+
       const disciplineWindows = value.disciplines.map(discipline => discipline[window]);
+
       return disciplineWindows.every(entry => (
         entry.equivalentPeriodDays === total.equivalentPeriodDays
       ))
@@ -986,6 +1056,7 @@ const dailyTrainingSummary = z.strictObject({
           disciplineWindows.reduce((sum, entry) => sum + entry.intensitySeconds.hard, 0),
         );
     };
+
     if (
       !totalMatchesDisciplines('current28d')
       || !totalMatchesDisciplines('usual28d')
@@ -1027,12 +1098,14 @@ function createTodayReadinessOutputSchema() {
       value.label,
       value.confidence,
     ];
+
     const projectedSignalCount = [
       value.drivers.load.status === 'available',
       value.drivers.sleep.status === 'available',
       value.drivers.hrv.status === 'available',
       value.drivers.overnightHeartRate.status === 'available',
     ].filter(Boolean).length;
+
     const projectedAvailableWeightPercent = (
       value.drivers.load.status === 'available'
         ? value.drivers.load.weightPercent
@@ -1050,11 +1123,13 @@ function createTodayReadinessOutputSchema() {
         ? value.drivers.overnightHeartRate.weightPercent
         : 0
     );
+
     const maximumPerMetricBaselineCount = Math.max(
       value.drivers.hrv.baselineNightCount,
       value.drivers.overnightHeartRate.average.baselineNightCount,
       value.drivers.overnightHeartRate.minimum.baselineNightCount,
     );
+
     if (
       (value.status === 'available' && (
         signalFields.some(field => field === null)
@@ -1090,10 +1165,13 @@ function createCurrentReadinessOutputSchema() {
     }),
   }).superRefine((value, context) => {
     const range = normalizeReadinessHrvPersonalRange(value.drivers.hrv.personalRange);
+
     const score = calculateCurrentReadinessScore({ form: value.drivers.load.form, rampRate: value.drivers.load.rampRate,
       sleepScore: value.drivers.sleep.score, hrvPersonalRange: range,
       overnightHeartRateRatio: value.drivers.overnightHeartRate.combinedRatio });
+
     const expectedLabel = score ? score.score >= 75 ? 'Ready' : score.score >= 55 ? 'Mixed' : 'Recover' : null;
+
     if (value.score !== (score?.score ?? null) || value.label !== expectedLabel
       || value.status !== (score ? 'available' : 'no_signal')
       || value.availableSignalCount !== (score?.availableSignalCount ?? 0)
@@ -1124,6 +1202,7 @@ const dailyReportSleep = z.strictObject({
       message: 'Sleep availability must match latestSession presence.',
     });
   }
+
   if (
     value.comparison.averageDurationSeconds === null
     && value.comparison.durationDeltaSeconds !== null
@@ -1134,6 +1213,7 @@ const dailyReportSleep = z.strictObject({
       message: 'A duration delta requires a baseline duration.',
     });
   }
+
   if (
     (
       value.status === 'no_completed_session'
@@ -1189,16 +1269,19 @@ const activitySummaryBaseShape = {
   ),
   stats: activityStats,
 };
+
 const activitySummaryWithoutLocation = z.strictObject({
   ...activitySummaryBaseShape,
   locationRedacted: z.literal(true),
 }).meta({ title: 'McpActivitySummaryRedacted' });
+
 const activitySummaryWithLocation = z.strictObject({
   ...activitySummaryBaseShape,
   startPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
   endPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
   locationRedacted: z.literal(false),
 }).meta({ title: 'McpActivitySummaryWithLocation' });
+
 const taggedActivitySummary = z.strictObject({
   ...activitySummaryBaseShape,
   tags: z.array(z.string().min(1).max(EVENT_TAG_MAX_LENGTH)).max(EVENT_TAG_LIMIT),
@@ -1212,6 +1295,7 @@ const nearbyLocationResult = z.strictObject({
   longitudeDegrees: z.number().min(-180).max(180),
   radiusMeters: z.number().min(100).max(500_000),
 }).meta({ title: 'McpNearbyLocationResult' });
+
 const nearbyActivity = z.strictObject({
   ...activitySummaryBaseShape,
   startPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
@@ -1233,6 +1317,7 @@ const lap = z.strictObject({
   endSampleIndex: count.nullable(),
   stats: activityStats,
 }).meta({ title: 'McpActivityLap' });
+
 const jumpBaseShape = {
   index: count,
   timestampMs,
@@ -1243,16 +1328,19 @@ const jumpBaseShape = {
   rotations: nullableNonNegativeNumber,
   score: nonNegativeNumber,
 };
+
 const jumpWithoutLocation = z.strictObject({
   ...jumpBaseShape,
   locationRedacted: z.literal(true),
 }).meta({ title: 'McpActivityJumpRedacted' });
+
 const jumpWithLocation = z.strictObject({
   ...jumpBaseShape,
   latitudeDegrees: z.number().min(-90).max(90).nullable(),
   longitudeDegrees: z.number().min(-180).max(180).nullable(),
   locationRedacted: z.literal(false),
 }).meta({ title: 'McpActivityJumpWithLocation' });
+
 const swimLength = z.strictObject({
   index: count,
   sourceIndex: count.nullable(),
@@ -1280,6 +1368,7 @@ function chartCatalogMetricSchema(metrics: readonly ChartMetricDefinition[]) {
     label: z.literal(metric.label),
     canonicalUnit: z.literal(metric.unit),
   }).meta({ title: `McpChartCatalog_${metric.id}` }));
+
   return z.union(variants);
 }
 
@@ -1289,6 +1378,7 @@ const activityOverviewChartMetric = z.enum(
     ...Array<typeof MCP_ACTIVITY_CHART_METRICS[number]['id']>,
   ],
 );
+
 const chartSeriesSchemas = MCP_ACTIVITY_CHART_METRICS.map(metric => (
   z.strictObject({
     metric: z.literal(metric.id),
@@ -1314,7 +1404,9 @@ const chartSeriesSchemas = MCP_ACTIVITY_CHART_METRICS.map(metric => (
     }
   }).meta({ title: `McpChartSeries_${metric.id}` })
 )) as unknown as [z.ZodType, z.ZodType, ...z.ZodType[]];
+
 const chartSeries = z.union(chartSeriesSchemas);
+
 function extendedChartSeries(metrics: readonly ChartMetricDefinition[]) {
   return activityStreamSeriesSchema({
     xValues: z.array(number).max(MCP_ACTIVITY_CHART_MAX_POINTS),
@@ -1328,6 +1420,7 @@ function extendedChartSeries(metrics: readonly ChartMetricDefinition[]) {
     }
   });
 }
+
 const chartSeriesV2 = extendedChartSeries(MCP_ACTIVITY_STREAM_METRICS);
 const chartSeriesV3 = extendedChartSeries(MCP_ACTIVITY_STREAM_METRICS_V3);
 
@@ -1352,6 +1445,7 @@ const chartLocation = z.strictObject({
     });
   }
 }).meta({ title: 'McpChartLocation' });
+
 const chartDataBaseShape = {
   activityType: z.string().min(1).max(120),
   xAxis: z.enum(['elapsed_time', 'distance']),
@@ -1388,15 +1482,18 @@ const routeSummaryBaseShape = {
   pointCount: count.nullable(),
   stats: activityStats,
 };
+
 const routeSummaryWithoutLocation = z.strictObject({
   ...routeSummaryBaseShape,
   locationRedacted: z.literal(true),
 }).meta({ title: 'McpRouteSummaryRedacted' });
+
 const routeSummaryWithLocation = z.strictObject({
   ...routeSummaryBaseShape,
   bounds: MCP_BOUNDS_OUTPUT_SCHEMA.nullable(),
   locationRedacted: z.literal(false),
 }).meta({ title: 'McpRouteSummaryWithLocation' });
+
 const nearbyRoute = z.strictObject({
   ...routeSummaryBaseShape,
   bounds: MCP_BOUNDS_OUTPUT_SCHEMA.nullable(),
@@ -1418,6 +1515,7 @@ const routeSegment = z.strictObject({
   endPosition: MCP_COORDINATE_OUTPUT_SCHEMA,
   encodedPolyline: z.string().min(1).max(512 * 1024),
 }).meta({ title: 'McpRouteSegment' });
+
 const routeGeometry = z.strictObject({
   version: z.literal(1),
   encoding: z.literal('polyline5'),
@@ -1427,6 +1525,7 @@ const routeGeometry = z.strictObject({
   bounds: MCP_BOUNDS_OUTPUT_SCHEMA.nullable(),
   segments: z.array(routeSegment),
 }).meta({ title: 'McpRouteGeometry' });
+
 const routeWaypoint = z.strictObject({
   index: count,
   latitudeDegrees: z.number().min(-90).max(90),
@@ -1513,6 +1612,7 @@ const trainingMetricCatalog = z.array(trainingMetricAvailability)
   .max(Object.values(DERIVED_METRIC_KINDS).length)
   .superRefine((metrics, context) => {
     const metricKinds = new Set(metrics.map(metric => metric.metricKind));
+
     if (metricKinds.size !== metrics.length) {
       context.addIssue({
         code: 'custom',
@@ -1531,6 +1631,7 @@ const activityOverviewDetailAvailability = z.strictObject({
     || (value.status === 'empty' && value.count === 0)
     || (value.status === 'unavailable' && value.count === null)
   );
+
   if (!countMatchesStatus) {
     context.addIssue({
       code: 'custom',
@@ -1595,6 +1696,7 @@ function chartDataOutput(includeLocation: boolean, series: z.ZodType = chartSeri
     } : {}),
   }).superRefine((value, context) => {
     const expectedUnit = value.xAxis === 'elapsed_time' ? 'seconds' : 'meters';
+
     if (value.xAxisUnit !== expectedUnit) {
       context.addIssue({
         code: 'custom',
@@ -1603,6 +1705,7 @@ function chartDataOutput(includeLocation: boolean, series: z.ZodType = chartSeri
       });
     }
   });
+
   return schema.meta({
     allOf: [{
       if: {
@@ -1689,6 +1792,7 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
           const selectors = new Set(results.map(result => (
             `${result.metric.type}\0${result.aggregation.valueType}`
           )));
+
           if (selectors.size !== results.length) {
             context.addIssue({
               code: 'custom',
@@ -1775,6 +1879,7 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
             message: 'Sleep availability must match latestSession presence.',
           });
         }
+
         if (
           value.comparison.averageDurationSeconds === null
           && value.comparison.durationDeltaSeconds !== null
@@ -1808,11 +1913,22 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
       scannedActivityCount: count,
       skippedActivityCount: count,
       activities: z.array(
-        scope.activityLocation
+        scope.assistantActivityLocation
           ? activitySummaryWithLocation
           : activitySummaryWithoutLocation,
       ),
       ...MCP_PAGINATION_OUTPUT_SHAPE,
+      scanComplete: z.boolean(),
+    }),
+    list_activities_with_location: z.strictObject({
+      scannedActivityCount: count,
+      skippedActivityCount: count,
+      activities: z.array(z.strictObject({
+        activityRef: MCP_ACTIVITY_REFERENCE_OUTPUT_SCHEMA,
+        startPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
+        endPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
+      })),
+      nextCursor: cursor,
       scanComplete: z.boolean(),
     }),
     query_activities_with_tags: z.strictObject({
@@ -1846,6 +1962,12 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
     list_activity_jumps: paginatedItems(
       scope.activityLocation ? jumpWithLocation : jumpWithoutLocation,
     ),
+    list_activity_jumps_with_location: paginatedItems(z.strictObject({
+      index: count,
+      timestampMs,
+      latitudeDegrees: z.number().min(-90).max(90).nullable(),
+      longitudeDegrees: z.number().min(-180).max(180).nullable(),
+    })),
     list_activity_swim_lengths: paginatedItems(swimLength),
     list_activity_chart_metrics: chartCatalog,
     list_activity_chart_metrics_v2: chartCatalogV2,
@@ -1868,6 +1990,7 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
       details: z.array(activityOverviewDetailAvailability).length(3)
         .superRefine((details, context) => {
           const kinds = new Set(details.map(detail => detail.kind));
+
           if (kinds.size !== 3) {
             context.addIssue({
               code: 'custom',
@@ -1894,6 +2017,7 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
           message: 'Matched activity count must not exceed scanned count.',
         });
       }
+
       if (value.activities.length > value.matchedActivityCount) {
         context.addIssue({
           code: 'custom',
@@ -1901,6 +2025,7 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
           message: 'Returned activities must not exceed matched count.',
         });
       }
+
       value.activities.forEach((activity, index) => {
         if (activity.rank !== index + 1) {
           context.addIssue({
@@ -1909,7 +2034,9 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
             message: 'Activity ranks must be sequential.',
           });
         }
+
         const previous = value.activities[index - 1];
+
         if (
           previous
           && (
@@ -1923,6 +2050,7 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
             message: 'Ranked activity values must match the requested order.',
           });
         }
+
         if (
           previous
           && activity.value === previous.value
@@ -1945,6 +2073,16 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
           : routeSummaryWithoutLocation,
       ),
       ...MCP_PAGINATION_OUTPUT_SHAPE,
+      scanComplete: z.boolean(),
+    }),
+    list_routes_with_location: z.strictObject({
+      scannedRouteCount: count,
+      skippedRouteCount: count,
+      routes: z.array(z.strictObject({
+        routeRef: MCP_ROUTE_REFERENCE_OUTPUT_SCHEMA,
+        bounds: MCP_BOUNDS_OUTPUT_SCHEMA.nullable(),
+      })),
+      nextCursor: cursor,
       scanComplete: z.boolean(),
     }),
     find_routes_near_location: scope.routeLocation

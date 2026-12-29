@@ -70,18 +70,22 @@ describe('planned-workout provider proof fixtures', () => {
         expect(garmin.level).toBe(purpose === 'other' ? 'degraded' : 'exact');
         expect(garmin.artifact.segments[0].steps).toEqual([expect.objectContaining({ intensity: garminIntensity,
             durationType: 'OPEN', durationValue: null, durationValueType: null })]);
+
         const coros = serializeCorosTrainingPlanV1(structure, {
             athleteId: 24680, workoutId: 13579, title: 'Lap fixture', localDate: '2026-10-03',
             lastModifiedDate: '2026-10-02T12:00:00', allowDegraded: corosDegraded,
         });
+
         expect(coros.level).toBe(corosDegraded ? 'degraded' : 'exact');
         expect(coros.artifact.Workouts[0].Structure).toEqual([expect.objectContaining({
             IntensityClass: corosIntensity, Length: { Unit: 'EndManually' },
         })]);
+
         const suunto = serializeSuuntoGuideJsonV1(structure, {
             name: 'Lap fixture', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             sourceWorkoutId: 'lap-fixture', localDate: '2026-10-03', allowDegraded: false,
         });
+
         expect(suunto.level).toBe('exact');
         expect(suunto.artifact.steps[0]).toMatchObject({ transitions: [{ condition: { type: 'manualLap' } }] });
         expect(assessPlannedWorkoutProviderMappingV1('wahoo', structure)).toMatchObject({
@@ -94,12 +98,14 @@ describe('planned-workout provider proof fixtures', () => {
 
     it('keeps provider availability independent from outstanding account and watch evidence', () => {
         expect(Object.values(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1)).toHaveLength(4);
+
         for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
             expect(isPlannedWorkoutProviderDeliveryEnabled(provider)).toBe(true);
             expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider]).toMatchObject({
                 implementationState: 'enabled', deliveryEnabled: true,
             });
         }
+
         expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1.coros.unresolvedGates).not.toHaveLength(0);
         expect(PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1.suunto.profile?.sports)
             .toEqual(expect.arrayContaining([...MANUAL_WORKOUT_EDITOR_SPORTS_V1, ActivityTypes.StrengthTraining]));
@@ -126,10 +132,12 @@ describe('planned-workout provider proof fixtures', () => {
             ActivityTypes.IndoorRowing,
             ActivityTypes.OpenWaterSwimming,
         ]));
+
         for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
             const sports = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].profile!.sports!;
             expect(new Set(sports).size).toBe(sports.length);
         }
+
         expect(GARMIN_PLANNED_WORKOUT_SPORTS_V1).toEqual(expect.arrayContaining(
             MANUAL_WORKOUT_EDITOR_SPORTS_V1, parseWorkoutStructureV1, formatWorkoutTargetV1,
         ));
@@ -164,9 +172,11 @@ describe('planned-workout provider proof fixtures', () => {
                 { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 30 }, targets: [] },
             ] }],
         };
+
         const result = serializeGarminWorkoutV1(swimming, {
             name: 'Fixture 4 x 25 m pool swim', description: 'Redacted pool-swim contract fixture.', allowDegraded: false,
         });
+
         expect(result.level).toBe('exact');
         expect(result.artifact).toEqual(expectedGarminPoolFixture);
         expect(assessPlannedWorkoutProviderMappingV1('garmin', swimming).level).toBe('exact');
@@ -186,6 +196,7 @@ describe('planned-workout provider proof fixtures', () => {
             version: 1, sport: ActivityTypes.Swimming,
             nodes: [{ kind: 'step', id: 'swim', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }],
         };
+
         expect(assessPlannedWorkoutProviderMappingV1('garmin', swimming)).toMatchObject({
             level: 'degraded', issues: [expect.objectContaining({ path: '$.poolLength' })],
         });
@@ -193,9 +204,11 @@ describe('planned-workout provider proof fixtures', () => {
             .toThrow(expect.objectContaining({ code: 'degradation-confirmation-required' }));
         expect(serializeGarminWorkoutV1(swimming, { name: 'Unspecified pool', allowDegraded: true }).artifact)
             .toMatchObject({ sport: 'LAP_SWIMMING', poolLength: null, poolLengthUnit: null });
+
         const targeted = { ...swimming, nodes: [{ ...swimming.nodes[0],
             targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 }],
         }] };
+
         expect(assessPlannedWorkoutProviderMappingV1('garmin', targeted)).toMatchObject({
             level: 'unsupported', issues: expect.arrayContaining([expect.objectContaining({ code: 'unsupported_target' })]),
         });
@@ -224,6 +237,7 @@ describe('planned-workout provider proof fixtures', () => {
             lastModifiedDate: '2026-09-02T12:00:00.000',
             allowDegraded: true,
         });
+
         expect(result.level).toBe('degraded');
         expect(result.issues).toContainEqual(expect.objectContaining({
             code: 'purpose_degraded',
@@ -280,6 +294,7 @@ describe('planned-workout provider proof fixtures', () => {
     it('maps a canonical one-mile step in metres without applying display units again', () => {
         const slowerMetersPerSecond = 1609.344 / (5 * 60);
         const fasterMetersPerSecond = 1609.344 / (4 * 60);
+
         const structure: WorkoutStructureV1 = {
             version: 1,
             sport: ActivityTypes.Running,
@@ -290,26 +305,32 @@ describe('planned-workout provider proof fixtures', () => {
                     maximumMetersPerSecond: fasterMetersPerSecond,
                 }] }],
         };
+
         const garmin = serializeGarminWorkoutV1(structure, {
             name: 'One-mile step', allowDegraded: false,
         });
+
         expect(garmin.artifact.segments[0].steps[0]).toMatchObject({
             durationType: 'DISTANCE', durationValue: 1609.344, durationValueType: 'METER',
             targetType: 'PACE', targetValueLow: slowerMetersPerSecond, targetValueHigh: fasterMetersPerSecond,
         });
+
         const coros = serializeCorosTrainingPlanV1(structure, {
             athleteId: 24680, sourceWorkoutId: 'mile-1', title: 'One-mile step',
             localDate: '2026-09-03', lastModifiedDate: '2026-09-02T12:00:00.000', allowDegraded: true,
         });
+
         expect(coros.level).toBe('degraded');
         expect(coros.artifact.Workouts[0].Structure[0]).toMatchObject({
             Length: { Unit: 'Meter', Value: 1609 },
             IntensityTarget: { Unit: 'RangeOfThresholdSpeed', MinValue: slowerMetersPerSecond, MaxValue: fasterMetersPerSecond },
         });
+
         const suunto = serializeSuuntoGuideJsonV1(structure, {
             name: 'One-mile step', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             localDate: '2026-09-03', sourceWorkoutId: 'mile-1', allowDegraded: false,
         });
+
         expect(suunto.artifact.steps[0]).toMatchObject({
             transitions: [{ condition: { type: 'stepDistance', value: 1609.344 } }],
             fields: expect.arrayContaining([{
@@ -370,10 +391,12 @@ describe('planned-workout provider proof fixtures', () => {
     it.each([ActivityTypes.Walking, ActivityTypes.Hiking])('maps timed %s to the tested outdoor Wahoo walking family without rewriting the sport', sport => {
         const structure = { ...oneStepStructure(), sport };
         const before = JSON.stringify(structure);
+
         const result = serializeWahooPlanJsonV1(JSON.parse(before), {
             name: 'Synthetic walking-family workout', description: 'Synthetic contract fixture',
             location: 'outdoor', allowDegraded: false,
         });
+
         expect(result.level).toBe('exact');
         expect(result.artifact.header).toMatchObject({ workout_type_family: 9, workout_type_location: 1, duration_s: 600 });
         expect(result.artifact.intervals).toEqual([{ exit_trigger_type: 'time', exit_trigger_value: 600,
@@ -382,6 +405,7 @@ describe('planned-workout provider proof fixtures', () => {
         expect(() => serializeWahooPlanJsonV1(structure, {
             name: 'Indoor', location: 'indoor', allowDegraded: true,
         })).toThrow(ProviderWorkoutMappingError);
+
         for (const step of [
             { ...structure.nodes[0], ending: { kind: 'distance', meters: 1000 } },
             { ...structure.nodes[0], targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 100, maximumBpm: 120 }] },
@@ -424,6 +448,7 @@ describe('planned-workout provider proof fixtures', () => {
         [ActivityTypes.DownhillCycling, 'CYCLING', 'degraded'],
     ] as const)('maps canonical %s to Garmin %s with truthful fidelity', (sport, garminSport, level) => {
         const structure = { ...oneStepStructure(), sport };
+
         const result = serializeGarminWorkoutV1(structure, {
             name: `${sport} workout`,
             allowDegraded: true,
@@ -440,6 +465,7 @@ describe('planned-workout provider proof fixtures', () => {
         expect(GARMIN_CYCLING_WORKOUT_SPORTS_V1).toContain(ActivityTypes.DownhillCycling);
         const structure = { ...oneStepStructure(), sport: ActivityTypes.DownhillCycling };
         const before = structuredClone(structure);
+
         const result = serializeGarminWorkoutV1(structure, {
             name: 'Downhill session',
             allowDegraded: true,
@@ -496,22 +522,28 @@ describe('planned-workout provider proof fixtures', () => {
                 }],
             }],
         };
+
         expect(assessPlannedWorkoutProviderMappingV1('coros', swimming).level).toBe('exact');
         expect(assessPlannedWorkoutProviderMappingV1('suunto', swimming).level).toBe('exact');
+
         const coros = serializeCorosTrainingPlanV1(swimming, {
             athleteId: 24680, sourceWorkoutId: 'pool-test', title: 'Pool test',
             localDate: '2026-09-24', lastModifiedDate: '2026-09-23T12:00:00', allowDegraded: false,
         });
+
         expect(coros.artifact.Workouts[0].WorkoutType).toBe('swim');
         expect(coros.artifact.Workouts[0].Structure[0]).toMatchObject({
             Type: 'Repetition', Steps: [{ Length: { Unit: 'Meter', Value: 25 }, IntensityTarget: [] }],
         });
+
         const suunto = serializeSuuntoGuideJsonV1(swimming, {
             name: 'Pool test', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             localDate: '2026-09-24', sourceWorkoutId: 'pool-test', allowDegraded: false,
         });
+
         expect(suunto.artifact.activities).toEqual([21]);
         expect(suunto.artifact.steps[0]).toMatchObject({ type: 'repeat' });
+
         const targeted: WorkoutStructureV1 = {
             ...swimming,
             nodes: [{
@@ -520,6 +552,7 @@ describe('planned-workout provider proof fixtures', () => {
                 targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 }],
             }],
         };
+
         expect(assessPlannedWorkoutProviderMappingV1('coros', targeted)).toMatchObject({
             level: 'unsupported', issues: [expect.objectContaining({ code: 'unsupported_target' })],
         });
@@ -530,11 +563,13 @@ describe('planned-workout provider proof fixtures', () => {
             ...oneStepStructure({ ending: { kind: 'distance', meters: 500 } }),
             sport: ActivityTypes.OpenWaterSwimming,
         };
+
         const result = serializeSuuntoGuideJsonV1(structure, {
             name: 'Open-water test', owner: 'Quantified Self',
             url: 'https://quantified-self.io/training/plans', localDate: '2026-09-24',
             sourceWorkoutId: 'open-water-test', allowDegraded: false,
         });
+
         expect(result.level).toBe('exact');
         expect(result.artifact.activities).toEqual([85]);
         expect(result.artifact.steps[0]).toMatchObject({
@@ -569,6 +604,7 @@ describe('planned-workout provider proof fixtures', () => {
     ] as const)('maps canonical %s to COROS %s with truthful fidelity', (sport, workoutType, level) => {
         const structure = { ...oneStepStructure(), sport };
         const original = JSON.stringify(structure);
+
         const options = {
             athleteId: 24680,
             workoutId: 13579,
@@ -577,20 +613,24 @@ describe('planned-workout provider proof fixtures', () => {
             lastModifiedDate: '2026-09-02T12:00:00',
             allowDegraded: true,
         };
+
         if (level === 'degraded') {
             expect(() => serializeCorosTrainingPlanV1(structure, { ...options, allowDegraded: false }))
                 .toThrow(expect.objectContaining({ code: 'degradation-confirmation-required' }));
         }
+
         const result = serializeCorosTrainingPlanV1(structure, options);
         expect(result.level).toBe(level);
         expect(result.artifact.Workouts[0].WorkoutType).toBe(workoutType);
         expect(result.artifact.Workouts[0].Id).toBe(13579);
         expect(result.issues.some(issue => issue.code === 'sport_profile_degraded')).toBe(level === 'degraded');
+
         if (level === 'degraded') {
             expect(result.issues).toContainEqual(expect.objectContaining({
                 code: 'sport_profile_degraded', path: '$.sport', message: expect.stringContaining(sport),
             }));
         }
+
         expect(JSON.stringify(structure)).toBe(original);
     });
 
@@ -602,14 +642,17 @@ describe('planned-workout provider proof fixtures', () => {
                 }),
                 sport,
             });
+
             expect(assessment).toMatchObject({
                 level: 'unsupported',
                 issues: expect.arrayContaining([expect.objectContaining({ code: 'unsupported_target' })]),
             });
+
             const relative = assessPlannedWorkoutProviderMappingV1('coros', {
                 ...oneStepStructure({ targets: [{ kind: 'cadence', mode: 'relative', minimumPercent: 90,
                     maximumPercent: 100, reference: { kind: 'preferred-cadence', rpm: 90 } }] }), sport,
             });
+
             expect(relative).toMatchObject({ level: 'unsupported',
                 issues: expect.arrayContaining([expect.objectContaining({ code: 'unsupported_target' })]) });
         }
@@ -629,6 +672,7 @@ describe('planned-workout provider proof fixtures', () => {
                 reference: { kind: 'functional-threshold-power', watts: 300 },
             }],
         });
+
         const result = serializeWahooPlanJsonV1(structure, {
             name: 'FTP work',
             location: 'indoor',
@@ -670,6 +714,7 @@ describe('planned-workout provider proof fixtures', () => {
             location: 'indoor',
             allowDegraded: true,
         });
+
         expect(approved.level).toBe('degraded');
         expect(approved.issues).toContainEqual(expect.objectContaining({ code: 'relative_reference_rounded' }));
         expect(approved.artifact.header.ftp).toBe(300);
@@ -701,6 +746,7 @@ describe('planned-workout provider proof fixtures', () => {
             location: 'indoor',
             allowDegraded: true,
         });
+
         expect(approved.issues).toContainEqual(expect.objectContaining({
             code: 'relative_target_device_support_limited',
         }));
@@ -738,6 +784,7 @@ describe('planned-workout provider proof fixtures', () => {
             location: 'indoor',
             allowDegraded: true,
         });
+
         expect(approved.level).toBe('degraded');
         expect(approved.artifact.intervals[0].targets).toEqual([
             { type: 'watts', low: 225, high: 275 },
@@ -768,6 +815,7 @@ describe('planned-workout provider proof fixtures', () => {
             name: 'FTP work',
             allowDegraded: true,
         });
+
         expect(approved.issues).toContainEqual(expect.objectContaining({ code: 'relative_target_degraded' }));
         expect(approved.artifact.segments[0].steps[0]).toMatchObject({
             targetType: 'POWER',
@@ -791,6 +839,7 @@ describe('planned-workout provider proof fixtures', () => {
                 reference: { kind: 'threshold-speed', metersPerSecond: 4.2 },
             }],
         });
+
         const options = {
             athleteId: 24680,
             sourceWorkoutId: 'coros-threshold',
@@ -808,6 +857,7 @@ describe('planned-workout provider proof fixtures', () => {
             ...options,
             allowDegraded: true,
         });
+
         expect(approved.issues).toEqual(expect.arrayContaining([
             expect.objectContaining({ code: 'ending_value_rounded' }),
             expect.objectContaining({ code: 'target_percentage_rounded' }),
@@ -827,6 +877,7 @@ describe('planned-workout provider proof fixtures', () => {
         const structure = oneStepStructure({
             ending: { kind: 'time', seconds: 0.1 },
         });
+
         const result = serializeCorosTrainingPlanV1(structure, {
             athleteId: 24680,
             sourceWorkoutId: 'coros-tiny-step',
@@ -863,6 +914,7 @@ describe('planned-workout provider proof fixtures', () => {
             }),
             sport: ActivityTypes.Running,
         };
+
         const cyclingCadence = oneStepStructure({
             targets: [{ kind: 'cadence', mode: 'absolute', minimumRpm: 80, maximumRpm: 90 }],
         });
@@ -919,6 +971,7 @@ describe('planned-workout provider proof fixtures', () => {
             sourceWorkoutId: 'cadence-workout',
             allowDegraded: true,
         });
+
         expect(approved.level).toBe('degraded');
         expect(approved.artifact.steps[0]).toMatchObject({
             type: 'fields',
@@ -930,11 +983,14 @@ describe('planned-workout provider proof fixtures', () => {
     it.each(['Tempo — steady run', 'Sample — interval session'])('adapts cosmetic watch text without approval: %s', name => {
         const structure = oneStepStructure({ kind: 'step', id: 'work', purpose: 'work',
             ending: { kind: 'time', seconds: 600 }, targets: [], note: '“Steady” — don’t rush…' });
+
         const before = JSON.stringify(structure);
+
         const result = serializeSuuntoGuideJsonV1(structure, {
             name, owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             localDate: '2026-09-03', sourceWorkoutId: 'cosmetic-workout', allowDegraded: false,
         });
+
         expect(result.level).toBe('exact'); expect(result.issues).toEqual([]);
         expect(result.artifact.name).toBe(name.replace('—', '-'));
         expect(result.artifact.description).toBe(name);
@@ -948,11 +1004,13 @@ describe('planned-workout provider proof fixtures', () => {
     it('keeps genuine Suunto instruction, title and explicit-subtitle losses behind approval', () => {
         const structure = oneStepStructure({ kind: 'step', id: 'work', purpose: 'work',
             ending: { kind: 'time', seconds: 600 }, targets: [], note: 'x'.repeat(39) + '…' });
+
         const result = serializeSuuntoGuideJsonV1(structure, {
             name: 'x'.repeat(61), shortDescription: 'Explicit subtitle that is too long', owner: 'Quantified Self',
             url: 'https://quantified-self.io/training/plans', localDate: '2026-09-03',
             sourceWorkoutId: 'long-workout', allowDegraded: true,
         });
+
         expect(result.level).toBe('degraded');
         expect(result.issues.map(issue => [issue.code, issue.path])).toEqual(expect.arrayContaining([
             ['text_truncated', '$.name'], ['text_truncated', '$.shortDescription'],
@@ -963,11 +1021,13 @@ describe('planned-workout provider proof fixtures', () => {
     it('preserves Unicode and exact ownership rather than guessing, and does not repeat derived-text warnings', () => {
         const structure = oneStepStructure({ kind: 'step', id: 'work', purpose: 'work',
             ending: { kind: 'time', seconds: 600 }, targets: [] });
+
         const result = serializeSuuntoGuideJsonV1(structure, {
             name: 'Café 🚴', description: 'App-only description — Ελληνικά', owner: 'Coach — App',
             url: 'https://quantified-self.io/training/plans', localDate: '2026-09-03',
             sourceWorkoutId: 'unicode-title', allowDegraded: true,
         });
+
         expect(result.artifact.owner).toBe('Coach — App');
         expect(result.artifact.name).toBe('Café 🚴');
         expect(result.artifact.description).toBe('App-only description — Ελληνικά');
@@ -983,6 +1043,7 @@ describe('planned-workout provider proof fixtures', () => {
             targets: [],
             note: 'Push steady 🚴',
         });
+
         const options = {
             name: 'Unicode guidance',
             owner: 'Quantified Self',
@@ -1000,6 +1061,7 @@ describe('planned-workout provider proof fixtures', () => {
             ...options,
             allowDegraded: true,
         });
+
         expect(approved.issues).toContainEqual(expect.objectContaining({
             code: 'device_character_support_unverified',
             path: '$.nodes[0].note',
@@ -1056,10 +1118,13 @@ describe('explicit early-Lap provider contract', () => {
   ] as const)('rejects true and preserves absent/false artifacts for %s', (_name, serializer) => {
     const step = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 90 }, targets: [] };
     const recipe = { version: 1, sport: ActivityTypes.Running, nodes: [step] };
+
     const options = { sourceWorkoutId: 'test', name: 'Test', title: 'Test', location: 'outdoor' as const,
       localDate: '2026-10-06', lastModifiedDate: '2026-10-06T12:00:00', athleteId: 1, workoutId: 2, allowDegraded: true };
+
     const withPermission = (allowEarlyLap: boolean) => ({ ...recipe,
       nodes: [{ ...step, ending: { ...step.ending, allowEarlyLap } }] });
+
     expect(() => serializer(withPermission(true), options)).toThrow(expect.objectContaining({ code: 'unsupported' }));
     expect(serializer(withPermission(false), options).artifact).toEqual(serializer(recipe, options).artifact);
   });
@@ -1076,9 +1141,11 @@ describe('single native Garmin power zones', () => {
         expect(mapped.level).toBe('exact');
         expect(mapped.artifact.segments[0].steps[0]).toMatchObject({ targetType: 'POWER', targetValue: 2,
             targetValueLow: null, targetValueHigh: null, targetValueType: null });
+
         for (const provider of ['suunto', 'wahoo', 'coros'] as const) {
             expect(assessPlannedWorkoutProviderMappingV1(provider, structure).level).toBe('unsupported');
         }
+
         expect(() => serializeWahooPlanJsonV1(structure, { name: 'Native zone' })).toThrow();
         expect(() => serializeSuuntoGuideJsonV1(structure, { name: 'Native zone' })).toThrow();
     });
@@ -1089,6 +1156,7 @@ describe('single native Garmin power zones', () => {
         for (const invalid of [{ ...target, minimumWatts: 100 }, { ...target, maximumZone: 3 }, { ...target, kind: 'heart-rate' }]) {
             expect(() => parseWorkoutStructureV1(oneStepStructure({ targets: [invalid as never] }))).toThrow();
         }
+
         for (const sport of [ActivityTypes.Swimming, ActivityTypes.TrailRunning]) {
             expect(() => parseWorkoutStructureV1({ ...oneStepStructure({ targets: [target] }), sport })).toThrow();
         }
@@ -1107,6 +1175,7 @@ describe('Garmin execution power averaging', () => {
     { kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80, reference: { kind: 'critical-power', watts: 250 } },
     { kind: 'power', mode: 'garmin-zone', zone: 2 },
   ] as const;
+
   it.each([3, 10, 30] as const)('maps %i seconds for absolute, relative and native zone power without mutating targets', seconds => {
     for (const target of targets) {
       const recipe = parseWorkoutStructureV1(oneStepStructure({ targets: [{ ...target, garminPowerAveragingSeconds: seconds }] }));
@@ -1117,13 +1186,16 @@ describe('Garmin execution power averaging', () => {
         targetValueLow: target.mode === 'garmin-zone' ? null : 150,
         targetValueHigh: target.mode === 'garmin-zone' ? null : 200 });
       expect(JSON.stringify(recipe)).toBe(before);
+
       for (const provider of ['suunto', 'coros', 'wahoo'] as const) {
         expect(assessPlannedWorkoutProviderMappingV1(provider, recipe)).toMatchObject({ level: 'unsupported',
           issues: expect.arrayContaining([expect.objectContaining({ path: '$.nodes[0].targets[0].garminPowerAveragingSeconds' })]) });
       }
+
       const options = { name: 'Power', title: 'Power', owner: 'Quantified Self', url: 'https://example.com/workout',
         location: 'outdoor' as const, localDate: '2026-11-05',
         lastModifiedDate: '2026-11-04T12:00:00', athleteId: 1, workoutId: 2, sourceWorkoutId: 'synthetic', allowDegraded: true };
+
       for (const serializer of [serializeSuuntoGuideJsonV1, serializeWahooPlanJsonV1, serializeCorosTrainingPlanV1])
         expect(() => serializer(recipe, options)).toThrow(expect.objectContaining({ code: 'unsupported' }));
     }
@@ -1133,6 +1205,7 @@ describe('Garmin execution power averaging', () => {
       { kind: 'cadence', mode: 'absolute', minimumRpm: 80, maximumRpm: 90 },
       { ...targets[0], garminPowerAveragingSeconds: seconds },
     ] }), sport: ActivityTypes.Cycling };
+
     expect(serializeGarminWorkoutV1(recipe, { name: 'Power', allowDegraded: true }).artifact.segments[0].steps[0])
       .toMatchObject({ targetType: 'CADENCE', secondaryTargetType: `POWER_${seconds}S`, secondaryTargetValueLow: 150, secondaryTargetValueHigh: 200 });
   });

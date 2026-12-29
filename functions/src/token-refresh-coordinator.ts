@@ -67,6 +67,7 @@ export interface TokenRefreshReleaseOptions {
 }
 
 type TokenSnapshot = admin.firestore.DocumentSnapshot | admin.firestore.QueryDocumentSnapshot;
+
 type TokenReference = admin.firestore.DocumentReference;
 
 export type TokenRefreshClaimResult =
@@ -102,6 +103,7 @@ function normalizedString(value: unknown): string {
 
 function normalizedNumber(value: unknown): number {
   const numericValue = Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : 0;
 }
 
@@ -119,6 +121,7 @@ export function doesOAuthCredentialGenerationAuthorizeToken(
   tokenCredentialGeneration: unknown,
 ): boolean {
   if (rootData === null || rootData === undefined) return false;
+
   return normalizedCredentialGeneration(rootData[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD])
     === normalizedCredentialGeneration(tokenCredentialGeneration);
 }
@@ -186,13 +189,16 @@ async function isTokenRefreshWriteAllowed(
   ref: TokenReference,
 ): Promise<boolean> {
   const userID = ref.parent?.parent?.id || null;
+
   if (!userID) {
     // Every supported provider token is nested below the Firebase UID. An
     // unscoped reference cannot prove that account deletion is inactive, so
     // fail closed instead of writing a credential we cannot clean up safely.
     return false;
   }
+
   const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
+
   return !deletionGuard.shouldSkip;
 }
 
@@ -219,13 +225,16 @@ export function createTokenRefreshCoordinator(
       // in the same transaction as the token lease so a non-owner can never
       // acquire a lease after disconnect has won.
       const tokenRootRef = ref.parent?.parent;
+
       if (!tokenRootRef) {
         return { kind: 'skipped_service_disconnect', reason: 'service_disconnect' };
       }
+
       const [snapshot, tokenRootSnapshot] = await Promise.all([
         transaction.get(ref) as Promise<TokenSnapshot>,
         transaction.get(tokenRootRef),
       ]);
+
       if (options.expectedActiveOAuthCredentialGeneration !== undefined
         && !doesOAuthCredentialGenerationAuthorizeToken(
           tokenRootSnapshot.exists
@@ -235,6 +244,7 @@ export function createTokenRefreshCoordinator(
         )) {
         return { kind: 'skipped_service_disconnect', reason: 'inactive_oauth_credential' };
       }
+
       if (!doesDisconnectOperationGenerationPermitRefresh(
         tokenRootSnapshot.data() as Record<string, unknown> | undefined,
         options.expectedDisconnectOperationGeneration,
@@ -242,12 +252,14 @@ export function createTokenRefreshCoordinator(
       )) {
         return { kind: 'skipped_service_disconnect', reason: 'service_disconnect' };
       }
+
       if (!snapshot.exists) {
         return { kind: 'superseded', snapshot: null };
       }
 
       const data = snapshot.data() as Record<string, unknown> | undefined;
       const currentCredential = getTokenCredentialSnapshot(data);
+
       if (!areTokenCredentialSnapshotsEqual(currentCredential, expectedCredential)) {
         return { kind: 'superseded', snapshot };
       }
@@ -262,6 +274,7 @@ export function createTokenRefreshCoordinator(
         tokenRefreshLeaseExpiresAt: nowMs + TOKEN_REFRESH_LEASE_MS,
         tokenRefreshLeaseCredentialGeneration: expectedCredential.credentialGeneration,
       });
+
       return {
         kind: 'owner',
         leaseOwner,
@@ -284,14 +297,18 @@ export function createTokenRefreshCoordinator(
       }
 
       const tokenRootRef = ref.parent?.parent;
+
       if (!tokenRootRef) {
         return { kind: 'superseded', snapshot: null };
       }
+
       const nowMs = Date.now();
+
       const [snapshot, tokenRootSnapshot] = await Promise.all([
         transaction.get(ref) as Promise<TokenSnapshot>,
         transaction.get(tokenRootRef),
       ]);
+
       if (options.expectedActiveOAuthCredentialGeneration !== undefined
         && !doesOAuthCredentialGenerationAuthorizeToken(
           tokenRootSnapshot.exists
@@ -301,6 +318,7 @@ export function createTokenRefreshCoordinator(
         )) {
         return { kind: 'superseded', snapshot: snapshot.exists ? snapshot : null };
       }
+
       if (!doesDisconnectOperationGenerationPermitRefresh(
         tokenRootSnapshot.data() as Record<string, unknown> | undefined,
         options.expectedDisconnectOperationGeneration,
@@ -308,11 +326,13 @@ export function createTokenRefreshCoordinator(
       )) {
         return { kind: 'superseded', snapshot: snapshot.exists ? snapshot : null };
       }
+
       if (!snapshot.exists) {
         return { kind: 'superseded', snapshot: null };
       }
 
       const data = snapshot.data() as Record<string, unknown> | undefined;
+
       if (
         data?.tokenRefreshLeaseOwner !== leaseOwner
         || !isRefreshLeaseActive(data, nowMs)
@@ -328,9 +348,11 @@ export function createTokenRefreshCoordinator(
         ...tokenData,
         ...clearTokenRefreshLeaseUpdate(),
       });
+
       for (const companionWrite of options.companionWrites || []) {
         transaction.set(companionWrite.ref, companionWrite.data, { merge: true });
       }
+
       return { kind: 'persisted' };
     });
   }
@@ -347,11 +369,14 @@ export function createTokenRefreshCoordinator(
       }
 
       const tokenRootRef = ref.parent?.parent;
+
       if (!tokenRootRef) return;
+
       const [snapshot, tokenRootSnapshot] = await Promise.all([
         transaction.get(ref) as Promise<TokenSnapshot>,
         transaction.get(tokenRootRef),
       ]);
+
       if (!snapshot.exists) return;
 
       if (options.expectedActiveOAuthCredentialGeneration !== undefined
@@ -363,6 +388,7 @@ export function createTokenRefreshCoordinator(
         )) return;
 
       const data = snapshot.data() as Record<string, unknown> | undefined;
+
       if (
         data?.tokenRefreshLeaseOwner !== leaseOwner
         || !areTokenCredentialSnapshotsEqual(

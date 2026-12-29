@@ -16,6 +16,7 @@ function containsKeyRecursively(value: unknown, targetKey: string): boolean {
     }
 
     const record = value as Record<string, unknown>;
+
     if (Object.prototype.hasOwnProperty.call(record, targetKey)) {
         return true;
     }
@@ -94,9 +95,11 @@ describe('EventWriter', () => {
             expect(adapter.setDoc).toHaveBeenCalled();
             throw new Error('source changed');
         });
+
         adapter.prepareTrainingLoad = vi.fn(async parsed => {
             expect(adapter.setDoc).not.toHaveBeenCalled();
             expect(parsed).toBe(eventMock);
+
             return persist;
         });
         await expect(writer.writeAllEventData('user-1', eventMock)).rejects.toThrow('source changed');
@@ -107,13 +110,16 @@ describe('EventWriter', () => {
         const skipped = Object.assign(new Error('History import was superseded'), { name: 'HistoryLifecycleChangedError' });
         const logger: LogAdapter = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
         const guardedWriter = new EventWriter(adapter, storageAdapter, undefined, logger);
+
         if (phase === 'source') adapter.setDoc = vi.fn().mockRejectedValue(skipped);
         adapter.prepareTrainingLoad = vi.fn(async () => {
             if (phase === 'prepare') throw skipped;
+
             return async () => { if (phase === 'finalize') throw skipped; };
         });
         await expect(guardedWriter.writeAllEventData('user-1', eventMock)).rejects.toBe(skipped);
         expect(logger.error).not.toHaveBeenCalled();
+
         if (phase === 'prepare') expect(adapter.setDoc).not.toHaveBeenCalled();
     });
 
@@ -200,6 +206,7 @@ describe('EventWriter', () => {
             startDate: new Date(),
             originalFilename: 'test.fit',
         };
+
         storageAdapter.uploadFile.mockResolvedValueOnce({ path: retainedPath, generation: '101' });
         const saved = await writer.writeAllEventData('user-1', eventMock, originalFile);
         expect(saved[0].path).toBe(retainedPath ?? 'users/user-1/events/event-1/original.fit');
@@ -278,6 +285,7 @@ describe('EventWriter', () => {
             startDate: new Date(),
             originalFilename: 'existing.fit'
         };
+
         const existingOriginalFiles = [existingOriginalFile];
 
         eventMock.toJSON.mockReturnValue({
@@ -468,6 +476,7 @@ describe('EventWriter', () => {
 
         it('should log info during file upload', async () => {
             const writerWithLogger = new EventWriter(adapter, storageAdapter, undefined, mockLogger);
+
             const originalFile = {
                 data: Buffer.from('test'),
                 extension: 'fit',
@@ -489,6 +498,7 @@ describe('EventWriter', () => {
 
         it('should log info when no storage adapter is provided', async () => {
             const writerWithoutStorage = new EventWriter(adapter, undefined, undefined, mockLogger);
+
             const originalFile = {
                 data: Buffer.from('test'),
                 extension: 'fit',
@@ -535,6 +545,7 @@ describe('EventWriter', () => {
             const deletionSkipError = Object.assign(new Error('deleted'), {
                 name,
             });
+
             const failingAdapter: FirestoreAdapter = {
                 setDoc: vi.fn().mockRejectedValue(deletionSkipError),
                 createBlob: vi.fn((data) => data),
@@ -553,10 +564,13 @@ describe('EventWriter', () => {
             const deletionSkipError = Object.assign(new Error('deletion started'), {
                 name: 'EventWriteSkippedForDeletedUserError',
             });
+
             let resolveActivityWrite: (() => void) | undefined;
+
             const activityWrite = new Promise<void>((resolve) => {
                 resolveActivityWrite = resolve;
             });
+
             const adapterWithLateActivityWrite: FirestoreAdapter = {
                 setDoc: vi.fn((path: string[]) => (
                     path[2] === 'activities'
@@ -566,12 +580,14 @@ describe('EventWriter', () => {
                 createBlob: vi.fn((data) => data),
                 generateID: vi.fn().mockReturnValue('generated-id'),
             };
+
             const writerWithLateActivityWrite = new EventWriter(
                 adapterWithLateActivityWrite,
                 undefined,
                 undefined,
                 mockLogger,
             );
+
             const writePromise = writerWithLateActivityWrite.writeAllEventData('user-1', eventMock);
 
             await Promise.resolve();
@@ -591,16 +607,19 @@ describe('EventWriter', () => {
             const firestoreUndefinedError = new Error(
                 'Value for argument "data" is not a valid Firestore document. Cannot use "undefined" as a Firestore value.'
             );
+
             const conditionalFailingAdapter: FirestoreAdapter = {
                 setDoc: vi.fn().mockImplementation(async (path: string[]) => {
                     if (path[2] === 'events') {
                         throw firestoreUndefinedError;
                     }
+
                     return undefined;
                 }),
                 createBlob: vi.fn((data) => data),
                 generateID: vi.fn().mockReturnValue('generated-id'),
             };
+
             const writerWithLogger = new EventWriter(conditionalFailingAdapter, undefined, undefined, mockLogger);
 
             eventMock.toJSON.mockReturnValue({
@@ -618,6 +637,7 @@ describe('EventWriter', () => {
             });
 
             let errorMessage = '';
+
             try {
                 await writerWithLogger.writeAllEventData('user-1', eventMock);
             } catch (error) {
@@ -639,16 +659,19 @@ describe('EventWriter', () => {
             const deadlineExceededError = new Error(
                 '4 DEADLINE_EXCEEDED: Deadline exceeded after 65.218s'
             );
+
             const conditionalFailingAdapter: FirestoreAdapter = {
                 setDoc: vi.fn().mockImplementation(async (path: string[]) => {
                     if (path[2] === 'events') {
                         throw deadlineExceededError;
                     }
+
                     return undefined;
                 }),
                 createBlob: vi.fn((data) => data),
                 generateID: vi.fn().mockReturnValue('generated-id'),
             };
+
             const writerWithLogger = new EventWriter(conditionalFailingAdapter, undefined, undefined, mockLogger);
 
             eventMock.toJSON.mockReturnValue({
@@ -666,6 +689,7 @@ describe('EventWriter', () => {
             });
 
             let errorMessage = '';
+
             try {
                 await writerWithLogger.writeAllEventData('user-1', eventMock);
             } catch (error) {
@@ -678,16 +702,19 @@ describe('EventWriter', () => {
 
         it('should not append undefined field paths for unrelated errors that mention undefined', async () => {
             const unrelatedUndefinedError = new Error('Invalid argument: undefined is not allowed by downstream service');
+
             const conditionalFailingAdapter: FirestoreAdapter = {
                 setDoc: vi.fn().mockImplementation(async (path: string[]) => {
                     if (path[2] === 'events') {
                         throw unrelatedUndefinedError;
                     }
+
                     return undefined;
                 }),
                 createBlob: vi.fn((data) => data),
                 generateID: vi.fn().mockReturnValue('generated-id'),
             };
+
             const writerWithLogger = new EventWriter(conditionalFailingAdapter, undefined, undefined, mockLogger);
 
             eventMock.toJSON.mockReturnValue({
@@ -705,6 +732,7 @@ describe('EventWriter', () => {
             });
 
             let errorMessage = '';
+
             try {
                 await writerWithLogger.writeAllEventData('user-1', eventMock);
             } catch (error) {

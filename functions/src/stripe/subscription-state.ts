@@ -20,22 +20,26 @@ export function getTimestampMillis(value: unknown): number | null {
 
     if (value instanceof Date) {
         const time = value.getTime();
+
         return Number.isFinite(time) ? time : null;
     }
 
     if (value && typeof value === 'object' && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
         const time = (value as { toMillis: () => number }).toMillis();
+
         return Number.isFinite(time) ? time : null;
     }
 
     if (value && typeof value === 'object' && typeof (value as { toDate?: unknown }).toDate === 'function') {
         const time = (value as { toDate: () => Date }).toDate().getTime();
+
         return Number.isFinite(time) ? time : null;
     }
 
     if (value && typeof value === 'object' && 'seconds' in (value as Record<string, unknown>)) {
         const seconds = Number((value as Record<string, unknown>).seconds);
         const nanoseconds = Number((value as Record<string, unknown>).nanoseconds || 0);
+
         if (Number.isFinite(seconds) && Number.isFinite(nanoseconds)) {
             return Math.floor((seconds * 1000) + (nanoseconds / 1_000_000));
         }
@@ -54,6 +58,7 @@ export function getGracePeriodUntilFromSubscriptionPeriodEnd(
     subscription: FirebaseFirestore.DocumentData | undefined,
 ): Timestamp | null {
     const currentPeriodEndMs = getTimestampMillis(subscription?.current_period_end);
+
     if (currentPeriodEndMs === null) {
         return null;
     }
@@ -69,9 +74,12 @@ export function getCanonicalEndingSubscription(
     }
 
     const endingSubscriptions: CanonicalEndingSubscription[] = [];
+
     for (const subscriptionDoc of activeSubscriptions) {
         const subscription = subscriptionDoc.data();
+
         if (subscription.role === 'basic') continue;
+
         if (!isActiveSubscription(subscription) || subscription.cancel_at_period_end !== true) {
             // At least one active subscription will continue, so the user's paid
             // entitlement is not scheduled to end.
@@ -80,6 +88,7 @@ export function getCanonicalEndingSubscription(
 
         const currentPeriodEndMs = getTimestampMillis(subscription.current_period_end);
         const scheduledGracePeriodUntil = getGracePeriodUntilFromSubscriptionPeriodEnd(subscription);
+
         if (currentPeriodEndMs === null || !scheduledGracePeriodUntil) {
             // Without a valid end date we cannot promise a canonical deadline.
             return null;

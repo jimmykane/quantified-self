@@ -57,6 +57,7 @@ function collectUndefinedPaths(
 
         if (node === undefined) {
             paths.push(currentPath || '<root>');
+
             return;
         }
 
@@ -65,9 +66,11 @@ function collectUndefinedPaths(
         }
 
         const nodeObject = node as object;
+
         if (visited.has(nodeObject)) {
             return;
         }
+
         visited.add(nodeObject);
 
         if (Array.isArray(node)) {
@@ -75,6 +78,7 @@ function collectUndefinedPaths(
                 const nextPath = currentPath ? `${currentPath}[${index}]` : `[${index}]`;
                 walk(item, nextPath);
             });
+
             return;
         }
 
@@ -85,12 +89,14 @@ function collectUndefinedPaths(
     };
 
     walk(value, '');
+
     return paths;
 }
 
 function isFirestoreUndefinedValueError(error: Error): boolean {
     const message = (error.message || '').toLowerCase();
     const hasCannotUseUndefined = /cannot use ['"]?undefined['"]? as a firestore value/.test(message);
+
     const hasInvalidDocumentUndefinedPattern = message.includes('not a valid firestore document')
         && (message.includes('found in field') || message.includes('ignoreundefinedproperties'));
 
@@ -115,6 +121,7 @@ function removeUndefinedAndInvalidNumbers<T>(value: T, visited = new WeakMap<obj
     }
 
     const cached = visited.get(value as object);
+
     if (cached) {
         return cached as T;
     }
@@ -122,12 +129,15 @@ function removeUndefinedAndInvalidNumbers<T>(value: T, visited = new WeakMap<obj
     if (Array.isArray(value)) {
         const sanitizedArray: unknown[] = [];
         visited.set(value, sanitizedArray);
+
         for (const item of value) {
             const sanitized = removeUndefinedAndInvalidNumbers(item, visited);
+
             if (sanitized !== undefined) {
                 sanitizedArray.push(sanitized);
             }
         }
+
         return sanitizedArray as T;
     }
 
@@ -135,10 +145,12 @@ function removeUndefinedAndInvalidNumbers<T>(value: T, visited = new WeakMap<obj
     visited.set(value as object, sanitizedObject);
     Object.entries(value as JsonObject).forEach(([key, child]) => {
         const sanitizedChild = removeUndefinedAndInvalidNumbers(child, visited);
+
         if (sanitizedChild !== undefined) {
             sanitizedObject[key] = sanitizedChild;
         }
     });
+
     return sanitizedObject as T;
 }
 
@@ -149,11 +161,13 @@ function toDateOrNull(value: unknown): Date | null {
 
     if (typeof value === 'number' && Number.isFinite(value)) {
         const date = new Date(value);
+
         return Number.isNaN(date.getTime()) ? null : date;
     }
 
     if (typeof value === 'string' && value.trim()) {
         const date = new Date(value);
+
         return Number.isNaN(date.getTime()) ? null : date;
     }
 
@@ -164,14 +178,19 @@ function toFiniteNumber(value: unknown): number | null {
     if (typeof value === 'number') {
         return Number.isFinite(value) ? value : null;
     }
+
     if (typeof value === 'string') {
         const normalizedValue = value.trim();
+
         if (!normalizedValue) {
             return null;
         }
+
         const numericValue = Number(normalizedValue);
+
         return Number.isFinite(numericValue) ? numericValue : null;
     }
+
     return null;
 }
 
@@ -194,6 +213,7 @@ function getRouteStreamTypes(streams: RouteStreamsJSON | undefined): string[] {
 function getRoutePointSummary(point: RoutePointJSONInterface | undefined): RoutePointSummary | undefined {
     const latitude = toFiniteNumber(point?.latitudeDegrees);
     const longitude = toFiniteNumber(point?.longitudeDegrees);
+
     if (latitude === null || longitude === null) {
         return undefined;
     }
@@ -216,6 +236,7 @@ function getRouteBounds(points: RoutePointJSONInterface[]): RouteBounds | undefi
     for (const point of points) {
         const latitude = toFiniteNumber(point.latitudeDegrees);
         const longitude = toFiniteNumber(point.longitudeDegrees);
+
         if (latitude === null || longitude === null) {
             continue;
         }
@@ -241,6 +262,7 @@ function getRouteBounds(points: RoutePointJSONInterface[]): RouteBounds | undefi
 
 function mergeBounds(boundsList: (RouteBounds | undefined)[]): RouteBounds | undefined {
     const validBounds = boundsList.filter((bounds): bounds is RouteBounds => !!bounds);
+
     if (validBounds.length === 0) {
         return undefined;
     }
@@ -265,6 +287,7 @@ function getDistanceBetweenRoutePoints(
     const firstLongitude = toFiniteNumber(first.longitudeDegrees);
     const secondLatitude = toFiniteNumber(second.latitudeDegrees);
     const secondLongitude = toFiniteNumber(second.longitudeDegrees);
+
     if (
         firstLatitude === null
         || firstLongitude === null
@@ -278,22 +301,28 @@ function getDistanceBetweenRoutePoints(
     const deltaLongitude = degreesToRadians(secondLongitude - firstLongitude);
     const firstLatitudeRadians = degreesToRadians(firstLatitude);
     const secondLatitudeRadians = degreesToRadians(secondLatitude);
+
     const haversine = Math.sin(deltaLatitude / 2) ** 2
         + Math.cos(firstLatitudeRadians) * Math.cos(secondLatitudeRadians) * Math.sin(deltaLongitude / 2) ** 2;
+
     return 2 * EARTH_RADIUS_METERS * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
 }
 
 function calculateRouteDistance(points: RoutePointJSONInterface[]): number | null {
     let distance = 0;
     let segmentCount = 0;
+
     for (let index = 1; index < points.length; index++) {
         const segmentDistance = getDistanceBetweenRoutePoints(points[index - 1], points[index]);
+
         if (segmentDistance === null) {
             continue;
         }
+
         distance += segmentDistance;
         segmentCount++;
     }
+
     return segmentCount > 0 ? distance : null;
 }
 
@@ -303,22 +332,28 @@ function calculateRouteVerticalChange(
 ): number | null {
     let total = 0;
     let segmentCount = 0;
+
     for (let index = 1; index < points.length; index++) {
         const previousAltitude = toFiniteNumber(points[index - 1].altitude);
         const currentAltitude = toFiniteNumber(points[index].altitude);
+
         if (previousAltitude === null || currentAltitude === null) {
             continue;
         }
 
         const delta = currentAltitude - previousAltitude;
+
         if (direction === 'ascent' && delta > 0) {
             total += delta;
         }
+
         if (direction === 'descent' && delta < 0) {
             total += Math.abs(delta);
         }
+
         segmentCount++;
     }
+
     return segmentCount > 0 ? total : null;
 }
 
@@ -327,14 +362,17 @@ function calculateRouteGrade(
     direction: 'minimum' | 'maximum',
 ): number | null {
     let grade: number | null = null;
+
     for (let index = 1; index < points.length; index++) {
         const previousAltitude = toFiniteNumber(points[index - 1].altitude);
         const currentAltitude = toFiniteNumber(points[index].altitude);
+
         if (previousAltitude === null || currentAltitude === null) {
             continue;
         }
 
         const segmentDistance = getDistanceBetweenRoutePoints(points[index - 1], points[index]);
+
         if (segmentDistance === null || segmentDistance <= 0) {
             continue;
         }
@@ -346,6 +384,7 @@ function calculateRouteGrade(
                 ? Math.min(grade, segmentGrade)
                 : Math.max(grade, segmentGrade);
     }
+
     return grade;
 }
 
@@ -357,6 +396,7 @@ function getRouteStatValue(stats: Record<string, unknown>, statTypes: string[]):
 
         const rawStat = stats[statType];
         const directValue = toFiniteNumber(rawStat);
+
         if (directValue !== null) {
             return directValue;
         }
@@ -366,9 +406,11 @@ function getRouteStatValue(stats: Record<string, unknown>, statTypes: string[]):
         }
 
         const statObject = rawStat as Record<string, unknown>;
+
         const objectValue = toFiniteNumber(statObject.value)
             ?? toFiniteNumber(statObject.rawValue)
             ?? toFiniteNumber(statObject._value);
+
         if (objectValue !== null) {
             return objectValue;
         }
@@ -388,12 +430,15 @@ function ensureRouteStat(
     }
 
     const existingAliasValue = getRouteStatValue(stats, aliases);
+
     if (existingAliasValue !== null) {
         stats[canonicalStatType] = existingAliasValue;
+
         return;
     }
 
     const fallbackValue = calculateFallback();
+
     if (fallbackValue !== null) {
         stats[canonicalStatType] = fallbackValue;
     }
@@ -452,6 +497,7 @@ function calculateRouteFileAverageGrade(routeSummaries: FirestoreRouteSegmentJSO
         }
 
         const averageGrade = getRouteStatValue(route.stats, ROUTE_AVERAGE_GRADE_STAT_ALIASES);
+
         if (averageGrade === null) {
             return;
         }
@@ -460,6 +506,7 @@ function calculateRouteFileAverageGrade(routeSummaries: FirestoreRouteSegmentJSO
         simpleCount++;
 
         const distance = getRouteStatValue(route.stats, ROUTE_DISTANCE_STAT_ALIASES);
+
         if (distance !== null && distance > 0) {
             weightedSum += averageGrade * distance;
             weightSum += distance;
@@ -532,11 +579,13 @@ export function buildFirestoreRoutePayload(userID: string, routeFile: AppRouteIn
     const preview = RoutePreviewUtilities.buildRouteFilePreview(routeFileJSON);
     const stats = buildRouteFileStatsSummary(routeFileJSON.stats, routeSummaries);
     const streamTypes = Array.from(new Set(routeSummaries.flatMap(route => route.streamTypes))).sort();
+
     const activityTypes = Array.from(new Set(
         routeSummaries
             .map(route => route.activityType)
             .filter((activityType): activityType is string => typeof activityType === 'string' && activityType.trim().length > 0)
     )).sort();
+
     const createdAt = routeFile.createdAt || toDateOrNull(routeFileJSON.createdAt);
 
     return removeUndefinedAndInvalidNumbers({
@@ -585,11 +634,13 @@ export class RouteWriter {
         originalFiles?: OriginalRouteFile[] | OriginalRouteFile,
     ): Promise<OriginalRouteFileMetaData[]> {
         const routeID = routeFile.getID();
+
         if (!routeID) {
             routeFile.setID(this.adapter.generateID());
         }
 
         const resolvedRouteID = routeFile.getID();
+
         if (!resolvedRouteID) {
             throw new Error('Route ID is required before writing route data.');
         }
@@ -608,9 +659,11 @@ export class RouteWriter {
 
             for (let i = 0; i < filesToUpload.length; i++) {
                 const file = filesToUpload[i];
+
                 const filename = filesToUpload.length === 1
                     ? `original.${file.extension}`
                     : `original_${i}.${file.extension}`;
+
                 const filePath = `users/${userID}/routes/${resolvedRouteID}/uploads/${uploadAttemptID}/${filename}`;
 
                 this.logger.info(`Uploading route file ${i + 1}/${filesToUpload.length} to`, filePath);
@@ -632,12 +685,15 @@ export class RouteWriter {
             }
         } else {
             this.logger.warn('Skipping route file upload.', 'storageAdapter:', !!this.storageAdapter);
+
             if (routeFile.originalFiles) {
                 routeJSON.originalFiles = routeFile.originalFiles;
                 persistedOriginalFiles = [...routeFile.originalFiles];
             }
+
             if (routeFile.originalFile) {
                 routeJSON.originalFile = routeFile.originalFile;
+
                 if (!persistedOriginalFiles.length) {
                     persistedOriginalFiles = [routeFile.originalFile];
                 }
@@ -645,6 +701,7 @@ export class RouteWriter {
         }
 
         await this.writeDocWithContext(['users', userID, 'routes', resolvedRouteID], routeJSON);
+
         return persistedOriginalFiles;
     }
 
@@ -663,6 +720,7 @@ export class RouteWriter {
                     undefinedFieldPaths: undefinedPaths,
                 });
             }
+
             this.logger.error('Firestore route write failed for document', {
                 documentPath,
                 errorMessage: error?.message || `${error}`,
@@ -671,6 +729,7 @@ export class RouteWriter {
             const undefinedSuffix = hasUndefinedValueWriteError
                 ? ` Undefined field paths: ${undefinedPaths.join(', ')}.`
                 : '';
+
             throw new Error(`Firestore route write failed for ${documentPath}: ${error.message}.${undefinedSuffix}`);
         }
     }

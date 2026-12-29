@@ -7,6 +7,7 @@ interface TaskRequestMock {
 }
 
 type TaskHandlerMock = (request: TaskRequestMock) => unknown;
+
 type TaskCallableMock = (request: TaskRequestMock) => Promise<void>;
 
 const {

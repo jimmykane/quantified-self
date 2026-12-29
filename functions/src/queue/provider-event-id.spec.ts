@@ -17,41 +17,52 @@ const {
   const reservationRef = { path: 'users/uid-1/providerImportEventIDReservations/reservation-id' };
   const metadataGet = vi.fn();
   const reservationGet = vi.fn();
+
   const transactionGet = vi.fn(async (ref: unknown) => {
     if (ref === metadataRef) {
       return metadataGet();
     }
+
     if (ref === reservationRef) {
       return reservationGet();
     }
+
     throw new Error(`Unexpected transaction.get ref ${(ref as { path?: string })?.path || String(ref)}`);
   });
+
   const transactionSet = vi.fn();
+
   const runTransaction = vi.fn(async (runner: (transaction: unknown) => unknown) => runner({
     get: transactionGet,
     set: transactionSet,
   }));
+
   const metadataDoc = vi.fn(() => metadataRef);
   const eventMetadataCollection = vi.fn(() => ({ doc: metadataDoc }));
   const eventDoc = vi.fn(() => ({ collection: eventMetadataCollection }));
   const eventsCollection = vi.fn(() => ({ doc: eventDoc }));
   const reservationDoc = vi.fn(() => reservationRef);
   const reservationsCollection = vi.fn(() => ({ doc: reservationDoc }));
+
   const userDoc = vi.fn(() => ({
     collection: vi.fn((collectionName: string) => {
       if (collectionName === 'events') {
         return eventsCollection();
       }
+
       if (collectionName === 'providerImportEventIDReservations') {
         return reservationsCollection();
       }
+
       throw new Error(`Unexpected user subcollection ${collectionName}`);
     }),
   }));
+
   const collection = vi.fn((collectionName: string) => {
     if (collectionName === 'users') {
       return { doc: userDoc };
     }
+
     throw new Error(`Unexpected collection ${collectionName}`);
   });
 

@@ -6,15 +6,22 @@ function record(id: string, time: number, kg: number, extra = {}) {
     source: { provider: 'quantified_self', revision: { digest: id } },
     metrics: [{ metricId: 'body_weight', kind: 'value', valueType: 'number', aggregation: 'measurement',
       semanticVariant: 'point', normalizationStatus: 'canonical', canonical: { value: kg, unit: 'kg' } }], ...extra };
+
   return { id, data: () => data, get: (key: string) => data[key as keyof typeof data] };
 }
+
 function reader(pages: ReturnType<typeof record>[][]) {
   const query = { where: vi.fn(), orderBy: vi.fn(), select: vi.fn(), startAfter: vi.fn(), limit: vi.fn() };
+
   for (const method of Object.values(query)) method.mockReturnValue(query);
   const db = { collection: vi.fn(() => query) };
+
   const transaction = { get: vi.fn().mockImplementation(async () => {
-    const docs = pages.shift() ?? []; return { docs, size: docs.length };
+    const docs = pages.shift() ?? [];
+
+    return { docs, size: docs.length };
   }) };
+
   return { db, transaction, query, read: () => readTrainingLoadWeight(db as never, transaction as never, 'owner', 100_000) };
 }
 
@@ -31,8 +38,10 @@ describe('Training MET Health weight fallback', () => {
   });
   it('ignores unrelated or malformed metrics in a weight measurement record', () => {
     const weight = record('mixed', 50, 70);
+
     const mixed = record('mixed', 50, 70, { metrics: [null, { metricId: 'body_fat', sportsLibData: 'invalid' },
       ...weight.data().metrics] });
+
     expect(trainingLoadWeightCandidates('owner', 100, [mixed])).toMatchObject([{ kilograms: 70 }]);
   });
   it('uses the latest prior measurement and checks equal-time source conflicts', async () => {
@@ -58,6 +67,7 @@ describe('Training MET Health weight fallback', () => {
     const pages = [Array.from({ length: 2 }, (_, i) => record(`x${i}`, 100, 0)),
       ...Array.from({ length: 7 }, () => Array.from({ length: 8 }, (_, i) => record(`x${i}`, 100, 0))),
       Array.from({ length: 6 }, (_, i) => record(`x${i}`, 100, 0))];
+
     const run = reader(pages);
     expect(await run.read()).toEqual({ status: 'unavailable', reason: 'scan-limit' });
     expect(run.transaction.get).toHaveBeenCalledTimes(9);

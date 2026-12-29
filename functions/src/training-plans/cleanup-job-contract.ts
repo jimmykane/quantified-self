@@ -26,6 +26,7 @@ export function trainingCleanupJobRef(
     entityId: string,
 ): admin.firestore.DocumentReference {
     const hash = createHash('sha256').update(`${kind}:${entityId}`).digest('hex');
+
     return db.collection('users').doc(uid).collection('trainingPlanState').doc('current')
         .collection(TRAINING_CLEANUP_JOBS_COLLECTION_ID).doc(`${kind}_${hash}`);
 }
@@ -61,11 +62,14 @@ export async function finishTrainingCleanupJob(
     await db.runTransaction(async transaction => {
         if ((await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs)).shouldSkip) return;
         const snapshot = await transaction.get(ref);
+
         if (!snapshot.exists) return;
         const value = snapshot.data() as Partial<TrainingCleanupJobV1>;
+
         if (value.kind !== kind || value.entityId !== entityId || value.mutationId !== mutationId) {
             throw new Error('Training cleanup ownership changed.');
         }
+
         // Cleanup jobs are leaf documents by contract; they never own children.
         transaction.delete(ref);
     });

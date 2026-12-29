@@ -13,7 +13,9 @@ import { assessPlannedWorkoutProviderMappingV1 } from '../../../../shared/planne
 
 const options = { name: 'Synthetic intervals', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
     localDate: '2026-09-24', sourceWorkoutId: 'synthetic-repeat', allowDegraded: false };
+
 const step: WorkoutStepV1 = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [] };
+
 function mappedStep(sport: ActivityTypes, changes: Partial<WorkoutStepV1> = {}): SuuntoGuideFieldsStepV1 {
     return serializeSuuntoGuideJsonV1({ version: 1, sport, nodes: [{ ...step, ...changes }] }, options).artifact.steps[0] as SuuntoGuideFieldsStepV1;
 }
@@ -40,6 +42,7 @@ describe('Suunto authored-target contract boundary (#773)', () => {
             const recipe: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Running, nodes: [{ ...step,
                 targets: [{ kind: 'heart-rate', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
                     reference: { kind, bpm: 200 } }] }] };
+
             const before = JSON.stringify(recipe);
             const result = serializeSuuntoGuideJsonV1(recipe, { ...options, allowDegraded: true });
             const fields = (result.artifact.steps[0] as SuuntoGuideFieldsStepV1).fields;
@@ -53,8 +56,10 @@ describe('Suunto authored-target contract boundary (#773)', () => {
     it.each(['stroke-rate', 'swolf', 'zone-sense', 'heart-rate-percentage'])(
         'does not approve or silently discard an uncontracted %s target', kind => {
             const invalidStep = { ...step, targets: [{ kind, mode: 'absolute', minimum: 30, maximum: 40 }] };
+
             const serializers = [serializeSuuntoGuideJsonV1, serializeSuuntoGuideV2ForRecovery, serializeSuuntoGuideV3ForRecovery,
                 serializeSuuntoGuideV4ForRecovery, serializeSuuntoGuideV5ForRecovery, serializeSuuntoGuideV6ForRecovery, serializeSuuntoGuideV7ForRecovery, serializeSuuntoGuideV9ForRecovery, serializeSuuntoGuideV10ForRecovery];
+
             for (const nodes of [[invalidStep], [{ kind: 'repeat', id: 'sets', count: 2, steps: [invalidStep] }]]) {
                 for (const serialize of serializers) {
                     expect(() => serialize({ version: 1, sport: ActivityTypes.Swimming, nodes },
@@ -75,9 +80,12 @@ describe('Suunto authored-target contract boundary (#773)', () => {
 describe('Suunto frozen v7/v10 sport and prescription screen matrix', () => {
     const hr = { kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 } as const;
     const power = { kind: 'power', mode: 'absolute', minimumWatts: 150.5, maximumWatts: 180.25 } as const;
+
     const pace = { kind: 'speed', mode: 'absolute', minimumMetersPerSecond: 1.1,
         maximumMetersPerSecond: 1.3, presentation: 'pace' } as const;
+
     const cadence = { kind: 'cadence', mode: 'absolute', minimumRpm: 80, maximumRpm: 90 } as const;
+
     const prescriptions: Array<{ targets: WorkoutStepV1['targets']; running: string[]; cycling: string[]; swimming: string[] }> = [
         { targets: [], running: ['pace', 'heartRate'], cycling: ['power', 'heartRate', 'cadence', 'speed'], swimming: ['pace', 'strokeRate', 'swolf', 'heartRate'] },
         { targets: [hr], running: ['heartRate', 'pace'], cycling: ['heartRate', 'power', 'cadence', 'speed'], swimming: ['heartRate', 'pace', 'strokeRate', 'swolf'] },
@@ -88,21 +96,29 @@ describe('Suunto frozen v7/v10 sport and prescription screen matrix', () => {
         { targets: [hr, pace], running: ['heartRate', 'pace'], cycling: ['heartRate', 'pace', 'power', 'cadence', 'speed'], swimming: ['heartRate', 'pace', 'strokeRate', 'swolf'] },
         { targets: [cadence, power], running: ['cadence', 'power', 'heartRate', 'pace'], cycling: ['cadence', 'power', 'heartRate', 'speed'], swimming: ['heartRate', 'pace', 'strokeRate', 'swolf'] },
     ];
+
     const sports = [[ActivityTypes.Running, 'running'], [ActivityTypes.Cycling, 'cycling'],
         [ActivityTypes.Swimming, 'swimming']] as const;
+
     const endings = [{ kind: 'time', seconds: 90.5 }, { kind: 'distance', meters: 1609.344 }, { kind: 'manual' }] as const;
+
     const cases = sports.flatMap(([sport, key]) => prescriptions.flatMap(prescription => endings.flatMap(ending =>
         [undefined, 'Stay relaxed'].map(note => ({ sport, prescription, readings: prescription[key], ending, note })))));
+
     it.each(cases)('preserves $sport prescription $prescription.targets with $ending and note=$note', ({ sport, prescription, readings, ending, note }) => {
         const recipe = { version: 1, sport, nodes: [{ ...step, ending, targets: prescription.targets, ...(note ? { note } : {}) }] };
         const before = JSON.stringify(recipe);
         const result = serializeSuuntoGuideV7ForRecovery(recipe, options);
+
         if (sport !== ActivityTypes.Swimming) expect(serializeSuuntoGuideV10ForRecovery(recipe, options)).toEqual(result);
+
         if (sport !== ActivityTypes.Swimming && (ending.kind !== 'manual' || note)) expect(serializeSuuntoGuideJsonV1(recipe, options)).toEqual(result);
         const mapped = result.artifact.steps[0] as SuuntoGuideFieldsStepV1;
         const mandatory = serializeSuuntoGuideV2ForRecovery(recipe, options).artifact.steps[0] as SuuntoGuideFieldsStepV1;
+
         const measured = mapped.fields.filter(field => !field.type.startsWith('target') && field.type !== 'text'
             && !field.type.endsWith('Countdown'));
+
         expect(measured.map(field => field.type)).toEqual(readings.slice(0, 5 - mandatory.fields.length));
         expect(new Set(measured.map(field => field.type)).size).toBe(measured.length);
         expect(mapped.fields.length).toBeLessThanOrEqual(5);
@@ -110,14 +126,17 @@ describe('Suunto frozen v7/v10 sport and prescription screen matrix', () => {
             .toEqual(mandatory.fields.filter(field => field.type.startsWith('target')).map(field => ({ ...field, title: '' })));
         expect(mapped.fields.filter(field => field.type === 'text')).toEqual(mandatory.fields.filter(field => field.type === 'text'));
         expect(mapped.transitions).toEqual(mandatory.transitions);
+
         if (ending.kind !== 'manual') expect(mapped.fields[1]).toMatchObject({ type: ending.kind === 'time'
             ? 'stepDurationCountdown' : 'stepDistanceCountdown', value: ending.kind === 'time' ? ending.seconds : ending.meters });
+
         for (const field of measured) {
             if (field.type === 'pace' || field.type === 'strokeRate' || field.type === 'swolf' || (field.type === 'power' && sport === ActivityTypes.Cycling)) {
                 expect(field).toEqual({ type: field.type, title: field.type === 'pace' ? 'Avg pace' : field.type === 'power' ? 'Avg pwr' : field.type === 'swolf' ? 'Avg SWOLF' : 'Avg strk',
                     window: 'manualLap', aggregate: 'average' });
             } else expect(Object.keys(field).sort()).toEqual(['title', 'type']);
         }
+
         expect(measured.every(field => !('value' in field))).toBe(true); // Missing sensors are never fabricated samples.
         expect(result.level).toBe('exact');
         expect(JSON.stringify(recipe)).toBe(before);
@@ -137,8 +156,10 @@ describe('Suunto frozen v7/v10 sport and prescription screen matrix', () => {
         });
     it.each(sports)('keeps long Unicode manual text ahead of every optional reading for %s', (sport) => {
         const note = '泳'.repeat(45);
+
         const result = serializeSuuntoGuideJsonV1({ version: 1, sport, nodes: [{ ...step, ending: { kind: 'manual' }, note }] },
             { ...options, allowDegraded: true });
+
         const mapped = result.artifact.steps[0] as SuuntoGuideFieldsStepV1;
         expect(mapped.fields).toEqual([{ type: 'text', value: note }]);
         expect(mapped.notification!.text).toBe(note);
@@ -154,6 +175,7 @@ describe('Suunto frozen v7/v10 sport and prescription screen matrix', () => {
                     { ...step, id: 'recover', purpose: 'recovery', ending: { kind: 'manual' }, note: 'Stay relaxed' },
                 ] },
             ] };
+
             const legacy = serializeSuuntoGuideV4ForRecovery(recipe, { ...options, name: 'Sport fixture', sourceWorkoutId: 'sport-fixture' }).artifact;
             expect(legacy).toEqual(fixture);
             expect(JSON.stringify(legacy)).not.toContain('strokeRate');
@@ -186,6 +208,7 @@ describe('Pool SWOLF measured screen (#773)', () => {
         const mapped = mappedStep(ActivityTypes.Swimming, { note: 'Keep it easy', targets: [
             { kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 },
         ] });
+
         expect(mapped.fields).toEqual([
             { type: 'heartRate', title: 'HR' },
             { type: 'stepDurationCountdown', value: 60, title: 'Time rem' },
@@ -203,12 +226,14 @@ describe('Pool SWOLF measured screen (#773)', () => {
             ] },
             { ...step, id: 'cooldown', purpose: 'cooldown', ending: { kind: 'time', seconds: 30 } },
         ] };
+
         const fixtureOptions = { ...options, name: 'Pool screen fixture', sourceWorkoutId: 'synthetic-pool-v6' };
         expect(serializeSuuntoGuideV6ForRecovery(recipe, fixtureOptions).artifact).toEqual(swimmingV6);
         const current = serializeSuuntoGuideJsonV1(recipe, fixtureOptions).artifact;
         expect(current.steps).toHaveLength(swimmingV6.steps.length);
         current.steps.forEach((mapped, index) => {
             const legacy = swimmingV6.steps[index];
+
             if (mapped.type !== 'fields') throw new Error('Early-Lap fixture must use standalone screens');
             expect(mapped).toMatchObject({ id: legacy.id, type: legacy.type, title: legacy.title,
                 ...(legacy.transitions ? { transitions: legacy.transitions } : {}),
@@ -234,6 +259,7 @@ describe('Suunto current readings and documented notifications', () => {
     it('uses the same Sports Lib duration in metric and imperial settings without dropping seconds', () => {
         const metric = getDefaultUserUnitSettings();
         const imperial = { ...metric, distanceUnits: DistanceUnits.Miles, weightUnits: WeightUnits.Pounds };
+
         for (const settings of [metric, imperial]) {
             const duration = resolveUnitAwareDisplayStat(new DataDuration(90), settings)!.text;
             expect(mappedStep(ActivityTypes.Cycling, { ending: { kind: 'time', seconds: 90 } }).notification!.text).toBe(`For ${duration}`);
@@ -289,6 +315,7 @@ describe('Suunto current readings and documented notifications', () => {
             { kind: 'cadence', mode: 'absolute', minimumRpm: 80, maximumRpm: 90 },
             { kind: 'power', mode: 'absolute', minimumWatts: 150, maximumWatts: 180 },
         ];
+
         const mapped = mappedStep(ActivityTypes.Cycling, { targets, note: 'Stay seated' });
         expect(mapped.fields.map(field => field.type)).toEqual(['cadence', 'stepDurationCountdown', 'targetCadence', 'targetPower', 'text']);
         expect(mapped.fields).toContainEqual({ type: 'targetCadence', min: 80 / 60, max: 90 / 60, title: 'Tgt cad' });
@@ -298,10 +325,13 @@ describe('Suunto current readings and documented notifications', () => {
         const cadence = mappedStep(ActivityTypes.Swimming, { targets: [
             { kind: 'cadence', mode: 'absolute', minimumRpm: 40, maximumRpm: 50 },
         ] });
+
         expect(cadence.fields.map(field => field.type)).toEqual(['heartRate', 'stepDurationCountdown', 'targetCadence', 'pace', 'strokeRate']);
+
         const power = mappedStep(ActivityTypes.Rowing, { targets: [
             { kind: 'power', mode: 'absolute', minimumWatts: 150, maximumWatts: 180 },
         ] });
+
         expect(power.fields.map(field => field.type)).toEqual(['heartRate', 'stepDurationCountdown', 'targetPower', 'pace']);
     });
     it.each([
@@ -324,8 +354,10 @@ describe('Suunto current readings and documented notifications', () => {
             .toEqual([{ condition: { type: 'stepDistance', value: 100 } }]);
         expect(mappedStep(ActivityTypes.Running, { ending: { kind: 'manual' } }).fields)
             .toContainEqual({ type: 'text', value: 'Lap to finish' });
+
         const result = serializeSuuntoGuideJsonV1({ version: 1, sport: ActivityTypes.Running,
             nodes: [{ ...step, note: '🚴'.repeat(55) }] }, { ...options, allowDegraded: true });
+
         const mapped = result.artifact.steps[0] as SuuntoGuideFieldsStepV1;
         expect(Array.from(mapped.notification!.text)).toHaveLength(54);
         expect(Array.from((mapped.fields.find(field => field.type === 'text') as { value: string }).value)).toHaveLength(40);
@@ -341,6 +373,7 @@ describe('Suunto current readings and documented notifications', () => {
                 { ...step, id: 'rest', purpose: 'recovery', ending: { kind: 'time', seconds: 5 } },
             ] },
         ] };
+
         const before = JSON.stringify(recipe);
         const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
         const flattened = guide.steps.flatMap(node => node.type === 'repeat' ? node.steps : [node]);
@@ -369,31 +402,41 @@ describe('Suunto current readings and documented notifications', () => {
 
 describe('Suunto block-average pace lap boundaries', () => {
     const endings: WorkoutEndingV1[] = [{ kind: 'time', seconds: 75 }, { kind: 'distance', meters: 400 }, { kind: 'manual' }];
+
     const cases = [ActivityTypes.Running, ActivityTypes.Cycling, ActivityTypes.Swimming].flatMap(sport =>
         [null, ...endings].flatMap(prefix => endings.flatMap(last => [1, 3, 100].map(count => ({ sport, prefix, last, count })))));
+
     it.each(cases)('aligns $sport blocks for prefix=$prefix, repeat end=$last, count=$count', ({ sport, prefix, last, count }) => {
         const first: WorkoutStepV1 = { ...step, id: 'first', ending: { kind: 'time', seconds: 15 } };
         const recovery: WorkoutStepV1 = { ...step, id: 'recovery', purpose: 'recovery', ending: last };
         const cooldown: WorkoutStepV1 = { ...step, id: 'cooldown', purpose: 'cooldown', ending: { kind: 'manual' } };
+
         const recipe: WorkoutStructureV1 = { version: 1, sport, nodes: [
             ...(prefix ? [{ ...step, id: 'warmup', purpose: 'warmup' as const, ending: prefix }] : []),
             { kind: 'repeat', id: 'repeat', count, steps: [first, recovery] }, cooldown,
         ] };
+
         const before = JSON.stringify(recipe);
         const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
+
         const played = guide.steps.flatMap(node => node.type === 'repeat'
             ? Array.from({ length: node.times }, () => node.steps).flat() : [node]);
+
         const prescribed = recipe.nodes.flatMap(node => node.kind === 'repeat'
             ? Array.from({ length: node.count }, () => node.steps).flat() : [node]);
+
         expect(played).toHaveLength(prescribed.length + 1);
         played.forEach((mapped, index) => {
             const previous = index ? prescribed[index - 1] : null;
             expect(mapped.createManualLap ?? false).toBe(!!previous && previous.ending.kind !== 'manual');
+
             if (index === prescribed.length) {
                 expect(mapped.transitions).toBeUndefined();
                 expect(mapped.fields).toEqual([{ type: 'text', value: 'Guide complete' }]);
+
                 return;
             }
+
             const ending = prescribed[index].ending;
             expect(mapped.transitions).toEqual([{ condition: ending.kind === 'time'
                 ? { type: 'stepDuration', value: ending.seconds } : ending.kind === 'distance'
@@ -415,6 +458,7 @@ describe('Suunto block-average pace lap boundaries', () => {
                 { kind: 'speed', mode: 'absolute', minimumMetersPerSecond: 3, maximumMetersPerSecond: 4, presentation: 'pace' },
             ], note: 'Full prescription' }, { ...step, id: 'manual', ending: { kind: 'manual' }, note: 'A'.repeat(45) },
         ] };
+
         const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
         expect(JSON.stringify(guide)).not.toMatch(/createManualLap|aggregate|window/);
         expect((guide.steps[0] as SuuntoGuideFieldsStepV1).fields.map(field => field.type))
@@ -427,9 +471,12 @@ describe('Suunto block-average pace lap boundaries', () => {
                 { ...step, id: 'manual-step', ending: { kind: 'manual' } },
             ] },
         ] };
+
         const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
+
         const played = guide.steps.flatMap(node => node.type === 'repeat'
             ? Array.from({ length: node.times }, () => node.steps).flat() : [node]);
+
         expect(guide.steps).toHaveLength(5);
         expect(played).toHaveLength(201);
         expect(played.map(step => step.createManualLap ?? false)).toEqual([
@@ -445,6 +492,7 @@ describe('Suunto block-average pace lap boundaries', () => {
             step, { ...step, id: 'manual', ending: { kind: 'manual' }, note: 'A'.repeat(45) },
             { ...step, id: 'later', ending: { kind: 'distance', meters: 1000 } },
         ] };
+
         const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
         const steps = guide.steps as SuuntoGuideFieldsStepV1[];
         expect(steps[1].fields).toEqual([{ type: 'text', value: 'A'.repeat(45) }]);
@@ -463,17 +511,21 @@ describe('Suunto Guide repeat step IDs', () => {
                 { kind: 'step', id: 'rest', purpose: 'recovery', ending: { kind: 'time', seconds: 60 }, targets: [] },
             ] }],
         };
+
         const before = JSON.stringify(structure);
+
         const result = serializeSuuntoGuideJsonV1(structure, {
             name: 'Synthetic intervals', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             localDate: '2026-09-24', sourceWorkoutId: 'synthetic-repeat', allowDegraded: false,
         });
 
         expect(result.level).toBe('exact');
+
         const expectedChildren = [
                 expect.objectContaining({ type: 'fields', transitions: [{ condition: { type: 'stepDuration', value: 60 } }] }),
                 expect.objectContaining({ type: 'fields', transitions: [{ condition: { type: 'stepDuration', value: 60 } }] }),
         ];
+
         expect(result.artifact.steps).toEqual([
             { type: 'repeat', times: 1, steps: expectedChildren },
             { type: 'repeat', times: 3, steps: expectedChildren },
@@ -498,10 +550,12 @@ describe('Suunto Guide repeat step IDs', () => {
                 { kind: 'step', id: 'cooldown', purpose: 'cooldown', ending: { kind: 'time', seconds: 300 }, targets: [] },
             ],
         };
+
         const result = serializeSuuntoGuideJsonV1(structure, {
             name: 'Synthetic intervals', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
             localDate: '2026-09-24', sourceWorkoutId: 'synthetic-repeat-cooldown', allowDegraded: false,
         });
+
         expect(result.artifact.steps).toHaveLength(4);
         expect(result.artifact.steps[2]).toMatchObject({ type: 'fields', title: 'Cool down' });
         expect(result.artifact.steps[2]).toHaveProperty('id');
@@ -514,15 +568,18 @@ describe('Suunto athlete-authored early Lap boundaries', () => {
   it.each(['time', 'distance'] as const)('preserves %s countdown and branches without duplicate laps across repeat passes', kind => {
     const ending: WorkoutEndingV1 = kind === 'time' ? { kind, seconds: 90.25, allowEarlyLap: true }
       : { kind, meters: 400.125, allowEarlyLap: true };
+
     const recipe: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Running, nodes: [
       { kind: 'repeat', id: 'intervals', count: 3, steps: [
         { ...step, ending }, { ...step, id: 'recovery', purpose: 'recovery', ending: { kind: 'time', seconds: 30 } },
       ] }, { ...step, id: 'finish', ending } ] };
+
     const original = JSON.stringify(recipe);
     const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
     expect(JSON.stringify(recipe)).toBe(original);
     expect(guide.steps.every(node => node.type === 'fields')).toBe(true);
     const screens = guide.steps as SuuntoGuideFieldsStepV1[];
+
     for (const screen of screens.filter(node => node.transitions?.length === 2)) {
       expect(screen.transitions![1].condition).toEqual({ type: 'or', conditions: [
         kind === 'time' ? { type: 'stepDuration', value: 90.25 } : { type: 'stepDistance', value: 400.125 }, { type: 'manualLap' }] });
@@ -532,14 +589,17 @@ describe('Suunto athlete-authored early Lap boundaries', () => {
       expect(button.fields).toEqual(automatic.fields);
       expect(button.transitions).toEqual(automatic.transitions);
     }
+
     // Walk both paths and prove exactly seven prescribed occurrences + completion.
     for (const pressLap of [false, true]) {
       let current = screens[0]; const played: SuuntoGuideFieldsStepV1[] = [];
+
       while (current) {
         played.push(current);
         const transition = current.transitions?.[pressLap ? 0 : current.transitions.length - 1];
         current = screens.find(node => node.id === transition?.stepId)!;
       }
+
       expect(played).toHaveLength(8);
       expect(played.at(-1)?.title).toBe('Complete');
       expect(played.slice(1).map(node => node.createManualLap ?? false)).toEqual(
@@ -564,10 +624,12 @@ describe('Suunto athlete-authored early Lap boundaries', () => {
         targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 },
           { kind: 'cadence', mode: 'absolute', minimumRpm: 80, maximumRpm: 90 }],
       })) }] };
+
     expect(assessPlannedWorkoutProviderMappingV1('suunto', recipe).level).toBe('exact');
     const guide = serializeSuuntoGuideJsonV1(recipe, options).artifact;
     expect(guide.steps).toHaveLength(2);
     expect(guide.steps[0]).toMatchObject({ type: 'repeat', times: 100 });
+
     if (guide.steps[0].type !== 'repeat') throw new Error('Expected compact repeat');
     expect(guide.steps[0].steps.flatMap(screen => screen.fields).some(field => 'window' in field)).toBe(false);
     expect(JSON.stringify(guide)).not.toContain('createManualLap');
@@ -581,6 +643,7 @@ describe('Suunto athlete-authored early Lap boundaries', () => {
         ...step, id: `work-${i}`, ending: { kind: 'time', seconds: 60, ...(i === 0 ? { allowEarlyLap: true } : {}) },
       })) }, ...Array.from({ length: 9 }, (_, i) => ({ ...step, id: `finish-${i}` })),
     ] };
+
     expect(assessPlannedWorkoutProviderMappingV1('suunto', recipe).level).toBe('exact');
     expect(serializeSuuntoGuideJsonV1(recipe, options).artifact.steps).toHaveLength(1000);
     const tooLarge = { ...recipe, nodes: [...recipe.nodes, { ...step, id: 'extra' }] };
@@ -594,6 +657,7 @@ describe('v5 recovery remains frozen', () => {
   it('recreates historical screens exactly for false and absent permissions, and rejects true', () => {
     const recipe = { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'step', id: 'work', purpose: 'work',
       ending: { kind: 'time', seconds: 90.123 }, targets: [] }] };
+
     const options = { name: 'Frozen', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans', localDate: '2026-10-05', sourceWorkoutId: 'fixture', externalId: 'fixture', allowDegraded: true };
     const old = serializeSuuntoGuideV5ForRecovery(recipe, options).artifact;
     expect(serializeSuuntoGuideJsonV1(recipe, options).artifact).toEqual(old);

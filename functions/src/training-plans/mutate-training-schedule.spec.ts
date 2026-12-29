@@ -15,13 +15,19 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
     onCall: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ error: hoisted.loggerError }));
+
 vi.mock('../../../shared/functions-manifest', () => ({
     FUNCTIONS_MANIFEST: { mutateTrainingSchedule: { region: 'europe-west2' } },
 }));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('./create-workout-with-delivery', () => ({ createWorkoutWithDeliveryForUser: hoisted.createWorkoutWithDeliveryForUser }));
+
 vi.mock('./delivery/runtime', () => ({ productionDeliveryRuntime: () => hoisted.runtime }));
+
 vi.mock('./persistence', () => ({ mutateTrainingScheduleForUser: hoisted.mutateTrainingScheduleForUser }));
 
 import { TrainingScheduleMutationError } from './mutation';
@@ -73,10 +79,12 @@ describe('mutateTrainingSchedule callable', () => {
     it('passes only explicit replacement guards to the existing transaction', async () => {
         const data = { ...VALID_DATA, operation: { ...VALID_DATA.operation, kind: 'update-workout' },
             expectedRevisions: [...VALID_DATA.expectedRevisions, { scope: 'workout', id: 'workout-1', revision: 1 }] };
+
         await (mutateTrainingSchedule as unknown as (request: unknown) => Promise<unknown>)({
             auth: { uid: 'owner' }, app: {}, data: { ...data, requireUncompletedWorkout: true },
         });
         expect(hoisted.mutateTrainingScheduleForUser).toHaveBeenCalledWith('owner', data, { requireUncompletedWorkout: true });
+
         for (const invalid of [
             { ...data, requireUncompletedWorkout: false }, { ...data, requireUncompletedWorkout: 'true' },
             { ...VALID_DATA, requireUncompletedWorkout: true },

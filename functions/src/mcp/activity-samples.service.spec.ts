@@ -7,13 +7,16 @@ import { ActivitySampleCache, ACTIVITY_SAMPLE_CACHE_LIMITS } from './activity-sa
 import { activitySampleResultBytes, ActivitySamplesCodec, ActivitySamplesDependencies, ActivitySamplesInput, buildActivitySampleDataset, MCP_ACTIVITY_SAMPLES_LIMITS, queryActivitySamples } from './activity-samples.service';
 
 const caches: ActivitySampleCache[] = [];
+
 afterEach(() => { caches.splice(0).forEach(cache => cache.clear()); });
+
 function fixture(streams: Record<string, (number | null)[]> = { [DataHeartRate.type]: [100, null, 0, 140, 150] }) {
   let now = 1000000;
   const start = 1700000000000;
   const length = Math.max(1, ...Object.values(streams).map(values => values.length));
   const cache = new ActivitySampleCache(() => now);
   caches.push(cache);
+
   const deps: ActivitySamplesDependencies = {
     now: () => now, cache, activeOwner: vi.fn().mockResolvedValue(true),
     context: vi.fn().mockResolvedValue({identityFingerprint: 'identity', sourceFiles: [{path: 'private.fit', startDate: new Date(0)}],
@@ -29,12 +32,25 @@ function fixture(streams: Record<string, (number | null)[]> = { [DataHeartRate.t
       }],
     })),
   };
+
   const codec: ActivitySamplesCodec = {
-    reference: (value, uid, connection) => { if (value !== 'ref' || uid !== 'u' || connection !== 'c') throw new Error('Invalid reference'); return {activityId: 'a', eventId: 'e'}; },
+    reference: (value, uid, connection) => {
+      if (value !== 'ref' || uid !== 'u' || connection !== 'c') throw new Error('Invalid reference');
+
+      return {activityId: 'a', eventId: 'e'};
+    },
     encode: (value, uid, connection) => Buffer.from(JSON.stringify([uid, connection, value])).toString('base64url'),
-    decode: (value, uid, connection) => { const [u, c, result] = JSON.parse(Buffer.from(value, 'base64url').toString()); if (u !== uid || c !== connection) throw new Error('Invalid cursor'); return result; },
+    decode: (value, uid, connection) => {
+      const [u, c, result] = JSON.parse(Buffer.from(value, 'base64url').toString());
+
+      if (u !== uid || c !== connection) throw new Error('Invalid cursor');
+
+      return result;
+    },
   };
+
   const input: ActivitySamplesInput = {uid: 'u', connectionId: 'c', scopes: ['activity-details:read'], activityRef: 'ref', metrics: ['heart_rate'], limit: 2};
+
   return {deps, codec, input, advance: (ms: number) => { now += ms; }, run: (overrides: Partial<ActivitySamplesInput> = {}) => queryActivitySamples({...input, ...overrides}, deps, codec)};
 }
 
@@ -42,6 +58,7 @@ const STREAM_FIXTURE_START = new Date('2026-07-01T08:00:00Z');
 
 function originalStreamContext(path: string, type: ActivityTypes, durationSeconds: number): ActivityChartSourceContext {
   const startDate = STREAM_FIXTURE_START.getTime();
+
   return {
     sourceFiles: [{path, startDate: STREAM_FIXTURE_START}],
     targetExistingIndex: 0,
@@ -66,6 +83,7 @@ function activityFit(sport: number, subSport: number, records: FitEncoderField[]
     {number: 7, size: 4, baseType: FitBaseType.Uint32, value: (end - start) * 1000},
     {number: 8, size: 4, baseType: FitBaseType.Uint32, value: (end - start) * 1000},
   ], 2);
+
   return Buffer.from(fit.close());
 }
 
@@ -77,8 +95,10 @@ describe('v3 streams from original activity files', () => {
       {number: 39, size: 2, baseType: FitBaseType.Uint16, value: 800 + index * 10}, // mm × 10
       {number: 41, size: 2, baseType: FitBaseType.Uint16, value: 2500 - index * 10}, // ms × 10
     ]));
+
     const result = await buildActivitySampleDataset(originalStreamContext('run.fit', ActivityTypes.Running, 2),
       ['temperature', 'vertical_speed', 'ground_contact_time', 'vertical_oscillation'], {loadSource: async () => fit});
+
     expect(result.series).toEqual([
       {metric: 'temperature', canonicalUnit: 'celsius', values: [-3, 0, 2]},
       {metric: 'vertical_speed', canonicalUnit: 'meters_per_second', values: [-0.5, 0, 1]},
@@ -93,8 +113,10 @@ describe('v3 streams from original activity files', () => {
       {number: 114, size: 4, baseType: FitBaseType.Float32, value: [0, 20.25, 16][index]},
       {number: 115, size: 4, baseType: FitBaseType.Float32, value: [2.5, 3.25, 0][index]},
     ]));
+
     const result = await buildActivitySampleDataset(originalStreamContext('ride.fit', ActivityTypes.MountainBiking, 2),
       ['power_balance_left', 'power_balance_right', 'grit', 'flow'], {loadSource: async () => fit});
+
     expect(result.series).toEqual([
       {metric: 'power_balance_left', canonicalUnit: 'percent', values: [0, 100, null]},
       {metric: 'power_balance_right', canonicalUnit: 'percent', values: [100, 0, null]},
@@ -107,9 +129,12 @@ describe('v3 streams from original activity files', () => {
     const fit = activityFit(5, 18, [30, 0, 33].map(value => [
       {number: 4, size: 1, baseType: FitBaseType.Uint8, value},
     ]));
+
     const parseSource = vi.fn(parseActivityFilePayload);
+
     const result = await buildActivitySampleDataset(originalStreamContext('swim.fit', ActivityTypes.OpenWaterSwimming, 2),
       ['stroke_rate'], {loadSource: async () => fit, parseSource});
+
     expect(result.series).toEqual([{metric: 'stroke_rate', canonicalUnit: 'strokes_per_minute', values: [30, 0, 33]}]);
     expect(parseSource.mock.calls[0][2]?.streams.includeTypes).toEqual(['Stroke Rate', 'Cadence']);
   });
@@ -124,7 +149,9 @@ describe('v3 streams from original activity files', () => {
       {Depth: 3, Temperature: 278.15},
       {Depth: 0, Temperature: 278.15},
     ];
+
     const duration = params.length - 1;
+
     const source = Buffer.from(JSON.stringify({DeviceLog: {
       Device: {Name: 'Synthetic dive watch', SerialNumber: 'private-fixture', Info: {HW: '1', SW: '1'}},
       Header: {DateTime: STREAM_FIXTURE_START.toISOString(), Duration: duration},
@@ -134,6 +161,7 @@ describe('v3 streams from original activity files', () => {
         ...(second === duration ? {Events: [{Lap: {Type: 'Stop'}}]} : {}),
       })),
     }}));
+
     const context = originalStreamContext('snorkel.json', ActivityTypes.Snorkeling, duration);
     const dependencies = {loadSource: async () => source};
     const samples = await buildActivitySampleDataset(context, ['depth', 'temperature'], dependencies);
@@ -145,6 +173,7 @@ describe('v3 streams from original activity files', () => {
     const chart = await getActivityChartDataFromSources(context, {
       metrics: ['depth', 'temperature'], xAxis: 'elapsed_time', maxPoints: 4,
     }, dependencies);
+
     expect(chart.series).toMatchObject([
       {metric: 'depth', xValues: [0, 1, 3, 6], values: [0, 3, 9, 0]},
       {metric: 'temperature', xValues: [0, 3, 5, 6], values: [5, 3, 5, 5], missingSampleCount: 1},
@@ -156,8 +185,10 @@ describe('v3 streams from original activity files', () => {
     const fit = activityFit(1, 0, [3200, 3210, 3200].map(value => [
       {number: 2, size: 2, baseType: FitBaseType.Uint16, value},
     ]));
+
     const result = await buildActivitySampleDataset(originalStreamContext('altitude.fit', ActivityTypes.Running, 2),
       ['altitude', 'vertical_speed'], {loadSource: async () => fit});
+
     expect(result.series[0]).toMatchObject({metric: 'altitude', values: [140, 142, 140]});
     expect(result.series[1]).toMatchObject({metric: 'vertical_speed', values: []});
   });
@@ -166,6 +197,7 @@ describe('v3 streams from original activity files', () => {
 describe('activity samples', () => {
   it('reads EnergySense from the original JSON with canonical units, null gaps, zero and rebound across pages', async () => {
     try { DynamicDataLoader.getDataClassFromDataType('Estimated Sustainable Distance'); } catch { return; }
+
     const start = 1700000000000;
     const iso = (second: number) => new Date(start + second * 1000).toISOString();
     const f = fixture({Stamina: [80, null, 0, 90]});
@@ -201,6 +233,7 @@ describe('activity samples', () => {
     const times: number[] = [], hearts: (number | null)[] = [], watts: (number | null)[] = [];
     let cursor: string | undefined;
     let pages = 0;
+
     do {
       const result = await f.run({metrics: ['hr', 'watts'], limit: 2000, cursor});
       expect(result.range).toEqual({startOffsetSeconds: 0, endOffsetSeconds: 10801, totalSampleCount: 10801});
@@ -211,6 +244,7 @@ describe('activity samples', () => {
       cursor = result.nextCursor ?? undefined;
       pages++;
     } while (cursor);
+
     expect(pages).toBe(6);
     expect(times).toEqual(Array.from({length: 10801}, (_, i) => i));
     expect(hearts).toEqual(hr); expect(watts).toEqual([...power, null, null]);
@@ -293,12 +327,14 @@ describe('activity samples', () => {
     const values = Array.from({length: 10001}, (_, i) => (i + 1) * (Math.PI * 1e100));
     const f = fixture({[DataHeartRate.type]: values, [DataPower.type]: values, [DataCadence.type]: values, [DataAltitude.type]: values});
     let cursor: string | undefined; const times: number[] = [];
+
     do {
       const result = await f.run({metrics: ['hr', 'power', 'cadence', 'altitude'], limit: 10000, cursor});
       expect(activitySampleResultBytes(result)).toBeLessThanOrEqual(MCP_ACTIVITY_SAMPLES_LIMITS.responseBytes);
       expect(result.page.returnedSampleCount).toBeLessThan(10000);
       times.push(...result.elapsedTimeSeconds); cursor = result.nextCursor ?? undefined;
     } while (cursor);
+
     expect(times).toEqual(Array.from({length: 10001}, (_, i) => i));
   });
 
@@ -320,7 +356,13 @@ describe('activity sample cache', () => {
   const data = {activityType: 'Running', length: 1, digest: 'hash', series: [{metric: 'hr', canonicalUnit: 'bpm', values: [1]}]};
   it('coalesces concurrent identical parses and bounds concurrent different parses', async () => {
     const f = fixture(); let release!: () => void;
-    const build = vi.fn(async () => { await new Promise<void>(resolve => { release = resolve; }); return data; });
+
+    const build = vi.fn(async () => {
+      await new Promise<void>(resolve => { release = resolve; });
+
+      return data;
+    });
+
     const a = f.deps.cache.load('a', build), same = f.deps.cache.load('a', build);
     const b = f.deps.cache.load('b', async () => data);
     await expect(f.deps.cache.load('c', async () => data)).rejects.toThrow('busy');
@@ -341,6 +383,7 @@ describe('activity sample cache', () => {
     await cache.load('a', build); await cache.load('b', build); await cache.load('c', build);
     await cache.load('a', build); expect(build).toHaveBeenCalledTimes(4);
     cache.clear(); vi.useFakeTimers();
+
     try {
       await cache.load('small', async () => data);
       vi.advanceTimersByTime(ACTIVITY_SAMPLE_CACHE_LIMITS.ttlMs);
@@ -352,6 +395,7 @@ describe('activity sample cache', () => {
     await expect(f.deps.cache.load('a', async () => { throw new Error('failed'); })).rejects.toThrow('failed');
     await f.deps.cache.load('a', build); await f.deps.cache.load('a', build); expect(build).toHaveBeenCalledTimes(1);
     f.advance(ACTIVITY_SAMPLE_CACHE_LIMITS.ttlMs); await f.deps.cache.load('a', build); expect(build).toHaveBeenCalledTimes(2);
+
     for (let i = 0; i < 8; i++) await f.deps.cache.load(String(i), build);
     await f.deps.cache.load('a', build); expect(build).toHaveBeenCalledTimes(11);
     const large = vi.fn(async () => ({...data, series: [{...data.series[0], values: Array(600000).fill(1)}]}));

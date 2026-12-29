@@ -18,17 +18,21 @@ export async function derivedImportBuildIntervalMs(
     ordinaryIntervalMs: number,
 ): Promise<number> {
     const db = admin.firestore();
+
     const snapshots = await transaction.getAll(
         ...HISTORY_SERVICES.map(service => db.doc(`users/${uid}/meta/${service}`)),
         { fieldMask: ['connectionHistoryImport'] },
     );
+
     const active = snapshots.some(snapshot => {
         const history = snapshot.data()?.connectionHistoryImport;
+
         return history?.active === true
             && isConnectionHistoryRunId(history.runId)
             && Number.isSafeInteger(history.updatedAtMs)
             && history.updatedAtMs <= nowMs
             && history.updatedAtMs >= nowMs - IMPORT_CHECKPOINT_MAX_AGE_MS;
     });
+
     return active ? IMPORT_BUILD_INTERVAL_MS : ordinaryIntervalMs;
 }

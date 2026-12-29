@@ -46,10 +46,12 @@ export function getCloudTaskRetryBackoffSeconds(retryCount: unknown): number {
     const completedRetries = Number.isFinite(Number(retryCount))
         ? Math.max(0, Math.floor(Number(retryCount)))
         : 0;
+
     const backoffExponent = Math.min(
         Math.max(0, completedRetries - 1),
         CLOUD_TASK_RETRY_CONFIG.maxDoublings,
     );
+
     return Math.min(
         CLOUD_TASK_RETRY_CONFIG.maxBackoffSeconds,
         CLOUD_TASK_RETRY_CONFIG.minBackoffSeconds * (2 ** backoffExponent),

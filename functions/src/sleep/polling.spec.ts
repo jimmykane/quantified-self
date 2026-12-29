@@ -61,7 +61,9 @@ vi.mock('firebase-admin', () => {
 vi.mock('./queue', () => ({
     addSleepSyncQueueItem: vi.fn(),
 }));
+
 vi.mock('./coros-polling', () => ({ enqueueCOROSDailyPoll: vi.fn() }));
+
 vi.mock('./monitoring', () => ({ recordHealthSleepDispatch: vi.fn() }));
 
 vi.mock('../shared/user-deletion-guard', () => ({
@@ -91,7 +93,9 @@ describe('sleep polling', () => {
         hoisted.installedTokenDocs.length = 0;
         hoisted.getActiveCOROSTokenSnapshot.mockImplementation(async (userID: string) => {
             const token = hoisted.installedTokenDocs.find(candidate => candidate.ref.parent.parent.id === userID);
+
             if (!token) throw new Error('No active COROS token');
+
             return token;
         });
         hoisted.maintenanceCursorGet.mockResolvedValue({ exists: false, data: () => undefined });
@@ -129,27 +133,33 @@ describe('sleep polling', () => {
     function installCollectionGroupTokenMock(docs: MockTokenDocument[]) {
         hoisted.installedTokenDocs.splice(0, hoisted.installedTokenDocs.length, ...docs);
         hoisted.collectionGroupGet.mockResolvedValue({ docs });
+
         const collectionGroupQuery = {
             where: vi.fn().mockReturnThis(),
             limit: hoisted.collectionGroupLimit,
             get: hoisted.collectionGroupGet,
         };
+
         hoisted.collectionGroupLimit.mockReturnValue(collectionGroupQuery);
         hoisted.collectionGroup.mockReturnValue(collectionGroupQuery);
         let rootStartAfter: string | null = null;
         let rootLimit = Number.POSITIVE_INFINITY;
+
         const tokenCollectionForUser = (userID: string) => {
             let tokenLimit = Number.POSITIVE_INFINITY;
             let tokenStartAfter: string | null = null;
+
             const tokenQuery = {
                 where: vi.fn().mockReturnThis(),
                 orderBy: hoisted.suuntoTokenOrderBy,
                 startAfter: vi.fn((tokenID: string) => {
                     tokenStartAfter = tokenID;
+
                     return tokenQuery;
                 }),
                 limit: vi.fn((value: number) => {
                     tokenLimit = value;
+
                     return tokenQuery;
                 }),
                 get: vi.fn(async () => ({
@@ -165,11 +175,15 @@ describe('sleep polling', () => {
                         .slice(0, tokenLimit),
                 })),
             };
+
             hoisted.suuntoTokenOrderBy.mockReturnValue(tokenQuery);
+
             return tokenQuery;
         };
+
         const rootDocument = (userID: string) => {
             const tokenCollection = vi.fn(() => tokenCollectionForUser(userID));
+
             const document = {
                 id: userID,
                 exists: true,
@@ -179,29 +193,36 @@ describe('sleep polling', () => {
                 },
                 get: vi.fn(),
             };
+
             document.get.mockImplementation(async () => {
                 const exists = hoisted.installedTokenDocs.some(token => (
                     token.canonicalSuuntoRoot
                     && token.ref.parent.parent.id === userID
                     && token.data().serviceName === ServiceNames.SuuntoApp
                 ));
+
                 return exists ? document : { ...document, exists: false };
             });
+
             return document;
         };
+
         const rootQuery = {
             orderBy: hoisted.suuntoRootOrderBy,
             startAfter: hoisted.suuntoRootStartAfter,
             limit: hoisted.suuntoRootLimit,
             get: hoisted.suuntoRootGet,
         };
+
         hoisted.suuntoRootOrderBy.mockReturnValue(rootQuery);
         hoisted.suuntoRootStartAfter.mockImplementation((userID: string) => {
             rootStartAfter = userID;
+
             return rootQuery;
         });
         hoisted.suuntoRootLimit.mockImplementation((value: number) => {
             rootLimit = value;
+
             return rootQuery;
         });
         hoisted.suuntoRootGet.mockImplementation(async () => {
@@ -214,6 +235,7 @@ describe('sleep polling', () => {
                 .sort()
                 .filter(userID => !rootStartAfter || userID > rootStartAfter)
                 .slice(0, rootLimit);
+
             return { docs: userIDs.map(rootDocument) };
         });
         hoisted.collection.mockImplementation((name: string) => {
@@ -225,15 +247,18 @@ describe('sleep polling', () => {
                     })),
                 };
             }
+
             if (name === 'suuntoAppAccessTokens') {
                 return {
                     ...rootQuery,
                     doc: vi.fn((userID: string) => rootDocument(userID)),
                 };
             }
+
             if (name !== 'users') {
                 return undefined;
             }
+
             return {
                 doc: vi.fn(() => ({
                     collection: vi.fn(() => ({
@@ -283,14 +308,17 @@ describe('sleep polling', () => {
     it('queues only the active COROS account when a user has legacy token documents', async () => {
         const userID = 'coros-user-id';
         const nowMs = Date.UTC(2026, 3, 28);
+
         const oldToken = createTokenDoc(userID, {
             serviceName: ServiceNames.COROSAPI,
             openId: 'coros-open-old',
         });
+
         const activeToken = createTokenDoc(userID, {
             serviceName: ServiceNames.COROSAPI,
             openId: 'coros-open-active',
         });
+
         installCollectionGroupTokenMock([oldToken, activeToken]);
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(activeToken);
 
@@ -309,9 +337,11 @@ describe('sleep polling', () => {
     it('uses the active COROS token document id for legacy tokens without an openId field', async () => {
         const userID = 'coros-user-id';
         const nowMs = Date.UTC(2026, 3, 28);
+
         const legacyToken = createTokenDoc(userID, {
             serviceName: ServiceNames.COROSAPI,
         });
+
         legacyToken.id = 'legacy-coros-open-id';
         installCollectionGroupTokenMock([legacyToken]);
         hoisted.getActiveCOROSTokenSnapshot.mockResolvedValue(legacyToken);
@@ -350,6 +380,7 @@ describe('sleep polling', () => {
         })));
         vi.mocked(enqueueCOROSDailyPoll).mockImplementation(async uid => {
             if (uid === 'one') throw new Error('private provider error');
+
             return true;
         });
         await expect((scheduleCOROSSleepSync as unknown as () => Promise<void>)()).rejects.toThrow('1 COROS hourly polls');
@@ -369,9 +400,11 @@ describe('sleep polling', () => {
         const tokens = ['one', 'two'].map(uid => createTokenDoc(uid, {
             serviceName: ServiceNames.COROSAPI, openId: `account-${uid}`,
         }));
+
         installCollectionGroupTokenMock(tokens);
         hoisted.getActiveCOROSTokenSnapshot.mockImplementation(async (uid: string) => {
             if (uid === 'one') throw new Error('PRIVATE_LOOKUP_FAILURE');
+
             return tokens[1];
         });
         await expect((scheduleCOROSSleepSync as unknown as () => Promise<void>)()).rejects.toThrow('1 COROS hourly polls');
@@ -396,10 +429,12 @@ describe('sleep polling', () => {
     it('bounds active COROS account lookups for production-wide polling', async () => {
         const concurrency = sleepPollingTestInternals.COROS_ACTIVE_ACCOUNT_LOOKUP_CONCURRENCY;
         const candidateUserIDs = Array.from({ length: concurrency + 5 }, (_, index) => `coros-user-${index}`);
+
         const tokens = candidateUserIDs.map((userID, index) => createTokenDoc(userID, {
             serviceName: ServiceNames.COROSAPI,
             openId: `coros-open-${index}`,
         }));
+
         installCollectionGroupTokenMock(tokens);
         let inFlight = 0;
         let maxInFlight = 0;
@@ -408,6 +443,7 @@ describe('sleep polling', () => {
             maxInFlight = Math.max(maxInFlight, inFlight);
             await new Promise(resolve => setTimeout(resolve, 1));
             inFlight -= 1;
+
             return tokens.find(token => token.ref.parent.parent.id === userID)!;
         });
 
@@ -452,14 +488,17 @@ describe('sleep polling', () => {
 
     it('does not let Suunto-shaped token rows under a client-writable provider consume the canonical page', async () => {
         const nowMs = Date.UTC(2026, 3, 28);
+
         const poison = createTokenDoc('attacker-user', {
             serviceName: ServiceNames.SuuntoApp,
             userName: 'victim-provider-account',
         }, false);
+
         const legitimate = createTokenDoc('legitimate-user', {
             serviceName: ServiceNames.SuuntoApp,
             userName: 'legitimate-provider-account',
         });
+
         installCollectionGroupTokenMock([poison, legitimate]);
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
@@ -538,6 +577,7 @@ describe('sleep polling', () => {
             exists: true,
             data: () => firstCursor,
         });
+
         const secondQueued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
             ServiceNames.SuuntoApp,

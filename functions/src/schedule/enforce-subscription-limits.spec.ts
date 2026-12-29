@@ -16,11 +16,13 @@ const {
         getUser: vi.fn().mockResolvedValue({ customClaims: {} }),
         setCustomUserClaims: vi.fn().mockResolvedValue(undefined)
     };
+
     const fs: any = {
         collection: vi.fn(),
         doc: vi.fn(),
         recursiveDelete: vi.fn().mockResolvedValue(undefined),
     };
+
     return {
         mockGetUser: auth.getUser,
         mockSetCustomUserClaims: auth.setCustomUserClaims,
@@ -150,6 +152,7 @@ describe('enforceSubscriptionLimits', () => {
     it('should skip if no users are found in any token collection', async () => {
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === 'users') return mockQuery([]);
+
             return mockQuery([]);
         });
 
@@ -164,14 +167,19 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'orphan1' }]);
+
             if (path === 'users') return mockQuery([]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             if (path.includes('events')) return mockQuery([], 0);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/orphan1/system/status') return orphanSystemDoc;
+
             return mockDoc({});
         });
 
@@ -193,13 +201,16 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             return mockQuery([]);
         });
 
         // Mock system doc fetch for grace period
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return mockDoc({ gracePeriodUntil: Timestamp.fromDate(futureDate) });
+
             return mockDoc({});
         });
 
@@ -217,13 +228,16 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }, { id: 'user2' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1'), mockUserDoc('user2')]);
+
             return mockQuery([]);
         });
 
         // Mock system docs
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path.includes('system/status')) return mockDoc({ gracePeriodUntil: Timestamp.fromDate(futureDate) });
+
             return mockDoc({});
         });
 
@@ -248,13 +262,17 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return mockDoc({ gracePeriodUntil: Timestamp.fromDate(futureDate) });
+
             return mockDoc({});
         });
 
@@ -275,11 +293,14 @@ describe('enforceSubscriptionLimits', () => {
     it('should initialize grace period if missing (Fail-safe)', async () => {
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             return mockQuery([]);
         });
 
         const systemDocSetSpy = vi.fn().mockResolvedValue({});
+
         const systemDocMock = {
             get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
             set: systemDocSetSpy,
@@ -288,6 +309,7 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDocMock;
+
             return mockDoc({});
         });
 
@@ -311,12 +333,16 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
         const systemDocSetSpy = vi.fn().mockResolvedValue({});
+
         const systemDocMock = {
             get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
             set: systemDocSetSpy,
@@ -325,6 +351,7 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDocMock;
+
             return mockDoc({});
         });
 
@@ -347,13 +374,17 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             if (path.includes('subscriptions')) return mockQuery([]); // No active subs = Free
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDoc;
+
             return mockDoc({});
         });
 
@@ -377,11 +408,14 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) {
                 // Return Basic subscription
                 return mockQuery([{ data: () => ({ role: 'basic' }) }]);
             }
+
             return mockQuery([]);
         });
 
@@ -389,6 +423,7 @@ describe('enforceSubscriptionLimits', () => {
             if (path === 'users/user1/system/status') {
                 return mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
             }
+
             return mockDoc({});
         });
 
@@ -407,8 +442,11 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
@@ -416,6 +454,7 @@ describe('enforceSubscriptionLimits', () => {
             if (path === 'users/user1/system/status') {
                 return mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
             }
+
             return mockDoc({});
         });
 
@@ -449,8 +488,11 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
@@ -458,6 +500,7 @@ describe('enforceSubscriptionLimits', () => {
             if (path === 'users/user1/system/status') {
                 return mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
             }
+
             return mockDoc({});
         });
 
@@ -477,10 +520,13 @@ describe('enforceSubscriptionLimits', () => {
     it('should skip deauthorization and event cleanup for Pro users', async () => {
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) {
                 return mockQuery([{ data: () => ({ role: 'pro' }) }]);
             }
+
             return mockQuery([]);
         });
 
@@ -496,12 +542,15 @@ describe('enforceSubscriptionLimits', () => {
     it('should skip disconnect/claim rewrites for non-connected free users', async () => {
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === 'users') return mockQuery([mockUserDoc('user2')]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user2/system/status') return mockDoc({});
+
             return mockDoc({});
         });
 
@@ -515,6 +564,7 @@ describe('enforceSubscriptionLimits', () => {
 
     it('should initialize grace period for non-connected users with paid history and no active subscription', async () => {
         const systemDocSetSpy = vi.fn().mockResolvedValue({});
+
         const systemDocMock = {
             get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
             set: systemDocSetSpy,
@@ -523,12 +573,15 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === 'users') return mockQuery([mockUserDoc('user3', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user3/system/status') return systemDocMock;
+
             return mockDoc({});
         });
 
@@ -559,6 +612,7 @@ describe('enforceSubscriptionLimits', () => {
                     startAfter: startAfterSpy,
                     get: vi.fn().mockImplementation(async () => {
                         userPageCalls += 1;
+
                         if (userPageCalls === 1) {
                             return {
                                 empty: false,
@@ -577,7 +631,9 @@ describe('enforceSubscriptionLimits', () => {
                     })
                 };
             }
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
@@ -593,9 +649,13 @@ describe('enforceSubscriptionLimits', () => {
         const pastDate = new Date(Date.now() - 100000);
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             if (path.includes('events')) throw new Error('events query should not be called');
+
             return mockQuery([]);
         });
 
@@ -603,6 +663,7 @@ describe('enforceSubscriptionLimits', () => {
             if (path === 'users/user1/system/status') {
                 return mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
             }
+
             return mockDoc({});
         });
 
@@ -616,13 +677,16 @@ describe('enforceSubscriptionLimits', () => {
         // Setup 2 users, one fails
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }, { id: 'user2' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1'), mockUserDoc('user2')]);
+
             return mockQuery([]);
         });
 
         // Mock doc fetch to throw for user1
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path.includes('user1')) throw new Error('Firestore Error');
+
             return mockDoc({});
         });
 
@@ -638,7 +702,9 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             return mockQuery([]);
         });
 
@@ -649,6 +715,7 @@ describe('enforceSubscriptionLimits', () => {
         // Make one deauth fail
         deauthorizeServiceSpy.mockImplementation(async (uid: string, service: string) => {
             if (service === ServiceNames.SuuntoApp) throw new Error('Deauth Error');
+
             return Promise.resolve();
         });
 
@@ -662,6 +729,7 @@ describe('enforceSubscriptionLimits', () => {
 
     it('should continue when clearing grace-period state or claims fails', async () => {
         const pastDate = new Date(Date.now() - 100000);
+
         const systemDoc = {
             get: vi.fn().mockResolvedValue({
                 exists: true,
@@ -676,14 +744,19 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             if (path.includes('events')) return mockQuery([], 10);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDoc;
+
             return mockDoc({});
         });
 
@@ -704,13 +777,17 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDoc;
+
             return mockDoc({});
         });
 
@@ -739,14 +816,19 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             if (path.includes('events')) return mockQuery([], 10);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDoc;
+
             return mockDoc({});
         });
 
@@ -774,14 +856,19 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             if (path.includes('events')) return mockQuery([], 10);
+
             return mockQuery([]);
         });
 
         mockFirestoreInstance.doc.mockImplementation((path: string) => {
             if (path === 'users/user1/system/status') return systemDoc;
+
             return mockDoc({});
         });
 
@@ -798,9 +885,13 @@ describe('enforceSubscriptionLimits', () => {
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
+
             if (path === 'users') return mockQuery([mockUserDoc('user1')]);
+
             if (path.includes('subscriptions')) return mockQuery([]);
+
             if (path.includes('events')) return mockQuery([], 10);
+
             return mockQuery([]);
         });
 
@@ -808,6 +899,7 @@ describe('enforceSubscriptionLimits', () => {
             if (path === 'users/user1/system/status') {
                 return mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
             }
+
             return mockDoc({});
         });
 

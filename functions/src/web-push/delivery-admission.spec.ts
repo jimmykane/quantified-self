@@ -1,16 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ log: vi.fn() }));
+
 vi.mock('firebase-functions/logger', () => ({ error: mocks.log }));
+
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
+
 vi.mock('./delivery-service', () => ({ admitDeliveryNotification: vi.fn(), sendManualDeliveryNotification: vi.fn() }));
+
 vi.mock('./history-consent', () => ({ automaticPushConfiguration: vi.fn() }));
+
 import { admitDeliveryNotification, sendManualDeliveryNotification } from './delivery-service';
 import { queueActivitySendNotification, queueAutomaticDeliveryNotification } from './delivery-admission';
+
 const manual = { state: 'complete', finished: 20, total: 20, notificationRequested: true, createdAt: 1, updatedAt: 2 };
 const automatic = { originalCollection: 'activitySyncQueue', manual: false, userID: 'owner', dateCreated: 1, failedAt: 2 };
+
 function event(after: unknown, before?: unknown) { return { data: { after: { data: () => after }, before: { data: () => before } }, params: { uid: 'owner', batchId: 'batch', jobId: 'job' } } as never; }
+
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(admitDeliveryNotification).mockResolvedValue(); vi.mocked(sendManualDeliveryNotification).mockResolvedValue(); });
+
 describe('delivery result admission triggers', () => {
   it.each([undefined, { ...manual, notificationRequested: false }, { ...manual, state: 'confirmed' }, { ...manual, stopped: true }])('skips non-consented or non-complete sends', async after => {
     await queueActivitySendNotification.run(event(after)); expect(admitDeliveryNotification).not.toHaveBeenCalled();

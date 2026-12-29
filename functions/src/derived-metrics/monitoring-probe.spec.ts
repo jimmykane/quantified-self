@@ -3,12 +3,15 @@ import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metric-kinds';
 import * as logger from 'firebase-functions/logger';
 import { derivedMetricsPendingAge, observeDerivedMetricsQueue, DERIVED_METRICS_PROBE_FIELDS,
     DERIVED_METRICS_PROBE_LIMIT, DERIVED_METRICS_PROBE_TIMEOUT_MS } from './monitoring-probe';
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
 
 const now = 1_800_000_000_000;
+
 const row = () => ({ entryType: 'coordinator', status: 'queued', generation: 2,
     dirtyMetricKinds: [DERIVED_METRIC_KINDS.Form], processingMetricKinds: [DERIVED_METRIC_KINDS.Form],
     requestedAtMs: now - 60 * 60_000, startedAtMs: now - 40 * 60_000, updatedAtMs: now - 5 * 60_000 });
+
 describe('derived generation-only observation timing', () => {
     afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
     it('uses pending-generation timestamps even while coalescing keeps updating metadata', () => {
@@ -45,6 +48,7 @@ describe('derived generation-only observation timing', () => {
         for (const buildNotBeforeMs of [undefined, null, 0]) {
             expect(derivedMetricsPendingAge({ ...row(), buildNotBeforeMs }, now)).toBe(60 * 60_000);
         }
+
         expect(derivedMetricsPendingAge({ ...row(), status: 'processing', buildNotBeforeMs: now + 120_000 }, now)).toBe(40 * 60_000);
     });
     it('keeps invalid scheduling metadata unknown without coercion or a false idle zero', () => {
@@ -54,9 +58,11 @@ describe('derived generation-only observation timing', () => {
     });
     it.each(['dirtyMetricKinds', 'processingMetricKinds'])('rejects non-string %s without coercing persisted objects', field => {
         const status = field === 'dirtyMetricKinds' ? 'queued' : 'processing';
+
         for (const value of [null, 1, { toString: null }, { toString: 'PRIVATE_KIND' }]) {
             expect(derivedMetricsPendingAge({ ...row(), status, [field]: [value] }, now)).toBe('unknown');
         }
+
         const toString = vi.fn(() => DERIVED_METRIC_KINDS.Form);
         expect(derivedMetricsPendingAge({ ...row(), status, [field]: [{ toString }] }, now)).toBe('unknown');
         expect(toString).not.toHaveBeenCalled();
@@ -64,6 +70,7 @@ describe('derived generation-only observation timing', () => {
     it('uses generation only as a sparse-index tie breaker while preserving the masked bounded oldest-update query', async () => {
         const query = { where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
             limit: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ docs: [], size: 0 }) };
+
         const collectionGroup = vi.fn(() => query);
         const runTransaction = vi.fn();
         await observeDerivedMetricsQueue({ collectionGroup, runTransaction } as unknown as FirebaseFirestore.Firestore, now);
@@ -81,8 +88,10 @@ describe('derived generation-only observation timing', () => {
     it('bounds a stalled query and suppresses a late healthy result', async () => {
         vi.useFakeTimers();
         let resolve: (value: unknown) => void = () => undefined;
+
         const query = { where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
             limit: vi.fn().mockReturnThis(), get: () => new Promise(done => { resolve = done; }) };
+
         const db = { collectionGroup: () => query } as unknown as FirebaseFirestore.Firestore;
         const run = observeDerivedMetricsQueue(db, now);
         await vi.advanceTimersByTimeAsync(DERIVED_METRICS_PROBE_TIMEOUT_MS + 1);

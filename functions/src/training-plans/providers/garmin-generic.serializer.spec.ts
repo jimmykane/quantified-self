@@ -28,9 +28,11 @@ describe('Garmin explicit Generic fallback', () => {
         expect(assessment.issues[0].message).toContain('only on some devices');
         expect(() => serializeGarminWorkoutV1(structure, { name: 'Authored workout', allowDegraded: false }))
             .toThrow(expect.objectContaining({ code: 'degradation-confirmation-required' }));
+
         const result = serializeGarminWorkoutV1(structure, {
             name: 'Authored workout', description: 'Keep these instructions.', allowDegraded: true,
         });
+
         expect(result.level).toBe('degraded');
         expect(result.artifact).toMatchObject({ sport: 'GENERIC', workoutName: 'Authored workout',
             segments: [{ sport: 'GENERIC', steps: [
@@ -58,6 +60,7 @@ describe('Garmin explicit Generic fallback', () => {
         const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Rowing, nodes: [
             { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [target] },
         ] };
+
         expect(serializeGarminWorkoutV1(structure, { name: 'Single target', allowDegraded: true }).artifact.segments[0].steps[0])
             .toMatchObject({ targetType: type, targetValueLow: low, targetValueHigh: high, secondaryTargetType: null });
     });
@@ -69,6 +72,7 @@ describe('Garmin explicit Generic fallback', () => {
                     reference: { kind: 'functional-threshold-power', watts: 300 } },
             ] },
         ] };
+
         const result = serializeGarminWorkoutV1(structure, { name: 'Relative rowing', allowDegraded: true });
         expect(result.issues.map(issue => issue.code)).toEqual(['sport_profile_degraded', 'relative_target_degraded']);
         expect(result.artifact.segments[0].steps[0]).toMatchObject({ targetType: 'POWER', targetValueLow: 240, targetValueHigh: 270 });
@@ -80,6 +84,7 @@ describe('Garmin explicit Generic fallback', () => {
             { kind: 'heart-rate', mode: 'absolute', minimumBpm: 110, maximumBpm: 130 },
             { kind: 'power', mode: 'absolute', minimumWatts: 100, maximumWatts: 150 },
         ];
+
         for (const step of [
             { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'repetitions', repetitions: 5 }, targets: [] },
             { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'kilojoules', kilojoules: 10 }, targets: [] },
@@ -102,6 +107,7 @@ describe('Garmin explicit Generic fallback', () => {
         const result = serializeGarminWorkoutV1(recipe(ActivityTypes.Walking), {
             name: 'Long description', description: '🚶'.repeat(1024), allowDegraded: true,
         });
+
         expect(Array.from(result.artifact.description)).toHaveLength(1024);
         expect(result.artifact.description).toMatch(/^Quantified Self sport: Walking\./);
         expect(result.issues).toContainEqual(expect.objectContaining({ code: 'description_truncated', path: '$.description' }));

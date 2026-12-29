@@ -86,6 +86,7 @@ function healthMeasurementDoc(options: {
 }) {
     const isWeight = options.metricId === HEALTH_METRIC_IDS.BodyWeight;
     const unit = isWeight ? HEALTH_UNITS.Kilogram : HEALTH_UNITS.MillilitersPerKilogramPerMinute;
+
     return {
         id: options.id,
         data: () => ({
@@ -124,18 +125,23 @@ function healthMeasurementDoc(options: {
 function buildTrainingActivitySources(docs: readonly any[]): any[] {
     return docs.flatMap((doc, index) => {
         const eventData = doc.data() || {};
+
         if (eventData.isMerge === true) {
             return [];
         }
+
         const activityTypes = eventData.stats?.[DataActivityTypes.type];
         const activityType = Array.isArray(activityTypes) ? activityTypes[0] : activityTypes;
         const discipline = resolveTrainingDisciplineFromActivityType(activityType);
         const startMs = Number(eventData.startDate);
+
         if (!discipline || !Number.isFinite(startMs)) {
             return [];
         }
+
         const eventId = `${doc.id || `event-${index}`}`;
         const activityData = { ...eventData, type: activityType, eventID: eventId };
+
         return [{
             activityId: `${eventId}-activity`,
             eventId,
@@ -155,16 +161,21 @@ const hoisted = vi.hoisted(() => {
     const select = vi.fn();
     const where = vi.fn();
     const transactionGet = vi.fn();
+
     const transactionGetAll = vi.fn(async (...refs: unknown[]) => refs.slice(0, -1)
         .map(ref => ({ ref, exists: false, data: () => undefined })));
+
     const transactionSet = vi.fn();
     const userRootGet = vi.fn();
     const tombstoneGet = vi.fn();
     const eventsCollection = { where, select };
+
     const derivedMetricsCollectionRef = {
         path: 'users/user-1/derivedMetrics',
     };
+
     const recursiveDelete = vi.fn();
+
     const userRootRef = {
         path: 'users/user-1',
         get: userRootGet,
@@ -172,36 +183,46 @@ const hoisted = vi.hoisted(() => {
             if (collectionName === 'derivedMetrics') {
                 return derivedMetricsCollectionRef;
             }
+
             return eventsCollection;
         }),
     };
+
     const tombstoneRef = {
         path: 'userDeletionTombstones/user-1',
         get: tombstoneGet,
     };
+
     const coordinatorRef = {
         id: 'coordinator-ref',
         set: vi.fn(),
         get: vi.fn(),
     };
+
     const batchSet = vi.fn();
     const batchCommit = vi.fn();
+
     const batch = vi.fn(() => ({
         set: batchSet,
         commit: batchCommit,
     }));
+
     const doc = vi.fn((path?: string) => {
         if (typeof path === 'string' && path.startsWith('userDeletionTombstones/')) {
             return tombstoneRef;
         }
+
         if (typeof path === 'string' && path.endsWith('/derivedMetrics/coordinator')) {
             return coordinatorRef;
         }
+
         if (typeof path === 'string' && path.includes('/derivedMetrics/')) {
             return coordinatorRef;
         }
+
         return userRootRef;
     });
+
     const runTransaction = vi.fn(async (updateFunction: (transaction: unknown) => Promise<void>) => {
         await updateFunction({
             getAll: transactionGetAll,
@@ -209,22 +230,28 @@ const hoisted = vi.hoisted(() => {
             set: transactionSet,
         });
     });
+
     const usersCollection = { doc: vi.fn(() => userRootRef) };
     const tombstonesCollection = { doc: vi.fn(() => tombstoneRef) };
+
     const getAll = vi.fn(async (...refs: unknown[]) => Promise.all(refs.map((ref) => {
         if (ref === userRootRef) {
             return userRootGet();
         }
+
         if (ref === tombstoneRef) {
             return tombstoneGet();
         }
+
         return { exists: false, data: () => undefined };
     })));
+
     const firestoreInstance = {
         collection: vi.fn((collectionName?: string) => {
             if (collectionName === 'userDeletionTombstones') {
                 return tombstonesCollection;
             }
+
             return usersCollection;
         }),
         doc,
@@ -233,6 +260,7 @@ const hoisted = vi.hoisted(() => {
         recursiveDelete,
         runTransaction,
     };
+
     const loggerInfo = vi.fn();
     const loggerWarn = vi.fn();
     const enqueueDerivedMetricsTask = vi.fn();
@@ -290,27 +318,34 @@ function mockTransactionDeletionGuardDefaults(): void {
         if (ref === hoisted.userRootRef) {
             return { exists: true, data: () => ({}) };
         }
+
         if (ref === hoisted.tombstoneRef) {
             return { exists: false, data: () => undefined };
         }
+
         return { exists: false, data: () => undefined };
     });
 }
 
 describe('fetchDerivedFormSnapshotSeed', () => {
     const dayMs = Date.UTC(2026, 8, 14);
+
     const valid = () => ({ entryType: 'snapshot', metricKind: DERIVED_METRIC_KINDS.Form,
         status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, builtFromEventMutationVersion: 7,
         sourceEventCount: 1, sourceDocCount: 2, payload: { payloadVersion: DERIVED_FORM_PAYLOAD_VERSION,
             dayBoundary: 'UTC', excludesMergedEvents: true,
             rangeStartDayMs: dayMs, rangeEndDayMs: dayMs,
             dailyLoads: [{ dayMs, load: 50, activityCount: 1 }] } });
+
     beforeEach(() => vi.clearAllMocks());
+
     async function read(data: unknown) {
         const { fetchDerivedFormSnapshotSeed } = await import('./derived-metrics.service');
         hoisted.coordinatorRef.get.mockResolvedValue({ data: () => data });
+
         return fetchDerivedFormSnapshotSeed('user-1');
     }
+
     it('accepts canonical loads and genuine zero-load histories', async () => {
         expect(await read(valid())).toMatchObject({
             dailyLoads: [{ dayMs, load: 50, activityCount: 1 }],
@@ -463,11 +498,14 @@ describe('fetchTrainingBuildSleepDocs', () => {
     it.each(['period', 'event'] as const)('reused %s benchmark windows issue exactly the full-build sleep queries', async mode => {
         const { fetchTrainingBuildSleepDocs, buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12);
+
         const activities = buildTrainingActivitySources([{ id: 'anchor', data: () => ({ startDate: Date.UTC(2026, 0, 1, 8),
             stats: { [DataActivityTypes.type]: [ActivityTypes.Running] } }) }]);
+
         const settings = { trainingSettings: { buildBenchmarks: { running: mode === 'period'
             ? { mode, durationWeeks: 8, endDayMs: Date.UTC(2026, 2, 1) }
             : { mode, durationWeeks: 8, eventId: 'anchor' } } } };
+
         await fetchTrainingBuildSleepDocs('user-1', activities, settings, nowMs);
         const queries = [...hoisted.where.mock.calls];
         expect(queries).toHaveLength(4);
@@ -480,6 +518,7 @@ describe('fetchTrainingBuildSleepDocs', () => {
 
     it('queries only the merged recent and configured benchmark sleep-date ranges', async () => {
         const { fetchTrainingBuildSleepDocs } = await import('./derived-metrics.service');
+
         const docs = await fetchTrainingBuildSleepDocs(
             'user-1',
             [],
@@ -525,6 +564,7 @@ describe('fetchTrainingBuildSleepDocs', () => {
     it('resolves event-anchored sleep ranges from the selected sport activity without a full metric prebuild', async () => {
         const { fetchTrainingBuildSleepDocs, joinTrainingActivitySources } = await import('./derived-metrics.service');
         const raceStartMs = Date.UTC(2026, 0, 1, 8);
+
         const activities = joinTrainingActivitySources(
             [{
                 id: 'winter-bike',
@@ -540,6 +580,7 @@ describe('fetchTrainingBuildSleepDocs', () => {
                 data: () => ({ startDate: raceStartMs, name: 'Winter event' }),
             }] as any,
         );
+
         await fetchTrainingBuildSleepDocs(
             'user-1',
             activities,
@@ -807,6 +848,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
     it('prefers true Health measurements globally and keeps their sources separate', async () => {
         const { buildBodyWeightTrendMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const workoutDocs = [{
             id: 'workout',
             data: () => ({
@@ -815,6 +857,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
                 stats: { [DataWeight.type]: 99 },
             }),
         }];
+
         const healthDocs = [
             healthMeasurementDoc({
                 id: 'manual', metricId: HEALTH_METRIC_IDS.BodyWeight, value: 70,
@@ -850,6 +893,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
     it('suppresses recent workout Weight when an older Health measurement exists', async () => {
         const { buildBodyWeightTrendMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const workoutDocs = [{
             id: 'workout',
             data: () => ({
@@ -869,6 +913,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
     it('builds daily medians, leaves gaps explicit, and withholds sparse comparison claims', async () => {
         const { buildBodyWeightTrendMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const weightDoc = (id: string, dayOffset: number, weightKg: unknown) => ({
             id,
             data: () => ({
@@ -915,6 +960,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
         const { buildBodyWeightTrendMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
         const dayMs = 24 * 60 * 60 * 1000;
+
         const docs = [0, -1, -2].flatMap((offset) => [
             {
                 id: `current-${offset}`,
@@ -956,6 +1002,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('builds a true 14-day series with per-day evidence cutoffs and the shared readiness formula', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const sleepDoc = (
             id: string,
             dayMs: number,
@@ -983,11 +1030,13 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 },
             }),
         });
+
         const baselineDocs = Array.from({ length: 5 }, (_, index) => sleepDoc(
             `baseline-${index}`,
             Date.UTC(2026, 6, 1 + index),
             { score: 80, hrv: 50, averageHeartRate: 60, minimumHeartRate: 50 },
         ));
+
         const docs = [
             ...baselineDocs,
             sleepDoc('latest', Date.UTC(2026, 6, 16), {
@@ -1038,6 +1087,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 8, 28, 12);
         const dayMs = 24 * 60 * 60 * 1000;
+
         const buildDoc = (id: string, sleepDate: string, startTimeMs: number, endTimeMs: number,
             hrv: number, hrvSampleCount = 35) => ({
             id,
@@ -1053,12 +1103,16 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 vitals: { averageHrvMs: hrv, hrvSampleCount },
             }),
         });
+
         const baseline = Array.from({ length: 15 }, (_, index) => {
             const endTimeMs = nowMs - (15 - index) * dayMs - (4 * 60 * 60 * 1000);
+
             return buildDoc(`baseline-${index}`, new Date(endTimeMs).toISOString().slice(0, 10),
                 endTimeMs - (8 * 60 * 60 * 1000), endTimeMs, 34);
         });
+
         const sleepDate = '2026-09-28';
+
         const fragments = [
             buildDoc('part-1', sleepDate, Date.UTC(2026, 8, 27, 18, 57), Date.UTC(2026, 8, 27, 23, 54), 29, 46),
             buildDoc('part-2', sleepDate, Date.UTC(2026, 8, 28, 0, 1), Date.UTC(2026, 8, 28, 4), 40),
@@ -1076,8 +1130,10 @@ describe('buildTrainingReadinessMetricPayload', () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 8, 28, 12);
         const source = { provider: 'SuuntoApp', providerUserId: 'suunto-user' };
+
         const baseline = Array.from({ length: 5 }, (_, index) => {
             const endTimeMs = nowMs - ((index + 2) * 24 * 60 * 60 * 1000);
+
             return { id: `baseline-${index}`, data: () => ({
                 source: { ...source, sourceSessionKey: `baseline-${index}` },
                 sleepDate: new Date(endTimeMs).toISOString().slice(0, 10),
@@ -1090,7 +1146,9 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 vitals: { averageHeartRateBpm: 60 },
             }) };
         });
+
         const firstEndTimeMs = Date.UTC(2026, 8, 28, 0);
+
         const docs = [
             ...baseline,
             { id: 'part-1', data: () => ({
@@ -1127,13 +1185,16 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('withholds current HRV when the latest sleep has expired', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 8, 13, 12);
+
         const docs = Array.from({ length: 60 }, (_, index) => {
             const endTimeMs = nowMs - (index + 3) * 86400000;
+
             return { id: `night-${index}`, data: () => ({ source: { provider: 'SuuntoApp' },
                 sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), endTimeMs,
                 startTimeMs: endTimeMs - 28800000, durationSeconds: 28800, isNap: false,
                 vitals: { averageHrvMs: 40 } }) };
         });
+
         const { payload } = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
         expect(payload.points[payload.points.length - 1]).toMatchObject({ score: null, availableSignalCount: 0,
             latestSleepAtMs: null, hrvPersonalRange: null, hrvRatio: null });
@@ -1144,6 +1205,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('produces the same readiness evidence from legacy and new-only Sports Lib sleep aggregates', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const common = {
             source: { provider: 'GarminAPI' },
             sleepDate: '2026-07-16',
@@ -1151,6 +1213,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             endTimeMs: Date.UTC(2026, 6, 16, 6),
             isNap: false,
         };
+
         const legacy = {
             id: 'same-night',
             data: () => ({
@@ -1164,6 +1227,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 },
             }),
         };
+
         const newOnly = {
             id: 'same-night',
             data: () => ({
@@ -1192,6 +1256,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('ignores a malformed Sports Lib sleep envelope instead of failing readiness recomputation', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const malformed = {
             id: 'malformed-sleep',
             data: () => ({
@@ -1207,6 +1272,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 },
             }),
         };
+
         const malformedDocs = [malformed] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
 
         expect(buildTrainingReadinessMetricPayload([], 0, malformedDocs, nowMs)).toEqual(
@@ -1217,6 +1283,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('matches live Suunto local-date grouping before choosing readiness baselines', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const docs = Array.from({ length: 3 }, (_, index) => ({
             id: `suunto-part-${index}`,
             data: () => ({
@@ -1250,6 +1317,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('selects tied same-night records deterministically', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const sleepDoc = (id: string, score: number) => ({
             id,
             data: () => ({
@@ -1267,6 +1335,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
         const forward = buildTrainingReadinessMetricPayload(
             [], 0, [sleepDoc('alpha', 70), sleepDoc('zulu', 90)] as any, nowMs,
         );
+
         const reverse = buildTrainingReadinessMetricPayload(
             [], 0, [sleepDoc('zulu', 90), sleepDoc('alpha', 70)] as any, nowMs,
         );
@@ -1278,6 +1347,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('matches the live missing-date fallback without accepting malformed sessions', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const buildDoc = (id: string, sleepDate: string | undefined, score: number, endHour: number) => ({
             id,
             data: () => ({
@@ -1319,6 +1389,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
     it('ignores invalid vitals and bounds malformed Suunto timezone offsets', async () => {
         const { buildTrainingReadinessMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 16, 12);
+
         const buildDoc = (
             id: string,
             offset: number,
@@ -1364,22 +1435,27 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it.each(['period', 'event'] as const)('recovery-only refresh equals a full %s rebuild after sleep edits and deletes', async mode => {
         const { buildTrainingBuildComparisonMetricPayload, refreshTrainingBuildComparisonRecovery } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12);
+
         const activities = buildTrainingActivitySources([
             { id: 'anchor', data: () => ({ startDate: Date.UTC(2026, 0, 1, 8), name: 'Winter race', tags: ['Race'],
                 stats: { [DataActivityTypes.type]: [ActivityTypes.Running], [DataDuration.type]: 3600 } }) },
             { id: 'recent', data: () => ({ startDate: nowMs - 86_400_000,
                 stats: { [DataActivityTypes.type]: [ActivityTypes.Running], [DataDuration.type]: 1800 } }) },
         ]);
+
         const settings = { trainingSettings: { buildBenchmarks: { running: mode === 'period'
             ? { mode, durationWeeks: 8, endDayMs: Date.UTC(2026, 2, 10) }
             : { mode, durationWeeks: 8, eventId: 'anchor' } } } };
+
         const sleep = (durationSeconds: number) => Array.from({ length: 7 }, (_, i) => ({ id: `night-${i}`, data: () => ({
             source: { provider: 'GarminAPI' }, sleepDate: `2026-06-${23 + i}`, durationSeconds, isNap: false,
             startTimeMs: Date.UTC(2026, 5, 23 + i), endTimeMs: Date.UTC(2026, 5, 23 + i, 8),
             timezoneOffsetSeconds: 0, vitals: { overnightHrvMs: 50 + i },
         }) }));
+
         const original = buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs, sleep(25_200) as any);
         expect(original.payload.disciplines.find(d => d.discipline === 'running')?.status).toBe('ready');
+
         for (const docs of [sleep(28_800), sleep(28_800).slice(1), []]) {
             const refreshed = refreshTrainingBuildComparisonRecovery(original.payload, docs as any);
             expect(refreshed).toEqual(buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs + 1000, docs as any).payload);
@@ -1391,6 +1467,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('compares trustworthy overnight recovery context without treating naps or missing nights as zero', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12);
+
         const buildSleepDocs = (
             startDayMs: number,
             dayCount: number,
@@ -1400,6 +1477,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         ) => Array.from({ length: dayCount }, (_, index) => {
             const sleepDayMs = startDayMs + (index * 24 * 60 * 60 * 1000);
             const bedtimeOffsetHours = index % 2 === 0 ? 2 : 1;
+
             return {
                 id: `${prefix}-${index}`,
                 data: () => ({
@@ -1414,6 +1492,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 }),
             };
         });
+
         const sleepDocs = [
             ...buildSleepDocs(Date.UTC(2026, 0, 14), 56, 6.5 * 3600, 45, 'benchmark'),
             ...buildSleepDocs(Date.UTC(2026, 2, 11), 84, 7 * 3600, 50, 'usual'),
@@ -1475,9 +1554,11 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12);
         const dayMs = 24 * 60 * 60 * 1000;
+
         const docs = Array.from({ length: 5 }, (_, index) => {
             const sleepDayMs = Date.UTC(2026, 5, 26) + (index * dayMs);
             const source = { provider: 'SuuntoApp', providerUserId: 'suunto-user' };
+
             return [
                 { id: `part-1-${index}`, data: () => ({
                     source: { ...source, sourceSessionKey: `part-1-${index}` },
@@ -1521,9 +1602,11 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12);
         const dayMs = 24 * 60 * 60 * 1000;
+
         const docs = Array.from({ length: 5 }, (_, index) => {
             const sleepDayMs = Date.UTC(2026, 5, 26) + (index * dayMs);
             const source = { provider: 'SuuntoApp', providerUserId: 'suunto-user' };
+
             return [
                 { id: `main-${index}`, data: () => ({
                     source: { ...source, sourceSessionKey: `main-${index}` },
@@ -1558,6 +1641,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
 
     it('withholds recovery comparability across providers and keeps absent HRV null', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
+
         const buildProviderNights = (
             provider: 'GarminAPI' | 'SuuntoApp',
             startDayMs: number,
@@ -1565,6 +1649,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             prefix: string,
         ) => Array.from({ length: count }, (_, index) => {
             const sleepDayMs = startDayMs + (index * 24 * 60 * 60 * 1000);
+
             return {
                 id: `${prefix}-${index}`,
                 data: () => ({
@@ -1578,6 +1663,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 }),
             };
         });
+
         const sleepDocs = [
             ...buildProviderNights('SuuntoApp', Date.UTC(2026, 2, 11), 42, 'reference'),
             ...buildProviderNights('GarminAPI', Date.UTC(2026, 5, 3), 14, 'current'),
@@ -1612,8 +1698,10 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const dayMs = 24 * 60 * 60 * 1000;
         const firstSleepDayMs = Date.UTC(2026, 5, 24);
+
         const sleepDocs = Array.from({ length: 7 }, (_, index) => {
             const sleepDayMs = firstSleepDayMs + (index * dayMs);
+
             return {
                 id: `main-${index}`,
                 data: () => ({
@@ -1627,6 +1715,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 }),
             };
         });
+
         sleepDocs.push({
             id: 'duplicate-main-record',
             data: () => ({
@@ -1659,9 +1748,11 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const dayMs = 24 * 60 * 60 * 1000;
         const firstSleepDayMs = Date.UTC(2026, 5, 25);
+
         const sleepDocs = Array.from({ length: 6 }, (_, index) => {
             const sleepDayMs = firstSleepDayMs + (index * dayMs);
             const localBedtimeHour = index % 2 === 0 ? 10 : 14;
+
             return {
                 id: `shift-${index}`,
                 data: () => ({
@@ -1690,9 +1781,11 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const dayMs = 24 * 60 * 60 * 1000;
         const firstSleepDayMs = Date.UTC(2026, 5, 25);
+
         const sleepDocs = Array.from({ length: 6 }, (_, index) => {
             const sleepDayMs = firstSleepDayMs + (index * dayMs);
             const hasCompleteLocalWindow = index < 5;
+
             return {
                 id: `local-window-${index}`,
                 data: () => ({
@@ -1726,8 +1819,10 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const dayMs = 24 * 60 * 60 * 1000;
         const firstSleepDayMs = Date.UTC(2026, 5, 26);
+
         const sleepDocs = Array.from({ length: 5 }, (_, index) => {
             const sleepDayMs = firstSleepDayMs + (index * dayMs);
+
             return {
                 id: `malformed-time-${index}`,
                 data: () => ({
@@ -1759,8 +1854,10 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const dayMs = 24 * 60 * 60 * 1000;
         const firstSleepDayMs = Date.UTC(2026, 5, 26);
+
         const sleepDocs = Array.from({ length: 5 }, (_, index) => {
             const sleepDayMs = firstSleepDayMs + (index * dayMs);
+
             return {
                 id: `no-timezone-${index}`,
                 data: () => ({
@@ -1793,8 +1890,10 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const dayMs = 24 * 60 * 60 * 1000;
         const firstSleepDayMs = Date.UTC(2026, 5, 26);
+
         const sleepDocs = Array.from({ length: 5 }, (_, index) => {
             const sleepDayMs = firstSleepDayMs + (index * dayMs);
+
             return {
                 id: `suunto-offset-${index}`,
                 data: () => ({
@@ -1826,6 +1925,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
         const raceDayMs = Date.UTC(2026, 3, 20);
+
         const docs = [
             {
                 id: 'run-build',
@@ -1910,6 +2010,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('marks malformed or overlapping selections invalid instead of building an overlapping comparison', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
+
         const result = buildTrainingBuildComparisonMetricPayload([], {
             trainingSettings: {
                 buildBenchmarks: {
@@ -1927,6 +2028,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
         const raceDayMs = Date.UTC(2026, 3, 20);
+
         const docs = [
             {
                 id: 'tagged-race',
@@ -1962,6 +2064,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('keeps an older saved Race-tagged event visible when newer suggestions reach the bounded limit', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
+
         const docs = Array.from({ length: 21 }, (_, index) => ({
             id: `race-${index}`,
             data: () => ({
@@ -1989,6 +2092,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('keeps an older saved untagged event visible when event suggestions reach the bounded limit', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
+
         const docs = Array.from({ length: 101 }, (_, index) => ({
             id: `event-${index}`,
             data: () => ({
@@ -2015,6 +2119,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('keeps newer anchors available when a saved benchmark uses a longer duration', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
+
         const docs = [
             {
                 id: 'saved-race',
@@ -2056,6 +2161,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('does not count future-dated sessions in the current build', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 5, 30, 12, 0, 0);
+
         const docs = [
             {
                 id: 'current-run',
@@ -2099,10 +2205,12 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 14, 12);
         const currentWindowStartDayMs = Date.UTC(2026, 3, 22);
+
         const currentDates = [
             currentWindowStartDayMs,
             ...Array.from({ length: 12 }, (_, index) => Date.UTC(2026, 3, 27 + (index * 7))),
         ];
+
         const docs = currentDates.map((startDate, index) => ({
             id: `current-${index}`,
             data: () => ({
@@ -2127,8 +2235,10 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
     it('keeps zero TSS in new-context build totals and event suggestions while intensity follows its own policy', async () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 14, 12);
+
         const types = [RefinedTypes.BMX, RefinedTypes.Kickbiking, RefinedTypes.ObstacleRacing,
             RefinedTypes.EEnduroMTB, ActivityTypes.StrengthTraining];
+
         const docs = types.flatMap((type, index) => [Date.UTC(2026, 6, 1), Date.UTC(2026, 3, 1)].map((startDate, window) => ({
             id: `zero-${index}-${window}`,
             data: () => ({ startDate, stats: {
@@ -2136,10 +2246,12 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 'Training Stress Score': 0, [DataHeartRateZoneOneDuration.type]: 1800,
             } }),
         })));
+
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: { buildBenchmarks: Object.fromEntries(['cycling', 'running', 'strength'].map(sport =>
                 [sport, { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 3, 30) }])) },
         }, nowMs);
+
         const cycling = result.payload.disciplines.find(sport => sport.discipline === 'cycling')!;
         const running = result.payload.disciplines.find(sport => sport.discipline === 'running')!;
         const strength = result.payload.disciplines.find(sport => sport.discipline === 'strength')!;
@@ -2160,6 +2272,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const { buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 10, 12);
         const benchmarkEndDayMs = Date.UTC(2026, 3, 30);
+
         const docs = [
             [
                 'strength-current',
@@ -2209,6 +2322,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 },
             },
         }, nowMs);
+
         const cycling = result.payload.disciplines.find(item => item.discipline === 'cycling');
         const strength = result.payload.disciplines.find(item => item.discipline === 'strength');
 
@@ -2263,10 +2377,12 @@ describe('buildPowerCurveMetricPayload', () => {
     it('prepares scoped ranges, comparisons, and bounded point series from raw event stats', async () => {
         const { buildPowerCurveMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 0, 31, 12, 0, 0);
+
         const longCurve = Array.from({ length: 200 }, (_, index) => ({
             duration: index + 1,
             power: 500 - index,
         }));
+
         const docs = [
             {
                 id: 'old-cycling',
@@ -2330,6 +2446,7 @@ describe('buildPowerCurveMetricPayload', () => {
     it('anchors recent-best comparisons to the latest activity in the selected range', async () => {
         const { buildPowerCurveMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 0, 31, 12, 0, 0);
+
         const docs = [
             {
                 id: 'older-best',
@@ -2362,14 +2479,17 @@ describe('buildPowerCurveMetricPayload', () => {
     it('uses the same activity groups as the dashboard scopes', async () => {
         const { buildPowerCurveMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 0, 31, 12, 0, 0);
+
         const cyclingActivityTypes = [...new Set([
             ...getActivityTypesForGroup(ActivityTypeGroups.CyclingGroup),
             ...getActivityTypesForGroup(ActivityTypeGroups.MountainBikingGroup),
         ])];
+
         const runningActivityTypes = [...new Set([
             ...getActivityTypesForGroup(ActivityTypeGroups.RunningGroup),
             ...getActivityTypesForGroup(ActivityTypeGroups.TrailRunningGroup),
         ])];
+
         const createDocs = (activityTypes: readonly string[], scope: string) => activityTypes.map((activityType, index) => ({
             id: `${scope}-${index}`,
             data: () => ({
@@ -2380,6 +2500,7 @@ describe('buildPowerCurveMetricPayload', () => {
                 },
             }),
         }));
+
         const docs = [
             ...createDocs(cyclingActivityTypes, 'cycling'),
             ...createDocs(runningActivityTypes, 'running'),
@@ -2401,11 +2522,13 @@ describe('buildPowerCurveMetricPayload', () => {
 
 describe('buildTrainingCapacityMetricPayload', () => {
     const nowMs = Date.UTC(2026, 6, 10, 12, 0, 0);
+
     const sessionPowerCurve = [180, 300, 600, 900, 1200].map(duration => ({
         duration,
         power: 240 + (18_000 / duration),
         wattsPerKg: 3.2 + (240 / duration),
     }));
+
     const createDoc = (
         id: string,
         dayMs: number,
@@ -2431,10 +2554,12 @@ describe('buildTrainingCapacityMetricPayload', () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
         const workoutAtMs = Date.UTC(2026, 6, 8, 8);
         const manualAtMs = Date.UTC(2026, 6, 9, 8);
+
         const docs = [createDoc('running-vo2', workoutAtMs, {
             [DataActivityTypes.type]: [ActivityTypes.Running],
             [DataVO2Max.type]: 55,
         })];
+
         const healthDocs = [healthMeasurementDoc({
             id: 'manual-running-lab',
             metricId: HEALTH_METRIC_IDS.Vo2Max,
@@ -2457,6 +2582,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
             nowMs,
             healthDocs as any,
         );
+
         const running = result.payload.disciplines.find(item => item.discipline === 'running');
 
         expect(running?.importedVo2Max).toMatchObject({ value: 55, provenance: 'imported-activity-stat' });
@@ -2479,6 +2605,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
 
     it('deduplicates carried imported settings without adding a modeled capacity value', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [
             createDoc('old-setting', Date.UTC(2026, 0, 1), {
                 [DataFTP.type]: 210,
@@ -2504,6 +2631,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
                 [DataCriticalPower.type]: 100,
             }),
         ];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2531,6 +2659,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
 
     it('keeps imported capacity independent of incomplete power curves', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [
             createDoc('short-only', Date.UTC(2026, 6, 8), {
                 [DataCriticalPower.type]: 400,
@@ -2540,6 +2669,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
                 { duration: 600, power: 275 },
             ]),
         ];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2555,10 +2685,12 @@ describe('buildTrainingCapacityMetricPayload', () => {
 
     it('does not call a source change a comparable setting change', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [
             createDoc('garmin', Date.UTC(2026, 5, 1), { [DataFTP.type]: 210 }, null, 'Edge 1050'),
             createDoc('wahoo', Date.UTC(2026, 6, 1), { [DataFTP.type]: 230 }, null, 'Wahoo Kickr'),
         ];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2586,9 +2718,11 @@ describe('buildTrainingCapacityMetricPayload', () => {
 
     it('does not present a session-derived 20-minute FTP estimate as an imported setting', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [createDoc('derived-ftp', Date.UTC(2026, 6, 8), {
             [DataFTP.type]: Math.round(sessionPowerCurve.find(point => point.duration === 1_200)!.power * 0.95),
         }, sessionPowerCurve)];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2601,10 +2735,12 @@ describe('buildTrainingCapacityMetricPayload', () => {
     it('resolves equal-timestamp imported settings deterministically by event id', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
         const timestamp = Date.UTC(2026, 6, 8);
+
         const docs = [
             createDoc('setting-b', timestamp, { [DataFTP.type]: 220 }, null),
             createDoc('setting-a', timestamp, { [DataFTP.type]: 210 }, null),
         ];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2619,6 +2755,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
 
     it('uses activity groups for sport capacity and excludes merged events', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [
             createDoc('trail-run', Date.UTC(2026, 6, 7), {
                 [DataActivityTypes.type]: [ActivityTypes.TrailRunning],
@@ -2640,6 +2777,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
                 }),
             },
         ];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2653,12 +2791,14 @@ describe('buildTrainingCapacityMetricPayload', () => {
 
     it('ignores future imported settings', async () => {
         const { buildTrainingCapacityMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [
             createDoc('recent-one', Date.UTC(2026, 6, 1), { [DataFTP.type]: 222 }),
             createDoc('recent-two', Date.UTC(2026, 6, 5), { [DataFTP.type]: 222 }),
             createDoc('recent-three', Date.UTC(2026, 6, 8), { [DataFTP.type]: 222 }),
             createDoc('future', Date.UTC(2026, 6, 20), { [DataFTP.type]: 300 }),
         ];
+
         const trainingActivities = buildTrainingActivitySources(docs);
 
         const result = buildTrainingCapacityMetricPayload(trainingActivities, nowMs);
@@ -2673,6 +2813,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const nowMs = Date.UTC(2026, 6, 20, 12);
     const asOfDayMs = Date.UTC(2026, 6, 20);
+
     const powerCurve = [
         1, 2, 3, 5, 8, 12, 20, 30,
         120, 180, 240, 300, 480, 720, 900, 1200,
@@ -2682,6 +2823,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             ? 250 + (18_000 / (duration + 15))
             : 250 + (18_000 / duration),
     }));
+
     const source = (
         id: string,
         activityType: ActivityTypes,
@@ -2705,6 +2847,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         eventStartMs: dayMs,
         eventStartDayMs: dayMs,
     });
+
     const datedCurve = (id: string, activityType: ActivityTypes, dayMs: number) => ({
         sourceId: id,
         activityType,
@@ -2714,21 +2857,26 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('keeps six wheelchair power histories independent across recorded indoor and outdoor types', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const types = ['Wheel Chair', 'Wheelchair Push Walk', 'Wheelchair Push Run',
             'Indoor Wheelchair Push Walk', 'Indoor Wheelchair Push Run', 'Wheelchair Racing'];
+
         const activities = types.flatMap((type, index) => [
             source(`wheelchair-${index}-1`, type as ActivityTypes, asOfDayMs - (20 * DAY_MS)),
             source(`wheelchair-${index}-2`, type as ActivityTypes, asOfDayMs - DAY_MS),
         ]);
+
         const fitSpy = vi.fn(fitThreeDimensionalCapacityModel);
         const result = buildTrainingPowerSystemsMetricPayload(activities, nowMs, fitSpy);
         expect(result.payload.activityTypes.map(item => item.activityType)).toEqual([...types].sort((left, right) => left.localeCompare(right)));
         const currentFits = fitSpy.mock.calls.filter(([, options]) => options?.effectiveDate === '2026-07-20');
         expect(currentFits).toHaveLength(6);
+
         for (const [curves] of currentFits) {
             expect(curves).toHaveLength(2);
             expect(new Set(curves.map(curve => curve.activityType)).size).toBe(1);
         }
+
         for (const entry of result.payload.activityTypes) {
             // New exact names become fitter inputs when the expanded catalog is adopted.
             const available = ActivityTypesHelper.resolveActivityType(entry.activityType) !== null;
@@ -2736,12 +2884,14 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             expect(entry.current.activityType).toBe(entry.activityType);
             expect(entry.evidenceCounts.usableCurveActivityCount).toBe(available ? 2 : 0);
         }
+
         const availableEntries = result.payload.activityTypes.filter(item => ActivityTypesHelper.resolveActivityType(item.activityType));
         expect(new Set(availableEntries.map(item => item.current.sourceFingerprint)).size).toBe(availableEntries.length);
     });
 
     it('keeps both approved 50-sport power-history batches independent after JSON reload', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const types = [
             'Snowshoeing', 'Bouldering', 'Climbing', 'Rock Climbing', 'Indoor Climbing',
             'Via Ferrata', 'Mountaineering', 'Ski Touring', 'Ski Mountaineering', 'Backcountry Skiing',
@@ -2758,10 +2908,12 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             ...APPROVED_OTHER_TRAINING_NAMES,
 
         ];
+
         const activities = JSON.parse(JSON.stringify(types.flatMap((type, index) => [
             source(`approved-${index}-1`, type as ActivityTypes, asOfDayMs - 20 * DAY_MS),
             source(`approved-${index}-2`, type as ActivityTypes, asOfDayMs - DAY_MS),
         ])));
+
         const fitSpy = vi.fn(fitThreeDimensionalCapacityModel);
         const result = buildTrainingPowerSystemsMetricPayload(activities, nowMs, fitSpy);
         expect(result.payload.activityTypes.map(item => item.activityType)).toEqual([...types].sort((left, right) => left.localeCompare(right)));
@@ -2783,6 +2935,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('uses the exact closed-open 42-day window and matches the Sports-lib public fitter', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activities = [
             source('outside', ActivityTypes.Cycling, asOfDayMs - (43 * DAY_MS)),
             source('boundary', ActivityTypes.Cycling, asOfDayMs - (42 * DAY_MS)),
@@ -2794,6 +2947,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
         const result = buildTrainingPowerSystemsMetricPayload(activities, nowMs);
         const cycling = result.payload.activityTypes.find(item => item.activityType === ActivityTypes.Cycling);
+
         const expected = fitThreeDimensionalCapacityModel([
             datedCurve('boundary', ActivityTypes.Cycling, asOfDayMs - (42 * DAY_MS)),
             datedCurve('middle', ActivityTypes.Cycling, asOfDayMs - (20 * DAY_MS)),
@@ -2874,6 +3028,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('preserves valid no-evidence diagnostics when a stored curve contains only an isolated spike', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activities = [
             source(
                 'spike-only',
@@ -2913,6 +3068,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         const result = buildTrainingPowerSystemsMetricPayload([
             source('same-day-rowing', ActivityTypes.Rowing, asOfDayMs),
         ], nowMs);
+
         const rowing = result.payload.activityTypes[0];
 
         expect(rowing).toMatchObject({
@@ -2945,29 +3101,35 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('is deterministic under shuffled input and caches each exact type/date fit', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activities = [
             source('one', ActivityTypes.Cycling, asOfDayMs - (40 * DAY_MS)),
             source('two', ActivityTypes.Cycling, asOfDayMs - (25 * DAY_MS)),
             source('three', ActivityTypes.Cycling, asOfDayMs - (15 * DAY_MS)),
             source('four', ActivityTypes.Cycling, asOfDayMs - DAY_MS),
         ];
+
         const fitSpy = vi.fn(fitThreeDimensionalCapacityModel);
 
         const ordered = buildTrainingPowerSystemsMetricPayload(activities, nowMs, fitSpy);
+
         const shuffleWithSeed = (seed: number) => {
             const shuffled = [...activities];
             let state = seed;
+
             for (let index = shuffled.length - 1; index > 0; index -= 1) {
                 state = ((state * 1_664_525) + 1_013_904_223) >>> 0;
                 const swapIndex = state % (index + 1);
                 [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
             }
+
             return shuffled;
         };
 
         for (let seed = 1; seed <= 12; seed += 1) {
             expect(buildTrainingPowerSystemsMetricPayload(shuffleWithSeed(seed), nowMs)).toEqual(ordered);
         }
+
         expect(fitSpy).toHaveBeenCalledTimes(5);
         expect(fitSpy.mock.calls.map(([, options]) => options.effectiveDate)).toEqual([
             '2026-07-20',
@@ -2984,6 +3146,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
     ])('pools only %s with %s, retaining actual labels and one fit per model/date', async (generic, road, separate) => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
         const dates = [asOfDayMs - (40 * DAY_MS), asOfDayMs - (20 * DAY_MS), asOfDayMs - DAY_MS];
+
         const activities = [
             source('generic-old', generic, dates[0]),
             source('road-middle', road, dates[1]),
@@ -2994,16 +3157,19 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             source('road-future', road, asOfDayMs + DAY_MS),
             source('road-outside', road, asOfDayMs - (43 * DAY_MS)),
         ];
+
         const fitSpy = vi.fn(fitThreeDimensionalCapacityModel);
         const result = buildTrainingPowerSystemsMetricPayload(activities, nowMs, fitSpy);
         const genericEntry = result.payload.activityTypes.find(item => item.activityType === generic)!;
         const roadEntry = result.payload.activityTypes.find(item => item.activityType === road)!;
         const separateEntry = result.payload.activityTypes.find(item => item.activityType === separate)!;
+
         const expected = fitThreeDimensionalCapacityModel([
             datedCurve('generic-old', generic, dates[0]),
             datedCurve('road-middle', generic, dates[1]),
             datedCurve('generic-new', generic, dates[2]),
         ], { effectiveDate: '2026-07-20' });
+
         expect(genericEntry.current.sourceFingerprint).toBe(expected.sourceFingerprint);
         expect(roadEntry.current.sourceFingerprint).toBe(expected.sourceFingerprint);
         expect(genericEntry.current.activityType).toBe(generic);
@@ -3031,18 +3197,22 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         const { buildTrainingPowerSystemsMetricPayload, buildLegacyTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
         const olderDayMs = asOfDayMs - (90 * DAY_MS);
         const recentDayMs = asOfDayMs - (70 * DAY_MS);
+
         const activities = [
             source('generic-before-history', generic, olderDayMs),
             source('road-in-history', road, recentDayMs),
             source('separate-before-history', separate, olderDayMs),
         ];
+
         const fitSpy = vi.fn(fitThreeDimensionalCapacityModel);
         const result = buildTrainingPowerSystemsMetricPayload(activities, nowMs, fitSpy);
 
         expect(result.payload.activityTypes.map(entry => entry.activityType)).toEqual([road]);
+
         const historicalFit = fitSpy.mock.calls.find(([, options]) => (
             options.effectiveDate === new Date(recentDayMs).toISOString().slice(0, 10)
         ));
+
         expect(historicalFit?.[0]).toEqual([datedCurve('generic-before-history', generic, olderDayMs)]);
         expect(result.sourceEventCount).toBe(2);
 
@@ -3054,6 +3224,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
     it('stores independently fitted policy-1 inputs only for the four affected canonical labels', async () => {
         const { buildTrainingPowerSystemsMetricPayload, buildLegacyTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
         const dates = [asOfDayMs - (40 * DAY_MS), asOfDayMs - (20 * DAY_MS), asOfDayMs - DAY_MS];
+
         const activities = [
             source('cycling-old', ActivityTypes.Cycling, dates[0]),
             source('cycling-new', ActivityTypes.Cycling, dates[2]),
@@ -3063,6 +3234,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             source('road-running', RefinedTypes.RoadRunning, dates[1]),
             source('indoor', ActivityTypes.IndoorCycling, dates[1]),
         ];
+
         const legacy = buildLegacyTrainingPowerSystemsMetricPayload(activities, nowMs);
         const current = buildTrainingPowerSystemsMetricPayload(activities, nowMs);
         expect(legacy.payload.policyVersion).toBe(1);
@@ -3072,8 +3244,10 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         ]);
         legacy.payload.activityTypes.forEach(entry => {
             const actualSources = activities.filter(activity => activity.activityData.type === entry.activityType);
+
             const expected = fitThreeDimensionalCapacityModel(actualSources.map(activity =>
                 datedCurve(activity.activityId, activity.activityData.type, activity.startDayMs)), { effectiveDate: '2026-07-20' });
+
             expect(entry.current.sourceFingerprint).toBe(expected.sourceFingerprint);
             expect(entry.current.diagnostics.sourceCount).toBe(expected.diagnostics.sourceCount);
             expect(entry.current.activityType).toBe(entry.activityType);
@@ -3088,26 +3262,32 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('bounds the private legacy sidecar to four current snapshots and 340 observed history points', async () => {
         const { buildLegacyTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activities = [ActivityTypes.Cycling, RefinedTypes.RoadCycling, ActivityTypes.Running, RefinedTypes.RoadRunning]
             .flatMap(type => Array.from({ length: 85 }, (_, index) => source(`${type}-${index}`, type, asOfDayMs - (index * DAY_MS))));
+
         const result = buildLegacyTrainingPowerSystemsMetricPayload(activities, nowMs);
         expect(result.payload.activityTypes).toHaveLength(4);
         expect(result.payload.activityTypes.reduce((sum, entry) => sum + entry.history.length, 0)).toBe(340);
         expect(Buffer.byteLength(JSON.stringify(result.payload), 'utf8')).toBeLessThan(128 * 1024);
+
         const oversizedFit = vi.fn((...args: Parameters<typeof fitThreeDimensionalCapacityModel>) => ({
             ...fitThreeDimensionalCapacityModel(...args), sourceFingerprint: 'x'.repeat(128 * 1024),
         }));
+
         expect(() => buildLegacyTrainingPowerSystemsMetricPayload(activities.slice(0, 3), nowMs, oversizedFit))
             .toThrow('Legacy power-system sidecar exceeds its fixed storage bounds');
     });
 
     it('keeps related cycling types and a non-Training power sport completely separate', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activityTypes = [
             ActivityTypes.Cycling,
             ActivityTypes.IndoorCycling,
             ActivityTypes.Rowing,
         ];
+
         const activities = activityTypes.flatMap((activityType, typeIndex) => (
             [40, 20, 1].map((daysAgo, index) => source(
                 `${typeIndex}-${index}`,
@@ -3133,6 +3313,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('bounds historical effective dates to 12 weeks while retaining today as the endpoint', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activities = [
             source('before-history', ActivityTypes.Cycling, asOfDayMs - (85 * DAY_MS)),
             source('history-boundary', ActivityTypes.Cycling, asOfDayMs - (84 * DAY_MS)),
@@ -3151,6 +3332,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('handles malformed and missing curves without throwing or turning them into zero evidence', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const activities = [
             source('valid', ActivityTypes.Rowing, asOfDayMs - DAY_MS),
             source('malformed', ActivityTypes.Rowing, asOfDayMs - (2 * DAY_MS), [
@@ -3198,6 +3380,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
         const baseFit = fitThreeDimensionalCapacityModel([], { effectiveDate: '2026-07-20' });
         const componentStatus = status === 'partial' ? 'ready' : status === 'ready' ? 'ready' : status;
+
         const reason = status === 'ready'
             ? null
             : status === 'partial'
@@ -3209,6 +3392,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
                         : status === 'unstable'
                             ? 'unstable-critical-power-fit'
                             : 'invalid-source';
+
         const fit = {
             ...baseFit,
             status,
@@ -3239,6 +3423,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             nowMs,
             () => fit,
         );
+
         const current = result.payload.activityTypes[0].current;
 
         expect(current.status).toBe(status);
@@ -3250,6 +3435,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
     it('preserves a ready CP when Sports-lib rejects W′ stability and dependent Pmax', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
         const baseFit = fitThreeDimensionalCapacityModel([], { effectiveDate: '2026-07-20' });
+
         const fit: ThreeDimensionalCapacityFit = {
             ...baseFit,
             status: 'partial',
@@ -3317,6 +3503,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         const baseFit = fitThreeDimensionalCapacityModel([], { effectiveDate: '2026-07-20' });
         const criticalPowerDurations = [120, 180, 240, 300, 480, 900, 1200];
         const maximumPowerDurations = [1, 2, 3, 5, 8, 12, 20, 30];
+
         const unstableFit: ThreeDimensionalCapacityFit = {
             ...baseFit,
             status: 'unstable',
@@ -3403,9 +3590,11 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 
     it('degrades an internally invalid fitter result to one valid invalid-input snapshot', async () => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const fit = fitThreeDimensionalCapacityModel([
             datedCurve('rowing', ActivityTypes.Rowing, asOfDayMs - DAY_MS),
         ], { effectiveDate: '2026-07-20' });
+
         const invalidFit = {
             ...fit,
             status: 'ready',
@@ -3420,6 +3609,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             nowMs,
             () => invalidFit,
         );
+
         const current = result.payload.activityTypes[0].current;
 
         expect(current).toMatchObject({
@@ -3477,6 +3667,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         },
     ])('degrades $name before persistence', async ({ mutate }) => {
         const { buildTrainingPowerSystemsMetricPayload } = await import('./derived-metrics.service');
+
         const fit = fitThreeDimensionalCapacityModel([
             datedCurve('rowing', ActivityTypes.Rowing, asOfDayMs - DAY_MS),
         ], { effectiveDate: '2026-07-20' });
@@ -3501,16 +3692,20 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             buildTrainingPowerSystemsMetricPayload,
             joinTrainingActivitySources,
         } = await import('./derived-metrics.service');
+
         const eventDoc = (id: string, data: Record<string, unknown>) => ({ id, data: () => data });
+
         const activityDoc = (id: string, eventID: string, data: Record<string, unknown>) => ({
             id,
             data: () => ({ eventID, ...data }),
         });
+
         const events = [
             eventDoc('valid', { startDate: asOfDayMs - DAY_MS }),
             eventDoc('merged', { startDate: asOfDayMs - DAY_MS, mergeType: 'benchmark' }),
             eventDoc('bad-date', { startDate: 'not-a-date' }),
         ];
+
         const activities = [
             activityDoc('valid-activity', 'valid', {
                 type: ActivityTypes.Rowing,
@@ -3529,6 +3724,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
         const joined = joinTrainingActivitySources(activities as never, events as never, {
             includeUnclassified: true,
         });
+
         const result = buildTrainingPowerSystemsMetricPayload(joined, nowMs);
 
         expect(joined.map(item => item.activityId)).toEqual(['valid-activity']);
@@ -3540,6 +3736,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
 describe('buildTrainingSummaryMetricPayload', () => {
     const nowMs = Date.UTC(2026, 6, 10, 12, 0, 0);
     const createDoc = (data: Record<string, unknown>) => ({ data: () => data });
+
     const createEvent = (
         dayMs: number,
         activityType: string,
@@ -3566,6 +3763,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
         const currentRunningDay = Date.UTC(2026, 6, 8);
         const baselineRunningDay = Date.UTC(2026, 5, 1);
         const baselineRunningDayTwo = Date.UTC(2026, 4, 1);
+
         const docs = [
             createEvent(currentRunningDay, 'Running', 'Garmin', {
                 [DataDistance.type]: 10_000,
@@ -3641,10 +3839,12 @@ describe('buildTrainingSummaryMetricPayload', () => {
     it('combines generic provider cycling and refined names in the same Training context', async () => {
         const { buildTrainingSummaryMetricPayload } = await import('./derived-metrics.service');
         const currentDay = Date.UTC(2026, 6, 8);
+
         const activities = buildTrainingActivitySources([
             createEvent(currentDay, 'Cycling', 'Suunto', { [DataDistance.type]: 20_000 }),
             createEvent(currentDay, 'Road Cycling', 'Garmin', { [DataDistance.type]: 30_000 }),
         ]);
+
         const result = buildTrainingSummaryMetricPayload(activities, nowMs);
         const cycling = result.payload.disciplines.find(summary => summary.discipline === 'cycling');
         const other = result.payload.disciplines.find(summary => summary.discipline === 'other-training');
@@ -3661,6 +3861,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
     it('builds all registered sport families while keeping gravity and strength volume-only', async () => {
         const { buildTrainingSummaryMetricPayload } = await import('./derived-metrics.service');
         const currentDay = Date.UTC(2026, 6, 8);
+
         const docs = [
             createEvent(currentDay, ActivityTypes.Rowing, 'Garmin', {
                 [DataDistance.type]: 2_000,
@@ -3692,6 +3893,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
         ];
 
         const result = buildTrainingSummaryMetricPayload(buildTrainingActivitySources(docs), nowMs);
+
         const currentBySport = Object.fromEntries(result.payload.disciplines.map(
             item => [item.discipline, item.current28d],
         ));
@@ -3748,6 +3950,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
     ])('combines %s with %s while counting saved TSS and recorded zones', async (sport, baseSport, discipline, context) => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
         const currentDay = Date.UTC(2026, 6, 8);
+
         const activities = buildTrainingActivitySources([currentDay, Date.UTC(2026, 3, 1)].flatMap(day => [
             createEvent(day, sport, 'Garmin', {
                 [DataDistance.type]: 2_000, 'Training Stress Score': 71.25, [DataStrokeRateAvg.type]: 42,
@@ -3756,6 +3959,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
                 [DataDistance.type]: 3_000, 'Training Stress Score': 0, [DataStrokeRateAvg.type]: 38,
             }),
         ]));
+
         const result = buildTrainingSummaryMetricPayload(activities, nowMs);
         const current = result.payload.disciplines.find(item => item.discipline === discipline)?.current28d;
         expect(result.sourceEventCount).toBe(4);
@@ -3767,17 +3971,22 @@ describe('buildTrainingSummaryMetricPayload', () => {
             context, activityCount: 2,
             metrics: expect.arrayContaining([{ metric: 'distance', value: 5_000, sourceActivityCount: 2 }]),
         })]);
+
         if (discipline !== 'nordic-skiing') {
             expect(current?.contexts[0].metrics).toContainEqual({ metric: 'stroke-rate', value: 40, sourceActivityCount: 2 });
         }
+
         expect(result.payload.disciplines.find(item => item.discipline === 'other-training')?.current28d.activityCount).toBe(0);
         expect(activities.map(activity => activity.activityData.type)).toEqual([sport, baseSport, sport, baseSport]);
+
         const build = buildTrainingBuildComparisonMetricPayload(activities, {
             trainingSettings: { buildBenchmarks: {
                 [discipline]: { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 3, 30) },
             } },
         }, nowMs).payload.disciplines.find(item => item.discipline === discipline);
+
         expect(build?.status).toBe('ready');
+
         for (const window of [build?.current, build?.benchmark]) {
             expect(window).toMatchObject({ activityCount: 2, trainingStressScore: 71.25, trainingStressScoreEventCount: 2 });
         }
@@ -3785,6 +3994,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
     it('counts all approved fitness and mobility recordings with saved TSS and strength-only Best Build', async () => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload, buildTrainingExplanationMetricPayload } = await import('./derived-metrics.service');
+
         const groups = [
             { sport: 'strength', context: 'strength', names: ['Calisthenics', 'Core Training', 'LES MILLS CORE', 'LES MILLS GRIT Strength'] },
             { sport: 'fitness-gym', context: 'conditioning', names: [
@@ -3798,14 +4008,18 @@ describe('buildTrainingSummaryMetricPayload', () => {
             ] },
             { sport: 'fitness-gym', context: 'general-fitness', names: ['Indoor Skiing', 'Indoor Grinding', 'Trucker Workout'] },
         ];
+
         const names = groups.flatMap(group => group.names);
+
         const docs = [Date.UTC(2026, 6, 8), Date.UTC(2026, 3, 1)].flatMap(day => names.flatMap(name => [
             createEvent(day, name, 'Polar', { [DataDistance.type]: 2_000, 'Training Stress Score': 71.25 }),
             createEvent(day, name, 'Garmin', { [DataDistance.type]: 3_000, 'Training Stress Score': 0 }),
         ]));
+
         const activities = buildTrainingActivitySources(docs);
         const result = buildTrainingSummaryMetricPayload(activities, nowMs);
         expect(result.sourceEventCount).toBe(120);
+
         for (const { sport, context, names: contextNames } of groups) {
             const current = result.payload.disciplines.find(item => item.discipline === sport)?.current28d;
             expect(current?.contexts).toContainEqual(expect.objectContaining({
@@ -3814,20 +4028,25 @@ describe('buildTrainingSummaryMetricPayload', () => {
             }));
             expect(current).toMatchObject({ easySeconds: 0, moderateSeconds: 0, hardSeconds: 0 });
         }
+
         expect(result.payload.disciplines.find(item => item.discipline === 'strength')?.current28d.activityCount).toBe(8);
         expect(result.payload.disciplines.find(item => item.discipline === 'fitness-gym')?.current28d.activityCount).toBe(52);
         expect(result.payload.disciplines.find(item => item.discipline === 'other-training')?.current28d.activityCount).toBe(0);
         expect(activities.map(activity => activity.activityData.type)).toEqual([names, names].flatMap(windowNames => windowNames.flatMap(name => [name, name])));
+
         const build = buildTrainingBuildComparisonMetricPayload(activities, {
             trainingSettings: { buildBenchmarks: {
                 strength: { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 3, 30) },
             } },
         }, nowMs).payload;
+
         const strength = build.disciplines.find(item => item.discipline === 'strength');
         expect(strength?.status).toBe('ready');
+
         for (const window of [strength?.current, strength?.benchmark]) {
             expect(window).toMatchObject({ activityCount: 8, trainingStressScore: 285, trainingStressScoreEventCount: 8 });
         }
+
         expect(build.disciplines.find(item => item.discipline === 'fitness-gym')).toMatchObject({
             status: 'not-configured', current: null, benchmark: null, suggestedEvents: [],
         });
@@ -3859,6 +4078,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
         ['Wheelchair Racing', 'wheelchair', 'wheelchair-racing', true, true],
     ])('builds %s summaries with saved TSS, recorded zones and distinct comparisons', async (name, sport, context, zones, distance) => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload, buildTrainingExplanationMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [Date.UTC(2026, 6, 8), Date.UTC(2026, 3, 1)].flatMap(day => [
             createEvent(day, name, 'Garmin', {
                 [DataDistance.type]: 2_000, 'Training Stress Score': 71.25,
@@ -3868,6 +4088,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
             }),
             createEvent(day, name, 'Polar', { [DataDistance.type]: 3_000, 'Training Stress Score': 0 }),
         ]);
+
         const activities = buildTrainingActivitySources(docs);
         const summary = buildTrainingSummaryMetricPayload(activities, nowMs);
         expect(summary.sourceEventCount).toBe(4);
@@ -3881,25 +4102,30 @@ describe('buildTrainingSummaryMetricPayload', () => {
         expect(current?.contexts).toEqual([expect.objectContaining({ context, activityCount: 2 })]);
         const metrics = current?.contexts[0].metrics;
         expect(metrics).toContainEqual({ metric: 'elapsed-time', value: 7_200, sourceActivityCount: 2 });
+
         if (distance) {
             expect(metrics).toContainEqual({ metric: 'distance', value: 5_000, sourceActivityCount: 2 });
         } else {
             expect(metrics).toHaveLength(1);
         }
+
         const build = buildTrainingBuildComparisonMetricPayload(activities, {
             trainingSettings: { buildBenchmarks: {
                 [sport]: { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 3, 30) },
             } },
         }, nowMs).payload.disciplines.find(item => item.discipline === sport);
+
         if (sport === 'fitness-gym') {
             expect(build).toMatchObject({ status: 'not-configured', current: null, benchmark: null });
         } else {
             expect(build?.status).toBe('ready');
+
             for (const window of [build?.current, build?.benchmark]) {
                 expect(window).toMatchObject({ activityCount: 2, trainingStressScore: 71.25, trainingStressScoreEventCount: 2 });
                 expect(window?.contexts).toEqual([expect.objectContaining({ context, activityCount: 2 })]);
             }
         }
+
         const explanation = buildTrainingExplanationMetricPayload(docs as never, activities, nowMs).payload.current;
         expect(explanation).toMatchObject({ parentTrainingStressScore: 71.25, childTrainingStressScore: 71.25 });
         expect(explanation.sportLoads).toContainEqual(expect.objectContaining({
@@ -3964,6 +4190,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
             .map(item => [item.name, item.sport, item.context, item.zones, item.metrics] as const),
     ] as const)('builds %s with its own comparison, recorded metrics and preserved positive/zero/missing TSS', async (name, sport, context, zones, expectedMetricIds) => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload, buildTrainingExplanationMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [Date.UTC(2026, 6, 8), Date.UTC(2026, 3, 1)].flatMap(day => [
             createEvent(day, name, 'Garmin', {
                 [DataStrokeRateAvg.type]: 60, [DataAvgStrokeDistance.type]: 3,
@@ -3982,6 +4209,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
                 [DataHeartRateZoneOneDuration.type]: 0, [DataHeartRateZoneThreeDuration.type]: 0, [DataHeartRateZoneFiveDuration.type]: 0,
             }),
         ]);
+
         const activities = buildTrainingActivitySources(docs);
         const summary = buildTrainingSummaryMetricPayload(activities, nowMs);
         expect(summary.sourceEventCount).toBe(6);
@@ -3991,18 +4219,23 @@ describe('buildTrainingSummaryMetricPayload', () => {
         });
         expect(current?.contexts).toHaveLength(1);
         expect(current?.contexts[0]).toMatchObject({ context, activityCount: 3 });
+
         const metricValues = {
             distance: [5_000, 2], 'moving-time': [10_800, 3], 'elapsed-time': [10_800, 3],
             ascent: [120, 2], descent: [80, 2], 'descent-time': [240, 2], 'stroke-rate': [30, 2], 'stroke-distance': [1.5, 2],
         };
+
         expect(current?.contexts[0].metrics).toEqual(expectedMetricIds.map(metric => ({
             metric, value: metricValues[metric][0], sourceActivityCount: metricValues[metric][1],
         })));
         expect(summary.payload.disciplines.find(item => item.discipline === 'other-training')?.current28d.activityCount).toBe(0);
+
         const build = buildTrainingBuildComparisonMetricPayload(activities, {
             trainingSettings: { buildBenchmarks: { [sport]: { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 3, 30) } } },
         }, nowMs).payload.disciplines.find(item => item.discipline === sport);
+
         expect(build?.status).toBe('ready');
+
         for (const window of [build?.current, build?.benchmark]) {
             expect(window).toMatchObject({ activityCount: 3, durationSeconds: 10_800,
                 trainingStressScore: 71.25, trainingStressScoreEventCount: 2, durability: null,
@@ -4013,6 +4246,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
             });
             expect(window?.contexts).toEqual(current?.contexts);
         }
+
         const explanation = buildTrainingExplanationMetricPayload(docs as never, activities, nowMs).payload.current;
         expect(explanation).toMatchObject({ parentTrainingStressScore: 71.25, childTrainingStressScore: 71.25,
             childActivityCount: 3, childLoadActivityCount: 2,
@@ -4028,14 +4262,18 @@ describe('buildTrainingSummaryMetricPayload', () => {
         ...APPROVED_OTHER_TRAINING_NAMES.map(name => ({ name, sport: 'other-training', context: 'other-training' })),
     ])('keeps $name saved load and elapsed time in its mix-only context', async ({ name, sport, context }) => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload, buildTrainingExplanationMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [71.25, 0, undefined].map(score => createEvent(Date.UTC(2026, 6, 8), name, 'Garmin', {
             ...(score === undefined ? {} : { 'Training Stress Score': score }),
             [DataDistance.type]: 2_000, [DataAscent.type]: 120,
             [DataPowerZoneOneDuration.type]: 300, [DataPowerZoneFiveDuration.type]: 500,
         }));
+
         const activities = buildTrainingActivitySources(docs);
+
         const current = buildTrainingSummaryMetricPayload(activities, nowMs).payload.disciplines
             .find(item => item.discipline === sport)?.current28d;
+
         expect(current).toMatchObject({ activityCount: 3, durationSeconds: 10_800,
             easySeconds: 0, moderateSeconds: 0, hardSeconds: 0,
             contexts: [{ context, profile: 'general', activityCount: 3, metrics: [
@@ -4052,6 +4290,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
     it('summarizes floor climbing with recorded ascent, saved load and power-first intensity', async () => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload, buildTrainingExplanationMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [Date.UTC(2026, 6, 8), Date.UTC(2026, 3, 1)].flatMap(day => [
             createEvent(day, 'Floor Climbing', 'Garmin', {
                 [DataDistance.type]: 2_000, [DataDescent.type]: 120, [DataAscent.type]: 120,
@@ -4070,6 +4309,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
                 [DataHeartRateZoneFiveDuration.type]: 0,
             }),
         ]);
+
         const activities = buildTrainingActivitySources(docs);
         const summary = buildTrainingSummaryMetricPayload(activities, nowMs);
         expect(summary.sourceEventCount).toBe(6);
@@ -4104,34 +4344,41 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
     it('keeps missing wheelchair load and intensity unavailable while counting recorded volume', async () => {
         const { buildTrainingSummaryMetricPayload, buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
+
         const activities = buildTrainingActivitySources([createEvent(Date.UTC(2026, 6, 8), 'Wheelchair Racing', 'Polar', {
             [DataHeartRateZoneOneDuration.type]: 0,
             [DataHeartRateZoneThreeDuration.type]: 0,
             [DataHeartRateZoneFiveDuration.type]: 0,
         })]);
+
         const current = buildTrainingSummaryMetricPayload(activities, nowMs).payload.disciplines
             .find(item => item.discipline === 'wheelchair')?.current28d;
+
         expect(current).toMatchObject({ activityCount: 1, durationSeconds: 3_600, easySeconds: 0, moderateSeconds: 0, hardSeconds: 0 });
         expect(current?.contexts[0].metrics).toEqual([
             { metric: 'moving-time', value: 3_600, sourceActivityCount: 1 },
             { metric: 'elapsed-time', value: 3_600, sourceActivityCount: 1 },
         ]);
+
         const build = buildTrainingBuildComparisonMetricPayload(activities, {
             trainingSettings: { buildBenchmarks: { wheelchair: {
                 mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 3, 30),
             } } },
         }, nowMs).payload.disciplines.find(item => item.discipline === 'wheelchair');
+
         expect(build?.current).toMatchObject({ activityCount: 1, trainingStressScore: null, trainingStressScoreEventCount: 0, intensitySourceEventCount: 0 });
     });
 
     it('keeps generic fitness and known unmodeled sports visible as volume-only training', async () => {
         const { buildTrainingSummaryMetricPayload } = await import('./derived-metrics.service');
         const currentDay = Date.UTC(2026, 6, 8);
+
         const result = buildTrainingSummaryMetricPayload(buildTrainingActivitySources([
             createEvent(currentDay, ActivityTypes.Training, 'Suunto'),
             createEvent(currentDay, 'Chores' as ActivityTypes, 'Garmin'),
             createEvent(currentDay, ActivityTypes.Triathlon, 'Garmin'),
         ]), nowMs);
+
         const fitness = result.payload.disciplines.find(item => item.discipline === 'fitness-gym');
         const other = result.payload.disciplines.find(item => item.discipline === 'other-training');
 
@@ -4164,6 +4411,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
     it('keeps the longest MTB jump as a maximum without scaling the normalized baseline', async () => {
         const { buildTrainingSummaryMetricPayload } = await import('./derived-metrics.service');
+
         const docs = [
             createEvent(Date.UTC(2026, 6, 8), ActivityTypes.DownhillCycling, 'Garmin', {
                 [DataJumpDistanceMax.type]: 4.2,
@@ -4187,8 +4435,10 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
         const result = buildTrainingSummaryMetricPayload(buildTrainingActivitySources(docs), nowMs);
         const cycling = result.payload.disciplines.find(item => item.discipline === 'cycling');
+
         const currentMetric = cycling?.current28d.contexts[0]?.metrics
             .find(metric => metric.metric === 'max-jump-distance');
+
         const baselineMetric = cycling?.baseline28d.contexts[0]?.metrics
             .find(metric => metric.metric === 'max-jump-distance');
 
@@ -4208,10 +4458,12 @@ describe('buildTrainingSummaryMetricPayload', () => {
 describe('training explanation and durability metrics', () => {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const eventDoc = (id: string, data: Record<string, unknown>) => ({ id, data: () => data });
+
     const activityDoc = (id: string, eventID: string, data: Record<string, unknown>) => ({
         id,
         data: () => ({ eventID, ...data }),
     });
+
     const aerobicEvidence = (
         decouplingPercent: number,
         overrides: Record<string, unknown> = {},
@@ -4221,6 +4473,7 @@ describe('training explanation and durability metrics', () => {
         const secondHalfHeartRateBpm = 105;
         const secondHalfEfficiency = 1 - (decouplingPercent / 100);
         const secondHalfOutput = secondHalfEfficiency * secondHalfHeartRateBpm;
+
         return {
             protocolVersion: DURABILITY_PROTOCOL_VERSION,
             sourceFingerprint: 'durability-v1:0000000000000001',
@@ -4262,8 +4515,10 @@ describe('training explanation and durability metrics', () => {
             buildTrainingExplanationMetricPayload,
             joinTrainingActivitySources,
         } = await import('./derived-metrics.service');
+
         const nowMs = Date.UTC(2026, 6, 14, 12);
         const currentDayMs = Date.UTC(2026, 6, 12, 8);
+
         const eventDocs = [
             eventDoc('current', {
                 name: 'Current brick',
@@ -4278,6 +4533,7 @@ describe('training explanation and durability metrics', () => {
             eventDoc('merged', { startDate: currentDayMs, isMerge: true, stats: { 'Training Stress Score': 999 } }),
             eventDoc('missing-date', { stats: { 'Training Stress Score': 999 } }),
         ];
+
         const activityDocs = [
             activityDoc('run', 'current', {
                 startDate: currentDayMs,
@@ -4289,6 +4545,7 @@ describe('training explanation and durability metrics', () => {
             activityDoc('future-child', 'future', { startDate: nowMs + DAY_MS, type: ActivityTypes.Running, stats: {} }),
             activityDoc('merged-child', 'merged', { startDate: currentDayMs, type: ActivityTypes.Running, stats: {} }),
         ];
+
         const activities = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
         const result = buildTrainingExplanationMetricPayload(eventDocs as never, activities, nowMs);
 
@@ -4330,15 +4587,20 @@ describe('training explanation and durability metrics', () => {
         const { buildTrainingExplanationMetricPayload, joinTrainingActivitySources } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 14, 12);
         const startDate = Date.UTC(2026, 6, 12, 8);
+
         const types = [...new Set(TRAINING_SPORT_DEFINITIONS.flatMap(sport =>
             sport.contexts.flatMap(context => [...context.activityTypes])))];
+
         const events = [eventDoc('zero-training', { startDate, stats: { 'Training Stress Score': 0 } })];
+
         const activities = types.map((type, index) => activityDoc(`zero-${index}`, 'zero-training', {
             startDate, type, stats: { 'Training Stress Score': 0 },
         }));
+
         const result = buildTrainingExplanationMetricPayload(
             events as never, joinTrainingActivitySources(activities as never, events as never), nowMs,
         );
+
         expect(result.payload.current).toMatchObject({
             parentTrainingStressScore: 0,
             childTrainingStressScore: 0,
@@ -4355,10 +4617,12 @@ describe('training explanation and durability metrics', () => {
         const { buildTrainingExplanationMetricPayload, joinTrainingActivitySources } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 14, 12);
         const startDate = Date.UTC(2026, 6, 12, 8);
+
         const events = [eventDoc('training-day', {
             startDate,
             stats: { 'Training Stress Score': 180 },
         })];
+
         const activities = [
             activityDoc('row', 'training-day', { startDate, type: ActivityTypes.Rowing, stats: { 'Training Stress Score': 50 } }),
             activityDoc('strength', 'training-day', { startDate, type: ActivityTypes.StrengthTraining, stats: { 'Training Stress Score': 70 } }),
@@ -4371,6 +4635,7 @@ describe('training explanation and durability metrics', () => {
             joinTrainingActivitySources(activities as never, events as never),
             nowMs,
         );
+
         const sportLoads = result.payload.current.sportLoads;
 
         expect(sportLoads.map(({ sport, label }) => ({ sport, label }))).toEqual([
@@ -4446,7 +4711,9 @@ describe('training explanation and durability metrics', () => {
             buildTrainingBuildComparisonMetricPayload,
             buildTrainingDurabilityMetricPayload,
         } = await import('./derived-metrics.service');
+
         const nowMs = Date.UTC(2026, 6, 14, 12);
+
         const makeActivity = (
             id: string,
             startDate: number,
@@ -4462,8 +4729,10 @@ describe('training explanation and durability metrics', () => {
                 },
             }),
         });
+
         const currentDates = [Date.UTC(2026, 6, 10), Date.UTC(2026, 6, 12)];
         const baselineDates = [Date.UTC(2026, 5, 10), Date.UTC(2026, 4, 10), Date.UTC(2026, 3, 10)];
+
         const docs = [
             ...currentDates.map((date, index) => makeActivity(`current-${index}`, date, aerobicEvidence(3 + index * 2))),
             ...baselineDates.map((date, index) => makeActivity(`baseline-${index}`, date, aerobicEvidence(4 + index * 2))),
@@ -4523,6 +4792,7 @@ describe('training explanation and durability metrics', () => {
             }), ActivityTypes.OpenWaterSwimming),
             makeActivity('future', nowMs + DAY_MS, aerobicEvidence(999)),
         ];
+
         const activities = buildTrainingActivitySources(docs);
         const result = buildTrainingDurabilityMetricPayload(activities, nowMs);
         const running = result.payload.scopes.find(item => item.scope === 'running')!;
@@ -4566,6 +4836,7 @@ describe('training explanation and durability metrics', () => {
                 },
             },
         }, nowMs);
+
         const runningBuild = comparison.payload.disciplines.find(item => item.discipline === 'running')!;
         expect(runningBuild.current?.durability?.summaries[0].sampleCount).toBe(3);
         expect(runningBuild.durabilityComparisons[0]).toMatchObject({
@@ -4577,11 +4848,13 @@ describe('training explanation and durability metrics', () => {
     it.each([ActivityTypes.DownhillCycling, ActivityTypes['Enduro MTB'], RefinedTypes.EEnduroMTB])('rejects legacy eligible %s evidence but retains explicit unsupported-context evidence', async (activityType) => {
         const { aggregatePersistedTrainingDurability } = await import('./derived-metrics.service');
         const startDate = Date.UTC(2026, 6, 10);
+
         const legacyEligible = aerobicEvidence(4, {
             discipline: 'cycling',
             outputSource: 'power',
             outputUnit: 'W',
         });
+
         const explicitUnsupported = {
             ...legacyEligible,
             sourceFingerprint: 'durability-v1:0000000000000003',
@@ -4599,6 +4872,7 @@ describe('training explanation and durability metrics', () => {
             },
             evidence: null,
         };
+
         const source = (id: string, durability: unknown) => buildTrainingActivitySources([{
             id,
             data: () => ({
@@ -4629,6 +4903,7 @@ describe('training explanation and durability metrics', () => {
 
     it.each([RefinedTypes.BMX, RefinedTypes.Kickbiking, RefinedTypes.ObstacleRacing])('omits persisted specialist durability for %s', async (activityType) => {
         const { aggregatePersistedTrainingDurability } = await import('./derived-metrics.service');
+
         const activity = buildTrainingActivitySources([eventDoc('unsupported-specialist', {
             startDate: Date.UTC(2026, 6, 12),
             stats: {
@@ -4639,6 +4914,7 @@ describe('training explanation and durability metrics', () => {
                 }),
             },
         })]);
+
         expect(aggregatePersistedTrainingDurability(activity).coverage).toMatchObject({
             candidateActivityCount: 0, evidenceActivityCount: 0, eligibleActivityCount: 0,
         });
@@ -4646,10 +4922,12 @@ describe('training explanation and durability metrics', () => {
 
     it.each([RefinedTypes.TrackRunning, RefinedTypes.UltraRunning, RefinedTypes.CrosscountryRunning])('accepts existing protocol-qualified durability for %s', async (activityType) => {
         const { aggregatePersistedTrainingDurability } = await import('./derived-metrics.service');
+
         const activity = buildTrainingActivitySources([eventDoc('supported-running', {
             startDate: Date.UTC(2026, 6, 12),
             stats: { [DataActivityTypes.type]: [activityType], [DataDurabilityEvidence.type]: aerobicEvidence(4) },
         })]);
+
         expect(aggregatePersistedTrainingDurability(activity).coverage).toMatchObject({
             candidateActivityCount: 1, evidenceActivityCount: 1, eligibleActivityCount: 1,
         });
@@ -4658,11 +4936,13 @@ describe('training explanation and durability metrics', () => {
     it('keeps steady Cycling contexts eligible while excluding Enduro and Downhill evidence', async () => {
         const { buildTrainingDurabilityMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 14, 12);
+
         const eligibleCyclingEvidence = aerobicEvidence(4, {
             discipline: 'cycling',
             outputSource: 'power',
             outputUnit: 'W',
         });
+
         const unsupportedGravityEvidence = aerobicEvidence(0, {
             discipline: 'cycling',
             outputSource: 'power',
@@ -4681,6 +4961,7 @@ describe('training explanation and durability metrics', () => {
             },
             evidence: null,
         });
+
         const activityTypes = [
             ActivityTypes.Cycling,
             ActivityTypes.IndoorCycling,
@@ -4694,6 +4975,7 @@ describe('training explanation and durability metrics', () => {
             RefinedTypes.EEnduroMTB,
             ActivityTypes.DownhillCycling,
         ];
+
         const docs = activityTypes.map((activityType, index) => eventDoc(`cycling-context-${index}`, {
             startDate: Date.UTC(2026, 6, 12),
             stats: {
@@ -4733,7 +5015,9 @@ describe('training explanation and durability metrics', () => {
             aggregatePersistedTrainingDurability,
             buildTrainingDurabilityMetricPayload,
         } = await import('./derived-metrics.service');
+
         const startDate = Date.UTC(2026, 6, 10);
+
         const activities = buildTrainingActivitySources([
             eventDoc('run', {
                 startDate,
@@ -4764,6 +5048,7 @@ describe('training explanation and durability metrics', () => {
     it('does not present a context from one historical block as the athlete usual', async () => {
         const { buildTrainingDurabilityMetricPayload } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 6, 14, 12);
+
         const docs = [
             eventDoc('sparse-current', {
                 startDate: Date.UTC(2026, 6, 10),
@@ -4800,6 +5085,7 @@ describe('activity-level Training sources and swimming performance', () => {
         id,
         data: () => ({ eventID, ...data }),
     });
+
     const eventDoc = (id: string, data: Record<string, unknown>) => ({ id, data: () => data });
 
     it.each(['Brick Training', 'Pool Triathlon', 'Offroad Triathlon', 'Offroad Duathlon'])(
@@ -4808,9 +5094,11 @@ describe('activity-level Training sources and swimming performance', () => {
             const startDate = Date.UTC(2026, 6, 8);
             const nowMs = Date.UTC(2026, 6, 10, 12);
             const events = [eventDoc('combined', { startDate, stats: { 'Training Stress Score': 90 } })];
+
             const docs = [activityDoc('whole-recording', 'combined', {
                 startDate, type: sport, stats: { [DataDuration.type]: 6_000, 'Training Stress Score': 90 },
             })];
+
             const activities = joinTrainingActivitySources(docs as never, events as never);
             const summary = buildTrainingSummaryMetricPayload(activities, nowMs);
             expect(summary.sourceEventCount).toBe(0);
@@ -4829,11 +5117,14 @@ describe('activity-level Training sources and swimming performance', () => {
             buildTrainingSummaryMetricPayload,
             joinTrainingActivitySources,
         } = await import('./derived-metrics.service');
+
         const startDate = Date.UTC(2026, 6, 8, 8);
+
         const eventDocs = [
             eventDoc('triathlon', { startDate, name: 'A race' }),
             eventDoc('merged', { startDate, isMerge: true }),
         ];
+
         const activityDocs = [
             activityDoc('swim-leg', 'triathlon', { startDate, type: ActivityTypes.Swimming, stats: { [DataDuration.type]: 1_000 } }),
             activityDoc('bike-leg', 'triathlon', { startDate, type: ActivityTypes.MountainBiking, stats: { [DataDuration.type]: 2_000 } }),
@@ -4844,14 +5135,17 @@ describe('activity-level Training sources and swimming performance', () => {
         ];
 
         const activities = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+
         const classifiedActivities = joinTrainingActivitySources(
             activityDocs as never,
             eventDocs as never,
             { includeUnclassified: false },
         );
+
         const summary = buildTrainingSummaryMetricPayload(activities, Date.UTC(2026, 6, 10, 12));
         const durability = aggregatePersistedTrainingDurability(activities);
         const durabilityMetric = buildTrainingDurabilityMetricPayload(activities, Date.UTC(2026, 6, 10, 12));
+
         const buildComparison = buildTrainingBuildComparisonMetricPayload(
             activities,
             {},
@@ -4903,16 +5197,20 @@ describe('activity-level Training sources and swimming performance', () => {
             buildTrainingSummaryMetricPayload,
             joinTrainingActivitySources,
         } = await import('./derived-metrics.service');
+
         const startDate = Date.UTC(2026, 6, 10, 8);
+
         const eventDocs = [eventDoc('parent', {
             startDate,
             endDate: startDate + (10 * 60 * 60 * 1000),
             stats: { [DataDuration.type]: 36_000, 'Training Stress Score': 500 },
         })];
+
         const activityDocs = [activityDoc('leg', 'parent', {
             type: ActivityTypes.Running,
             stats: {},
         })];
+
         const sources = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
 
         expect(sources[0].startMs).toBe(startDate);
@@ -4935,18 +5233,22 @@ describe('activity-level Training sources and swimming performance', () => {
             buildTrainingCapacityMetricPayload,
             joinTrainingActivitySources,
         } = await import('./derived-metrics.service');
+
         const nowMs = Date.UTC(2026, 6, 14, 12);
         const startDate = Date.UTC(2026, 6, 10, 8);
+
         const eventDocs = [eventDoc('parent', {
             startDate,
             sourceServiceName: 'GarminAPI',
             creator: { name: 'Edge MTB' },
         })];
+
         const activityDocs = [activityDoc('leg', 'parent', {
             startDate,
             type: ActivityTypes.Cycling,
             stats: { [DataFTP.type]: 222 },
         })];
+
         const sources = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
         const capacity = buildTrainingCapacityMetricPayload(sources, nowMs);
 
@@ -4961,12 +5263,14 @@ describe('activity-level Training sources and swimming performance', () => {
         const nowMs = Date.UTC(2026, 6, 14, 12);
         const poolDate = Date.UTC(2026, 6, 7, 8);
         const openDate = Date.UTC(2026, 6, 8, 8);
+
         const events = [
             eventDoc('pool-one', { startDate: poolDate }),
             eventDoc('pool-two', { startDate: poolDate }),
             eventDoc('open', { startDate: openDate }),
             eventDoc('future', { startDate: nowMs + 10_000 }),
         ];
+
         const activities = [
             activityDoc('pool-one-leg', 'pool-one', {
                 startDate: poolDate,
@@ -5004,6 +5308,7 @@ describe('activity-level Training sources and swimming performance', () => {
             joinTrainingActivitySources(activities as never, events as never),
             nowMs,
         );
+
         const populatedPool = result.payload.weeks.find(week => week.environment === 'pool' && week.activityCount > 0);
         const populatedOpen = result.payload.weeks.find(week => week.environment === 'open-water' && week.activityCount > 0);
 
@@ -5033,11 +5338,13 @@ describe('activity-level Training sources and swimming performance', () => {
         const raceDate = Date.UTC(2026, 3, 20, 8);
         const benchmarkDate = Date.UTC(2026, 2, 15, 8);
         const currentDate = Date.UTC(2026, 5, 15, 8);
+
         const events = [
             eventDoc('triathlon-race', { startDate: raceDate, name: 'Spring triathlon', tags: ['rAcE'] }),
             eventDoc('benchmark-swim', { startDate: benchmarkDate }),
             eventDoc('current-swim', { startDate: currentDate }),
         ];
+
         const activities = [
             activityDoc('race-swim-one', 'triathlon-race', {
                 startDate: raceDate, type: ActivityTypes.Swimming,
@@ -5064,7 +5371,9 @@ describe('activity-level Training sources and swimming performance', () => {
                 stats: { [DataSwimDistance.type]: 3_000, [DataDuration.type]: 3_900, [DataSwimPaceAvg.type]: 115 },
             }),
         ];
+
         const joined = joinTrainingActivitySources(activities as never, events as never);
+
         const result = buildTrainingBuildComparisonMetricPayload(joined, {
             trainingSettings: {
                 buildBenchmarks: {
@@ -5164,19 +5473,23 @@ describe('startDerivedMetricsProcessing', () => {
         vi.useFakeTimers();
         const requestAtMs = Date.UTC(2026, 9, 17, 10);
         vi.setSystemTime(requestAtMs);
+
         const coordinatorSnapshot = { exists: true, data: () => ({
             status: 'queued', generation: 42, eventMutationVersion: 7,
             startedAtMs: requestAtMs - 120_000, dirtyMetricKinds: [DERIVED_METRIC_KINDS.Form],
         }) };
+
         const defaultGet = hoisted.transactionGet.getMockImplementation()!;
         hoisted.transactionGet.mockImplementation(async (ref: unknown) => {
             if (ref === hoisted.coordinatorRef) {
                 return coordinatorSnapshot;
             }
+
             // Reading the owner guard can also wait behind concurrent writes.
             if (ref === hoisted.userRootRef) {
                 vi.setSystemTime(Date.now() + 10_000);
             }
+
             return defaultGet(ref);
         });
         hoisted.runTransaction.mockImplementation(async (callback: (transaction: unknown) => Promise<void>) => {
@@ -5310,9 +5623,11 @@ describe('startDerivedMetricsProcessing', () => {
             if (ref === hoisted.userRootRef) {
                 return { exists: true, data: () => ({}) };
             }
+
             if (ref === hoisted.tombstoneRef) {
                 return { exists: true, data: () => ({ expireAt: { toMillis: () => Date.now() + 60_000 } }) };
             }
+
             return { exists: false, data: () => undefined };
         });
         hoisted.transactionGet.mockResolvedValueOnce({
@@ -5367,8 +5682,10 @@ describe('abandonDerivedMetricsProcessingAfterWriteBlock', () => {
             await callback(transaction); // Aborted optimistic attempt, not a committed write.
             await callback(transaction);
         });
+
         const result = await abandonDerivedMetricsProcessingAfterWriteBlock('user-1', 42,
             [DERIVED_METRIC_KINDS.Form], 'synthetic write block');
+
         expect(result.requeued).toBe(false);
         expect(hoisted.enqueueDerivedMetricsTask).not.toHaveBeenCalled();
     });
@@ -5475,6 +5792,7 @@ describe('abandonDerivedMetricsProcessingAfterWriteBlock', () => {
 
     it('retries requeue finalization when the transaction guard clears after a blocked transaction', async () => {
         const { abandonDerivedMetricsProcessingAfterWriteBlock } = await import('./derived-metrics.service');
+
         const coordinatorSnapshot = {
             exists: true,
             data: () => ({
@@ -5486,6 +5804,7 @@ describe('abandonDerivedMetricsProcessingAfterWriteBlock', () => {
                 startedAtMs: Date.now(),
             }),
         };
+
         hoisted.transactionGet
             .mockResolvedValueOnce(coordinatorSnapshot)
             .mockResolvedValueOnce({ exists: true, data: () => ({}) })
@@ -5605,8 +5924,10 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
             startedAtMs: offset === null ? null : now + offset,
             requestedAtMs: now - 1_200_000, dirtyMetricKinds: [DERIVED_METRIC_KINDS.Form],
         }) });
+
         const response = await markDerivedMetricsDirtyAndMaybeQueue('user-1', [DERIVED_METRIC_KINDS.Acwr],
             { background: true, incrementEventMutationVersion: true });
+
         expect(response).toMatchObject({ queued: true, generation: 13 });
         expect(hoisted.transactionGetAll).toHaveBeenCalledTimes(metadataReads);
         expect(hoisted.enqueueDerivedMetricsTask.mock.calls).toEqual([
@@ -5650,6 +5971,7 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
         expect(response).toMatchObject({ queued: !background, generation: background ? 12 : 13 });
         const update = hoisted.transactionSet.mock.calls[0][1];
         expect(update.dirtyMetricKinds).toEqual(expect.arrayContaining([DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.Acwr]));
+
         if (background) {
             expect(update).not.toHaveProperty('buildNotBeforeMs');
             expect(update).not.toHaveProperty('requestedAtMs');
@@ -5668,6 +5990,7 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
         }) });
         await markDerivedMetricsDirtyAndMaybeQueue('user-1', [DERIVED_METRIC_KINDS.Form],
             { background, preserveWorkoutInputs: true });
+
         if (!background) {
             expect(hoisted.transactionSet).toHaveBeenCalledWith(hoisted.coordinatorRef,
                 expect.objectContaining({ pendingImmediate: true }), { merge: true });
@@ -5675,6 +5998,7 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
             // An identical recovery-only invalidation need not write; priority stays true.
             expect(hoisted.transactionSet).not.toHaveBeenCalled();
         }
+
         expect(hoisted.enqueueDerivedMetricsTask).not.toHaveBeenCalled();
     });
 
@@ -5874,6 +6198,7 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
         hoisted.transactionGet.mockImplementation(async (ref: unknown) => {
             if (ref === hoisted.coordinatorRef) {
                 coordinatorReadCount += 1;
+
                 return coordinatorReadCount === 1
                     ? {
                         exists: true,
@@ -5894,12 +6219,15 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
                         }),
                     };
             }
+
             if (ref === hoisted.userRootRef) {
                 return { exists: true, data: () => ({}) };
             }
+
             if (ref === hoisted.tombstoneRef) {
                 return { exists: false, data: () => undefined };
             }
+
             return { exists: false, data: () => undefined };
         });
         hoisted.enqueueDerivedMetricsTask.mockRejectedValueOnce(new Error('transient task queue error'));
@@ -5972,9 +6300,11 @@ describe('markDerivedMetricsDirtyAndMaybeQueue', () => {
             if (ref === hoisted.userRootRef) {
                 return { exists: true, data: () => ({}) };
             }
+
             if (ref === hoisted.tombstoneRef) {
                 return { exists: true, data: () => ({ expireAt: { toMillis: () => Date.now() + 60_000 } }) };
             }
+
             return { exists: false, data: () => undefined };
         });
         hoisted.transactionGet.mockResolvedValueOnce({
@@ -6023,12 +6353,14 @@ describe('writeDerivedMetricSnapshotsReady', () => {
 
     function findPersistedPayload(metricKind: string): Record<string, unknown> {
         const call = hoisted.transactionSet.mock.calls.find((setCall) => setCall?.[1]?.metricKind === metricKind);
+
         return (call?.[1] || {}) as Record<string, unknown>;
     }
 
     it('uses modeled load for Form, ACWR and weekly load while retaining excluded workout volume', async () => {
         const { writeDerivedMetricSnapshotsReady } = await import('./derived-metrics.service');
         const nowMs = Date.UTC(2026, 0, 3, 12);
+
         const sources = [
             { id: 'corrected', load: 7.6, excluded: false },
             { id: 'zero', load: 0, excluded: false },
@@ -6037,11 +6369,14 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             const data = { startDate: Date.UTC(2026, 0, 3, 8), stats: {
                 'Training Stress Score': 87.3, [DataActivityTypes.type]: [ActivityTypes.Walking], [DataDuration.type]: 3600,
             } };
+
             attachEffectiveTrainingLoad(data, resolveEffectiveTrainingLoad(data,
                 { version: 1, revision: 1, excluded, controls: { leg: { override: load } } },
                 [{ id: 'leg', type: ActivityTypes.Walking, stats: data.stats }]));
+
             return { id, data: () => data };
         });
+
         await writeDerivedMetricSnapshotsReady('user-1', [DERIVED_METRIC_KINDS.Form,
             DERIVED_METRIC_KINDS.Acwr, DERIVED_METRIC_KINDS.MonotonyStrain, DERIVED_METRIC_KINDS.TrainingSummary],
         { formDocs: sources as never, trainingActivities: buildTrainingActivitySources(sources), recoveryNowDocs: [] },
@@ -6086,8 +6421,10 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             formDocs: [buildEventDoc({})], trainingActivityDocs: [buildEventDoc({})], trainingActivities: [],
         }, { buildAtMs: nowMs, builtFromEventMutationVersion: 7, workoutInputsVersion: 3 });
         const full = findPersistedPayload(kind);
+
         const seed = resolveTrainingBuildWorkoutSeed(full, { nowMs: nowMs + 1000, eventMutationVersion: 7,
             sourceVersion: 3, settingsKey: trainingBuildSettingsKey({}) });
+
         expect(seed).not.toBeNull();
         hoisted.transactionSet.mockClear();
         await writeDerivedMetricSnapshotsReady('user-1', [kind], { trainingBuildWorkoutSeed: seed },
@@ -6104,6 +6441,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const nowMs = Date.UTC(2026, 6, 14, 12);
         vi.useFakeTimers();
         vi.setSystemTime(nowMs);
+
         const trainingActivities = buildTrainingActivitySources([{
             id: 'run-1',
             data: () => ({
@@ -6164,10 +6502,13 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const { writeDerivedMetricSnapshotsReady } = await import('./derived-metrics.service');
         const sportsLib = await import('@sports-alliance/sports-lib');
         const originalFit = sportsLib.fitThreeDimensionalCapacityModel;
+
         const fitSpy = vi.spyOn(sportsLib, 'fitThreeDimensionalCapacityModel').mockImplementation((...args) => ({
             ...originalFit(...args), sourceFingerprint: 'x'.repeat(DERIVED_TRAINING_POWER_SYSTEMS_MAX_SNAPSHOT_BYTES),
         }));
+
         const nowMs = Date.UTC(2026, 6, 20, 12);
+
         const activities = buildTrainingActivitySources([{
             id: 'rowing-event',
             data: () => ({ startDate: Date.UTC(2026, 6, 19), stats: {
@@ -6175,6 +6516,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                 [POWER_CURVE_STAT_TYPE]: [{ duration: 180, power: 350 }],
             } }),
         }]);
+
         try {
             await expect(writeDerivedMetricSnapshotsReady('user-1', [
                 DERIVED_METRIC_KINDS.FormNow, DERIVED_METRIC_KINDS.TrainingPowerSystems,
@@ -6193,11 +6535,13 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const activityDayMs = Date.UTC(2026, 6, 19);
         vi.useFakeTimers();
         vi.setSystemTime(nowMs);
+
         const powerCurve = [
             { duration: 5, power: 900 },
             { duration: 180, power: 350 },
             { duration: 1_200, power: 260 },
         ];
+
         const trainingActivities = buildTrainingActivitySources([{
             id: 'cycling-event',
             data: () => ({
@@ -6270,6 +6614,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const { writeDerivedMetricSnapshotsReady } = await import('./derived-metrics.service');
         vi.useFakeTimers();
         vi.setSystemTime(Date.UTC(2026, 0, 3, 12, 0, 0));
+
         const formDocs = [
             buildEventDoc({
                 startDate: Date.UTC(2026, 0, 1, 8, 0, 0),
@@ -6421,6 +6766,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const { writeDerivedMetricSnapshotsReady } = await import('./derived-metrics.service');
         vi.useFakeTimers();
         vi.setSystemTime(Date.UTC(2026, 0, 10, 12, 0, 0));
+
         const formDocs = [
             buildEventDoc({
                 startDate: Date.UTC(2026, 0, 1, 8, 0, 0),
@@ -6503,6 +6849,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const { writeDerivedMetricSnapshotsReady } = await import('./derived-metrics.service');
         vi.useFakeTimers();
         vi.setSystemTime(Date.UTC(2026, 0, 3, 12, 0, 0));
+
         const formDocs = [
             buildEventDoc({
                 startDate: Date.UTC(2026, 0, 3, 8, 0, 0),
@@ -6560,22 +6907,27 @@ describe('writeDerivedMetricSnapshotsReady', () => {
         const { isMcpTrainingMetricPayloadReadable } = await import('../mcp/data.service');
         vi.useFakeTimers();
         vi.setSystemTime(Date.UTC(2026, 5, 30, 12));
+
         const formDocs = [buildEventDoc({ startDate: Date.UTC(2026, 5, 29, 8), stats: {
             [DataDuration.type]: 1500, [DataActivityTypes.type]: [ActivityTypes.Running],
             [DataHeartRateZoneOneDuration.type]: 100, [DataHeartRateZoneTwoDuration.type]: 200,
             [DataHeartRateZoneThreeDuration.type]: 300, [DataHeartRateZoneFourDuration.type]: 400,
             [DataHeartRateZoneFiveDuration.type]: 500,
         } })];
+
         const kinds = [DERIVED_METRIC_KINDS.IntensityDistribution, DERIVED_METRIC_KINDS.EasyPercent,
             DERIVED_METRIC_KINDS.HardPercent, DERIVED_METRIC_KINDS.TrainingSummary, DERIVED_METRIC_KINDS.TrainingBuildComparison];
+
         await writeDerivedMetricSnapshotsReady('user-1', kinds, {
             formDocs, trainingActivities: buildTrainingActivitySources(formDocs),
         }, { builtFromEventMutationVersion: 42 });
+
         for (const kind of kinds) {
             const snapshot = findPersistedPayload(kind);
             expect(snapshot.payload).toMatchObject({ intensityPolicyVersion: 1 });
             expect(isMcpTrainingMetricPayloadReadable(kind, snapshot.payload)).toBe(true);
         }
+
         expect(findPersistedPayload(DERIVED_METRIC_KINDS.EasyPercent).payload).toMatchObject({ value: 20 });
         expect(findPersistedPayload(DERIVED_METRIC_KINDS.HardPercent).payload).toMatchObject({ value: 60 });
     });
@@ -6666,20 +7018,25 @@ describe('writeDerivedMetricSnapshotsReady', () => {
 
 describe('source-specific intensity grouping', () => {
     const startDate = Date.UTC(2026, 5, 29, 8);
+
     const hrStats = {
         [DataHeartRateZoneOneDuration.type]: 100, [DataHeartRateZoneTwoDuration.type]: 200,
         [DataHeartRateZoneThreeDuration.type]: 300, [DataHeartRateZoneFourDuration.type]: 400,
         [DataHeartRateZoneFiveDuration.type]: 500,
     };
+
     it('retains both sources in a multisport event and counts its parent once', async () => {
         const { joinTrainingActivitySources, buildIntensityDistributionMetricPayload } = await import('./derived-metrics.service');
+
         const events = [
             { id: 'multi', data: () => ({ startDate, isMerge: true, mergeType: 'multi' }) },
             { id: 'benchmark', data: () => ({ startDate, isMerge: true, mergeType: 'benchmark' }) },
         ];
+
         const activity = (id: string, stats: Record<string, unknown>, eventID = 'multi', start = startDate) => ({
             id, data: () => ({ startDate: start, type: ActivityTypes.Running, eventID, stats }),
         });
+
         const activities = joinTrainingActivitySources([
             activity('power', { ...hrStats, [DataPowerZoneOneDuration.type]: 10,
                 [DataPowerZoneFourDuration.type]: 40, [DataPowerZoneFiveDuration.type]: 50 }),
@@ -6687,6 +7044,7 @@ describe('source-specific intensity grouping', () => {
             activity('excluded-only-week', {}, 'multi', startDate + 7 * 86400000),
             activity('benchmark-child', hrStats, 'benchmark'), activity('orphan', hrStats, 'missing-parent'),
         ], events);
+
         const result = buildIntensityDistributionMetricPayload(activities);
         expect(result.sourceEventCount).toBe(1);
         expect(result.payload.intensityPolicyVersion).toBe(1);
@@ -6708,16 +7066,20 @@ describe('source-specific intensity grouping', () => {
     it('uses the same HR grouping for weekly distribution, Training Mix and both build windows', async () => {
         const { buildIntensityDistributionMetricPayload, buildTrainingSummaryMetricPayload,
             buildTrainingBuildComparisonMetricPayload } = await import('./derived-metrics.service');
+
         const activities = buildTrainingActivitySources([startDate, Date.UTC(2026, 0, 30)].map((start, index) => ({
             id: `event-${index}`, data: () => ({ startDate: start,
                 stats: { ...hrStats, [DataActivityTypes.type]: [ActivityTypes.Running], [DataDuration.type]: 1500 } }),
         })));
+
         const nowMs = Date.UTC(2026, 5, 30, 12);
         const weekly = buildIntensityDistributionMetricPayload(activities).payload.weeks.at(-1);
         const mix = buildTrainingSummaryMetricPayload(activities, nowMs).payload.disciplines.find(d => d.discipline === 'running');
+
         const build = buildTrainingBuildComparisonMetricPayload(activities, { trainingSettings: { buildBenchmarks: {
             running: { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2026, 2, 10) },
         } } }, nowMs).payload.disciplines.find(d => d.discipline === 'running');
+
         const expected = { easySeconds: 300, moderateSeconds: 300, hardSeconds: 900 };
         expect(weekly).toMatchObject(expected);
         expect(mix?.current28d).toMatchObject(expected);
