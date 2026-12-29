@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, take } from 'rxjs';
@@ -7,7 +7,7 @@ import { Firestore, doc, getDocFromServer, runTransaction, serverTimestamp } fro
 import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   ANDROID_ACTIVITY_SYNC_CHANNEL, ANDROID_ACTIVITY_SYNC_KIND,
-  ANDROID_NOTIFICATION_DEVICE_LIMIT, type AndroidEnrollmentRequest, type AndroidEnrollmentResponse,
+  ANDROID_NOTIFICATION_DEVICE_LIMIT, type AndroidEnrollmentRequest, type AndroidEnrollmentResponse, type AndroidPushRegistration,
   ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, ANDROID_PUSH_TEST_CHANNEL, ANDROID_PUSH_TEST_KIND,
   isAndroidActivityEventId, isAndroidPushRegistration, isAndroidPushToken, type AndroidPushTestRequest,
 } from '@shared/android-push';
@@ -66,17 +66,18 @@ export class AndroidNotificationService {
   private readonly impersonating = signal(false);
   private readonly installation = signal(this.readInstallation());
   private readonly confirmed = signal(false);
-  private readonly categoryConsent = signal(false);
   private epoch = 0;
   private observation = 0;
   private refreshTask?: Promise<void>;
+  private waitingForConfig = false;
   private tokenTask?: Promise<string>;
   private readonly channels = new Map<string, Promise<boolean>>();
   private writeTask?: Promise<unknown>;
   private revokeTask?: Promise<boolean>;
 
-  readonly operation = signal<'enable' | 'disable' | 'test' | 'categories' | null>(null);
+  readonly operation = signal<'enable' | 'disable' | 'test' | null>(null);
   readonly message = signal('');
+  readonly deviceLimitReached = signal(false);
   readonly registered = computed(() => {
     const installation = this.installation();
     return !!installation && installation.uid === this.owner()?.uid && installation.state !== 'revoking';
@@ -93,10 +94,6 @@ export class AndroidNotificationService {
   });
   readonly canEnable = computed(() => this.state() === 'disabled' && !this.operation()
     && !this.registered() && this.installation()?.state !== 'revoking');
-  // The stored activitySync bit distinguishes a full installation from a legacy test-only one.
-  readonly categoryAlertsEnabled = computed(() => this.state() === 'enabled' && this.categoryConsent());
-  readonly canEnableCategoryAlerts = computed(() => this.state() === 'enabled' && !this.operation()
-    && this.config.androidPushEnabled() && !this.categoryConsent());
   readonly canInvite = computed(() => this.canEnable() && this.permission() === 'prompt');
   readonly canDisable = computed(() => !this.operation() && !this.impersonating()
     && !!this.owner() && this.installation()?.uid === this.owner()?.uid);
@@ -106,6 +103,12 @@ export class AndroidNotificationService {
 
   constructor() {
     if (!this.native) return;
+
+    // Remote Config can finish after the initial signed-in registration check.
+    effect(() => {
+      if (this.config.androidPushEnabled() && this.waitingForConfig) void this.resumeRegistration();
+    });
+
     const unregister = this.cleanup.register(async () => { await this.revoke(this.auth.currentUser); });
     const onResume = () => { if (!document.hidden) void this.refreshRegistration(); };
     window.addEventListener('focus', onResume);
@@ -189,6 +192,7 @@ export class AndroidNotificationService {
     if (owner !== this.owner()) {
       this.epoch++;
       this.owner.set(undefined);
+      this.deviceLimitReached.set(false);
       this.confirmed.set(false);
       this.message.set('');
     }
@@ -235,12 +239,52 @@ export class AndroidNotificationService {
     return this.tokenTask;
   }
 
+  private async resumeRegistration(): Promise<void> {
+    await this.refreshTask;
+
+    if (this.waitingForConfig) await this.refreshRegistration();
+  }
+
+  private async refreshToken(owner: FirebaseUserType, epoch: number, installation: Installation,
+    saved: AndroidPushRegistration): Promise<string | undefined> {
+    const token = await this.token();
+
+    if (!this.current(owner, epoch)) return;
+
+    if (token === saved.token) return saved.generation;
+
+    const generation = this.compatibility.createRandomUUID();
+
+    if (!generation) throw new Error('Could not update notification registration.');
+
+    const ref = this.registration(installation);
+
+    const exists = await runTransaction(this.firestore, async tx => {
+      const latest = (await tx.get(ref)).data();
+
+      if (!this.current(owner, epoch) || !isAndroidPushRegistration(latest)) return false;
+
+      if (latest.generation !== saved.generation) throw new Error('Notification registration changed.');
+
+      tx.update(ref, { token, generation, updatedAt: serverTimestamp() });
+
+      return true;
+    });
+
+    if (exists) return generation;
+
+    if (this.current(owner, epoch)) await this.revoke(owner);
+
+    return;
+  }
+
   refreshRegistration(): Promise<void> {
     if (!this.native || this.destroy.destroyed || this.owner() === undefined) return Promise.resolve();
     if (this.refreshTask) return this.refreshTask;
     if (this.operation()) return Promise.resolve();
     const owner = this.owner(), epoch = this.epoch;
     const refresh = async () => {
+      this.waitingForConfig = false;
       const installation = this.installation();
       if (installation && (installation.uid !== owner?.uid || installation.state === 'revoking' || this.impersonating())) {
         await this.revoke(this.impersonating() ? null : owner);
@@ -252,33 +296,51 @@ export class AndroidNotificationService {
       this.permission.set(permission);
       if (!installation || !owner) return;
       if (permission !== 'granted') { await this.revoke(owner); return; }
-      const ref = this.registration(installation);
-      const snapshot = await getDocFromServer(ref);
+
+      const snapshot = await getDocFromServer(this.registration(installation));
+
       if (!this.current(owner, epoch)) return;
       const saved = snapshot.data();
       if (!isAndroidPushRegistration(saved)) { await this.revoke(owner); return; }
 
-      // Existing consent and token rotation survive OS channel errors during refresh.
-      if (saved.activitySync) await this.ensureCategoryChannels().catch(() => undefined);
+      // A verified enrollment can use its saved token even if Android cannot return a fresh one.
+      if (saved.activitySync) {
+        await this.ensureCategoryChannels().catch(() => undefined);
 
-      if (!this.current(owner, epoch)) return;
-      this.categoryConsent.set(saved.activitySync === true);
+        if (!this.current(owner, epoch)) return;
 
-      if (saved.activitySync) void this.preferences?.initializeMorningCheckIn(owner.uid);
-      this.confirmed.set(true);
+        void this.preferences?.initializeMorningCheckIn(owner.uid);
+      }
+
+      const generation = await this.refreshToken(owner, epoch, installation, saved);
+
+      if (!generation || !this.current(owner, epoch)) return;
+
+      if (!saved.activitySync) {
+        this.confirmed.set(false);
+
+        if (!this.config.androidPushEnabled()) {
+          this.waitingForConfig = true;
+
+          return;
+        }
+
+        await this.ensureCategoryChannels();
+
+        // Omitting the token requires the existing generation. A remote disable always wins.
+        if (!this.current(owner, epoch) || !this.config.androidPushEnabled()
+          || !await this.enroll(owner, epoch, { installationId: installation.id, generation })) return;
+
+        if (!this.current(owner, epoch)) return;
+
+        void this.preferences?.initializeMorningCheckIn(owner.uid);
+      }
+
+      if (!this.confirmed()) this.message.set('');
+
       if (installation.state === 'enabling') this.saveInstallation({ ...installation, state: 'enabled' });
-      const token = await this.token();
-      if (!this.current(owner, epoch) || token === saved.token) return;
-      const generation = this.compatibility.createRandomUUID();
-      if (!generation) throw new Error('Could not update notification registration.');
-      const exists = await runTransaction(this.firestore, async tx => {
-        const latest = (await tx.get(ref)).data();
-        if (!this.current(owner, epoch) || !isAndroidPushRegistration(latest)) return false;
-        // An older rotation cannot overwrite a newer token, and a missing record can only be created by Enable.
-        if (latest.generation === saved.generation) tx.update(ref, { token, generation, updatedAt: serverTimestamp() });
-        return true;
-      });
-      if (!exists && this.current(owner, epoch)) await this.revoke(owner);
+
+      this.confirmed.set(true);
     };
     this.refreshTask = refresh().catch(() => {
       if (this.epoch === epoch) {
@@ -293,6 +355,7 @@ export class AndroidNotificationService {
     const owner = this.owner(), epoch = this.epoch;
     if (!owner || owner.uid !== expectedUid || !this.canEnable() || !this.current(owner, epoch)) return false;
     this.operation.set('enable');
+    this.deviceLimitReached.set(false);
     this.message.set('');
     let installation: Installation | undefined;
 
@@ -318,7 +381,6 @@ export class AndroidNotificationService {
       if (!await this.enroll(owner, epoch, { installationId: id, generation, token })) return false;
 
       this.saveInstallation({ ...installation, state: 'enabled' });
-      this.categoryConsent.set(true);
       void this.preferences?.initializeMorningCheckIn(owner.uid);
       this.confirmed.set(true);
       this.message.set('Notifications enabled on this device.');
@@ -327,7 +389,6 @@ export class AndroidNotificationService {
       if (this.current(owner, epoch)) this.message.set('Could not enable Android notifications. Please try again.');
       return false;
     } finally {
-      this.writeTask = undefined;
       if (installation && this.installation() === installation && this.current(owner, epoch)) {
         await this.revoke(owner);
       }
@@ -362,52 +423,23 @@ export class AndroidNotificationService {
       enrollment, { canExecute: () => this.current(owner, epoch) && this.config.androidPushEnabled() });
 
     this.writeTask = write;
-    const { data } = await write;
 
-    if (!this.current(owner, epoch)) return false;
-
-    if (data.status === 'enabled') return true;
-
-    if (data.status !== 'device_limit') throw new Error('Invalid notification enrollment.');
-
-    this.message.set(`You can enable alerts on up to ${ANDROID_NOTIFICATION_DEVICE_LIMIT} Android devices. Disable an Android device with category alerts in Notifications, then try again.`);
-
-    return false;
-  }
-
-  async enableCategoryAlerts(): Promise<boolean> {
-    const owner = this.owner(), installation = this.installation(), epoch = this.epoch;
-
-    if (!owner || !installation || !this.canEnableCategoryAlerts() || !this.current(owner, epoch)) return false;
-    this.operation.set('categories');
-    this.message.set('');
     try {
-      // A test-only installation already has permission. Verify it and create the channels before recording consent.
-      await this.refreshTask;
-      if (!this.current(owner, epoch)) return false;
-      const permission = await this.readPermission();
-      if (!this.current(owner, epoch)) return false;
-      this.permission.set(permission);
-      if (permission !== 'granted') return false;
-      await this.ensureCategoryChannels();
+      const { data } = await write;
 
       if (!this.current(owner, epoch)) return false;
-      const saved = (await getDocFromServer(this.registration(installation))).data();
 
-      if (!this.current(owner, epoch) || !isAndroidPushRegistration(saved)
-        || !await this.enroll(owner, epoch, { installationId: installation.id, generation: saved.generation })) return false;
-      this.categoryConsent.set(true);
-      this.message.set('Notifications are enabled on this device.');
+      this.deviceLimitReached.set(data.status === 'device_limit');
 
-      return true;
-    } catch {
-      if (this.current(owner, epoch)) this.message.set('Could not enable notifications. Please try again.');
+      if (data.status === 'enabled') return true;
+
+      if (data.status !== 'device_limit') throw new Error('Invalid notification enrollment.');
+
+      this.message.set(`You can enable notifications on up to ${ANDROID_NOTIFICATION_DEVICE_LIMIT} Android devices. Disable another Android device marked “Uses a device slot”, then try again. Select Show more devices if needed.`);
 
       return false;
     } finally {
-      this.writeTask = undefined;
-      this.operation.set(null);
-      void this.refreshRegistration();
+      if (this.writeTask === write) this.writeTask = undefined;
     }
   }
 
@@ -419,7 +451,6 @@ export class AndroidNotificationService {
     if (this.revokeTask) return this.revokeTask;
     this.epoch++;
     this.confirmed.set(false);
-    this.categoryConsent.set(false);
     const installation = this.installation();
     if (!installation) return Promise.resolve(true);
     const revoking: Installation = { ...installation, state: 'revoking' };
@@ -453,6 +484,7 @@ export class AndroidNotificationService {
     if (!this.canDisable()) return false;
     const owner = this.owner();
     this.operation.set('disable');
+    this.deviceLimitReached.set(false);
     this.message.set('');
     try {
       const revoked = await this.revoke(owner);

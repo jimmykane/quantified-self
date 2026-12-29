@@ -965,6 +965,20 @@ describe('UserSettingsComponent', () => {
         expect(mapPanel.hidden).toBe(false);
     });
 
+    it('brings the expanded Notifications panel into view on navigation without a second haptic', async () => {
+        await renderSettings();
+        const title = fixture.nativeElement.querySelector('#settings-notifications-title');
+
+        title.scrollIntoView = vi.fn();
+        queryParamMapSubject.next(convertToParamMap({ section: 'notifications' }));
+        fixture.detectChanges();
+        fixture.ngZone!.run(() => TestBed.tick());
+        expect(title.getAttribute('aria-expanded')).toBe('true');
+        expect(fixture.nativeElement.querySelector('#settings-notifications-content').hidden).toBe(false);
+        expect(title.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+        expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+    });
+
     it('should update the active section from account query param changes', async () => {
         await createSettings();
         component.activeSection = 'account';

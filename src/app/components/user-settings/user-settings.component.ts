@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Input, OnChanges, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, DOCUMENT, Injector, Input, OnChanges, OnDestroy, OnInit, afterNextRender, inject, signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -226,6 +226,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private readonly themeService = inject(AppThemeService);
   private readonly routeProgress = inject(RouteProgressService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   public readonly themePreference = this.themeService.themePreference;
   private themeSaveId = 0;
   private localeReloadPending = false;
@@ -886,6 +887,15 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     }
 
     if (this.isSettingsSection(section)) {
+      // A direct link can open this disclosure below the fold. Local toggles already set activeSection.
+      if (section === 'notifications' && this.activeSection !== section) {
+        afterNextRender(() => {
+          if (this.activeSection !== section) return;
+
+          this.injector.get(DOCUMENT).getElementById('settings-notifications-title')?.scrollIntoView?.({ block: 'start' });
+        }, { injector: this.injector });
+      }
+
       this.activeSection = section;
       return;
     }

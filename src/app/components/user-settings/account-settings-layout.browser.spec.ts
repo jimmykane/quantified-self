@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
-it('opens a single Account & settings destination with the profile editor visible above preferences', async () => {
+it('keeps the profile overview and a direct Notifications link in the account menu', async () => {
   const root = 'app-account-settings-layout-browser';
   await withAngularBrowser(new URL('./account-settings-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
     for (const [width, dark] of [[320, true], [1280, false]] as const) {
@@ -40,7 +40,8 @@ it('opens a single Account & settings destination with the profile editor visibl
       await activate('.sidenav-profile');
       await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings"]')`), 'account menu');
       await waitFor(() => evaluate(`document.querySelector('[role=menu]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'account menu animation to finish');
-      assert.equal(await evaluate(`document.querySelectorAll('[role=menu] a[href^="/settings"]').length`), 1);
+      assert.equal(await evaluate(`document.querySelectorAll('[role=menu] a[href^="/settings"]').length`), 2);
+      assert.ok(await evaluate(`document.querySelector('[role=menu] a[href="/settings?section=notifications"]').textContent.includes('Notifications')`));
       assert.ok(await evaluate(`document.querySelector('[role=menu] a[href="/settings"]').textContent.includes('Account & settings')`));
       await activate('[role=menu] a[href="/settings"]');
       await waitFor(() => evaluate('!!document.querySelector("app-user-settings .settings-overview")'), 'Settings route');
