@@ -36,6 +36,7 @@ const prerenderedPageSourcePatterns = [
   /^src\/app\/components\/policies\/policies\.component\.ts$/,
   /^src\/app\/components\/public-pricing\/public-pricing\.component\.ts$/,
   /^src\/app\/components\/whats-new\/whats-new-page\.component\.ts$/,
+  /^src\/app\/components\/press\/press-page\.component\.ts$/,
   /^src\/app\/components\/integrations\/integrations-hub-page\.component\.ts$/,
   /^src\/app\/components\/integrations\/provider-integration-page\.component\.ts$/,
   /^src\/app\/components\/features\/workout-data-comparison-page\.component\.ts$/,
