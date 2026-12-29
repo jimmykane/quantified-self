@@ -12,7 +12,7 @@ interface CellReading {
   textLeft: number;
 }
 
-it('aligns numeric activity readings with their column header and keeps exclusion icons visible', async () => {
+it('aligns numeric activity readings, keeps exclusion icons visible, and suppresses imported placeholder names', async () => {
   await withAngularBrowser(new URL('./event-table.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
     for (const width of [1280, 390]) {
       await send('Emulation.setDeviceMetricsOverride', {
@@ -21,6 +21,11 @@ it('aligns numeric activity readings with their column header and keeps exclusio
       await send('Page.navigate', { url });
       await waitFor(() => evaluate(`document.querySelectorAll('${root} td.mat-column-Distance .data-cell').length === 2`), 'two activity rows');
       await evaluate('document.fonts.ready.then(() => true)');
+
+      const activityNames = await evaluate(`(() => [...document.querySelectorAll('${root} td .activity-custom-name')].map(name => name.textContent.trim()))()`);
+      assert.deepEqual(activityNames, ['Afternoon ride'], `Only the custom name is displayed at ${width}px`);
+      assert.equal(await evaluate(`document.querySelectorAll('${root} td .activity-type-text').length`), 2);
+      assert.ok(!await evaluate(`document.querySelector('${root} table').textContent.includes('New Event')`));
 
       const columns: { distances: CellReading[]; ascents: CellReading[]; headerEdges: number[] } = await evaluate(`(() => {
         function measure(cell) {

@@ -508,7 +508,8 @@ export const uploadActivity = onRequest({
     }
 
     if (error instanceof HttpStatusError) {
-      response.status(error.status).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
+      const body = error.code ? { error: error.message, code: error.code } : { error: error.message };
+      response.status(error.status).json(body);
 
       return;
     }

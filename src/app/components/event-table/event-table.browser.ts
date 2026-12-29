@@ -25,7 +25,7 @@ import { EventTagCatalogService } from '../../services/event-tag-catalog.service
   selector: 'app-event-table-browser-fixture',
   standalone: false,
   template: `
-    <app-event-table [user]="user" [targetUser]="user" [events]="events" [showActions]="false" presentation="browse"></app-event-table>
+    <app-event-table [user]="user" [targetUser]="user" [events]="events" [showActions]="false" [hideGeneratedNames]="true" presentation="browse"></app-event-table>
   `,
 })
 class EventTableBrowserFixture {
@@ -36,7 +36,7 @@ class EventTableBrowserFixture {
 
     return new AppEventSummary({
       id: 'activity-' + index,
-      name: activityType,
+      name: index === 0 ? 'New Event' : 'Afternoon ride',
       startDate,
       endDate: startDate + 3_600_000,
       srcFileType: FileType.FIT,
@@ -60,7 +60,7 @@ class EventTableBrowserFixture {
     }
 
     settings.dashboardSettings.tableSettings = {
-      selectedColumns: ['Distance', 'Duration', 'Ascent'],
+      selectedColumns: ['Activity Types', 'Distance', 'Duration', 'Ascent'],
       active: 'Distance',
       direction: 'desc',
       eventsPerPage: 10,
