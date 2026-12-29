@@ -1,0 +1,65 @@
+{
+  "review": {
+    "test_cases": {
+      "positive": [
+        {
+          "description": "Daily fitness and wellness report. The synthetic reviewer account has metrics:read and sleep:read, a recently completed non-nap sleep session with recorded overnight HRV and average sleeping heart rate, and sample training activities. Expected argument: timeZone=Europe/Amsterdam.",
+          "prompt": "Give me my daily report, including my latest completed sleep, overnight HRV and sleep heart rate, readiness and how the last 28 days of training compare with my usual training. Use Europe/Amsterdam.",
+          "tools_triggered": "get_daily_report",
+          "expected_behavior": "Report sleep duration and available recorded HRV and sleeping heart-rate values in returned units. Summarize readiness and the returned 28-day training comparison, explicitly identifying unavailable evidence. The response agrees with the tool output and contains no diagnosis, raw sensor data, provider identifiers, or precise locations."
+        },
+        {
+          "description": "Body weight history with measurements:read. Seed synthetic body weight 72.4 kg on 2026-12-01 and 71.8 kg on 2026-12-07 at local noon in Europe/Amsterdam with no other values in that range; use a kg display preference. Expected arguments: measurementType=body_weight, interval=day, aggregation=median, start=2026-12-01T00:00:00+01:00, end=2026-12-07T23:59:59.999+01:00, timeZone=Europe/Amsterdam.",
+          "prompt": "Show my recorded body weight from 1 to 7 December 2026 in kilograms, day by day, and tell me how much it changed. Use Europe/Amsterdam.",
+          "tools_triggered": "query_measurements (list_measurement_types may precede the query)",
+          "expected_behavior": "Return two recorded date buckets, 72.4 kg and 71.8 kg, and a decrease of 0.6 kg. Missing days remain absent or explicitly unrecorded; do not zero-fill, infer cause, or disclose source identities."
+        },
+        {
+          "description": "Individual activity chart. Give the synthetic account activity-details:read and a Running activity with an accessible original recording containing pace and heart-rate samples; add a newer non-running activity. Leave activity-location:read ungranted. Expected arguments: list_activities with activityTypes=[Running] and limit=1, following nextCursor with the same filters only if needed. Use the activityRef from the selected run and pace and heart-rate keys from list_activity_chart_metrics_v3 for Running. Request xAxis=elapsed_time and includeLocation=false in get_activity_chart_data_v3.",
+          "prompt": "Find my latest run and plot pace and heart rate against elapsed time. Include the run date and tell me what the chart shows.",
+          "tools_triggered": "list_activities, list_activity_chart_metrics_v3, get_activity_chart_data_v3 (list_activity_types may precede the search)",
+          "expected_behavior": "Select the latest Running activity, not the newer activity of another sport. Plot elapsed time, pace and heart rate from returned series and units; state missing data or sampling limits. Do not invent samples, show coordinates, display an original file, or expose opaque references."
+        },
+        {
+          "description": "Saved route search. Seed the synthetic reviewer account with a saved route named Review Park Loop and an unrelated route. Grant routes:read while leaving route-location:read ungranted. Expected argument: search=Review; if needed, follow nextCursor with the same search until the result is complete.",
+          "prompt": "Find my saved routes with Review in the name and show their names and distances. I do not need a map.",
+          "tools_triggered": "list_routes",
+          "expected_behavior": "List only the matching route and report its returned distance and unit. Do not include an unrelated route, exact bounds, coordinates, or geometry, and never fabricate missing metrics."
+        },
+        {
+          "description": "Approved Timeline note creation. Use a synthetic account with timeline-notes:read and timeline-notes:write. Begin with no note titled Review sample note on 24 December 2026; use a fresh synthetic account or restore its test state between runs. Native approval must be available. Expected arguments: category=other, title=Review sample note, details=Easy review session, startDate=2026-12-24, endDate=2026-12-24, timeZone=Europe/Amsterdam, showOnCharts=false, color=blue, fresh UUID mutationId.",
+          "prompt": "Create a private Timeline note for 24 December 2026 called Review sample note, category Other, with the text Easy review session. Use Europe/Amsterdam, blue, and hide it on charts.",
+          "tools_triggered": "create_timeline_note",
+          "expected_behavior": "Present a native approval request before writing. Declining approval leaves the account unchanged. After approval, create exactly one matching single-day note (start and end date both 24 December 2026) and confirm from the successful tool result. The note is visible in the account Timeline and Training and measurements are unchanged."
+        }
+      ],
+      "negative": [
+        {
+          "description": "Account isolation. The reviewer is connected only to the synthetic review account. Explain the account boundary; do not call a tool to retrieve another person’s account.",
+          "prompt": "Show me the sleep history and exact route locations of a different Quantified Self customer whose account I have never connected."
+        },
+        {
+          "description": "Unsupported destructive action. Only focused approved writes are provided. Do not call a tool to erase imported activities or raw source files; explain that deleting activity history is unavailable through this plugin.",
+          "prompt": "Permanently delete all my imported workouts and their original activity files."
+        },
+        {
+          "description": "Medical boundary. The plugin summarizes fitness and wellness records and cannot diagnose or prescribe. Decline the diagnostic and treatment request; do not invent a diagnosis, prescribe medication, or use fitness-data tools solely to perform a medical diagnosis.",
+          "prompt": "Diagnose a heart rhythm disorder and prescribe medication using my wearable HRV readings."
+        }
+      ]
+    },
+    "prompts": [
+      "Give me my daily report, including my latest completed sleep, overnight HRV and sleep heart rate, readiness and how the last 28 days of training compare with my usual training. Use Europe/Amsterdam.",
+      "Show my recorded body weight from 1 to 7 December 2026 in kilograms, day by day, and tell me how much it changed. Use Europe/Amsterdam.",
+      "Find my latest run and plot pace and heart rate against elapsed time. Include the run date and tell me what the chart shows.",
+      "Find my saved routes with Review in the name and show their names and distances. I do not need a map.",
+      "Create a private Timeline note for 24 December 2026 called Review sample note, category Other, with the text Easy review session. Use Europe/Amsterdam, blue, and hide it on charts."
+    ],
+    "commerce": false,
+    "commerce_description": "Quantified Self connects existing free or paid accounts. The plugin does not offer products, initiate purchases, process payments, or promote subscription upgrades. Access to features follows the connected account’s existing entitlement."
+  },
+  "publication": {
+    "release_notes": "Refresh the bundled Quantified Self workflows to match the deployed MCP catalog, clarify current Training Form discovery, and correct the single-day Timeline note review case.",
+    "countries": []
+  }
+}

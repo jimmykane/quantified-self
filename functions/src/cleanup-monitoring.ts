@@ -6,6 +6,7 @@ export type CleanupProvider = 'GarminAPI' | 'SuuntoApp' | 'COROSAPI' | 'WahooAPI
 
 type CleanupOutcome = 'started' | 'acknowledged' | 'completed' | 'partial' | 'retry'
   | 'deferred' | 'superseded' | 'failed' | 'remote_unconfirmed' | 'manual_review';
+
 export type CleanupLane = 'operational' | 'subscription' | 'explicit' | 'health_projection'
   | 'route_restore' | 'queue_release' | 'wahoo_release' | 'scheduler';
 
@@ -68,6 +69,7 @@ export function cleanupAge(value: unknown, nowMs = Date.now()): number | undefin
     const ms = typeof value === 'number' ? value
       : value && typeof (value as { toMillis?: unknown }).toMillis === 'function'
         ? (value as { toMillis: () => number }).toMillis() : NaN;
+
     return Number.isFinite(ms) && ms > 0 && ms <= nowMs ? nowMs - ms : undefined;
   } catch { return undefined; }
 }
@@ -76,10 +78,12 @@ export function cleanupAge(value: unknown, nowMs = Date.now()): number | undefin
 export async function observeAccountCleanup<T>(timestamp: unknown, work: () => Promise<T>): Promise<T> {
   const eventMs = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
   cleanupObservation('account', 'all', 'started', 'scheduler', cleanupAge(eventMs));
+
   try {
     const result = await work();
     // Helpers and the Delete User Data extension have independent obligations.
     cleanupObservation('account', 'all', 'acknowledged', 'scheduler', cleanupAge(eventMs));
+
     return result;
   } catch (error) {
     cleanupObservation('account', 'all', 'failed', 'scheduler', cleanupAge(eventMs));
@@ -94,11 +98,13 @@ export function observeRemoteCleanup(service: unknown, outcome: {
 }, flow: 'account' | 'disconnect', lane: CleanupLane = 'scheduler'): void {
   if (outcome.skippedByCondition) return;
   const provider = cleanupProvider(service);
+
   if (outcome.partnerDeauthorizeFailed > 0
     || (typeof outcome.tokenCount === 'number' && typeof outcome.partnerDeauthorizeAttempted === 'number'
       && outcome.tokenCount > outcome.partnerDeauthorizeAttempted && !outcome.preservedTokenCount)) {
     cleanupObservation(flow, provider, 'remote_unconfirmed', lane);
   }
+
   if (!['partial', 'completed', 'no_tokens_found'].includes(outcome.localCleanupStatus)) return;
   cleanupObservation(flow, provider, outcome.preservedTokenCount && outcome.preservedTokenCount > 0 ? 'deferred'
     : outcome.localCleanupStatus === 'partial' ? 'partial'

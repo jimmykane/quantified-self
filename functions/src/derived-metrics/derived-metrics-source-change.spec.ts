@@ -8,8 +8,10 @@ describe('derived source invalidation', () => {
             expect(hasDerivedMetricsHealthSource({ metricIds: [metric] }, undefined)).toBe(true);
             expect(hasDerivedMetricsHealthSource(undefined, { metricIds: [metric] })).toBe(true);
         }
+
         const dailyHr = { metricIds: ['heart_rate'], sampleChunkIds: ['chunk'],
             source: { provider: 'GarminAPI', sourceRecordType: 'garmin_daily' } };
+
         expect(hasDerivedMetricsHealthSource(dailyHr, undefined)).toBe(true);
         expect(hasDerivedMetricsHealthSource(undefined, dailyHr)).toBe(true);
         expect(hasDerivedMetricsHealthSource({ ...dailyHr, sampleChunkIds: [] }, undefined)).toBe(false);
@@ -32,6 +34,7 @@ describe('derived source invalidation', () => {
     it('invalidates load edits and explicit identity reset, but ignores revision-only bookkeeping', () => {
         const before = { revision: 1, controls: {}, excluded: false };
         expect(hasDerivedMetricSourceChange('training-load', before, { ...before, revision: 2, updatedAt: 100 })).toBe(false);
+
         for (const patch of [{ excluded: true }, { controls: { leg: { override: 0 } } }, { resetUnmatched: true }])
             expect(hasDerivedMetricSourceChange('training-load', before, { ...before, ...patch })).toBe(true);
     });
@@ -46,6 +49,7 @@ describe('derived source invalidation', () => {
     it('ignores Health watermarks but retains source, date and measurement changes', () => {
         const data = { source: { provider: 'SuuntoApp', maxObservedRevisionOrder: 1 } };
         expect(hasDerivedMetricSourceChange('health', data, { source: { ...data.source, maxObservedRevisionOrder: 2 } })).toBe(false);
+
         for (const update of [{ metrics: [{ value: 1 }] }, { calendarDate: '2026-09-01' }, { source: { accountKey: 'different' } }]) {
             expect(hasDerivedMetricSourceChange('health', data, update)).toBe(true);
         }
@@ -57,6 +61,7 @@ describe('derived source invalidation', () => {
     it('invalidates changed Garmin HR samples through the parent content digest, while ignoring retry watermarks', () => {
         const before = { metricIds: ['heart_rate'], sampleChunkIds: ['chunk'], source: {
             provider: 'GarminAPI', sourceRecordType: 'garmin_daily', revision: { digest: 'before' }, maxObservedRevisionOrder: 1 } };
+
         expect(hasDerivedMetricSourceChange('health', before, { ...before, source: { ...before.source, revision: { digest: 'after' } } })).toBe(true);
         expect(hasDerivedMetricSourceChange('health', before, { ...before, source: { ...before.source, maxObservedRevisionOrder: 2 } })).toBe(false);
         expect(hasDerivedMetricSourceChange('health', before, { ...before, sampleChunkIds: [] })).toBe(true);

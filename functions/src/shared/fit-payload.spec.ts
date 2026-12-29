@@ -10,6 +10,7 @@ function createSyntheticFitPayload(dataBytes: Buffer): Buffer {
     result.writeUInt32LE(dataBytes.length, 4); // data size
     result.write('.FIT', 8, 'ascii');
     dataBytes.copy(result, headerSize);
+
     // Keep CRC bytes as zero for this synthetic fixture
     return result;
 }
@@ -29,6 +30,7 @@ describe('normalizeDownloadedFitPayload', () => {
     ])('unwraps a multipart %s part and returns the embedded FIT payload', (contentType) => {
         const fitPayload = createSyntheticFitPayload(Buffer.from([0xaa, 0xbb, 0xcc, 0xdd]));
         const boundary = '------WebKitFormBoundaryTestBoundary';
+
         const multipartPayload = Buffer.concat([
             Buffer.from(
                 `${boundary}\r\n` +
@@ -52,6 +54,7 @@ describe('normalizeDownloadedFitPayload', () => {
     ])('unwraps mixed-case multipart headers with %s and parameters', (contentType) => {
         const fitPayload = createSyntheticFitPayload(Buffer.from([0x01, 0x02, 0x03, 0x04]));
         const boundary = '------WebKitFormBoundaryCaseInsensitive';
+
         const multipartPayload = Buffer.concat([
             Buffer.from(
                 `${boundary}\r\n` +
@@ -76,6 +79,7 @@ describe('normalizeDownloadedFitPayload', () => {
         const fitPayload = createSyntheticFitPayload(Buffer.from([0xaa, 0xbb, 0xcc, 0xdd]));
         const truncatedFit = fitPayload.subarray(0, fitPayload.length - 2);
         const boundary = '------WebKitFormBoundaryTruncatedFit';
+
         const multipartPayload = Buffer.concat([
             Buffer.from(
                 `${boundary}\r\n` +
@@ -101,6 +105,7 @@ describe('normalizeDownloadedFitPayload', () => {
     ])('does not unwrap an unsupported multipart media type %s', (contentType) => {
         const fitPayload = createSyntheticFitPayload(Buffer.from([0x01, 0x02]));
         const boundary = '------UnsupportedTypeBoundary';
+
         const multipartPayload = Buffer.concat([
             Buffer.from(`${boundary}\r\n`
                 + 'Content-Disposition: form-data; name="file"; filename="sample.fit"\r\n'
@@ -119,6 +124,7 @@ describe('normalizeDownloadedFitPayload', () => {
         'application/octet-stream', 'application/vnd.ant.fit',
     ])('does not unwrap a multipart %s part without its matching boundary', (contentType) => {
         const fitPayload = createSyntheticFitPayload(Buffer.from([0x01, 0x02]));
+
         const multipartPayload = Buffer.concat([
             Buffer.from('------ExpectedBoundary\r\n'
                 + 'Content-Disposition: form-data; name="file"; filename="sample.fit"\r\n'

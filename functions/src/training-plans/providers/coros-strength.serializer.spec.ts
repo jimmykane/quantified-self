@@ -5,6 +5,7 @@ import { assessPlannedWorkoutProviderMappingV1 } from '../../../../shared/planne
 
 const options = { athleteId: 100, workoutId: 2000, title: 'Synthetic strength day', localDate: '2026-10-01',
   lastModifiedDate: '2026-09-24T10:00:00', allowDegraded: false };
+
 const details = { version: 1 as const, workoutId: 'lift', revision: 1, exercises: [{ id: 'squat', name: 'スクワット 🏋️',
   sets: [{ id: 'one', ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80.25, restAfterSeconds: 120 },
     { id: 'two', ending: { kind: 'repetitions' as const, repetitions: 8 }, externalLoadKg: 0 }] },
@@ -53,6 +54,7 @@ describe('COROS strength — API Reference V2.0.6 §6.1 synthetic contract', () 
   it('preserves the canonical 100-projected-node limit, including optional rest', () => {
     const maximum = { ...details, exercises: [{ id: 'plank', name: 'Plank', sets: Array.from({ length: 50 }, (_, i) => ({
       id: `set-${i}`, ending: { kind: 'time', seconds: 30 }, restAfterSeconds: 10 })) }] };
+
     expect(serializeCorosStrengthPlanV1(maximum, options).artifact.Workouts[0].Structure).toHaveLength(50);
     expect(() => serializeCorosStrengthPlanV1({ ...maximum, exercises: [...maximum.exercises,
       { id: 'extra', name: 'Squat', sets: [{ id: 'extra-set', ending: { kind: 'time', seconds: 30 } }] }] }, options)).toThrow();
@@ -68,6 +70,7 @@ describe('COROS strength — API Reference V2.0.6 §6.1 synthetic contract', () 
       ],
     }, { athleteId: 100, sourceWorkoutId: 'strength-one', title: 'Strength day', localDate: '2026-10-01',
       lastModifiedDate: '2026-09-24T10:00:00', allowDegraded: false });
+
     expect(result.level).toBe('exact');
     expect(result.artifact.Workouts[0]).toMatchObject({ WorkoutType: 'strength', Structure: [
       { Name: 'Back squat', Length: { Unit: 'Reps', Value: 5 }, Rest: { Unit: 'Second', Value: 120 },

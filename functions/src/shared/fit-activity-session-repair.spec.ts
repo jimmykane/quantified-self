@@ -12,12 +12,16 @@ describe('shared missing FIT activity Session repair', () => {
     const before = readFitMessages(input), after = readFitMessages(output);
     expect(after.issues).toEqual([]);
     const session = after.messages.find(m => m.globalMessageNumber === 18)!;
+
     const val = (n: number, type = 6, size: 1 | 2 | 4 = 4) => readFitUnsignedField(
       session.fields.find(f => f.fieldNumber === n), type, size, session.littleEndian);
+
     expect([val(2), val(253), val(7), val(8), val(9), val(11, 4, 2), val(26, 4, 2), val(5, 0, 1)])
       .toEqual([1000, 1400, 400000, 398000, 120000, 50, 2, 5]);
+
     const withoutNewSummary = (ms: typeof before.messages) => ms.filter(m => m.globalMessageNumber !== 18)
       .map(m => m.globalMessageNumber === 34 ? { ...m, fields: m.fields.filter(f => f.fieldNumber !== 1) } : m);
+
     expect(withoutNewSummary(after.messages)).toEqual(withoutNewSummary(before.messages));
     expect(after.messages.at(-1)!.globalMessageNumber).toBe(34);
     expect(FitActivitySessionRepair.createCopy(output)).toBe(output);
@@ -60,6 +64,7 @@ describe('shared missing FIT activity Session repair', () => {
 
   it('does not repair corrupt or truncated inputs', () => {
     const corrupt = sessionlessFixture(); corrupt[corrupt.length - 1] ^= 1;
+
     for (const input of [corrupt, corrupt.subarray(0, -8), Buffer.alloc(0)]) {
       expect(FitActivitySessionRepair.createCopy(input)).toBe(input);
     }

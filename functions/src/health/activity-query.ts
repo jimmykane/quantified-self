@@ -125,13 +125,16 @@ const EVENT_PROVIDER_METADATA = Object.freeze([
     { documentID: ServiceNames.COROSAPI, provider: HEALTH_PROVIDERS.COROSAPI },
     { documentID: ServiceNames.WahooAPI, provider: HEALTH_PROVIDERS.WahooAPI },
 ] satisfies readonly { documentID: string; provider: HealthProvider }[]);
+
 const EVENT_PROVIDER_ACCOUNT_FIELDS = Object.freeze([
     'userID',
     'serviceUserID',
     'serviceUserName',
     'serviceOpenId',
 ]);
+
 const EVENT_PROVIDER_METADATA_READ_BATCH_SIZE = 512;
+
 const EVENT_PROVIDER_METADATA_FIELD_MASK = Object.freeze([
     'serviceName',
     ...EVENT_PROVIDER_ACCOUNT_FIELDS,
@@ -144,6 +147,7 @@ export class ActivityHealthQueryValidationError extends Error {
 function isPlainObject(value: unknown): value is Record<string, unknown> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
     const prototype = Object.getPrototypeOf(value);
+
     return prototype === Object.prototype || prototype === null;
 }
 
@@ -151,25 +155,33 @@ function normalizeRequest(value: unknown): ActivityHealthRangeRequest {
     if (!isPlainObject(value)) {
         throw new ActivityHealthQueryValidationError('Health activity query must be an object.');
     }
+
     const keys = Object.keys(value).sort();
     const expectedKeys = ['endTimeMs', 'metricId', 'startTimeMs'];
+
     if (keys.length !== expectedKeys.length || keys.some((key, index) => key !== expectedKeys[index])) {
         throw new ActivityHealthQueryValidationError('Health activity query has unknown or missing fields.');
     }
+
     if (!isActivityHealthMetricId(value.metricId)) {
         throw new ActivityHealthQueryValidationError('Unsupported Health activity metric.');
     }
+
     if (!Number.isSafeInteger(value.startTimeMs) || !Number.isSafeInteger(value.endTimeMs)) {
         throw new ActivityHealthQueryValidationError('Health activity timestamps must be integer milliseconds.');
     }
+
     const startTimeMs = value.startTimeMs as number;
     const endTimeMs = value.endTimeMs as number;
+
     if (startTimeMs < 0 || endTimeMs < startTimeMs) {
         throw new ActivityHealthQueryValidationError('Health activity timestamp range is invalid.');
     }
+
     if (endTimeMs - startTimeMs > ACTIVITY_HEALTH_MAX_RANGE_MS) {
         throw new ActivityHealthQueryValidationError('Health activity timestamp range is too large.');
     }
+
     return { metricId: value.metricId, startTimeMs, endTimeMs };
 }
 
@@ -178,6 +190,7 @@ async function defaultReadPage(
     request: ActivityHealthQueryPageRequest,
 ): Promise<ActivityHealthQueryPageDocument[]> {
     const collection = db.collection('users').doc(request.userID).collection(request.collectionId);
+
     let query: admin.firestore.Query = collection
         .where(request.timestampField, '>=', request.startTimeMs)
         .where(request.timestampField, '<=', request.endTimeMs)
@@ -186,10 +199,13 @@ async function defaultReadPage(
         .orderBy(request.statisticField, 'asc')
         .orderBy(FieldPath.documentId(), 'asc')
         .select(...request.selectedFields);
+
     if (request.cursor) {
         query = query.startAfter(request.cursor as admin.firestore.QueryDocumentSnapshot);
     }
+
     const snapshot = await query.limit(request.fetchLimit).get();
+
     return snapshot.docs.map(documentSnapshot => ({
         id: documentSnapshot.id,
         data: documentSnapshot.data(),
@@ -205,30 +221,41 @@ function nestedValue(data: Record<string, unknown>, dottedPath: string): unknown
 
 function finitePositiveMetricValue(metricId: ActivityHealthMetricId, rawValue: unknown): number | null {
     const candidate = isPlainObject(rawValue) ? rawValue.value : rawValue;
+
     if (typeof candidate !== 'number' || !Number.isFinite(candidate) || candidate <= 0) return null;
+
     const data = metricId === HEALTH_METRIC_IDS.BodyWeight
         ? new DataWeight(candidate)
         : new DataVO2Max(candidate);
+
     return data.isValueTypeValid(candidate) ? data.getValue() : null;
 }
 
 function timestampMillis(value: unknown): number | null {
     if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
+
     if (value instanceof Date) {
         const timeMs = value.getTime();
+
         return Number.isSafeInteger(timeMs) && timeMs >= 0 ? timeMs : null;
     }
+
     if (value instanceof Timestamp) return value.toMillis();
+
     if (isPlainObject(value) && typeof value.toMillis === 'function') {
         const timeMs = (value.toMillis as () => unknown)();
+
         return typeof timeMs === 'number' && Number.isSafeInteger(timeMs) && timeMs >= 0 ? timeMs : null;
     }
+
     if (isPlainObject(value)
         && Number.isSafeInteger(value.seconds)
         && Number.isSafeInteger(value.nanoseconds)) {
         const timeMs = Number(value.seconds) * 1000 + Math.floor(Number(value.nanoseconds) / 1_000_000);
+
         return Number.isSafeInteger(timeMs) && timeMs >= 0 ? timeMs : null;
     }
+
     return null;
 }
 
@@ -238,17 +265,23 @@ function safeString(value: unknown): string {
 
 function safeMetadataIdentifier(value: unknown): string {
     if (typeof value === 'number' && Number.isSafeInteger(value)) return `${value}`;
+
     return safeString(value);
 }
 
 function providerFromValues(values: readonly string[]): HealthProvider | null {
     for (const value of values) {
         const normalized = value.toLowerCase();
+
         if (normalized.includes('garmin')) return HEALTH_PROVIDERS.GarminAPI;
+
         if (normalized.includes('suunto')) return HEALTH_PROVIDERS.SuuntoApp;
+
         if (normalized.includes('coros')) return HEALTH_PROVIDERS.COROSAPI;
+
         if (normalized.includes('wahoo')) return HEALTH_PROVIDERS.WahooAPI;
     }
+
     return null;
 }
 
@@ -258,6 +291,7 @@ function explicitServiceValues(data: Record<string, unknown>): string[] {
 
 function sourceValues(data: Record<string, unknown>): string[] {
     const creator = isPlainObject(data.creator) ? data.creator : {};
+
     return [
         safeString(data.sourceServiceName),
         safeString(data.serviceName),
@@ -272,6 +306,7 @@ function providerSource(document: ActivityHealthQueryPageDocument): {
     sourceAccountSeed: readonly string[];
 } | null {
     const explicitProvider = providerFromValues(explicitServiceValues(document.data));
+
     if (explicitProvider) {
         return { provider: explicitProvider, sourceAccountSeed: sourceValues(document.data) };
     }
@@ -282,15 +317,19 @@ function providerSource(document: ActivityHealthQueryPageDocument): {
             sourceAccountSeed: document.trustedProviderMetadata.sourceAccountSeed,
         };
     }
+
     if (document.trustedProviderMetadata?.status === 'ambiguous') return null;
 
     const creator = isPlainObject(document.data.creator) ? document.data.creator : {};
+
     const creatorValues = [
         safeString(creator.manufacturer),
         safeString(creator.name),
         safeString(creator.serialNumber),
     ].filter(Boolean);
+
     const creatorProvider = providerFromValues(creatorValues);
+
     return creatorProvider
         ? { provider: creatorProvider, sourceAccountSeed: creatorValues }
         : null;
@@ -303,6 +342,7 @@ function providerMetadataSourceAccountSeed(
     const accountValues = EVENT_PROVIDER_ACCOUNT_FIELDS
         .map(field => safeMetadataIdentifier(data[field]))
         .filter(Boolean);
+
     return ['event_provider_metadata', provider, ...accountValues];
 }
 
@@ -313,6 +353,7 @@ export async function readTrustedEventProviderMetadata(
     const unresolvedDocuments = request.documents.filter(document => (
         providerFromValues(explicitServiceValues(document.data)) === null
     ));
+
     if (unresolvedDocuments.length === 0) return new Map();
 
     const candidates = unresolvedDocuments.flatMap(document => EVENT_PROVIDER_METADATA.map(metadata => ({
@@ -326,11 +367,14 @@ export async function readTrustedEventProviderMetadata(
             .collection('metaData')
             .doc(metadata.documentID),
     })));
+
     const snapshots: admin.firestore.DocumentSnapshot[] = [];
+
     for (let index = 0; index < candidates.length; index += EVENT_PROVIDER_METADATA_READ_BATCH_SIZE) {
         const refs = candidates
             .slice(index, index + EVENT_PROVIDER_METADATA_READ_BATCH_SIZE)
             .map(candidate => candidate.ref);
+
         snapshots.push(...await db.getAll(...refs, {
             fieldMask: [...EVENT_PROVIDER_METADATA_FIELD_MASK],
         }));
@@ -340,11 +384,14 @@ export async function readTrustedEventProviderMetadata(
         provider: HealthProvider;
         sourceAccountSeed: readonly string[];
     }[]>();
+
     candidates.forEach((candidate, index) => {
         const snapshot = snapshots[index];
+
         if (!snapshot?.exists) return;
         const data = snapshot.data() || {};
         const declaredServiceName = safeString(data.serviceName);
+
         if (declaredServiceName && declaredServiceName !== candidate.metadata.documentID) return;
         const eventMatches = matches.get(candidate.eventID) || [];
         eventMatches.push({
@@ -360,6 +407,7 @@ export async function readTrustedEventProviderMetadata(
             ? { status: 'resolved', ...eventMatches[0] }
             : { status: 'ambiguous' });
     });
+
     return result;
 }
 
@@ -378,16 +426,21 @@ function projectDocument(
     const observedAtMs = timestampMillis(
         document.data[plan.observationTimestampField] ?? document.data[plan.timestampField],
     );
+
     const value = finitePositiveMetricValue(metricId, nestedValue(document.data, `stats.${plan.statisticKey}`));
+
     if (observedAtMs === null || value === null) return null;
 
     const source = providerSource(document);
+
     if (!source) return null;
     const provider = source.provider;
     const sourceAccountKey = `workout_${digest(userID, provider, ...source.sourceAccountSeed)}`;
+
     const discipline = metricId === HEALTH_METRIC_IDS.Vo2Max
         ? resolveTrainingDisciplineFromActivityType(document.data.type) || 'other'
         : null;
+
     const semanticVariant = metricId === HEALTH_METRIC_IDS.BodyWeight
         ? ACTIVITY_HEALTH_SOURCE_KINDS.WorkoutProfileContext
         : `${ACTIVITY_HEALTH_SOURCE_KINDS.WorkoutImported}_${discipline}`;
@@ -421,6 +474,7 @@ function buildResult(
     const projected = observations[0]?.metricId === HEALTH_METRIC_IDS.Vo2Max
         ? collapseConsecutiveWorkoutVo2Observations(observations)
         : observations;
+
     return {
         observations: projected,
         complete,
@@ -436,19 +490,24 @@ export async function readActivityHealthRange(
     dependencies: ActivityHealthQueryDependencies = {},
 ): Promise<ActivityHealthRangeResult> {
     const uid = `${userID || ''}`.trim();
+
     if (!uid) throw new ActivityHealthQueryValidationError('Authenticated user is required.');
     const request = normalizeRequest(queryValue);
     const plan = ACTIVITY_HEALTH_QUERY_PLANS[request.metricId];
     const db = dependencies.db || admin.firestore();
     const readPage = dependencies.readPage || (pageRequest => defaultReadPage(db, pageRequest));
+
     const readProviderMetadata = dependencies.readProviderMetadata
         || (dependencies.readPage
             ? async () => new Map<string, ActivityHealthTrustedProviderMetadata>()
             : metadataRequest => readTrustedEventProviderMetadata(db, metadataRequest));
+
     const pageSize = dependencies.limits?.pageSize || ACTIVITY_HEALTH_QUERY_PAGE_SIZE;
     const maxCandidates = dependencies.limits?.maxCandidates || ACTIVITY_HEALTH_MAX_CANDIDATES;
+
     const maxProjectedOutputBytes = dependencies.limits?.maxProjectedOutputBytes
         || ACTIVITY_HEALTH_MAX_PROJECTED_OUTPUT_BYTES;
+
     const observations: ActivityHealthObservation[] = [];
     let candidateCount = 0;
     let cursor: unknown | null = null;
@@ -463,10 +522,13 @@ export async function readActivityHealthRange(
             cursor,
             fetchLimit: pageSize,
         });
+
         const documentsWithinCandidateBudget = documents.slice(0, Math.max(0, maxCandidates - candidateCount));
+
         const providerMetadata = request.metricId === HEALTH_METRIC_IDS.BodyWeight
             ? await readProviderMetadata({ userID: uid, documents: documentsWithinCandidateBudget })
             : new Map<string, ActivityHealthTrustedProviderMetadata>();
+
         for (const rawDocument of documents) {
             if (candidateCount >= maxCandidates) {
                 return buildResult(
@@ -476,16 +538,20 @@ export async function readActivityHealthRange(
                     candidateCount,
                 );
             }
+
             const document = providerMetadata.has(rawDocument.id)
                 ? { ...rawDocument, trustedProviderMetadata: providerMetadata.get(rawDocument.id) }
                 : rawDocument;
+
             candidateCount += 1;
             cursor = document.cursor;
             const observation = projectDocument(uid, request.metricId, plan, document);
+
             if (!observation
                 || observation.observedAtMs < request.startTimeMs
                 || observation.observedAtMs > request.endTimeMs) continue;
             const nextObservationBytes = serializedUtf8Bytes(observation) + (observations.length > 0 ? 1 : 0);
+
             if (observationBytes + nextObservationBytes + ACTIVITY_HEALTH_RESULT_ENVELOPE_RESERVE_BYTES
                 > maxProjectedOutputBytes) {
                 return buildResult(
@@ -495,6 +561,7 @@ export async function readActivityHealthRange(
                     candidateCount,
                 );
             }
+
             observations.push(observation);
             observationBytes += nextObservationBytes;
         }
@@ -502,6 +569,7 @@ export async function readActivityHealthRange(
         if (documents.length < pageSize) {
             return buildResult(observations, true, null, candidateCount);
         }
+
         if (candidateCount >= maxCandidates || !cursor) {
             return buildResult(
                 observations,

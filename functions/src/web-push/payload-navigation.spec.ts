@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { buildPushTestPayload, WEB_PUSH_ORIGINS } from '../../../shared/web-push';
 import { buildHistoryNotificationPayload } from '../../../shared/history-import-notifications';
@@ -13,6 +15,7 @@ const activity: ActivityPushEntry = {
   eventID: 'event/id ?&', service: ServiceNames.GarminAPI, queueId: 'queue', queueRevision: null,
   queueCreatedAt: 1, startMs: 1, endMs: 2, connectedAtMs: 0, connectionGeneration: 'connection',
 };
+
 const cases = [
   { name: 'connection attention', path: `/services?serviceName=${encodeURIComponent(ServiceNames.GarminAPI)}`, build: (origin: string) => connectionNotificationPayload(origin, [ServiceNames.GarminAPI]) },
   { name: 'grouped connection attention', path: '/services', build: (origin: string) => connectionNotificationPayload(origin, [ServiceNames.GarminAPI, ServiceNames.SuuntoApp]) },

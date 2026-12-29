@@ -48,7 +48,9 @@ export type StoredServiceToken =
   | Auth2ServiceTokenInterface
   | GarminAPIAuth2ServiceTokenInterface
   | WahooAPIAuth2ServiceTokenInterface;
+
 type QueryDocumentSnapshot = admin.firestore.QueryDocumentSnapshot;
+
 type DocumentSnapshot = admin.firestore.DocumentSnapshot;
 
 const ACCOUNT_DELETION_DEAUTH_REFRESH_BUFFER_MS = 60_000;
@@ -80,6 +82,7 @@ function observePartnerRevocationFailure(serviceName: ServiceNames, reason: Serv
       break;
   }
 }
+
 export type MissingTokensBehavior = 'throw' | 'ignore';
 
 export interface RefreshFailureDetails {
@@ -238,18 +241,23 @@ function normalizeErrorString(value: unknown): string | null {
   }
 
   const trimmed = value.trim();
+
   return trimmed.length ? trimmed : null;
 }
 
 function getErrorStatusCode(error: any): number | null {
   const rawStatusCode = error?.statusCode || error?.output?.statusCode;
+
   if (typeof rawStatusCode === 'number' && Number.isFinite(rawStatusCode)) {
     return rawStatusCode;
   }
+
   if (typeof rawStatusCode === 'string' && rawStatusCode.trim().length > 0) {
     const parsed = Number(rawStatusCode);
+
     return Number.isFinite(parsed) ? parsed : null;
   }
+
   return null;
 }
 
@@ -315,6 +323,7 @@ function resolvedServiceTokenMatchesSnapshot(
 ): boolean {
   if (!snapshot.exists) return false;
   const current = snapshot.data() as Partial<Auth2ServiceTokenInterface> | undefined;
+
   return current?.accessToken === serviceToken.accessToken
     && current?.refreshToken === serviceToken.refreshToken
     && Number(current?.expiresAt || 0) === Number(serviceToken.expiresAt || 0);
@@ -331,11 +340,14 @@ async function captureCleanupTokenSnapshotIfCurrent(
       transaction.get(rootRef),
       transaction.get(tokenRef),
     ]);
+
     const rootData = rootSnapshot.exists ? rootSnapshot.data() as Record<string, unknown> : null;
+
     if (!isCurrentServiceDisconnectLifecycleGuard(rootData, lifecycleGuard)
       || !tokenSnapshot.exists || !matchesSnapshot(tokenSnapshot)) {
       return null;
     }
+
     return tokenSnapshot;
   });
 }
@@ -348,6 +360,7 @@ async function isServiceDisconnectLifecycleGuardCurrent(
   const snapshot = transaction
     ? await transaction.get(rootRef)
     : await rootRef.get();
+
   return isCurrentServiceDisconnectLifecycleGuard(
     snapshot.exists ? snapshot.data() as Record<string, unknown> : null,
     lifecycleGuard,
@@ -363,21 +376,26 @@ async function deleteEmptyTokenRootForDisconnectEpisode(
       transaction.get(rootRef),
       transaction.get(rootRef.collection('tokens').limit(1)),
     ]);
+
     if (!isCurrentServiceDisconnectLifecycleGuard(
       rootSnapshot.exists ? rootSnapshot.data() as Record<string, unknown> : null,
       lifecycleGuard,
     )) {
       return 'stale';
     }
+
     if (!tokenSnapshot.empty) {
       return 'tokens_present';
     }
+
     if (hasPendingOAuthFlowContext(rootSnapshot)) {
       return 'preserved_oauth_context';
     }
+
     if (rootSnapshot.exists) {
       transaction.delete(rootRef);
     }
+
     return 'deleted';
   });
 }
@@ -391,12 +409,14 @@ async function validateEmptyTokenRootForDisconnectEpisode(
       transaction.get(rootRef),
       transaction.get(rootRef.collection('tokens').limit(1)),
     ]);
+
     if (!isCurrentServiceDisconnectLifecycleGuard(
       rootSnapshot.exists ? rootSnapshot.data() as Record<string, unknown> : null,
       lifecycleGuard,
     )) {
       return 'stale';
     }
+
     return tokenSnapshot.empty ? 'current_empty' : 'tokens_present';
   });
 }
@@ -407,6 +427,7 @@ function getSnapshotDataForOperationalCleanup(snapshot: DocumentSnapshot | Query
   }
 
   const data = snapshot.data();
+
   return data && typeof data === 'object'
     ? data as Record<string, unknown>
     : null;
@@ -427,12 +448,15 @@ function areFirestoreTimestampsEqual(
   const leftSeconds = typeof (left as { seconds?: unknown }).seconds === 'number'
     ? (left as { seconds: number }).seconds
     : null;
+
   const rightSeconds = typeof (right as { seconds?: unknown }).seconds === 'number'
     ? (right as { seconds: number }).seconds
     : null;
+
   const leftNanoseconds = typeof (left as { nanoseconds?: unknown }).nanoseconds === 'number'
     ? (left as { nanoseconds: number }).nanoseconds
     : null;
+
   const rightNanoseconds = typeof (right as { nanoseconds?: unknown }).nanoseconds === 'number'
     ? (right as { nanoseconds: number }).nanoseconds
     : null;
@@ -446,11 +470,13 @@ function areFirestoreTimestampsEqual(
 
 export function extractRefreshFailureDetails(error: any): RefreshFailureDetails {
   const statusCode = getErrorStatusCode(error);
+
   const providerErrorCode = normalizeErrorString(
     error?.data?.payload?.error
     || error?.data?.error
     || error?.error?.error,
   );
+
   const providerErrorMessage = normalizeErrorString(
     error?.data?.payload?.error_description
     || error?.data?.payload?.message
@@ -459,14 +485,17 @@ export function extractRefreshFailureDetails(error: any): RefreshFailureDetails 
     || error?.message
     || providerErrorCode,
   );
+
   const errorFragments = [
     providerErrorCode,
     providerErrorMessage,
     normalizeErrorString(error?.message),
   ].filter((value): value is string => !!value)
     .map(value => value.toLowerCase());
+
   const isInvalidGrant = errorFragments.some(value => value.includes('invalid_grant'));
   const isTerminalAuthFailure = statusCode === 401 || isInvalidGrant;
+
   const isTransientError = statusCode === 400
     || statusCode === 401
     || statusCode === 500
@@ -554,16 +583,21 @@ export function buildStoredServiceToken(
 
 function getResponseTokenExpiryMillis(responseTokenData: Record<string, any>, fallbackExpiresAt: number | undefined): number | undefined {
   const expiresAt = responseTokenData.expires_at;
+
   if (expiresAt instanceof Date && Number.isFinite(expiresAt.getTime())) {
     return expiresAt.getTime();
   }
+
   if (expiresAt && typeof expiresAt.toDate === 'function') {
     const date = expiresAt.toDate();
+
     return date instanceof Date && Number.isFinite(date.getTime()) ? date.getTime() : fallbackExpiresAt;
   }
+
   if (typeof responseTokenData.expires_in === 'number' && Number.isFinite(responseTokenData.expires_in)) {
     return Date.now() + (responseTokenData.expires_in * 1000);
   }
+
   return fallbackExpiresAt;
 }
 
@@ -588,18 +622,22 @@ async function buildServiceTokenForCleanup(
   }
 
   const adapter = getServiceAdapter(serviceName, true);
+
   const token = adapter.getOAuth2Client(true).createToken({
     access_token: tokenData.accessToken,
     refresh_token: tokenData.refreshToken,
     expires_at: new Date(tokenData.expiresAt),
   });
+
   const responseToken = await token.refresh();
   const responseTokenData = responseToken.token as Record<string, any>;
+
   if (responseTokenData.message && responseTokenData.message !== 'OK') {
     throw new Error(`${serviceName} account-deletion token refresh failed: ${responseTokenData.message}`);
   }
 
   logger.info(`Refreshed ${serviceName} token in memory for account-deletion deauthorization. Refreshed token will not be persisted.`);
+
   const refreshedTokenData = {
     ...tokenData,
     accessToken: responseTokenData.access_token || tokenData.accessToken,
@@ -663,6 +701,7 @@ async function clearServiceConnectionStateBestEffort(userID: string, serviceName
     return await clearServiceConnectionState(userID, serviceName);
   } catch (error: any) {
     logger.error(`Failed to clear service connection state for ${serviceName} and user ${userID}: ${error?.message || error}`);
+
     return false;
   }
 }
@@ -676,15 +715,18 @@ async function applyPostCleanupConnectionState(
   disconnectLifecycleGuard?: ServiceDisconnectLifecycleGuard,
 ): Promise<void> {
   const policy = resolveCleanupPolicy(reason);
+
   if (!policy.clearConnectionStateWhenNoTokensRemain) {
     return;
   }
+
   if (outcome.preservedTokenCount > 0) {
     return;
   }
 
   if (!knownNoTokensRemain) {
     const remainingTokens = await getServiceTokenCollectionRef(userID, serviceName).limit(1).get();
+
     if (!remainingTokens.empty) {
       return;
     }
@@ -698,9 +740,11 @@ async function applyPostCleanupConnectionState(
       } : {}),
     }).catch((error: unknown) => {
       logger.error(`Failed to clear guarded service connection state for ${serviceName} and user ${userID}: ${error instanceof Error ? error.message : error}`);
+
       return false;
     })
     : await clearServiceConnectionStateBestEffort(userID, serviceName);
+
   if (cleared) {
     outcome.connectionStateUpdate = 'cleared';
   }
@@ -740,12 +784,15 @@ function hasPendingOAuthFlowContext(snapshot: DocumentSnapshot): boolean {
   const data = snapshot.data() as Record<string, unknown> | undefined;
   const state = typeof data?.state === 'string' ? data.state.trim() : '';
   const codeVerifier = typeof data?.codeVerifier === 'string' ? data.codeVerifier.trim() : '';
+
   const oauthFlowGeneration = typeof data?.[OAUTH_FLOW_GENERATION_FIELD] === 'string'
     ? data[OAUTH_FLOW_GENERATION_FIELD].trim()
     : '';
+
   const disconnectOperationGeneration = typeof data?.[SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD] === 'string'
     ? data[SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD].trim()
     : '';
+
   // Explicit disconnect rotates the OAuth generation as a fence. That value
   // is not a reconnect context and must not keep an otherwise empty root
   // alive after the guarded disconnect has completed.
@@ -759,6 +806,7 @@ async function deleteCurrentTerminalAuthToken(
   serviceName: ServiceNames,
 ): Promise<DeleteCurrentTerminalAuthTokenResult> {
   const userID = tokenSnapshot.ref.parent.parent?.id;
+
   if (!userID) {
     throw new Error(`Could not resolve user for ${serviceName} token ${tokenSnapshot.id}`);
   }
@@ -769,6 +817,7 @@ async function deleteCurrentTerminalAuthToken(
 
   return admin.firestore().runTransaction(async (transaction) => {
     const currentTokenSnapshot = await transaction.get(tokenSnapshot.ref);
+
     if (!currentTokenSnapshot.exists) {
       return {
         connectionStateGeneration: null,
@@ -801,6 +850,7 @@ async function deleteCurrentTerminalAuthToken(
         admin.firestore().collection('users').doc(userID).collection('meta').doc(serviceName),
       ),
     ]);
+
     const remainingTokenCount = tokenQuerySnapshot.docs.filter((doc) => doc.id !== tokenSnapshot.id).length;
     const preserveTokenRootForOAuthFlow = remainingTokenCount === 0 && hasPendingOAuthFlowContext(tokenRootSnapshot);
     const preserveGoogleImportLinks = serviceName === ServiceNames.GoogleHealthAPI;
@@ -808,10 +858,13 @@ async function deleteCurrentTerminalAuthToken(
     const connectionStateGeneration = typeof serviceMetaSnapshot.data()?.connectionStateGeneration === 'string'
       ? `${serviceMetaSnapshot.data()?.connectionStateGeneration}`
       : null;
+
     const currentTokenData = currentTokenSnapshot.data() as Record<string, unknown> | undefined;
+
     const suuntoProviderUserId = serviceName === ServiceNames.SuuntoApp
       ? `${currentTokenData?.userName || tokenSnapshot.id}`.trim()
       : '';
+
     const suuntoBindingRef = suuntoProviderUserId
       ? getSuuntoHealthWebhookAccountBindingRef(
         admin.firestore(),
@@ -819,11 +872,13 @@ async function deleteCurrentTerminalAuthToken(
         userID,
       )
       : null;
+
     const suuntoBindingSnapshot = suuntoBindingRef
       ? await transaction.get(suuntoBindingRef)
       : null;
 
     transaction.delete(tokenSnapshot.ref);
+
     if (suuntoBindingRef
       && doesSuuntoHealthWebhookBindingMatch(
         parseSuuntoHealthWebhookAccountBinding(suuntoBindingSnapshot?.data()),
@@ -839,6 +894,7 @@ async function deleteCurrentTerminalAuthToken(
       // binding recreated concurrently by a reconnect.
       transaction.delete(suuntoBindingRef);
     }
+
     if (remainingTokenCount === 0 && !preserveTokenRootForOAuthFlow) {
       if (preserveGoogleImportLinks) {
         // Google import links identify retained workouts after reconnect. Old ingress is
@@ -883,21 +939,27 @@ export async function cleanupServiceTokenById(
 
   try {
     const tokenSnapshot = await getServiceTokenCollectionRef(userID, serviceName).doc(tokenID).get();
+
     const tokenDataForOperationalCleanup = tokenSnapshot.exists
       ? getSnapshotDataForOperationalCleanup(tokenSnapshot)
       : null;
+
     const deleteResult = await deleteLocalServiceToken(userID, serviceName, tokenID, {
       preserveOAuthFlowContext: reason !== SERVICE_AUTH_CLEANUP_REASONS.UserDisconnect
         && reason !== SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion
         && reason !== SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement,
       shouldDeleteInTransaction: options.shouldDeleteInTransaction,
     });
+
     if (deleteResult.skippedByCondition) {
       outcome.skippedByCondition = true;
       logger.info(`Skipped stale duplicate-token cleanup for ${serviceName} user ${userID} token ${tokenID}.`);
+
       return outcome;
     }
+
     outcome.deletedTokenCount = 1;
+
     if (tokenDataForOperationalCleanup) {
       try {
         await cleanupProviderOperationalDocsForServiceToken(
@@ -909,6 +971,7 @@ export async function cleanupServiceTokenById(
         logger.error(`Failed to clean provider-keyed operational docs for ${serviceName} token ${tokenID} and user ${userID}`, operationalCleanupError);
       }
     }
+
     await applyPostCleanupConnectionState(userID, serviceName, reason, outcome, deleteResult.tokenRootDeleted);
   } catch (error) {
     logger.error(`Failed to delete token ${tokenID} for ${serviceName} user ${userID}`, error);
@@ -957,6 +1020,7 @@ async function cleanupTerminalAuthToken(
   skippedBecauseTokenChanged: boolean;
 }> {
   const userID = tokenSnapshot.ref.parent.parent?.id;
+
   if (!userID) {
     throw new Error(`Could not resolve user for ${serviceName} token ${tokenSnapshot.id}`);
   }
@@ -976,12 +1040,15 @@ async function cleanupTerminalAuthToken(
   const tokenDataAtFailure = typeof tokenSnapshot.data === 'function'
     ? tokenSnapshot.data() as Record<string, unknown> | undefined
     : undefined;
+
   let deleteResult: DeleteCurrentTerminalAuthTokenResult | null = null;
 
   try {
     deleteResult = await deleteCurrentTerminalAuthToken(tokenSnapshot, serviceName);
+
     if (deleteResult.skippedBecauseTokenChanged) {
       outcome.preservedTokenCount = Math.max(deleteResult.remainingTokenCount, 1);
+
       return {
         latestSnapshot: deleteResult.latestSnapshot,
         outcome,
@@ -996,6 +1063,7 @@ async function cleanupTerminalAuthToken(
     const tokenDataForOperationalCleanup = deleteResult.latestSnapshot?.exists
       ? getSnapshotDataForOperationalCleanup(deleteResult.latestSnapshot)
       : null;
+
     if (tokenDataForOperationalCleanup) {
       try {
         await cleanupProviderOperationalDocsForServiceToken(
@@ -1036,6 +1104,7 @@ async function cleanupTerminalAuthToken(
             }),
           },
         );
+
         if (didMarkReconnectRequired) {
           outcome.connectionStateUpdate = 'reconnect_required';
         }
@@ -1065,11 +1134,14 @@ async function cleanupTerminalAuthToken(
     } else {
       logger.error(`Failed to delete terminal auth token ${tokenSnapshot.id} for ${serviceName} user ${userID}`, error);
     }
+
     outcome.localCleanupStatus = 'partial';
+
     try {
       if (!deleteResult && !tokenDataAtFailure) {
         throw new Error('Could not prove the failed credential generation after terminal token cleanup failed.');
       }
+
       const didMarkReconnectRequired = await markServiceReconnectRequired(
         userID,
         serviceName,
@@ -1099,6 +1171,7 @@ async function cleanupTerminalAuthToken(
           }),
         },
       );
+
       if (didMarkReconnectRequired) {
         outcome.connectionStateUpdate = 'reconnect_required';
       }
@@ -1112,6 +1185,7 @@ async function cleanupTerminalAuthToken(
         logger.error(`Failed to persist reconnect-required state for ${serviceName} user ${userID}`, metaError);
       }
     }
+
     return {
       latestSnapshot: tokenSnapshot,
       outcome,
@@ -1129,10 +1203,13 @@ export async function cleanupServiceConnectionForUser(
   const policy = resolveCleanupPolicy(reason);
   const adapter = getServiceAdapter(serviceName);
   const userDocRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   const needsDisconnectLifecycleGuard = reason === SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement
     || reason === SERVICE_AUTH_CLEANUP_REASONS.UserDisconnect
     || !!options.disconnectLifecycleGuard;
+
   const tokenCollectionRef = getServiceTokenCollectionRef(userID, serviceName);
+
   const [tokenQuerySnapshots, initialTokenRootSnapshot] = needsDisconnectLifecycleGuard
     ? options.initialTokenQuerySnapshot
       ? [
@@ -1144,6 +1221,7 @@ export async function cleanupServiceConnectionForUser(
         transaction.get(userDocRef),
       ]))
     : [await tokenCollectionRef.get(), null];
+
   const outcome: ServiceAuthCleanupOutcome = {
     reason,
     tokenCount: tokenQuerySnapshots.size,
@@ -1155,6 +1233,7 @@ export async function cleanupServiceConnectionForUser(
     connectionStateUpdate: 'unchanged',
     fallbackTokenRootCleanupPerformed: false,
   };
+
   const disconnectLifecycleGuard = needsDisconnectLifecycleGuard
     ? options.disconnectLifecycleGuard || getServiceDisconnectLifecycleGuardFromRootData(
       initialTokenRootSnapshot?.exists
@@ -1167,6 +1246,7 @@ export async function cleanupServiceConnectionForUser(
       oauthFlowGeneration: null,
       disconnectOperationGeneration: null,
     };
+
   if (options.disconnectLifecycleGuard && !isCurrentServiceDisconnectLifecycleGuard(
     initialTokenRootSnapshot?.exists
       ? initialTokenRootSnapshot.data() as Record<string, unknown>
@@ -1174,6 +1254,7 @@ export async function cleanupServiceConnectionForUser(
     disconnectLifecycleGuard,
   )) {
     outcome.skippedByCondition = true;
+
     return outcome;
   }
 
@@ -1196,18 +1277,22 @@ export async function cleanupServiceConnectionForUser(
   if (tokenQuerySnapshots.empty) {
     const log = reason === SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion ? logger.info : logger.warn;
     log(`No tokens found for user ${userID} in ${adapter.tokenCollectionName}. Cleaning up abandoned data.`);
+
     if (needsDisconnectLifecycleGuard) {
       const emptyRootValidation = await validateEmptyTokenRootForDisconnectEpisode(
         userDocRef,
         disconnectLifecycleGuard,
       );
+
       if (emptyRootValidation !== 'current_empty') {
         outcome.skippedByCondition = true;
+
         return outcome;
       }
     } else {
       await admin.firestore().recursiveDelete(userDocRef);
     }
+
     outcome.localCleanupStatus = 'no_tokens_found';
 
     await applyPostCleanupConnectionState(
@@ -1220,6 +1305,7 @@ export async function cleanupServiceConnectionForUser(
         ? disconnectLifecycleGuard
         : undefined,
     );
+
     if (needsDisconnectLifecycleGuard
       && outcome.connectionStateUpdate === 'cleared') {
       await deleteEmptyTokenRootForDisconnectEpisode(userDocRef, disconnectLifecycleGuard);
@@ -1228,6 +1314,7 @@ export async function cleanupServiceConnectionForUser(
     if ((options.missingTokensBehavior || 'throw') === 'throw') {
       throw new TokenNotFoundError('No tokens found');
     }
+
     return outcome;
   }
 
@@ -1235,6 +1322,7 @@ export async function cleanupServiceConnectionForUser(
 
   const cleanupErrors: unknown[] = [];
   let knownNoTokensRemain = false;
+
   for (const tokenQueryDocumentSnapshot of tokenQuerySnapshots.docs) {
     let shouldDeleteToken = true;
     let serviceToken: StoredServiceToken | null = null;
@@ -1245,6 +1333,7 @@ export async function cleanupServiceConnectionForUser(
     if (needsDisconnectLifecycleGuard
       && !(await isServiceDisconnectLifecycleGuardCurrent(userDocRef, disconnectLifecycleGuard))) {
       outcome.skippedByCondition = true;
+
       return outcome;
     }
 
@@ -1268,10 +1357,13 @@ export async function cleanupServiceConnectionForUser(
             disconnectLifecycleGuard,
             snapshot => resolvedServiceTokenMatchesSnapshot(resolvedToken, snapshot),
           );
+
           if (!currentResolvedSnapshot) {
             outcome.skippedByCondition = true;
+
             return outcome;
           }
+
           // The resolver may have refreshed and persisted this credential. Use
           // the post-refresh version as the conditional local-delete guard.
           tokenSnapshotForCleanup = currentResolvedSnapshot;
@@ -1279,6 +1371,7 @@ export async function cleanupServiceConnectionForUser(
       } catch (error: any) {
         if (!isPendingDisconnectTokenUseSkip(error)) observePartnerRevocationFailure(serviceName, reason);
         const statusCode = getErrorStatusCode(error);
+
         if (reason === SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion && isRetryableAccountDeletionPartnerFailure(statusCode)) {
           addAccountDeletionTokenArchive(
             outcome,
@@ -1330,9 +1423,12 @@ export async function cleanupServiceConnectionForUser(
         if (needsDisconnectLifecycleGuard
           && !(await isServiceDisconnectLifecycleGuardCurrent(userDocRef, disconnectLifecycleGuard))) {
           outcome.skippedByCondition = true;
+
           return outcome;
         }
+
         outcome.partnerDeauthorizeAttempted += 1;
+
         try {
           await adapter.deauthorize(serviceToken);
           logger.info(`Deauthorized ${serviceName} token ${tokenQueryDocumentSnapshot.id} for ${userID}`);
@@ -1345,9 +1441,12 @@ export async function cleanupServiceConnectionForUser(
         } catch (apiError: any) {
           observePartnerRevocationFailure(serviceName, reason);
           const statusCode = getErrorStatusCode(apiError);
+
           const shouldRetainTokenForAccountDeletionRetry = reason === SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion
             && isRetryableAccountDeletionPartnerFailure(statusCode);
+
           outcome.partnerDeauthorizeFailed += 1;
+
           if (shouldRetainTokenForAccountDeletionRetry && tokenResolution?.refreshedTokenData) {
             addAccountDeletionTokenArchive(
               outcome,
@@ -1423,10 +1522,13 @@ export async function cleanupServiceConnectionForUser(
       }
 
       const tokenDataForOperationalCleanup = getSnapshotDataForOperationalCleanup(tokenSnapshotForCleanup);
+
       const expectedTokenCredential = getTokenCredentialSnapshot(
         tokenDataForOperationalCleanup || undefined,
       );
+
       const expectedTokenUpdateTime = tokenSnapshotForCleanup.updateTime || null;
+
       const deleteResult = await deleteLocalServiceToken(userID, serviceName, tokenQueryDocumentSnapshot.id, {
         preserveOAuthFlowContext: reason !== SERVICE_AUTH_CLEANUP_REASONS.UserDisconnect
           && reason !== SERVICE_AUTH_CLEANUP_REASONS.AccountDeletion
@@ -1464,14 +1566,18 @@ export async function cleanupServiceConnectionForUser(
           ),
         } : {}),
       });
+
       if (deleteResult.skippedByCondition) {
         outcome.skippedByCondition = true;
+
         return outcome;
       }
+
       outcome.deletedTokenCount += 1;
       knownNoTokensRemain = needsDisconnectLifecycleGuard
         ? deleteResult.remainingTokenCount === 0
         : deleteResult.tokenRootDeleted;
+
       if (tokenDataForOperationalCleanup && !options.deferOperationalCleanup) {
         try {
           await cleanupProviderOperationalDocsForServiceToken(
@@ -1486,6 +1592,7 @@ export async function cleanupServiceConnectionForUser(
     } catch (deleteError: any) {
       cleanupErrors.push(deleteError);
       logger.error(`Failed to delete local token ${tokenQueryDocumentSnapshot.id}: ${deleteError?.message || deleteError}`);
+
       if (reason === SERVICE_AUTH_CLEANUP_REASONS.SubscriptionEnforcement) {
         addRetryableDisconnectFailure(
           outcome,
@@ -1500,6 +1607,7 @@ export async function cleanupServiceConnectionForUser(
 
   if (cleanupErrors.length > 0) {
     outcome.localCleanupStatus = 'partial';
+
     if (policy.guaranteeLocalCleanup) {
       await fallbackRecursiveDeleteTokenRoot(userID, serviceName, outcome);
       knownNoTokensRemain = true;
@@ -1520,11 +1628,13 @@ export async function cleanupServiceConnectionForUser(
       ? disconnectLifecycleGuard
       : undefined,
   );
+
   if (needsDisconnectLifecycleGuard
     && knownNoTokensRemain
     && outcome.connectionStateUpdate === 'cleared') {
     await deleteEmptyTokenRootForDisconnectEpisode(userDocRef, disconnectLifecycleGuard);
   }
+
   return outcome;
 }
 
@@ -1555,6 +1665,7 @@ export async function handleTerminalServiceAuthFailure(
 ): Promise<TerminalServiceAuthFailureResolution> {
   const firebaseUserID = doc.ref.parent.parent?.id || null;
   const providerUserId = resolveProviderUserId(serviceName, serviceTokenData, doc.id);
+
   const lifecycleFailure: RefreshFailureDetails = options.opaqueTelemetry
     ? {
       ...failure,
@@ -1563,6 +1674,7 @@ export async function handleTerminalServiceAuthFailure(
       logMessage: 'Provider authentication failed.',
     }
     : failure;
+
   const lifecycleOriginalError = options.opaqueTelemetry
     ? new Error('Provider token refresh failed.')
     : originalError;
@@ -1570,8 +1682,10 @@ export async function handleTerminalServiceAuthFailure(
   if (!firebaseUserID) {
     let localCleanupStatus: ServiceAuthCleanupOutcome['localCleanupStatus'] = 'completed';
     let deletedTokenCount = 1;
+
     try {
       await admin.firestore().recursiveDelete(doc.ref);
+
       if (options.opaqueTelemetry) {
         logger.warn('[ServiceAuth] Recursively deleted a terminal-auth token without a Firebase user root.', {
           serviceName,
@@ -1582,6 +1696,7 @@ export async function handleTerminalServiceAuthFailure(
     } catch (deleteError) {
       localCleanupStatus = 'partial';
       deletedTokenCount = 0;
+
       if (options.opaqueTelemetry) {
         logger.error('[ServiceAuth] Could not delete terminal-auth token without a Firebase user root.', {
           serviceName,
@@ -1619,6 +1734,7 @@ export async function handleTerminalServiceAuthFailure(
 
   let cleanupOutcome: ServiceAuthCleanupOutcome;
   let latestSnapshot: DocumentSnapshot | null = null;
+
   try {
     const cleanupResult = await cleanupTerminalAuthToken(
       doc,
@@ -1631,6 +1747,7 @@ export async function handleTerminalServiceAuthFailure(
       },
       options,
     );
+
     cleanupOutcome = cleanupResult.outcome;
     latestSnapshot = cleanupResult.latestSnapshot;
 
@@ -1642,6 +1759,7 @@ export async function handleTerminalServiceAuthFailure(
       } else {
         logger.info(`Skipping terminal auth cleanup for ${serviceName} token ${doc.id} because a newer token snapshot already exists.`);
       }
+
       return {
         kind: 'retry_with_latest_snapshot',
         latestSnapshot,
@@ -1656,6 +1774,7 @@ export async function handleTerminalServiceAuthFailure(
     } else {
       logger.error(`Failed to clean up ${serviceName} token ${doc.id} after terminal auth failure. Preserving any newer reconnect state and returning a terminal auth error.`, cleanupError);
     }
+
     cleanupOutcome = {
       reason: SERVICE_AUTH_CLEANUP_REASONS.TerminalAuthFailure,
       tokenCount: 1,
@@ -1667,6 +1786,7 @@ export async function handleTerminalServiceAuthFailure(
       connectionStateUpdate: 'unchanged',
       fallbackTokenRootCleanupPerformed: false,
     };
+
     try {
       const didMarkReconnectRequired = await markServiceReconnectRequired(
         firebaseUserID,
@@ -1684,6 +1804,7 @@ export async function handleTerminalServiceAuthFailure(
           },
         },
       );
+
       if (didMarkReconnectRequired) {
         cleanupOutcome.connectionStateUpdate = 'reconnect_required';
       }

@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
+
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { emitHistoryMonitoring, historyMonitoringProvider } from './monitoring';
+
 beforeEach(() => vi.clearAllMocks());
+
 describe('history telemetry privacy boundary', () => {
   it('maps only fixed provider categories', () => {
     expect([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI, ServiceNames.GoogleHealthAPI, 'private'].map(historyMonitoringProvider))

@@ -5,6 +5,7 @@ import { findTrainingPrescriptionConflict } from './training-prescription-consis
 
 const distance = (meters = 8046.72) => parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Running,
   nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters }, targets: [] }] });
+
 const intervals = () => parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Running, nodes: [{
   kind: 'repeat', id: 'set', count: 5, steps: [
     { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 180 }, targets: [] },
@@ -20,6 +21,7 @@ describe('MCP prescription consistency (not source translation)', () => {
     expect(findTrainingPrescriptionConflict('5 x 3 mins steady', intervals())).toBeNull();
     const recipe = intervals();
     const repeat = recipe.nodes[0];
+
     if (repeat.kind !== 'repeat') throw new Error('repeat fixture');
     recipe.nodes = Array.from({ length: 5 }, (_, i) => ({ ...repeat.steps[0], id: `work-${i}` }));
     expect(findTrainingPrescriptionConflict('5 x 3 mins steady', recipe)).toBeNull();
@@ -33,6 +35,7 @@ describe('MCP prescription consistency (not source translation)', () => {
     const recipe = intervals();
     expect(findTrainingPrescriptionConflict('5 x 3 mins, HR 148–156 bpm', recipe)).toContain('HR target');
     const repeat = recipe.nodes[0];
+
     if (repeat.kind !== 'repeat') throw new Error('repeat fixture');
     repeat.steps[0].targets = [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 148, maximumBpm: 156 }];
     expect(findTrainingPrescriptionConflict('5 x 3 mins, HR 148–156 bpm', recipe)).toBeNull();

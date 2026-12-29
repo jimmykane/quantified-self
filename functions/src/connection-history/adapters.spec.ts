@@ -1,18 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ activity: vi.fn(), garminActivity: vi.fn(), wahoo: vi.fn(), suunto: vi.fn(), coros: vi.fn(), garmin: vi.fn(),
   routes: vi.fn(), healthEnabled: vi.fn(), sleepEnabled: vi.fn(), before: vi.fn(), meta: {} as Record<string, unknown> }));
+
 vi.mock('../suunto/route-history', () => ({ queueSuuntoRouteHistory: mocks.routes }));
+
 vi.mock('../history', () => ({ addHistoryToQueue: mocks.activity }));
+
 vi.mock('../garmin/backfill', () => ({ processGarminBackfill: mocks.garminActivity, GarminHistoryRangeUnavailableError: class GarminHistoryRangeUnavailableError extends Error { constructor(public readonly minimumDate?: Date) { super('Unavailable range'); } } }));
+
 vi.mock('../wahoo/history-to-queue', () => ({ importWahooHistory: mocks.wahoo }));
+
 vi.mock('../sleep/backfill', () => ({ queueSuuntoSleepHealthHistory: mocks.suunto, queueCorosSleepHealthHistory: mocks.coros, queueGarminSleepHealthHistory: mocks.garmin }));
+
 vi.mock('../garmin/health-flags', () => ({ isGarminHealthSyncEnabled: mocks.healthEnabled }));
+
 vi.mock('../suunto/health-flags', () => ({ isSuuntoHealthSyncEnabled: mocks.healthEnabled }));
+
 vi.mock('../sleep/provider-flags', () => ({ isSleepProviderEnabled: mocks.sleepEnabled, isSleepSyncUserAllowed: () => true }));
+
 vi.mock('./execution', () => ({ assertHistoryConnectionCurrent: vi.fn(), HistoryWindowTooLargeError: class HistoryWindowTooLargeError extends Error {}, HistoryUnavailableError: class HistoryUnavailableError extends Error { constructor(message: string, public readonly earliestStartMs?: number) { super(message); } } }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({ doc: () => ({ get: async () => ({ data: () => mocks.meta }) }),
   runTransaction: async (work: any) => work({ get: async () => ({ data: () => mocks.meta }), set: vi.fn() }) }) }));
+
 import { GarminHistoryRangeUnavailableError } from '../garmin/backfill';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { CONNECTION_HISTORY_CAPABILITIES, historyCapabilities, type HistoryCapability } from '../../../shared/connection-history';
@@ -20,13 +33,19 @@ import { createHistoryRun } from './model';
 import { executeHistoryOperation, HISTORY_ADAPTERS, historyAdmissionQueue } from './adapters';
 import { HistoryUnavailableError, type HistoryExecution } from './execution';
 import { advanceHistoryRun, type HistoryChildObservation } from './advance';
+
 const now = Date.parse('2026-03-01T13:00:00+02:00');
+
 function run(service: ServiceNames) { return createHistoryRun('owner', service, { requested: true, importRouteHistory: true, rangePreset: '30_days', runId: '11111111-1111-4111-8111-111111111111', providerUserId: 'selected-account', tokenPath: 'private/exact/token', rootPath: 'private/root', credentialGeneration: 'credential' }, 'connection', now); }
+
 const execution = { runId: 'run', tokenPath: 'private/exact/token', providerUserId: 'selected-account', beforeRequest: mocks.before } as unknown as HistoryExecution;
+
 beforeEach(() => { vi.clearAllMocks(); mocks.meta = {}; mocks.healthEnabled.mockReturnValue(true); mocks.sleepEnabled.mockReturnValue(true);
   mocks.routes.mockResolvedValue({ count: 2, hasMore: false, afterRouteId: 'last-route' });
   mocks.activity.mockResolvedValue({ successCount: 2, failureCount: 0 }); mocks.garminActivity.mockResolvedValue(undefined); mocks.wahoo.mockResolvedValue({ successCount: 2 });
+
   for (const fn of [mocks.suunto, mocks.coros, mocks.garmin]) fn.mockResolvedValue({ queued: 1, sleepQueued: 1, healthQueued: 1 }); });
+
 describe('shared history adapter contracts', () => {
   it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI])('keeps adjacent manual %s windows contiguous through the entire selected end day', async service => {
     const job = run(service);
@@ -43,6 +62,7 @@ describe('shared history adapter contracts', () => {
   it('requires explicit support (or an empty unsupported declaration) for every service and version', () => {
     for (const service of Object.values(ServiceNames)) {
       expect(HISTORY_ADAPTERS[service]).toBeDefined();
+
       for (const capability of historyCapabilities(service)) expect(HISTORY_ADAPTERS[service][capability.id][capability.version].execute).toBeTypeOf('function');
     }
   });
@@ -53,6 +73,7 @@ describe('shared history adapter contracts', () => {
     const execute = vi.fn().mockResolvedValue({ count: 3, nextStartMs: now + 1000, nextPage: 1 });
     capabilities.push({ id: 'fixture', version: 1, resources: ['activities'], cooldownGroup: 'activities', completion: 'queued' });
     HISTORY_ADAPTERS[service].fixture = { 1: { execute, downstream: 'activities' } };
+
     try {
       const futureRun = run(service); const step = futureRun.steps[1];
       expect(previousRun.steps).toHaveLength(1);
@@ -86,11 +107,13 @@ describe('shared history adapter contracts', () => {
     const job = run(ServiceNames.GarminAPI);
     job.rangePreset = 'custom'; job.startMs = Date.parse('2026-01-01T21:00:00.000Z'); job.endMs = Date.parse('2026-02-02T20:59:59.999Z');
     job.steps = [job.steps[0]]; const step = job.steps[0]; step.nextStartMs = job.startMs;
+
     const deps = {
       execute: async () => ({ ...await executeHistoryOperation(job, step, execution), childPaths: [] }),
       observe: vi.fn(async () => 'processed' as const),
       classify: () => ({ kind: 'retry' as const, message: 'Temporary provider failure' }),
     };
+
     await advanceHistoryRun(job, deps, now);
     const resumeMs = Date.parse('2026-01-31T21:00:00.000Z');
     expect(step).toMatchObject({ count: 1, nextStartMs: resumeMs, status: 'queued', done: false });
@@ -139,9 +162,11 @@ describe('shared history adapter contracts', () => {
   it.each(['30_days', 'custom'] as const)('resumes Wahoo %s history one page at a time with cumulative counts and a fixed range', async rangePreset => {
     const job = run(ServiceNames.WahooAPI); job.steps[0].page = 3; job.steps[0].count = 100; mocks.wahoo.mockResolvedValue({ successCount: 50, nextPage: 4 });
     job.rangePreset = rangePreset;
+
     if (rangePreset === 'custom') {
       job.startMs = Date.parse('2026-10-01T21:00:00.000Z'); job.endMs = Date.parse('2026-10-02T20:59:59.999Z');
     }
+
     expect(await executeHistoryOperation(job, job.steps[0], execution)).toEqual({ count: 50, nextStartMs: job.startMs, nextPage: 4 });
     expect(mocks.wahoo).toHaveBeenCalledWith('owner', new Date(job.startMs), new Date(job.endMs), { execution, singlePage: true, page: 3, processedCountOffset: 100 });
     mocks.wahoo.mockResolvedValueOnce({ successCount: 1 });
@@ -150,6 +175,7 @@ describe('shared history adapter contracts', () => {
   });
   it.each([ServiceNames.SuuntoApp, ServiceNames.GarminAPI, ServiceNames.COROSAPI])('reuses Sleep/Health operations with explicit ranges and capability scope for %s', async service => {
     const job = run(service); const fn = service === ServiceNames.SuuntoApp ? mocks.suunto : service === ServiceNames.GarminAPI ? mocks.garmin : mocks.coros;
+
     for (const step of job.steps.slice(1).filter(step => step.id !== 'routes')) {
       await executeHistoryOperation(job, step, execution);
       expect(fn).toHaveBeenLastCalledWith('owner', { execution, startMs: job.startMs,
@@ -163,8 +189,10 @@ describe('shared history adapter contracts', () => {
     job.steps = [job.steps.find(step => step.id === resource)!];
     const step = job.steps[0]; step.nextStartMs = job.startMs;
     const width = (resource === 'health' ? 26 : 28) * 86400000;
+
     const deps = { execute: async () => ({ ...await executeHistoryOperation(job, step, execution), childPaths: ['child'] }),
       observe: vi.fn(async (): Promise<HistoryChildObservation> => 'processed'), classify: () => ({ kind: 'retry' as const, message: 'Interrupted admission' }) };
+
     mocks.suunto.mockRejectedValueOnce(new Error('Interrupted admission'));
     await advanceHistoryRun(job, deps, now);
     expect(step.nextStartMs).toBe(job.startMs);
@@ -174,14 +202,17 @@ describe('shared history adapter contracts', () => {
     deps.observe.mockResolvedValueOnce('pending');
     await advanceHistoryRun(job, deps, job.nextAttemptAt);
     expect(mocks.suunto).toHaveBeenCalledTimes(2);
+
     while (!job.processed) await advanceHistoryRun(job, deps, job.nextAttemptAt);
     const calls = mocks.suunto.mock.calls.slice(1).map(([, options]) => options);
     expect(calls).toHaveLength(Math.ceil(365 * 86400000 / (4 * width)));
     let cursor = job.startMs;
+
     for (const options of calls) {
       expect(options).toMatchObject({ startMs: cursor, resources: [resource], suuntoWindowBatchVersion: 1 });
       expect(options.endMs - options.startMs).toBeLessThanOrEqual(4 * width); cursor = options.endMs;
     }
+
     expect(cursor).toBe(job.endMs + 1);
     expect(step.status).toBe('processed');
   });
@@ -207,7 +238,9 @@ describe('shared history adapter contracts', () => {
     const job = run(change === 'provider' ? ServiceNames.GarminAPI : ServiceNames.SuuntoApp);
     const step = job.steps.find(step => step.id === 'health')!;
     step.suuntoWindowBatchVersion = 1;
+
     if (change === 'version') Reflect.set(step, 'suuntoWindowBatchVersion', 2);
+
     if (change === 'resource') step.resources = ['sleep'];
     await expect(executeHistoryOperation(job, step, execution)).rejects.toMatchObject({ name: 'HistorySkippedError' });
     expect(mocks.suunto).not.toHaveBeenCalled(); expect(mocks.garmin).not.toHaveBeenCalled();

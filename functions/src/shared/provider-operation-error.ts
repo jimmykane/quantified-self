@@ -33,6 +33,7 @@ export interface ProviderOperationErrorOptions {
 }
 
 const SAFE_TEXT_MAX_LENGTH = 500;
+
 const TRANSIENT_PROVIDER_TRANSPORT_CODES = new Set([
   'EAI_AGAIN',
   'ECONNABORTED',
@@ -48,6 +49,7 @@ const TRANSIENT_PROVIDER_TRANSPORT_CODES = new Set([
   'UND_ERR_HEADERS_TIMEOUT',
   'UND_ERR_SOCKET',
 ]);
+
 const TRANSIENT_PROVIDER_TRANSPORT_ERROR_NAMES = new Set([
   'AbortError',
   'FetchError',
@@ -67,6 +69,7 @@ function normalizeOptionalString(value: unknown, maxLength = SAFE_TEXT_MAX_LENGT
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLength);
+
   return normalized || undefined;
 }
 
@@ -74,7 +77,9 @@ function normalizeFiniteNonNegativeNumber(value: unknown): number | undefined {
   if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
     return undefined;
   }
+
   const normalized = Number(value);
+
   return Number.isFinite(normalized) && normalized >= 0 ? normalized : undefined;
 }
 
@@ -82,7 +87,9 @@ function normalizeFiniteNumber(value: unknown): number | undefined {
   if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
     return undefined;
   }
+
   const normalized = Number(value);
+
   return Number.isFinite(normalized) ? normalized : undefined;
 }
 
@@ -191,12 +198,14 @@ export function isTransientProviderTransportError(error: unknown): boolean {
     name?: unknown;
     cause?: { code?: unknown; errno?: unknown; name?: unknown } | null;
   };
+
   const candidates = [
     errorLike.code,
     errorLike.errno,
     errorLike.cause?.code,
     errorLike.cause?.errno,
   ].map(value => `${value || ''}`.trim().toUpperCase()).filter(Boolean);
+
   if (candidates.some(code => TRANSIENT_PROVIDER_TRANSPORT_CODES.has(code))) {
     return true;
   }
@@ -204,5 +213,6 @@ export function isTransientProviderTransportError(error: unknown): boolean {
   const names = [errorLike.name, errorLike.cause?.name]
     .map(value => `${value || ''}`.trim())
     .filter(Boolean);
+
   return names.some(name => TRANSIENT_PROVIDER_TRANSPORT_ERROR_NAMES.has(name));
 }

@@ -9,22 +9,29 @@ import { PaceUnits, SwimPaceUnits } from '@sports-alliance/sports-lib';
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP transactions', { timeout: 30_000 }, () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
   const db = new Firestore({ projectId: 'demo-mcp-training-thresholds' });
   const owners: string[] = [];
   let uid: string, clock: number;
   const deps = { db, now: () => clock };
+
   const input = (args: unknown): McpContentWriteInput => ({ uid, connectionId: 'connection', grantId: 'grant',
     scopes: ['training-thresholds:read', 'training-thresholds:write'], arguments: args });
+
   const call = (tool: TrainingThresholdTool, args: unknown, override?: Partial<McpContentWriteInput>) =>
     runMcpTrainingThresholds(tool, { ...input(args), ...override }, deps);
+
   const read = async (family = 'cycling', override?: Partial<McpContentWriteInput>) =>
     TRAINING_THRESHOLD_OUTPUTS.get_training_thresholds.parse(await call('get_training_thresholds', { family }, override)).policies[0];
+
   const preview = async (changes = { functionalThresholdPower: 220 }, override?: Partial<McpContentWriteInput>) => {
     const current = await read('cycling', override);
+
     return TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(await call('preview_training_threshold_change',
       { policyRef: current.policyRef, mutationId: randomUUID(), changes }, override));
   };
+
   beforeEach(async () => {
     uid = `thresholds-${randomUUID()}`; owners.push(uid); clock = Date.now();
     await db.doc(`users/${uid}`).set({ fixture: true });
@@ -36,6 +43,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
       await db.recursiveDelete(db.doc(`users/${owner}`));
       await db.doc(`userDeletionTombstones/${owner}`).delete();
     }
+
     await db.terminate();
   });
   it('reads sparse current heads with one bounded query and fills missing families with defaults', async () => {
@@ -45,6 +53,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
     await policies.doc('swimming').set({ revision: 2, method: 'HR', included: true,
       effectiveAt: Timestamp.fromMillis(0), swimThresholdSpeed: 1 });
     const reads = vi.spyOn(Transaction.prototype, 'get');
+
     try {
       const result = TRAINING_THRESHOLD_OUTPUTS.get_training_thresholds.parse(await call('get_training_thresholds', {}));
       expect(result.policies).toHaveLength(TRAINING_SPORT_DEFINITIONS.length);
@@ -61,6 +70,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
     const result = TRAINING_THRESHOLD_OUTPUTS.get_training_thresholds.parse(await call('get_training_thresholds', {}));
     expect(result.policies.every(row => row.revision === 0 && row.policyRef !== null)).toBe(true);
     const batch = db.batch();
+
     for (let i = 0; i <= TRAINING_SPORT_DEFINITIONS.length; i++)
       batch.set(db.doc(`users/${uid}/trainingLoadPolicies/unknown-${i}`), { fixture: true });
     await batch.commit();
@@ -90,16 +100,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
   it('reviews and applies a complete manual HR tuple and formula, preserving historical policies and controls', async () => {
     const current = await read('cycling');
     const changes = { restingHeartRate: 55, lactateThresholdHR: 165, maxHeartRate: 190, hrAlgorithm: 'BANISTER' };
+
     const previewed = TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(await call('preview_training_threshold_change',
       { policyRef: current.policyRef, mutationId: randomUUID(), changes }));
+
     expect(previewed.review.after).toMatchObject({ hrAlgorithm: 'BANISTER', restingHeartRate: { value: 55, unit: 'bpm' }, maxHeartRate: { value: 190 } });
     expect(previewed.review.before.hrAlgorithm).toBeNull();
     const applied = TRAINING_THRESHOLD_OUTPUTS.apply_training_threshold_change.parse(await call('apply_training_threshold_change', { proposalRef: previewed.proposalRef }));
     expect(applied.policy.thresholds).toEqual(previewed.review.after);
     expect((await db.doc(`users/${uid}/trainingLoadPolicies/cycling`).get()).data()).toMatchObject({ ...changes, method: 'AUTOMATIC', included: true });
     const next = await read('cycling');
+
     const removed = TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(await call('preview_training_threshold_change',
       { policyRef: next.policyRef, mutationId: randomUUID(), changes: { hrAlgorithm: null, maxHeartRate: null } }));
+
     expect(removed.review.after.hrAlgorithm).toBeNull(); expect(removed.review.after.maxHeartRate).toBeNull();
     expect(removed.review.after.restingHeartRate?.value).toBe(55);
     await expect(call('preview_training_threshold_change', { policyRef: next.policyRef, mutationId: randomUUID(),
@@ -115,7 +129,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
   it('rechecks proposal expiry inside the transaction after a delayed request', async () => {
     const proposal = await preview(); let first = true;
     await expect(runMcpTrainingThresholds('apply_training_threshold_change', input({ proposalRef: proposal.proposalRef }),
-      { db, now: () => { if (first) { first = false; return clock; } return clock + 16 * 60000; } })).rejects.toThrow(/expired/);
+      { db, now: () => {
+        if (first) {
+          first = false;
+
+          return clock;
+        }
+
+        return clock + 16 * 60000;
+      } })).rejects.toThrow(/expired/);
     expect((await db.doc(`users/${uid}/trainingLoadPolicies/cycling`).get()).exists).toBe(false);
   });
   it('rejects expired proposals, revoked grants, other connections and account deletion', async () => {
@@ -135,8 +157,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
     const head = db.doc(`users/${uid}/trainingLoadPolicies/swimming`);
     await head.collection('revisions').doc('old').set({ revision: 1, method: 'HR', included: true,
       effectiveAt: Timestamp.fromMillis(0), swimThresholdSpeed: 100 / 113 });
+
     const result = TRAINING_THRESHOLD_OUTPUTS.get_training_thresholds.parse(await call('get_training_thresholds',
       { family: 'swimming', asOf: '2020-01-01T00:00:00Z' }));
+
     expect(result.policies[0].thresholds.swimThresholdSpeed?.value).toBe(100 / 113);
     expect(result.policies[0].policyRef).toBeNull();
     expect((await read('cycling')).thresholds.functionalThresholdPower).toBeNull();
@@ -152,24 +176,32 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
   it('reads, previews and applies Running pace with explicit imperial units without changing existing workouts', async () => {
     await db.doc(`users/${uid}/config/settings`).set({ unitSettings: { paceUnits: [PaceUnits.MinutesPerMile] } });
     const head = db.doc(`users/${uid}/trainingLoadPolicies/running`);
+
     const original = { revision: 1, revisionId: 'old', method: 'RUNNING_PACE', included: true,
       effectiveAt: Timestamp.fromMillis(0), runningThresholdSpeed: 3, functionalThresholdPower: 220 };
+
     await head.set(original); await head.collection('revisions').doc('old').set(original);
     const event = db.doc(`users/${uid}/events/existing`); const recorded = { stats: { 'Training Stress Score': 42 } }; await event.set(recorded);
     const current = await read('running');
+
     const proposal = TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(await call('preview_training_threshold_change',
       { policyRef: current.policyRef, mutationId: randomUUID(), changes: { runningPace: { paceSeconds: 420, distanceUnit: 'mi' } } }));
+
     expect(proposal.review.after.runningThresholdSpeed).toEqual({ value: 1609.34 / 420, unit: 'm/s', displayValue: '07:00', displayUnit: 'min/m' });
     expect((await head.get()).get('runningThresholdSpeed')).toBe(3);
     const applied = TRAINING_THRESHOLD_OUTPUTS.apply_training_threshold_change.parse(await call('apply_training_threshold_change', { proposalRef: proposal.proposalRef }));
     expect(applied.policy.thresholds.runningThresholdSpeed).toEqual(proposal.review.after.runningThresholdSpeed);
     expect((await head.get()).data()).toMatchObject({ revision: 2, method: 'RUNNING_PACE', functionalThresholdPower: 220, runningThresholdSpeed: 1609.34 / 420 });
     expect((await event.get()).data()).toEqual(recorded);
+
     const historical = TRAINING_THRESHOLD_OUTPUTS.get_training_thresholds.parse(await call('get_training_thresholds',
       { family: 'running', asOf: '2020-01-01T00:00:00Z' })).policies[0];
+
     expect(historical.thresholds.runningThresholdSpeed?.value).toBe(3); expect(historical.policyRef).toBeNull();
+
     const clear = TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(await call('preview_training_threshold_change',
       { policyRef: (await read('running')).policyRef, mutationId: randomUUID(), changes: { runningPace: null } }));
+
     await call('apply_training_threshold_change', { proposalRef: clear.proposalRef });
     expect((await head.get()).get('runningThresholdSpeed')).toBeUndefined();
     expect((await head.get()).get('functionalThresholdPower')).toBe(220);
@@ -185,12 +217,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('dated threshold MCP trans
     const expected = { value: 3.5, unit: 'm/s', displayValue, displayUnit };
     const current = await read('running');
     expect(current.thresholds.runningThresholdSpeed).toEqual(expected);
+
     const proposal = TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(await call('preview_training_threshold_change',
       { policyRef: current.policyRef, mutationId: randomUUID(), changes: { lactateThresholdHR: 165 } }));
+
     expect(proposal.review.before.runningThresholdSpeed).toEqual(expected);
     expect(proposal.review.after.runningThresholdSpeed).toEqual(expected);
+
     const applied = TRAINING_THRESHOLD_OUTPUTS.apply_training_threshold_change.parse(await call('apply_training_threshold_change',
       { proposalRef: proposal.proposalRef }));
+
     expect(applied.policy.thresholds.runningThresholdSpeed).toEqual(expected);
     expect((await head.get()).get('runningThresholdSpeed')).toBe(3.5);
   });

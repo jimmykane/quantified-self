@@ -282,6 +282,7 @@ const SLEEP_SYNC_QUEUE_ITEM_TYPES = new Set<SleepSyncQueueItemType>([
     'garmin_health_backfill',
     'coros_poll',
 ]);
+
 const SUUNTO_HEALTH_QUEUE_TRIGGERS = new Set(['poll', 'webhook', 'backfill']);
 const MAX_LIFECYCLE_GENERATION_LENGTH = 128;
 const GARMIN_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH = 512;
@@ -307,18 +308,22 @@ function malformedCOROSPollFence(input: Pick<SleepSyncQueueItemInterface, 'provi
     | 'corosTokenCredentialGeneration' | 'corosRootOAuthCredentialGeneration' | 'corosConnectionStateGeneration'>): boolean {
     const values = [input.corosTokenCredentialGeneration, input.corosRootOAuthCredentialGeneration,
         input.corosConnectionStateGeneration];
+
     return values.some(value => value !== undefined) && (input.provider !== SLEEP_PROVIDERS.COROSAPI
         || input.type !== 'coros_poll' || values.some(value => value === undefined || !isValidOptionalLifecycleGeneration(value)));
 }
 
 export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemInterface): string | null {
     if (malformedCOROSPollFence(queueItem)) return 'invalid COROS poll lifecycle fence';
+
     if (!SLEEP_SYNC_QUEUE_ITEM_TYPES.has(queueItem.type)) {
         return `invalid type ${queueItem.type || 'missing'}`;
     }
+
     if (!isValidSleepProvider(queueItem.provider)) {
         return `invalid provider ${queueItem.provider || 'missing'}`;
     }
+
     if (queueItem.dispatchAfterMs !== undefined
         && (queueItem.type !== 'suunto_health_poll'
             || queueItem.healthTrigger !== 'webhook'
@@ -326,6 +331,7 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             || queueItem.dispatchAfterMs <= 0)) {
         return 'invalid Suunto Health webhook dispatch time';
     }
+
     if (queueItem.suuntoHealthWebhookFeedMask !== undefined
         && (queueItem.type !== 'suunto_health_poll'
             || queueItem.provider !== SLEEP_PROVIDERS.SuuntoApp
@@ -333,9 +339,12 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             || ![1, 2, 3].includes(queueItem.suuntoHealthWebhookFeedMask))) {
         return 'invalid Suunto Health webhook feed mask';
     }
+
     const garminSummaryType = queueItem.garminSummaryType
         || (queueItem.provider === SLEEP_PROVIDERS.GarminAPI ? 'sleeps' : undefined);
+
     const garminHealthBackfill = queueItem.type === 'garmin_health_backfill';
+
     if (queueItem.provider === SLEEP_PROVIDERS.GarminAPI
         && (queueItem.type === 'garmin_ping'
             || queueItem.type === 'garmin_ping_batch'
@@ -343,6 +352,7 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
         && !isGarminSupportedSummaryType(garminSummaryType)) {
         return 'Garmin queue item has an invalid summary family';
     }
+
     if (queueItem.provider !== SLEEP_PROVIDERS.GarminAPI
         && (queueItem.garminSummaryType !== undefined
             || queueItem.garminCallbackURLs !== undefined
@@ -355,6 +365,7 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             || queueItem.garminHealthBackfillWindowsTotal !== undefined)) {
         return 'non-Garmin queue item unexpectedly contains Garmin Health fields';
     }
+
     if (queueItem.provider === SLEEP_PROVIDERS.GarminAPI
         && !isGarminHealthSummaryType(garminSummaryType)
         && !garminHealthBackfill
@@ -363,12 +374,14 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             || queueItem.garminHealthConnectionStateGeneration !== undefined)) {
         return 'Garmin Sleep queue item unexpectedly contains Garmin Health lifecycle fences';
     }
+
     if ((isGarminHealthSummaryType(garminSummaryType) || garminHealthBackfill)
         && (!isValidOptionalLifecycleGeneration(queueItem.garminHealthTokenCredentialGeneration)
             || !isValidOptionalLifecycleGeneration(queueItem.garminHealthRootOAuthCredentialGeneration)
             || !isValidOptionalLifecycleGeneration(queueItem.garminHealthConnectionStateGeneration))) {
         return 'Garmin Health queue item has invalid lifecycle fences';
     }
+
     const garminHealthProgressFields = [
         queueItem.garminHealthWriteCursor,
         queueItem.garminHealthPayloadDigest,
@@ -377,20 +390,25 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
         queueItem.garminHealthRecordsUnchanged,
         queueItem.garminHealthRecordsStale,
     ];
+
     const hasGarminHealthProgress = garminHealthProgressFields
         .some(value => value !== undefined);
+
     const isGarminHealthPing = queueItem.provider === SLEEP_PROVIDERS.GarminAPI
         && queueItem.type === 'garmin_ping'
         && isGarminHealthSummaryType(garminSummaryType);
+
     if (hasGarminHealthProgress && !isGarminHealthPing) {
         return 'non-callback queue item unexpectedly contains Garmin Health write progress';
     }
+
     if (hasGarminHealthProgress) {
         const cursor = queueItem.garminHealthWriteCursor;
         const receivedAtMs = queueItem.garminHealthReceivedAtMs;
         const recordsWritten = queueItem.garminHealthRecordsWritten;
         const recordsUnchanged = queueItem.garminHealthRecordsUnchanged;
         const recordsStale = queueItem.garminHealthRecordsStale;
+
         if (typeof cursor !== 'number'
             || !Number.isSafeInteger(cursor)
             || cursor <= 0
@@ -413,13 +431,16 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             return 'Garmin Health callback queue item has invalid write progress';
         }
     }
+
     const hasGarminHealthBackfillFields = queueItem.garminHealthBackfillSummaryIndex !== undefined
         || queueItem.garminHealthBackfillNextStartMs !== undefined
         || queueItem.garminHealthBackfillWindowsCompleted !== undefined
         || queueItem.garminHealthBackfillWindowsTotal !== undefined;
+
     if (!garminHealthBackfill && hasGarminHealthBackfillFields) {
         return 'non-backfill queue item unexpectedly contains Garmin Health backfill fields';
     }
+
     if (garminHealthBackfill) {
         const rangeStartMs = Number(queueItem.rangeStartMs);
         const rangeEndMs = Number(queueItem.rangeEndMs);
@@ -427,6 +448,7 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
         const nextStartMs = Number(queueItem.garminHealthBackfillNextStartMs);
         const windowsCompleted = Number(queueItem.garminHealthBackfillWindowsCompleted);
         const windowsTotal = Number(queueItem.garminHealthBackfillWindowsTotal);
+
         const expectedWindowsTotal = Number.isSafeInteger(rangeStartMs)
             && Number.isSafeInteger(rangeEndMs)
             && rangeStartMs % GARMIN_HEALTH_BACKFILL_SECOND_MS === 0
@@ -434,6 +456,7 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             && rangeEndMs >= rangeStartMs
             ? countGarminHealthBackfillRequests(rangeStartMs, rangeEndMs)
             : null;
+
         if (queueItem.provider !== SLEEP_PROVIDERS.GarminAPI
             || queueItem.healthTrigger !== 'backfill'
             || queueItem.callbackURL !== undefined
@@ -455,16 +478,20 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             return 'Garmin Health backfill queue item has an invalid cursor';
         }
     }
+
     if (queueItem.type === 'suunto_health_poll' && queueItem.provider !== SLEEP_PROVIDERS.SuuntoApp) {
         return 'Suunto Health queue item has an invalid provider';
     }
+
     if (!isValidSuuntoHealthProgress(queueItem)) {
         return 'Suunto Health queue item has invalid window progress';
     }
+
     if (queueItem.type === 'suunto_health_poll'
         && !SUUNTO_HEALTH_QUEUE_TRIGGERS.has(`${queueItem.healthTrigger || ''}`)) {
         return 'Suunto Health queue item has an invalid trigger';
     }
+
     if (queueItem.type === 'suunto_health_poll'
         && (!Number.isSafeInteger(queueItem.rangeStartMs)
             || !Number.isSafeInteger(queueItem.rangeEndMs)
@@ -475,25 +502,30 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
                 > SUUNTO_HEALTH_MAX_WINDOW_DAYS * 24 * 60 * 60 * 1000)) {
         return 'Suunto Health queue item has an invalid range';
     }
+
     if (queueItem.type !== 'suunto_health_poll'
         && queueItem.type !== 'garmin_health_backfill'
         && queueItem.healthTrigger !== undefined) {
         return 'sleep queue item unexpectedly contains a Health trigger';
     }
+
     if (queueItem.type !== 'suunto_health_poll'
         && (queueItem.suuntoHealthTokenCredentialGeneration !== undefined
             || queueItem.suuntoHealthRootOAuthCredentialGeneration !== undefined
             || queueItem.suuntoHealthConnectionStateGeneration !== undefined)) {
         return 'sleep queue item unexpectedly contains Suunto Health lifecycle fences';
     }
+
     if (queueItem.type === 'suunto_webhook'
         && !/^[a-f0-9]{64}$/.test(`${queueItem.suuntoWebhookAuthorityDigest || ''}`)) {
         return 'Suunto Sleep webhook queue item has an invalid authority fence';
     }
+
     if (queueItem.type !== 'suunto_webhook'
         && queueItem.suuntoWebhookAuthorityDigest !== undefined) {
         return 'non-webhook queue item unexpectedly contains a Suunto authority fence';
     }
+
     if (queueItem.type === 'garmin_ping_batch'
         && !parseGarminPingBatchCallbackURLs(
             queueItem.garminCallbackURLs,
@@ -501,6 +533,7 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
         )) {
         return 'Garmin Ping batch has invalid callback URLs';
     }
+
     if (queueItem.type === 'suunto_health_poll'
         && (!isValidOptionalLifecycleGeneration(queueItem.suuntoHealthTokenCredentialGeneration)
             || !isValidOptionalLifecycleGeneration(
@@ -509,17 +542,21 @@ export function getMalformedSleepQueueItemReason(queueItem: SleepSyncQueueItemIn
             || !isValidOptionalLifecycleGeneration(queueItem.suuntoHealthConnectionStateGeneration))) {
         return 'Suunto Health queue item has invalid lifecycle fences';
     }
+
     if (typeof queueItem.providerUserId !== 'string' || queueItem.providerUserId.trim().length === 0) {
         return 'missing providerUserId';
     }
+
     if ((isGarminHealthSummaryType(garminSummaryType) || garminHealthBackfill)
         && queueItem.providerUserId.trim().length > GARMIN_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
         return 'Garmin Health queue item has an invalid provider account identifier';
     }
+
     if (queueItem.type === 'suunto_health_poll'
         && queueItem.providerUserId.trim().length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
         return 'Suunto Health queue item has an invalid provider account identifier';
     }
+
     return null;
 }
 
@@ -533,13 +570,16 @@ function parseGarminPingBatchCallbackURLs(
         || !isGarminSupportedSummaryType(summaryType)) {
         return null;
     }
+
     if (value.length === 0 || value.length > GARMIN_PING_BATCH_MAX_CALLBACKS) {
         return null;
     }
+
     const normalized = value.map(callbackURL => normalizeTrustedGarminCallbackURL(
         typeof callbackURL === 'string' ? callbackURL : null,
         summaryType,
     ));
+
     return normalized.every((callbackURL): callbackURL is string => Boolean(callbackURL))
         ? normalized
         : null;
@@ -579,6 +619,7 @@ function compactQueuePayload(input: AddSleepSyncQueueItemInput): Partial<SleepSy
         suuntoHealthConnectionStateGeneration: input.suuntoHealthConnectionStateGeneration,
         suuntoWebhookAuthorityDigest: input.suuntoWebhookAuthorityDigest,
     };
+
     return JSON.parse(JSON.stringify(payload)) as Partial<SleepSyncQueueItemInterface>;
 }
 
@@ -586,17 +627,20 @@ function stableComparableValue(value: unknown): unknown {
     if (Array.isArray(value)) {
         return value.map(stableComparableValue);
     }
+
     if (!value || typeof value !== 'object') {
         return value === undefined ? null : value;
     }
 
     const record = value as Record<string, unknown>;
+
     return Object.keys(record)
         .sort()
         .reduce<Record<string, unknown>>((target, key) => {
             if (record[key] !== undefined) {
                 target[key] = stableComparableValue(record[key]);
             }
+
             return target;
         }, {});
 }
@@ -650,9 +694,11 @@ function healthStateGuardsForCurrentQueueRevision<T extends HealthSyncStateWrite
     requireStoredOwner = true,
 ): T {
     if (!queueItem.ref) return guards;
+
     const queueRevision = typeof queueItem.queueRevision === 'string'
         ? queueItem.queueRevision.trim()
         : '';
+
     const expectedFields: Record<string, unknown> = {
         processed: false,
         ...(requireStoredOwner && queueItem.userID ? { userID: queueItem.userID } : {}),
@@ -666,6 +712,7 @@ function healthStateGuardsForCurrentQueueRevision<T extends HealthSyncStateWrite
             ? { processingRevision: queueItem.processingRevision }
             : {}),
     };
+
     return {
         ...guards,
         additionalRequiredDocumentFieldValues: [
@@ -685,6 +732,7 @@ function moveSleepQueueItemToDeadLetterQueue(
     resolvedUserID?: string | null,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.Processed | QueueResult.Failed> {
     const userID = `${resolvedUserID || queueItem.userID || ''}`.trim();
+
     if (!userID) {
         return moveToDeadLetterQueueIfCurrentAndNotCleanupTombstoned({
             queueItem,
@@ -695,6 +743,7 @@ function moveSleepQueueItemToDeadLetterQueue(
             isCurrent: currentQueueItem => isCurrentSleepQueueTransition(currentQueueItem, queueItem),
         });
     }
+
     return moveToDeadLetterQueueIfCurrentUserActive({
         queueItem,
         error,
@@ -720,6 +769,7 @@ async function resolveFirebaseUserIDForSleepQueueInput(
 
     const tokenSnapshot = await findSleepTokenByProviderUserId(input.provider, input.providerUserId);
     const firebaseUserID = firebaseUserIdFromSleepTokenSnapshotOrNull(tokenSnapshot);
+
     if (!firebaseUserID) {
         throw new ProviderQueueUserNotConnectedError(
             serviceNameForProvider(input.provider),
@@ -727,6 +777,7 @@ async function resolveFirebaseUserIDForSleepQueueInput(
             queueId,
         );
     }
+
     return firebaseUserID;
 }
 
@@ -737,6 +788,7 @@ async function assertSleepQueueUserCanReceiveWork(
     phase: string,
 ): Promise<void> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
     } catch (error) {
@@ -767,10 +819,13 @@ async function deleteSleepQueueDocAfterDeletionGuard(
             queueId,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
         );
+
         if (!tombstoneWritten) {
             logger.error(`[SleepSync] Failed to write cleanup tombstone for queue item ${queueId}; leaving item in place to avoid missing-doc Cloud Task retries.`);
+
             return;
         }
+
         await admin.firestore().recursiveDelete(docRef);
         logger.info(`[SleepSync] Deleted queue item ${queueId} for deleting user ${userID} before Cloud Task dispatch.`);
     } catch (error) {
@@ -792,6 +847,7 @@ async function prepareGarminHealthQueueAdmission(
 ): Promise<AddSleepSyncQueueItemInput> {
     if (!isGarminHealthSummaryType(input.garminSummaryType)
         && input.type !== 'garmin_health_backfill') return { ...input, userID };
+
     if (!isGarminHealthSyncEnabled()) {
         throw new ProviderQueueUserNotConnectedError(
             ServiceNames.GarminAPI,
@@ -799,6 +855,7 @@ async function prepareGarminHealthQueueAdmission(
             queueId,
         );
     }
+
     const tokenSnapshot = await admin.firestore()
         .collection('garminAPITokens')
         .doc(userID)
@@ -807,7 +864,9 @@ async function prepareGarminHealthQueueAdmission(
         .where('userID', '==', input.providerUserId)
         .limit(1)
         .get();
+
     const token = tokenSnapshot.docs[0];
+
     if (!token) {
         throw new ProviderQueueUserNotConnectedError(
             ServiceNames.GarminAPI,
@@ -815,12 +874,14 @@ async function prepareGarminHealthQueueAdmission(
             queueId,
         );
     }
+
     const guards = await captureActiveGarminHealthWriteLifecycleGuards(
         admin.firestore(),
         userID,
         input.providerUserId,
         token,
     );
+
     if (!guards) {
         throw new ProviderQueueUserNotConnectedError(
             ServiceNames.GarminAPI,
@@ -828,6 +889,7 @@ async function prepareGarminHealthQueueAdmission(
             queueId,
         );
     }
+
     return {
         ...input,
         userID,
@@ -858,6 +920,7 @@ function documentMatchesExpectedFields(
 ): boolean {
     if (!snapshot.exists) return false;
     const data = snapshot.data() as Record<string, unknown> | undefined;
+
     return Boolean(data) && Object.entries(expectedFields)
         .every(([field, expected]) => data?.[field] === expected);
 }
@@ -872,8 +935,10 @@ async function writeSleepQueueItemIfUserActive(
 ): Promise<SleepQueueWriteResult> {
     const db = admin.firestore();
     const proposedQueueRevision = crypto.randomUUID();
+
     return db.runTransaction(async transaction => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(
                 db,
@@ -884,6 +949,7 @@ async function writeSleepQueueItemIfUserActive(
         } catch (error) {
             throw new UserDeletionGuardReadError(userID, `sleep_sync_queue_write:${input.provider}`, error);
         }
+
         if (deletionGuard.shouldSkip) {
             throw new ProviderQueueUserDeletedOrDeletingError(
                 serviceNameForProvider(input.provider),
@@ -894,15 +960,18 @@ async function writeSleepQueueItemIfUserActive(
         }
 
         const requiredDocumentFieldValues = input.requiredDocumentFieldValues || [];
+
         const requiredSnapshots = await Promise.all(requiredDocumentFieldValues.map(guard =>
             transaction.get(guard.documentRef)
         ));
+
         const failedGuardIndex = requiredSnapshots.findIndex(
             (snapshot, index) => !documentMatchesExpectedFields(
                 snapshot,
                 requiredDocumentFieldValues[index].expectedFields,
             ),
         );
+
         if (failedGuardIndex !== -1) {
             throw new ProviderQueueUserNotConnectedError(
                 serviceNameForProvider(input.provider),
@@ -912,9 +981,11 @@ async function writeSleepQueueItemIfUserActive(
         }
 
         const snapshot = await transaction.get(docRef);
+
         const current = snapshot.exists
             ? snapshot.data() as Partial<SleepSyncQueueItemInterface>
             : null;
+
         // Read a missing row's terminal receipt in this transaction too. A
         // concurrent DLQ move must not turn a duplicate into fresh work.
         if (input.preserveExisting && (current
@@ -925,6 +996,7 @@ async function writeSleepQueueItemIfUserActive(
                 shouldDispatchImmediately: false,
             };
         }
+
         const activeLease = current && (
             !current.userID || current.userID === userID
         ) ? getActiveRevisionProcessingLease(current, nowMs) : null;
@@ -939,12 +1011,15 @@ async function writeSleepQueueItemIfUserActive(
             && isSameQueuePayload(current, queuePayload)) {
             const combinedFeedMask = (current.suuntoHealthWebhookFeedMask || 0)
                 | (queuePayload.suuntoHealthWebhookFeedMask || 0);
+
             if (combinedFeedMask !== (current.suuntoHealthWebhookFeedMask || 0)) {
                 transaction.update(docRef, { suuntoHealthWebhookFeedMask: combinedFeedMask });
             }
+
             const currentRevision = typeof current.queueRevision === 'string'
                 ? current.queueRevision.trim()
                 : '';
+
             return {
                 queueRevision: currentRevision,
                 dateCreated: Number(current.dateCreated),
@@ -967,6 +1042,7 @@ async function writeSleepQueueItemIfUserActive(
             ...queuePayload,
             ...(activeLease || {}),
         }, { merge: false });
+
         return {
             queueRevision: proposedQueueRevision,
             dateCreated: nowMs,
@@ -982,25 +1058,32 @@ async function mergeScheduledSuuntoWebhookFeedMask(
     userID: string,
 ): Promise<boolean> {
     const incomingMask = queuePayload.suuntoHealthWebhookFeedMask || 0;
+
     if (!incomingMask) return true;
     const db = admin.firestore();
+
     return db.runTransaction(async transaction => {
         const nowMs = Date.now();
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID, nowMs);
         } catch (error) {
             throw new UserDeletionGuardReadError(userID, `sleep_sync_queue_feed_mask_merge:${input.provider}`, error);
         }
+
         if (deletionGuard.shouldSkip) {
             throw new ProviderQueueUserDeletedOrDeletingError(
                 ServiceNames.SuuntoApp, userID, input.providerUserId, docRef.id,
             );
         }
+
         const requiredDocumentFieldValues = input.requiredDocumentFieldValues || [];
+
         const requiredSnapshots = await Promise.all(requiredDocumentFieldValues.map(guard =>
             transaction.get(guard.documentRef)
         ));
+
         if (requiredSnapshots.some((snapshot, index) => !documentMatchesExpectedFields(
             snapshot, requiredDocumentFieldValues[index].expectedFields,
         ))) {
@@ -1008,16 +1091,20 @@ async function mergeScheduledSuuntoWebhookFeedMask(
                 ServiceNames.SuuntoApp, input.providerUserId, docRef.id,
             );
         }
+
         const snapshot = await transaction.get(docRef);
         const current = snapshot.exists ? snapshot.data() as SleepSyncQueueItemInterface : null;
+
         if (!current || current.processed || !isSameQueuePayload(current, queuePayload)
             || current.dispatchAfterMs === undefined
             || Date.now() >= current.dispatchAfterMs
             || getActiveRevisionProcessingLease(current, Date.now())) return false;
         const combinedMask = (current.suuntoHealthWebhookFeedMask || 0) | incomingMask;
+
         if (combinedMask !== (current.suuntoHealthWebhookFeedMask || 0)) {
             transaction.update(docRef, { suuntoHealthWebhookFeedMask: combinedMask });
         }
+
         return true;
     });
 }
@@ -1032,28 +1119,37 @@ async function resolveLateSuuntoHealthWebhookRef(
         input.provider, input.type, input.providerUserId,
         input.dedupeKey || originalQueueId, 'late', lateArrivalKey,
     ]);
+
     const docRef = queueCollection().doc(queueId);
     const snapshot = await docRef.get();
+
     if (!snapshot.exists) return { queueId, docRef, reused: false };
+
     if (!isSameQueuePayload(snapshot.data() as Partial<SleepSyncQueueItemInterface>, queuePayload)) {
         throw new Error('Suunto Health late-arrival queue identity collision.');
     }
+
     logger.info('[HealthSync][Suunto] Reused late webhook refetch.', {
         duplicateIngressWindows: 1,
     });
+
     return { queueId, docRef, reused: true };
 }
 
 export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): Promise<admin.firestore.DocumentReference> {
     if (malformedCOROSPollFence(input)) throw new Error('Invalid COROS poll lifecycle fence.');
+
     const garminHealthInput = input.provider === SLEEP_PROVIDERS.GarminAPI
         && (isGarminHealthSummaryType(input.garminSummaryType)
             || input.type === 'garmin_health_backfill');
+
     const garminHealthBackfillInput = input.type === 'garmin_health_backfill';
+
     const hasGarminHealthBackfillFields = input.garminHealthBackfillSummaryIndex !== undefined
         || input.garminHealthBackfillNextStartMs !== undefined
         || input.garminHealthBackfillWindowsCompleted !== undefined
         || input.garminHealthBackfillWindowsTotal !== undefined;
+
     if ((input.provider === SLEEP_PROVIDERS.GarminAPI
             && input.garminSummaryType !== undefined
             && !isGarminSupportedSummaryType(input.garminSummaryType))
@@ -1089,6 +1185,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             : input.garminCallbackURLs !== undefined)) {
         throw new Error('Invalid Garmin Health queue fields.');
     }
+
     if ((input.type !== 'suunto_health_poll'
             && (input.suuntoHealthTokenCredentialGeneration !== undefined
                 || input.suuntoHealthRootOAuthCredentialGeneration !== undefined
@@ -1098,6 +1195,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         || !isValidOptionalLifecycleGeneration(input.suuntoHealthConnectionStateGeneration)) {
         throw new Error('Invalid Suunto Health queue lifecycle fences.');
     }
+
     if ((input.dispatchAfterMs !== undefined || input.lateArrivalKey !== undefined)
         && (input.type !== 'suunto_health_poll'
             || input.healthTrigger !== 'webhook'
@@ -1106,6 +1204,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             || !/^[a-f0-9]{64}$/.test(input.lateArrivalKey || ''))) {
         throw new Error('Invalid Suunto Health webhook coalescing fields.');
     }
+
     if (input.suuntoHealthWebhookFeedMask !== undefined
         && (input.type !== 'suunto_health_poll'
             || input.provider !== SLEEP_PROVIDERS.SuuntoApp
@@ -1114,6 +1213,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
                 && input.suuntoHealthWebhookFeedMask !== 2))) {
         throw new Error('Invalid Suunto Health webhook feed mask.');
     }
+
     if ((input.type === 'suunto_webhook'
             && input.suuntoWebhookAuthorityDigest !== undefined
             && !/^[a-f0-9]{64}$/.test(input.suuntoWebhookAuthorityDigest))
@@ -1121,18 +1221,23 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             && input.suuntoWebhookAuthorityDigest !== undefined)) {
         throw new Error('Invalid Suunto Sleep webhook authority fence.');
     }
+
     const nowMs = Date.now();
+
     let queueId = await generateIDFromParts([
         input.provider,
         input.type,
         input.providerUserId,
         input.dedupeKey || input.callbackURL || `${input.rangeStartMs || ''}:${input.rangeEndMs || ''}:${nowMs}`,
     ]);
+
     const userID = await resolveFirebaseUserIDForSleepQueueInput(input, queueId);
     await assertSleepQueueUserCanReceiveWork(input, userID, queueId, `sleep_sync_queue_before_write:${input.provider}`);
+
     let queuePayloadInput: AddSleepSyncQueueItemInput = await prepareGarminHealthQueueAdmission({
         ...input,
     }, userID, queueId);
+
     if (input.type === 'suunto_webhook') {
         const admissionGuards = await captureCurrentSuuntoWebhookWriteLifecycleGuards(
             admin.firestore(),
@@ -1140,6 +1245,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             input.providerUserId,
             nowMs,
         );
+
         if (!admissionGuards) {
             throw new ProviderQueueUserNotConnectedError(
                 serviceNameForProvider(input.provider),
@@ -1147,6 +1253,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
                 queueId,
             );
         }
+
         queuePayloadInput = {
             ...queuePayloadInput,
             suuntoWebhookAuthorityDigest:
@@ -1157,12 +1264,15 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             ],
         };
     }
+
     const queuePayload = compactQueuePayload(queuePayloadInput);
     let docRef = queueCollection().doc(queueId);
+
     if (input.dispatchImmediately) {
         const existingSnapshot = await docRef.get();
         const existingQueueItem = existingSnapshot.exists ? existingSnapshot.data() as Partial<SleepSyncQueueItemInterface> : null;
         const queueAdmissionNowMs = Date.now();
+
         if (existingQueueItem && input.lateArrivalKey && (
             input.dispatchAfterMs! <= queueAdmissionNowMs
             || (existingQueueItem as { processed?: boolean }).processed === true
@@ -1174,8 +1284,10 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             const late = await resolveLateSuuntoHealthWebhookRef(
                 input, queueId, queuePayload, input.lateArrivalKey,
             );
+
             queueId = late.queueId;
             docRef = late.docRef;
+
             if (late.reused) return docRef;
         } else if (existingQueueItem?.processed || existingQueueItem?.dispatchedToCloudTask) {
             if (isSameQueuePayload(existingQueueItem, queuePayload)) {
@@ -1183,27 +1295,34 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
                     const existingMask = existingQueueItem.suuntoHealthWebhookFeedMask || 0;
                     const incomingMask = queuePayload.suuntoHealthWebhookFeedMask || 0;
                     let merged = true;
+
                     if ((existingMask | incomingMask) !== existingMask) {
                         merged = await mergeScheduledSuuntoWebhookFeedMask(docRef, queuePayload,
                             queuePayloadInput, userID);
                     }
+
                     if (merged) {
                         logger.info('[HealthSync][Suunto] Coalesced webhook refetch.', {
                             coalescedWindows: 1,
                         });
+
                         return docRef;
                     }
+
                     // The scheduled task may have started between the initial read
                     // and the mask transaction. Preserve this notification in a
                     // deterministic follow-up instead of undercounting its feed.
                     const late = await resolveLateSuuntoHealthWebhookRef(
                         input, queueId, queuePayload, input.lateArrivalKey,
                     );
+
                     queueId = late.queueId;
                     docRef = late.docRef;
+
                     if (late.reused) return docRef;
                 } else {
                     logger.info(`[SleepSync] Reusing existing immediate queue item ${queueId} for duplicate ${input.provider} ${input.type} notification.`);
+
                     return docRef;
                 }
             } else {
@@ -1215,13 +1334,16 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
                     'revision',
                     queuePayloadFingerprint(queuePayload),
                 ]);
+
                 queueId = revisionQueueId;
                 docRef = queueCollection().doc(queueId);
                 const revisionSnapshot = await docRef.get();
                 const existingRevisionQueueItem = revisionSnapshot.exists ? revisionSnapshot.data() as Partial<SleepSyncQueueItemInterface> : null;
+
                 if ((existingRevisionQueueItem?.processed || existingRevisionQueueItem?.dispatchedToCloudTask)
                     && isSameQueuePayload(existingRevisionQueueItem, queuePayload)) {
                     logger.info(`[SleepSync] Reusing existing immediate queue item ${queueId} for duplicate ${input.provider} ${input.type} notification revision.`);
+
                     return docRef;
                 }
             }
@@ -1236,6 +1358,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         userID,
         nowMs,
     );
+
     if (writeResult.coalesced) {
         logger.info('[HealthSync][Suunto] Coalesced webhook refetch.', {
             coalescedWindows: 1,
@@ -1248,6 +1371,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         if (error instanceof ProviderQueueUserDeletedOrDeletingError) {
             await deleteSleepQueueDocAfterDeletionGuard(docRef, queueId, userID);
         }
+
         throw error;
     }
 
@@ -1255,13 +1379,16 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         const enqueueTask = input.type === 'garmin_health_backfill'
             ? enqueueGarminHealthBackfillTask
             : enqueueSleepSyncTask;
+
         const dispatchDelaySeconds = input.dispatchAfterMs === undefined
             ? undefined
             : Math.max(1, Math.ceil((input.dispatchAfterMs - Date.now()) / 1000));
+
         const wasTaskEnqueued = await enqueueTask(queueId, writeResult.dateCreated, dispatchDelaySeconds, {
             queueRevision: writeResult.queueRevision,
             queueDateCreated: writeResult.dateCreated,
         });
+
         if (wasTaskEnqueued) {
             const dispatchMarkerResult = await markSleepQueueItemDispatched(
                 docRef,
@@ -1270,6 +1397,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
                 nowMs,
                 writeResult,
             );
+
             if (dispatchMarkerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {
                 throw new ProviderQueueUserDeletedOrDeletingError(
                     serviceNameForProvider(input.provider),
@@ -1280,6 +1408,7 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
             }
         }
     }
+
     return docRef;
 }
 
@@ -1287,10 +1416,13 @@ function isFirestoreNotFoundError(error: unknown): boolean {
     const firestoreError = error && typeof error === 'object'
         ? error as { code?: unknown; message?: unknown }
         : {};
+
     const code = firestoreError.code;
+
     const message = typeof firestoreError.message === 'string'
         ? firestoreError.message
         : '';
+
     return code === 5 || code === 'not-found' || code === 'NOT_FOUND' || message.includes('NOT_FOUND') || message.includes('No document to update');
 }
 
@@ -1311,6 +1443,7 @@ async function markSleepQueueItemDispatched(
             logPrefix: 'SleepSync',
             isCurrent: currentQueueItem => isCurrentSleepQueueRevision(currentQueueItem, identity),
         });
+
         return result;
     } catch (error) {
         if (!isFirestoreNotFoundError(error)) {
@@ -1319,8 +1452,10 @@ async function markSleepQueueItemDispatched(
 
         const failedJobSnapshot = await admin.firestore().collection('failed_jobs').doc(queueItemId).get();
         const failedJob = failedJobSnapshot.exists ? failedJobSnapshot.data() as { originalCollection?: unknown } : null;
+
         if (failedJob?.originalCollection === SLEEP_SYNC_QUEUE_COLLECTION_NAME) {
             logger.info(`[SleepSync] Queue item ${queueItemId} was already moved to failed_jobs before dispatch timestamp update.`);
+
             return QueueDispatchMarkerResult.NotCurrent;
         }
 
@@ -1334,6 +1469,7 @@ async function findSuuntoTokenByUserName(providerUserId: string): Promise<TokenS
         .where('serviceName', '==', ServiceNames.SuuntoApp)
         .limit(1)
         .get();
+
     return snapshot.docs[0] || null;
 }
 
@@ -1343,14 +1479,17 @@ export async function findSleepTokenByProviderUserId(provider: SleepProvider, pr
     }
 
     const tokenField = providerUserIdTokenField(provider);
+
     if (!tokenField) {
         return null;
     }
+
     const snapshot = await admin.firestore().collectionGroup('tokens')
         .where('serviceName', '==', serviceNameForProvider(provider))
         .where(tokenField, '==', providerUserId)
         .limit(1)
         .get();
+
     return snapshot.docs[0] || null;
 }
 
@@ -1365,6 +1504,7 @@ export async function resolveGarminPingFirebaseUserIDs(
 ): Promise<Map<string, string>> {
     const uniqueProviderUserIds = [...new Set(providerUserIds)];
     const batches: string[][] = [];
+
     for (let index = 0; index < uniqueProviderUserIds.length; index += GARMIN_PING_BINDING_LOOKUP_BATCH_SIZE) {
         batches.push(uniqueProviderUserIds.slice(index, index + GARMIN_PING_BINDING_LOOKUP_BATCH_SIZE));
     }
@@ -1377,16 +1517,20 @@ export async function resolveGarminPingFirebaseUserIDs(
             while (nextBatchIndex < batches.length) {
                 const batch = batches[nextBatchIndex];
                 nextBatchIndex += 1;
+
                 const snapshot = await admin.firestore().collectionGroup('tokens')
                     .where('userID', 'in', batch)
                     .get();
+
                 for (const token of snapshot.docs) {
                     const data = token.data() as Record<string, unknown>;
                     const tokenRoot = token.ref.parent.parent;
                     const tokenRootCollection = tokenRoot?.parent;
+
                     const providerUserId = typeof data.userID === 'string'
                         ? data.userID.trim()
                         : '';
+
                     if (!providerUserId
                         || data.serviceName !== ServiceNames.GarminAPI
                         || !tokenRoot
@@ -1394,6 +1538,7 @@ export async function resolveGarminPingFirebaseUserIDs(
                         || tokenRootCollection?.id !== 'garminAPITokens') {
                         continue;
                     }
+
                     const firebaseUserID = tokenRoot.id;
                     const matches = resolvedUserIDs.get(providerUserId) || new Set<string>();
                     matches.add(firebaseUserID);
@@ -1419,23 +1564,30 @@ async function findTokenForQueueItem(queueItem: SleepSyncQueueItemInterface): Pr
             } catch (error) {
                 if (isTokenUseSkippedForPendingDisconnectError(error)) throw error;
                 const code = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
                 if (code === 'unauthenticated' || code === 'failed-precondition') {
                     return null;
                 }
+
                 throw new COROSDailyAccountValidationError();
             }
         }
+
         const tokenRoot = getTokenRoot(queueItem.provider, queueItem.userID);
         const tokenField = providerUserIdTokenField(queueItem.provider);
+
         if (!tokenRoot || !tokenField) {
             return null;
         }
+
         const snapshot = await tokenRoot
             .where(tokenField, '==', queueItem.providerUserId)
             .limit(1)
             .get();
+
         return snapshot.docs[0] || null;
     }
+
     return findSleepTokenByProviderUserId(queueItem.provider, queueItem.providerUserId);
 }
 
@@ -1454,9 +1606,11 @@ function getTokenRoot(provider: SleepProvider, userID: string): admin.firestore.
 
 export function firebaseUserIdFromSleepTokenSnapshot(tokenSnapshot: TokenSnapshot): string {
     const userRef = tokenSnapshot.ref.parent.parent;
+
     if (!userRef) {
         throw new Error('Sleep token snapshot has no user parent');
     }
+
     return userRef.id;
 }
 
@@ -1477,39 +1631,47 @@ function normalizePayloadArray(payload: unknown, key?: string): unknown[] {
     if (Array.isArray(payload)) {
         return payload;
     }
+
     if (key && payload && typeof payload === 'object') {
         const record = payload as Record<string, unknown>;
+
         return Array.isArray(record[key]) ? record[key] as unknown[] : [];
     }
+
     return [];
 }
 
 function mapperResultStageSeconds(result: SleepMapperResult, stages: readonly string[]): number {
     const stageDurations = result.session.stageDurationsSeconds || {};
+
     return stages.reduce((total, stage) => total + Math.max(0, Number(stageDurations[stage as keyof typeof stageDurations]) || 0), 0);
 }
 
 function compareMapperResultCompleteness(left: SleepMapperResult, right: SleepMapperResult): number {
     const leftSleepStageSeconds = mapperResultStageSeconds(left, [SLEEP_STAGES.Deep, SLEEP_STAGES.Light, SLEEP_STAGES.Rem]);
     const rightSleepStageSeconds = mapperResultStageSeconds(right, [SLEEP_STAGES.Deep, SLEEP_STAGES.Light, SLEEP_STAGES.Rem]);
+
     if (leftSleepStageSeconds !== rightSleepStageSeconds) {
         return leftSleepStageSeconds - rightSleepStageSeconds;
     }
 
     const leftKnownStageSeconds = mapperResultStageSeconds(left, [SLEEP_STAGES.Deep, SLEEP_STAGES.Light, SLEEP_STAGES.Rem, SLEEP_STAGES.Awake]);
     const rightKnownStageSeconds = mapperResultStageSeconds(right, [SLEEP_STAGES.Deep, SLEEP_STAGES.Light, SLEEP_STAGES.Rem, SLEEP_STAGES.Awake]);
+
     if (leftKnownStageSeconds !== rightKnownStageSeconds) {
         return leftKnownStageSeconds - rightKnownStageSeconds;
     }
 
     const leftNonNapScore = left.session.isNap ? 0 : 1;
     const rightNonNapScore = right.session.isNap ? 0 : 1;
+
     if (leftNonNapScore !== rightNonNapScore) {
         return leftNonNapScore - rightNonNapScore;
     }
 
     const leftScorePresent = Number.isFinite(Number(left.session.score?.value)) ? 1 : 0;
     const rightScorePresent = Number.isFinite(Number(right.session.score?.value)) ? 1 : 0;
+
     if (leftScorePresent !== rightScorePresent) {
         return leftScorePresent - rightScorePresent;
     }
@@ -1519,20 +1681,25 @@ function compareMapperResultCompleteness(left: SleepMapperResult, right: SleepMa
 
 function keepBestMapperResultPerSourceSession(mapperResults: readonly SleepMapperResult[]): SleepMapperResult[] {
     const bestResults = new Map<string, SleepMapperResult>();
+
     for (const mapperResult of mapperResults) {
         const current = bestResults.get(mapperResult.sourceSessionKey);
+
         if (!current || compareMapperResultCompleteness(current, mapperResult) < 0) {
             bestResults.set(mapperResult.sourceSessionKey, mapperResult);
         }
     }
+
     return [...bestResults.values()];
 }
 
 function assertGarminSleepPermission(tokenData: Record<string, unknown>, userID: string): void {
     const permissions = tokenData.permissions;
+
     if (!Array.isArray(permissions) || permissions.length === 0) {
         return;
     }
+
     if (!permissions.includes('HEALTH_EXPORT')) {
         throw new GarminSleepPermissionError(userID);
     }
@@ -1600,11 +1767,14 @@ async function retryIfCOROSDailyCredentialRefreshed(
     guards: COROSWriteLifecycleGuards,
 ): Promise<void> {
     if (!isCOROSDailyAuthorizationError(error)) return;
+
     const currentToken = await guards.requiredExistingDocumentRef.get().catch(() => {
         throw new COROSDailyAccountValidationError();
     });
+
     const current = getTokenCredentialSnapshot(currentToken.data());
     const expected = guards.requiredExistingTokenCredential;
+
     if (currentToken.exists && doesCOROSTokenSnapshotMatchOpenId(currentToken, providerUserId.trim()) && current.accessToken
         && isCOROSCredentialFromSameGrant(current, expected)
         && !areTokenCredentialSnapshotsEqual(current, expected)) {
@@ -1616,20 +1786,27 @@ async function retryIfCOROSDailyCredentialRefreshed(
 
 function classifyCOROSDailyRequestFailure(error: unknown, status?: number): COROSDailyRequestFailure {
     if (status !== undefined && (status < 200 || status >= 300)) return 'provider_http_error';
+
     try {
         if (error instanceof requestPromise.ResponseBodyTooLargeError) return 'response_byte_limit';
+
         if (error instanceof SyntaxError) return 'invalid_response';
         const { errorName, transportCode } = getHealthFailureTelemetry(error, 'provider_sync', 0);
+
         // This request has no caller-provided abort signal. Abort indicates its configured deadline.
         if (errorName === 'AbortError' || errorName === 'TimeoutError'
             || transportCode === 'ETIMEDOUT' || transportCode === 'ESOCKETTIMEDOUT') return 'timeout';
+
         if (transportCode) return 'transport_error';
         // Node fetch can time out connecting before our own deadline fires.
         const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+
         if (code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'UND_ERR_HEADERS_TIMEOUT'
             || code === 'UND_ERR_BODY_TIMEOUT') return 'timeout';
+
         if (code === 'UND_ERR_SOCKET') return 'transport_error';
     } catch { /* A diagnostic classification must not replace retry handling. */ }
+
     return 'provider_request_unknown';
 }
 
@@ -1674,11 +1851,13 @@ function sanitizeCOROSDailyErrorForTelemetry(error: unknown): Error {
     if (error instanceof TerminalServiceAuthError) {
         return new COROSDailyReconnectRequiredError();
     }
+
     if (error instanceof COROSDailyRequestError
         || error instanceof COROSDailyAccountValidationError
         || error instanceof COROSDailyValidationError) {
         return error;
     }
+
     return new COROSDailyProcessingError();
 }
 
@@ -1689,21 +1868,26 @@ async function captureCOROSWriteLifecycleGuards(
     expectedCredential: TokenCredentialSnapshot,
 ): Promise<COROSWriteLifecycleGuards> {
     let serviceMeta;
+
     try {
         serviceMeta = await getServiceConnectionMeta(firebaseUserID, ServiceNames.COROSAPI);
     } catch {
         throw new COROSDailyAccountValidationError();
     }
+
     const pinnedProviderUserId = typeof serviceMeta?.providerUserId === 'string'
         ? serviceMeta.providerUserId.trim()
         : '';
+
     const expectedProviderUserId = providerUserId.trim();
+
     if (!expectedCredential.accessToken
         || !serviceMeta
         || isServiceUnavailableForSyncConnection(serviceMeta)
         || pinnedProviderUserId !== expectedProviderUserId) {
         throw new COROSDailyAccountValidationError();
     }
+
     return {
         requiredExistingDocumentRef: tokenRef,
         requiredExistingTokenCredential: expectedCredential,
@@ -1734,8 +1918,10 @@ function assertCOROSLifecycleContinuity(
 ): void {
     const initialGeneration = initialGuards.requiredDocumentFieldValues
         .expectedFields.connectionStateGeneration;
+
     const currentGeneration = currentGuards.requiredDocumentFieldValues
         .expectedFields.connectionStateGeneration;
+
     if (initialGeneration !== currentGeneration) {
         throw new COROSDailyAccountValidationError();
     }
@@ -1745,9 +1931,11 @@ function corosCredentialFromSnapshot(tokenSnapshot: TokenSnapshot): TokenCredent
     const credential = getTokenCredentialSnapshot(
         tokenSnapshot.data() as Record<string, unknown> | undefined,
     );
+
     if (!credential.accessToken) {
         throw new COROSDailyAccountValidationError();
     }
+
     return credential;
 }
 
@@ -1767,9 +1955,11 @@ async function resolveTokenAndUser(queueItem: SleepSyncQueueItemInterface): Prom
     firebaseUserID: string;
 }> {
     const tokenSnapshot = await findTokenForQueueItem(queueItem);
+
     if (!tokenSnapshot) {
         throw new MissingSleepProviderTokenError(queueItem.provider);
     }
+
     return {
         tokenSnapshot,
         firebaseUserID: firebaseUserIdFromSleepTokenSnapshot(tokenSnapshot),
@@ -1782,6 +1972,7 @@ async function processGarminQueueItem(queueItem: SleepSyncQueueItemInterface, to
         const tokenData = await getTokenData(tokenSnapshot, ServiceNames.GarminAPI);
         assertGarminSleepPermission(tokenData as unknown as Record<string, unknown>, firebaseUserID);
         let payload: unknown;
+
         try {
             payload = await requestPromise.get({
                 headers: {
@@ -1795,6 +1986,7 @@ async function processGarminQueueItem(queueItem: SleepSyncQueueItemInterface, to
         } catch {
             throw new GarminSleepCallbackRequestError();
         }
+
         return normalizePayloadArray(payload, 'sleeps')
             .map((summary) => mapGarminSleepSummary(summary, queueItem.providerUserId, Date.now(), callbackURL))
             .filter((result): result is SleepMapperResult => result !== null);
@@ -1802,6 +1994,7 @@ async function processGarminQueueItem(queueItem: SleepSyncQueueItemInterface, to
 
     const tokenData = await getTokenData(tokenSnapshot, ServiceNames.GarminAPI);
     assertGarminSleepPermission(tokenData as unknown as Record<string, unknown>, firebaseUserID);
+
     return normalizePayloadArray(queueItem.payload, 'sleeps')
         .map((summary) => mapGarminSleepSummary(summary, queueItem.providerUserId, Date.now(), queueItem.callbackURL))
         .filter((result): result is SleepMapperResult => result !== null);
@@ -1818,13 +2011,16 @@ async function processSuuntoQueueItem(
         if (!Number.isFinite(queueItem.rangeStartMs) || !Number.isFinite(queueItem.rangeEndMs)) {
             throw new Error(`Suunto poll queue item ${queueItem.id} has invalid range`);
         }
+
         const payload = await executeWithTokenRetry(tokenSnapshot, async (_accessToken, tokenData) => {
             const refreshedProviderUserId = typeof tokenData.userName === 'string'
                 ? tokenData.userName.trim()
                 : '';
+
             if (refreshedProviderUserId !== queueItem.providerUserId) {
                 throw new SuuntoSleepLifecycleChangedError();
             }
+
             const refreshedTokenSnapshot = {
                 id: tokenSnapshot.id,
                 ref: tokenSnapshot.ref,
@@ -1837,12 +2033,14 @@ async function processSuuntoQueueItem(
                         initialLifecycleGuards.requiredExistingTokenCredential.credentialGeneration,
                 }),
             } as unknown as TokenSnapshot;
+
             const currentLifecycleGuards = await captureActiveSuuntoWebhookWriteLifecycleGuards(
                 admin.firestore(),
                 firebaseUserID,
                 queueItem.providerUserId,
                 refreshedTokenSnapshot,
             );
+
             if (!currentLifecycleGuards
                 || !areSuuntoWebhookWriteLifecycleGuardsContinuous(
                     initialLifecycleGuards,
@@ -1850,9 +2048,11 @@ async function processSuuntoQueueItem(
                 )) {
                 throw new SuuntoSleepLifecycleChangedError();
             }
+
             // Publish the rotated credential guard before provider I/O so a later
             // request failure cannot make our own refresh suppress error state.
             onLifecycleGuardsCaptured(currentLifecycleGuards);
+
             return requestPromise.get({
                 headers: {
                     Authorization: toSuuntoAuthorizationHeader(tokenData.accessToken),
@@ -1863,6 +2063,7 @@ async function processSuuntoQueueItem(
                 url: `https://cloudapi.suunto.com/247samples/sleep?from=${Math.floor(queueItem.rangeStartMs || 0)}&to=${Math.floor(queueItem.rangeEndMs || 0)}`,
             });
         }, 'sleep_poll');
+
         return keepBestMapperResultPerSourceSession(normalizePayloadArray(payload, 'samples')
             .map((sample) => mapSuuntoSleepSample(sample, queueItem.providerUserId, Date.now()))
             .filter((result): result is SleepMapperResult => result !== null));
@@ -1879,6 +2080,7 @@ async function rebaseContinuousSuuntoWebhookGuards(
     authorityBaseline: SuuntoWebhookWriteLifecycleGuards,
 ): Promise<SuuntoWebhookWriteLifecycleGuards | null> {
     let currentGuards: SuuntoWebhookWriteLifecycleGuards | null;
+
     try {
         currentGuards = await captureCurrentSuuntoWebhookWriteLifecycleGuards(
             admin.firestore(),
@@ -1888,6 +2090,7 @@ async function rebaseContinuousSuuntoWebhookGuards(
     } catch {
         throw new SuuntoCredentialRotationRetryableError();
     }
+
     return currentGuards
         && areSuuntoWebhookWriteLifecycleGuardsContinuous(authorityBaseline, currentGuards)
         ? currentGuards
@@ -1903,17 +2106,22 @@ async function runWithSuuntoWebhookCredentialRebase<T>(
     wasCredentialGuardRejected: (result: T) => boolean,
 ): Promise<{ result: T; guards: SuuntoWebhookWriteLifecycleGuards | null }> {
     let guards = currentGuards;
+
     for (let attempt = 0; attempt < SUUNTO_CREDENTIAL_GUARD_WRITE_ATTEMPTS; attempt += 1) {
         const result = await write(guards);
+
         if (!wasCredentialGuardRejected(result)) return { result, guards };
+
         const rebasedGuards = await rebaseContinuousSuuntoWebhookGuards(
             firebaseUserID,
             providerUserId,
             authorityBaseline,
         );
+
         if (!rebasedGuards) return { result, guards: null };
         guards = rebasedGuards;
     }
+
     throw new SuuntoCredentialRotationRetryableError();
 }
 
@@ -1927,6 +2135,7 @@ async function rebaseContinuousSuuntoHealthGuards(
         providerUserId,
         authorityBaseline,
     );
+
     return webhookGuards;
 }
 
@@ -1939,17 +2148,22 @@ async function runWithSuuntoHealthCredentialRebase<T>(
     wasCredentialGuardRejected: (result: T) => boolean,
 ): Promise<{ result: T; guards: SuuntoHealthWriteLifecycleGuards | null }> {
     let guards = currentGuards;
+
     for (let attempt = 0; attempt < SUUNTO_CREDENTIAL_GUARD_WRITE_ATTEMPTS; attempt += 1) {
         const result = await write(guards);
+
         if (!wasCredentialGuardRejected(result)) return { result, guards };
+
         const rebasedGuards = await rebaseContinuousSuuntoHealthGuards(
             firebaseUserID,
             providerUserId,
             authorityBaseline,
         );
+
         if (!rebasedGuards) return { result, guards: null };
         guards = rebasedGuards;
     }
+
     throw new SuuntoCredentialRotationRetryableError();
 }
 
@@ -1980,12 +2194,15 @@ async function replaceSuuntoHealthSourceRecordBatchWithRebase(
                 candidate => candidate.status === 'skipped_lifecycle_guard',
             ),
         );
+
         return { ...attempt, complete: true };
     } catch (error) {
         if (!isHealthSourceRecordBatchSplittableError(error) || writeBatch.length === 1) {
             throw error;
         }
+
         const midpoint = Math.ceil(writeBatch.length / 2);
+
         const left = await replaceSuuntoHealthSourceRecordBatchWithRebase(
             firebaseUserID,
             queueItem,
@@ -1993,7 +2210,9 @@ async function replaceSuuntoHealthSourceRecordBatchWithRebase(
             currentGuards,
             writeBatch.slice(0, midpoint),
         );
+
         if (!left.guards) return { ...left, complete: false };
+
         const right = await replaceSuuntoHealthSourceRecordBatchWithRebase(
             firebaseUserID,
             queueItem,
@@ -2001,6 +2220,7 @@ async function replaceSuuntoHealthSourceRecordBatchWithRebase(
             left.guards,
             writeBatch.slice(midpoint),
         );
+
         return {
             result: [...left.result, ...right.result],
             guards: right.guards,
@@ -2022,16 +2242,21 @@ function expectedSuuntoLifecycleField(
 
 function normalizeCOROSDailyResultCode(value: unknown): string {
     if (typeof value === 'number' && Number.isSafeInteger(value)) return `${value}`;
+
     if (typeof value === 'string' && value.length <= 32) {
         const normalized = value.trim();
+
         if (/^\d+$/.test(normalized)) return normalized;
     }
+
     return value === undefined || value === null ? '' : 'invalid';
 }
 
 function isValidCOROSDailyMessage(value: unknown): boolean {
     if (value === undefined || value === null) return true;
+
     if (typeof value !== 'string' || value.length > 16) return false;
+
     return ['', 'OK'].includes(value.trim());
 }
 
@@ -2041,24 +2266,31 @@ async function assertActiveCOROSQueueAccount(
     expectedCredential: TokenCredentialSnapshot,
 ): Promise<void> {
     let activeTokenSnapshot: TokenSnapshot;
+
     try {
         activeTokenSnapshot = await getActiveCOROSTokenSnapshot(firebaseUserID, providerUserId);
     } catch (error) {
         if (isTokenUseSkippedForPendingDisconnectError(error)) throw error;
         const code = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
         if (code === 'unauthenticated' || code === 'failed-precondition') {
             throw new MissingSleepProviderTokenError(SLEEP_PROVIDERS.COROSAPI);
         }
+
         // Firestore and lifecycle errors may contain the token-document path,
         // whose document ID is the provider account ID. Keep retry telemetry
         // opaque while preserving the retryable failure class.
         throw new COROSDailyAccountValidationError();
     }
+
     const activeCredential = corosCredentialFromSnapshot(activeTokenSnapshot);
+
     if (areTokenCredentialSnapshotsEqual(activeCredential, expectedCredential)) return;
+
     if (isCOROSCredentialFromSameGrant(activeCredential, expectedCredential)) {
         throw new TokenRefreshSupersededError(ServiceNames.COROSAPI, 'daily-sync');
     }
+
     throw new COROSDailyAccountValidationError();
 }
 
@@ -2066,11 +2298,15 @@ function extractCOROSDailyList(payload: unknown): unknown[] {
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         throw new COROSDailyValidationError('COROS daily response must be an object.');
     }
+
     const data = (payload as { data?: unknown }).data;
+
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
         throw new COROSDailyValidationError('COROS daily response data must be an object.');
     }
+
     const dailyList = (data as { dailyList?: unknown }).dailyList;
+
     // The live COROS API returns an empty data object, rather than
     // `dailyList: []`, when a successful range contains no daily records.
     // Accept only that exact empty success envelope; any other unrecognized
@@ -2079,9 +2315,11 @@ function extractCOROSDailyList(payload: unknown): unknown[] {
     if (dailyList === undefined && Object.keys(data).length === 0) {
         return [];
     }
+
     if (!Array.isArray(dailyList)) {
         throw new COROSDailyValidationError('COROS daily response must contain a dailyList array.');
     }
+
     return dailyList;
 }
 
@@ -2090,6 +2328,7 @@ async function requestCOROSDailyData(queueItem: SleepSyncQueueItemInterface, acc
     const endDate = formatCOROSCalendarDate(queueItem.rangeEndMs || 0);
     let payload: unknown;
     let providerStatusCode: number | undefined;
+
     try {
         payload = await requestPromise.get({
             url: `https://open.coros.com/coros/daily/query?token=${encodeURIComponent(accessToken)}&openId=${encodeURIComponent(queueItem.providerUserId)}&startDate=${startDate}&endDate=${endDate}`,
@@ -2105,11 +2344,15 @@ async function requestCOROSDailyData(queueItem: SleepSyncQueueItemInterface, acc
         if (error instanceof HistoryLifecycleChangedError) throw error;
         throw new COROSDailyRequestError(classifyCOROSDailyRequestFailure(error, providerStatusCode), providerStatusCode);
     }
+
     const receivedAtMs = Date.now();
+
     const resultCode = normalizeCOROSDailyResultCode(
         (payload as { result?: unknown } | null)?.result,
     );
+
     const hasSuccessResult = /^0+$/.test(resultCode);
+
     if (!hasSuccessResult || !isValidCOROSDailyMessage(
         (payload as { message?: unknown } | null)?.message,
     )) {
@@ -2119,6 +2362,7 @@ async function requestCOROSDailyData(queueItem: SleepSyncQueueItemInterface, acc
         const diagnosticResult = hasDiagnosticResult ? resultCode : resultCode ? 'invalid' : 'unknown';
         throw new COROSDailyRequestError(category, providerStatusCode, diagnosticResult);
     }
+
     return { payload, receivedAtMs };
 }
 
@@ -2140,36 +2384,45 @@ async function processCorosQueueItem(
         || Number(queueItem.rangeEndMs) < 0) {
         throw new COROSDailyValidationError('COROS daily poll range is invalid.');
     }
+
     const rangeStartDate = parseCOROSCalendarDate(queueItem.rangeStartMs);
     const rangeEndDate = parseCOROSCalendarDate(queueItem.rangeEndMs);
+
     const inclusiveRangeDays = rangeStartDate && rangeEndDate
         ? Math.floor((rangeEndDate.getTime() - rangeStartDate.getTime()) / (24 * 60 * 60 * 1000)) + 1
         : 0;
+
     if (!rangeStartDate || !rangeEndDate || inclusiveRangeDays < 1 || inclusiveRangeDays > COROS_DAILY_MAX_RECORDS) {
         throw new COROSDailyValidationError('COROS daily poll range exceeds the bounded daily range.');
     }
 
     const prepareRequest = async (snapshot: TokenSnapshot, tokenData: Awaited<ReturnType<typeof getTokenData>>) => {
         const credential = getTokenCredentialSnapshot(tokenData as unknown as Record<string, unknown>);
+
         if (credential.credentialGeneration !== initialLifecycleGuards.requiredExistingTokenCredential.credentialGeneration) {
             throw new COROSDailyAccountValidationError();
         }
+
         // Retry-state writes need the refreshed credential even if a later check fails.
         onTokenCredentialResolved?.(credential);
         const guards = await captureCOROSWriteLifecycleGuards(firebaseUserID, queueItem.providerUserId, snapshot.ref, credential);
         assertCOROSLifecycleContinuity(initialLifecycleGuards, guards);
         onLifecycleGuardsCaptured?.(guards);
+
         if (await shouldSkipQueueWorkForDeletedUser(
             firebaseUserID, ServiceNames.COROSAPI, queueItem.id, 'before_sleep_provider_sync',
         )) {
             throw new TokenRefreshSkippedForDeletedUserError(firebaseUserID, ServiceNames.COROSAPI, snapshot.id, 'before_return');
         }
+
         await assertActiveCOROSQueueAccount(firebaseUserID, queueItem.providerUserId, credential);
+
         return { credential, guards };
     };
 
     let prepared = await prepareRequest(tokenSnapshot, await getTokenData(tokenSnapshot, ServiceNames.COROSAPI));
     let response: Awaited<ReturnType<typeof requestCOROSDailyData>>;
+
     try {
         response = await requestCOROSDailyData(queueItem, prepared.credential.accessToken);
     } catch (error) {
@@ -2179,20 +2432,25 @@ async function processCorosQueueItem(
         // A cached result cannot explain a fresh authorization rejection.
         const { checkCOROSBindingStateForUser } = await import('../coros/binding-state');
         const generation = prepared.guards.requiredDocumentFieldValues.expectedFields.connectionStateGeneration;
+
         const binding = await checkCOROSBindingStateForUser(firebaseUserID, Date.now(), {
             providerUserId: queueItem.providerUserId,
             connectionGeneration: typeof generation === 'string' || generation === null ? generation : undefined,
             credential: prepared.credential,
         }).catch(() => null);
+
         if (binding?.status === 'unbound') throw new COROSDailyUnboundError();
+
         if (binding?.status !== 'bound') throw error;
 
         const currentSnapshot = await tokenSnapshot.ref.get().catch(() => null);
+
         if (!currentSnapshot?.exists
             || !doesCOROSTokenSnapshotMatchOpenId(currentSnapshot, queueItem.providerUserId.trim())
             || !areTokenCredentialSnapshotsEqual(getTokenCredentialSnapshot(currentSnapshot.data()), prepared.credential)) {
             throw error;
         }
+
         const refreshed = await getTokenData(currentSnapshot, ServiceNames.COROSAPI, true, {
             recoverTerminalAuthFailure: false,
             allowSupersededSnapshotRetry: false,
@@ -2201,6 +2459,7 @@ async function processCorosQueueItem(
                 const guards = await captureCOROSWriteLifecycleGuards(
                     firebaseUserID, queueItem.providerUserId, currentSnapshot.ref, prepared.credential,
                 );
+
                 assertCOROSLifecycleContinuity(initialLifecycleGuards, guards);
             },
         }).catch(refreshError => {
@@ -2209,12 +2468,15 @@ async function processCorosQueueItem(
                 || isTokenUseSkippedForPendingDisconnectError(refreshError)) throw refreshError;
             throw error;
         });
+
         prepared = await prepareRequest(currentSnapshot, refreshed);
         response = await requestCOROSDailyData(queueItem, prepared.credential.accessToken);
     }
+
     const { payload, receivedAtMs } = response;
     const { credential: tokenCredential, guards: lifecycleGuards } = prepared;
     const dailyList = extractCOROSDailyList(payload);
+
     if (dailyList.length > COROS_DAILY_MAX_RECORDS) {
         throw new COROSDailyValidationError('COROS daily response exceeds the bounded record count.');
     }
@@ -2224,16 +2486,19 @@ async function processCorosQueueItem(
     const parsedRowsByDate = new Map<string, ReturnType<typeof parseCOROSDailyRecord>>();
     dailyList.forEach((daily) => {
         const parsed = parseCOROSDailyRecord(daily);
+
         if (!parsed.happenDay) {
             throw new COROSDailyValidationError(
                 'COROS daily response contains a row without a valid provider date.',
             );
         }
+
         if (parsed.happenDay < firstRequestedDay || parsed.happenDay > lastRequestedDay) {
             throw new COROSDailyValidationError(
                 'COROS daily response contains a date outside the requested range.',
             );
         }
+
         // A provider date is the identity boundary. Last-in-response wins for
         // duplicate rows because COROS does not define duplicate ordering.
         parsedRowsByDate.set(parsed.happenDay, parsed);
@@ -2241,9 +2506,11 @@ async function processCorosQueueItem(
 
     const sleepResults: SleepMapperResult[] = [];
     const healthResults: COROSDailyHealthResult[] = [];
+
     for (const parsed of parsedRowsByDate.values()) {
         const sleepResult = mapParsedCorosDailySleep(parsed, queueItem.providerUserId, receivedAtMs);
         let sleepDocumentId: string | null = null;
+
         if (sleepResult) {
             sleepResults.push(sleepResult);
             sleepDocumentId = await buildSleepSessionDocumentId(
@@ -2252,14 +2519,17 @@ async function processCorosQueueItem(
                 sleepResult.sourceSessionKey,
             );
         }
+
         const healthResult = mapCOROSDailyHealth(
             parsed,
             queueItem.providerUserId,
             receivedAtMs,
             sleepDocumentId,
         );
+
         if (healthResult) healthResults.push(healthResult);
     }
+
     healthResults.sort((left, right) => left.input.calendarDate.localeCompare(right.input.calendarDate));
     // Token refresh and the provider request can race a disconnect. Recheck the
     // pinned account after decoding but before either normalized domain writes.
@@ -2268,6 +2538,7 @@ async function processCorosQueueItem(
         queueItem.providerUserId,
         tokenCredential,
     );
+
     return { sleepResults, healthResults, lifecycleGuards };
 }
 
@@ -2330,10 +2601,12 @@ async function fanOutGarminPingBatch(
 ): Promise<number> {
     const summaryType = queueItem.garminSummaryType
         || (queueItem.provider === SLEEP_PROVIDERS.GarminAPI ? 'sleeps' : undefined);
+
     const callbackURLs = parseGarminPingBatchCallbackURLs(
         queueItem.garminCallbackURLs,
         summaryType,
     );
+
     if (!callbackURLs || !summaryType) {
         throw new GarminHealthValidationError('Garmin Ping batch contains invalid callback URLs.');
     }
@@ -2358,11 +2631,13 @@ async function fanOutGarminPingBatch(
             }
         },
     ));
+
     return callbackURLs.length;
 }
 
 function isQueueUserAllowed(queueItem: SleepSyncQueueItemInterface, userID: string): boolean {
     if (isSuuntoHealthQueueItem(queueItem) || isGarminHealthQueueItem(queueItem)) return true;
+
     return isSleepSyncUserAllowed(userID);
 }
 
@@ -2408,6 +2683,7 @@ function garminHealthProgressMatches(
     expected: GarminHealthProgress,
 ): boolean {
     const current = garminHealthProgressFromQueue(queueItem);
+
     return current.cursor === expected.cursor
         && current.payloadDigest === expected.payloadDigest
         && current.receivedAtMs === expected.receivedAtMs
@@ -2426,8 +2702,10 @@ async function checkpointGarminHealthProgress(params: {
     const { queueItem, userID, expected, next, handOff } = params;
     const db = admin.firestore();
     const continuationRevision = handOff ? crypto.randomUUID() : null;
+
     return db.runTransaction(async transaction => {
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(
                 db,
@@ -2441,11 +2719,14 @@ async function checkpointGarminHealthProgress(params: {
                 error,
             );
         }
+
         if (deletionGuard.shouldSkip) return 'deleted';
 
         const snapshot = await transaction.get(queueItem.ref!);
+
         if (!snapshot.exists) return 'superseded';
         const current = snapshot.data() as SleepSyncQueueItemInterface;
+
         if (current.processed
             || current.userID !== userID
             || current.type !== 'garmin_ping'
@@ -2473,6 +2754,7 @@ async function checkpointGarminHealthProgress(params: {
                 ...clearRevisionProcessingLeaseUpdate(),
             } : {}),
         });
+
         return continuationRevision ? { continuationRevision } : 'advanced';
     });
 }
@@ -2483,14 +2765,17 @@ async function dispatchHealthContinuation(
     continuationRevision: string,
 ): Promise<QueueResult> {
     const provider = queueItem.provider === SLEEP_PROVIDERS.SuuntoApp ? 'Suunto' : 'Garmin';
+
     const taskIdentity = {
         queueRevision: continuationRevision,
         queueDateCreated: queueItem.dateCreated,
     };
+
     const queueIdentity = {
         queueRevision: continuationRevision,
         dateCreated: queueItem.dateCreated,
     };
+
     try {
         const enqueued = await enqueueSleepSyncTask(
             queueItem.id,
@@ -2498,10 +2783,13 @@ async function dispatchHealthContinuation(
             undefined,
             taskIdentity,
         );
+
         if (!enqueued) {
             logger.warn(`[HealthSync][${provider}] Continuation remains queued for dispatcher recovery.`);
+
             return QueueResult.Deferred;
         }
+
         const marked = await markSleepQueueItemDispatched(
             queueItem.ref!,
             queueItem.id,
@@ -2509,6 +2797,7 @@ async function dispatchHealthContinuation(
             Date.now(),
             queueIdentity,
         );
+
         return marked === QueueDispatchMarkerResult.Marked ? QueueResult.HealthContinuationScheduled
             : marked === QueueDispatchMarkerResult.SkippedDeletedUser ? QueueResult.Processed : QueueResult.Deferred;
     } catch (error) {
@@ -2518,6 +2807,7 @@ async function dispatchHealthContinuation(
         logger.error(`[HealthSync][${provider}] Failed to dispatch callback continuation.`, {
             errorName: error instanceof Error ? error.name : 'UnknownError',
         });
+
         return QueueResult.Deferred;
     }
 }
@@ -2525,6 +2815,7 @@ async function dispatchHealthContinuation(
 export async function processSleepSyncQueueItem(queueItem: SleepSyncQueueItemInterface): Promise<QueueResult> {
     return withHistoryQueueExecution(queueItem, () => processHistoryGuardedSleepQueueItem(queueItem));
 }
+
 async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItemInterface): Promise<QueueResult> {
     logger.info(`[SleepSync] Processing queue item ${queueItem.id}`);
     const suuntoQueueOwner = queueItem.provider === SLEEP_PROVIDERS.SuuntoApp ? queueItem.userID : undefined;
@@ -2540,22 +2831,27 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
     let suuntoHealthLifecycleGuards: SuuntoHealthWriteLifecycleGuards | null = null;
     let suuntoSleepLifecycleGuards: SuuntoWebhookWriteLifecycleGuards | null = null;
     let suuntoAuthorityBaseline: SuuntoWebhookWriteLifecycleGuards | null = null;
+
     let resolvedFirebaseUserID = typeof queueItem.userID === 'string'
         ? queueItem.userID.trim() || null
         : null;
+
     let processingOwner: string | null = null;
     let processingUserID: string | null = null;
     let healthFailureStage: SuuntoHealthFailureStage = 'queue_validation';
     let garminRequestStage: GarminHealthRequestStage | 'provider_sync' = 'provider_sync';
+
     const suuntoFeedMetrics = {
         activity: { requests: 0, requestMs: 0, succeeded: 0, unauthorized: 0, failed: 0, written: 0, unchanged: 0, stale: 0, chunksWritten: 0, chunksDeleted: 0 },
         statistics: { requests: 0, requestMs: 0, succeeded: 0, unauthorized: 0, failed: 0, written: 0, unchanged: 0, stale: 0, chunksWritten: 0, chunksDeleted: 0 },
         recovery: { requests: 0, requestMs: 0, succeeded: 0, unauthorized: 0, failed: 0, written: 0, unchanged: 0, stale: 0, chunksWritten: 0, chunksDeleted: 0 },
     };
+
     const observeSuuntoRequest = ({ feed, outcome, durationMs }: SuuntoHealthRequestObservation): void => {
         const metrics = suuntoFeedMetrics[feed];
         metrics.requests += 1;
         metrics.requestMs += durationMs;
+
         if (outcome === 'success') metrics.succeeded += 1;
         else if (outcome === 'unauthorized') metrics.unauthorized += 1;
         else metrics.failed += 1;
@@ -2563,6 +2859,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
 
     try {
         const providerForDeletionGuard = isValidSleepProvider(queueItem.provider) ? queueItem.provider : null;
+
         if (queueItem.userID && providerForDeletionGuard && await shouldSkipQueueWorkForDeletedUser(
             queueItem.userID,
             serviceNameForProvider(providerForDeletionGuard),
@@ -2577,9 +2874,11 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
         }
 
         const malformedReason = getMalformedSleepQueueItemReason(queueItem);
+
         if (malformedReason) {
             const error = new Error(`Malformed sleep sync queue item ${queueItem.id}: ${malformedReason}`);
             logger.warn(`[SleepSync] Queue item ${queueItem.id} is malformed (${malformedReason}); moving to DLQ`);
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -2590,6 +2889,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
 
         if (isSuuntoHealthQueueItem(queueItem) && !isSuuntoHealthSyncEnabled()) {
             logger.info(`[HealthSync][Suunto] Health ingestion is disabled; marking queue item ${queueItem.id} processed`);
+
             return updateToProcessed(queueItem, undefined, {
                 resultStatus: 'provider_disabled',
                 providerDisabled: true,
@@ -2601,6 +2901,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
 
         if (isGarminHealthQueueItem(queueItem) && !isGarminHealthSyncEnabled()) {
             logger.info(`[HealthSync][Garmin] Health ingestion is disabled; marking queue item ${queueItem.id} processed`);
+
             return updateToProcessed(queueItem, undefined, {
                 resultStatus: 'provider_disabled',
                 providerDisabled: true,
@@ -2612,6 +2913,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
 
         if (!isHealthQueueItem(queueItem) && !isSleepProviderEnabled(queueItem.provider)) {
             logger.info(`[SleepSync] Provider ${queueItem.provider} disabled by SLEEP_SYNC_DISABLED_PROVIDERS=${SLEEP_SYNC_DISABLED_PROVIDERS.join(',')}; marking queue item ${queueItem.id} processed`);
+
             return updateToProcessed(queueItem, undefined, {
                 resultStatus: 'provider_disabled',
                 providerDisabled: true,
@@ -2622,6 +2924,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
 
         if (queueItem.userID && !isQueueUserAllowed(queueItem, queueItem.userID)) {
             logger.info(`[${isHealthQueueItem(queueItem) ? 'HealthSync' : 'SleepSync'}] User outside the configured rollout; marking queue item ${queueItem.id} processed`);
+
             return updateToProcessed(queueItem, undefined, {
                 resultStatus: 'user_not_allowed',
                 userAllowed: false,
@@ -2636,6 +2939,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 queueItem.garminSummaryType || 'sleeps',
             );
         }
+
         if (queueItem.provider === SLEEP_PROVIDERS.GarminAPI && queueItem.type === 'garmin_push') {
             throw new UnsupportedGarminPushPayloadError();
         }
@@ -2649,8 +2953,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
         // subsequent completion/retry/DLQ transition uses the shared user and
         // revision guard without rewriting the provider payload first.
         queueItem.userID = firebaseUserID;
+
         if (!isQueueUserAllowed(queueItem, firebaseUserID)) {
             logger.info(`[${isHealthQueueItem(queueItem) ? 'HealthSync' : 'SleepSync'}] Resolved user is outside the configured rollout; marking queue item ${queueItem.id} processed`);
+
             return updateToProcessed(queueItem, undefined, {
                 resultStatus: 'user_not_allowed',
                 userAllowed: false,
@@ -2658,7 +2964,9 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 sessionsSkipped: 0,
             });
         }
+
         healthFailureStage = 'lifecycle_check';
+
         if (queueItem.provider === SLEEP_PROVIDERS.SuuntoApp) {
             suuntoSleepLifecycleGuards = await captureActiveSuuntoWebhookWriteLifecycleGuards(
                 admin.firestore(),
@@ -2666,14 +2974,17 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 queueItem.providerUserId,
                 tokenSnapshot,
             );
+
             if (!suuntoSleepLifecycleGuards && queueItem.type !== 'suunto_webhook') {
                 const verificationStatus = await ensureSuuntoWebhookAccountBindingForProviderVerifiedToken(
                     admin.firestore(),
                     firebaseUserID,
                     tokenSnapshot,
                 );
+
                 if (verificationStatus === 'created' || verificationStatus === 'current') {
                     const refreshedResolution = await resolveTokenAndUser(queueItem);
+
                     if (refreshedResolution.firebaseUserID === firebaseUserID) {
                         tokenSnapshot = refreshedResolution.tokenSnapshot;
                         suuntoSleepLifecycleGuards =
@@ -2686,8 +2997,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     }
                 }
             }
+
             if (!suuntoSleepLifecycleGuards) {
                 logger.info('[SleepSync][Suunto] Skipping work without a current provider-authorized binding.');
+
                 return markQueueItemSkipped(
                     queueItem,
                     undefined,
@@ -2699,13 +3012,16 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     },
                 );
             }
+
             suuntoAuthorityBaseline = suuntoSleepLifecycleGuards;
+
             if (queueItem.type === 'suunto_webhook'
                 && queueItem.suuntoWebhookAuthorityDigest
                     !== getSuuntoWebhookWriteLifecycleAuthorityDigest(
                         suuntoSleepLifecycleGuards,
                     )) {
                 logger.info('[SleepSync][Suunto] Skipping webhook work from a superseded account authority.');
+
                 return markQueueItemSkipped(
                     queueItem,
                     undefined,
@@ -2718,6 +3034,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 );
             }
         }
+
         if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI) {
             corosLifecycleGuards = await captureCOROSWriteLifecycleGuards(
                 firebaseUserID,
@@ -2725,6 +3042,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 tokenSnapshot.ref,
                 corosCredentialFromSnapshot(tokenSnapshot),
             );
+
             if (queueItem.corosTokenCredentialGeneration !== undefined && (
                 queueItem.corosTokenCredentialGeneration !== (corosLifecycleGuards.requiredExistingTokenCredential.credentialGeneration ?? null)
                 || queueItem.corosRootOAuthCredentialGeneration !== (corosLifecycleGuards.additionalRequiredDocumentFieldValues[0]
@@ -2736,6 +3054,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 });
             }
         }
+
         if (isGarminHealthQueueItem(queueItem)) {
             garminHealthLifecycleGuards = await captureActiveGarminHealthWriteLifecycleGuards(
                 admin.firestore(),
@@ -2743,9 +3062,11 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 queueItem.providerUserId,
                 tokenSnapshot,
             );
+
             if (!garminHealthLifecycleGuards
                 || !doesGarminHealthQueueFenceMatch(queueItem, garminHealthLifecycleGuards)) {
                 logger.info('[HealthSync][Garmin] Skipping webhook work from a superseded account lifecycle.');
+
                 return markQueueItemSkipped(
                     queueItem,
                     undefined,
@@ -2761,25 +3082,31 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 );
             }
         }
+
         if (isSuuntoHealthQueueItem(queueItem)) {
             if (!suuntoSleepLifecycleGuards) {
                 throw new SuuntoSleepLifecycleChangedError();
             }
+
             suuntoHealthLifecycleGuards = suuntoSleepLifecycleGuards;
+
             const capturedTokenGeneration = suuntoHealthLifecycleGuards
                 .requiredExistingTokenCredential.credentialGeneration || null;
+
             const capturedRootOAuthGeneration = normalizeLifecycleGeneration(
                 expectedSuuntoLifecycleField(
                     suuntoHealthLifecycleGuards,
                     ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD,
                 ),
             );
+
             const capturedConnectionGeneration = normalizeLifecycleGeneration(
                 expectedSuuntoLifecycleField(
                     suuntoHealthLifecycleGuards,
                     'connectionStateGeneration',
                 ),
             );
+
             if ((queueItem.suuntoHealthProgress !== undefined
                     && queueItem.suuntoHealthProgress.authorityDigest
                         !== getSuuntoWebhookWriteLifecycleAuthorityDigest(suuntoHealthLifecycleGuards))
@@ -2791,6 +3118,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 || (queueItem.suuntoHealthConnectionStateGeneration !== undefined
                     && queueItem.suuntoHealthConnectionStateGeneration !== capturedConnectionGeneration)) {
                 logger.info('[HealthSync][Suunto] Skipping webhook work from a superseded account lifecycle.');
+
                 return markQueueItemSkipped(
                     queueItem,
                     undefined,
@@ -2806,6 +3134,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 );
             }
         }
+
         if (await shouldSkipQueueWorkForDeletedUser(
             firebaseUserID,
             serviceNameForProvider(queueItem.provider),
@@ -2822,6 +3151,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
         processingOwner = crypto.randomUUID();
         healthFailureStage = 'queue_claim';
         const claimResult = await claimSleepQueueRevision(queueItem, firebaseUserID, processingOwner);
+
         if (claimResult === 'deleted_user') {
             return markQueueItemSkipped(queueItem, undefined, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting, {
                 skippedContext: 'USER_DELETION_GUARD',
@@ -2829,16 +3159,20 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 sessionsSkipped: 0,
             });
         }
+
         if (claimResult === 'superseded') return QueueResult.Processed;
+
         if (claimResult === 'busy') {
             throw new ProviderOperationStillInFlightError(queueItem.id, Date.now());
         }
+
         queueItem.processingOwner = processingOwner;
         queueItem.processingRevision = getSleepQueueRevisionIdentity(queueItem) || undefined;
         processingUserID = firebaseUserID;
 
         if (queueItem.type === 'garmin_ping_batch') {
             const callbacksQueued = await fanOutGarminPingBatch(queueItem, firebaseUserID);
+
             return updateToProcessed(queueItem, undefined, {
                 resultStatus: 'success',
                 callbacksQueued,
@@ -2851,17 +3185,22 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
         let mapperResults: SleepMapperResult[] = [];
         let healthResults: Array<COROSDailyHealthResult | SuuntoHealthResult | GarminHealthResult> = [];
         let suuntoHealthContinuation: Awaited<ReturnType<typeof processSuuntoHealthQueueItem>>['continuation'] = null;
+
         let garminHealthContinuation: Awaited<ReturnType<
             typeof processGarminHealthQueueItem
         >>['continuation'] | null = null;
+
         switch (queueItem.provider) {
             case SLEEP_PROVIDERS.GarminAPI:
                 if (isGarminHealthQueueItem(queueItem)) {
                     const initialGarminLifecycleGuards = garminHealthLifecycleGuards;
+
                     if (!initialGarminLifecycleGuards) {
                         throw new GarminHealthAccountValidationError();
                     }
+
                     healthFailureStage = 'provider_sync';
+
                     const garminHealthResult = await processGarminHealthQueueItem(
                         queueItem,
                         tokenSnapshot,
@@ -2872,6 +3211,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         },
                         stage => { garminRequestStage = stage; },
                     );
+
                     healthResults = garminHealthResult.healthResults;
                     garminHealthLifecycleGuards = garminHealthResult.lifecycleGuards;
                     garminHealthContinuation = garminHealthResult.continuation;
@@ -2882,14 +3222,18 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         firebaseUserID,
                     );
                 }
+
                 break;
             case SLEEP_PROVIDERS.SuuntoApp:
                 if (isSuuntoHealthQueueItem(queueItem)) {
                     const initialSuuntoLifecycleGuards = suuntoHealthLifecycleGuards;
+
                     if (!initialSuuntoLifecycleGuards) {
                         throw new Error('Missing Suunto Health lifecycle guards.');
                     }
+
                     healthFailureStage = 'provider_sync';
+
                     const suuntoHealthResult = await processSuuntoHealthQueueItem(
                         queueItem,
                         tokenSnapshot,
@@ -2901,14 +3245,17 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         stage => { healthFailureStage = stage; },
                         observeSuuntoRequest,
                     );
+
                     healthResults = suuntoHealthResult.healthResults;
                     suuntoHealthLifecycleGuards = suuntoHealthResult.lifecycleGuards;
                     suuntoHealthContinuation = suuntoHealthResult.continuation;
                 } else {
                     const initialSuuntoLifecycleGuards = suuntoSleepLifecycleGuards;
+
                     if (!initialSuuntoLifecycleGuards) {
                         throw new SuuntoSleepLifecycleChangedError();
                     }
+
                     mapperResults = await processSuuntoQueueItem(
                         queueItem,
                         tokenSnapshot,
@@ -2919,13 +3266,16 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         },
                     );
                 }
+
                 break;
             case SLEEP_PROVIDERS.COROSAPI:
                 {
                     const initialCorosLifecycleGuards = corosLifecycleGuards;
+
                     if (!initialCorosLifecycleGuards) {
                         throw new COROSDailyAccountValidationError();
                     }
+
                     const corosResult = await processCorosQueueItem(
                         queueItem,
                         tokenSnapshot,
@@ -2943,10 +3293,12 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                             corosLifecycleGuards = guards;
                         },
                     );
+
                     mapperResults = corosResult.sleepResults;
                     healthResults = corosResult.healthResults;
                     corosLifecycleGuards = corosResult.lifecycleGuards;
                 }
+
                 break;
             default:
                 throw new Error(`Unsupported sleep provider ${queueItem.provider}`);
@@ -2955,16 +3307,21 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
         if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI && !corosLifecycleGuards) {
             throw new COROSDailyAccountValidationError();
         }
+
         if (isSuuntoHealthQueueItem(queueItem) && !suuntoHealthLifecycleGuards) {
             throw new Error('Missing Suunto Health lifecycle guards.');
         }
+
         if (isGarminHealthQueueItem(queueItem) && !garminHealthLifecycleGuards) {
             throw new GarminHealthAccountValidationError();
         }
+
         const corosHealthLifecycleGuards = queueItem.provider === SLEEP_PROVIDERS.COROSAPI
             ? corosLifecycleGuards
             : null;
+
         let result: Awaited<ReturnType<typeof upsertSleepSessions>>;
+
         if (isSuuntoHealthQueueItem(queueItem) || isGarminHealthQueueItem(queueItem)) {
             result = { written: 0, skipped: 0 };
         } else if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI) {
@@ -2985,11 +3342,13 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 guards => upsertSleepSessions(firebaseUserID, mapperResults, Date.now(), guards),
                 writeResult => writeResult.lifecycleGuardSkipped === true,
             );
+
             result = writeAttempt.result;
             suuntoSleepLifecycleGuards = writeAttempt.guards;
         } else {
             result = await upsertSleepSessions(firebaseUserID, mapperResults);
         }
+
         if (result.lifecycleGuardSkipped) {
             return markQueueItemSkipped(queueItem, undefined, 'provider_disconnected_during_sync', {
                 skippedContext: 'PROVIDER_LIFECYCLE_GUARD',
@@ -3000,12 +3359,14 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 healthRecordsStale: 0,
             });
         }
+
         await notifyMorningCheckInAfterPersistence(firebaseUserID, queueItem, result.createdSessions);
         let healthRecordsWritten = garminHealthContinuation?.recordsWritten ?? queueItem.suuntoHealthProgress?.recordsWritten ?? 0;
         let healthRecordsUnchanged = garminHealthContinuation?.recordsUnchanged ?? queueItem.suuntoHealthProgress?.recordsUnchanged ?? 0;
         let healthRecordsStale = garminHealthContinuation?.recordsStale ?? queueItem.suuntoHealthProgress?.recordsStale ?? 0;
         let healthResultIndex = garminHealthContinuation?.startIndex ?? 0;
         healthFailureStage = 'health_write';
+
         while (healthResultIndex < healthResults.length) {
             const batchEndIndex = garminHealthContinuation
                 ? Math.min(
@@ -3013,17 +3374,21 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     healthResultIndex + GARMIN_HEALTH_WRITE_BATCH_SIZE,
                 )
                 : healthResults.length;
+
             while (healthResultIndex < batchEndIndex) {
                 healthFailureStage = 'health_write';
+
                 const writeBatchEndIndex = isSuuntoHealthQueueItem(queueItem)
                     ? Math.min(
                         batchEndIndex,
                         healthResultIndex + HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE,
                     )
                     : healthResultIndex + 1;
+
                 const writeBatch = healthResults.slice(healthResultIndex, writeBatchEndIndex);
                 let writeResults: Awaited<ReturnType<typeof replaceHealthSourceRecords>>;
                 let writeBatchComplete = true;
+
                 if (isSuuntoHealthQueueItem(queueItem)
                     && suuntoHealthLifecycleGuards
                     && suuntoAuthorityBaseline) {
@@ -3034,6 +3399,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         suuntoHealthLifecycleGuards,
                         writeBatch as readonly SuuntoHealthResult[],
                     );
+
                     writeResults = writeAttempt.result;
                     writeBatchComplete = writeAttempt.complete;
                     suuntoHealthLifecycleGuards = writeAttempt.guards;
@@ -3052,11 +3418,14 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         corosHealthLifecycleGuards || {},
                     )];
                 }
+
                 const isShortCircuitLifecycleSkip = !writeBatchComplete
                     && writeResults.some(writeResult => writeResult.status === 'skipped_lifecycle_guard');
+
                 if (writeResults.length !== writeBatch.length && !isShortCircuitLifecycleSkip) {
                     throw new Error('Health source-record batch returned an unexpected result count.');
                 }
+
                 for (const [writeOffset, writeResult] of writeResults.entries()) {
                     if (writeResult.status === 'skipped_deleted_user') {
                         return markQueueItemSkipped(queueItem, undefined, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting, {
@@ -3068,6 +3437,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                             healthRecordsStale,
                         });
                     }
+
                     if (writeResult.status === 'skipped_lifecycle_guard') {
                         return markQueueItemSkipped(queueItem, undefined, 'provider_disconnected_during_sync', {
                             skippedContext: 'PROVIDER_LIFECYCLE_GUARD',
@@ -3078,11 +3448,16 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                             healthRecordsStale,
                         });
                     }
+
                     if (writeResult.status === 'written') healthRecordsWritten += 1;
+
                     if (writeResult.status === 'unchanged') healthRecordsUnchanged += 1;
+
                     if (writeResult.status === 'stale') healthRecordsStale += 1;
+
                     if (isSuuntoHealthQueueItem(queueItem)) {
                         const sourceType = writeBatch[writeOffset].input.sourceRecordType;
+
                         const feed: SuuntoHealthFeed | null = sourceType === 'suunto_247_activity'
                             ? 'activity'
                             : sourceType === 'suunto_247_daily_activity_statistics'
@@ -3090,6 +3465,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                                 : sourceType === 'suunto_247_recovery'
                                     ? 'recovery'
                                     : null;
+
                         if (feed && (writeResult.status === 'written'
                             || writeResult.status === 'unchanged' || writeResult.status === 'stale')) {
                             suuntoFeedMetrics[feed][writeResult.status] += 1;
@@ -3097,8 +3473,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                             suuntoFeedMetrics[feed].chunksDeleted += writeResult.chunksDeleted;
                         }
                     }
+
                     healthResultIndex += 1;
                 }
+
                 if (garminHealthContinuation
                     && healthResultIndex < healthResults.length
                     && Date.now() - processingStartedAtMs
@@ -3110,6 +3488,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
             if (garminHealthContinuation && healthResultIndex < healthResults.length) {
                 healthFailureStage = 'window_checkpoint';
                 const expectedProgress = garminHealthProgressFromQueue(queueItem);
+
                 const nextProgress: GarminHealthProgress = {
                     cursor: healthResultIndex,
                     payloadDigest: garminHealthContinuation.payloadDigest,
@@ -3118,6 +3497,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     recordsUnchanged: healthRecordsUnchanged,
                     recordsStale: healthRecordsStale,
                 };
+
                 const checkpointResult = await checkpointGarminHealthProgress({
                     queueItem,
                     userID: firebaseUserID,
@@ -3126,6 +3506,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     handOff: Date.now() - processingStartedAtMs
                         >= GARMIN_HEALTH_CONTINUATION_BUDGET_MS,
                 });
+
                 if (checkpointResult === 'deleted') {
                     return markQueueItemSkipped(
                         queueItem,
@@ -3141,7 +3522,9 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         },
                     );
                 }
+
                 if (checkpointResult === 'superseded') return QueueResult.Processed;
+
                 if (typeof checkpointResult === 'object') {
                     return dispatchHealthContinuation(
                         queueItem,
@@ -3160,32 +3543,42 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 queueItem.garminHealthRecordsStale = nextProgress.recordsStale;
             }
         }
+
         const healthLastObservedAtMs = Math.max(queueItem.suuntoHealthProgress?.lastObservedAtMs ?? 0,
             ...healthResults.map(item => item.observedAtMs));
+
         if (suuntoHealthContinuation && suuntoHealthLifecycleGuards && suuntoAuthorityBaseline) {
             healthFailureStage = 'window_checkpoint';
+
             const next = { ...suuntoHealthContinuation, recordsWritten: healthRecordsWritten,
                 recordsUnchanged: healthRecordsUnchanged, recordsStale: healthRecordsStale,
                 lastObservedAtMs: healthLastObservedAtMs };
+
             const checkpoint = await runWithSuuntoHealthCredentialRebase(
                 firebaseUserID, queueItem.providerUserId, suuntoAuthorityBaseline, suuntoHealthLifecycleGuards,
                 guards => checkpointSuuntoHealthProgress(queueItem, firebaseUserID, guards, next),
                 outcome => outcome === 'lifecycle_changed',
             );
+
             if (checkpoint.result === 'superseded') return QueueResult.Processed;
+
             if (typeof checkpoint.result === 'string') {
                 return markQueueItemSkipped(queueItem, undefined, checkpoint.result === 'deleted'
                     ? QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting : 'user_or_provider_lifecycle_changed');
             }
+
             logger.info('[HealthSync][Suunto] Window checkpointed; continuing remaining range.', {
                 recordsInWindow: healthResults.length,
                 remainingWindowMs: Number(queueItem.rangeEndMs) - next.nextStartMs,
                 targetWindowMs: next.targetWindowMs,
             });
+
             return dispatchHealthContinuation(queueItem, firebaseUserID, checkpoint.result.continuationRevision);
         }
+
         healthFailureStage = 'sync_state_write';
         const stateUpdateMs = Date.now();
+
         if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI
             || isSuuntoHealthQueueItem(queueItem)
             || isGarminHealthQueueItem(queueItem)) {
@@ -3194,8 +3587,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 : isGarminHealthQueueItem(queueItem)
                     ? HEALTH_PROVIDERS.GarminAPI
                     : HEALTH_PROVIDERS.COROSAPI;
+
             const isHealthPoll = queueItem.provider === SLEEP_PROVIDERS.COROSAPI
                 || queueItem.healthTrigger === 'poll';
+
             const healthStateUpdate = {
                 status: HEALTH_SYNC_STATUSES.Ready,
                 lastSyncedAtMs: stateUpdateMs,
@@ -3207,7 +3602,9 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 lastObservedAtMs: healthLastObservedAtMs || undefined,
                 lastErrorCode: null,
             };
+
             let healthStateWritten: boolean;
+
             if (isSuuntoHealthQueueItem(queueItem)
                 && suuntoHealthLifecycleGuards
                 && suuntoAuthorityBaseline) {
@@ -3225,6 +3622,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     ),
                     written => !written,
                 );
+
                 healthStateWritten = stateAttempt.result;
                 suuntoHealthLifecycleGuards = stateAttempt.guards;
             } else if (isGarminHealthQueueItem(queueItem) && garminHealthLifecycleGuards) {
@@ -3244,6 +3642,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     corosHealthLifecycleGuards || {},
                 );
             }
+
             if (!healthStateWritten) {
                 return markQueueItemSkipped(queueItem, undefined, 'user_or_provider_lifecycle_changed', {
                     skippedContext: 'USER_OR_PROVIDER_LIFECYCLE_GUARD',
@@ -3255,6 +3654,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 });
             }
         }
+
         if (!isHealthQueueItem(queueItem)) {
             const sleepStateUpdate = {
                 status: SLEEP_SYNC_STATUSES.Ready,
@@ -3263,12 +3663,15 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 lastWebhookAtMs: isWebhookQueueItemType(queueItem.type) ? stateUpdateMs : undefined,
                 lastError: null,
             };
+
             let sleepStateWritten: boolean;
             let usedSleepLifecycleGuard = false;
+
             if (queueItem.provider === SLEEP_PROVIDERS.SuuntoApp
                 && suuntoSleepLifecycleGuards
                 && suuntoAuthorityBaseline) {
                 usedSleepLifecycleGuard = true;
+
                 const stateAttempt = await runWithSuuntoWebhookCredentialRebase(
                     firebaseUserID,
                     queueItem.providerUserId,
@@ -3283,6 +3686,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     ),
                     written => !written,
                 );
+
                 sleepStateWritten = stateAttempt.result;
                 suuntoSleepLifecycleGuards = stateAttempt.guards;
             } else {
@@ -3290,6 +3694,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     queueItem.provider === SLEEP_PROVIDERS.COROSAPI
                         ? corosLifecycleGuards || undefined
                         : undefined;
+
                 usedSleepLifecycleGuard = !!sleepLifecycleGuards;
                 sleepStateWritten = sleepLifecycleGuards
                     ? await updateSleepSyncState(
@@ -3301,6 +3706,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     )
                     : await updateSleepSyncState(firebaseUserID, queueItem.provider, sleepStateUpdate);
             }
+
             if (usedSleepLifecycleGuard && sleepStateWritten === false) {
                 return markQueueItemSkipped(queueItem, undefined, 'user_or_provider_lifecycle_changed', {
                     skippedContext: 'USER_OR_PROVIDER_LIFECYCLE_GUARD',
@@ -3312,6 +3718,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 });
             }
         }
+
         logger.info(`[${isHealthQueueItem(queueItem) ? 'HealthSync' : 'SleepSync'}] Queue item ${queueItem.id} completed`, {
             sessionsWritten: result.written,
             sessionsSkipped: result.skipped,
@@ -3319,6 +3726,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
             healthRecordsUnchanged,
             healthRecordsStale,
         });
+
         return updateToProcessed(queueItem, undefined, {
             resultStatus: 'success',
             sessionsWritten: result.written,
@@ -3329,15 +3737,20 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
         });
     } catch (error) {
         if (error instanceof ProviderOperationStillInFlightError) throw error;
+
         if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI && error instanceof TokenRefreshSupersededError) {
             // Shared token refresh errors may include the provider account ID.
             throw new TokenRefreshSupersededError(ServiceNames.COROSAPI, 'daily-sync');
         }
+
         if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI && error instanceof HistoryLifecycleChangedError) throw error;
+
         if (error instanceof SuuntoCredentialRotationRetryableError) {
             logger.warn('[SleepSync][Suunto] Credential kept rotating during an authorized write; retrying the current queue revision.');
+
             if (!isSuuntoHealthQueueItem(queueItem)) return increaseRetryCountForQueueItem(queueItem, error);
         }
+
         if (error instanceof SuuntoSleepLifecycleChangedError) {
             return markQueueItemSkipped(
                 queueItem,
@@ -3350,8 +3763,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 },
             );
         }
+
         if (error instanceof GarminHealthAccountValidationError) {
             logger.info('[HealthSync][Garmin] Skipping work because the account lifecycle changed.');
+
             return markQueueItemSkipped(
                 queueItem,
                 undefined,
@@ -3366,12 +3781,14 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 },
             );
         }
+
         if (error instanceof GarminHealthPermissionError) {
             if (garminHealthLifecycleGuards) {
                 const stateGuards = healthStateGuardsForCurrentQueueRevision(
                     queueItem,
                     garminHealthLifecycleGuards,
                 );
+
                 const stateWritten = await updateHealthSyncState(
                     error.userID,
                     HEALTH_PROVIDERS.GarminAPI,
@@ -3382,6 +3799,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     Date.now(),
                     stateGuards,
                 );
+
                 if (!stateWritten) {
                     return markQueueItemSkipped(
                         queueItem,
@@ -3398,6 +3816,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     );
                 }
             }
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -3405,6 +3824,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 error.userID,
             );
         }
+
         if (isGarminHealthQueueItem(queueItem)
             && error instanceof GarminHealthValidationError) {
             logger.warn(`[HealthSync][Garmin] Queue item ${queueItem.id} contains an invalid provider response; moving to DLQ`, {
@@ -3412,11 +3832,13 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 code: error.code,
                 validation: error.diagnostic ?? null,
             });
+
             if (garminHealthLifecycleGuards && resolvedFirebaseUserID) {
                 const stateGuards = healthStateGuardsForCurrentQueueRevision(
                     queueItem,
                     garminHealthLifecycleGuards,
                 );
+
                 const stateWritten = await updateHealthSyncState(
                     resolvedFirebaseUserID,
                     HEALTH_PROVIDERS.GarminAPI,
@@ -3427,6 +3849,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     Date.now(),
                     stateGuards,
                 );
+
                 if (!stateWritten) {
                     return markQueueItemSkipped(
                         queueItem,
@@ -3443,6 +3866,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     );
                 }
             }
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -3450,8 +3874,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 resolvedFirebaseUserID,
             );
         }
+
         if (error instanceof InvalidGarminCallbackUrlError) {
             logger.warn(`[SleepSync] Queue item ${queueItem.id} has untrusted Garmin callback URL; moving to DLQ`);
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -3459,11 +3885,13 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 resolvedFirebaseUserID,
             );
         }
+
         if (error instanceof GarminSleepPermissionError) {
             await updateSleepSyncState(error.userID, SLEEP_PROVIDERS.GarminAPI, {
                 status: SLEEP_SYNC_STATUSES.PermissionMissing,
                 lastError: error.message,
             });
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -3471,8 +3899,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 error.userID,
             );
         }
+
         if (error instanceof UnsupportedGarminPushPayloadError) {
             logger.warn(`[SleepSync] Queue item ${queueItem.id} has unsupported Garmin push payload; moving to DLQ`);
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -3480,25 +3910,31 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 resolvedFirebaseUserID,
             );
         }
+
         if (error instanceof COROSDailyUnboundError) return skipCOROSUnboundPoll(queueItem);
+
         if (error instanceof MissingSleepProviderTokenError) {
             if (suuntoQueueOwner && await isSuuntoImportDisconnected(suuntoQueueOwner)) {
                 logger.info('[SleepSync][Suunto] Skipping work after completed disconnect.', {
                     queueItemId: queueItem.id, reason: 'service_disconnected',
                 });
+
                 return markQueueItemSkipped(queueItem, undefined, 'service_disconnected', {
                     skippedContext: 'SERVICE_DISCONNECTED',
                 });
             }
+
             if (queueItem.provider === SLEEP_PROVIDERS.COROSAPI
                 && queueItem.type === 'coros_poll' && queueItem.userID) {
                 const meta = await getServiceConnectionMeta(queueItem.userID, ServiceNames.COROSAPI);
+
                 if (isReconnectRequiredServiceConnection(meta) && meta?.providerUserId === queueItem.providerUserId
                     && meta.providerBindingState === 'unbound' && meta.lastAuthFailureCode === 'coros_unbound'
                     && (queueItem.corosConnectionStateGeneration === undefined
                         || queueItem.corosConnectionStateGeneration === (meta.connectionStateGeneration ?? null))) {
                     return skipCOROSUnboundPoll(queueItem);
                 }
+
                 // An account/credential mismatch also looks like a missing token.
                 // Only a cleared lifecycle, confirmed empty projection AND absent
                 // token root prove the queued poll outlived a completed disconnect.
@@ -3511,11 +3947,13 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         queueItemId: queueItem.id,
                         reason: 'service_disconnected',
                     });
+
                     return markQueueItemSkipped(queueItem, undefined, 'service_disconnected', {
                         skippedContext: 'SERVICE_DISCONNECTED',
                     });
                 }
             }
+
             if (!isHealthQueueItem(queueItem)
                 && queueItem.userID
                 && (queueItem.provider !== SLEEP_PROVIDERS.COROSAPI || corosLifecycleGuards)) {
@@ -3540,7 +3978,9 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     await markSleepSyncError(queueItem.userID, queueItem.provider, error);
                 }
             }
+
             logger.warn(`[SleepSync] Skipping provider work for queue item ${queueItem.id}: no matching connected ${error.provider} token; moving to failed_jobs (NO_TOKEN_FOUND).`);
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 error,
@@ -3548,8 +3988,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 resolvedFirebaseUserID,
             );
         }
+
         if (error instanceof TerminalServiceAuthError) {
             const errorUserID = error.firebaseUserID || queueItem.userID;
+
             const telemetryError = isGarminHealthQueueItem(queueItem)
                 ? sanitizeGarminHealthErrorForTelemetry(error)
                 : isSuuntoHealthQueueItem(queueItem)
@@ -3557,6 +3999,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 : queueItem.provider === SLEEP_PROVIDERS.COROSAPI
                     ? sanitizeCOROSDailyErrorForTelemetry(error)
                     : error;
+
             if (!isHealthQueueItem(queueItem)
                 && errorUserID
                 && (queueItem.provider !== SLEEP_PROVIDERS.COROSAPI || corosLifecycleGuards)) {
@@ -3581,11 +4024,13 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     await markSleepSyncError(errorUserID, queueItem.provider, telemetryError);
                 }
             }
+
             // Terminal token cleanup owns the guarded reconnect-required
             // transition for service metadata and provider Health state when supported.
             // A second queue-local write could race a newer reconnect or
             // explicit disconnect and must not overwrite that lifecycle.
             logger.warn(`[SleepSync] Queue item ${queueItem.id} hit terminal auth failure for ${queueItem.provider}; moving to DLQ with ${error.dlqContext}`);
+
             return moveSleepQueueItemToDeadLetterQueue(
                 queueItem,
                 telemetryError,
@@ -3593,18 +4038,22 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 errorUserID,
             );
         }
+
         if (error instanceof TokenRefreshSkippedForDeletedUserError) {
             logger.warn(`[SleepSync] Queue item ${queueItem.id} skipped token refresh because user ${error.firebaseUserID} is missing or deletion is in progress.`);
+
             return markQueueItemSkipped(queueItem, undefined, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting, {
                 skippedContext: 'USER_DELETION_GUARD',
                 sessionsWritten: 0,
                 sessionsSkipped: 0,
             });
         }
+
         if (isHealthQueueItem(queueItem)
             && isTokenUseSkippedForPendingDisconnectError(error)
             && error.reason === 'inactive_oauth_credential') {
             logger.info('[HealthSync] Skipping work from an inactive OAuth credential generation.');
+
             return markQueueItemSkipped(
                 queueItem,
                 undefined,
@@ -3619,8 +4068,10 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 },
             );
         }
+
         if (isTokenUseSkippedForPendingDisconnectError(error)) {
             logger.warn(`[SleepSync] Queue item ${queueItem.id} deferred token use because service disconnect is pending.`);
+
             return deferQueueItemForPendingDisconnect(queueItem, undefined, {
                 sessionsWritten: 0,
                 sessionsSkipped: 0,
@@ -3629,6 +4080,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 serviceName: error.serviceName,
             });
         }
+
         const telemetryError = isGarminHealthQueueItem(queueItem)
             ? sanitizeGarminHealthErrorForTelemetry(error)
             : isSuuntoHealthQueueItem(queueItem)
@@ -3636,7 +4088,9 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
             : queueItem.provider === SLEEP_PROVIDERS.COROSAPI
                 ? sanitizeCOROSDailyErrorForTelemetry(error)
                 : error;
+
         let onHealthRetryExhausted: Parameters<typeof increaseRetryCountForQueueItem>[5];
+
         if (queueItem.userID) {
             const sleepErrorStateWritten = isHealthQueueItem(queueItem)
                 ? undefined
@@ -3661,12 +4115,14 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                             )
                             : undefined
                         : await markSleepSyncError(queueItem.userID, queueItem.provider, telemetryError);
+
             if ((queueItem.provider === SLEEP_PROVIDERS.COROSAPI && corosLifecycleGuards
                 || queueItem.provider === SLEEP_PROVIDERS.SuuntoApp && suuntoSleepLifecycleGuards)
                 && sleepErrorStateWritten === false) {
                 if (corosLifecycleGuards) {
                     await retryIfCOROSDailyCredentialRefreshed(error, queueItem.providerUserId, corosLifecycleGuards);
                 }
+
                 return markQueueItemSkipped(
                     queueItem,
                     undefined,
@@ -3678,6 +4134,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                     },
                 );
             }
+
             const failedHealthProvider = isSuuntoHealthQueueItem(queueItem)
                 ? HEALTH_PROVIDERS.SuuntoApp
                 : isGarminHealthQueueItem(queueItem)
@@ -3685,19 +4142,25 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 : queueItem.provider === SLEEP_PROVIDERS.COROSAPI
                     ? HEALTH_PROVIDERS.COROSAPI
                     : null;
+
             const failedHealthLifecycleGuards = isSuuntoHealthQueueItem(queueItem)
                 ? suuntoHealthLifecycleGuards
                 : isGarminHealthQueueItem(queueItem)
                     ? garminHealthLifecycleGuards
                     : corosLifecycleGuards;
+
             const failedHealthUserID = queueItem.userID;
+
             if (failedHealthProvider && failedHealthLifecycleGuards && failedHealthUserID) {
                 // The claim already authenticated the owner; legacy rows may lack a durable UID.
                 const pendingGuards = (guards: typeof failedHealthLifecycleGuards) =>
                     healthStateGuardsForCurrentQueueRevision(queueItem, guards, false);
+
                 let healthStateWritten: boolean | undefined;
+
                 try {
                     const failedAtMs = Date.now();
+
                     const failureStateUpdate = {
                         status: HEALTH_SYNC_STATUSES.Failed,
                         retryPending: true,
@@ -3707,20 +4170,26 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                                 ? 'garmin_health_sync_failed'
                                 : 'coros_daily_sync_failed',
                     };
+
                     onHealthRetryExhausted = async transaction => {
                         const guards = isSuuntoHealthQueueItem(queueItem)
                             ? suuntoHealthLifecycleGuards || failedHealthLifecycleGuards
                             : failedHealthLifecycleGuards;
+
                         const tokenRef = guards.requiredExistingDocumentRef;
                         const credential = guards.requiredExistingTokenCredential;
+
                         // Resolve only the status credential inside this transaction. Import authority is unchanged.
                         const snapshot = tokenRef && credential
                             ? await transaction.get(tokenRef).catch(() => {
                                 throw new Error('Health retry status could not be finalized.');
                             }) : null;
+
                         const currentCredential = snapshot ? getTokenCredentialSnapshot(snapshot.data()) : credential;
+
                         const accountField = isGarminHealthQueueItem(queueItem) ? 'userID'
                             : isSuuntoHealthQueueItem(queueItem) ? 'userName' : 'openId';
+
                         if (snapshot && (!snapshot.exists
                             || currentCredential?.credentialGeneration !== credential?.credentialGeneration
                             || snapshot.data()?.[accountField] !== queueItem.providerUserId)) return;
@@ -3730,6 +4199,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                                 requiredExistingTokenCredential: currentCredential,
                             });
                     };
+
                     if (isSuuntoHealthQueueItem(queueItem)
                         && suuntoHealthLifecycleGuards
                         && suuntoAuthorityBaseline) {
@@ -3747,6 +4217,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                             ),
                             written => !written,
                         );
+
                         healthStateWritten = stateAttempt.result;
                         suuntoHealthLifecycleGuards = stateAttempt.guards;
                     } else {
@@ -3772,10 +4243,12 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                                 : 'coros_health_state_write_failed',
                     });
                 }
+
                 if (healthStateWritten === false) {
                     if (corosLifecycleGuards) {
                         await retryIfCOROSDailyCredentialRefreshed(error, queueItem.providerUserId, corosLifecycleGuards);
                     }
+
                     return markQueueItemSkipped(
                         queueItem,
                         undefined,
@@ -3847,6 +4320,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                 // Telemetry must not affect task acknowledgement or retries.
             }
         }
+
         if (processingOwner && processingUserID) {
             try {
                 await releaseSleepQueueRevision(queueItem, processingUserID, processingOwner);

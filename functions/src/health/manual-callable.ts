@@ -19,15 +19,19 @@ function mapManualHealthError(error: unknown): never {
     if (error instanceof ManualHealthValidationError) {
         throw new HttpsError('invalid-argument', error.message);
     }
+
     if (error instanceof ManualHealthMeasurementNotFoundError) {
         throw new HttpsError('not-found', 'The manual Health measurement was not found.');
     }
+
     if (error instanceof ManualHealthRevisionConflictError) {
         throw new HttpsError('aborted', 'The measurement changed. Refresh Health and try again.');
     }
+
     if (error instanceof ManualHealthWriteBlockedError) {
         throw new HttpsError('failed-precondition', 'Health measurements cannot be changed while the account is unavailable.');
     }
+
     logger.error('[ManualHealth] Owner-scoped mutation failed.', {
         errorName: error instanceof Error ? error.name : 'UnknownError',
     });
@@ -48,11 +52,14 @@ function accountBoundMutationData(value: unknown, authenticatedUID: string): Rec
         || !value.expectedUserID) {
         throw new HttpsError('invalid-argument', 'The originating account is required.');
     }
+
     if (value.expectedUserID !== authenticatedUID) {
         throw new HttpsError('failed-precondition', 'The signed-in account changed. Reopen Health and try again.');
     }
+
     const mutation: Record<string, unknown> = { ...value };
     delete mutation.expectedUserID;
+
     return mutation;
 }
 
@@ -65,9 +72,11 @@ export const saveManualHealthMeasurementCallable = onCall({
     if (!request.auth?.uid) {
         throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     }
+
     enforceAppCheck(request);
     // Check after transport authentication, including delayed/App Check retries.
     const data = accountBoundMutationData(request.data, request.auth.uid);
+
     try {
         return await saveManualHealthMeasurement(request.auth.uid, data);
     } catch (error) {
@@ -82,8 +91,10 @@ export const deleteManualHealthMeasurementCallable = onCall({
     if (!request.auth?.uid) {
         throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     }
+
     enforceAppCheck(request);
     const data = accountBoundMutationData(request.data, request.auth.uid);
+
     try {
         return await deleteManualHealthMeasurement(request.auth.uid, data);
     } catch (error) {

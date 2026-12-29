@@ -43,6 +43,7 @@ import {
 export { HealthWriteSizeError } from './validation';
 
 type HealthIdGenerator = (parts: string[]) => Promise<string>;
+
 const OPAQUE_ID_PATTERN = /^[a-f0-9]{64}$/;
 export const HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE = 8;
 const HEALTH_SOURCE_RECORD_TRANSACTION_MAX_WRITES = 450;
@@ -161,15 +162,18 @@ function cleanUndefined<T>(value: T): T {
 
 function encodeHealthMetricFirestoreData(entry: HealthMetricEntry): HealthMetricEntry {
     const encoded = encodeHealthMetricSportsLibData(entry);
+
     if (encoded.kind !== 'value' || !encoded.sportsLibData) return encoded;
 
     const payload: HealthMetricEntry = { ...encoded };
     delete payload.canonical;
+
     if (payload.goal) {
         const goal = { ...payload.goal };
         delete goal.canonical;
         payload.goal = Object.keys(goal).length > 0 ? goal : undefined;
     }
+
     return cleanUndefined(payload);
 }
 
@@ -177,14 +181,18 @@ function stableComparableValue(value: unknown): unknown {
     if (Array.isArray(value)) {
         return value.map(stableComparableValue);
     }
+
     if (!value || typeof value !== 'object') {
         return value === undefined ? null : value;
     }
+
     const source = value as Record<string, unknown>;
+
     return Object.keys(source).sort().reduce<Record<string, unknown>>((result, key) => {
         if (source[key] !== undefined) {
             result[key] = stableComparableValue(source[key]);
         }
+
         return result;
     }, {});
 }
@@ -213,9 +221,11 @@ function canonicalizeInput(input: HealthSourceRecordInput): HealthSourceRecordIn
 async function generateOpaqueId(generateId: HealthIdGenerator, parts: readonly string[]): Promise<string> {
     // One length-preserving JSON part avoids delimiter collisions inside the shared ID generator.
     const id = await generateId([JSON.stringify(parts)]);
+
     if (!OPAQUE_ID_PATTERN.test(id)) {
         throw new HealthWriteValidationError('Health ID generator returned an invalid opaque ID.');
     }
+
     return id;
 }
 
@@ -227,6 +237,7 @@ function validateWriteContext(userID: string, nowMs: number): void {
         || userID.length > 128) {
         throw new HealthWriteValidationError('userID must be a safe bounded non-empty document ID.');
     }
+
     if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
         throw new HealthWriteValidationError('nowMs must be a non-negative safe integer.');
     }
@@ -234,9 +245,11 @@ function validateWriteContext(userID: string, nowMs: number): void {
 
 function documentBytes(value: unknown): number {
     const serialized = JSON.stringify(value);
+
     if (typeof serialized !== 'string') {
         throw new HealthWriteSizeError('Health document could not be serialized for bounded-size validation.');
     }
+
     return Buffer.byteLength(serialized, 'utf8');
 }
 
@@ -245,6 +258,7 @@ export function assertHealthSourceRecordWriteSize(
     chunks: readonly HealthSampleChunk[],
 ): void {
     let totalBytes = healthSourceRecordDocumentBytes(sourceRecord);
+
     for (const chunk of chunks) {
         totalBytes = addHealthSampleChunkWriteBytes(totalBytes, chunk);
     }
@@ -252,9 +266,11 @@ export function assertHealthSourceRecordWriteSize(
 
 function healthSourceRecordDocumentBytes(sourceRecord: HealthSourceRecord): number {
     const bytes = documentBytes(sourceRecord);
+
     if (bytes > HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES) {
         throw new HealthWriteSizeError(`Health source record ${sourceRecord.id} exceeds the bounded document size.`);
     }
+
     return bytes;
 }
 
@@ -266,11 +282,14 @@ function assertHealthReplacementWriteBytes(bytes: number): void {
 
 function addHealthSampleChunkWriteBytes(totalBytes: number, chunk: HealthSampleChunk): number {
     const chunkBytes = documentBytes(chunk);
+
     if (chunkBytes > HEALTH_MAX_SAMPLE_CHUNK_DOCUMENT_BYTES) {
         throw new HealthWriteSizeError(`Health sample chunk ${chunk.id} exceeds the bounded document size.`);
     }
+
     const nextBytes = totalBytes + chunkBytes;
     assertHealthReplacementWriteBytes(nextBytes);
+
     return nextBytes;
 }
 
@@ -294,11 +313,13 @@ function digestPayload(input: HealthSourceRecordInput): unknown {
 function storedHealthRevisionWatermark(sourceRecord: HealthSourceRecord): number {
     const revisionOrder = sourceRecord.source.revision.order;
     const watermark = sourceRecord.source.maxObservedRevisionOrder ?? revisionOrder;
+
     if (!Number.isSafeInteger(watermark) || watermark < revisionOrder) {
         throw new HealthWriteValidationError(
             'Stored health source record violates the revision-watermark invariant.',
         );
     }
+
     return watermark;
 }
 
@@ -324,6 +345,7 @@ export async function buildHealthSourceRecordWrite(
     generateId: HealthIdGenerator = generateIDFromParts,
 ): Promise<BuiltHealthSourceRecordWrite> {
     const { sourceRecord, chunks } = await prepareHealthSourceRecordWrite(userID, value, nowMs, generateId);
+
     return { sourceRecord, chunks };
 }
 
@@ -336,6 +358,7 @@ async function prepareHealthSourceRecordWrite(
     validateWriteContext(userID, nowMs);
     const input = canonicalizeInput(validateHealthSourceRecordInput(value));
     const accountKey = await generateOpaqueId(generateId, healthAccountIdentityParts(userID, input.provider, input.providerAccountId));
+
     const opaqueSourceRecordKey = await generateOpaqueId(generateId, [
         'health-source-key-v1',
         userID,
@@ -344,16 +367,20 @@ async function prepareHealthSourceRecordWrite(
         input.sourceRecordType,
         input.sourceRecordKey,
     ]);
+
     const id = await buildHealthSourceRecordId(userID, input, generateId);
+
     const digest = await generateOpaqueId(generateId, [
         'health-source-record-content-v1',
         JSON.stringify(digestPayload(input)),
     ]);
+
     const opaqueRevisionToken = await generateOpaqueId(generateId, [
         'health-revision-token-v1',
         id,
         input.revision.token,
     ]);
+
     const revision = {
         order: input.revision.order,
         token: opaqueRevisionToken,
@@ -362,19 +389,23 @@ async function prepareHealthSourceRecordWrite(
 
     const chunks: HealthSampleChunk[] = [];
     let chunkWriteBytes = 0;
+
     for (const series of input.sampleSeries) {
         const chunkCount = Math.ceil(series.offsetMs.length / HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK);
+
         for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex += 1) {
             const sliceStart = chunkIndex * HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK;
             const sliceEnd = Math.min(sliceStart + HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK, series.offsetMs.length);
             const firstOffsetMs = series.offsetMs[sliceStart];
             const offsetMs = series.offsetMs.slice(sliceStart, sliceEnd).map(offset => offset - firstOffsetMs);
+
             const chunkId = await generateOpaqueId(generateId, [
                 'health-chunk-v1',
                 id,
                 series.seriesKey,
                 String(chunkIndex),
             ]);
+
             const chunk = cleanUndefined<HealthSampleChunk>({
                 schemaVersion: HEALTH_SCHEMA_VERSION,
                 id: chunkId,
@@ -413,14 +444,17 @@ async function prepareHealthSourceRecordWrite(
                 createdAtMs: nowMs,
                 updatedAtMs: nowMs,
             });
+
             chunkWriteBytes = addHealthSampleChunkWriteBytes(chunkWriteBytes, chunk);
             chunks.push(chunk);
         }
     }
+
     const metricIds = [...new Set([
         ...input.metrics.map(metric => metric.metricId),
         ...input.sampleSeries.map(series => series.metricId),
     ])].sort();
+
     const sourceRecord = cleanUndefined<HealthSourceRecord>({
         schemaVersion: HEALTH_SCHEMA_VERSION,
         id,
@@ -447,8 +481,10 @@ async function prepareHealthSourceRecordWrite(
         createdAtMs: nowMs,
         updatedAtMs: nowMs,
     });
+
     const writeBytes = healthSourceRecordDocumentBytes(sourceRecord) + chunkWriteBytes;
     assertHealthReplacementWriteBytes(writeBytes);
+
     return { sourceRecord, chunks, writeBytes };
 }
 
@@ -482,11 +518,14 @@ function createHealthLifecycleSnapshotReader(
     transaction: admin.firestore.Transaction,
 ): HealthLifecycleSnapshotReader {
     const snapshots = new Map<string, Promise<admin.firestore.DocumentSnapshot>>();
+
     return ref => {
         const existing = snapshots.get(ref.path);
+
         if (existing) return existing;
         const pending = getHealthLifecycleGuardSnapshot(transaction, ref);
         snapshots.set(ref.path, pending);
+
         return pending;
     };
 }
@@ -496,9 +535,11 @@ async function healthLifecycleFieldsMatch(
     guard: HealthLifecycleDocumentFieldGuard,
 ): Promise<boolean> {
     const snapshot = await readSnapshot(guard.documentRef);
+
     const data = snapshot.exists
         ? snapshot.data() as Record<string, unknown> | undefined
         : undefined;
+
     return Boolean(data) && !Object.entries(guard.expectedFields)
         .some(([field, expectedValue]) => data?.[field] !== expectedValue);
 }
@@ -516,13 +557,17 @@ async function allHealthLifecycleFieldsMatch(
             : []),
         ...(dependencies.additionalRequiredDocumentFieldValues || []),
     ];
+
     // Overlap independent reads, but drain them before this transaction can end.
     // Inspect in guard order to retain the first mismatch/read-error decision.
     const checks = await Promise.allSettled(guards.map(guard => healthLifecycleFieldsMatch(readSnapshot, guard)));
+
     for (const check of checks) {
         if (check.status === 'rejected') throw check.reason;
+
         if (!check.value) return false;
     }
+
     return true;
 }
 
@@ -531,7 +576,9 @@ function healthLifecycleSnapshotMatchesCredential(
     expectedCredential: TokenCredentialSnapshot | undefined,
 ): boolean {
     if (!snapshot.exists) return false;
+
     if (!expectedCredential) return true;
+
     return areTokenCredentialSnapshotsEqual(
         getTokenCredentialSnapshot(snapshot.data() as Record<string, unknown> | undefined),
         expectedCredential,
@@ -580,13 +627,16 @@ function assertPreparedHealthSourceRecordBatchIsBounded(
     if (prepared.length > HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE) {
         throw new HealthSourceRecordBatchSplitRequiredError();
     }
+
     let batchBytes = 0;
     const sourceRecordIds = new Set<string>();
+
     for (const item of prepared) {
         if (sourceRecordIds.has(item.sourceRecord.id)
             || batchBytes + item.writeBytes > HEALTH_MAX_WRITE_BYTES) {
             throw new HealthSourceRecordBatchSplitRequiredError();
         }
+
         batchBytes += item.writeBytes;
         sourceRecordIds.add(item.sourceRecord.id);
     }
@@ -600,26 +650,32 @@ async function replacePreparedHealthSourceRecordBatch(
 ): Promise<HealthSourceRecordWriteResult[]> {
     const db = dependencies.db || admin.firestore();
     const chunkCollection = userHealthCollection(db, userID, HEALTH_SAMPLE_CHUNKS_COLLECTION_ID);
+
     const results = await db.runTransaction(async transaction => {
         await assertHistoryWrite(transaction);
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID, nowMs);
         } catch (error) {
             throw new UserDeletionGuardReadError(userID, 'health_source_record_write', error);
         }
+
         if (deletionGuard.shouldSkip) {
             return prepared.map(item => skippedHealthSourceRecordWriteResult(
                 item,
                 'skipped_deleted_user',
             ));
         }
+
         await dependencies.transactionPrecondition?.(transaction);
         const readLifecycleSnapshot = createHealthLifecycleSnapshotReader(transaction);
+
         if (dependencies.requiredExistingDocumentRef) {
             const requiredExistingSnapshot = await readLifecycleSnapshot(
                 dependencies.requiredExistingDocumentRef,
             );
+
             if (!healthLifecycleSnapshotMatchesCredential(
                 requiredExistingSnapshot,
                 dependencies.requiredExistingTokenCredential,
@@ -630,8 +686,10 @@ async function replacePreparedHealthSourceRecordBatch(
                 ));
             }
         }
+
         const deletionMarkerExists = dependencies.requiredMissingDocumentRef
             && (await readLifecycleSnapshot(dependencies.requiredMissingDocumentRef)).exists;
+
         if (deletionMarkerExists || !(await allHealthLifecycleFieldsMatch(readLifecycleSnapshot, dependencies))) {
             return prepared.map(item => skippedHealthSourceRecordWriteResult(
                 item,
@@ -644,6 +702,7 @@ async function replacePreparedHealthSourceRecordBatch(
             userID,
             HEALTH_SOURCE_RECORDS_COLLECTION_ID,
         ).doc(item.sourceRecord.id));
+
         const snapshots = await Promise.all(sourceRecordRefs.map(ref => transaction.get(ref)));
         const plans: PlannedHealthSourceRecordWrite[] = [];
         let writeOperations = 0;
@@ -653,9 +712,11 @@ async function replacePreparedHealthSourceRecordBatch(
             const sourceRecordRef = sourceRecordRefs[index];
             const snapshot = snapshots[index];
             const existingSourceRecord = snapshot.exists ? snapshot.data() as HealthSourceRecord : null;
+
             const existingRevisionWatermark = existingSourceRecord
                 ? storedHealthRevisionWatermark(existingSourceRecord)
                 : null;
+
             if (existingSourceRecord
                 && existingRevisionWatermark! > built.sourceRecord.source.revision.order) {
                 plans.push({
@@ -674,13 +735,16 @@ async function replacePreparedHealthSourceRecordBatch(
                 });
                 continue;
             }
+
             const unchanged = existingSourceRecord
                 && existingSourceRecord.source.revision.token === built.sourceRecord.source.revision.token
                 && existingSourceRecord.source.revision.digest === built.sourceRecord.source.revision.digest;
+
             if (unchanged) {
                 const updateRevisionWatermark = existingRevisionWatermark! < built.sourceRecord.source.revision.order
                     ? built.sourceRecord.source.revision.order
                     : null;
+
                 const sourceRecord = updateRevisionWatermark !== null
                     ? {
                         ...existingSourceRecord,
@@ -690,6 +754,7 @@ async function replacePreparedHealthSourceRecordBatch(
                         },
                     }
                     : existingSourceRecord;
+
                 if (updateRevisionWatermark !== null) writeOperations += 1;
                 plans.push({
                     sourceRecordRef,
@@ -707,12 +772,14 @@ async function replacePreparedHealthSourceRecordBatch(
                 });
                 continue;
             }
+
             if (existingSourceRecord
                 && existingRevisionWatermark === built.sourceRecord.source.revision.order) {
                 throw new HealthSourceRecordRevisionConflictError(built.sourceRecord.id);
             }
 
             const existingChunkIds = existingSourceRecord?.sampleChunkIds || [];
+
             if (!Array.isArray(existingChunkIds)
                 || existingChunkIds.length > HEALTH_MAX_SAMPLE_CHUNKS_PER_SOURCE_RECORD
                 || new Set(existingChunkIds).size !== existingChunkIds.length
@@ -721,12 +788,15 @@ async function replacePreparedHealthSourceRecordBatch(
                     'Stored health source record violates the bounded sample-chunk invariant.',
                 );
             }
+
             const incomingChunkIds = new Set(built.sourceRecord.sampleChunkIds);
             const staleChunkIds = existingChunkIds.filter(chunkId => !incomingChunkIds.has(chunkId));
+
             const sourceRecord = {
                 ...built.sourceRecord,
                 createdAtMs: existingSourceRecord?.createdAtMs ?? built.sourceRecord.createdAtMs,
             };
+
             writeOperations += staleChunkIds.length + built.chunks.length + 1;
             plans.push({
                 sourceRecordRef,
@@ -754,19 +824,24 @@ async function replacePreparedHealthSourceRecordBatch(
                     'source.maxObservedRevisionOrder': plan.updateRevisionWatermark,
                 });
             }
+
             for (const chunkId of plan.staleChunkIds) {
                 // Health sample chunks are permanent leaf documents by schema; descendants are forbidden by Rules.
                 transaction.delete(chunkCollection.doc(chunkId));
             }
+
             for (const chunk of plan.chunks) {
                 transaction.set(chunkCollection.doc(chunk.id), chunk);
             }
+
             if (plan.sourceRecord) {
                 transaction.set(plan.sourceRecordRef, plan.sourceRecord);
             }
         }
+
         return plans.map(plan => plan.result);
     });
+
     for (let index = 0; index < results.length; index += 1) {
         const result = results[index];
         logger.info('[HealthSync] Health source-record write completed.', {
@@ -777,6 +852,7 @@ async function replacePreparedHealthSourceRecordBatch(
             chunksDeleted: result.chunksDeleted,
         });
     }
+
     return results;
 }
 
@@ -788,15 +864,21 @@ export async function replaceHealthSourceRecords(
 ): Promise<HealthSourceRecordWriteResult[]> {
     validateWriteContext(userID, nowMs);
     validateRequiredExistingHealthLifecycleGuard(dependencies);
+
     if (values.length === 0) return [];
+
     if (values.length > HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE) {
         throw new HealthSourceRecordBatchSplitRequiredError();
     }
+
     const generateId = dependencies.generateId || generateIDFromParts;
+
     const prepared = await Promise.all(values.map(value => (
         prepareHealthSourceRecordWrite(userID, value, nowMs, generateId)
     )));
+
     assertPreparedHealthSourceRecordBatchIsBounded(prepared);
+
     return replacePreparedHealthSourceRecordBatch(userID, prepared, nowMs, dependencies);
 }
 
@@ -807,6 +889,7 @@ export async function replaceHealthSourceRecord(
     dependencies: HealthWriterDependencies = {},
 ): Promise<HealthSourceRecordWriteResult> {
     const [result] = await replaceHealthSourceRecords(userID, [value], nowMs, dependencies);
+
     return result;
 }
 
@@ -824,9 +907,11 @@ function optionalSyncTime(value: unknown, field: string): number | null | undefi
     if (value === undefined || value === null) {
         return value as null | undefined;
     }
+
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
         throw new HealthWriteValidationError(`${field} must be a non-negative safe integer or null.`);
     }
+
     return value;
 }
 
@@ -838,9 +923,11 @@ function monotonicSyncTime(
     if (staleUpdate && incoming === null) {
         return undefined;
     }
+
     if (incoming === null || incoming === undefined) {
         return incoming;
     }
+
     return typeof existing === 'number' && Number.isSafeInteger(existing) && existing > incoming
         ? undefined
         : incoming;
@@ -850,24 +937,32 @@ function validateSyncUpdate(provider: unknown, value: unknown): { provider: Heal
     if (!isHealthProvider(provider) || provider === HEALTH_PROVIDERS.QuantifiedSelf) {
         throw new HealthWriteValidationError('Health sync provider is not supported.');
     }
+
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         throw new HealthWriteValidationError('Health sync update must be an object.');
     }
+
     const input = value as Record<string, unknown>;
     let status: HealthSyncStatus | undefined;
+
     if (input.status !== undefined) {
         if (typeof input.status !== 'string' || !Object.values(HEALTH_SYNC_STATUSES).includes(input.status as HealthSyncStatus)) {
             throw new HealthWriteValidationError('Health sync status is not supported.');
         }
+
         status = input.status as HealthSyncStatus;
     }
+
     if (input.retryPending !== undefined && typeof input.retryPending !== 'boolean') {
         throw new HealthWriteValidationError('retryPending must be a boolean.');
     }
+
     if (input.retryPending === true && status !== HEALTH_SYNC_STATUSES.Failed) {
         throw new HealthWriteValidationError('A pending retry requires a failed sync attempt.');
     }
+
     let lastErrorCode: string | null | undefined;
+
     if (input.lastErrorCode === null) {
         lastErrorCode = null;
     } else if (input.lastErrorCode !== undefined) {
@@ -877,8 +972,10 @@ function validateSyncUpdate(provider: unknown, value: unknown): { provider: Heal
             || !/^[a-z0-9_.:-]+$/i.test(input.lastErrorCode)) {
             throw new HealthWriteValidationError('lastErrorCode must be an opaque bounded error code.');
         }
+
         lastErrorCode = input.lastErrorCode;
     }
+
     return {
         provider,
         update: {
@@ -904,49 +1001,62 @@ export async function updateHealthSyncState(
     validateRequiredExistingHealthLifecycleGuard(dependencies);
     const { provider, update } = validateSyncUpdate(providerValue, updateValue);
     const conditionalUpdate = dependencies.updateWhenDocumentFieldEquals;
+
     const hasLifecycleGuard = Boolean(
         dependencies.requiredMissingDocumentRef
         || dependencies.requiredExistingDocumentRef
         || dependencies.requiredDocumentFieldValues
         || dependencies.additionalRequiredDocumentFieldValues?.length,
     );
+
     if (dependencies.authoritativeLifecycleTransition && !hasLifecycleGuard) {
         throw new HealthWriteValidationError(
             'An authoritative Health lifecycle transition requires a lifecycle guard.',
         );
     }
+
     if (conditionalUpdate && !/^[A-Za-z][A-Za-z0-9_]{0,127}$/.test(conditionalUpdate.field)) {
         throw new HealthWriteValidationError('Conditional Health lifecycle field is invalid.');
     }
+
     const alternateUpdate = conditionalUpdate
         ? validateSyncUpdate(provider, conditionalUpdate.updateValue).update
         : null;
+
     const db = dependencies.db || admin.firestore();
     const stateRef = userHealthCollection(db, userID, HEALTH_SYNC_STATE_COLLECTION_ID).doc(provider);
+
     const writeInTransaction = async (transaction: admin.firestore.Transaction): Promise<boolean> => {
         await assertHistoryWrite(transaction);
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID, nowMs);
         } catch (error) {
             throw new UserDeletionGuardReadError(userID, 'health_sync_state_write', error);
         }
+
         if (deletionGuard.shouldSkip) {
             return false;
         }
+
         const readLifecycleSnapshot = createHealthLifecycleSnapshotReader(transaction);
+
         if (dependencies.requiredMissingDocumentRef) {
             const requiredMissingSnapshot = await readLifecycleSnapshot(
                 dependencies.requiredMissingDocumentRef,
             );
+
             if (requiredMissingSnapshot.exists) {
                 return false;
             }
         }
+
         if (dependencies.requiredExistingDocumentRef) {
             const requiredExistingSnapshot = await readLifecycleSnapshot(
                 dependencies.requiredExistingDocumentRef,
             );
+
             if (!healthLifecycleSnapshotMatchesCredential(
                 requiredExistingSnapshot,
                 dependencies.requiredExistingTokenCredential,
@@ -954,34 +1064,45 @@ export async function updateHealthSyncState(
                 return false;
             }
         }
+
         if (!(await allHealthLifecycleFieldsMatch(readLifecycleSnapshot, dependencies))) {
             return false;
         }
+
         let effectiveUpdate = update;
+
         if (conditionalUpdate && alternateUpdate) {
             const conditionalSnapshot = await readLifecycleSnapshot(
                 conditionalUpdate.documentRef,
             );
+
             const conditionalData = conditionalSnapshot.exists
                 ? conditionalSnapshot.data() as Record<string, unknown> | undefined
                 : undefined;
+
             if (conditionalData?.[conditionalUpdate.field] === conditionalUpdate.expectedValue) {
                 effectiveUpdate = alternateUpdate;
             }
         }
+
         const snapshot = await transaction.get(stateRef);
+
         const existing = snapshot.exists
             ? snapshot.data() as Partial<HealthSyncState>
             : null;
+
         const existingUpdatedAtMs = typeof existing?.updatedAtMs === 'number'
             && Number.isSafeInteger(existing.updatedAtMs)
             ? existing.updatedAtMs
             : null;
+
         const staleUpdate = existingUpdatedAtMs !== null && existingUpdatedAtMs > nowMs;
         const preserveNewerStatus = staleUpdate && !dependencies.authoritativeLifecycleTransition;
+
         const updatedAtMs = existingUpdatedAtMs === null
             ? nowMs
             : Math.max(existingUpdatedAtMs, nowMs);
+
         const state: Partial<HealthSyncState> & Pick<HealthSyncState, 'provider' | 'updatedAtMs'> = cleanUndefined({
             provider,
             ...effectiveUpdate,
@@ -1000,13 +1121,18 @@ export async function updateHealthSyncState(
             lastErrorCode: preserveNewerStatus ? undefined : effectiveUpdate.lastErrorCode,
             updatedAtMs,
         });
+
         transaction.set(stateRef, state, { merge: true });
+
         return true;
     };
+
     const written = dependencies.transaction
         ? await writeInTransaction(dependencies.transaction)
         : await db.runTransaction(writeInTransaction);
+
     if (!dependencies.transaction) logger.info('[HealthSync] Health sync state write completed.', { provider, written });
+
     return written;
 }
 

@@ -31,6 +31,7 @@ export const restoreTrainingScheduleRevision = onCall({
 }, async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     enforceAppCheck(request);
+
     try {
         return await restoreTrainingScheduleRevisionForUser(
             request.auth.uid,
@@ -40,7 +41,9 @@ export const restoreTrainingScheduleRevision = onCall({
         if (error instanceof TrainingPlanContractError) {
             throw new HttpsError('invalid-argument', error.message);
         }
+
         if (error instanceof TrainingScheduleMutationError) throw mapRestoreError(error);
+
         if (error instanceof HttpsError) throw error;
         logger.error('[TrainingPlans] Revision restore failed.', {
             errorName: error instanceof Error ? error.name : 'UnknownError',

@@ -4,10 +4,13 @@ import { observeEmailOutbox } from './monitoring-probe';
 import { EMAIL_MONITORING_FIELDS, EMAIL_PROBE_LIMIT } from './monitoring';
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
+
 function database(get: () => Promise<unknown>) {
   const query = { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), get: vi.fn(get) };
+
   return { query, db: { collection: vi.fn(() => query) } as unknown as FirebaseFirestore.Firestore };
 }
+
 describe('bounded direct mail observations', () => {
   afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); });
   it('uses one bounded masked query and performs no additional reads or writes', async () => {

@@ -7,6 +7,7 @@ export async function assertNoTrainingPlanDeletionInProgress(
     stateRef: admin.firestore.DocumentReference,
 ): Promise<void> {
     const snapshot = await transaction.get(stateRef.collection(TRAINING_PLAN_DELETION_LOCKS_COLLECTION_ID));
+
     if (snapshot.docs.length > 0) {
         throw new TrainingScheduleMutationError(
             'failed-precondition',
@@ -22,6 +23,7 @@ export async function assertNoTrainingBulkRestoreInProgress(
     stateRef: admin.firestore.DocumentReference,
 ): Promise<void> {
     const lock = await transaction.get(stateRef.collection(TRAINING_PLAN_DELETION_LOCKS_COLLECTION_ID).doc('_bulk_restore'));
+
     if (lock.exists) {
         throw new Error('Training completion link deferred while plan restore is in progress.');
     }

@@ -8,16 +8,20 @@ import { suuntoHistoryBatchDays } from '../suunto/history-windows';
 // Bound the private failure checkpoint and explicit retry transaction (one active batch is at most 100).
 export const MAX_ISOLATED_HISTORY_FAILURES = 100;
 export const MAX_HISTORY_ADMISSION_CHILDREN = 100;
+
 // Includes retained failures: explicit recovery remains below Firestore's write limit.
 export const MAX_OUTSTANDING_HISTORY_CHILDREN = 200;
+
 export function allowsPendingActivityHistory(step: HistoryStep): boolean {
   return step.id === 'activities' && step.resources?.length === 1 && step.resources[0] === 'activities'
     && step.capability.completion === 'queued';
 }
+
 export const CONNECTION_HISTORY_COLLECTION = 'connectionHistoryImports';
 export const OAUTH_HISTORY_FIELD = 'oauthImportRecentHistory';
 export const OAUTH_HISTORY_RANGE_FIELD = 'oauthImportHistoryRange';
 export const OAUTH_ROUTE_HISTORY_FIELD = 'oauthImportRouteHistory';
+
 export interface HistoryStep extends ConnectionHistoryStepStatus {
   capability: HistoryCapability;
   nextStartMs: number;
@@ -37,6 +41,7 @@ export interface HistoryStep extends ConnectionHistoryStepStatus {
   // Settled failures from earlier pages, never observed again while scanning later pages.
   failedChildPaths?: string[];
 }
+
 export interface ConnectionHistoryRun {
   /** Explicit consent for one manual import, never included in the public projection. */
   notification?: HistoryNotificationConsent;
@@ -72,6 +77,7 @@ export interface ConnectionHistoryRun {
   leaseOwner?: string;
   leaseExpiresAt?: number;
 }
+
 export interface HistoryConnectionContext {
   requested: boolean;
   importRouteHistory?: boolean;
@@ -82,27 +88,34 @@ export interface HistoryConnectionContext {
   providerUserId: string;
   credentialGeneration: string;
 }
+
 /** Older runs retain their original same-generation fence; other providers still require it. */
 export function historyRootCredentialGeneration(run: ConnectionHistoryRun): string {
   return run.serviceName === ServiceNames.SuuntoApp && run.rootOAuthCredentialGeneration !== undefined
     ? run.rootOAuthCredentialGeneration : run.credentialGeneration;
 }
+
 /** Exact identity of the committed provider operation, shared with read-only recovery monitoring. */
 export function historyOperationKey(step: HistoryStep): string {
   const defaultWindowDays = step.suuntoWindowBatchVersion === 1 && (step.id === 'sleep' || step.id === 'health')
     ? suuntoHistoryBatchDays(step.id) : 30;
+
   const windowDays = step.suuntoWindowBatchVersion === 1 ? step.windowDays ?? defaultWindowDays : step.windowDays || 30;
+
   return JSON.stringify([step.id, step.capability.version, step.nextStartMs, windowDays, step.page,
     ...(step.routeAfterId === undefined ? [] : [step.routeAfterId]),
     ...(step.suuntoWindowBatchVersion === undefined ? [] : [{ suuntoWindowBatchVersion: step.suuntoWindowBatchVersion }])]);
 }
+
 export function isConnectionHistoryRunId(value: unknown): value is string {
   return typeof value === 'string'
     && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 }
+
 export function createHistoryRun(userID: string, serviceName: ServiceNames, context: HistoryConnectionContext, connectionGeneration: string, nowMs: number): ConnectionHistoryRun {
   if (!isConnectionHistoryRunId(context.runId)) throw new Error('Invalid connection history run identity.');
   const range = connectionHistoryRange(nowMs, serviceName, context.rangePreset);
+
   return {
     id: context.runId, userID, serviceName,
     providerUserId: context.providerUserId, tokenPath: context.tokenPath, rootPath: context.rootPath,
@@ -119,6 +132,7 @@ export function createHistoryRun(userID: string, serviceName: ServiceNames, cont
       })),
   };
 }
+
 export function historyProjection(run: ConnectionHistoryRun): ConnectionHistoryStatusProjection {
   return {
     runId: run.id, rangePreset: run.rangePreset, startMs: run.startMs, endMs: run.endMs, updatedAtMs: run.updatedAtMs,

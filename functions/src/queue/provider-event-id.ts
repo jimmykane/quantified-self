@@ -91,8 +91,10 @@ function metadataMatchesProviderIdentity(
   }
 
   const legacyIdentities = request.legacyProviderEventSecondaryIdentities || [];
+
   if (legacyIdentities.some(identity => {
     const legacyValue = normalizeProviderIdentityPart(identity.value);
+
     return legacyValue.length > 0
       && normalizeProviderIdentityPart(metadata[identity.field]) === legacyValue;
   })) {
@@ -164,6 +166,7 @@ function findUnambiguousLegacyReservationByFieldPresence(
   const legacyFields = new Set(
     (request.legacyProviderEventSecondaryIdentities || []).map(identity => identity.field),
   );
+
   const matches = Object.values(reservations).filter(reservation => (
     normalizeProviderIdentityPart(reservation.providerEventIDField) === request.providerEventIDField
     && normalizeProviderIdentityPart(reservation.providerEventID)
@@ -422,10 +425,12 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     .doc(request.userID)
     .collection('events')
     .doc(primaryEventID);
+
   const metadataRef = eventRef.collection('metaData').doc(request.serviceName);
 
   const target = await db.runTransaction<ProviderImportTarget>(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, request.userID);
     } catch (error) {
@@ -438,6 +443,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
       );
       throw new EventWriteSkippedForDeletedUserError(request.userID, `provider_import_event_id:${request.serviceName}`);
     }
+
     if (request.assertWriteAuthorizationInTransaction) {
       await request.assertWriteAuthorizationInTransaction(db, transaction);
     }
@@ -446,6 +452,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
       transaction.get(metadataRef),
       transaction.get(reservationRef),
     ]);
+
     const providerIdentities = asReservationMap(reservationSnapshot.data()?.providerIdentities);
     const existingReservation = providerIdentities[providerIdentityKey];
     const metadata = metadataSnapshot.exists ? metadataSnapshot.data() : undefined;
@@ -516,8 +523,10 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     const exactLegacyReservation = legacyProviderIdentityKeys
       .map(identityKey => providerIdentities[identityKey])
       .find(reservation => typeof reservation?.eventID === 'string' && reservation.eventID.length > 0);
+
     const legacyReservation = exactLegacyReservation
       || findUnambiguousLegacyReservationByFieldPresence(providerIdentities, request);
+
     if (typeof legacyReservation?.eventID === 'string' && legacyReservation.eventID.length > 0) {
       transaction.set(
         reservationRef,
@@ -548,6 +557,7 @@ export async function resolveProviderImportTarget(request: ProviderImportEventID
     const eventID = request.preferProviderIdentityEventID || hasReservedProviderIdentity(providerIdentities)
       ? providerIdentityEventID
       : primaryEventID;
+
     transaction.set(
       reservationRef,
       reservationPayload(request, primaryEventID, providerIdentityKey, eventID, accountKey),

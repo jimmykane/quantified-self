@@ -56,11 +56,13 @@ const hasActiveDeletionMarker = async (
     logContext: string
 ): Promise<boolean> => {
     const markerDoc = await deletionMarkerRef.get();
+
     if (!markerDoc.exists) {
         return false;
     }
 
     const expireAtMs = getTimestampMillis(markerDoc.data()?.expireAt);
+
     if (expireAtMs !== null && expireAtMs <= Date.now()) {
         try {
             await deletionMarkerRef.delete();
@@ -68,10 +70,12 @@ const hasActiveDeletionMarker = async (
         } catch (error) {
             logger.warn(`[${logContext}] Failed to remove expired user deletion marker for ${uid}. Continuing.`, error);
         }
+
         return false;
     }
 
     logger.warn(`[${logContext}] User ${uid} is marked for deletion. Skipping claim reconciliation.`);
+
     return true;
 };
 
@@ -126,8 +130,10 @@ async function findAndLinkStripeCustomer(
     const db = admin.firestore();
     const customerRef = db.collection('customers').doc(uid);
     const billingAccountRef = db.doc(`stripeBillingAccounts/${uid}`);
+
     const mayLink = async () => !(await getUserDeletionGuardState(db, uid)).shouldSkip
         && (await billingAccountRef.get()).data()?.deleting !== true;
+
     if (!await mayLink()) return { found: false };
     // This binding is server-owned: clients cannot write customers/{uid}.stripeId.
     const stripeId = (await customerRef.get()).data()?.stripeId;
@@ -138,25 +144,31 @@ async function findAndLinkStripeCustomer(
     // through email matching requires Firebase to have verified the mailbox.
     if (!boundStripeId && (!email || user.emailVerified !== true)) {
         logger.info(`[findAndLinkStripeCustomer] Skipping email recovery for unverified user ${uid}`);
+
         return { found: false };
     }
 
     const stripe = await getStripe();
+
     const belongsToAnotherUser = (metadata?: Record<string, string>): boolean =>
         [metadata?.firebaseUID, metadata?.linkedToUid].some(owner => !!owner && owner !== uid);
 
     let customers: Stripe.Customer[];
+
     if (boundStripeId) {
         try {
             const customer = await stripe.customers.retrieve(boundStripeId);
+
             if (customer.deleted) {
                 return { found: false };
             }
+
             customers = [customer];
         } catch (error) {
             if ((error as { code?: unknown } | null)?.code === 'resource_missing') {
                 return { found: false };
             }
+
             throw error;
         }
     } else {
@@ -164,11 +176,13 @@ async function findAndLinkStripeCustomer(
             query: `email:'${email}'`,
             limit: 10 // Get multiple in case there are duplicates
         });
+
         customers = result.data;
     }
 
     if (customers.length === 0) {
         logger.info(`[findAndLinkStripeCustomer] No Stripe customer found for email ${email}`);
+
         return { found: false };
     }
 
@@ -177,11 +191,13 @@ async function findAndLinkStripeCustomer(
         const matchesCaller = boundStripeId
             ? customer.id === boundStripeId
             : !!email && customer.email?.toLowerCase() === email.toLowerCase();
+
         if (!matchesCaller || belongsToAnotherUser(customer.metadata)) {
             continue;
         }
 
         if (!await mayLink()) return { found: false };
+
         const subscriptions = await stripe.subscriptions.list({
             customer: customer.id,
             status: 'active',
@@ -190,23 +206,29 @@ async function findAndLinkStripeCustomer(
 
         if (subscriptions.data.length > 0) {
             const sub = subscriptions.data[0];
+
             if (belongsToAnotherUser(sub.metadata)) {
                 continue;
             }
+
             logger.info(`[findAndLinkStripeCustomer] Found subscription ${sub.id} for customer ${customer.id}`);
 
             // Checkout clients supply subscription metadata. Resolve access from the
             // purchased product before changing ownership, matching the extension.
             const priceItem = sub.items.data[0];
+
             if (!priceItem?.price?.product) {
                 continue;
             }
+
             const productId = typeof priceItem.price.product === 'string'
                 ? priceItem.price.product
                 : priceItem.price.product.id;
+
             if (!await mayLink()) return { found: false };
             const product = await stripe.products.retrieve(productId);
             const role = withoutRetiredBasicRole(product.metadata?.firebaseRole || product.metadata?.role);
+
             if (role !== 'free' && role !== 'pro') {
                 continue;
             }
@@ -214,6 +236,7 @@ async function findAndLinkStripeCustomer(
             // Checking and writing in one transaction prevents competing recovery requests
             // from binding the same customer to different UIDs. Never transfer an existing owner.
             const ownersQuery = db.collection('customers').where('stripeId', '==', customer.id);
+
             const linked = await db.runTransaction(async transaction => {
                 const [currentCustomer, owners, deletionGuard, billingAccount] = await Promise.all([
                     transaction.get(customerRef),
@@ -221,7 +244,9 @@ async function findAndLinkStripeCustomer(
                     getUserDeletionGuardStateInTransaction(db, transaction, uid),
                     transaction.get(billingAccountRef)
                 ]);
+
                 const currentStripeId = currentCustomer.data()?.stripeId;
+
                 if (deletionGuard.shouldSkip || billingAccount.data()?.deleting === true
                     || (boundStripeId && currentStripeId !== boundStripeId)
                     || (currentStripeId && currentStripeId !== customer.id)
@@ -236,8 +261,10 @@ async function findAndLinkStripeCustomer(
                     name: customer.name ?? undefined,
                     phone: customer.phone ?? undefined
                 }, { merge: true });
+
                 return true;
             });
+
             if (!linked) {
                 continue;
             }
@@ -274,11 +301,13 @@ async function findAndLinkStripeCustomer(
             });
 
             logger.info(`[findAndLinkStripeCustomer] Linked customer ${customer.id} to user ${uid} with role ${role}`);
+
             return { found: true, role, customerId: customer.id };
         }
     }
 
     logger.info(`[findAndLinkStripeCustomer] No recoverable active subscription found for user ${uid}`);
+
     return { found: false };
 }
 
@@ -319,11 +348,13 @@ export const restoreUserClaims = onCall({
 
     try {
         const { role } = await reconcileClaims(request.auth.uid);
+
         return { success: true, role };
     } catch (error: unknown) {
         if (error instanceof HttpsError) {
             throw error;
         }
+
         throw new HttpsError('internal', (error as Error).message || 'Failed to reconcile claims');
     }
 });
@@ -415,6 +446,7 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
 
         const user = await admin.auth().getUser(uid);
         const result = await findAndLinkStripeCustomer(uid, user);
+
         if (result.found && result.role) {
             role = result.role;
         }
@@ -431,6 +463,7 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
     const existingClaims = user.customClaims || {};
 
     let gracePeriodUntil: number | undefined;
+
     if (hasUserDocument) {
         try {
             // Check for grace period in system status
@@ -472,6 +505,7 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
 
                 if (latestDeletionMarkerDoc.exists) {
                     const expireAtMs = getTimestampMillis(latestDeletionMarkerDoc.data()?.expireAt);
+
                     if (expireAtMs !== null && expireAtMs <= Date.now()) {
                         transaction.delete(deletionMarkerRef);
                     } else {
@@ -482,6 +516,7 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
                 transaction.set(systemStatusRef, {
                     claimsUpdatedAt: FieldValue.serverTimestamp()
                 }, { merge: true });
+
                 return true;
             });
 
@@ -554,9 +589,11 @@ export const linkExistingStripeCustomer = onCall({
         return { linked: false };
     } catch (error: unknown) {
         logger.error('[linkExistingStripeCustomer] Error:', error);
+
         if (error instanceof HttpsError) {
             throw error;
         }
+
         throw new HttpsError('internal', (error as Error).message || 'Failed to check for existing subscription');
     }
 });

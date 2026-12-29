@@ -7,17 +7,22 @@ const { mockFirestore, mockCollection, mockDocRef, mockDocSnap, mockFieldValue }
         exists: true,
         data: vi.fn()
     };
+
     const mockRef = {
         get: vi.fn(),
         update: vi.fn()
     };
+
     const mockCol = vi.fn().mockReturnValue({
         doc: vi.fn().mockReturnValue(mockRef)
     });
+
     const firestoreFn = vi.fn().mockReturnValue({ collection: mockCol });
+
     const mockVal = {
         delete: vi.fn().mockReturnValue('DELETE_SENTINEL')
     };
+
     return {
         mockFirestore: firestoreFn,
         mockCollection: mockCol,
@@ -50,6 +55,7 @@ vi.mock('firebase-functions/v2/https', () => ({
 // Mock Stripe Client
 const { mockStripeInstance, mockStripeRetrieve } = vi.hoisted(() => {
     const retrieve = vi.fn();
+
     return {
         mockStripeRetrieve: retrieve,
         mockStripeInstance: {

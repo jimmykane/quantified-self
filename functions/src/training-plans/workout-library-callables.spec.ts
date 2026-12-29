@@ -7,17 +7,22 @@ const hoisted = vi.hoisted(() => ({
     place: vi.fn(),
     loggerError: vi.fn(),
 }));
+
 vi.mock('firebase-functions/v2/https', () => ({
     HttpsError: class MockHttpsError extends Error {
         constructor(public readonly code: string, message: string) { super(message); }
     },
     onCall: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ error: hoisted.loggerError }));
+
 vi.mock('../../../shared/functions-manifest', () => ({ FUNCTIONS_MANIFEST: {
     mutateWorkoutLibrary: { region: 'europe-west2' }, placeWorkoutLibrary: { region: 'europe-west2' },
 } }));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('./workout-library', () => ({ mutateWorkoutLibraryForUser: hoisted.mutate,
     placeWorkoutLibraryForUser: hoisted.place }));
 
@@ -25,11 +30,14 @@ import { mutateWorkoutLibrary, placeWorkoutLibrary } from './workout-library-cal
 
 const structure = { version: 1, sport: ActivityTypes.Running, nodes: [{ id: 'step', kind: 'step',
     purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] }] };
+
 const create = { mutationId: 'create-1', operation: { kind: 'create', itemId: 'saved-1',
     title: 'Easy run', structure } };
+
 const place = { mutationId: 'place-1', itemId: 'saved-1', expectedTemplateRevision: 1,
     expectedStateRevision: 0, planId: null, expectedPlanRevision: null,
     dates: ['2026-10-01'], confirmPlanRangeExtension: false };
+
 const invoke = (handler: unknown, data: unknown, uid = 'owner') =>
     (handler as (request: unknown) => Promise<unknown>)({ auth: { uid }, data });
 

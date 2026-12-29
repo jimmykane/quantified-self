@@ -4,11 +4,14 @@ import { trainingLoadSourceFingerprint } from './training-load-metadata';
 import { attachActivityTrainingLoad, attachEventTrainingLoads, fetchTrainingLoadMetadata } from './training-load-reader';
 
 const cache = vi.hoisted(() => ({ read: vi.fn(), refresh: vi.fn(), complete: vi.fn() }));
+
 vi.mock('./training-load-cache', async importOriginal => ({ ...await importOriginal<any>(),
   readTrainingLoadSummaries: cache.read, refreshTrainingLoadSummary: cache.refresh, completeTrainingLoadCacheWarmup: cache.complete }));
+
 import { summarizeTrainingLoad } from './training-load-cache';
 
 const db = vi.hoisted(() => ({ doc: vi.fn((path: string) => ({ path })), getAll: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => db }));
 
 describe('owner Training load projections', () => {
@@ -42,11 +45,13 @@ describe('owner Training load projections', () => {
   it('keeps recorded statistics intact while applying per-leg controls, and rejects stale source projections', async () => {
     const parent = { startDate: 1000, endDate: 3601000, stats: { 'Training Stress Score': 87.3 } };
     const child = { ...parent, type: 'Walking', stats: { 'Training Stress Score': 87.3, Duration: 3600 } };
+
     const metadata: TrainingLoadMetadata = { version: 1, revision: 2, excluded: false,
       parentFingerprint: trainingLoadSourceFingerprint(parent), controls: { saved: { override: 0 } },
       legs: { saved: { activityId: 'leg', recordedTss: 87.3, evaluations: null,
         identity: { startMs: 1000, endMs: 3601000, type: 'Walking', duration: 3600, distance: null },
         policy: defaultAppliedTrainingLoadPolicy('Walking'), sourceFingerprint: trainingLoadSourceFingerprint(child) } } };
+
     cache.read.mockImplementation(async () => new Map([['event', summarizeTrainingLoad('event', parent, metadata)!]]));
     const [projection] = await attachEventTrainingLoads('owner', [{ id: 'event', data: () => ({ ...parent }) }]);
     expect(attachedEffectiveTrainingLoad(projection.data())).toMatchObject({ score: 0, status: 'available' });

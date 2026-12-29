@@ -19,6 +19,7 @@ function hasStreamsKey(value: unknown): boolean {
   }
 
   const record = value as Record<string, unknown>;
+
   if (Object.prototype.hasOwnProperty.call(record, 'streams')) {
     return true;
   }
@@ -29,8 +30,10 @@ function hasStreamsKey(value: unknown): boolean {
 describe('firestore-write-sanitizer', () => {
   it('retains additive timing validity and null timing through import/reparse write sanitization', () => {
     const timingValidity = { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 };
+
     const source = { laps: [{ timingValidity, stats: { Distance: 25 } }],
       swimLengths: [{ timingValidity, elapsedTime: 30, timerTime: null, distance: 25, type: 'idle' }], streams: [] };
+
     const saved = sanitizeActivityFirestoreWritePayload(source);
     expect(saved).toEqual({ laps: source.laps, swimLengths: source.swimLengths });
     expect(sanitizeActivityFirestoreWritePayload(saved)).toEqual(saved);

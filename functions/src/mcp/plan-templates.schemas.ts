@@ -8,9 +8,12 @@ export const TEMPLATE_TOOLS = [...TEMPLATE_READ_TOOLS, ...TEMPLATE_PREVIEW_TOOLS
 const ref = z.string().min(1).max(2048);
 const count = z.number().int().nonnegative().safe();
 const source = z.enum(['catalog', 'private']);
+
 const summary = z.strictObject({ templateRef: ref, source, scheduleMode: z.enum(['fixed', 'flexible']), version: count.positive(), name: z.string().max(120),
   description: z.string().max(1000), author: z.string().max(100), attribution: planAttributionSchema.optional(), sport: z.string().max(100), days: count.max(366), workoutCount: count.max(400) });
+
 const offset = count.max(365);
+
 export const TEMPLATE_INPUTS = {
   get_training_plan_attribution: z.strictObject({ planRef: ref }),
   list_training_plan_templates: z.strictObject({ source: source.default('catalog'), cursor: ref.optional() }),
@@ -19,10 +22,12 @@ export const TEMPLATE_INPUTS = {
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), longDay: count.max(6).optional(), pattern: z.enum(['standard','early']).optional() }),
   apply_training_plan_enrollment: z.strictObject({ proposalRef: ref }),
 };
+
 export const TEMPLATE_PREVIEW = z.strictObject({ proposalRef: ref, permissionMode: z.literal('schedule'), expiresAtMs: count,
   scheduleRevision: count, summary: z.string().min(1).max(1000), requiresConfirmation: z.literal(true),
   changes: z.array(z.strictObject({ index: count.max(24), kind: z.literal('enroll-plan'), summary: z.string().max(500) })).min(1).max(25),
   providerPreviews: z.array(z.never()).length(0) });
+
 export const TEMPLATE_OUTPUTS = {
   get_training_plan_attribution: z.strictObject({ attribution: planAttributionSchema.nullable() }),
   list_training_plan_templates: z.strictObject({ templates: z.array(summary).max(25), nextCursor: ref.nullable() }),

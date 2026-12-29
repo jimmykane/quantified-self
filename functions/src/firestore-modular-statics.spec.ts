@@ -12,11 +12,13 @@ const LEGACY_FIRESTORE_STATICS = new Set([
 function listRuntimeTypeScriptFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
+
     if (entry.isDirectory()) {
       return entry.name === '__tests__' || entry.name === 'scripts'
         ? []
         : listRuntimeTypeScriptFiles(path);
     }
+
     if (
       !entry.isFile()
       || !entry.name.endsWith('.ts')
@@ -26,6 +28,7 @@ function listRuntimeTypeScriptFiles(directory: string): string[] {
     ) {
       return [];
     }
+
     return [path];
   });
 }
@@ -40,9 +43,11 @@ function getFirebaseAdminNamespaceBindings(sourceFile: ts.SourceFile): Set<strin
       && node.moduleSpecifier.text === 'firebase-admin'
     ) {
       const importClause = node.importClause;
+
       if (importClause?.name) {
         bindings.add(importClause.name.text);
       }
+
       if (importClause?.namedBindings && ts.isNamespaceImport(importClause.namedBindings)) {
         bindings.add(importClause.namedBindings.name.text);
       }
@@ -50,6 +55,7 @@ function getFirebaseAdminNamespaceBindings(sourceFile: ts.SourceFile): Set<strin
 
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const initializer = node.initializer;
+
       if (
         initializer
         && ts.isCallExpression(initializer)
@@ -62,8 +68,10 @@ function getFirebaseAdminNamespaceBindings(sourceFile: ts.SourceFile): Set<strin
         bindings.add(node.name.text);
       }
     }
+
     ts.forEachChild(node, visit);
   };
+
   visit(sourceFile);
 
   return bindings;
@@ -76,7 +84,9 @@ function isLegacyFirestoreStaticAccess(
   if (!ts.isPropertyAccessExpression(node) || !LEGACY_FIRESTORE_STATICS.has(node.name.text)) {
     return false;
   }
+
   const firestoreAccess = node.expression;
+
   return ts.isPropertyAccessExpression(firestoreAccess)
     && firestoreAccess.name.text === 'firestore'
     && ts.isIdentifier(firestoreAccess.expression)
@@ -94,16 +104,21 @@ function findLegacyFirestoreStaticAccesses(
     true,
     ts.ScriptKind.TS,
   );
+
   const firebaseAdminBindings = getFirebaseAdminNamespaceBindings(sourceFile);
   const violations: string[] = [];
+
   const visit = (node: ts.Node): void => {
     if (isLegacyFirestoreStaticAccess(node, firebaseAdminBindings)) {
       const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
       violations.push(`${fileName}:${line + 1}:${character + 1} ${node.getText(sourceFile)}`);
     }
+
     ts.forEachChild(node, visit);
   };
+
   visit(sourceFile);
+
   return violations;
 }
 

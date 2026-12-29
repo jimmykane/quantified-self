@@ -47,6 +47,7 @@ import { ProviderPendingDisconnectError } from './shared/provider-pending-discon
 
 const BATCH_SIZE = 450;
 const SUUNTO_WORKOUT_HISTORY_MAX_RESULT_LIMIT = 1_000_000;
+
 // Exceeds the bounded manual callables (COROS: 300 seconds). A crashed request
 // recovers by expiry; every read/write still fences an expired or replaced owner.
 const ACTIVITY_HISTORY_IMPORT_LEASE_MS = 30 * 60_000;
@@ -62,13 +63,16 @@ async function readCOROSHistoryCredentialGeneration(
 ): Promise<unknown> {
   const root = await transaction.get(admin.firestore().collection(COROSAPI_ACCESS_TOKENS_COLLECTION_NAME).doc(userID));
   const data = root.data();
+
   if (!root.exists || data?.disconnectOperationGeneration || data?.disconnectGeneration) {
     if (phase === 'admission') {
       if (!root.exists) throw new HistoryImportAdmissionError('unauthenticated', 'Reconnect COROS before importing history.');
       throw new HistoryImportAdmissionError('failed-precondition', 'COROS disconnect is pending.');
     }
+
     throw new HistoryLifecycleChangedError();
   }
+
   return data?.activeOAuthCredentialGeneration;
 }
 
@@ -100,6 +104,7 @@ async function assertManualHistoryImportCurrent(
   const db = admin.firestore();
   await db.runTransaction(async transaction => {
     const deletion = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
+
     if (deletion.shouldSkip) throw new HistoryImportSkippedForDeletedUserError(userID, 'manual_lease');
     const snapshot = await transaction.get(db.collection('users').doc(userID).collection('meta').doc(serviceName));
     assertHistoryReservation(snapshot.data());
@@ -143,11 +148,13 @@ export class HistoryImportSkippedForDeletedUserError extends HistoryImportAdmiss
 
 async function assertHistoryImportUserActive(userID: string, phase: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
     throw new UserDeletionGuardReadError(userID, `history_import:${phase}`, error);
   }
+
   if (deletionGuard.shouldSkip) {
     throw new HistoryImportSkippedForDeletedUserError(userID, phase);
   }
@@ -169,17 +176,22 @@ async function commitHistoryBatchForActiveUser(params: {
     await params.execution?.inTransaction(transaction);
     const reservationMeta = await transaction.get(db.collection('users').doc(params.userID).collection('meta').doc(params.serviceName));
     assertHistoryReservation(reservationMeta.data(), params.execution?.runId);
+
     if (params.manualLease) assertManualHistoryImportLease(reservationMeta.data(), params.manualLease);
+
     if (params.manualLease) await assertManualHistoryCredentialCurrent(params.userID, params.serviceName, transaction, params.manualLease);
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(params.userID, 'history_import_queue_transaction', error);
     }
+
     if (deletionGuard.shouldSkip) {
       throw new HistoryImportSkippedForDeletedUserError(params.userID, 'before_queue_write');
     }
+
     if (params.serviceName === ServiceNames.COROSAPI) {
       await assertActiveCOROSAccountInTransaction(
         params.userID,
@@ -192,24 +204,29 @@ async function commitHistoryBatchForActiveUser(params: {
       workoutQueueItem,
       queueRef: db.collection(getServiceWorkoutQueueName(params.serviceName)).doc(`${workoutQueueItem.id}`),
     }));
+
     const existingQueueSnapshots = queueWrites.length > 0
       ? await transaction.getAll(...queueWrites.map(({ queueRef }) => queueRef))
       : [];
+
     const nowMs = Date.now();
 
     for (let index = 0; index < queueWrites.length; index++) {
       const { workoutQueueItem, queueRef } = queueWrites[index];
       const existingQueueData = existingQueueSnapshots[index]?.data() || {};
+
       if (params.execution && existingQueueSnapshots[index]?.exists
         && existingQueueData.firebaseUserID && existingQueueData.firebaseUserID !== params.userID) {
         throw new Error('Provider queue ownership is still changing. Retry after connection cleanup.');
       }
+
       // A manual import refetches completed recordings through the ordinary identity/edit-preserving writer.
       // Preserve in-flight work and completed children already admitted by this run.
       if (params.execution && existingQueueSnapshots[index]?.exists && !replacesSupersededHistoryWork(
         existingQueueData, { connectionHistoryRunId: params.execution.runId, firebaseUserID: params.userID,
           reimportCompletedActivities: params.execution.reimportCompletedActivities },
       )) continue;
+
       const activeProcessingLease = params.serviceName === ServiceNames.COROSAPI
         ? getActiveRevisionProcessingLease(
           existingQueueSnapshots[index]?.exists
@@ -218,6 +235,7 @@ async function commitHistoryBatchForActiveUser(params: {
           nowMs,
         )
         : null;
+
       // The read and replacement share this transaction with the worker's
       // lease claim. Whichever commits second must observe the other: either
       // the old worker is superseded before writing, or its active lease is
@@ -233,6 +251,7 @@ async function commitHistoryBatchForActiveUser(params: {
         ...(activeProcessingLease || {}),
       });
     }
+
     transaction.set(
       db.collection('users').doc(params.userID).collection('meta').doc(params.serviceName),
       <UserServiceMetaInterface>{
@@ -254,6 +273,7 @@ export async function addHistoryToQueue(
   options: HistoryImportOptions = {},
 ): Promise<HistoryImportResult> {
   if (options.execution) return addHistoryToQueueOperation(userID, serviceName, startDate, endDate, options);
+
   return withActivityHistoryImportReservation(userID, serviceName, importWindow => importWindow(startDate, endDate, options));
 }
 
@@ -265,21 +285,30 @@ export async function withActivityHistoryImportReservation<T>(
 ): Promise<T> {
   const owner = randomUUID(); const db = admin.firestore();
   const ref = db.collection('users').doc(userID).collection('meta').doc(serviceName);
+
   const lease = await db.runTransaction(async transaction => {
     const deletion = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
+
     if (deletion.shouldSkip) throw new HistoryImportSkippedForDeletedUserError(userID, 'reservation');
     const snapshot = await transaction.get(ref); const meta = snapshot.data();
     assertHistoryReservation(meta);
+
     if (Number(meta?.historyImportLeaseExpiresAt) > Date.now()) throw new HttpsError('already-exists', 'Another history import is running.');
     const next = activityHistoryNextAllowedAt(Number(meta?.didLastHistoryImport), Number(meta?.processedActivitiesFromLastHistoryImportCount));
+
     if (next > Date.now()) throw new HistoryImportAdmissionError('permission-denied', `History import is not allowed until ${new Date(next).toISOString()}`);
+
     if (isServiceUnavailableForSyncConnection(meta)) throw new HistoryImportAdmissionError('failed-precondition', 'Reconnect before importing history.');
+
     const corosCredentialGeneration = serviceName === ServiceNames.COROSAPI
       ? await readCOROSHistoryCredentialGeneration(userID, transaction, 'admission') : undefined;
+
     transaction.set(ref, { historyImportLeaseOwner: owner, historyImportLeaseExpiresAt: Date.now() + ACTIVITY_HISTORY_IMPORT_LEASE_MS,
       connectionHistoryReservation: FieldValue.delete(), connectionHistoryReservationExpiresAt: FieldValue.delete() }, { merge: true });
+
     return { owner, connectionStateGeneration: meta?.connectionStateGeneration, corosCredentialGeneration };
   });
+
   try {
     const result = await operation(async (startDate, endDate, options = {}) => {
       try {
@@ -290,23 +319,28 @@ export async function withActivityHistoryImportReservation<T>(
         if (error instanceof TokenRefreshSkippedForDeletedUserError) {
           throw new HistoryImportSkippedForDeletedUserError(userID, 'manual_token_resolution');
         }
+
         if (error instanceof TokenUseSkippedForPendingDisconnectError
           || error instanceof ProviderPendingDisconnectError) throw new HistoryLifecycleChangedError();
         throw error;
       }
     });
+
     await assertManualHistoryImportCurrent(userID, serviceName, lease);
+
     return result;
   }
   finally {
     await db.runTransaction(async transaction => {
       const deletion = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
       const snapshot = await transaction.get(ref);
+
       if (deletion.shouldSkip || snapshot.data()?.historyImportLeaseOwner !== owner) return;
       transaction.set(ref, { historyImportLeaseOwner: FieldValue.delete(), historyImportLeaseExpiresAt: FieldValue.delete() }, { merge: true });
     });
   }
 }
+
 async function addHistoryToQueueOperation(
   userID: string, serviceName: ServiceNames, startDate: Date, endDate: Date, options: HistoryImportOptions,
   manualLease?: ManualHistoryImportLease,
@@ -315,13 +349,16 @@ async function addHistoryToQueueOperation(
   const metadataStartDate = options.cumulativeMetadata?.startDate ?? startDate;
   const metadataEndDate = options.cumulativeMetadata?.endDate ?? endDate;
   const processedActivitiesCountOffset = options.cumulativeMetadata?.processedActivitiesCountOffset ?? 0;
+
   if (!Number.isFinite(metadataStartDate.getTime())
     || !Number.isFinite(metadataEndDate.getTime())
     || !Number.isSafeInteger(processedActivitiesCountOffset)
     || processedActivitiesCountOffset < 0) {
     throw new Error('Invalid history import cumulative metadata.');
   }
+
   const serviceConfig = getServiceConfig(serviceName);
+
   const tokenDocuments = options.execution
     ? [await admin.firestore().doc(options.execution.tokenPath).get()]
     : serviceName === ServiceNames.COROSAPI
@@ -342,40 +379,51 @@ async function addHistoryToQueueOperation(
     await options.execution?.beforeRequest();
     const serviceToken = await getTokenData(tokenQueryDocumentSnapshot, serviceName, false);
     await assertHistoryImportUserActive(userID, 'before_provider_request');
+
     if (serviceName === ServiceNames.COROSAPI) {
       await getActiveCOROSTokenSnapshot(userID, tokenQueryDocumentSnapshot.id);
     }
 
     let workoutQueueItems: any;
+
     try {
       const requestOptions = {
         ...(options.maxItems ? { suuntoResultLimit: options.maxItems + 1, maxItems: options.maxItems } : {}),
       };
+
       try {
         await options.execution?.beforeRequest();
+
         if (manualLease) await assertManualHistoryImportCurrent(userID, serviceName, manualLease);
         workoutQueueItems = await getWorkoutQueueItems(serviceName,
           serviceToken as COROSAPIAuth2ServiceTokenInterface | SuuntoAPIAuth2ServiceTokenInterface,
           startDate, endDate, requestOptions);
       } catch (error: unknown) {
         const statusCode = (error as { statusCode?: unknown } | null)?.statusCode;
+
         if (serviceName !== ServiceNames.SuuntoApp || (statusCode !== 401 && statusCode !== 403)) {
           throw error;
         }
+
         // Reuse only this account's credential; never select a replacement account.
         await options.execution?.beforeRequest();
         const refreshedToken = await getTokenData(tokenQueryDocumentSnapshot, serviceName, true);
+
         if ((refreshedToken as SuuntoAPIAuth2ServiceTokenInterface).userName
           !== (serviceToken as SuuntoAPIAuth2ServiceTokenInterface).userName) {
           throw new Error('Suunto history account changed during token refresh.');
         }
+
         await assertHistoryImportUserActive(userID, 'before_refreshed_provider_request');
         await options.execution?.beforeRequest();
+
         if (manualLease) await assertManualHistoryImportCurrent(userID, serviceName, manualLease);
         workoutQueueItems = await getWorkoutQueueItems(serviceName,
           refreshedToken as SuuntoAPIAuth2ServiceTokenInterface, startDate, endDate, requestOptions);
       }
+
       if (options.maxItems && workoutQueueItems.length > options.maxItems) throw new HistoryWindowTooLargeError();
+
       if (serviceName === ServiceNames.SuuntoApp) {
         for (const item of workoutQueueItems) item.id = await generateIDFromParts([item.userName, item.workoutID, userID]);
       }
@@ -396,12 +444,15 @@ async function addHistoryToQueueOperation(
     }
 
     const retainedFailures = options.execution?.retainedFailedChildPaths;
+
     if (retainedFailures?.size) {
       workoutQueueItems = workoutQueueItems.filter((item: { id: string }) =>
         !retainedFailures.has(`${getServiceWorkoutQueueName(serviceName)}/${item.id}`));
     }
+
     if (workoutQueueItems.length === 0) {
       logger.info(`No workouts to add to history for token ${tokenQueryDocumentSnapshot.id} for user ${userID} and for the dates of ${startDate} to ${endDate}`);
+
       if (options.cumulativeMetadata) {
         await commitHistoryBatchForActiveUser({
           userID,
@@ -415,6 +466,7 @@ async function addHistoryToQueueOperation(
           processedActivitiesCount: processedActivitiesCountOffset + totalProcessedWorkoutsCount,
         });
       }
+
       continue;
     }
 
@@ -429,8 +481,10 @@ async function addHistoryToQueueOperation(
     });
 
     logger.info(`Created ${batchCount} batches for token ${tokenQueryDocumentSnapshot.id} for user ${userID}`);
+
     for (const batchToProcess of batchesToProcess) {
       const processedWorkoutsCount = batchToProcess.length;
+
       // Try to commit it
       try {
         await commitHistoryBatchForActiveUser({
@@ -448,24 +502,28 @@ async function addHistoryToQueueOperation(
         });
 
         for (const item of batchToProcess) options.execution?.onQueued(`${getServiceWorkoutQueueName(serviceName)}/${item.id}`);
+
         if (options.execution) {
           try {
             const { dispatchConnectionHistoryWorkoutBatch } = await import('./queue');
             await dispatchConnectionHistoryWorkoutBatch(options.execution, batchToProcess.map((item: { id: string }) => item.id));
           } catch (error) {
             if (error instanceof HistoryLifecycleChangedError) throw error;
+
             // Admission is durable. Do not reset rows or restart provider history
             // after a dispatch/read failure; the existing dispatcher recovers them.
             try { logger.warn('[ConnectionHistory] Activity batch dispatch deferred to scheduled recovery.', { service: serviceName }); }
             catch { /* A diagnostic failure cannot invalidate durable admission. */ }
           }
         }
+
         processedBatchesCount++;
         totalProcessedWorkoutsCount += processedWorkoutsCount;
 
         logger.info(`Batch #${processedBatchesCount} with ${processedWorkoutsCount} activities saved for token ${tokenQueryDocumentSnapshot.id} and user ${userID} `);
       } catch (e: any) {
         if (options.execution) throw e;
+
         if (e instanceof HistoryImportSkippedForDeletedUserError
           || e instanceof HistoryLifecycleChangedError
           || e instanceof UserDeletionGuardReadError
@@ -473,6 +531,7 @@ async function addHistoryToQueueOperation(
           || (serviceName === ServiceNames.COROSAPI && `${e?.code || ''}`.replace(/^functions\//, '') === 'unauthenticated')) {
           throw e;
         }
+
         logger.error(`Could not save batch for token ${tokenQueryDocumentSnapshot.id} and user ${userID}`, e);
         failedBatchesCount++;
         totalFailedWorkoutsCount += processedWorkoutsCount; // These failed to save
@@ -499,12 +558,14 @@ export async function getWorkoutQueueItems(
   options: { suuntoResultLimit?: number; maxItems?: number } = {},
 ): Promise<SuuntoAppWorkoutQueueItemInterface | COROSAPIWorkoutQueueItemInterface[]> {
   let result;
+
   switch (serviceName) {
     default:
       throw new Error('Not implemented');
     case ServiceNames.SuuntoApp: {
       const requestedLimit = options.suuntoResultLimit
         ?? SUUNTO_WORKOUT_HISTORY_MAX_RESULT_LIMIT;
+
       if (!Number.isSafeInteger(requestedLimit)
         || requestedLimit <= 0
         || requestedLimit > SUUNTO_WORKOUT_HISTORY_MAX_RESULT_LIMIT) {
@@ -512,6 +573,7 @@ export async function getWorkoutQueueItems(
           `Suunto workout result limit must be between 1 and ${SUUNTO_WORKOUT_HISTORY_MAX_RESULT_LIMIT}.`,
         );
       }
+
       result = await requestPromise.get({
         headers: {
           'Authorization': toSuuntoAuthorizationHeader(serviceToken.accessToken),
@@ -572,12 +634,15 @@ export async function getWorkoutQueueItems(
           };
         }));
     }
+
     case ServiceNames.COROSAPI: {
       const accessToken = typeof serviceToken.accessToken === 'string' ? serviceToken.accessToken.trim() : '';
       const openId = normalizeCOROSOpenId((serviceToken as COROSAPIAuth2ServiceTokenInterface).openId);
+
       if (!accessToken || !openId) {
         throw new Error('Connected COROS token is incomplete.');
       }
+
       result = await requestPromise.get({
         url: `${USE_STAGING ? STAGING_URL : PRODUCTION_URL}/v2/coros/sport/list?token=${encodeURIComponent(accessToken)}&openId=${encodeURIComponent(openId)}&startDate=${formatCOROSCalendarDate(startDate)}&endDate=${formatCOROSCalendarDate(endDate)}`,
         timeout: COROS_API_REQUEST_TIMEOUT_MS,
@@ -585,13 +650,17 @@ export async function getWorkoutQueueItems(
       });
       const corosResult = parseCOROSJSON<COROSHistoryResponse>(result);
       const resultCode = `${corosResult.result ?? ''}`.trim();
+
       if (!/^0+$/.test(resultCode) || (corosResult.message && corosResult.message !== 'OK')) {
         throw new Error(`COROS API Error with code ${corosResult.result}`);
       }
+
       if (!Array.isArray(corosResult.data)) {
         throw new Error('COROS returned an invalid history response.');
       }
+
       if (options.maxItems && corosResult.data.length > options.maxItems) throw new HistoryWindowTooLargeError();
+
       return await convertCOROSWorkoutsToQueueItems(corosResult.data, openId);
     }
   }
@@ -599,20 +668,26 @@ export async function getWorkoutQueueItems(
 
 export async function getNextAllowedHistoryImportDate(userID: string, serviceName: ServiceNames): Promise<Date | null> {
   const userServiceMetaDocumentSnapshot = await admin.firestore().collection('users').doc(userID).collection('meta').doc(serviceName).get();
+
   if (!userServiceMetaDocumentSnapshot.exists) {
     return null;
   }
+
   const data = <UserServiceMetaInterface>userServiceMetaDocumentSnapshot.data();
+
   if (data.processedActivitiesFromLastHistoryImportCount === 0) {
     return null;
   }
+
   return new Date(activityHistoryNextAllowedAt(data.didLastHistoryImport, data.processedActivitiesFromLastHistoryImportCount));
 }
 
 export async function isAllowedToDoHistoryImport(userID: string, serviceName: ServiceNames): Promise<boolean> {
   const nextHistoryImportAvailableDate = await getNextAllowedHistoryImportDate(userID, serviceName);
+
   if (!nextHistoryImportAvailableDate) {
     return true;
   }
+
   return !(nextHistoryImportAvailableDate > new Date());
 }

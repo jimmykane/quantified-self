@@ -17,20 +17,24 @@ const hoisted = vi.hoisted(() => {
         delete: vi.fn(),
         commit: vi.fn(),
     };
+
     const bulkWriter = {
         set: vi.fn(),
         delete: vi.fn(),
     };
+
     const transaction = {
         get: vi.fn(),
         set: vi.fn(),
         delete: vi.fn(),
         update: vi.fn(),
     };
+
     const runTransaction = vi.fn(async (runner: (transactionValue: typeof transaction) => unknown) => runner(transaction));
     const getUserDeletionGuardStateInTransaction = vi.fn();
     const cleanupQueueItemAfterUserDeletionGuard = vi.fn();
     const pendingDisconnectRootRef = { id: 'pending-root', path: 'tokens/user-1' };
+
     const createCollection = (id: string) => ({
         id,
         doc: vi.fn((documentId: string) => ({
@@ -39,14 +43,18 @@ const hoisted = vi.hoisted(() => {
             collection: vi.fn((subcollectionId: string) => createCollection(subcollectionId)),
         })),
     });
+
     const collection = vi.fn((id: string) => createCollection(id));
+
     const firestore = () => ({
         batch: vi.fn(() => batch),
         collection,
         runTransaction,
     });
+
     const timestampFromDate = vi.fn((date) => date);
     const fieldValueDelete = Symbol('FIELD_VALUE_DELETE');
+
     return {
         batch,
         bulkWriter,
@@ -121,8 +129,10 @@ describe('queue-utils', () => {
     });
     it('fences a connection change between the initial failure check and the retry/DLQ transaction', async () => {
         const execution = { beforeRequest: vi.fn().mockResolvedValue(undefined), inTransaction: vi.fn().mockRejectedValue(new HistoryLifecycleChangedError()) } as unknown as HistoryExecution;
+
         const item = { id: 'history-child', userID: 'owner', queueRevision: 'revision', retryCount: 9, connectionHistoryRunId: 'run',
             ref: { id: 'history-child', parent: { id: 'sleepSyncQueue' } } } as unknown as SleepSyncQueueItemInterface;
+
         await withHistoryExecution(execution, async () => {
             await expect(increaseRetryCountForQueueItem(item, new Error('Safe provider failure'))).rejects.toBeInstanceOf(HistoryLifecycleChangedError);
             await expect(moveToDeadLetterQueue(item, new Error('Safe provider failure'))).rejects.toBeInstanceOf(HistoryLifecycleChangedError);
@@ -160,8 +170,10 @@ describe('queue-utils', () => {
 
     describe('Health/Sleep committed observations', () => {
         const observed = () => vi.mocked(logger.info).mock.calls.filter(([message]) => message === '[HealthSleep]');
+
         const item = () => ({ id: 'qa', provider: 'GarminAPI', type: 'garmin_ping', userID: 'user-1', queueRevision: 'R1', dateCreated: 1, processed: false, retryCount: 0,
             ref: { parent: { id: 'sleepSyncQueue' }, id: 'qa' }, payload: 'PRIVATE_PAYLOAD' } as unknown as SleepSyncQueueItemInterface);
+
         it('emits once after a retried completion transaction commits, not inside its callbacks', async () => {
             vi.spyOn(logger, 'info').mockImplementation(() => {});
             const current = item();
@@ -169,6 +181,7 @@ describe('queue-utils', () => {
             hoisted.runTransaction.mockImplementationOnce(async callback => {
                 await callback(hoisted.transaction);
                 expect(observed()).toHaveLength(0);
+
                 return callback(hoisted.transaction);
             });
             expect(await updateToProcessed(current, undefined, { resultStatus: 'success' })).toBe(QueueResult.Processed);
@@ -190,6 +203,7 @@ describe('queue-utils', () => {
             const current = item();
             hoisted.transaction.get.mockResolvedValue({ exists: true, data: () => ({ ...current }) });
             const error = new Error('PRIVATE_ERROR');
+
             if (outcome === 'expected_contention') error.name = 'TokenRefreshInProgressError';
             expect(await increaseRetryCountIfCurrentUserActive({ queueItem: current, error, userID: 'user-1', phase: 'qa', logPrefix: 'qa', isCurrent: () => true })).toBe(QueueResult.RetryIncremented);
             expect(observed()).toEqual([['[HealthSleep]', { telemetryVersion: 1, provider: 'GarminAPI', workload: 'sleep_sync', event: 'retry_transition', outcome }]]);
@@ -225,8 +239,10 @@ describe('queue-utils', () => {
 
     describe('route committed observations', () => {
         const observed = () => vi.mocked(logger.info).mock.calls.filter(([message]) => message === '[RouteQueue]');
+
         const item = () => ({ id: 'qa', routeId: 'SuuntoApp_to_WahooAPI', sourceServiceName: ServiceNames.SuuntoApp, destinationServiceName: ServiceNames.WahooAPI,
             dateCreated: 1, processed: false, retryCount: 0, errors: [], userID: 'PRIVATE', ref: { parent: { id: 'routeDeliverySyncQueue' }, id: 'qa' } } as unknown as GarminAPIActivityQueueItemInterface);
+
         it('emits new dead-letter/manual markers once, after transaction retry commits', async () => {
             vi.spyOn(logger, 'info').mockImplementation(() => {});
             const current = item();
@@ -234,6 +250,7 @@ describe('queue-utils', () => {
             hoisted.runTransaction.mockImplementationOnce(async callback => {
                 await callback(hoisted.transaction);
                 expect(observed()).toHaveLength(0);
+
                 return callback(hoisted.transaction);
             });
             expect(await moveToDeadLetterQueueIfCurrentUserActive({ queueItem: current, error: new Error('PRIVATE'), userID: 'PRIVATE', phase: 'qa', logPrefix: 'qa', isCurrent: () => true,
@@ -244,7 +261,9 @@ describe('queue-utils', () => {
         it.each(['stale', 'deleted', 'failed'])('does not claim new failures for %s transitions', async state => {
             vi.spyOn(logger, 'info').mockImplementation(() => {});
             hoisted.transaction.get.mockResolvedValue({ exists: true, data: () => ({ processed: false }) });
+
             if (state === 'deleted') hoisted.getUserDeletionGuardStateInTransaction.mockResolvedValueOnce({ shouldSkip: true });
+
             if (state === 'failed') hoisted.runTransaction.mockRejectedValueOnce(new Error('PRIVATE'));
             await moveToDeadLetterQueueIfCurrentUserActive({ queueItem: item(), error: new Error('PRIVATE'), userID: 'PRIVATE', phase: 'qa', logPrefix: 'qa', isCurrent: () => state !== 'stale', manualReconciliation: {} });
             expect(observed()).toHaveLength(0);
@@ -331,6 +350,7 @@ describe('queue-utils', () => {
                 id: 'synthetic-job', firebaseUserID: 'previous-owner', dateCreated: 1, queueRevision: 'old-revision',
                 ref: { parent: { id: 'garminAPIActivityQueue' }, id: 'synthetic-job' },
             } as unknown as GarminAPIActivityQueueItemInterface;
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({ ...queueItem, firebaseUserID: 'current-owner', queueRevision: 'new-revision' }),
@@ -355,11 +375,13 @@ describe('queue-utils', () => {
 
         it.each(['batch', 'bulkWriter'])('retains a Garmin workout callback and the failed-job TTL with %s', async writer => {
             const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+
             const queueItem = {
                 id: 'garmin-workout',
                 ref: { parent: { id: 'garminAPIActivityQueue' }, id: 'garmin-workout' },
                 callbackURL: 'https://apis.garmin.com/wellness-api/rest/activityFile?id=123&token=test-only',
             } as unknown as GarminAPIActivityQueueItemInterface;
+
             const nowMs = Date.now();
             vi.spyOn(Date, 'now').mockReturnValue(nowMs);
 
@@ -387,6 +409,7 @@ describe('queue-utils', () => {
                     ? { callbackURL: 'https://apis.garmin.com/wellness-api/rest/dailies?token=test-only' }
                     : { garminCallbackURLs: ['https://apis.garmin.com/wellness-api/rest/dailies?token=test-only'] }),
             } as unknown as SleepSyncQueueItemInterface;
+
             hoisted.transaction.get.mockResolvedValue({ exists: true, data: () => queueItem });
 
             await expect(moveToDeadLetterQueue(queueItem, new Error('invalid summary'))).resolves.toBe(QueueResult.MovedToDLQ);
@@ -406,6 +429,7 @@ describe('queue-utils', () => {
                 ref: { parent: { id: 'orig' }, id: 'doc1' },
                 retryCount: 0,
             };
+
             const result = await moveToDeadLetterQueue(queueItem, new Error('boom'), hoisted.bulkWriter as any, 'CTX');
 
             expect(result).toBe(QueueResult.MovedToDLQ);
@@ -415,6 +439,7 @@ describe('queue-utils', () => {
 
         it('returns Failed when batch commit throws', async () => {
             hoisted.batch.commit.mockRejectedValue(new Error('db down'));
+
             const queueItem: any = {
                 id: 'q2',
                 ref: { parent: { id: 'orig' }, id: 'doc2' },
@@ -450,6 +475,7 @@ describe('queue-utils', () => {
                     'https://apis.garmin.com/wellness-api/rest/dailies?token=batch-secret',
                 ],
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({ revision: 'expected' }),
@@ -486,6 +512,7 @@ describe('queue-utils', () => {
         it('copies fail-closed work to DLQ and retains a terminal live reconciliation marker', async () => {
             const now = Date.now();
             vi.spyOn(Date, 'now').mockReturnValue(now);
+
             const queueItem: any = {
                 id: 'guarded-q-manual',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-q-manual' },
@@ -494,6 +521,7 @@ describe('queue-utils', () => {
                     uploadUrl: 'https://blob.example/signed',
                 },
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({ revision: 'expected' }),
@@ -536,6 +564,7 @@ describe('queue-utils', () => {
                 id: 'guarded-q2',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-q2' },
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({ revision: 'newer' }),
@@ -560,6 +589,7 @@ describe('queue-utils', () => {
                 id: 'guarded-q3',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-q3' },
             };
+
             hoisted.getUserDeletionGuardStateInTransaction.mockResolvedValueOnce({
                 userExists: true,
                 deletionInProgress: true,
@@ -597,6 +627,7 @@ describe('queue-utils', () => {
                 errors: [],
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -642,6 +673,7 @@ describe('queue-utils', () => {
                 retryCount: 0,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -688,6 +720,7 @@ describe('queue-utils', () => {
                 dispatchedToCloudTask: 123,
                 destinationUploadID: 'upload-1',
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -735,6 +768,7 @@ describe('queue-utils', () => {
                 retryCount: 2,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({ revision: 'newer', processed: true }),
@@ -766,6 +800,7 @@ describe('queue-utils', () => {
                 queueRevision: 'revision-1',
                 retryCount: PROVIDER_MAX_RETRY_COUNT - 1,
             } as unknown as SleepSyncQueueItemInterface;
+
             const callbacks = ['https://apis.garmin.com/wellness-api/rest/dailies?token=test-only'];
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
@@ -793,6 +828,7 @@ describe('queue-utils', () => {
                 retryCount: 2,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -821,6 +857,7 @@ describe('queue-utils', () => {
                 retryCount: 2,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -846,6 +883,7 @@ describe('queue-utils', () => {
                 retryCount: 2,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -875,6 +913,7 @@ describe('queue-utils', () => {
                 retryCount: 2,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -897,6 +936,7 @@ describe('queue-utils', () => {
         it.each([false, true])('updates only retry fields and preserves the stored TTL (bulk writer: %s)', async useBulkWriter => {
             const ref = { update: vi.fn() };
             const bulkWriter = { update: vi.fn() };
+
             const queueItem: any = {
                 id: 'q3',
                 ref,
@@ -912,12 +952,14 @@ describe('queue-utils', () => {
 
             expect(res).toBe(QueueResult.RetryIncremented);
             expect(queueItem.retryCount).toBe(2);
+
             const patch = {
                 retryCount: 2,
                 totalRetryCount: 2,
                 errors: [{ error: 'err', atRetryCount: 2, date: expect.any(Number) }],
                 dispatchedToCloudTask: null,
             };
+
             if (useBulkWriter) expect(bulkWriter.update).toHaveBeenCalledWith(ref, patch);
             else expect(ref.update).toHaveBeenCalledWith(patch);
             expect(queueItem.ref).toBe(ref);
@@ -957,6 +999,7 @@ describe('queue-utils', () => {
                 queueRevision: 'revision-1',
                 dateCreated: 100,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -982,6 +1025,7 @@ describe('queue-utils', () => {
                     'https://apis.garmin.com/wellness-api/rest/dailies?token=batch-secret',
                 ],
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1010,6 +1054,7 @@ describe('queue-utils', () => {
                 queueRevision: 'revision-2',
                 dateCreated: 200,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1041,6 +1086,7 @@ describe('queue-utils', () => {
                 queueRevision: 'revision-2',
                 dateCreated: 200,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1067,6 +1113,7 @@ describe('queue-utils', () => {
                 processingOwner: 'active-worker',
                 processingRevision: 'revision:revision-2',
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1091,6 +1138,7 @@ describe('queue-utils', () => {
                 ref: { parent: { id: 'sleepSyncQueue' }, id: 'legacy-sleep-completion' },
                 dateCreated: 200,
             };
+
             hoisted.transaction.get
                 .mockResolvedValueOnce({
                     exists: true,
@@ -1117,6 +1165,7 @@ describe('queue-utils', () => {
                 openId: 'open-id',
                 dateCreated: 100,
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1139,6 +1188,7 @@ describe('queue-utils', () => {
                 firebaseUserID: 'user-1',
                 queueRevision: 'revision-1',
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1159,6 +1209,7 @@ describe('queue-utils', () => {
                 firebaseUserID: 'user-1',
                 queueRevision: 'revision-2',
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -1211,6 +1262,7 @@ describe('queue-utils', () => {
             };
 
             const bulkWriter = { update: vi.fn() };
+
             const res = await markQueueItemSkipped(
                 queueItem,
                 bulkWriter as any,
@@ -1235,12 +1287,14 @@ describe('queue-utils', () => {
         it('parks queue item as deferred until pending disconnect clears without incrementing retry count', async () => {
             const nowMs = 1_782_126_100_000;
             vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+
             const queueItem: any = {
                 id: 'q6',
                 ref: { id: 'q6' },
                 retryCount: 3,
                 dispatchedToCloudTask: 123,
             };
+
             hoisted.transaction.get.mockImplementation(async (ref: unknown) => (
                 ref === hoisted.pendingDisconnectRootRef
                     ? {
@@ -1282,10 +1336,12 @@ describe('queue-utils', () => {
         it('atomically defers the expected live provider revision', async () => {
             const nowMs = 1_782_126_100_000;
             vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+
             const queueItem: any = {
                 id: 'guarded-defer-1',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-defer-1' },
             };
+
             hoisted.transaction.get.mockImplementation(async (ref: unknown) => (
                 ref === hoisted.pendingDisconnectRootRef
                     ? {
@@ -1325,6 +1381,7 @@ describe('queue-utils', () => {
                 id: 'guarded-defer-2',
                 ref: { parent: { id: 'routeDeliverySyncQueue' }, id: 'guarded-defer-2' },
             };
+
             hoisted.transaction.get.mockResolvedValue({
                 exists: true,
                 data: () => ({ revision: 'newer' }),
@@ -1348,6 +1405,7 @@ describe('queue-utils', () => {
                 id: 'guarded-defer-cleared',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-defer-cleared' },
             };
+
             hoisted.transaction.get.mockImplementation(async (ref: unknown) => (
                 ref === hoisted.pendingDisconnectRootRef
                     ? { exists: true, data: () => ({ disconnectState: null }) }
@@ -1379,10 +1437,12 @@ describe('queue-utils', () => {
                 id: 'guarded-reconnect-1',
                 ref: { parent: { id: 'activitySyncQueue' }, id: 'guarded-reconnect-1' },
             };
+
             hoisted.transaction.get.mockImplementation(async (ref: { id: string }) => {
                 if (ref.id === queueItem.id) {
                     return { exists: true, data: () => ({ revision: 'expected' }) };
                 }
+
                 return { exists: true, data: () => ({ connectionState: 'reconnect_required' }) };
             });
 
@@ -1409,10 +1469,12 @@ describe('queue-utils', () => {
                 id: 'guarded-reconnect-2',
                 ref: { parent: { id: 'routeDeliverySyncQueue' }, id: 'guarded-reconnect-2' },
             };
+
             hoisted.transaction.get.mockImplementation(async (ref: { id: string }) => {
                 if (ref.id === queueItem.id) {
                     return { exists: true, data: () => ({ revision: 'expected' }) };
                 }
+
                 return { exists: true, data: () => ({ connectionState: 'connected' }) };
             });
 

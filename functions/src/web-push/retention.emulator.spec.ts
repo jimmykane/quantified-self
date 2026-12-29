@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { backfillNotificationRetention } from '../scripts/backfill-notification-retention';
 

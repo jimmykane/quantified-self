@@ -23,6 +23,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('event tag catalog concurr
     users.push(uid);
     const user = db.collection('users').doc(uid);
     await user.set({ test: true });
+
     for (const eventID of ['one', 'two', 'three']) {
       await user.collection('events').doc(eventID).set({ tags: [] });
     }
@@ -41,6 +42,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('event tag catalog concurr
     for (const [eventID, tag] of [['one', 'Race'], ['two', 'race'], ['three', 'Trail']]) {
       expect((await user.collection('events').doc(eventID).get()).data()?.tags).toEqual([tag]);
     }
+
     const catalog = user.collection('eventTagCatalog');
     expect((await catalog.get()).size).toBe(2);
     expect((await catalog.doc(eventTagCatalogKey('Race')).get()).data()?.name.toLowerCase()).toBe('race');

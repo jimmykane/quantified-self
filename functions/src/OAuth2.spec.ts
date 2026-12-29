@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
 import { createOAuthFirestoreHarness, type OAuthFirestoreHarness } from './test-support/oauth-firestore-harness';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { AccessToken } from 'simple-oauth2';
 import { createHash } from 'node:crypto';
@@ -16,9 +18,11 @@ vi.mock('firebase-functions/logger', () => ({
 }));
 
 const mockFirestore = vi.hoisted(() => vi.fn());
+
 const { mockFieldValueDelete } = vi.hoisted(() => ({
     mockFieldValueDelete: vi.fn().mockReturnValue('delete-sentinel'),
 }));
+
 const {
     mockGetUserDeletionGuardState,
     mockGetUserDeletionGuardStateInTransaction,
@@ -484,6 +488,7 @@ describe('OAuth2', () => {
             const connection = firestore.connection(getServiceConfig(serviceName).tokenCollectionName, userID);
             connection.seedRoot({});
             connection.replaceProviderToken('token-doc-id', { accessToken: 'mock-access', refreshToken: undefined, expiresAt: 0 });
+
             const tokenData = {
                 accessToken: 'mock-access',
                 refreshToken: 'mock-refresh',
@@ -491,6 +496,7 @@ describe('OAuth2', () => {
                 tokenRefreshLeaseOwner: 'refresh-owner-1',
                 tokenRefreshLeaseExpiresAt: Date.now() + 60_000,
             };
+
             connection.replaceProviderToken('token-doc-id', tokenData);
 
             await expect(deauthorizeServiceForUser(userID, serviceName)).rejects.toMatchObject({
@@ -592,6 +598,7 @@ describe('OAuth2', () => {
                         code: 'unavailable',
                     });
                 }
+
                 return firestore.snapshot(connection.root);
             });
 
@@ -603,6 +610,7 @@ describe('OAuth2', () => {
                 ([message, fields]) => message === '[OAuthDisconnect] Lifecycle transition.'
                     && (fields as { lifecycleEvent?: unknown })?.lifecycleEvent === 'disconnect_finalization_failed',
             );
+
             expect(finalizationFailure?.[1]).toEqual(expect.objectContaining({
                 lifecycleEvent: 'disconnect_finalization_failed',
                 serviceName,
@@ -625,6 +633,7 @@ describe('OAuth2', () => {
                         code: 'invalid code with credential-shaped text',
                     });
                 }
+
                 return firestore.snapshot(connection.root);
             });
 
@@ -636,6 +645,7 @@ describe('OAuth2', () => {
                 ([message, fields]) => message === '[OAuthDisconnect] Lifecycle transition.'
                     && (fields as { lifecycleEvent?: unknown })?.lifecycleEvent === 'disconnect_finalization_failed',
             );
+
             expect(finalizationFailure?.[1]).toEqual(expect.objectContaining({
                 errorName: 'UnknownError',
             }));
@@ -739,6 +749,7 @@ describe('OAuth2', () => {
         ])('should delete successful tokens but PRESERVE failed (500) tokens and parent doc (%s fails; order %j)', async (failedTokenID, tokenOrder) => {
             const connection = firestore.connection(getServiceConfig(serviceName).tokenCollectionName, userID);
             connection.seedRoot({});
+
             for (const tokenID of tokenOrder) {
                 connection.replaceProviderToken(tokenID, { accessToken: `synthetic-${tokenID}` });
             }
@@ -746,6 +757,7 @@ describe('OAuth2', () => {
             // Bind outcomes to identity so concurrent cleanup can finish in either order.
             (getTokenData as Mock).mockImplementation(async token => {
                 if (token.id === failedTokenID) throw Object.assign(new Error('Server Error'), { statusCode: 500 });
+
                 return token.data();
             });
 
@@ -960,6 +972,7 @@ describe('OAuth2', () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.SuuntoApp).tokenCollectionName, userID);
             connection.seedRoot({});
             const startedAfterMs = Date.now();
+
             const result = await getServiceOAuth2CodeRedirectAndSaveStateToUser(
                 userID,
                 ServiceNames.SuuntoApp,
@@ -1122,16 +1135,20 @@ describe('OAuth2', () => {
             const originalGetAuthorizationData = SuuntoAuthAdapter.prototype.getAuthorizationData;
             let markPreparationStarted!: () => void;
             let releasePreparation!: () => void;
+
             const preparationStarted = new Promise<void>((resolve) => {
                 markPreparationStarted = resolve;
             });
+
             const preparationGate = new Promise<void>((resolve) => {
                 releasePreparation = resolve;
             });
+
             vi.spyOn(SuuntoAuthAdapter.prototype, 'getAuthorizationData')
                 .mockImplementationOnce(async function (redirect, state) {
                     markPreparationStarted();
                     await preparationGate;
+
                     return originalGetAuthorizationData.call(this, redirect, state);
                 });
 
@@ -1140,6 +1157,7 @@ describe('OAuth2', () => {
                 ServiceNames.SuuntoApp,
                 redirectUri,
             );
+
             await preparationStarted;
             connection.setDisconnectGeneration({
                 oauthFlowGeneration: 'disconnect-fence-generation',
@@ -1164,16 +1182,20 @@ describe('OAuth2', () => {
             const originalGetAuthorizationData = SuuntoAuthAdapter.prototype.getAuthorizationData;
             let markPreparationStarted!: () => void;
             let releasePreparation!: () => void;
+
             const preparationStarted = new Promise<void>((resolve) => {
                 markPreparationStarted = resolve;
             });
+
             const preparationGate = new Promise<void>((resolve) => {
                 releasePreparation = resolve;
             });
+
             vi.spyOn(SuuntoAuthAdapter.prototype, 'getAuthorizationData')
                 .mockImplementationOnce(async function (redirect, state) {
                     markPreparationStarted();
                     await preparationGate;
+
                     return originalGetAuthorizationData.call(this, redirect, state);
                 });
             const flowStartedAt = 10_000;
@@ -1185,6 +1207,7 @@ describe('OAuth2', () => {
                     ServiceNames.SuuntoApp,
                     redirectUri,
                 );
+
                 await preparationStarted;
                 dateNowSpy.mockReturnValue(flowStartedAt + OAUTH_FLOW_TTL_MS + 1);
                 releasePreparation();
@@ -1205,6 +1228,7 @@ describe('OAuth2', () => {
         it('should generate state and save to Firestore for COROSAPI', async () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.COROSAPI).tokenCollectionName, userID);
             connection.seedRoot({});
+
             const result = await getServiceOAuth2CodeRedirectAndSaveStateToUser(
                 userID,
                 ServiceNames.COROSAPI,
@@ -1237,6 +1261,7 @@ describe('OAuth2', () => {
         it('should include PKCE codeVerifier for GarminAPI', async () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.GarminAPI).tokenCollectionName, userID);
             connection.seedRoot({});
+
             const result = await getServiceOAuth2CodeRedirectAndSaveStateToUser(
                 userID,
                 ServiceNames.GarminAPI,
@@ -1579,6 +1604,7 @@ describe('OAuth2', () => {
             expect(await stageAndroidProviderCallback(state, 'other-code')).toBeNull();
 
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const exchange = vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: { user: 'test-external-user', access_token: 'mock-token' }, expired: () => false,
             } as any);
@@ -1717,6 +1743,7 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             vi.stubEnv('CONNECTION_HISTORY_IMPORT_ENABLED', String(enabled));
+
             try {
                 connection.patchRoot({ oauthImportRecentHistory: true });
                 const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
@@ -1730,6 +1757,7 @@ describe('OAuth2', () => {
                 expect(mockMarkServiceConnected.mock.calls[0][5]).toMatchObject({
                     requested: enabled, rangePreset: '30_days', runId: expect.any(String), providerUserId: 'mock-garmin-user', credentialGeneration: expect.any(String),
                 });
+
                 if (enabled) {
                     expect(result.historyImport?.runId).toMatch(/^[0-9a-f-]{36}$/);
                     expect(result.historyImport?.runId).toBe(mockMarkServiceConnected.mock.calls[0][5].runId);
@@ -1994,6 +2022,7 @@ describe('OAuth2', () => {
                 connection.persistCredentials('winning-wahoo-account', {
                     accessToken: 'winning-access-token', tokenCredentialGeneration: 'winning-generation',
                 });
+
                 return false;
             });
 
@@ -2033,6 +2062,7 @@ describe('OAuth2', () => {
                     disconnectOperationGeneration: 'disconnect-operation-generation',
                     disconnectOperationLeaseExpiresAt: Date.now() + 60_000,
                 });
+
                 return false;
             });
 
@@ -2068,6 +2098,7 @@ describe('OAuth2', () => {
                     accessToken: 'winning-access-token',
                     tokenCredentialGeneration: 'winning-generation',
                 });
+
                 return false;
             });
 
@@ -2255,8 +2286,10 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const getTokenSpy = vi.spyOn(MockAuthCode.prototype, 'getToken')
                 .mockRejectedValue(new Error('Exchange should not run'));
+
             connection.seedRoot({
                 state: 'newer-state',
                 codeVerifier: 'newer-verifier',
@@ -2279,8 +2312,10 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const getTokenSpy = vi.spyOn(MockAuthCode.prototype, 'getToken')
                 .mockRejectedValue(new Error('Exchange should not run'));
+
             connection.seedRoot({
                 state: 'some-state',
                 codeVerifier: 'some-verifier',
@@ -2312,8 +2347,10 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const getTokenSpy = vi.spyOn(MockAuthCode.prototype, 'getToken')
                 .mockRejectedValue(new Error('Exchange should not run'));
+
             connection.seedRoot({
                 state: 'some-state',
                 codeVerifier: 'some-verifier',
@@ -2340,15 +2377,19 @@ describe('OAuth2', () => {
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
             let releaseExchange!: () => void;
             let exchangeStarted!: () => void;
+
             const exchangeStartedPromise = new Promise<void>((resolve) => {
                 exchangeStarted = resolve;
             });
+
             const exchangeGate = new Promise<void>((resolve) => {
                 releaseExchange = resolve;
             });
+
             vi.spyOn(MockAuthCode.prototype, 'getToken').mockImplementation(async () => {
                 exchangeStarted();
                 await exchangeGate;
+
                 return {
                     token: { user: 'test-external-user', access_token: 'exchanged-token' },
                     expired: () => false,
@@ -2362,6 +2403,7 @@ describe('OAuth2', () => {
                 code,
                 'some-state',
             );
+
             await exchangeStartedPromise;
             connection.setDisconnectGeneration({
                 oauthFlowGeneration: 'disconnect-invalidated-generation',
@@ -2379,10 +2421,12 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const getTokenSpy = vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: { user: 'test-external-user', access_token: 'mock-token' },
                 expired: () => false,
             } as any);
+
             mockGetUserDeletionGuardState
                 .mockResolvedValueOnce({
                     userExists: true,
@@ -2416,10 +2460,12 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const getTokenSpy = vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: { user: 'test-external-user', access_token: 'mock-token' },
                 expired: () => false,
             } as any);
+
             connection.replaceProviderToken('existing-token', { accessToken: 'retained-token' });
             mockGetUserDeletionGuardState
                 .mockResolvedValueOnce({
@@ -2456,10 +2502,12 @@ describe('OAuth2', () => {
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
+
             const getTokenSpy = vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: { user: 'test-external-user', access_token: 'mock-token' },
                 expired: () => false,
             } as any);
+
             mockGetUserDeletionGuardState
                 .mockResolvedValueOnce({
                     userExists: true,
@@ -2835,12 +2883,14 @@ describe('OAuth2', () => {
         });
         it('should handle doc with null parent.parent', async () => {
             const { COROSAuthAdapter } = await import('./coros/auth/adapter');
+
             const querySpy = vi.spyOn(COROSAuthAdapter.prototype, 'getDuplicateConnectionQuery').mockReturnValue({
                 get: vi.fn().mockResolvedValue({ docs: [{
                     id: 'token-id', ref: { parent: { parent: null } },
                     data: () => ({ serviceName: ServiceNames.COROSAPI }),
                 }] }),
             } as any);
+
             try {
                 await removeDuplicateConnections(currentUserID, ServiceNames.COROSAPI, externalUserId);
                 expect(firestore.deleteDocument).not.toHaveBeenCalled();

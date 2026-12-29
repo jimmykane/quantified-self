@@ -13,6 +13,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health/Sleep bounded obse
     const metaId = (provider: string) => provider === 'COROSAPI' ? ServiceNames.COROSAPI : provider;
     beforeEach(() => { vi.clearAllMocks(); db = new Firestore({ projectId: `demo-health-monitor-${randomUUID().slice(0, 8)}` }); });
     afterEach(async () => { await db.terminate(); });
+
     async function seed(id = 'qa', provider = 'GarminAPI', type = 'garmin_ping') {
         const root = provider === 'GarminAPI' ? 'garminAPITokens' : provider === 'SuuntoApp' ? 'suuntoAppAccessTokens' : 'COROSAPIAccessTokens';
         const identity = provider === 'GarminAPI' ? 'userID' : provider === 'SuuntoApp' ? 'userName' : 'openId';
@@ -23,14 +24,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health/Sleep bounded obse
         await db.collection(root).doc(id).collection('tokens').doc('account').set({ [identity]: 'account', accessToken: 'PRIVATE_TOKEN' });
         const ref = db.collection('sleepSyncQueue').doc(id);
         await ref.set({ provider, type, userID: id, providerUserId: 'account', processed: false, retryCount: 0, dispatchedToCloudTask: null, dateCreated: 1, callbackURL: 'PRIVATE_CALLBACK', payload: 'PRIVATE_PAYLOAD', queueRevision: 'R1' });
+
         return ref;
     }
+
     function sample(provider = 'GarminAPI', workload = 'sleep_sync') {
         return vi.mocked(logger.info).mock.calls.find(([, fields]) => fields.provider === provider && fields.workload === workload && fields.event === 'queue_sample')?.[1];
     }
+
     it('emits four idle workload heartbeats without depending on provider traffic', async () => {
         await observeHealthSleepQueue(db, 0);
         expect(logger.info).toHaveBeenCalledTimes(4);
+
         for (const [, fields] of vi.mocked(logger.info).mock.calls) expect(fields).toMatchObject({ event: 'queue_sample', dueSample: 0, unknownSample: 0 });
     });
     it.each([['GarminAPI', 'garmin_ping'], ['SuuntoApp', 'suunto_health_poll'], ['COROSAPI', 'coros_poll']])('observes eligible %s work with no payload reads or queue writes', async (provider, type) => {
@@ -87,7 +92,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health/Sleep bounded obse
     it('cannot borrow a stale snapshot age when the row changes before the read-only transaction', async () => {
         const ref = await seed(); const run = db.runTransaction.bind(db);
         vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (...args) => {
-            await ref.update({ queueRevision: 'R2' }); return run(...args);
+            await ref.update({ queueRevision: 'R2' });
+
+            return run(...args);
         });
         await observeHealthSleepQueue(db, 0);
         expect(sample()).toMatchObject({ dueSample: 0, excludedSample: 1 });
@@ -98,11 +105,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health/Sleep bounded obse
         expect(sample()).toMatchObject({ unknownSample: 1 }); expect(sample()).not.toHaveProperty('dueSample');
         vi.clearAllMocks(); await db.doc('sleepSyncQueue/invalid').set({ provider: 'PRIVATE_PROVIDER', type: 'PRIVATE_TYPE', processed: false, dateCreated: 2 });
         await observeHealthSleepQueue(db, 0);
+
         for (const [, fields] of vi.mocked(logger.info).mock.calls) { expect(fields.unknownSample).toBeGreaterThan(0); expect(fields).not.toHaveProperty('dueSample'); }
+
         expect(JSON.stringify(vi.mocked(logger.info).mock.calls)).not.toContain('PRIVATE');
     });
     it('caps the shared query at twenty plus look-ahead and reports saturation', async () => {
         const batch = db.batch();
+
         for (let index = 0; index < 100; index++) batch.set(db.doc(`sleepSyncQueue/legacy-${index}`), { provider: 'GarminAPI', type: 'garmin_ping', processed: false, dateCreated: index });
         await batch.commit(); await observeHealthSleepQueue(db, 0);
         expect(sample()).toMatchObject({ sampled: 20, truncated: true, unknownSample: 20 });
@@ -133,10 +143,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health/Sleep bounded obse
         const ref = await seed('qa', provider, type);
         const root = provider === 'GarminAPI' ? 'garminAPITokens' : provider === 'SuuntoApp' ? 'suuntoAppAccessTokens' : 'COROSAPIAccessTokens';
         await ref.update({ [field]: 'OLD_GENERATION' });
+
         if (target === 'token' || target === 'root') {
             await db.doc(`${root}/qa/tokens/account`).update({ tokenCredentialGeneration: 'NEW_GENERATION' });
             await db.doc(`${root}/qa`).update({ activeOAuthCredentialGeneration: 'NEW_GENERATION' });
         }
+
         if (target === 'meta') await db.doc(`users/qa/meta/${metaId(provider)}`).update({ connectionStateGeneration: 'NEW_GENERATION' });
         await observeHealthSleepQueue(db, 0, (await ref.get()).updateTime!.toMillis() + 86_400_000);
         expect(sample(provider, type === 'garmin_health_backfill' ? 'garmin_health_backfill' : 'sleep_sync'))

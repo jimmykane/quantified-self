@@ -5,6 +5,7 @@ import { MCP_ACTIVITY_SAMPLES_LIMITS as limits } from './activity-samples.servic
 
 const offset = z.number().int().min(0).max(limits.maxOffsetSeconds);
 const rowCount = z.number().int().min(0).max(limits.maxRows);
+
 function seriesSchema(metric: ChartMetricDefinition) {
   return z.strictObject({
     metric: z.literal(metric.id), canonicalUnit: z.literal(metric.unit),
@@ -12,8 +13,10 @@ function seriesSchema(metric: ChartMetricDefinition) {
     values: z.array(z.number().nullable()).max(limits.maxRows),
   });
 }
+
 function sampleSchema(metrics: readonly ChartMetricDefinition[], compact = false) {
   const variants = metrics.map(seriesSchema) as [ReturnType<typeof seriesSchema>, ...ReturnType<typeof seriesSchema>[]];
+
   return z.strictObject({
     activityType: z.string().min(1).max(120),
     sampling: z.literal('all_available'), timeUnit: z.literal('seconds'), sampleIntervalSeconds: z.literal(1),
@@ -27,6 +30,7 @@ function sampleSchema(metrics: readonly ChartMetricDefinition[], compact = false
     nextCursor: z.string().min(1).max(512).nullable(),
   }).superRefine((value, context) => {
     const {range, page} = value;
+
     if (range.endOffsetSeconds < range.startOffsetSeconds || range.totalSampleCount !== range.endOffsetSeconds - range.startOffsetSeconds
       || page.startOffsetSeconds < range.startOffsetSeconds || page.endOffsetSeconds > range.endOffsetSeconds
       || page.endOffsetSeconds < page.startOffsetSeconds || page.returnedSampleCount !== page.endOffsetSeconds - page.startOffsetSeconds
@@ -43,6 +47,7 @@ function sampleSchema(metrics: readonly ChartMetricDefinition[], compact = false
   });
 
 }
+
 export const MCP_ACTIVITY_SAMPLES_SCHEMA = sampleSchema(MCP_ACTIVITY_CHART_METRICS);
 export const MCP_ACTIVITY_SAMPLES_V2_SCHEMA = sampleSchema(MCP_ACTIVITY_STREAM_METRICS, true);
 export const MCP_ACTIVITY_SAMPLES_V3_SCHEMA = sampleSchema(MCP_ACTIVITY_STREAM_METRICS_V3, true);

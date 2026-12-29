@@ -74,30 +74,36 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'mcpOAuthAuthorizationRequests/request-1') {
           return fakeSnapshot(true, {
             status: 'pending',
             expiresAtMs: 10_000,
           });
         }
+
         if (ref.path === 'users/user-1/mcpConnections/connection-1') {
           return fakeSnapshot(false);
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       create: vi.fn(),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().approveAuthorization({
@@ -150,15 +156,18 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'mcpOAuthAuthorizationRequests/request-2') {
           return fakeSnapshot(true, {
             status: 'pending',
             expiresAtMs: 10_000,
           });
         }
+
         if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
           return fakeSnapshot(true, {
             connectionId: TEST_LOGICAL_CONNECTION_ID,
@@ -171,18 +180,21 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: null,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       create: vi.fn(),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().approveAuthorization({
@@ -239,9 +251,11 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
           return fakeSnapshot(true, {
             connectionId: TEST_LOGICAL_CONNECTION_ID,
@@ -250,17 +264,20 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: null,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection(
@@ -296,9 +313,11 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
           return fakeSnapshot(true, {
             connectionId: TEST_LOGICAL_CONNECTION_ID,
@@ -308,17 +327,20 @@ describe('Firestore MCP OAuth store', () => {
             pendingAuthorizationCodeHash: 'pending-code',
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection(
@@ -355,9 +377,11 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1/mcpConnections/legacy-connection') {
           return fakeSnapshot(true, {
             connectionId: 'legacy-connection',
@@ -371,20 +395,24 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: 4_000,
           });
         }
+
         if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
           return fakeSnapshot(false);
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection({
@@ -484,9 +512,11 @@ describe('Firestore MCP OAuth store', () => {
             expiresAtMs: 8_000,
           });
         }
+
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
@@ -505,6 +535,7 @@ describe('Firestore MCP OAuth store', () => {
             pendingAuthorizationExpiresAtMs: 8_000,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       create: vi.fn(),
@@ -512,12 +543,14 @@ describe('Firestore MCP OAuth store', () => {
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     const exchange = buildFirestoreMcpOAuthStore().exchangeAuthorizationCode({
@@ -632,12 +665,15 @@ describe('Firestore MCP OAuth store', () => {
               active: false,
             });
           }
+
           if (ref.path === 'users/user-1') {
             return fakeSnapshot(true);
           }
+
           if (ref.path === 'userDeletionTombstones/user-1') {
             return fakeSnapshot(false);
           }
+
           if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
             return fakeSnapshot(true, {
               connectionId: TEST_LOGICAL_CONNECTION_ID,
@@ -651,18 +687,21 @@ describe('Firestore MCP OAuth store', () => {
               pendingAuthorizationExpiresAtMs: 8_000,
             });
           }
+
           throw new Error(`Unexpected Firestore read for ${scenario.name}: ${ref.path}`);
         }),
         create: vi.fn(),
         set: vi.fn(),
         update: vi.fn(),
       };
+
       const db = {
         collection: vi.fn((name: string) => fakeDocumentReference(name)),
         runTransaction: vi.fn(async (
           handler: (value: typeof transaction) => Promise<unknown>,
         ) => handler(transaction)),
       };
+
       firestoreMock.mockReturnValue(db);
 
       await expect(buildFirestoreMcpOAuthStore().exchangeRefreshToken({
@@ -715,6 +754,7 @@ describe('Firestore MCP OAuth store', () => {
       } else {
         expect(transaction.set).not.toHaveBeenCalled();
       }
+
       expect(transaction.create).not.toHaveBeenCalled();
       expect(transaction.update).not.toHaveBeenCalled();
     }
@@ -722,9 +762,11 @@ describe('Firestore MCP OAuth store', () => {
 
   function buildAuthorizationStartRateLimitFirestore() {
     const documents = new Map<string, Record<string, unknown>>();
+
     const transaction = {
       get: vi.fn(async (ref: FakeDocumentReference) => {
         const data = documents.get(ref.path);
+
         return fakeSnapshot(Boolean(data), data);
       }),
       set: vi.fn((
@@ -734,13 +776,16 @@ describe('Firestore MCP OAuth store', () => {
         documents.set(ref.path, data);
       }),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
+
     return {
       documents,
       transaction,
@@ -750,6 +795,7 @@ describe('Firestore MCP OAuth store', () => {
   it('bounds authorization starts by client before metadata retrieval', async () => {
     const rateLimits = buildAuthorizationStartRateLimitFirestore();
     const store = buildFirestoreMcpOAuthStore();
+
     const input = {
       clientId: 'https://client.example/mcp.json',
       requesterKey: '203.0.113.10',
@@ -759,6 +805,7 @@ describe('Firestore MCP OAuth store', () => {
     for (let count = 0; count < 10; count++) {
       await store.consumeAuthorizationStartRateLimit(input);
     }
+
     await expect(store.consumeAuthorizationStartRateLimit(input)).rejects.toMatchObject<
       McpOAuthError
     >({
@@ -771,6 +818,7 @@ describe('Firestore MCP OAuth store', () => {
       input.clientId,
       60_000,
     );
+
     expect(rateLimits.documents.get(
       `${MCP_OAUTH_COLLECTIONS.rateLimits}/${clientBucketId}`,
     )).toEqual(expect.objectContaining({
@@ -794,6 +842,7 @@ describe('Firestore MCP OAuth store', () => {
         nowMs: 61_000,
       });
     }
+
     await expect(store.consumeAuthorizationStartRateLimit({
       clientId: 'https://client-over-limit.example/mcp.json',
       requesterKey,
@@ -817,6 +866,7 @@ describe('Firestore MCP OAuth store', () => {
         nowMs: 61_000,
       });
     }
+
     await expect(store.consumeRevocationRateLimit({
       clientId,
       requesterKey,
@@ -831,6 +881,7 @@ describe('Firestore MCP OAuth store', () => {
       clientId,
       60_000,
     );
+
     expect(rateLimits.documents.get(
       `${MCP_OAUTH_COLLECTIONS.rateLimits}/${clientBucketId}`,
     )).toEqual(expect.objectContaining({
@@ -844,9 +895,11 @@ describe('Firestore MCP OAuth store', () => {
 
   it('persists only an opaque TTL replay marker for each private client assertion', async () => {
     const documents = new Map<string, Record<string, unknown>>();
+
     const transaction = {
       get: vi.fn(async (ref: FakeDocumentReference) => {
         const data = documents.get(ref.path);
+
         return fakeSnapshot(Boolean(data), data);
       }),
       create: vi.fn((
@@ -856,14 +909,17 @@ describe('Firestore MCP OAuth store', () => {
         documents.set(ref.path, data);
       }),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
     const store = buildFirestoreMcpOAuthStore();
+
     const input = {
       assertionId: 'opaque-assertion-id',
       clientIdHash: 'opaque-client-id',
@@ -899,6 +955,7 @@ describe('Firestore MCP OAuth store', () => {
         nowMs: 61_000,
       });
     }
+
     await expect(store.consumeRevocationRateLimit({
       clientId: 'https://client-over-limit.example/mcp.json',
       requesterKey,
@@ -920,15 +977,19 @@ describe('Firestore MCP OAuth store', () => {
             expiresAtMs: 10_000,
           });
         }
+
         if (ref.path === 'mcpOAuthRefreshTokens/submitted-token-hash') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1/mcpConnections/connection-1') {
           return fakeSnapshot(true, {
             clientId: 'https://client.example/mcp.json',
@@ -936,17 +997,20 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: null,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection({
@@ -1000,15 +1064,19 @@ describe('Firestore MCP OAuth store', () => {
               expiresAtMs: 10_000,
             });
           }
+
           if (ref.path === 'mcpOAuthRefreshTokens/submitted-token-hash') {
             return fakeSnapshot(false);
           }
+
           if (ref.path === 'users/user-1') {
             return fakeSnapshot(true);
           }
+
           if (ref.path === 'userDeletionTombstones/user-1') {
             return fakeSnapshot(false);
           }
+
           if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
             return fakeSnapshot(true, {
               connectionId: TEST_LOGICAL_CONNECTION_ID,
@@ -1020,17 +1088,20 @@ describe('Firestore MCP OAuth store', () => {
               pendingAuthorizationExpiresAtMs: 8_000,
             });
           }
+
           throw new Error(`Unexpected Firestore read for ${scenario.name}: ${ref.path}`);
         }),
         set: vi.fn(),
         update: vi.fn(),
       };
+
       const db = {
         collection: vi.fn((name: string) => fakeDocumentReference(name)),
         runTransaction: vi.fn(async (
           handler: (value: typeof transaction) => Promise<unknown>,
         ) => handler(transaction)),
       };
+
       firestoreMock.mockReturnValue(db);
 
       await buildFirestoreMcpOAuthStore().revokeConnection({
@@ -1072,20 +1143,24 @@ describe('Firestore MCP OAuth store', () => {
             expiresAtMs: 10_000,
           });
         }
+
         if (ref.path === 'mcpOAuthRefreshTokens/submitted-token-hash') {
           return fakeSnapshot(false);
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection({
@@ -1111,15 +1186,19 @@ describe('Firestore MCP OAuth store', () => {
             expiresAtMs: 10_000,
           });
         }
+
         if (ref.path === 'mcpOAuthRefreshTokens/submitted-token-hash') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1/mcpConnections/connection-1') {
           return fakeSnapshot(true, {
             clientId: 'https://different-client.example/mcp.json',
@@ -1127,17 +1206,20 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: null,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection({
@@ -1161,15 +1243,19 @@ describe('Firestore MCP OAuth store', () => {
         (paths || []).map(path => ({ ref: fakeDocumentReference(path) })),
       ]),
     );
+
     const limitCalls: number[] = [];
+
     const queryFor = (collectionName: string) => {
       const query = {
         where: vi.fn(() => query),
         limit: vi.fn((limit: number) => {
           limitCalls.push(limit);
+
           return {
             get: vi.fn(async () => {
               const docs = documents.get(collectionName) || [];
+
               return {
                 docs: docs.slice(0, limit),
                 empty: docs.length === 0,
@@ -1178,34 +1264,46 @@ describe('Firestore MCP OAuth store', () => {
           };
         }),
       };
+
       return query;
     };
+
     let activeDeletes = 0;
     let maxActiveDeletes = 0;
+
     const recursiveDelete = vi.fn(async (ref: FakeDocumentReference) => {
       activeDeletes += 1;
       maxActiveDeletes = Math.max(maxActiveDeletes, activeDeletes);
       await Promise.resolve();
+
       for (const [collectionName, docs] of documents.entries()) {
         const index = docs.findIndex(doc => doc.ref.path === ref.path);
+
         if (index >= 0) {
           docs.splice(index, 1);
           documents.set(collectionName, docs);
           break;
         }
       }
+
       activeDeletes -= 1;
     });
+
     const queries = new Map<string, ReturnType<typeof queryFor>>();
+
     const getQuery = (collectionName: string) => {
       const existing = queries.get(collectionName);
+
       if (existing) {
         return existing;
       }
+
       const query = queryFor(collectionName);
       queries.set(collectionName, query);
+
       return query;
     };
+
     const db = {
       collection: vi.fn((collectionName: string) => {
         if (collectionName === 'users') {
@@ -1215,10 +1313,12 @@ describe('Firestore MCP OAuth store', () => {
             })),
           };
         }
+
         return getQuery(collectionName);
       }),
       recursiveDelete,
     };
+
     firestoreMock.mockReturnValue(db);
 
     return {
@@ -1234,10 +1334,12 @@ describe('Firestore MCP OAuth store', () => {
       { length: 121 },
       (_, index) => `${MCP_OAUTH_COLLECTIONS.authorizationRequests}/request-${index}`,
     );
+
     const connections = Array.from(
       { length: 3 },
       (_, index) => `users/user-1/${MCP_OAUTH_COLLECTIONS.userConnections}/connection-${index}`,
     );
+
     const cleanup = buildCleanupFirestore({
       [MCP_OAUTH_COLLECTIONS.authorizationRequests]: authorizationRequests,
       [MCP_OAUTH_COLLECTIONS.userConnections]: connections,
@@ -1266,6 +1368,7 @@ describe('Firestore MCP OAuth store', () => {
       { length: 251 },
       (_, index) => `${MCP_OAUTH_COLLECTIONS.authorizationRequests}/request-${index}`,
     );
+
     const cleanup = buildCleanupFirestore({
       [MCP_OAUTH_COLLECTIONS.authorizationRequests]: authorizationRequests,
     });
@@ -1288,6 +1391,7 @@ describe('Firestore MCP OAuth store', () => {
       { length: 250 },
       (_, index) => `${MCP_OAUTH_COLLECTIONS.authorizationRequests}/request-${index}`,
     );
+
     const cleanup = buildCleanupFirestore({
       [MCP_OAUTH_COLLECTIONS.authorizationRequests]: authorizationRequests,
     });
@@ -1302,9 +1406,11 @@ describe('Firestore MCP OAuth store', () => {
       { length: 12 },
       (_, index) => `${MCP_OAUTH_COLLECTIONS.authorizationRequests}/request-${index}`,
     );
+
     const cleanup = buildCleanupFirestore({
       [MCP_OAUTH_COLLECTIONS.authorizationRequests]: authorizationRequests,
     });
+
     cleanup.recursiveDelete.mockRejectedValueOnce(new Error('recursive delete failed'));
 
     await expect(cleanupMcpOAuthStateForUser('user-1')).rejects.toThrow(
@@ -1336,23 +1442,28 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(userExists);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(tombstoneExists, {
             expireAt: 10_000,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
+
     const token: AccessTokenRecord = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1413,18 +1524,22 @@ describe('Firestore MCP OAuth store', () => {
           if (ref.path === 'users/user-1') {
             return fakeSnapshot(true);
           }
+
           if (ref.path === 'userDeletionTombstones/user-1') {
             return fakeSnapshot(false);
           }
+
           if (ref.path.startsWith('mcpOAuthRateLimits/')) {
             return fakeSnapshot(false);
           }
+
           if (
             ref.path
             === `users/user-1/mcpConnections/${scenario.tokenConnectionId}`
           ) {
             return fakeSnapshot(true, scenario.connection);
           }
+
           if (
             scenario.logicalConnection
             && ref.path
@@ -1432,18 +1547,22 @@ describe('Firestore MCP OAuth store', () => {
           ) {
             return fakeSnapshot(true, scenario.logicalConnection);
           }
+
           throw new Error(`Unexpected Firestore read for ${scenario.name}: ${ref.path}`);
         }),
         set: vi.fn(),
         update: vi.fn(),
       };
+
       const db = {
         collection: vi.fn((name: string) => fakeDocumentReference(name)),
         runTransaction: vi.fn(async (
           handler: (value: typeof transaction) => Promise<unknown>,
         ) => handler(transaction)),
       };
+
       firestoreMock.mockReturnValue(db);
+
       const token: AccessTokenRecord = {
         uid: 'user-1',
         connectionId: scenario.tokenConnectionId,
@@ -1471,12 +1590,15 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path.startsWith('mcpOAuthRateLimits/')) {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1/mcpConnections/connection-1') {
           return fakeSnapshot(true, {
             connectionId: 'connection-1',
@@ -1486,21 +1608,26 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: null,
           });
         }
+
         if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
           return fakeSnapshot(false);
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
+
     const token: AccessTokenRecord = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1528,12 +1655,15 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(true);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(false);
         }
+
         if (ref.path.startsWith('mcpOAuthRateLimits/')) {
           return fakeSnapshot(false);
         }
+
         if (ref.path === 'users/user-1/mcpConnections/connection-1') {
           return fakeSnapshot(true, {
             connectionId: 'connection-1',
@@ -1544,21 +1674,26 @@ describe('Firestore MCP OAuth store', () => {
             revokedAtMs: null,
           });
         }
+
         if (ref.path === `users/user-1/mcpConnections/${TEST_LOGICAL_CONNECTION_ID}`) {
           return fakeSnapshot(false);
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
+
     const token: AccessTokenRecord = {
       uid: 'user-1',
       connectionId: 'connection-1',
@@ -1603,22 +1738,26 @@ describe('Firestore MCP OAuth store', () => {
         if (ref.path === 'users/user-1') {
           return fakeSnapshot(userExists);
         }
+
         if (ref.path === 'userDeletionTombstones/user-1') {
           return fakeSnapshot(tombstoneExists, {
             expireAt: 10_000,
           });
         }
+
         throw new Error(`Unexpected Firestore read: ${ref.path}`);
       }),
       set: vi.fn(),
       update: vi.fn(),
     };
+
     const db = {
       collection: vi.fn((name: string) => fakeDocumentReference(name)),
       runTransaction: vi.fn(async (
         handler: (value: typeof transaction) => Promise<unknown>,
       ) => handler(transaction)),
     };
+
     firestoreMock.mockReturnValue(db);
 
     await buildFirestoreMcpOAuthStore().revokeConnection(

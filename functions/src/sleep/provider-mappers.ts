@@ -39,7 +39,9 @@ function asNumber(value: unknown): number | null {
     ) {
         return null;
     }
+
     const numberValue = Number(value);
+
     return Number.isFinite(numberValue) ? numberValue : null;
 }
 
@@ -51,24 +53,29 @@ function asScalarString(value: unknown): string | null {
     if (typeof value === 'string') {
         return asString(value);
     }
+
     if (typeof value === 'number' && Number.isFinite(value)) {
         return `${value}`;
     }
+
     return null;
 }
 
 function positiveSeconds(value: unknown): number {
     const numberValue = asNumber(value);
+
     return numberValue !== null && numberValue > 0 ? Math.floor(numberValue) : 0;
 }
 
 function parseLocalDateTimeComponentsMs(value: string, timezoneOffsetSeconds: number): number | null {
     const match = LOCAL_DATE_TIME_PATTERN.exec(value);
+
     if (!match) {
         return null;
     }
 
     const [, year, month, day, hour, minute, second = '0', millisecond = '0'] = match;
+
     const wallClockUtcMs = Date.UTC(
         Number(year),
         Number(month) - 1,
@@ -78,6 +85,7 @@ function parseLocalDateTimeComponentsMs(value: string, timezoneOffsetSeconds: nu
         Number(second),
         Number(millisecond.padEnd(3, '0').slice(0, 3)),
     );
+
     return Number.isFinite(wallClockUtcMs)
         ? wallClockUtcMs - (timezoneOffsetSeconds * 1000)
         : null;
@@ -89,26 +97,34 @@ function normalizeDateTimeSeparator(value: string): string {
 
 function parseDateMs(value: unknown, timezoneOffsetSeconds?: number | null): number | null {
     const stringValue = asString(value);
+
     if (!stringValue) {
         return null;
     }
+
     const normalized = normalizeDateTimeSeparator(stringValue);
+
     if (!EXPLICIT_TIME_ZONE_PATTERN.test(normalized) && Number.isFinite(timezoneOffsetSeconds)) {
         const timestamp = parseLocalDateTimeComponentsMs(normalized, timezoneOffsetSeconds || 0);
+
         if (timestamp !== null) {
             return timestamp;
         }
     }
+
     const timestamp = Date.parse(normalized);
+
     return Number.isFinite(timestamp) ? timestamp : null;
 }
 
 function localDateFromEpochSeconds(epochSeconds: number, offsetSeconds?: number | null): string {
     const localMs = (epochSeconds + (offsetSeconds || 0)) * 1000;
     const date = new Date(localMs);
+
     if (!Number.isFinite(date.getTime())) {
         return UNKNOWN_SLEEP_DATE;
     }
+
     return date.toISOString().slice(0, 10);
 }
 
@@ -116,6 +132,7 @@ function localDateFromMs(timestampMs: number | null, offsetSeconds?: number | nu
     if (!timestampMs || !Number.isFinite(timestampMs)) {
         return UNKNOWN_SLEEP_DATE;
     }
+
     return localDateFromEpochSeconds(Math.floor(timestampMs / 1000), offsetSeconds);
 }
 
@@ -123,34 +140,44 @@ function isoDateFromMs(timestampMs: number | null): string {
     if (!timestampMs || !Number.isFinite(timestampMs)) {
         return UNKNOWN_SLEEP_DATE;
     }
+
     return new Date(timestampMs).toISOString().slice(0, 10);
 }
 
 function parseDateTimeOffsetSeconds(value: unknown): number | null {
     const stringValue = asString(value);
+
     if (!stringValue) {
         return null;
     }
+
     const normalized = normalizeDateTimeSeparator(stringValue);
+
     if (/z$/i.test(normalized)) {
         return 0;
     }
+
     const match = /([+-])(\d{2}):?(\d{2})$/.exec(normalized);
+
     if (!match) {
         return null;
     }
+
     const [, sign, hours, minutes] = match;
     const totalSeconds = ((Number(hours) * 60) + Number(minutes)) * 60;
+
     return Number.isFinite(totalSeconds) ? (sign === '-' ? -totalSeconds : totalSeconds) : null;
 }
 
 function firstDateTimeOffsetSeconds(...values: unknown[]): number | null {
     for (const value of values) {
         const offsetSeconds = parseDateTimeOffsetSeconds(value);
+
         if (offsetSeconds !== null) {
             return offsetSeconds;
         }
     }
+
     return null;
 }
 
@@ -174,11 +201,13 @@ function mapStageName(stageName: string): SleepStage {
 
 function compactProviderFields(fields: ExternalRecord): ExternalRecord {
     const compacted: ExternalRecord = {};
+
     for (const [key, value] of Object.entries(fields)) {
         if (value !== undefined) {
             compacted[key] = value;
         }
     }
+
     return compacted;
 }
 
@@ -188,9 +217,11 @@ function sampleMapToPoints(value: unknown): SleepSamplePoint[] {
             const [offset, sampleValue] = entry;
             const numericValue = asNumber(sampleValue);
             const offsetSeconds = asNumber(offset);
+
             if (numericValue === null || offsetSeconds === null) {
                 return null;
             }
+
             return {
                 offsetSeconds,
                 value: numericValue,
@@ -203,12 +234,14 @@ function sampleMapToPoints(value: unknown): SleepSamplePoint[] {
 function averagePositiveSampleValue(samples: readonly SleepSamplePoint[]): number | null {
     let total = 0;
     let count = 0;
+
     for (const sample of samples) {
         if (sample.value > 0) {
             total += sample.value;
             count += 1;
         }
     }
+
     return count ? Math.round((total / count) * 10) / 10 : null;
 }
 
@@ -216,33 +249,42 @@ function normalizeSpo2Percent(value: number | null): number | null {
     if (value === null || value <= 0) {
         return null;
     }
+
     const percent = value <= 1 ? value * 100 : value;
+
     return percent <= 100 ? percent : null;
 }
 
 function maximumSpo2SamplePercent(samples: readonly SleepSamplePoint[]): number | null {
     let maximum: number | null = null;
+
     for (const sample of samples) {
         const percent = normalizeSpo2Percent(sample.value);
+
         if (percent !== null && (maximum === null || percent > maximum)) {
             maximum = percent;
         }
     }
+
     return maximum;
 }
 
 function buildGarminStageIntervals(sleepLevelsMap: unknown): SleepStageInterval[] {
     const levels = asRecord(sleepLevelsMap);
     const intervals: SleepStageInterval[] = [];
+
     for (const [stageName, ranges] of Object.entries(levels)) {
         const stage = mapStageName(stageName);
+
         for (const rangeValue of asArray(ranges)) {
             const range = asRecord(rangeValue);
             const startSeconds = asNumber(range.startTimeInSeconds);
             const endSeconds = asNumber(range.endTimeInSeconds);
+
             if (startSeconds === null || endSeconds === null || endSeconds <= startSeconds) {
                 continue;
             }
+
             intervals.push({
                 stage,
                 startTimeMs: startSeconds * 1000,
@@ -250,16 +292,19 @@ function buildGarminStageIntervals(sleepLevelsMap: unknown): SleepStageInterval[
             });
         }
     }
+
     return intervals.sort((left, right) => left.startTimeMs - right.startTimeMs);
 }
 
 function buildStageDurations(input: SleepStageDurationsSeconds): SleepStageDurationsSeconds {
     const durations: SleepStageDurationsSeconds = {};
+
     for (const [stage, value] of Object.entries(input) as Array<[SleepStage, number | undefined]>) {
         if (Number.isFinite(value) && (value || 0) > 0) {
             durations[stage] = Math.floor(value || 0);
         }
     }
+
     return durations;
 }
 
@@ -281,6 +326,7 @@ export function mapGarminSleepSummary(
 ): SleepMapperResult | null {
     const summary = asRecord(summaryInput);
     const startSeconds = asNumber(summary.startTimeInSeconds);
+
     if (startSeconds === null) {
         return null;
     }
@@ -292,19 +338,24 @@ export function mapGarminSleepSummary(
     const sleepScores = asRecord(summary.sleepScores);
     const overallSleepScore = asRecord(summary.overallSleepScore);
     const durationSeconds = positiveSeconds(summary.durationInSeconds);
+
     const unmeasurableSeconds = positiveSeconds(summary.unmeasurableSleepInSeconds)
         || positiveSeconds(summary.unmeasurableSleepDurationInSeconds);
+
     const awakeSeconds = positiveSeconds(summary.awakeDurationInSeconds);
     const inBedDurationSeconds = durationSeconds + awakeSeconds + unmeasurableSeconds;
     const stageIntervals = buildGarminStageIntervals(summary.sleepLevelsMap);
+
     const intervalEndTimeMs = stageIntervals.reduce(
         (maxTimeMs, interval) => Math.max(maxTimeMs, interval.endTimeMs),
         0,
     );
+
     const endTimeMs = Math.max(
         resolveSleepSessionEndTimeMs(startSeconds * 1000, inBedDurationSeconds || durationSeconds),
         intervalEndTimeMs,
     );
+
     const stageDurationsSeconds = buildStageDurations({
         [SLEEP_STAGES.Deep]: positiveSeconds(summary.deepSleepDurationInSeconds),
         [SLEEP_STAGES.Light]: positiveSeconds(summary.lightSleepDurationInSeconds),
@@ -360,42 +411,51 @@ export function mapSuuntoSleepSample(
     const startTimeMs = parseDateMs(entryData.BedtimeStart) ?? parseDateMs(entryData.DateTime) ?? parseDateMs(sample.timestamp);
     const endTimeMs = parseDateMs(entryData.BedtimeEnd);
     const durationSeconds = positiveSeconds(entryData.Duration);
+
     if (!startTimeMs || (!endTimeMs && durationSeconds <= 0)) {
         return null;
     }
 
     const resolvedEndTimeMs = endTimeMs || resolveSleepSessionEndTimeMs(startTimeMs, durationSeconds);
     const isNap = entryData.IsNap === true;
+
     const timezoneOffsetSeconds = firstDateTimeOffsetSeconds(
         isNap ? entryData.BedtimeStart : entryData.BedtimeEnd,
         entryData.BedtimeStart,
         entryData.DateTime,
         sample.timestamp,
     );
+
     const sleepDate = localDateFromMs(isNap ? startTimeMs : resolvedEndTimeMs, timezoneOffsetSeconds);
+
     const sourceSessionKey = asScalarString(entryData.SleepId)
         || asString(entryData.DateTime)
         || asString(sample.timestamp)
         || `${providerUserId}:${startTimeMs}`;
+
     const deepSeconds = positiveSeconds(entryData.DeepSleepDuration);
     const lightSeconds = positiveSeconds(entryData.LightSleepDuration);
     const remSeconds = positiveSeconds(entryData.REMSleepDuration);
     const wakeAfterSleepOnsetSeconds = positiveSeconds(entryData.WakeAfterSleepOnsetDuration);
     const wakeBeforeOffBedSeconds = positiveSeconds(entryData.WakeBeforeOffBedDuration);
     const stagedSleepSeconds = deepSeconds + lightSeconds + remSeconds;
+
     const resolvedDurationSeconds = stagedSleepSeconds
         || durationSeconds
         || Math.max(0, Math.round((resolvedEndTimeMs - startTimeMs) / 1000));
+
     const resolvedInBedDurationSeconds = Math.max(
         durationSeconds,
         resolvedDurationSeconds + wakeAfterSleepOnsetSeconds + wakeBeforeOffBedSeconds,
     );
+
     const stageDurationsSeconds = buildStageDurations({
         [SLEEP_STAGES.Deep]: deepSeconds,
         [SLEEP_STAGES.Light]: lightSeconds,
         [SLEEP_STAGES.Rem]: remSeconds,
         [SLEEP_STAGES.Awake]: wakeAfterSleepOnsetSeconds + wakeBeforeOffBedSeconds,
     });
+
     const vitals: SleepVitals = {
         averageHeartRateBpm: asNumber(entryData.HRAvg),
         minimumHeartRateBpm: asNumber(entryData.HRMin),

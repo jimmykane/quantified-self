@@ -55,14 +55,18 @@ describe('MCP HTTP scope enforcement', () => {
     [MCP_OAUTH_SCOPES.MeasurementsWrite],
   ])('registers manual-entry tools only under their independent grant (%j)', async (...scopes) => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1', scopes }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'manual-scope-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       const manualTools = (await client.listTools()).tools.filter(tool => tool.name.includes('manual_measurement'));
       expect(manualTools).toHaveLength(scopes.includes(MCP_OAUTH_SCOPES.MeasurementsWrite) ? 6 : 0);
+
       for (const tool of manualTools) expect(tool.annotations?.readOnlyHint).toBe(
         !['create_manual_measurement', 'update_manual_measurement', 'delete_manual_measurement'].includes(tool.name));
     } finally {
@@ -77,14 +81,18 @@ describe('MCP HTTP scope enforcement', () => {
   it('prepares only caller-owned selected Training kinds with non-destructive idempotent metadata', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const calls: Array<{ uid: string; kinds: string[] }> = [];
+
     const server = createMcpServer({
       uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.MetricsRead],
     }, 'https://quantified-self.io', undefined, async (uid, metricKinds) => {
       calls.push({ uid, kinds: metricKinds });
+
       return { status: 'preparing', metricKinds, readyMetricKinds: [], retryAfterSeconds: 5 };
     });
+
     const client = new Client({ name: 'preparation-test-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -92,17 +100,21 @@ describe('MCP HTTP scope enforcement', () => {
       expect(tool?.annotations).toMatchObject({
         readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false,
       });
+
       const result = await client.callTool({ name: 'prepare_training_metrics', arguments: {
         metricKinds: [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.Form],
       } });
+
       expect(result.structuredContent).toEqual({
         status: 'preparing', metricKinds: [DERIVED_METRIC_KINDS.Form],
         readyMetricKinds: [], retryAfterSeconds: 5,
       });
       expect(calls).toEqual([{ uid: 'user-1', kinds: [DERIVED_METRIC_KINDS.Form] }]);
+
       const invalid = await client.callTool({ name: 'prepare_training_metrics', arguments: {
         metricKinds: ['unknown'], uid: 'user-2',
       } });
+
       expect(invalid.isError).toBe(true);
       expect(calls).toHaveLength(1);
     } finally {
@@ -112,12 +124,14 @@ describe('MCP HTTP scope enforcement', () => {
   });
   it('advertises actionable permission recovery without treating missing tools as missing data', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1',
       scopes: [],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'permission-recovery-client', version: '1.0.0' });
 
     try {
@@ -139,6 +153,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('routes built-in Assistant permission recovery to its own data-access controls', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'first-party-assistant-v1',
@@ -146,6 +161,7 @@ describe('MCP HTTP scope enforcement', () => {
       assistantConversationId: 'conversation-1',
       scopes: [],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'assistant-permission-recovery-client', version: '1.0.0' });
 
     try {
@@ -166,9 +182,12 @@ describe('MCP HTTP scope enforcement', () => {
   it.each([MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.SleepRead])(
     'keeps above-range HRV informational with only %s access', async scope => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
       const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json',
         connectionId: 'connection-1', scopes: [scope] }, 'https://quantified-self.io');
+
       const client = new Client({ name: 'hrv-interpretation-client', version: '1.0.0' });
+
       try {
         await server.connect(serverTransport);
         await client.connect(clientTransport);
@@ -202,15 +221,18 @@ describe('MCP HTTP scope enforcement', () => {
     const json = vi.fn();
     const send = vi.fn();
     let statusCode: number | null = null;
+
     const response = {
       set: vi.fn((name: string, value: string) => {
         headers.set(name, value);
       }),
       status: vi.fn((value: number) => {
         statusCode = value;
+
         return { json, send };
       }),
     };
+
     const request = {
       body: input?.body ?? '',
       ip: '198.51.100.20',
@@ -228,6 +250,7 @@ describe('MCP HTTP scope enforcement', () => {
         return undefined;
       },
     } as Parameters<typeof handleMcpRevocationRequest>[0];
+
     return {
       request,
       response: response as Parameters<typeof handleMcpRevocationRequest>[1],
@@ -263,6 +286,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('accepts a form-encoded server-to-server revocation request with an empty 200 response', async () => {
     const clientId = 'https://client.example/mcp.json';
+
     const harness = buildRevocationHttpHarness({
       body: new URLSearchParams({
         token: 'opaque-token',
@@ -271,6 +295,7 @@ describe('MCP HTTP scope enforcement', () => {
       }).toString(),
       forwardedFor: '203.0.113.10, 10.0.0.1',
     });
+
     const revokeToken = vi.fn().mockResolvedValue(undefined);
 
     await handleMcpRevocationRequest(
@@ -297,6 +322,7 @@ describe('MCP HTTP scope enforcement', () => {
     const harness = buildRevocationHttpHarness({
       body: 'token=opaque-token&client_id=https%3A%2F%2Fclient.example%2Fmcp.json',
     });
+
     const revokeToken = vi.fn().mockRejectedValue(new McpOAuthError(
       'temporarily_unavailable',
       'The token revocation rate limit was exceeded.',
@@ -323,6 +349,7 @@ describe('MCP HTTP scope enforcement', () => {
       body: { token: 'opaque-token' },
       contentType: 'application/json',
     });
+
     const revokeToken = vi.fn();
 
     await handleMcpRevocationRequest(
@@ -432,11 +459,13 @@ describe('MCP HTTP scope enforcement', () => {
       MCP_OAUTH_SCOPES.ActivityDetailsRead,
       MCP_OAUTH_SCOPES.EventsWrite,
     ]);
+
     for (const name of ['get_event_title', 'update_event_title']) {
       expect(requiredScopesForRequest({ method: 'tools/call', params: { name } })).toEqual([
         MCP_OAUTH_SCOPES.ActivityDetailsRead, MCP_OAUTH_SCOPES.EventsWrite,
       ]);
     }
+
     expect(requiredScopesForRequest({ method: 'tools/call', params: {
       name: 'update_event_description',
     } })).toEqual([
@@ -444,6 +473,7 @@ describe('MCP HTTP scope enforcement', () => {
       MCP_OAUTH_SCOPES.EventsWrite,
       MCP_OAUTH_SCOPES.ActivityDescriptionsRead,
     ]);
+
     for (const name of [
       'query_editable_timeline_notes',
       'create_timeline_note',
@@ -460,24 +490,30 @@ describe('MCP HTTP scope enforcement', () => {
   it('registers content changes only when their separate write scopes are present', async () => {
     const list = async (scopes: McpOAuthScope[]) => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
       const server = createMcpServer({
         uid: 'user-1', clientId: 'https://client.example/mcp.json',
         connectionId: 'connection-1', scopes,
       }, 'https://quantified-self.io');
+
       const client = new Client({ name: 'content-write-scope-client', version: '1.0.0' });
+
       try {
         await server.connect(serverTransport);
         await client.connect(clientTransport);
+
         return (await client.listTools()).tools.map(tool => tool.name);
       } finally {
         await client.close();
         await server.close();
       }
     };
+
     const readOnly = await list([
       MCP_OAUTH_SCOPES.ActivityDetailsRead,
       MCP_OAUTH_SCOPES.TimelineNotesRead,
     ]);
+
     expect(readOnly).not.toContain('update_event_tags');
     expect(readOnly).not.toContain('get_event_title');
     expect(readOnly).not.toContain('update_event_title');
@@ -491,6 +527,7 @@ describe('MCP HTTP scope enforcement', () => {
       MCP_OAUTH_SCOPES.TimelineNotesRead,
       MCP_OAUTH_SCOPES.TimelineNotesWrite,
     ]);
+
     expect(writable).toEqual(expect.arrayContaining([
       'update_event_tags',
       'get_event_title',
@@ -501,16 +538,19 @@ describe('MCP HTTP scope enforcement', () => {
       'delete_timeline_note',
     ]));
     expect(writable).not.toContain('update_event_description');
+
     const descriptionWritable = await list([
       MCP_OAUTH_SCOPES.ActivityDetailsRead,
       MCP_OAUTH_SCOPES.EventsWrite,
       MCP_OAUTH_SCOPES.ActivityDescriptionsRead,
     ]);
+
     expect(descriptionWritable).toContain('update_event_description');
   });
 
   it('keeps first-party Assistant event access limited to its existing tag workflow', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1', clientId: 'first-party-assistant-v1',
       connectionId: 'first-party-assistant-v1:conversation-1',
@@ -518,7 +558,9 @@ describe('MCP HTTP scope enforcement', () => {
       scopes: [MCP_OAUTH_SCOPES.ActivityDetailsRead, MCP_OAUTH_SCOPES.EventsWrite,
         MCP_OAUTH_SCOPES.ActivityDescriptionsRead],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'assistant-event-scope-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -617,6 +659,7 @@ describe('MCP HTTP scope enforcement', () => {
       proposalRef: 'opaque', permissionMode: 'combined',
     } } })).toEqual([MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite,
       MCP_OAUTH_SCOPES.TrainingDeliveryWrite]);
+
     for (const mode of ['schedule', 'delivery', 'combined']) {
       expect(requiredScopesForRequest({ method: 'tools/call', params: { name: 'get_training_change_status',
         arguments: { proposalRef: 'opaque', permissionMode: mode } } })).toEqual([
@@ -629,6 +672,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('advertises live readiness drivers and the daily health and Training report', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
@@ -638,6 +682,7 @@ describe('MCP HTTP scope enforcement', () => {
         MCP_OAUTH_SCOPES.SleepRead,
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'daily-briefing-metadata-test-client',
       version: '1.0.0',
@@ -647,12 +692,16 @@ describe('MCP HTTP scope enforcement', () => {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       const tools = (await client.listTools()).tools;
+
       const dailyBriefing = tools
         .find(tool => tool.name === 'get_daily_briefing');
+
       const dailyReport = tools
         .find(tool => tool.name === 'get_daily_report');
+
       const todayReadiness = tools
         .find(tool => tool.name === 'get_today_readiness');
+
       const instructions = client.getInstructions() || '';
       const priorityPrefix = instructions.slice(0, 512);
 
@@ -794,19 +843,23 @@ describe('MCP HTTP scope enforcement', () => {
       scopes: Array<typeof MCP_OAUTH_SCOPES[keyof typeof MCP_OAUTH_SCOPES]>,
     ) => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
       const server = createMcpServer({
         uid: 'user-1',
         clientId: 'https://client.example/mcp.json',
         connectionId: 'connection-1',
         scopes,
       }, 'https://quantified-self.io');
+
       const client = new Client({
         name: 'scope-test-client',
         version: '1.0.0',
       });
+
       try {
         await server.connect(serverTransport);
         await client.connect(clientTransport);
+
         return (await client.listTools()).tools.map(tool => tool.name).sort();
       } finally {
         await client.close();
@@ -1049,9 +1102,12 @@ describe('MCP HTTP scope enforcement', () => {
       expected: ['apply_training_goal_change', 'get_training_goal', 'list_training_goals', 'preview_training_goal_change'] },
   ])('advertises calendar goal tools for $label', async ({ scopes, expected }) => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1', scopes }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'goal-scope-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -1065,18 +1121,24 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('describes complete strength alias reads and preserves the existing strength-create shape', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite] }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'strength-guidance-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport); await client.connect(clientTransport);
       const tools = (await client.listTools()).tools;
       const details = tools.find(tool => tool.name === 'get_strength_workout_details')!;
+
       for (const sport of ['Strength Training', ...STRENGTH_WORKOUT_SPORT_ALIASES_V1]) expect(details.description).toContain(sport);
       expect(details.description).toContain('an unavailable read does not establish that details are absent');
+
       for (const name of ['get_planned_workout', 'get_planned_workout_v2', 'get_planned_workout_v3']) {
         expect(tools.find(tool => tool.name === name)?.description).toContain('exercise-aware strength aliases');
       }
+
       const preview = tools.find(tool => tool.name === 'preview_strength_workout_change')!;
       expect(preview.description).toContain('Updates retain the existing strength sport name');
       expect(preview.description).toContain('new creates use Strength Training');
@@ -1090,15 +1152,20 @@ describe('MCP HTTP scope enforcement', () => {
     expect(requiredScopesForRequest({ method: 'tools/call', params: {
       name: 'preview_planned_workout_v3_changes', arguments: { expectedScheduleRevision: 1, changes: [] },
     } })).toEqual([MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite]);
+
     async function readInstructions(scopes: string[]): Promise<string> {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
       const server = createMcpServer({
         uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1', scopes,
       }, 'https://quantified-self.io');
+
       const client = new Client({ name: 'training-recipe-instructions-client', version: '1.0.0' });
+
       try {
         await server.connect(serverTransport);
         await client.connect(clientTransport);
+
         return client.getInstructions() || '';
       } finally {
         await client.close();
@@ -1110,6 +1177,7 @@ describe('MCP HTTP scope enforcement', () => {
       MCP_OAUTH_SCOPES.TrainingPlansRead,
       MCP_OAUTH_SCOPES.TrainingPlansWrite,
     ]);
+
     expect(writeInstructions).toContain('Construct non-strength workout recipes using stable unique node IDs');
     expect(writeInstructions).toContain('Use get_planned_workout_v4 for the complete non-strength recipe');
     expect(writeInstructions).toContain(TRAINING_STRENGTH_READ_GUIDANCE);
@@ -1131,6 +1199,7 @@ describe('MCP HTTP scope enforcement', () => {
       MCP_OAUTH_SCOPES.TrainingPlansWrite,
       MCP_OAUTH_SCOPES.TrainingDeliveryWrite,
     ]);
+
     expect(combinedWriteInstructions).toContain('optional delivery object');
     expect(combinedWriteInstructions).toContain('Also remove older, uncompleted copies from your connected services?');
     expect(combinedWriteInstructions).toContain('Use preview_training_deletion');
@@ -1151,18 +1220,22 @@ describe('MCP HTTP scope enforcement', () => {
       MCP_OAUTH_SCOPES.TrainingPlansRead,
       MCP_OAUTH_SCOPES.TrainingDeliveryWrite,
     ]);
+
     expect(deliveryInstructionsOnly).toContain('Only provider-delivery changes are available');
     expect(deliveryInstructionsOnly).not.toContain('preview_create_planned_workout');
   });
 
   it.each([false, true])('advertises one focused workout-create contract within its catalog budget (delivery: %s)', async canDeliver => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite,
         ...(canDeliver ? [MCP_OAUTH_SCOPES.TrainingDeliveryWrite] : [])],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'focused-workout-contract-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -1183,24 +1256,30 @@ describe('MCP HTTP scope enforcement', () => {
       expect(tool?.inputSchema).not.toHaveProperty('$defs');
 
       const actual = await vi.importActual<typeof import('@sports-alliance/sports-lib')>('@sports-alliance/sports-lib');
+
       const sports = [...new Set([...actual.ActivityTypesHelper.getActivityTypesAsUniqueArray(),
         ...Object.values(RefinedTrainingActivityTypes)])].filter(sport => sport !== 'Unknown Sport');
+
       const ajv = new Ajv({ strict: false });
       addFormats(ajv);
       const validate = ajv.compile(tool!.inputSchema);
+
       const runtimeSchema = canDeliver ? TRAINING_WRITE_INPUTS.preview_create_planned_workout
         : TRAINING_CREATE_WORKOUT_INPUT_WITHOUT_DELIVERY;
+
       const request = {
         expectedScheduleRevision: 1, localDate: '2026-10-17', title: 'Workout',
         structure: { version: 1, sport: 'Running', nodes: [{ kind: 'step', id: 'work', purpose: 'work',
           ending: { kind: 'time', seconds: 60 }, targets: [] }] },
         ...(canDeliver ? { delivery: { providers: ['suunto'], timeZone: 'Europe/Helsinki' } } : {}),
       };
+
       for (const sport of sports) {
         const input = { ...request, structure: { ...request.structure, sport } };
         expect(validate(input), sport).toBe(true);
         expect(runtimeSchema.safeParse(input).success, sport).toBe(true);
       }
+
       for (const input of [
         { ...request, structure: { ...request.structure, sport: 'Unknown Sport' } },
         { ...request, structure: { ...request.structure, sport: 'Running unknown provider alias' } },
@@ -1219,12 +1298,15 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('advertises focused initial delivery only when its independent grant is present', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite,
         MCP_OAUTH_SCOPES.TrainingDeliveryWrite],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'focused-workout-delivery-contract-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -1248,44 +1330,55 @@ describe('MCP HTTP scope enforcement', () => {
       summary: 'One Training change requires confirmation.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind: 'rename-plan', summary: 'Rename the plan.' }], providerPreviews: [],
     };
+
     const applied = {
       proposalRef: preview.proposalRef, status: 'applied' as const, scheduleRevision: 2,
       changes: [{ index: 0, kind: 'rename-plan', status: 'applied' as const, message: 'Renamed the plan.' }],
       providers: [], createdReferences: [],
     };
+
     const applyTrainingChanges = vi.fn().mockResolvedValue(applied);
+
     const dataService = {
       applyTrainingChanges,
     } as unknown as NonNullable<Parameters<typeof createMcpServer>[2]>;
+
     const auth = {
       uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite],
     };
+
     const server = createMcpTransportHandler(
       () => createMcpServer(auth, 'https://quantified-self.io', dataService),
       error => { throw error; },
     );
+
     const transport = new StreamableHTTPClientTransport(new URL('https://contract.example/mcp'), {
       fetch: (url, init) => server.fetch(new Request(url, init)),
     });
+
     const client = new Client({ name: 'training-native-approval-client', version: '1.0.0' }, {
       versionNegotiation: { mode: { pin: '2026-07-28' } },
     });
 
     try {
       await client.connect(transport);
+
       const applyTool = (await client.listTools()).tools.find(
         tool => tool.name === 'apply_training_changes',
       );
+
       expect(applyTool?.annotations).toEqual({
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       });
+
       const result = await client.callTool({ name: 'apply_training_changes', arguments: {
         proposalRef: preview.proposalRef, permissionMode: 'schedule',
       } });
+
       expect(result.isError).not.toBe(true);
       expect(result.structuredContent).toEqual(applied);
       expect(applyTrainingChanges).toHaveBeenCalledTimes(1);
@@ -1297,33 +1390,48 @@ describe('MCP HTTP scope enforcement', () => {
   it.each(['legacy', '2026-07-28'] as const)(
     'recovers an accepted Training result after HTTP response loss on %s without calling apply again', async protocol => {
       const proposalRef = 'opaque-proposal-reference';
+
       const applied = { proposalRef, status: 'applied' as const, scheduleRevision: 2,
         changes: [{ index: 0, kind: 'create-workout', status: 'applied' as const, message: 'Created.' }],
         providers: [], createdReferences: [{ localKey: 'run', kind: 'workout' as const, reference: 'opaque-workout' }] };
+
       let receipt: typeof applied | null = null;
-      const applyTrainingChanges = vi.fn(async () => { receipt = applied; return applied; });
+
+      const applyTrainingChanges = vi.fn(async () => {
+        receipt = applied;
+
+        return applied;
+      });
+
       const getTrainingChangeStatus = vi.fn(async () => ({ proposalRef, state: receipt ? 'applied' : 'not_started',
         recordedChangeCount: receipt ? 1 : 0, recordedProviderCount: 0, retryAfterSeconds: null, result: receipt }));
+
       const auth = { uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
         scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite] };
+
       const server = createMcpTransportHandler(() => createMcpServer(auth, 'https://quantified-self.io', {
         applyTrainingChanges, getTrainingChangeStatus,
       } as unknown as NonNullable<Parameters<typeof createMcpServer>[2]>), error => { throw error; });
+
       const transport = new StreamableHTTPClientTransport(new URL('https://contract.example/mcp'), {
         fetch: async (url, init) => {
           const request = new Request(url, init);
           const body = request.method === 'POST' ? await request.clone().json() : null;
           const response = await server.fetch(request);
+
           if (body?.params?.name === 'apply_training_changes') {
             expect(response.status).toBe(200);
             throw new Error('synthetic reply lost after successful server response');
           }
+
           return response;
         },
       });
+
       const client = new Client({ name: 'training-lost-response-client', version: '1.0.0' }, {
         versionNegotiation: { mode: protocol === 'legacy' ? 'legacy' : { pin: protocol } },
       });
+
       try {
         await client.connect(transport);
         const statusTool = (await client.listTools()).tools.find(tool => tool.name === 'get_training_change_status');
@@ -1351,30 +1459,45 @@ describe('MCP HTTP scope enforcement', () => {
     const entered = new Promise<void>(resolve => { started = resolve; });
     let completed!: () => void;
     const finished = new Promise<void>(resolve => { completed = resolve; });
+
     const applied = { proposalRef, status: 'applied' as const, scheduleRevision: 2,
       changes: [], providers: [], createdReferences: [] };
+
     let receipt: typeof applied | null = null;
+
     const applyTrainingChanges = vi.fn(async () => {
-      started(); await gate; receipt = applied; completed(); return applied;
+      started();
+      await gate;
+      receipt = applied;
+      completed();
+
+      return applied;
     });
+
     const getTrainingChangeStatus = vi.fn(async () => ({ proposalRef, state: receipt ? 'applied' : 'applying',
       recordedChangeCount: 0, recordedProviderCount: 0, retryAfterSeconds: receipt ? null : 1, result: receipt }));
+
     const auth = { uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite] };
+
     const server = createMcpTransportHandler(() => createMcpServer(auth, 'https://quantified-self.io', {
       applyTrainingChanges, getTrainingChangeStatus,
     } as unknown as NonNullable<Parameters<typeof createMcpServer>[2]>), error => { throw error; });
+
     const client = new Client({ name: 'training-client-deadline', version: '1.0.0' }, {
       versionNegotiation: { mode: { pin: '2026-07-28' } },
     });
+
     try {
       await client.connect(new StreamableHTTPClientTransport(new URL('https://contract.example/mcp'), {
         fetch: (url, init) => server.fetch(new Request(url, init)),
       }));
       await client.listTools();
       const args = { proposalRef, permissionMode: 'schedule' };
+
       const attempt = expect(client.callTool({ name: 'apply_training_changes', arguments: args }, { timeout: 100 }))
         .rejects.toThrow(/timed out/i);
+
       await entered;
       await attempt;
       expect((await client.callTool({ name: 'get_training_change_status', arguments: args })).structuredContent)
@@ -1389,15 +1512,20 @@ describe('MCP HTTP scope enforcement', () => {
   it('distinguishes Training operation and output failures without logging private values', async () => {
     const applyTrainingChanges = vi.fn();
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1', scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite] },
     'https://quantified-self.io', { applyTrainingChanges } as unknown as NonNullable<Parameters<typeof createMcpServer>[2]>);
+
     const client = new Client({ name: 'training-diagnostic-stages', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport); await client.connect(clientTransport);
       const args = { proposalRef: 'opaque-proposal-reference', permissionMode: 'schedule' };
+
       for (const stage of ['operation', 'validation']) {
         vi.mocked(logger.error).mockClear();
+
         if (stage === 'operation') applyTrainingChanges.mockRejectedValue(new Error('PRIVATE-REPLY-CANARY'));
         else applyTrainingChanges.mockResolvedValue({ proposalRef: args.proposalRef, status: 'applied',
           scheduleRevision: 2, changes: [], providers: [], createdReferences: [], uid: 'PRIVATE-REPLY-CANARY' });
@@ -1414,12 +1542,14 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('advertises bounded saved-route type and name filters', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.RoutesRead],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'route-filter-test-client',
       version: '1.0.0',
@@ -1428,8 +1558,10 @@ describe('MCP HTTP scope enforcement', () => {
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
+
       const listRoutes = (await client.listTools()).tools
         .find(tool => tool.name === 'list_routes');
+
       const inputSchema = listRoutes?.inputSchema as {
         properties?: Record<string, Record<string, unknown>>;
         required?: string[];
@@ -1471,6 +1603,7 @@ describe('MCP HTTP scope enforcement', () => {
     { mode: 'all Training', readable: true, writable: true, delivery: true },
   ])('advertises rest-day guidance only for available tools in $mode', async ({ readable, writable, delivery }) => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [
         ...(readable ? [MCP_OAUTH_SCOPES.TrainingPlansRead] : []),
@@ -1478,7 +1611,9 @@ describe('MCP HTTP scope enforcement', () => {
         ...(delivery ? [MCP_OAUTH_SCOPES.TrainingDeliveryWrite] : []),
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'training-rest-day-instructions-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -1490,10 +1625,12 @@ describe('MCP HTTP scope enforcement', () => {
       expect(names.includes('preview_training_calendar_rest_day')).toBe(writable);
       expect(instructions.includes('preview_training_calendar_rest_day')).toBe(writable);
       expect(instructions.includes('preview_training_rest_days')).toBe(writable);
+
       if (readable) {
         expect(instructions).toContain('unscheduled, not a declared rest day');
         expect(instructions).toContain('never suggest filling them automatically');
       }
+
       if (writable) {
         expect(instructions).toContain('complete replacement list');
         expect(instructions).toContain('full before/after dates and require separate Apply approval');
@@ -1507,10 +1644,13 @@ describe('MCP HTTP scope enforcement', () => {
 
   it.each([false, true])('provides prescription-fidelity guidance only with planning write access %s', async writable => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.TrainingPlansRead, ...(writable ? [MCP_OAUTH_SCOPES.TrainingPlansWrite] : [])],
     }, 'https://quantified-self.io');
+
     const client = new Client({ name: 'training-fidelity-test-client', version: '1.0.0' });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -1533,6 +1673,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('advertises first-class body-measurement routing and safe tool metadata', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
@@ -1542,6 +1683,7 @@ describe('MCP HTTP scope enforcement', () => {
         MCP_OAUTH_SCOPES.MetricsRead,
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'measurement-metadata-test-client',
       version: '1.0.0',
@@ -1554,6 +1696,7 @@ describe('MCP HTTP scope enforcement', () => {
       const listMeasurements = tools.find(tool => tool.name === 'list_measurement_types');
       const queryMeasurements = tools.find(tool => tool.name === 'query_measurements');
       const queryMetric = tools.find(tool => tool.name === 'query_metric');
+
       const measurementCatalog = await client.callTool({
         name: 'list_measurement_types',
         arguments: {},
@@ -1607,12 +1750,14 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('does not instruct connections to use tools outside their granted scopes', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.SleepRead],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'sleep-instructions-test-client',
       version: '1.0.0',
@@ -1643,11 +1788,14 @@ describe('MCP HTTP scope enforcement', () => {
 
   it.each([false, true])('reserves chart parsing for visual overviews with metrics access %s', async includeMetrics => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.ActivityDetailsRead, ...(includeMetrics ? [MCP_OAUTH_SCOPES.MetricsRead] : [])],
     }, 'https://quantified-self.io');
+
     const client = new Client({name: 'sample-routing-test-client', version: '1.0.0'});
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
@@ -1667,12 +1815,14 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('advertises recent-jump discovery with activity-detail access alone', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.ActivityDetailsRead],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'recent-jump-instructions-test-client',
       version: '1.0.0',
@@ -1699,6 +1849,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('routes specific and latest-workout requests to newest-first activity discovery', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
@@ -1709,6 +1860,7 @@ describe('MCP HTTP scope enforcement', () => {
         MCP_OAUTH_SCOPES.MeasurementsRead,
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'activity-routing-test-client',
       version: '1.0.0',
@@ -1718,28 +1870,37 @@ describe('MCP HTTP scope enforcement', () => {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       const instructions = client.getInstructions() || '';
+
       const activityInstructionIndex = instructions.indexOf(
         'For a workout',
       );
+
       const cursorInstruction = 'Follow nextCursor until matched or scanComplete';
       const cursorInstructionIndex = instructions.indexOf(cursorInstruction);
       const tools = (await client.listTools()).tools;
+
       const listActivities = tools
         .find(tool => tool.name === 'list_activities');
+
       const queryActivities = tools
         .find(tool => tool.name === 'query_activities');
+
       const queryActivitiesWithTags = tools
         .find(tool => tool.name === 'query_activities_with_tags');
+
       const rankActivities = tools
         .find(tool => tool.name === 'rank_activities_by_metric');
+
       const listActivityTypes = tools
         .find(tool => tool.name === 'list_activity_types');
+
       const listInputSchema = listActivities?.inputSchema as {
         properties?: Record<string, unknown>;
         oneOf?: unknown;
         anyOf?: unknown;
         not?: unknown;
       } | undefined;
+
       const inputSchema = queryActivities?.inputSchema as {
         properties?: Record<string, Record<string, unknown>>;
         oneOf?: Array<{
@@ -1749,6 +1910,7 @@ describe('MCP HTTP scope enforcement', () => {
         }>;
         required?: string[];
       } | undefined;
+
       const taggedInputSchema = queryActivitiesWithTags?.inputSchema as {
         properties?: Record<string, {
           description?: string;
@@ -1758,6 +1920,7 @@ describe('MCP HTTP scope enforcement', () => {
         }>;
         oneOf?: Array<{ title?: string }>;
       } | undefined;
+
       const rankingInputSchema = rankActivities?.inputSchema as {
         properties?: Record<string, {
           description?: string;
@@ -1889,6 +2052,7 @@ describe('MCP HTTP scope enforcement', () => {
           start: '2026-07-27T00:00:00.000+03:00',
         },
       });
+
       expect(partialRange.isError).toBe(true);
       expect(JSON.stringify(partialRange)).toContain(
         'Choose exactly one date mode',
@@ -1900,6 +2064,7 @@ describe('MCP HTTP scope enforcement', () => {
           relativePeriod: 'today',
         },
       });
+
       expect(missingRelativeTimeZone.isError).toBe(true);
       expect(JSON.stringify(missingRelativeTimeZone)).toContain(
         'Choose exactly one date mode',
@@ -1914,6 +2079,7 @@ describe('MCP HTTP scope enforcement', () => {
           timeZone: 'Europe/Helsinki',
         },
       });
+
       expect(combinedModes.isError).toBe(true);
       expect(JSON.stringify(combinedModes)).toContain(
         'Choose exactly one date mode',
@@ -1926,6 +2092,7 @@ describe('MCP HTTP scope enforcement', () => {
           start: '2026-07-27T00:00:00.000+03:00',
         },
       });
+
       expect(partialRankingRange.isError).toBe(true);
       expect(JSON.stringify(partialRankingRange)).toContain(
         'Provide both start and end',
@@ -1938,12 +2105,14 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('does not advertise measurement routing to a metrics-only connection', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.MetricsRead],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'metrics-instructions-test-client',
       version: '1.0.0',
@@ -1979,6 +2148,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('marks read-only place searches as closed-world despite their bounded Mapbox lookup', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
@@ -1990,14 +2160,17 @@ describe('MCP HTTP scope enforcement', () => {
         MCP_OAUTH_SCOPES.RouteLocationRead,
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'metadata-test-client',
       version: '1.0.0',
     });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       const tools = (await client.listTools()).tools;
+
       for (const toolName of [
         'search_activities_near_location',
         'search_routes_near_location',
@@ -2009,6 +2182,7 @@ describe('MCP HTTP scope enforcement', () => {
           openWorldHint: false,
         });
       }
+
       for (const legacyToolName of [
         'find_activities_near_location',
         'find_routes_near_location',
@@ -2019,11 +2193,13 @@ describe('MCP HTTP scope enforcement', () => {
           openWorldHint: true,
         });
       }
+
       const nearbyActivitySchema = tools.find(
         tool => tool.name === 'search_activities_near_location',
       )?.inputSchema as {
         oneOf?: Array<{ title?: string; required?: string[]; not?: unknown }>;
       } | undefined;
+
       expect(nearbyActivitySchema?.oneOf).toHaveLength(2);
       expect(nearbyActivitySchema?.oneOf?.[0]).toMatchObject({
         title: 'Explicit date range',
@@ -2041,6 +2217,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('rejects ambiguous location objects before a nearby tool can execute', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
@@ -2050,13 +2227,16 @@ describe('MCP HTTP scope enforcement', () => {
         MCP_OAUTH_SCOPES.ActivityLocationRead,
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'schema-test-client',
       version: '1.0.0',
     });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
+
       const result = await client.callTool({
         name: 'search_activities_near_location',
         arguments: {
@@ -2078,6 +2258,7 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('discloses exact start and end coordinates in the activity tool metadata', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
@@ -2087,13 +2268,16 @@ describe('MCP HTTP scope enforcement', () => {
         MCP_OAUTH_SCOPES.ActivityLocationRead,
       ],
     }, 'https://quantified-self.io');
+
     const client = new Client({
       name: 'metadata-test-client',
       version: '1.0.0',
     });
+
     try {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
+
       const listActivities = (await client.listTools()).tools
         .find(tool => tool.name === 'list_activities');
 
@@ -2108,12 +2292,14 @@ describe('MCP HTTP scope enforcement', () => {
 
   it('advertises compact hosted app icons for MCP clients', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
     const server = createMcpServer({
       uid: 'user-1',
       clientId: 'https://client.example/mcp.json',
       connectionId: 'connection-1',
       scopes: [MCP_OAUTH_SCOPES.MetricsRead],
     }, 'https://beta.quantified-self.io');
+
     const client = new Client({
       name: 'icon-test-client',
       version: '1.0.0',
@@ -2182,6 +2368,7 @@ describe('MCP HTTP scope enforcement', () => {
     const parsed = parseMcpFormEncodedBody(
       'grant_type=refresh_token&scope=metrics%3Aread&scope=sleep%3Aread',
     );
+
     expect(parsed).toEqual({
       grant_type: 'refresh_token',
       scope: ['metrics:read', 'sleep:read'],
@@ -2258,6 +2445,7 @@ describe('MCP HTTP scope enforcement', () => {
         },
       },
     });
+
     if (parsed.success) {
       throw new Error('Expected the diagnostic fixture to fail validation.');
     }
@@ -2310,6 +2498,7 @@ describe('MCP HTTP scope enforcement', () => {
         'The MCP authorization grant was superseded.',
       ),
     );
+
     expect(rejection).toBe('superseded_grant');
     expect(JSON.stringify({ rejection })).not.toContain('token-value');
     expect(classifyMcpBearerRejectionReason(
@@ -2364,10 +2553,12 @@ describe('MCP HTTP scope enforcement', () => {
       request.on('data', chunk => chunks.push(Buffer.from(chunk)));
       request.on('end', async () => {
         const server = new McpServer({ name: 'adapter-test', version: '1.0.0' });
+
         const transport = new NodeStreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
           enableJsonResponse: true,
         });
+
         try {
           await server.connect(transport);
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -2378,10 +2569,12 @@ describe('MCP HTTP scope enforcement', () => {
         }
       });
     });
+
     await new Promise<void>(resolve => httpServer.listen(0, '127.0.0.1', resolve));
 
     try {
       const address = httpServer.address() as AddressInfo;
+
       const response = await fetch(`http://127.0.0.1:${address.port}`, {
         method: 'POST',
         headers: {
@@ -2402,6 +2595,7 @@ describe('MCP HTTP scope enforcement', () => {
           },
         }),
       });
+
       const body = await response.json() as Record<string, unknown>;
 
       expect(response.status).toBe(200);

@@ -105,21 +105,26 @@ const MCP_CONTRACT_PROFILE_DEFINITIONS: ReadonlyArray<{
 }];
 
 type JsonPrimitive = boolean | null | number | string;
+
 export type JsonValue =
   | JsonPrimitive
   | JsonValue[]
   | { [key: string]: JsonValue };
+
 export type JsonObject = { [key: string]: JsonValue };
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const sha256Schema = z.string().regex(SHA256_PATTERN);
 const jsonObjectSchema = z.record(z.string(), z.json());
 const contractLifecycleSchema = z.enum(['developer', 'published']);
+
 const lifecycleActionSchema = z.enum([
   'developer-refresh',
   'published-version',
 ]);
+
 const changeSummarySchema = z.string().trim().min(1).max(500);
+
 const contractProfileSchema = z.object({
   scopes: z.array(z.string()),
   instructions: z.string().nullable(),
@@ -244,15 +249,19 @@ const MCP_CONTRACT_COLLATOR = new Intl.Collator('en-US', {
 
 function compareCanonicalText(left: string, right: string): number {
   const collated = MCP_CONTRACT_COLLATOR.compare(left, right);
+
   if (collated !== 0) {
     return collated;
   }
+
   if (left < right) {
     return -1;
   }
+
   if (left > right) {
     return 1;
   }
+
   return 0;
 }
 
@@ -260,12 +269,14 @@ function toolSchemaRootIndex(path: string[]): number {
   if (path[0] === 'inputSchema' || path[0] === 'outputSchema') {
     return 0;
   }
+
   if (
     path[0] === 'toolVariants'
     && (path[2] === 'inputSchema' || path[2] === 'outputSchema')
   ) {
     return 2;
   }
+
   if (
     path[0] === 'contract'
     && path[1] === 'toolVariants'
@@ -273,16 +284,20 @@ function toolSchemaRootIndex(path: string[]): number {
   ) {
     return 3;
   }
+
   return -1;
 }
 
 function isUnorderedContractArray(path: string[]): boolean {
   const key = path[path.length - 1];
+
   if (!key) {
     return false;
   }
+
   const schemaRootIndex = toolSchemaRootIndex(path);
   let isInsideSchemaData = false;
+
   for (
     let index = schemaRootIndex + 1;
     index < path.length - 1;
@@ -296,6 +311,7 @@ function isUnorderedContractArray(path: string[]): boolean {
       break;
     }
   }
+
   if (
     schemaRootIndex >= 0
     && !isInsideSchemaData
@@ -305,10 +321,13 @@ function isUnorderedContractArray(path: string[]): boolean {
   }
 
   const directContainer = path.length === 2 ? path[0] : null;
+
   const wrappedContainer = path.length === 3 && path[0] === 'contract'
     ? path[1]
     : null;
+
   const metadataContainer = directContainer ?? wrappedContainer;
+
   if (
     metadataContainer
     && UNORDERED_METADATA_ARRAY_KEYS.get(metadataContainer)?.has(key)
@@ -333,9 +352,11 @@ function isUnorderedContractArray(path: string[]): boolean {
 
 function toJsonValue(value: unknown): JsonValue {
   const serialized = JSON.stringify(value);
+
   if (serialized === undefined) {
     throw new Error('The MCP contract contains a non-JSON value.');
   }
+
   return JSON.parse(serialized) as JsonValue;
 }
 
@@ -345,6 +366,7 @@ function normalizeJsonValue(
 ): JsonValue {
   if (Array.isArray(value)) {
     const normalized = value.map(child => normalizeJsonValue(child, path));
+
     if (isUnorderedContractArray(path)) {
       normalized.sort((left, right) => (
         compareCanonicalText(
@@ -353,8 +375,10 @@ function normalizeJsonValue(
         )
       ));
     }
+
     return normalized;
   }
+
   if (value && typeof value === 'object') {
     return Object.fromEntries(
       Object.keys(value)
@@ -365,6 +389,7 @@ function normalizeJsonValue(
         ]),
     );
   }
+
   return value;
 }
 
@@ -374,9 +399,11 @@ export function normalizeMcpContractJson(value: unknown): JsonValue {
 
 function normalizedObject(value: unknown): JsonObject {
   const normalized = normalizeMcpContractJson(value);
+
   if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) {
     throw new Error('The MCP contract expected a JSON object.');
   }
+
   return normalized;
 }
 
@@ -400,6 +427,7 @@ function jsonEqual(left: unknown, right: unknown): boolean {
   if (left === undefined || right === undefined) {
     return left === right;
   }
+
   return stableMcpContractJson(left) === stableMcpContractJson(right);
 }
 
@@ -425,21 +453,25 @@ async function captureProfile(
 ): Promise<CapturedProfile> {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
+
   const factory = () => createMcpServer({
     uid: 'mcp-contract-user',
     clientId: 'https://contract-client.example/client.json',
     connectionId: `mcp-contract-${profileId}`,
     scopes: [...scopes],
   }, origin);
+
   const client = new Client({
     name: 'quantified-self-contract-capture',
     version: '1.0.0',
   }, {
     versionNegotiation: { mode: protocol === '2026-07-28' ? { pin: protocol } : 'legacy' },
   });
+
   const httpHandler = protocol === '2026-07-28'
     ? createMcpTransportHandler(factory, error => { throw error; })
     : null;
+
   const server = httpHandler ? null : factory();
 
   try {
@@ -451,9 +483,11 @@ async function captureProfile(
       await server!.connect(serverTransport);
       await client.connect(clientTransport);
     }
+
     const protocolVersion = client.getNegotiatedProtocolVersion();
     const identity = client.getServerVersion();
     const capabilities = client.getServerCapabilities();
+
     if (!identity || !capabilities || protocolVersion !== protocol) {
       throw new Error(`MCP profile ${profileId} did not initialize.`);
     }
@@ -461,29 +495,36 @@ async function captureProfile(
     const tools = new Map<string, JsonObject>();
     const seenCursors = new Set<string>();
     let cursor: string | undefined;
+
     do {
       // v2 listTools() auto-aggregates; capture each wire page explicitly so
       // duplicate tools and repeated cursors still fail this audit.
       const result = await client.request({ method: 'tools/list', params: cursor ? { cursor } : {} });
+
       for (const tool of result.tools) {
         if (tools.has(tool.name)) {
           throw new Error(
             `MCP profile ${profileId} advertised duplicate tool ${tool.name}.`,
           );
         }
+
         tools.set(tool.name, normalizedObject(tool));
       }
+
       const nextCursor = typeof result.nextCursor === 'string'
         ? result.nextCursor
         : undefined;
+
       if (nextCursor && seenCursors.has(nextCursor)) {
         throw new Error(
           `MCP profile ${profileId} repeated a tools/list cursor.`,
         );
       }
+
       if (nextCursor) {
         seenCursors.add(nextCursor);
       }
+
       cursor = nextCursor;
     } while (cursor);
 
@@ -512,6 +553,7 @@ export async function captureMcpContract(
     instructions: string | null;
     tools: Record<string, string>;
   }> = {};
+
   const toolVariants: Record<string, JsonObject> = {};
   let serverIdentity: JsonObject | null = null;
   let serverCapabilities: JsonObject | null = null;
@@ -523,17 +565,20 @@ export async function captureMcpContract(
         `MCP contract profile ${definition.id} is defined more than once.`,
       );
     }
+
     const captured = await captureProfile(
       definition.id,
       definition.scopes,
       origin,
       protocol,
     );
+
     if (serverIdentity && !jsonEqual(serverIdentity, captured.identity)) {
       throw new Error(
         `MCP server identity changed for profile ${definition.id}.`,
       );
     }
+
     if (
       serverCapabilities
       && !jsonEqual(serverCapabilities, captured.capabilities)
@@ -542,6 +587,7 @@ export async function captureMcpContract(
         `MCP server capabilities changed for profile ${definition.id}.`,
       );
     }
+
     if (
       serverProtocolVersion
       && serverProtocolVersion !== captured.protocolVersion
@@ -550,26 +596,33 @@ export async function captureMcpContract(
         `MCP protocol version changed for profile ${definition.id}.`,
       );
     }
+
     serverIdentity ||= captured.identity;
     serverCapabilities ||= captured.capabilities;
     serverProtocolVersion ||= captured.protocolVersion;
 
     const tools: Record<string, string> = {};
+
     for (const tool of captured.tools) {
       const name = typeof tool.name === 'string' ? tool.name : '';
+
       if (!name) {
         throw new Error(
           `MCP profile ${definition.id} advertised an unnamed tool.`,
         );
       }
+
       const variantDigest = jsonDigest(tool);
       const existing = toolVariants[variantDigest];
+
       if (existing && !jsonEqual(existing, tool)) {
         throw new Error('An MCP tool-variant digest collision occurred.');
       }
+
       toolVariants[variantDigest] = tool;
       tools[name] = variantDigest;
     }
+
     profiles[definition.id] = {
       scopes: [...definition.scopes].sort(),
       instructions: captured.instructions,
@@ -600,6 +653,7 @@ function normalizeAndValidateSnapshot(value: unknown): McpContractSnapshot {
   const normalized = normalizeMcpContractJson(value);
   const contract = MCP_CONTRACT_SNAPSHOT_SCHEMA.parse(normalized);
   validateMcpContractIntegrity(contract);
+
   return contract;
 }
 
@@ -608,11 +662,13 @@ export function createRegisteredMcpContract(
   lifecycle: RegisteredMcpContract['lifecycle'],
 ): RegisteredMcpContract {
   const normalized = normalizeAndValidateSnapshot(contract);
+
   if (normalized.origin !== MCP_CONTRACT_ORIGIN) {
     throw new Error(
       `The registered MCP contract origin must be ${MCP_CONTRACT_ORIGIN}.`,
     );
   }
+
   return {
     registryVersion: MCP_CONTRACT_REGISTRY_VERSION,
     lifecycle,
@@ -627,15 +683,18 @@ export function parseRegisteredMcpContract(
   const parsed = REGISTERED_MCP_CONTRACT_SCHEMA.parse(
     normalizeMcpContractJson(value),
   );
+
   const normalized = createRegisteredMcpContract(
     parsed.contract,
     parsed.lifecycle,
   );
+
   if (normalized.contractSha256 !== parsed.contractSha256) {
     throw new Error(
       'The registered MCP contract digest does not match its contents.',
     );
   }
+
   return normalized;
 }
 
@@ -653,7 +712,9 @@ export function parseMcpContractHistory(
   const history = MCP_CONTRACT_HISTORY_SCHEMA.parse(
     normalizeMcpContractJson(value),
   );
+
   validateMcpContractHistoryIntegrity(history);
+
   return history;
 }
 
@@ -691,6 +752,7 @@ function validateMcpContractHistoryIntegrity(
     }
 
     const previous = history.transitions[index - 1];
+
     if (
       previous
       && (
@@ -707,30 +769,37 @@ function validateMcpContractHistoryIntegrity(
 
 function validateMcpContractIntegrity(contract: McpContractSnapshot): void {
   const referencedVariants = new Set<string>();
+
   for (const [digest, tool] of Object.entries(contract.toolVariants)) {
     if (jsonDigest(tool) !== digest) {
       throw new Error(`MCP tool variant ${digest} has an invalid digest.`);
     }
+
     if (typeof tool.name !== 'string' || !tool.name) {
       throw new Error(`MCP tool variant ${digest} has no valid name.`);
     }
   }
+
   for (const [profileId, profile] of Object.entries(contract.profiles)) {
     for (const [toolName, digest] of Object.entries(profile.tools)) {
       const tool = contract.toolVariants[digest];
+
       if (!tool) {
         throw new Error(
           `MCP profile ${profileId} references missing variant ${digest}.`,
         );
       }
+
       if (tool.name !== toolName) {
         throw new Error(
           `MCP profile ${profileId} maps ${toolName} to ${String(tool.name)}.`,
         );
       }
+
       referencedVariants.add(digest);
     }
   }
+
   for (const digest of Object.keys(contract.toolVariants)) {
     if (!referencedVariants.has(digest)) {
       throw new Error(`MCP tool variant ${digest} is not used by a profile.`);
@@ -770,6 +839,7 @@ class FindingCollector {
         `${right.kind}:${right.path}:${right.message}`,
       )
     ));
+
     return {
       breaking: findings.filter(finding => finding.kind === 'breaking'),
       releaseRequired: findings.filter(
@@ -827,16 +897,20 @@ function compareAdditiveStringList(
       path,
       'Metadata lists cannot contain duplicate values.',
     );
+
     return;
   }
+
   if (registered === undefined && isStringList(candidate)) {
     collector.add(
       'release-required',
       path,
       'A new metadata list requires refreshed metadata.',
     );
+
     return;
   }
+
   if (
     !isStringList(registered)
     || !isStringList(candidate)
@@ -848,8 +922,10 @@ function compareAdditiveStringList(
       collector,
       'The existing metadata list must remain compatible.',
     );
+
     return;
   }
+
   if (
     new Set(registered).size !== registered.length
   ) {
@@ -860,10 +936,13 @@ function compareAdditiveStringList(
       collector,
       'Metadata lists cannot gain or lose duplicate values.',
     );
+
     return;
   }
+
   const registeredValues = new Set(registered);
   const candidateValues = new Set(candidate);
+
   for (const value of registeredValues) {
     if (!candidateValues.has(value)) {
       collector.add(
@@ -873,6 +952,7 @@ function compareAdditiveStringList(
       );
     }
   }
+
   for (const value of candidateValues) {
     if (!registeredValues.has(value)) {
       collector.add(
@@ -893,24 +973,30 @@ function compareAdditiveObject(
   if (jsonEqual(registered, candidate)) {
     return;
   }
+
   if (registered === false && candidate === true) {
     collector.add(
       'release-required',
       path,
       'A previously disabled capability was enabled.',
     );
+
     return;
   }
+
   const registeredObject = asRecord(registered);
   const candidateObject = asRecord(candidate);
+
   if (!registeredObject || !candidateObject) {
     collector.add(
       'breaking',
       path,
       'Existing capability metadata changed incompatibly.',
     );
+
     return;
   }
+
   for (const key of Object.keys(registeredObject)) {
     if (!(key in candidateObject)) {
       collector.add(
@@ -920,6 +1006,7 @@ function compareAdditiveObject(
       );
       continue;
     }
+
     compareAdditiveObject(
       registeredObject[key],
       candidateObject[key],
@@ -927,6 +1014,7 @@ function compareAdditiveObject(
       collector,
     );
   }
+
   for (const key of Object.keys(candidateObject)) {
     if (!(key in registeredObject)) {
       collector.add(
@@ -950,12 +1038,15 @@ function compareServerIdentity(
     'version',
     'websiteUrl',
   ]);
+
   const keys = new Set([
     ...Object.keys(registered),
     ...Object.keys(candidate),
   ]);
+
   for (const key of keys) {
     const path = `server.identity.${key}`;
+
     if (key === 'name') {
       compareExact(
         registered[key],
@@ -994,16 +1085,20 @@ function compareProtectedResource(
     'bearer_methods_supported',
     'resource',
   ]);
+
   const releaseKeys = new Set([
     'resource_documentation',
     'resource_name',
   ]);
+
   const keys = new Set([
     ...Object.keys(registered),
     ...Object.keys(candidate),
   ]);
+
   for (const key of keys) {
     const path = `protectedResource.${key}`;
+
     if (key === 'scopes_supported') {
       compareAdditiveStringList(
         registered[key],
@@ -1050,6 +1145,7 @@ function compareAuthorizationServer(
     'revocation_endpoint',
     'token_endpoint',
   ]);
+
   const additiveListKeys = new Set([
     'code_challenge_methods_supported',
     'grant_types_supported',
@@ -1059,16 +1155,20 @@ function compareAuthorizationServer(
     'token_endpoint_auth_methods_supported',
     'token_endpoint_auth_signing_alg_values_supported',
   ]);
+
   const additiveBooleanKeys = new Set([
     'client_id_metadata_document_supported',
     'resource_indicators_supported',
   ]);
+
   const keys = new Set([
     ...Object.keys(registered),
     ...Object.keys(candidate),
   ]);
+
   for (const key of keys) {
     const path = `authorizationServer.${key}`;
+
     if (exactKeys.has(key)) {
       compareExact(
         registered[key],
@@ -1087,9 +1187,11 @@ function compareAuthorizationServer(
     } else if (additiveBooleanKeys.has(key)) {
       const before = registered[key];
       const after = candidate[key];
+
       if (jsonEqual(before, after)) {
         continue;
       }
+
       if ((before === false || before === undefined) && after === true) {
         collector.add(
           'release-required',
@@ -1124,8 +1226,10 @@ function compareToolMeta(
   if (jsonEqual(registered, candidate)) {
     return;
   }
+
   const registeredMeta = asRecord(registered);
   const candidateMeta = asRecord(candidate);
+
   if (
     (registered !== undefined && !registeredMeta)
     || (candidate !== undefined && !candidateMeta)
@@ -1135,29 +1239,36 @@ function compareToolMeta(
       path,
       'Tool _meta changed to an unsupported shape; failing closed.',
     );
+
     return;
   }
 
   const before = registeredMeta ?? {};
   const after = candidateMeta ?? {};
+
   const presentationKeys = new Set([
     'openai/toolInvocation/invoked',
     'openai/toolInvocation/invoking',
   ]);
+
   const keys = new Set([
     ...Object.keys(before),
     ...Object.keys(after),
   ]);
+
   if (keys.size === 0) {
     collector.add(
       'breaking',
       path,
       'An unclassified empty tool _meta object changed; failing closed.',
     );
+
     return;
   }
+
   for (const key of keys) {
     const keyPath = `${path}.${key}`;
+
     if (presentationKeys.has(key)) {
       compareReleaseMetadata(
         before[key],
@@ -1191,12 +1302,15 @@ function compareTool(
     'icons',
     'title',
   ]);
+
   const keys = new Set([
     ...Object.keys(registered),
     ...Object.keys(candidate),
   ]);
+
   for (const key of keys) {
     const keyPath = `${path}.${key}`;
+
     if (releaseKeys.has(key)) {
       compareReleaseMetadata(
         registered[key],
@@ -1236,11 +1350,13 @@ function toolForProfile(
 ): JsonObject {
   const digest = contract.profiles[profileId]?.tools[toolName];
   const tool = digest ? contract.toolVariants[digest] : undefined;
+
   if (!tool) {
     throw new Error(
       `MCP profile ${profileId} has no contract for ${toolName}.`,
     );
   }
+
   return tool;
 }
 
@@ -1253,19 +1369,23 @@ function compareProfiles(
     'all-parent-scopes',
     'all-scopes',
   ]);
+
   const registeredToolNames = new Set(
     Object.values(registered.profiles).flatMap(
       profile => Object.keys(profile.tools),
     ),
   );
+
   const profileIds = new Set([
     ...Object.keys(registered.profiles),
     ...Object.keys(candidate.profiles),
   ]);
+
   for (const profileId of profileIds) {
     const before = registered.profiles[profileId];
     const after = candidate.profiles[profileId];
     const path = `profiles.${profileId}`;
+
     if (!before) {
       collector.add(
         'release-required',
@@ -1273,6 +1393,7 @@ function compareProfiles(
         'A new contract profile requires reviewed metadata.',
       );
       const candidateScopes = new Set(after.scopes);
+
       if (candidateScopes.size !== after.scopes.length) {
         collector.add(
           'breaking',
@@ -1280,16 +1401,19 @@ function compareProfiles(
           'Authorization profiles cannot contain duplicate scopes.',
         );
       }
+
       for (const toolName of Object.keys(after.tools)) {
         if (!registeredToolNames.has(toolName)) {
           continue;
         }
+
         const knownSufficientProfiles = Object.entries(
           registered.profiles,
         ).filter(([, profile]) => (
           toolName in profile.tools
           && profile.scopes.every(scope => candidateScopes.has(scope))
         ));
+
         if (knownSufficientProfiles.length === 0) {
           collector.add(
             'breaking',
@@ -1298,11 +1422,13 @@ function compareProfiles(
           );
           continue;
         }
+
         const candidateTool = toolForProfile(
           candidate,
           profileId,
           toolName,
         );
+
         const matchesRegisteredVariant = knownSufficientProfiles.some(
           ([knownProfileId]) => jsonEqual(
             toolForProfile(
@@ -1313,6 +1439,7 @@ function compareProfiles(
             candidateTool,
           ),
         );
+
         if (!matchesRegisteredVariant) {
           collector.add(
             'breaking',
@@ -1321,8 +1448,10 @@ function compareProfiles(
           );
         }
       }
+
       continue;
     }
+
     if (!after) {
       collector.add(
         'breaking',
@@ -1331,6 +1460,7 @@ function compareProfiles(
       );
       continue;
     }
+
     if (additiveScopeProfileIds.has(profileId)) {
       compareAdditiveStringList(
         before.scopes,
@@ -1347,6 +1477,7 @@ function compareProfiles(
         'An existing authorization profile scope set is frozen.',
       );
     }
+
     compareReleaseMetadata(
       before.instructions,
       after.instructions,
@@ -1359,8 +1490,10 @@ function compareProfiles(
       ...Object.keys(before.tools),
       ...Object.keys(after.tools),
     ]);
+
     for (const toolName of toolNames) {
       const toolPath = `${path}.tools.${toolName}`;
+
       if (!(toolName in before.tools)) {
         if (registeredToolNames.has(toolName)) {
           collector.add(
@@ -1375,8 +1508,10 @@ function compareProfiles(
             'A new additive tool requires refreshed metadata.',
           );
         }
+
         continue;
       }
+
       if (!(toolName in after.tools)) {
         collector.add(
           'breaking',
@@ -1385,6 +1520,7 @@ function compareProfiles(
         );
         continue;
       }
+
       compareTool(
         toolForProfile(registered, profileId, toolName),
         toolForProfile(candidate, profileId, toolName),
@@ -1447,6 +1583,7 @@ export function compareMcpContracts(
   );
   compareProfiles(registered, candidate, collector);
   const result = collector.result();
+
   if (
     digestMcpContract(registered) !== digestMcpContract(candidate)
     && result.breaking.length === 0
@@ -1458,6 +1595,7 @@ export function compareMcpContracts(
       'The contract changed without a classified compatibility result; failing closed.',
     );
   }
+
   return collector.result();
 }
 
@@ -1477,11 +1615,13 @@ export function evaluateMcpContractGate(
   const candidateSha256 = digestMcpContract(candidate);
   const comparison = compareMcpContracts(registered.contract, candidate);
   const errors: string[] = [];
+
   const lifecycleOnlyPublication = (
     comparison.releaseRequired.length === 0
     && registered.lifecycle === 'developer'
     && pending?.lifecycleAction === 'published-version'
   );
+
   const pendingActionRequired = (
     comparison.releaseRequired.length > 0
     || lifecycleOnlyPublication
@@ -1492,6 +1632,7 @@ export function evaluateMcpContractGate(
       'The candidate contains breaking MCP contract changes.',
     );
   }
+
   if (!pendingActionRequired) {
     if (pending) {
       errors.push(
@@ -1508,9 +1649,11 @@ export function evaluateMcpContractGate(
         'The pending MCP contract change digest does not match the candidate.',
       );
     }
+
     const validActions = registered.lifecycle === 'published'
       ? ['published-version']
       : ['developer-refresh', 'published-version'];
+
     if (!validActions.includes(pending.lifecycleAction)) {
       errors.push(
         `Lifecycle action ${pending.lifecycleAction} is invalid for ${registered.lifecycle} metadata.`,
@@ -1541,12 +1684,15 @@ export function evaluateMcpContractBaselineTransition(
   const previousRegistered = previousRegisteredValue
     ? parseRegisteredMcpContract(previousRegisteredValue)
     : null;
+
   const currentRegistered = parseRegisteredMcpContract(
     currentRegisteredValue,
   );
+
   const previousHistory = previousHistoryValue
     ? parseMcpContractHistory(previousHistoryValue)
     : createEmptyMcpContractHistory();
+
   const currentHistory = parseMcpContractHistory(currentHistoryValue);
   const errors: string[] = [];
 
@@ -1575,11 +1721,13 @@ export function evaluateMcpContractBaselineTransition(
         'The initial MCP contract baseline must use the developer lifecycle.',
       );
     }
+
     if (currentHistory.transitions.length > 0) {
       errors.push(
         'The initial MCP contract baseline must start with empty transition history.',
       );
     }
+
     return {
       changed: true,
       comparison: null,
@@ -1592,10 +1740,12 @@ export function evaluateMcpContractBaselineTransition(
       !== currentRegistered.contractSha256
     || previousRegistered.lifecycle !== currentRegistered.lifecycle
   );
+
   const comparison = compareMcpContracts(
     previousRegistered.contract,
     currentRegistered.contract,
   );
+
   const appendedTransitions = currentHistory.transitions.slice(
     previousHistory.transitions.length,
   );
@@ -1606,6 +1756,7 @@ export function evaluateMcpContractBaselineTransition(
         'Transition history was appended without changing the registered baseline.',
       );
     }
+
     return {
       changed,
       comparison,
@@ -1618,11 +1769,13 @@ export function evaluateMcpContractBaselineTransition(
       'The registered MCP baseline contains a breaking transition.',
     );
   }
+
   const lifecycleOnlyPublication = (
     previousRegistered.contractSha256 === currentRegistered.contractSha256
     && previousRegistered.lifecycle === 'developer'
     && currentRegistered.lifecycle === 'published'
   );
+
   if (
     comparison.releaseRequired.length === 0
     && !lifecycleOnlyPublication
@@ -1631,6 +1784,7 @@ export function evaluateMcpContractBaselineTransition(
       'The registered MCP baseline changed without a classified compatible transition.',
     );
   }
+
   if (appendedTransitions.length === 0) {
     errors.push(
       'A changed MCP baseline requires an appended transition record.',
@@ -1638,6 +1792,7 @@ export function evaluateMcpContractBaselineTransition(
   } else {
     const first = appendedTransitions[0];
     const last = appendedTransitions[appendedTransitions.length - 1];
+
     if (
       first.previousContractSha256
         !== previousRegistered.contractSha256
@@ -1647,6 +1802,7 @@ export function evaluateMcpContractBaselineTransition(
         'The appended MCP transition chain does not start at the previous baseline.',
       );
     }
+
     if (
       last.candidateSha256 !== currentRegistered.contractSha256
       || last.candidateLifecycle !== currentRegistered.lifecycle
@@ -1679,6 +1835,7 @@ export function prepareMcpContractPromotionHistory(
   const promoted = parseRegisteredMcpContract(promotedValue);
   const history = parseMcpContractHistory(historyValue);
   const pending = parseMcpContractChangeRecord(pendingValue);
+
   if (pending.candidateSha256 !== promoted.contractSha256) {
     throw new Error(
       'The pending MCP contract digest does not match the promoted baseline.',
@@ -1695,18 +1852,22 @@ export function prepareMcpContractPromotionHistory(
     summary: pending.summary,
     rescanRequired: pending.rescanRequired,
   });
+
   const latestTransition = history.transitions[
     history.transitions.length - 1
   ];
+
   const historyAlreadyRecorded = Boolean(
     latestTransition && jsonEqual(latestTransition, transition),
   );
+
   const previousHistory = historyAlreadyRecorded
     ? parseMcpContractHistory({
       registryVersion: history.registryVersion,
       transitions: history.transitions.slice(0, -1),
     })
     : history;
+
   const nextHistory = historyAlreadyRecorded
     ? history
     : parseMcpContractHistory({
@@ -1716,12 +1877,14 @@ export function prepareMcpContractPromotionHistory(
         transition,
       ],
     });
+
   const evaluation = evaluateMcpContractBaselineTransition(
     registered,
     promoted,
     previousHistory,
     nextHistory,
   );
+
   if (evaluation.errors.length > 0) {
     throw new Error(evaluation.errors.join(' '));
   }
@@ -1742,9 +1905,11 @@ export function isCompletedMcpContractPromotion(
   const registered = parseRegisteredMcpContract(registeredValue);
   const history = parseMcpContractHistory(historyValue);
   const pending = parseMcpContractChangeRecord(pendingValue);
+
   const latestTransition = history.transitions[
     history.transitions.length - 1
   ];
+
   return Boolean(
     latestTransition
     && suppliedDigest === registered.contractSha256

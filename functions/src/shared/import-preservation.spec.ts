@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { DataAscent, DataDescent, ServiceNames, EventImporterFIT, EventImporterJSON, type EventInterface } from '@sports-alliance/sports-lib';
 import { SYNTHETIC_START, syntheticProviderFit } from '../../test-utils/provider-summary-recording';
 import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY } from './activity-identity-conflict';
@@ -13,13 +15,16 @@ const state = vi.hoisted(() => ({
   otherProviders: {} as Record<string, Record<string, unknown>>,
   get: vi.fn(), prepare: vi.fn(), commit: vi.fn(), collection: vi.fn(), select: vi.fn(), where: vi.fn(), limit: vi.fn(),
 }));
+
 vi.mock('../training-load/training-load-metadata', () => ({ prepareTrainingLoadMetadata: state.prepare }));
 
 function activity(index = 0, type = 'Running') {
   let id = `legacy-${index}`;
   const startDate = new Date(1_700_000_000_000 + index * 3_600_000);
+
   const data = { startDate, endDate: new Date(startDate.getTime() + 3_600_000), type,
     creator: { name: 'Parsed watch', manufacturer: 'Manufacturer' }, stats: { Duration: 3600, Distance: 10_000 } };
+
   return { ...data, getID: () => id, setID: (value: string) => { id = value; },
     getStat: (type: string) => ({ getValue: () => data.stats[type as keyof typeof data.stats] }),
     getAllExportableStreams: () => [], toJSON: () => ({ ...data, id }),
@@ -55,6 +60,7 @@ describe('shared import preservation', () => {
       const transaction = { get: state.get, getAll: (...refs: unknown[]) => Promise.all(refs.map(ref => state.get(ref))) };
       await authorize(db, transaction);
       state.commit();
+
       return Object.assign(vi.fn(async () => authorize(db, transaction)), { sourceWriteId: 'attempt' });
     });
     authorize = vi.fn(async () => undefined);
@@ -107,15 +113,18 @@ describe('shared import preservation', () => {
       sourceIdentity: { version: 1, activityId: 'saved-id', startMs, endMs: startMs + 3_652_000, importedType: type } });
     state.garminProvider = { serviceName: ServiceNames.GarminAPI, serviceUserID: 'garmin-account',
       serviceActivityFileID: 'garmin-file', serviceActivityFileType: 'FIT' };
+
     if (type === 'Running') {
       incoming.endDate = new Date(startMs + 3_652_000);
       incoming.getStat = type => ({ getValue: () => type === 'Duration' ? 3599.5 : 10_000 });
     }
+
     if (type === 'Virtual Running') {
       state.activities.get('saved-id')!.sourceIdentity = {
         version: 1, activityId: 'saved-id', startMs, endMs: startMs + 3_601_000, importedType: type,
       };
     }
+
     return { incoming, provider: { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'suunto-account', serviceWorkoutID: 'workout' } };
   }
 
@@ -144,6 +153,7 @@ describe('shared import preservation', () => {
 
     // A completed duplicate receipt is no longer proof of a saved workout after deletion.
     state.parentExists = false; state.parent = {}; state.activities.clear(); state.garminProvider = {};
+
     const adapter: FirestoreAdapter = {
       setDoc: async (path, data) => {
         if (path[2] === 'activities') state.activities.set(path[3], preserveImportedActivityEdits(
@@ -153,6 +163,7 @@ describe('shared import preservation', () => {
       generateID: () => 'unexpected-new-id', createBlob: data => data,
       prepareTrainingLoad: parsed => prepareImportedEventWrite('owner', parsed, authorize, provider),
     };
+
     const writer = new EventWriter(adapter, undefined, undefined, { info: vi.fn(), warn: vi.fn(), error: vi.fn() });
     await writer.writeAllEventData('owner', event([incoming]));
     const restoredIds = [...state.activities.keys()];
@@ -170,25 +181,42 @@ describe('shared import preservation', () => {
   const unverifiedScenarios = ['manual', 'same-provider', 'multisport', 'merged-files', 'missing-original', 'malformed-original',
     'foreign-original', 'different-event-original', 'non-fit-original', 'pending', 'pending-parent', 'first-import', 'different-distance',
     'missing-provenance', 'wrong-provenance', 'non-fit', 'incomplete-provenance', 'sml-original'];
+
   it.each(['Treadmill', 'Running', 'Virtual Running'].flatMap(type => unverifiedScenarios
     .filter(scenario => type !== 'Running' || scenario !== 'same-provider').map(scenario => ({ type, scenario }))))(
     'retains identity conflict protection for an unverified $type copy: $scenario', async ({ type, scenario }) => {
       const { incoming, provider } = garminCopy(type, type === 'Running' ? 'Trail Running' : 'Running');
+
       if (scenario === 'same-provider') state.provider = provider;
+
       if (scenario === 'pending') state.metadata = { sourceWritePending: true };
+
       if (scenario === 'pending-parent') state.parent.benchmarkSourceWritePending = true;
+
       if (scenario === 'merged-files') state.parent.originalFiles = [{ path: 'one.fit' }, { path: 'two.fit' }];
+
       if (scenario === 'missing-original') delete state.parent.originalFiles;
+
       if (scenario === 'malformed-original') state.parent.originalFiles = [{}];
+
       if (scenario === 'foreign-original') state.parent.originalFiles = [{ path: 'users/other/events/event/original.fit' }];
+
       if (scenario === 'different-event-original') state.parent.originalFiles = [{ path: 'users/owner/events/other/original.fit' }];
+
       if (scenario === 'non-fit-original') state.parent.originalFiles = [{ path: 'users/owner/events/event/original.gpx' }];
+
       if (scenario === 'sml-original') state.parent.originalFiles = [{ path: 'users/owner/events/event/original.json' }];
+
       if (scenario === 'first-import') state.metadata = { sourceFirstImport: true };
+
       if (scenario === 'different-distance') state.activities.get('saved-id')!.stats = { Duration: 3600, Distance: type === 'Running' ? 9000 : 9999 };
+
       if (scenario === 'missing-provenance') state.garminProvider = {};
+
       if (scenario === 'wrong-provenance') state.garminProvider.serviceName = ServiceNames.WahooAPI;
+
       if (scenario === 'non-fit') state.garminProvider.serviceActivityFileType = 'TCX';
+
       if (scenario === 'incomplete-provenance') delete state.garminProvider.serviceActivityFileID;
       await expect(prepareImportedEventWrite('owner', event(scenario === 'multisport' ? [incoming, activity(1)] : [incoming]),
         authorize, scenario === 'manual' ? undefined : provider)).rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT' });
@@ -219,20 +247,24 @@ describe('shared import preservation', () => {
     state.metadata = { controls: { 'saved-id': { override: 0 } } };
     state.garminProvider = { serviceName: ServiceNames.GarminAPI, serviceUserID: 'account',
       serviceActivityFileID: 'file', serviceActivityFileType: 'FIT' };
+
     const provider = { serviceName: ServiceNames.COROSAPI, serviceOpenId: 'account', serviceWorkoutID: 'workout',
       serviceWorkoutComponentKey: 'root' };
+
     return { incoming, provider };
   }
 
   it('skips a conflicting second-provider run repeatedly without changing the saved workout, source or edits', async () => {
     const { incoming, provider } = conflictingRun();
     const before = structuredClone({ parent: state.parent, activities: [...state.activities], metadata: state.metadata });
+
     for (let attempt = 0; attempt < 2; attempt++) {
       await expect(prepareImportedEventWrite('owner', event([incoming]), authorize, provider))
         .rejects.toMatchObject({ name: 'ProviderImportDuplicateError', eventID: 'event' });
       expect({ parent: state.parent, activities: [...state.activities], metadata: state.metadata }).toEqual(before);
       expect(incoming.getID()).toBe('legacy-0');
     }
+
     expect(state.commit).not.toHaveBeenCalled();
     expect([...state.activities.keys()]).toEqual(['saved-id']);
   });
@@ -240,9 +272,11 @@ describe('shared import preservation', () => {
   it('propagates the duplicate through the real writer before any document or original-file upload', async () => {
     const { incoming, provider } = conflictingRun();
     const setDoc = vi.fn(), uploadFile = vi.fn(), log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     const writer = new EventWriter({ setDoc, createBlob: data => data, generateID: () => 'unexpected',
       prepareTrainingLoad: parsed => prepareImportedEventWrite('owner', parsed, authorize, provider),
     }, { uploadFile }, undefined, log);
+
     await expect(writer.writeAllEventData('owner', event([incoming]), {
       data: new Uint8Array(), extension: 'fit', startDate: incoming.startDate,
     })).rejects.toMatchObject({ name: 'ProviderImportDuplicateError', eventID: 'event' });
@@ -263,6 +297,7 @@ describe('shared import preservation', () => {
     const parsed = await EventImporterFIT.getFromArrayBuffer(Uint8Array.from(bytes).buffer);
     parsed.setID('event');
     parsed.getFirstActivity().setID('incoming-id');
+
     return parsed;
   }
 
@@ -282,9 +317,11 @@ describe('shared import preservation', () => {
     const parsed = await parseFit(bytes);
     const before = structuredClone({ parent: state.parent, activities: [...state.activities], metadata: state.metadata });
     const setDoc = vi.fn(), uploadFile = vi.fn(), log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
     const writer = new EventWriter({ setDoc, createBlob: data => data, generateID: () => 'unexpected',
       prepareTrainingLoad: event => prepareImportedEventWrite('owner', event, authorize, recordingProviders[service], { bytes, format: 'fit' }),
     }, { uploadFile }, undefined, log);
+
     await expect(writer.writeAllEventData('owner', parsed, { data: bytes, extension: 'fit', startDate: parsed.startDate }))
       .rejects.toMatchObject({ code: 'ACTIVITY_IDENTITY_CONFLICT', reviewReason: POSSIBLE_DUPLICATE_SUMMARY });
     expect({ parent: state.parent, activities: [...state.activities], metadata: state.metadata }).toEqual(before);
@@ -300,12 +337,17 @@ describe('shared import preservation', () => {
       await saveSampledWorkout();
       const startMs = scenario === 'different start' ? SYNTHETIC_START + 1000 : SYNTHETIC_START;
       const bytes = syntheticProviderFit({ startMs, sampled: scenario === 'sampled indoor', sport: 0 });
+
       if (scenario === 'multiple saved legs') store('another-leg', activity(1));
+
       if (scenario === 'unknown saved source') state.activities.get('saved-id')!.sourceIdentity = { startMs };
+
       if (scenario === 'merged source') state.parent.isMerge = true;
       const parsed = await parseFit(bytes);
+
       const result = await prepareImportedEventWrite('owner', parsed, authorize, recordingProviders[ServiceNames.GarminAPI],
         { bytes, format: 'fit' }).catch(error => error);
+
       expect(result).toBeInstanceOf(ActivityIdentityConflictError);
       expect(result.reviewReason).toBeUndefined();
     });
@@ -327,6 +369,7 @@ describe('shared import preservation', () => {
       const { incoming: parsed } = conflictingRun();
       state.garminProvider = source === ServiceNames.GarminAPI ? recordingProviders[source] : {};
       state.provider = source === ServiceNames.SuuntoApp ? recordingProviders[source] : {};
+
       if (source === ServiceNames.COROSAPI || source === ServiceNames.WahooAPI) state.otherProviders[source] = recordingProviders[source];
       await expect(prepareImportedEventWrite('owner', event([parsed]), authorize, recordingProviders[incoming]))
         .rejects.toMatchObject({ name: 'ProviderImportDuplicateError', eventID: 'event' });
@@ -356,24 +399,39 @@ describe('shared import preservation', () => {
     'foreign-original', 'non-fit-original', 'missing-provenance', 'wrong-provenance', 'distance', 'metadata-read-failure'])(
     'keeps an unverified second-provider run blocked: %s', async scenario => {
       const { incoming, provider } = conflictingRun();
+
       if (scenario === 'source') delete state.activities.get('saved-id')!.sourceIdentity;
+
       if (scenario === 'same-provider') state.otherProviders[ServiceNames.COROSAPI] = { ...provider, serviceWorkoutID: 'different' };
+
       if (scenario === 'incomplete-provider') delete (provider as Record<string, unknown>).serviceOpenId;
+
       if (scenario === 'pending') state.metadata.sourceWritePending = true;
+
       if (scenario === 'first-import') state.metadata.sourceFirstImport = true;
+
       if (scenario === 'pending-parent') state.parent.benchmarkSourceWritePending = true;
+
       if (scenario === 'multiple-sources') state.provider = { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'account', serviceWorkoutID: 'other' };
+
       if (scenario === 'multiple-originals') state.parent.originalFiles = [{ path: 'users/owner/events/event/a.fit' }, { path: 'users/owner/events/event/b.fit' }];
+
       if (scenario === 'foreign-original') state.parent.originalFiles = [{ path: 'users/other/events/event/original.fit' }];
+
       if (scenario === 'non-fit-original') state.parent.originalFiles = [{ path: 'users/owner/events/event/original.json' }];
+
       if (scenario === 'missing-provenance') state.garminProvider = {};
+
       if (scenario === 'wrong-provenance') state.garminProvider.serviceName = ServiceNames.COROSAPI;
+
       if (scenario === 'distance') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 3599.7 : 9000 });
+
       if (scenario === 'metadata-read-failure') {
         const get = state.get.getMockImplementation()!;
         state.get.mockImplementation(ref => ref.path?.endsWith(`/${ServiceNames.GarminAPI}`)
           ? Promise.reject(new Error('metadata unavailable')) : get(ref));
       }
+
       const error = scenario === 'metadata-read-failure' ? { message: 'metadata unavailable' } : { code: 'ACTIVITY_IDENTITY_CONFLICT' };
       await expect(prepareImportedEventWrite('owner', event(scenario === 'multisport' ? [incoming, activity(1)] : [incoming]),
         authorize, scenario === 'manual' ? undefined : provider)).rejects.toMatchObject(error);
@@ -406,14 +464,18 @@ describe('shared import preservation', () => {
   it.each(['pending', 'finalized', 'legacy'])('recovers corrected activities from an interrupted reparse: %s', async phase => {
     const parsed = EventImporterJSON.getEventFromJSON({ name: 'Run', startDate: 1700000000000, endDate: 1700003600000,
       activities: [{ ...activity().toJSON(), streams: [], laps: [], intensityZones: [] }], stats: {} }).setID('event');
+
     parsed.getFirstActivity().addStat(new DataDescent(400));
     parsed.getFirstActivity().setID('retry-id'); parsed.getFirstActivity().addStat(new DataAscent(300));
     store('saved-id', activity(), { eventID: 'event', ascentCorrection: { value: 75, sourceValue: 100 }, descentCorrection: { value: 80, sourceValue: 120 } });
     store('partial-id', activity(), { eventID: 'event', ascentCorrection: { value: 75, sourceValue: 250 }, descentCorrection: { value: 80, sourceValue: 320 } });
     state.parent = { benchmarkSourceWritePending: true };
+
     const legs = { original: { activityId: phase === 'finalized' ? 'partial-id' : 'saved-id',
       identity: { startMs: +parsed.getFirstActivity().startDate, endMs: +parsed.getFirstActivity().endDate } } };
+
     state.metadata = { sourceWritePending: phase !== 'finalized', [phase === 'legacy' ? 'legacyLegs' : 'legs']: legs };
+
     if (phase === 'pending') for (let index = 0; index < 101; index++)
       store(`partial-${index}`, activity(), { eventID: 'event', ascentCorrection: { value: 75, sourceValue: 250 } });
     await prepareReparsedEventWrite('owner', parsed);
@@ -472,6 +534,7 @@ describe('shared import preservation', () => {
     state.metadata = { sourceWritePending: true, ...(frozen ? { legs: { controlled: {
       activityId: 'stable-id', identity: { startMs: +old.startDate, endMs: +old.endDate, type: old.type },
     } } } : { sourceFirstImport: true }), controls: { [frozen ? 'controlled' : 'stable-id']: { override: 0 } } };
+
     if (mode === 'import') await prepareImportedEventWrite('owner', event([incoming]));
     else await prepareReparsedEventWrite('owner', event([incoming]));
     expect(state.commit).toHaveBeenCalledOnce();
@@ -487,6 +550,7 @@ describe('shared import preservation', () => {
     store('stable-id', activity(0, 'Stretching'));
     const incoming = activity(0, 'Yoga');
     state.provider = { serviceName: ServiceNames.SuuntoApp, serviceUserName: 'synthetic', serviceWorkoutID: 'workout' };
+
     if (mode === 'import') await prepareImportedEventWrite('owner', event([incoming]), authorize, state.provider);
     else await prepareReparsedEventWrite('owner', event([incoming]));
     expect(state.commit).toHaveBeenCalledOnce();
@@ -532,6 +596,7 @@ describe('shared import preservation', () => {
     const parsed = activity(); store('saved-id', parsed, keyed ? { sourceActivityKey: 'saved-source-key' } : {});
     await prepareImportedEventWrite('owner', event([parsed]), authorize);
     expect(parsed.getID()).toBe('saved-id');
+
     if (keyed) expect(parsed).toHaveProperty('sourceActivityKey', 'saved-source-key');
   });
 
@@ -597,8 +662,10 @@ describe('shared import preservation', () => {
   it('rejects conflicting correction and ID pairings before committing a source reservation', async () => {
     store('first', activity(), { sourceActivityKey: 'first-source', ascentCorrection: { value: 75, sourceValue: 100 } });
     store('second', activity(1), { sourceActivityKey: 'second-source' });
+
     const parsed = EventImporterJSON.getEventFromJSON({ name: 'Multisport', startDate: 1700000000000, endDate: 1700007200000,
       activities: [activity(), activity(1)].map(item => ({ ...item.toJSON(), streams: [], laps: [], intensityZones: [] })), stats: {} }).setID('event');
+
     parsed.getActivities().forEach((item, index) => {
       item.setID(`incoming-${index}`);
       Object.assign(item, { sourceActivityKey: index ? 'first-source' : 'second-source' });
@@ -629,6 +696,7 @@ describe('shared import preservation', () => {
       state.activities.clear(); store('committed-id', parsed, { sourceActivityKey: 'committed-key' });
       await authorize(db, transaction);
       expect(parsed.getID()).toBe('legacy-0'); expect(parsed).not.toHaveProperty('sourceActivityKey');
+
       return Object.assign(vi.fn(), { sourceWriteId: 'attempt' });
     });
     await prepareImportedEventWrite('owner', event([parsed]));
@@ -648,22 +716,29 @@ describe('shared import preservation', () => {
     'reuploads through the real writer twice without adding duplicates and preserves live user edits (%j)', async provider => {
     if (provider) state.garminProvider = provider;
     store('source-based-id', activity(), { sourceActivityKey: 'saved-source-key', creator: { name: 'Custom watch' } });
+
     const savedEvent = { name: 'Custom title', description: 'Custom description', tags: ['My tag'],
       notes: 'Private notes', privacy: 'private', rpe: 7, feeling: 3 };
+
     let parent: Record<string, unknown> = savedEvent;
+
     const setDoc = vi.fn(async (path: string[], data: unknown) => {
       if (path[2] === 'activities') state.activities.set(path[3], preserveImportedActivityEdits(data as Record<string, unknown>, state.activities.get(path[3]) ?? null));
       else parent = preserveImportedEventEdits(data as Record<string, unknown>, parent);
     });
+
     const adapter: FirestoreAdapter = { setDoc, generateID: () => 'unexpected-new-id', createBlob: data => data,
       prepareTrainingLoad: async parsed => {
         await prepareImportedEventWrite('owner', parsed, authorize, provider);
         // An edit after the identity read must win over the parsed payload too.
         state.activities.get('source-based-id')!.creator = { name: 'Latest custom watch' };
+
         return async () => undefined;
       },
     };
+
     const writer = new EventWriter(adapter, undefined, undefined, { info: vi.fn(), warn: vi.fn(), error: vi.fn() });
+
     for (let attempt = 0; attempt < 2; attempt++) await writer.writeAllEventData('owner', event());
     expect([...state.activities.keys()]).toEqual(['source-based-id']);
     expect(state.activities.get('source-based-id')).toMatchObject({ sourceActivityKey: 'saved-source-key', creator: { name: 'Latest custom watch' } });

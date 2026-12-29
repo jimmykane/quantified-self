@@ -17,6 +17,7 @@ import {
 } from './provider-mapping';
 
 export type WahooWorkoutLocationV1 = 'indoor' | 'outdoor';
+
 export type WahooPlanTargetTypeV1 =
     | 'rpm'
     | 'rpe'
@@ -83,7 +84,9 @@ function truncateCodePoints(value: string, maximum: number): string {
 
 function assertNonEmpty(value: string, label: string): string {
     const normalized = value.trim();
+
     if (normalized.length === 0) throw new Error(`${label} must not be empty.`);
+
     return normalized;
 }
 
@@ -118,6 +121,7 @@ WahooPlanIntervalV1,
 
 function nativeReference(target: WorkoutTargetV1): { key: WahooReferenceHeaderKey; value: number } | null {
     if (target.mode !== 'relative') return null;
+
     switch (target.kind) {
         case 'heart-rate':
             return target.reference.kind === 'max-heart-rate'
@@ -140,6 +144,7 @@ function normalizedNativeReferenceValue(reference: { key: WahooReferenceHeaderKe
 
 function freezeRelativeTarget(target: Extract<WorkoutTargetV1, { mode: 'relative' }>): WahooPlanTargetV1 {
     const scale = (value: number, percent: number): number => value * percent / 100;
+
     switch (target.kind) {
         case 'heart-rate':
             return {
@@ -170,6 +175,7 @@ function freezeRelativeTarget(target: Extract<WorkoutTargetV1, { mode: 'relative
 
 function targetToWahoo(target: WorkoutTargetV1, context: WahooMappingContext): WahooPlanTargetV1 {
     if (target.mode === 'garmin-zone') throw new Error('Garmin power zones cannot be converted to watts.');
+
     if (target.mode === 'absolute') {
         switch (target.kind) {
             case 'heart-rate':
@@ -188,13 +194,17 @@ function targetToWahoo(target: WorkoutTargetV1, context: WahooMappingContext): W
     }
 
     const reference = nativeReference(target);
+
     if (reference === null) return freezeRelativeTarget(target);
     const existingReference = context.rawHeaderReferences[reference.key];
+
     if (existingReference !== undefined && existingReference !== reference.value) {
         return freezeRelativeTarget(target);
     }
+
     context.rawHeaderReferences[reference.key] = reference.value;
     context.headerReferences[reference.key] = normalizedNativeReferenceValue(reference);
+
     return {
         type: reference.key,
         low: target.minimumPercent / 100,
@@ -209,6 +219,7 @@ function collectReferenceRoundingIssues(
     const visit = (step: WorkoutStepV1, path: string): void => {
         step.targets.forEach((target, targetIndex) => {
             const reference = nativeReference(target);
+
             if (!reference || reference.key === 'threshold_speed' || Number.isInteger(reference.value)) return;
             issues.push({
                 severity: 'degraded',
@@ -218,22 +229,27 @@ function collectReferenceRoundingIssues(
             });
         });
     };
+
     structure.nodes.forEach((node, nodeIndex) => {
         if (node.kind === 'step') {
             visit(node, `$.nodes[${nodeIndex}]`);
+
             return;
         }
+
         node.steps.forEach((step, stepIndex) => visit(step, `$.nodes[${nodeIndex}].steps[${stepIndex}]`));
     });
 }
 
 function stepToWahoo(step: WorkoutStepV1, context: WahooMappingContext): WahooPlanIntervalV1 {
     const mappedTargets = step.targets.map(target => targetToWahoo(target, context));
+
     // A full-domain RPE target preserves an authored untargeted interval without
     // imposing a narrower performance constraint on the athlete.
     const targets: WahooPlanTargetV1[] = mappedTargets.length > 0
         ? mappedTargets
         : [{ type: 'rpe', low: 1, high: 10 }];
+
     return {
         ...(step.note ? { name: step.note } : {}),
         ...endingToTrigger(step.ending),
@@ -250,6 +266,7 @@ function structureToIntervals(
 ): WahooPlanIntervalV1[] {
     return structure.nodes.map(node => {
         if (node.kind === 'step') return stepToWahoo(node, context);
+
         return {
             exit_trigger_type: 'repeat',
             // Wahoo encodes repeats after the first pass; canonical count is total passes.
@@ -268,6 +285,7 @@ export function serializeWahooPlanJsonV1(
     const normalizedDescription = options.description?.trim();
     const additionalIssues: ProviderSerializationIssueV1[] = [];
     const sportProfile = wahooWorkoutSportProfileV1(structure.sport);
+
     // Preserve the old broad Running/Cycling serializer's explicit location option.
     // Exact subprofiles must match their native location.
     if (sportProfile && structure.sport !== ActivityTypes.Running && structure.sport !== ActivityTypes.Cycling
@@ -275,6 +293,7 @@ export function serializeWahooPlanJsonV1(
         additionalIssues.push({ severity: 'unsupported', code: 'unsupported_sport',
             path: '$.header.workout_type_location', message: `Wahoo ${structure.sport} requires its ${sportProfile.location === 0 ? 'indoor' : 'outdoor'} profile location.` });
     }
+
     if (normalizedDescription && codePointLength(normalizedDescription) > 5000) {
         additionalIssues.push({
             severity: 'degraded',
@@ -283,6 +302,7 @@ export function serializeWahooPlanJsonV1(
             message: 'Wahoo descriptions are limited to 5000 characters.',
         });
     }
+
     collectReferenceRoundingIssues(structure, additionalIssues);
 
     const resolved = resolveProviderSerializationIssuesV1({
@@ -291,10 +311,13 @@ export function serializeWahooPlanJsonV1(
         additionalIssues,
         allowDegraded: options.allowDegraded,
     });
+
     const context: WahooMappingContext = { headerReferences: {}, rawHeaderReferences: {} };
     const intervals = structureToIntervals(structure, context);
+
     if (!sportProfile) throw new Error('Unsupported Wahoo sport reached after compatibility validation.');
     const workoutTypeLocation: 0 | 1 = options.location === 'indoor' ? 0 : 1;
+
     const artifact: WahooPlanJsonV1 = {
         header: {
             name,
@@ -317,12 +340,16 @@ export function serializeWahooPlanJsonV1(
 export function serializeWahooStrengthPlanV1(detailsValue: unknown,
     options: Pick<SerializeWahooPlanOptionsV1, 'name' | 'allowDegraded'> & { sport?: ActivityTypes }): ProviderSerializationResultV1<WahooPlanJsonV1> {
     const details = parseStrengthWorkoutDetailsV1(detailsValue);
+
     const resolved = resolveProviderSerializationIssuesV1({ provider: 'wahoo',
         structure: projectStrengthWorkoutToV1(details, options.sport), strength: details, allowDegraded: true });
+
     const requiresApproval = resolved.issues.some(issue => issue.path.endsWith('.externalLoadKg') || issue.path === '$.sport');
+
     if (requiresApproval && !options.allowDegraded) {
         throw new ProviderWorkoutMappingError('wahoo', 'degradation-confirmation-required', resolved.issues);
     }
+
     const intervals: WahooPlanIntervalV1[] = [];
     details.exercises.forEach(exercise => exercise.sets.forEach((set, index) => {
         if (set.ending.kind !== 'time') throw new Error('Unsupported Wahoo strength ending after validation.');
@@ -330,10 +357,12 @@ export function serializeWahooStrengthPlanV1(detailsValue: unknown,
             ? '' : ` — load guidance: ${formatStrengthLoadKg(set.externalLoadKg)}`}`,
         exit_trigger_type: 'time', exit_trigger_value: set.ending.seconds, intensity_type: 'active',
         targets: [{ type: 'rpe', low: 1, high: 10 }] });
+
         if (set.restAfterSeconds !== undefined) intervals.push({ name: `Rest after ${exercise.name} — set ${index + 1}/${exercise.sets.length}`,
             exit_trigger_type: 'time', exit_trigger_value: set.restAfterSeconds, intensity_type: 'rest',
             targets: [{ type: 'rpe', low: 1, high: 10 }] });
     }));
+
     return { ...resolved, requiresApproval, artifact: { header: { name: assertNonEmpty(options.name, 'Wahoo plan name'),
         version: '1.0.0', description: 'Timed strength sets and rests. Exercise names and kilogram loads are instructions only; no native rep or load tracking.',
         workout_type_family: 6, workout_type_location: 0,

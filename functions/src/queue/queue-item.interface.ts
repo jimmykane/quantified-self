@@ -5,6 +5,7 @@ import { ActivityDeliveryRouteId, ActivityDeliverySource } from '../../../shared
 import { RouteDeliverySyncRouteId } from '../../../shared/route-delivery-sync-routes';
 import { SleepProvider } from '../../../shared/sleep';
 import type { GarminSupportedSummaryType } from '../garmin/health-summary-types';
+
 import DocumentReference = admin.firestore.DocumentReference;
 
 export interface QueueItemInterface {

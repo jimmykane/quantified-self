@@ -20,6 +20,7 @@ export const EVENT_DUPLICATE_THRESHOLD_MS = 100;
  */
 export async function generateEventID(userID: string, startDate: Date, thresholdMs: number = EVENT_DUPLICATE_THRESHOLD_MS): Promise<string> {
     const time = startDate.getTime();
+
     // When thresholdMs is 0, use exact timestamp (no bucketing)
     // Otherwise, bucket to allow for slight differences in start time (e.g. from different devices)
     const bucketedTime = thresholdMs > 0
@@ -27,6 +28,7 @@ export async function generateEventID(userID: string, startDate: Date, threshold
         : time;
 
     const parts = [userID, bucketedTime.toString()];
+
     return generateIDFromParts(parts);
 }
 
@@ -35,6 +37,7 @@ export async function generateEventID(userID: string, startDate: Date, threshold
  */
 export async function generateActivityID(eventID: string, index: number): Promise<string> {
     const parts = [eventID, index.toString()];
+
     return generateIDFromParts(parts);
 }
 
@@ -43,6 +46,7 @@ export async function generateActivityID(eventID: string, index: number): Promis
  */
 export async function generateActivityIDFromSourceKey(eventID: string, sourceActivityKey: string): Promise<string> {
     const parts = [eventID, sourceActivityKey];
+
     return generateIDFromParts(parts);
 }
 
@@ -61,5 +65,6 @@ export async function generateIDFromParts(parts: string[]): Promise<string> {
 
     const hashBuffer = await cryptoSubtle.digest('SHA-256', msgUint8);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
+
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }

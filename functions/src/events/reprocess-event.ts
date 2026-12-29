@@ -38,27 +38,36 @@ export const reprocessEvent = onCall({
 
   if (mode === 'correct_ascent' || mode === 'correct_elevation') {
     const data = request.data as ReprocessEventRequest;
+
     if (data.expectedOwner !== userID) throw new HttpsError('permission-denied', 'The recording owner changed. Sign in again.');
+
     if (Object.keys(data).some(key => !['eventId', 'mode', 'edit', 'expectedOwner'].includes(key)))
       throw new HttpsError('invalid-argument', 'Unexpected elevation correction fields.');
+
     if (mode === 'correct_elevation') {
       const elevation = await updateActivityElevation(userID, eventId, data.edit);
+
       return { eventId, mode, status: 'completed', elevation };
     }
+
     const ascent = await updateActivityAscent(userID, eventId, data.edit);
+
     return { eventId, mode, status: 'completed', ascent };
   }
+
   if (mode !== 'reimport' && mode !== 'regenerate') {
     throw new HttpsError('invalid-argument', 'mode must be either "reimport" or "regenerate".');
   }
 
   const eventSnapshot = await admin.firestore().doc(`users/${userID}/events/${eventId}`).get();
+
   if (!eventSnapshot.exists) {
     throw new HttpsError('not-found', `Event ${eventId} was not found for this user.`);
   }
 
   try {
     const result = await reparseEventFromOriginalFiles(userID, eventId, { mode });
+
     return {
       eventId,
       mode,

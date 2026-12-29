@@ -7,10 +7,12 @@ import { serializeWahooPlanJsonV1 } from './wahoo-plan.serializer';
 
 const rows = [[ActivityTypes.Yoga, 66, 'exact'], [ActivityTypes.EllipticalTrainer, 20, 'exact'],
   [ActivityTypes.CardioTraining, 43, 'degraded']] as const;
+
 const recipe = (sport: ActivityTypes): WorkoutStructureV1 => ({ version: 1, sport, nodes: [
   { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 30 }, targets: [], note: 'Move gently' },
   { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 30 }, targets: [] },
 ] });
+
 const options = { name: 'Fitness fixture', description: 'Fitness fixture', location: 'indoor' as const, allowDegraded: true };
 
 describe('Wahoo fitness workout profiles', () => {
@@ -24,6 +26,7 @@ describe('Wahoo fitness workout profiles', () => {
       { exit_trigger_type: 'time', exit_trigger_value: 30, targets: [{ type: 'rpe', low: 1, high: 10 }] },
       { exit_trigger_type: 'time', exit_trigger_value: 30, intensity_type: 'rest', targets: [{ type: 'rpe', low: 1, high: 10 }] },
     ]);
+
     if (level === 'degraded') expect(() => serializeWahooPlanJsonV1(structure, { ...options, allowDegraded: false })).toThrow();
     else expect(() => serializeWahooPlanJsonV1(structure, { ...options, allowDegraded: false })).not.toThrow();
     expect(() => serializeWahooPlanJsonV1(structure, { ...options, location: 'outdoor' })).toThrow();
@@ -40,6 +43,7 @@ describe('Wahoo fitness workout profiles', () => {
       expect(assessPlannedWorkoutProviderMappingV1('wahoo', structure).level).toBe('unsupported');
       expect(() => serializeWahooPlanJsonV1(structure, options)).toThrow();
     }
+
     const structure = recipe(sport);
     structure.nodes = [{ kind: 'step', id: 'target', purpose: 'work', ending: { kind: 'time', seconds: 30 },
       targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 100, maximumBpm: 130 }] }];

@@ -22,15 +22,19 @@ export async function observeMcpBadRequest(
 ): Promise<Response> {
   if (response.status !== 400 || !observe) return response;
   let rpcErrorCode: number | null = null;
+
   try {
     const body = await response.clone().json();
+
     if (typeof body?.error?.code === 'number' && BAD_REQUEST_REASONS.has(body.error.code)) {
       rpcErrorCode = body.error.code;
     }
   } catch { /* A non-JSON error response still needs a safe fallback diagnostic. */ }
+
   try {
     observe({ reason: rpcErrorCode === null ? 'unclassified_bad_request' : BAD_REQUEST_REASONS.get(rpcErrorCode)!, rpcErrorCode });
   } catch { /* Logging must not change the response or retry behavior. */ }
+
   return response;
 }
 
@@ -45,6 +49,7 @@ export function createMcpTransportHandler(
     // Modern clients must not discover a subscription capability we cannot
     // provide from an ephemeral, request-scoped Firebase Function handler.
     server.server.registerCapabilities({ tools: { listChanged: false } });
+
     return server;
   }, {
     legacy: 'reject',
@@ -52,6 +57,7 @@ export function createMcpTransportHandler(
     // This endpoint is request/response-only, never a long-lived subscription.
     maxSubscriptions: 0,
   });
+
   return {
     close: modern.close,
     async fetch(request: globalThis.Request, options?: McpHandlerRequestOptions): Promise<Response> {
@@ -60,14 +66,19 @@ export function createMcpTransportHandler(
       if (!await isLegacyRequest(request, options?.parsedBody)) {
         return observeMcpBadRequest(await modern.fetch(request, options), onbadrequest);
       }
+
       const server = factory();
+
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
       });
+
       transport.onerror = onerror;
+
       try {
         await server.connect(transport);
+
         return await observeMcpBadRequest(await transport.handleRequest(request, options), onbadrequest);
       } finally {
         await transport.close().catch(() => undefined);

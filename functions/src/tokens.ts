@@ -45,8 +45,11 @@ import {
   toWahooRefreshFailureError,
 } from './wahoo/refresh-recovery';
 import { resolveSuuntoProviderUserIdFromTokenResponse } from './suunto/auth/token-identity';
+
 import QueryDocumentSnapshot = admin.firestore.QueryDocumentSnapshot;
+
 import DocumentSnapshot = admin.firestore.DocumentSnapshot;
+
 import QuerySnapshot = admin.firestore.QuerySnapshot;
 
 export { TerminalServiceAuthError } from './service-auth-lifecycle';
@@ -113,6 +116,7 @@ class COROSTokenRefreshRejectedError extends Error {
 
   constructor(providerCode: string) {
     super('COROS token refresh was rejected.');
+
     if (providerCode === '5006') this.statusCode = 401;
     this.data = {
       error: providerCode || 'invalid_response',
@@ -125,6 +129,7 @@ class COROSTokenRefreshRejectedError extends Error {
 export async function refreshTokens(querySnapshot: QuerySnapshot, serviceName: ServiceNames) {
   logger.info(`Found ${querySnapshot.size} auth tokens to process`);
   let count = 0;
+
   for (const authToken of querySnapshot.docs) {
     try {
       await getTokenData(authToken, serviceName, true);
@@ -135,9 +140,11 @@ export async function refreshTokens(querySnapshot: QuerySnapshot, serviceName: S
         logger.warn(`Skipping stale ${serviceName} token refresh for ${authToken.id} because service disconnect is pending.`);
         continue;
       }
+
       logger.error(`Error parsing token #${count} of ${querySnapshot.size} and id ${authToken.id}`, e);
     }
   }
+
   logger.info(`Parsed ${count} auth tokens out of ${querySnapshot.size}`);
 }
 
@@ -173,12 +180,14 @@ function expectedActiveOAuthCredentialGeneration(
   // token generation; multi-account providers may instead supply the root
   // revision captured when their work began.
   if (options.expectedDisconnectOperationGeneration) return undefined;
+
   if (options.expectedActiveOAuthCredentialGeneration !== undefined) {
     return options.expectedActiveOAuthCredentialGeneration;
   }
 
   if (serviceName !== ServiceNames.COROSAPI && serviceName !== ServiceNames.GoogleHealthAPI) return undefined;
   const tokenData = doc.data() as Record<string, unknown> | undefined;
+
   return typeof tokenData?.tokenCredentialGeneration === 'string'
     && tokenData.tokenCredentialGeneration.trim().length > 0
     ? tokenData.tokenCredentialGeneration.trim()
@@ -198,16 +207,19 @@ async function assertTokenUseAllowedForUser(
   > = {},
 ): Promise<void> {
   const firebaseUserID = getFirebaseUserIDForTokenDocument(doc);
+
   if (!firebaseUserID) {
     if (options.opaqueTelemetry) {
       logger.warn('[ServiceAuth] Provider token has no Firebase user root.', { serviceName, phase });
     } else {
       logger.warn(`Skipping deletion guard for ${serviceName} token ${doc.id} during ${phase}; token document has no Firebase user root.`);
     }
+
     return;
   }
 
   const deletionGuard = await getUserDeletionGuardState(admin.firestore(), firebaseUserID);
+
   if (deletionGuard.shouldSkip) {
     if (options.opaqueTelemetry) {
       logger.warn('[ServiceAuth] Skipping provider token use because account deletion is in progress.', {
@@ -219,11 +231,13 @@ async function assertTokenUseAllowedForUser(
         `Skipping ${serviceName} token refresh for ${doc.id} during ${phase} because user ${firebaseUserID} is missing or deletion is in progress.`,
       );
     }
+
     throw new TokenRefreshSkippedForDeletedUserError(firebaseUserID, serviceName, doc.id, phase);
   }
 
   const tokenRootData = await getServiceDisconnectPendingData(firebaseUserID, serviceName);
   const expectedRootGeneration = expectedActiveOAuthCredentialGeneration(doc, serviceName, options);
+
   if (expectedRootGeneration !== undefined
     && !doesOAuthCredentialGenerationAuthorizeToken(
       tokenRootData as Record<string, unknown> | null,
@@ -240,6 +254,7 @@ async function assertTokenUseAllowedForUser(
       'inactive_oauth_credential',
     );
   }
+
   if (!doesServiceDisconnectOperationPermitTokenUse(
     tokenRootData,
     options.expectedDisconnectOperationGeneration,
@@ -254,6 +269,7 @@ async function assertTokenUseAllowedForUser(
         `Skipping ${serviceName} token use for ${doc.id} during ${phase} because another disconnect lifecycle owns user ${firebaseUserID}.`,
       );
     }
+
     throw new TokenUseSkippedForPendingDisconnectError(firebaseUserID, serviceName, doc.id, phase);
   }
 
@@ -268,6 +284,7 @@ async function assertTokenUseAllowedForUser(
         `Skipping ${serviceName} token use for ${doc.id} during ${phase} because service disconnect is pending for user ${firebaseUserID}.`,
       );
     }
+
     throw new TokenUseSkippedForPendingDisconnectError(firebaseUserID, serviceName, doc.id, phase);
   }
 
@@ -300,17 +317,22 @@ export async function getTokenData(
 ): Promise<SuuntoAPIAuth2ServiceTokenInterface | COROSAPIAuth2ServiceTokenInterface | GarminAPIAuth2ServiceTokenInterface | WahooAPIAuth2ServiceTokenInterface | GoogleHealthToken> {
   if (serviceName === ServiceNames.GoogleHealthAPI) options = { ...options, opaqueTelemetry: true };
   const execution = currentHistoryExecution();
+
   if (execution) {
     await execution.beforeRequest();
+
     if (doc.ref.path !== execution.tokenPath) throw new HistoryLifecycleChangedError();
   }
+
   const serviceConfig = getServiceAdapter(serviceName, true);
   const serviceTokenData = <Auth2ServiceTokenInterface | undefined>doc.data();
+
   if (!serviceTokenData) {
     throw new Error(options.opaqueTelemetry
       ? `Missing ${serviceName} token data.`
       : `Missing ${serviceName} token data for ${doc.id}`);
   }
+
   // doc.data() is never undefined for query doc snapshots
   const token = serviceConfig.getOAuth2Client(true).createToken({
     'access_token': serviceTokenData.accessToken,
@@ -320,11 +342,13 @@ export async function getTokenData(
 
   if (!token.expired() && !forceRefreshAndSave) {
     await assertTokenUseAllowedForUser(doc, serviceName, 'before_return', options);
+
     if (options.opaqueTelemetry) {
       logger.info('[ServiceAuth] Provider token is unexpired; provider access has not been verified.', { serviceName });
     } else {
       logger.info(`Token is not expired won't refresh ${doc.id}`);
     }
+
     switch (serviceName) {
       default:
         throw new Error('Not Implemented');
@@ -400,27 +424,34 @@ export async function getTokenData(
 
   await assertTokenUseAllowedForUser(doc, serviceName, 'before_refresh', options);
   const firebaseUserID = getFirebaseUserIDForTokenDocument(doc);
+
   if (serviceName === ServiceNames.WahooAPI && firebaseUserID) {
     await assertWahooRefreshAllowed(firebaseUserID);
   }
 
   const initialCredential = getTokenCredentialSnapshot(serviceTokenData as unknown as Record<string, unknown>);
   const expectedRootGeneration = expectedActiveOAuthCredentialGeneration(doc, serviceName, options);
+
   const claimResult = await claimTokenRefresh(doc.ref, initialCredential, {
     expectedDisconnectOperationGeneration: options.expectedDisconnectOperationGeneration,
     ...(expectedRootGeneration !== undefined
       ? { expectedActiveOAuthCredentialGeneration: expectedRootGeneration }
       : {}),
   });
+
   if (claimResult.kind === 'skipped_user_deletion') {
     const userID = getFirebaseUserIDForTokenDocument(doc);
+
     if (userID) {
       throw new TokenRefreshSkippedForDeletedUserError(userID, serviceName, doc.id, 'before_refresh');
     }
+
     throw new TokenRefreshSupersededError(serviceName, doc.id);
   }
+
   if (claimResult.kind === 'skipped_service_disconnect') {
     const userID = getFirebaseUserIDForTokenDocument(doc);
+
     if (userID) {
       throw new TokenUseSkippedForPendingDisconnectError(
         userID,
@@ -430,8 +461,10 @@ export async function getTokenData(
         claimResult.reason,
       );
     }
+
     throw new TokenRefreshSupersededError(serviceName, doc.id);
   }
+
   if (claimResult.kind === 'superseded') {
     return retryWithLatestTokenSnapshot(
       claimResult.snapshot as DocumentSnapshot | null,
@@ -440,15 +473,18 @@ export async function getTokenData(
       options,
     );
   }
+
   if (claimResult.kind === 'busy') {
     const latestSnapshot = await doc.ref.get();
     const latestData = latestSnapshot.data() as Record<string, unknown> | undefined;
+
     if (
       latestSnapshot.exists
       && !areTokenCredentialSnapshotsEqual(getTokenCredentialSnapshot(latestData), initialCredential)
     ) {
       return retryWithLatestTokenSnapshot(latestSnapshot, serviceName, doc.id, options);
     }
+
     throw new TokenRefreshInProgressError(serviceName, doc.id);
   }
 
@@ -458,6 +494,7 @@ export async function getTokenData(
   // OAuth replacement.
   const refreshDoc = await doc.ref.get();
   const refreshTokenData = refreshDoc.data() as Auth2ServiceTokenInterface | undefined;
+
   if (
     !refreshDoc.exists
     || !refreshTokenData
@@ -472,8 +509,10 @@ export async function getTokenData(
         ? { expectedActiveOAuthCredentialGeneration: expectedRootGeneration }
         : {}),
     });
+
     return retryWithLatestTokenSnapshot(refreshDoc.exists ? refreshDoc : null, serviceName, doc.id, options);
   }
+
   const refreshToken = serviceConfig.getOAuth2Client(true).createToken({
     'access_token': refreshTokenData.accessToken,
     'refresh_token': refreshTokenData.refreshToken,
@@ -481,25 +520,31 @@ export async function getTokenData(
   });
 
   let releaseClaim = true;
+
   try {
     await assertTokenUseAllowedForUser(refreshDoc, serviceName, 'before_refresh', options);
+
     const wahooRefreshLifecycleGuard = serviceName === ServiceNames.WahooAPI && firebaseUserID
       ? await assertWahooRefreshAllowed(firebaseUserID)
       : null;
 
     let responseToken: any;
     await options.beforeRefreshRequest?.();
+
     try {
       responseToken = await refreshToken.refresh({}, {
         timeout: TOKEN_REFRESH_REQUEST_TIMEOUT_MS,
       });
+
       if (serviceName === ServiceNames.COROSAPI) {
         const resultCode = `${responseToken.token.result ?? ''}`.trim();
         const message = `${responseToken.token.message ?? ''}`.trim();
+
         if (!/^0+$/.test(resultCode) || message !== 'OK') {
           throw new COROSTokenRefreshRejectedError(resultCode);
         }
       }
+
       if (options.opaqueTelemetry) {
         logger.info('[ServiceAuth] Successfully refreshed provider token.', { serviceName });
       } else {
@@ -562,6 +607,7 @@ export async function getTokenData(
           const terminalOriginalError = serviceName === ServiceNames.WahooAPI
             ? new Error('Wahoo token refresh failed.')
             : e;
+
           const resolution: TerminalServiceAuthFailureResolution = options.opaqueTelemetry
             ? await handleTerminalServiceAuthFailure(
               refreshDoc,
@@ -578,6 +624,7 @@ export async function getTokenData(
               failure,
               terminalOriginalError,
             );
+
           if (resolution.kind === 'retry_with_latest_snapshot') {
             if (options.opaqueTelemetry) {
               logger.info('[ServiceAuth] Retrying provider token with a newer stored snapshot.', { serviceName });
@@ -588,8 +635,10 @@ export async function getTokenData(
             // Observe rejection before the asynchronous refresh-lease release in finally.
             return await retryWithLatestTokenSnapshot(resolution.latestSnapshot, serviceName, doc.id, options);
           }
+
           throw resolution.error;
         }
+
         throw new TerminalServiceAuthError(
           serviceName,
           getFirebaseUserIDForTokenDocument(refreshDoc),
@@ -600,12 +649,14 @@ export async function getTokenData(
           serviceName === ServiceNames.WahooAPI ? new Error('Wahoo token refresh failed.') : e,
         );
       }
+
       throw e;
     }
 
     let newToken;
     const date = new Date();
     const refreshCompletedAtMs = Date.now();
+
     switch (serviceName) {
       default:
         throw new Error('Not implemented');
@@ -614,6 +665,7 @@ export async function getTokenData(
           responseToken.token as Record<string, unknown>,
           typeof refreshTokenData.userName === 'string' ? refreshTokenData.userName : null,
         );
+
         newToken = <SuuntoAPIAuth2ServiceTokenInterface>{
           serviceName,
           accessToken: responseToken.token.access_token,
@@ -627,6 +679,7 @@ export async function getTokenData(
         };
         break;
       }
+
       case ServiceNames.GarminAPI:
         newToken = <GarminAPIAuth2ServiceTokenInterface>{
           serviceName,
@@ -672,6 +725,7 @@ export async function getTokenData(
     }
 
     await assertTokenUseAllowedForUser(refreshDoc, serviceName, 'before_persist', options);
+
     const persistResult = await persistTokenRefresh(
       doc.ref,
       claimResult.leaseOwner,
@@ -700,20 +754,26 @@ export async function getTokenData(
           : {}),
       },
     );
+
     if (persistResult.kind === 'persisted') {
       releaseClaim = false;
+
       if (options.opaqueTelemetry) {
         logger.info('[ServiceAuth] Successfully saved refreshed provider token.', { serviceName });
       } else {
         logger.info(`Successfully saved refreshed token ${refreshDoc.id}`);
       }
+
       return newToken;
     }
+
     if (persistResult.kind === 'skipped_user_deletion') {
       const userID = getFirebaseUserIDForTokenDocument(refreshDoc);
+
       if (userID) {
         throw new TokenRefreshSkippedForDeletedUserError(userID, serviceName, refreshDoc.id, 'before_persist');
       }
+
       throw new TokenRefreshSupersededError(serviceName, doc.id);
     }
 

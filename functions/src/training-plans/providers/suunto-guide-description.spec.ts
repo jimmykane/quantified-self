@@ -8,6 +8,7 @@ const recipe = { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'repe
   steps: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 1609.344 },
     targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 150 }], note: 'Keep <steady>\n[not a link](https://example.com)' },
   { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 75 }, targets: [] }] }] };
+
 const options = { name: 'Test', owner: 'QS', url: 'https://quantified-self.io/training/plans', localDate: '2026-10-11',
   sourceWorkoutId: 'test', allowDegraded: true };
 
@@ -19,8 +20,10 @@ describe('Suunto app-only Guide preview', () => {
           maximumMetersPerSecond: 500 / 105 },
       ] },
     ] };
+
     const before = structuredClone(structure);
     const guide = serializeSuuntoGuideJsonV1(structure, options).artifact;
+
     for (const units of [undefined, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, paceUnits: [PaceUnits.MinutesPerMile] })]) {
       const text = suuntoGuideDescription(structure, 'Rowing', units);
       expect(text).toContain('Virtual Rowing');
@@ -28,6 +31,7 @@ describe('Suunto app-only Guide preview', () => {
       expect(text).not.toMatch(/min\/k?mi?/);
       expect(withSuuntoGuideDescription(guide, text).steps).toEqual(guide.steps);
     }
+
     expect(structure).toEqual(before);
   });
 
@@ -50,6 +54,7 @@ describe('Suunto app-only Guide preview', () => {
     const input = { version: 1, sport: ActivityTypes.Walking, nodes: [
       { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'manual' }, targets: [] },
       { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 15, allowEarlyLap: true }, targets: [] }] };
+
     const text = suuntoGuideDescription(input, 'Walk');
     expect(text).toContain('Press Lap to finish');
     expect(text).toContain('15s or Lap');
@@ -57,8 +62,10 @@ describe('Suunto app-only Guide preview', () => {
   it('preserves complete strength sets and owner-unit loads', () => {
     const structure = { version: 1, sport: ActivityTypes.StrengthTraining, nodes: [
       { kind: 'step', id: 'set-1', purpose: 'work', ending: { kind: 'manual' }, targets: [] }] };
+
     const details = { version: 1, revision: 1, workoutId: 'test', exercises: [{ id: 'exercise', name: 'Squat', sets: [
       { id: 'set', ending: { kind: 'repetitions', repetitions: 8 }, externalLoadKg: 10, restAfterSeconds: 15 }] }] };
+
     const text = suuntoGuideDescription(structure, 'Strength', normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds }), details);
     expect(text).toContain('Squat'); expect(text).toContain('8 reps'); expect(text).toContain('lb'); expect(text).toContain('Rest · 15s');
   });

@@ -66,6 +66,7 @@ describe('MCP Sports Lib metric catalog', () => {
     const descriptor = resolveSportsLibNumericMetric(type);
     expect(descriptor).toMatchObject({ type, unit, unitSystem: 'imperial' });
     expect(resolveAvailableSportsLibMetrics([{}])).not.toContainEqual(descriptor);
+
     for (const value of [0, 5]) {
       const stat = DynamicDataLoader.getDataInstanceFromDataType(type, value);
       const json = JSON.parse(JSON.stringify(stat.toJSON()));
@@ -85,16 +86,20 @@ describe('MCP Sports Lib metric catalog', () => {
       'R-R SDNN': 'ms', 'R-R pNN50': '%', 'R-R DFA Alpha1 Median': '',
       'R-R DFA Alpha1 Minimum': '', 'R-R DFA Alpha1 Maximum': '', 'R-R DFA Window Count': 'count',
     };
+
     const catalog = buildSportsLibNumericMetricCatalog().filter(metric => metric.type.startsWith('R-R '));
     expect(Object.fromEntries(catalog.map(metric => [metric.type, metric.unit]))).toEqual(expected);
     expect(resolveAvailableSportsLibMetrics([{}]).filter(metric => metric.type.startsWith('R-R '))).toEqual([]);
+
     for (const metric of catalog) {
       expect(resolveAvailableSportsLibMetrics([{ [metric.type]: 0 }])).toContainEqual(metric);
       expect(projectSportsLibNumericMetricValue(metric.type, 0)).toBe(0);
+
       for (const invalid of [null, NaN, Infinity, '', '42']) {
         expect(projectSportsLibNumericMetricValue(metric.type, invalid)).toBeNull();
       }
     }
+
     expect(projectSportsLibNumericMetricValue('IBI', [800, 900])).toBeNull();
     expect(resolveSportsLibNumericMetric('sampleTimes')).toBeNull();
   });
@@ -107,14 +112,17 @@ describe('MCP Sports Lib metric catalog', () => {
     const distance = resolveSportsLibNumericMetric('Estimated Sustainable Distance');
     expect(resolveSportsLibNumericMetric('EnergySense Sustainable Distance')).toEqual(distance);
     expect(resolveSportsLibNumericMetric('EnergySense Sustainable Distance', new Map())).toBeNull();
+
     if (distance) {
       expect(distance).toMatchObject({ type: 'Estimated Sustainable Distance', unit: 'm' });
       expect(resolveAvailableSportsLibMetrics([{}])).not.toContainEqual(distance);
       expect(resolveAvailableSportsLibMetrics([{ 'Estimated Sustainable Distance': 0 }])).toContainEqual(distance);
       expect(projectSportsLibNumericMetricValue(distance.type, 0)).toBe(0);
+
       for (const invalid of [null, '', '0', -1, Infinity, NaN]) {
         expect(projectSportsLibNumericMetricValue(distance.type, invalid)).toBeNull();
       }
+
       expect(getSportsLibNumericMetricCatalog().filter(metric => metric.type === distance.type)).toHaveLength(1);
     }
   });
@@ -174,6 +182,7 @@ describe('MCP Sports Lib metric catalog', () => {
       DataContactTimeToFlightTimeRatioMin,
       DataContactTimeToFlightTimeRatioMax,
     ];
+
     for (const DataClass of runningDynamicsFamilies) {
       expect(resolveSportsLibNumericMetric(DataClass.type)).toEqual({
         type: DataClass.type,
@@ -187,6 +196,7 @@ describe('MCP Sports Lib metric catalog', () => {
   it('canonicalizes Sports Lib aliases through DynamicDataLoader', () => {
     const alias = Object.keys(DynamicDataLoader.dataTypeMinDataType)
       .find(type => DynamicDataLoader.dataTypeMinDataType[type] !== type);
+
     expect(alias).toBeTruthy();
 
     const canonicalClass = DynamicDataLoader.getDataClassFromDataType(alias!);
@@ -204,9 +214,11 @@ describe('MCP Sports Lib metric catalog', () => {
   it('keeps 20.3 Health and sleep storage classes out of generic activity metrics', () => {
     expect(MCP_NON_ACTIVITY_SPORTS_LIB_TYPES).toHaveLength(45);
     expect(new Set(MCP_NON_ACTIVITY_SPORTS_LIB_TYPES).size).toBe(45);
+
     for (const type of MCP_NON_ACTIVITY_SPORTS_LIB_TYPES) {
       expect(resolveSportsLibNumericMetric(type)).toBeNull();
     }
+
     expect(buildSportsLibNumericMetricCatalog({ DataActiveEnergy, DataSleepDuration })).toEqual([]);
   });
 
@@ -242,6 +254,7 @@ describe('MCP Sports Lib metric catalog', () => {
         [DataDiveAscentRateAvg.type]: 0.044,
       },
     ]);
+
     const availableTypes = available.map(metric => metric.type);
 
     expect(availableTypes).toEqual(

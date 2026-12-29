@@ -22,7 +22,9 @@ import {
 } from './provider-mapping';
 
 export type CorosWorkoutTypeV1 = 'run' | 'bike' | 'trailRun' | 'swim' | 'strength';
+
 export type CorosIntensityClassV1 = 'WarmUp' | 'CoolDown' | 'Active' | 'Rest';
+
 export type CorosIntensityTargetUnitV1 =
     | 'PercentOfFtp'
     | 'PercentOfThresholdHr'
@@ -32,12 +34,14 @@ export type CorosIntensityTargetUnitV1 =
     | 'RangeOfThresholdHr'
     | 'RangeOfThresholdSpeed'
     | 'ValueOfEquipmentWeight';
+
 export type CorosLengthV1 =
     | { Unit: 'Second'; Value: number }
     | { Unit: 'Meter'; Value: number }
     | { Unit: 'EndManually' }
     | { Unit: 'Repetition'; Value: number }
     | { Unit: 'Reps'; Value: number };
+
 export type CorosIntensityTargetV1 = [] | {
     Unit: CorosIntensityTargetUnitV1;
     Value?: number;
@@ -96,7 +100,9 @@ export interface SerializeCorosTrainingPlanOptionsV1 {
 
 function requiredText(value: string, label: string): string {
     const normalized = value.trim();
+
     if (normalized.length === 0) throw new Error(`${label} must not be empty.`);
+
     return normalized;
 }
 
@@ -104,33 +110,45 @@ function positiveCorosInteger(value: number, label: string): number {
     if (!Number.isSafeInteger(value) || value <= 0 || value > 2_147_483_647) {
         throw new Error(`${label} must be a positive signed 32-bit integer.`);
     }
+
     return value;
 }
 
 function normalizeCorosLocalDateTime(value: string): string {
     const normalized = requiredText(value, 'COROS last-modified datetime');
     const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$/.exec(normalized);
+
     if (!match) {
         throw new Error('COROS last-modified datetime must use YYYY-MM-DDTHH:mm:ss or millisecond precision.');
     }
+
     normalizeTrainingLocalDate(match[1]);
     const hour = Number(match[2]);
     const minute = Number(match[3]);
     const second = Number(match[4]);
+
     if (hour > 23 || minute > 59 || second > 59) {
         throw new Error('COROS last-modified datetime contains an invalid time.');
     }
+
     return normalized;
 }
 
 function sportToCoros(sport: ActivityTypes): CorosWorkoutTypeV1 {
     sport = plannedWorkoutSportAliasV1('coros', sport);
+
     if (sport === ActivityTypes.StrengthTraining) return 'strength';
+
     if (sport === ActivityTypes.Swimming) return 'swim';
+
     if (sport === ActivityTypes.Running) return 'run';
+
     if (sport === ActivityTypes.TrailRunning) return 'trailRun';
+
     if ((COROS_FOLDED_RUNNING_WORKOUT_SPORTS_V1 as readonly ActivityTypes[]).includes(sport)) return 'run';
+
     if (sport === ActivityTypes.Cycling) return 'bike';
+
     if ((COROS_FOLDED_CYCLING_WORKOUT_SPORTS_V1 as readonly ActivityTypes[]).includes(sport)) return 'bike';
     throw new Error(`Unsupported COROS sport reached after compatibility validation: ${sport}.`);
 }
@@ -191,6 +209,7 @@ function frozenRelativeRange(target: Extract<WorkoutTargetV1, { mode: 'relative'
     maximum: number;
 } {
     const scale = (value: number, percent: number): number => value * percent / 100;
+
     switch (target.kind) {
         case 'heart-rate':
             return {
@@ -230,7 +249,9 @@ function percentTarget(
 ): Exclude<CorosIntensityTargetV1, []> {
     const roundedMinimum = Math.round(minimum);
     const roundedMaximum = Math.round(maximum);
+
     if (roundedMinimum === roundedMaximum) return { Unit: unit, Value: roundedMinimum };
+
     return { Unit: unit, MinValue: roundedMinimum, MaxValue: roundedMaximum };
 }
 
@@ -245,14 +266,17 @@ function targetToCoros(target: WorkoutTargetV1 | undefined): {
     }
 
     if (target.mode === 'garmin-zone') throw new Error('Garmin power zones cannot be converted to watts.');
+
     if (target.mode === 'absolute') {
         const range = absoluteRange(target);
+
         const units = {
             'heart-rate': 'RangeOfThresholdHr',
             power: 'RangeOfFtp',
             speed: 'RangeOfThresholdSpeed',
             cadence: 'RangeOfCandence',
         } as const;
+
         return {
             Ftp: 0,
             ThresholdHr: 0,
@@ -273,6 +297,7 @@ function targetToCoros(target: WorkoutTargetV1 | undefined): {
             ),
         };
     }
+
     if (target.kind === 'power' && target.reference.kind === 'functional-threshold-power') {
         return {
             Ftp: target.reference.watts,
@@ -281,6 +306,7 @@ function targetToCoros(target: WorkoutTargetV1 | undefined): {
             IntensityTarget: percentTarget('PercentOfFtp', target.minimumPercent, target.maximumPercent),
         };
     }
+
     if (target.kind === 'speed') {
         return {
             Ftp: 0,
@@ -295,11 +321,13 @@ function targetToCoros(target: WorkoutTargetV1 | undefined): {
     }
 
     const range = frozenRelativeRange(target);
+
     const unit = target.kind === 'heart-rate'
         ? 'RangeOfThresholdHr'
         : target.kind === 'power'
             ? 'RangeOfFtp'
             : 'RangeOfCandence';
+
     return {
         Ftp: 0,
         ThresholdHr: 0,
@@ -322,6 +350,7 @@ function stepToCoros(step: CanonicalWorkoutStepV1): CorosTrainingStepV1 {
 function structureToCorosNodes(structure: WorkoutStructureV1): CorosTrainingNodeV1[] {
     return structure.nodes.map(node => {
         if (node.kind === 'step') return stepToCoros(node);
+
         return {
             Type: 'Repetition',
             Length: { Unit: 'Repetition', Value: node.count },
@@ -346,7 +375,9 @@ function collectCorosRoundingIssues(
                 message: 'COROS requires integer step lengths, so this value will be rounded.',
             });
         }
+
         const target = step.targets[0];
+
         if (
             target?.mode === 'relative'
             && (!Number.isInteger(target.minimumPercent) || !Number.isInteger(target.maximumPercent))
@@ -363,8 +394,10 @@ function collectCorosRoundingIssues(
     structure.nodes.forEach((node, nodeIndex) => {
         if (node.kind === 'step') {
             visit(node, `$.nodes[${nodeIndex}]`);
+
             return;
         }
+
         node.steps.forEach((step, stepIndex) => visit(step, `$.nodes[${nodeIndex}].steps[${stepIndex}]`));
     });
 }
@@ -388,9 +421,11 @@ export function serializeCorosTrainingPlanV1(
         additionalIssues,
         allowDegraded: options.allowDegraded,
     });
+
     const workoutId = options.workoutId !== undefined
         ? positiveCorosInteger(options.workoutId, 'COROS workout ID')
         : createStableProviderIntegerId('coros', requiredText(options.sourceWorkoutId ?? '', 'COROS source workout ID'));
+
     const workout: CorosTrainingWorkoutV1 = {
         ...(description ? { Description: description } : {}),
         LastModifiedDate: lastModifiedDate,
@@ -400,6 +435,7 @@ export function serializeCorosTrainingPlanV1(
         WorkoutType: sportToCoros(structure.sport),
         Structure: structureToCorosNodes(structure),
     };
+
     return {
         ...resolved,
         artifact: {
@@ -417,13 +453,18 @@ export function serializeCorosStrengthPlanV1(
     options: SerializeCorosTrainingPlanOptionsV1 & { sport?: ActivityTypes },
 ): ProviderSerializationResultV1<CorosTrainingPlanPushDataV1> {
     const details: StrengthWorkoutDetailsV1 = parseStrengthWorkoutDetailsV1(detailsValue);
+
     const resolved = resolveProviderSerializationIssuesV1({ provider: 'coros',
         structure: projectStrengthWorkoutToV1(details, options.sport), strength: details, allowDegraded: options.allowDegraded });
+
     const athleteId = positiveCorosInteger(options.athleteId, 'COROS athlete ID');
+
     const workoutId = options.workoutId !== undefined
         ? positiveCorosInteger(options.workoutId, 'COROS workout ID')
         : createStableProviderIntegerId('coros', requiredText(options.sourceWorkoutId ?? details.workoutId, 'COROS source workout ID'));
+
     const localDate = normalizeTrainingLocalDate(options.localDate);
+
     const structure: CorosTrainingStepV1[] = details.exercises.flatMap(exercise => exercise.sets.map((set, index) => ({
         Type: 'Step' as const,
         IntensityClass: 'Active' as const,
@@ -440,6 +481,7 @@ export function serializeCorosStrengthPlanV1(
             ? [] as []
             : { Unit: 'ValueOfEquipmentWeight' as const, Value: set.externalLoadKg },
     })));
+
     return {
         ...resolved,
         artifact: { AthleteId: athleteId, StartDate: localDate, EndDate: localDate,

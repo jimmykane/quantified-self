@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { observeReparseQueue } from '../reparse/monitoring-probe';
+
 vi.mock('../reparse/monitoring-probe', async importOriginal => ({
     ...await importOriginal<typeof import('../reparse/monitoring-probe')>(), observeReparseQueue: vi.fn().mockResolvedValue(undefined),
 }));
@@ -11,6 +12,7 @@ const hoisted = vi.hoisted(() => {
         enqueueLimit: 10,
         uidAllowlist: [] as string[],
     };
+
     const mockCheckpointGet = vi.fn();
     const mockCheckpointSet = vi.fn();
     const mockProcessingQueryGet = vi.fn();
@@ -70,6 +72,7 @@ function makeRouteDoc(path = 'users/user-1/routes/route-1', data: Record<string,
             }),
         }),
     };
+
     return {
         id: path.split('/').pop(),
         ref,
@@ -290,10 +293,12 @@ describe('scheduleSportsLibRouteReparseScan', () => {
 
     it('passes scheduled time through and observes hourly even with discovery disabled', async () => {
         const handler = scheduleSportsLibRouteReparseScan as unknown as (event: { scheduleTime: string }) => Promise<void>;
+
         // Production's interval job is offset to :06, not aligned with the activity job's :00.
         for (let minute = 6; minute < 60; minute += 10) {
             await handler({ scheduleTime: `2026-10-19T09:${String(minute).padStart(2, '0')}:00Z` });
         }
+
         expect(hoisted.mockProcessingQueryGet).not.toHaveBeenCalled();
         expect(hoisted.mockEnqueueRouteTask).not.toHaveBeenCalled();
         expect(observeReparseQueue).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({

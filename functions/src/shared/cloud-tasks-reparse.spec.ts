@@ -3,6 +3,7 @@ import { enqueueSportsLibReparseHeavyTask, enqueueSportsLibReparseTask, enqueueS
 
 const hoisted = vi.hoisted(() => {
     const mockTaskQueue = { enqueue: vi.fn() };
+
     return {
         mockTaskQueue,
         mockFunctions: { taskQueue: vi.fn(() => mockTaskQueue) },
@@ -10,6 +11,7 @@ const hoisted = vi.hoisted(() => {
 });
 
 vi.mock('firebase-admin/functions', () => ({ getFunctions: () => hoisted.mockFunctions }));
+
 vi.mock('../config', () => ({
     config: {
         cloudtasks: {
@@ -21,6 +23,7 @@ vi.mock('../config', () => ({
         },
     },
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 describe('sports-lib reparse task dispatch', () => {
