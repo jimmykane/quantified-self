@@ -2,31 +2,17 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
 import { FieldPath } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
-import { ServiceNames } from '@sports-alliance/sports-lib';
+import type { ServiceNames } from '@sports-alliance/sports-lib';
 import { SLEEP_PROVIDERS, SleepProvider } from '../../../shared/sleep';
-import {
-    COROS_DAILY_MAX_WINDOW_DAYS,
-    SLEEP_SYNC_RECENT_WINDOW_DAYS,
-    SUUNTO_SLEEP_MAX_WINDOW_DAYS,
-} from './constants';
-import { addSleepSyncQueueItem } from './queue';
-import { enqueueCOROSDailyPoll } from './coros-polling';
-import { recordHealthSleepDispatch } from './monitoring';
 import {
     getAllowedSleepSyncUserIds,
     isSleepProviderEnabled,
     isSleepSyncUserAllowed,
     SLEEP_SYNC_DISABLED_PROVIDERS,
 } from './provider-flags';
-import { isServiceUnavailableForSyncForUser } from '../service-connection-meta';
-import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
 import { isProviderQueueSkippedWithoutRetryError, isProviderQueueUserDeletedOrDeletingError } from '../queue/provider-queue-errors';
-import { getActiveCOROSTokenSnapshot } from '../coros/account';
+import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
 import { isSuuntoHealthSyncEnabled } from '../suunto/health-flags';
-import {
-    SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH,
-    SUUNTO_HEALTH_MAX_WINDOW_DAYS,
-} from '../suunto/health';
 
 interface PollWindow {
     startMs: number;
@@ -44,12 +30,6 @@ const SUUNTO_SLEEP_POLL_CURSOR_DOCUMENT = 'suuntoSleepPolling';
 const SUUNTO_HEALTH_POLL_CURSOR_DOCUMENT = 'suuntoHealthPolling';
 const SUUNTO_HEALTH_POLL_CURSOR_SCOPE = 'global-v1';
 
-interface ProviderTokenSnapshotPage {
-    snapshots: PollingTokenSnapshot[];
-    failedLookups?: number;
-    commitCursor?: () => Promise<void>;
-}
-
 function chunkRecentWindow(nowMs: number, recentWindowDays: number, maxWindowDays: number): PollWindow[] {
     const maxWindowMs = maxWindowDays * 24 * 60 * 60 * 1000;
     const startMs = nowMs - recentWindowDays * 24 * 60 * 60 * 1000;
@@ -65,22 +45,12 @@ function chunkRecentWindow(nowMs: number, recentWindowDays: number, maxWindowDay
     return windows;
 }
 
-function getTokenRoot(provider: SleepProvider, userID: string): admin.firestore.CollectionReference | null {
-    switch (provider) {
-        case SLEEP_PROVIDERS.SuuntoApp:
-            return admin.firestore().collection('suuntoAppAccessTokens').doc(userID).collection('tokens');
-        case SLEEP_PROVIDERS.COROSAPI:
-            return admin.firestore().collection('COROSAPIAccessTokens').doc(userID).collection('tokens');
-        default:
-            return null;
-    }
-}
-
 type PollingTokenSnapshot = admin.firestore.QueryDocumentSnapshot | admin.firestore.DocumentSnapshot;
 
 async function resolveActiveCOROSTokenSnapshots(
     candidateUserIDs: readonly string[], onLookupFailure?: () => void,
 ): Promise<PollingTokenSnapshot[]> {
+    const { getActiveCOROSTokenSnapshot } = await import('../coros/account');
     const activeTokens: Array<PollingTokenSnapshot | null> = [];
 
     for (let index = 0; index < candidateUserIDs.length; index += COROS_ACTIVE_ACCOUNT_LOOKUP_CONCURRENCY) {
@@ -116,7 +86,7 @@ async function getPagedSuuntoTokenSnapshots(
     minimumSweepIntervalMs = 0,
     allowedUserIDs: readonly string[] = [],
     cursorScope?: string,
-): Promise<ProviderTokenSnapshotPage & { commitCursor: () => Promise<void> }> {
+): Promise<{ snapshots: PollingTokenSnapshot[]; commitCursor: () => Promise<void> }> {
     const db = admin.firestore();
 
     const cursorRef = db.collection(PROVIDER_MAINTENANCE_STATE_COLLECTION)
@@ -167,6 +137,9 @@ async function getPagedSuuntoTokenSnapshots(
             sweepAgeMs: nowMs - sweepStartedAtMs,
         });
     }
+
+    // Most scheduled checks finish at the cursor. Load provider code only for a due page.
+    const { ServiceNames } = await import('@sports-alliance/sports-lib');
 
     let rootPage: Array<{
         userID: string;
@@ -280,72 +253,26 @@ async function getPagedSuuntoTokenSnapshots(
     };
 }
 
-async function getProviderTokenSnapshots(
-    provider: SleepProvider,
-    serviceName: ServiceNames,
-    nowMs: number,
-): Promise<ProviderTokenSnapshotPage> {
-    const allowedUserIDs = getAllowedSleepSyncUserIds();
+async function getCOROSTokenSnapshots(): Promise<{ snapshots: PollingTokenSnapshot[]; failedLookups: number }> {
+    let candidateUserIDs = getAllowedSleepSyncUserIds();
 
-    if (provider === SLEEP_PROVIDERS.COROSAPI) {
-        let candidateUserIDs = allowedUserIDs;
+    if (candidateUserIDs.length === 0) {
+        const { ServiceNames } = await import('@sports-alliance/sports-lib');
 
-        if (candidateUserIDs.length === 0) {
-            const snapshot = await admin.firestore()
-                .collectionGroup('tokens')
-                .where('serviceName', '==', serviceName)
-                .get();
+        const snapshot = await admin.firestore()
+            .collectionGroup('tokens')
+            .where('serviceName', '==', ServiceNames.COROSAPI)
+            .get();
 
-            candidateUserIDs = Array.from(new Set(snapshot.docs
-                .map(token => getFirebaseUserID(token))
-                .filter((userID): userID is string => !!userID)));
-        }
-
-        let failedLookups = 0;
-        const snapshots = await resolveActiveCOROSTokenSnapshots(candidateUserIDs, () => { failedLookups++; });
-
-        return { snapshots, failedLookups };
+        candidateUserIDs = Array.from(new Set(snapshot.docs
+            .map(token => getFirebaseUserID(token))
+            .filter((userID): userID is string => !!userID)));
     }
 
-    if (allowedUserIDs.length > 0) {
-        if (provider === SLEEP_PROVIDERS.SuuntoApp) {
-            return getPagedSuuntoTokenSnapshots(
-                SUUNTO_SLEEP_POLL_CURSOR_DOCUMENT,
-                SUUNTO_SLEEP_POLL_ROOT_PAGE_SIZE,
-                nowMs,
-                SUUNTO_SLEEP_POLL_MIN_SWEEP_INTERVAL_MS,
-                allowedUserIDs,
-            );
-        }
+    let failedLookups = 0;
+    const snapshots = await resolveActiveCOROSTokenSnapshots(candidateUserIDs, () => { failedLookups++; });
 
-        const snapshots = await Promise.all(allowedUserIDs.map(async (userID) => {
-            const tokenRoot = getTokenRoot(provider, userID);
-
-            if (!tokenRoot) {
-                return [];
-            }
-
-            const snapshot = await tokenRoot.where('serviceName', '==', serviceName).get();
-
-            return snapshot.docs;
-        }));
-
-        return { snapshots: snapshots.flat() };
-    }
-
-    if (provider === SLEEP_PROVIDERS.SuuntoApp) {
-        return getPagedSuuntoTokenSnapshots(
-            SUUNTO_SLEEP_POLL_CURSOR_DOCUMENT,
-            SUUNTO_SLEEP_POLL_ROOT_PAGE_SIZE,
-            nowMs,
-            SUUNTO_SLEEP_POLL_MIN_SWEEP_INTERVAL_MS,
-        );
-    }
-
-    const snapshot = await admin.firestore().collectionGroup('tokens')
-        .where('serviceName', '==', serviceName).get();
-
-    return { snapshots: snapshot.docs };
+    return { snapshots, failedLookups };
 }
 
 function getFirebaseUserID(tokenSnapshot: PollingTokenSnapshot): string | null {
@@ -377,11 +304,13 @@ function getProviderUserId(provider: SleepProvider, tokenSnapshot: PollingTokenS
     }
 }
 
-function getUnavailableForSyncStateBestEffort(
+async function getUnavailableForSyncStateBestEffort(
     provider: SleepProvider,
     userID: string,
     serviceName: ServiceNames,
 ): Promise<boolean> {
+    const { isServiceUnavailableForSyncForUser } = await import('../service-connection-meta');
+
     return isServiceUnavailableForSyncForUser(userID, serviceName).catch((error: unknown) => {
         logger.warn(
             `[SleepSync][${provider}] Failed to read service connection state for user ${userID} and service ${serviceName}; continuing sleep polling.`,
@@ -415,9 +344,7 @@ function getUserDeletionSkipStateBestEffort(
 }
 
 async function enqueueProviderPolls(
-    provider: SleepProvider,
-    serviceName: ServiceNames,
-    maxWindowDays: number,
+    provider: typeof SLEEP_PROVIDERS.SuuntoApp | typeof SLEEP_PROVIDERS.COROSAPI,
     nowMs = Date.now(),
 ): Promise<number> {
     if (!isSleepProviderEnabled(provider)) {
@@ -426,22 +353,18 @@ async function enqueueProviderPolls(
         return 0;
     }
 
-    const windows = chunkRecentWindow(nowMs, SLEEP_SYNC_RECENT_WINDOW_DAYS, maxWindowDays);
-    const tokenPage = await getProviderTokenSnapshots(provider, serviceName, nowMs);
-    const deletionGuardCache = new Map<string, Promise<boolean>>();
-    const unavailableForSyncCache = new Map<string, Promise<boolean>>();
-    let queued = 0;
-    let failed = tokenPage.failedLookups ?? 0;
+    if (provider === SLEEP_PROVIDERS.COROSAPI) {
+        const { enqueueCOROSDailyPoll } = await import('./coros-polling');
+        const tokenPage = await getCOROSTokenSnapshots();
+        let queued = 0;
+        let failed = tokenPage.failedLookups;
 
-    for (const tokenSnapshot of tokenPage.snapshots) {
-        const userID = getFirebaseUserID(tokenSnapshot);
-        const providerUserId = getProviderUserId(provider, tokenSnapshot);
+        for (const tokenSnapshot of tokenPage.snapshots) {
+            const userID = getFirebaseUserID(tokenSnapshot);
+            const providerUserId = getProviderUserId(provider, tokenSnapshot);
 
-        if (!userID || !providerUserId || !isSleepSyncUserAllowed(userID)) {
-            continue;
-        }
+            if (!userID || !providerUserId || !isSleepSyncUserAllowed(userID)) continue;
 
-        if (provider === SLEEP_PROVIDERS.COROSAPI) {
             // Admission atomically checks deletion and connection state; a
             // best-effort precheck would duplicate reads and hide read failures.
             try {
@@ -454,7 +377,41 @@ async function enqueueProviderPolls(
                     });
                 }
             }
+        }
 
+        if (failed) throw new Error(`Could not admit or dispatch ${failed} COROS hourly polls.`);
+
+        return queued;
+    }
+
+    const tokenPage = await getPagedSuuntoTokenSnapshots(
+        SUUNTO_SLEEP_POLL_CURSOR_DOCUMENT,
+        SUUNTO_SLEEP_POLL_ROOT_PAGE_SIZE,
+        nowMs,
+        SUUNTO_SLEEP_POLL_MIN_SWEEP_INTERVAL_MS,
+        getAllowedSleepSyncUserIds(),
+    );
+
+    if (!tokenPage.snapshots.length) {
+        await tokenPage.commitCursor();
+
+        return 0;
+    }
+
+    const { ServiceNames } = await import('@sports-alliance/sports-lib');
+    const { SLEEP_SYNC_RECENT_WINDOW_DAYS, SUUNTO_SLEEP_MAX_WINDOW_DAYS } = await import('./constants');
+    const { addSleepSyncQueueItem } = await import('./queue');
+    const serviceName = ServiceNames.SuuntoApp;
+    const windows = chunkRecentWindow(nowMs, SLEEP_SYNC_RECENT_WINDOW_DAYS, SUUNTO_SLEEP_MAX_WINDOW_DAYS);
+    const deletionGuardCache = new Map<string, Promise<boolean>>();
+    const unavailableForSyncCache = new Map<string, Promise<boolean>>();
+    let queued = 0;
+
+    for (const tokenSnapshot of tokenPage.snapshots) {
+        const userID = getFirebaseUserID(tokenSnapshot);
+        const providerUserId = getProviderUserId(provider, tokenSnapshot);
+
+        if (!userID || !providerUserId || !isSleepSyncUserAllowed(userID)) {
             continue;
         }
 
@@ -506,9 +463,7 @@ async function enqueueProviderPolls(
         }
     }
 
-    await tokenPage.commitCursor?.();
-
-    if (failed) throw new Error(`Could not admit or dispatch ${failed} COROS hourly polls.`);
+    await tokenPage.commitCursor();
 
     return queued;
 }
@@ -520,12 +475,6 @@ async function enqueueSuuntoHealthPolls(nowMs = Date.now()): Promise<number> {
         return 0;
     }
 
-    const windows = chunkRecentWindow(
-        nowMs,
-        SLEEP_SYNC_RECENT_WINDOW_DAYS,
-        SUUNTO_HEALTH_MAX_WINDOW_DAYS,
-    );
-
     const tokenPage = await getPagedSuuntoTokenSnapshots(
         SUUNTO_HEALTH_POLL_CURSOR_DOCUMENT,
         SUUNTO_HEALTH_POLL_ROOT_PAGE_SIZE,
@@ -534,6 +483,18 @@ async function enqueueSuuntoHealthPolls(nowMs = Date.now()): Promise<number> {
         [],
         SUUNTO_HEALTH_POLL_CURSOR_SCOPE,
     );
+
+    if (!tokenPage.snapshots.length) {
+        await tokenPage.commitCursor();
+
+        return 0;
+    }
+
+    const { ServiceNames } = await import('@sports-alliance/sports-lib');
+    const { SLEEP_SYNC_RECENT_WINDOW_DAYS } = await import('./constants');
+    const { SUUNTO_HEALTH_MAX_WINDOW_DAYS, SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH } = await import('../suunto/health');
+    const { addSleepSyncQueueItem } = await import('./queue');
+    const windows = chunkRecentWindow(nowMs, SLEEP_SYNC_RECENT_WINDOW_DAYS, SUUNTO_HEALTH_MAX_WINDOW_DAYS);
 
     const deletionGuardCache = new Map<string, Promise<boolean>>();
     const unavailableForSyncCache = new Map<string, Promise<boolean>>();
@@ -607,11 +568,7 @@ export const scheduleSuuntoSleepSync = onSchedule({
     timeoutSeconds: 300,
     memory: '512MiB',
 }, async () => {
-    const queued = await enqueueProviderPolls(
-        SLEEP_PROVIDERS.SuuntoApp,
-        ServiceNames.SuuntoApp,
-        SUUNTO_SLEEP_MAX_WINDOW_DAYS,
-    );
+    const queued = await enqueueProviderPolls(SLEEP_PROVIDERS.SuuntoApp);
 
     logger.info(`[SleepSync][Suunto] Scheduled ${queued} sleep poll queue items`);
 });
@@ -622,14 +579,11 @@ export const scheduleCOROSSleepSync = onSchedule({
     timeoutSeconds: 300,
     memory: '512MiB',
 }, async () => {
+    const { recordHealthSleepDispatch } = await import('./monitoring');
     const workload = { provider: SLEEP_PROVIDERS.COROSAPI, type: 'coros_poll' };
 
     try {
-        const queued = await enqueueProviderPolls(
-            SLEEP_PROVIDERS.COROSAPI,
-            ServiceNames.COROSAPI,
-            COROS_DAILY_MAX_WINDOW_DAYS,
-        );
+        const queued = await enqueueProviderPolls(SLEEP_PROVIDERS.COROSAPI);
 
         logger.info(`[SleepSync][COROS] Scheduled ${queued} sleep poll queue items`);
         recordHealthSleepDispatch(workload, 'completed');
