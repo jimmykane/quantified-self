@@ -574,7 +574,9 @@ function createFixtureDataService(
 ): InjectedDataService {
   const activityLocation = options.activityLocation !== false;
   const routeLocation = options.routeLocation !== false;
-const service = {
+
+  // SAFETY: Exhaustive mock service is completed below; fixtures are validated against the real public schemas.
+  const service = {
     trainingThresholds: vi.fn(async (tool: string) => {
       const thresholds = { functionalThresholdPower: { value: 220, unit: 'watt', displayValue: '220', displayUnit: 'watt' },
         lactateThresholdHR: { value: 165, unit: 'bpm', displayValue: '165', displayUnit: 'bpm' },
@@ -1145,17 +1147,17 @@ const service = {
         indoor: true,
       }],
     }),
-    listActivities: vi.fn().mockResolvedValue({
+    listActivities: vi.fn().mockImplementation(async (input: { includeLocation?: boolean }) => ({
       scannedActivityCount: 1,
       skippedActivityCount: 0,
       activities: [
-        activityLocation
+        input.includeLocation && activityLocation
           ? activitySummaryWithLocation
           : activitySummaryRedacted,
       ],
       nextCursor: NEXT_CURSOR,
       scanComplete: false,
-    }),
+    })),
     queryActivitiesWithTags: vi.fn().mockResolvedValue({
       scannedActivityCount: 1,
       skippedActivityCount: 0,
@@ -1198,8 +1200,8 @@ const service = {
       }],
       nextCursor: NEXT_CURSOR,
     }),
-    listActivityJumps: vi.fn().mockResolvedValue({
-      items: [{
+    listActivityJumps: vi.fn().mockImplementation(async (input: { includeLocation?: boolean }) => {
+      const jump = {
         index: 0,
         timestampMs: DAY_MS,
         distanceMeters: 2,
@@ -1208,13 +1210,15 @@ const service = {
         speedMetersPerSecond: null,
         rotations: null,
         score: 60,
-        ...(activityLocation ? {
-          latitudeDegrees: coordinate.latitudeDegrees,
-          longitudeDegrees: coordinate.longitudeDegrees,
-        } : {}),
-        locationRedacted: !activityLocation,
-      }],
-      nextCursor: null,
+        locationRedacted: !(input.includeLocation && activityLocation),
+      };
+
+      return {
+        items: [input.includeLocation && activityLocation
+          ? { ...jump, ...coordinate }
+          : jump],
+        nextCursor: null,
+      };
     }),
     listActivitySwimLengths: vi.fn().mockResolvedValue({
       items: [],
@@ -1290,15 +1294,15 @@ const service = {
         value: 10_000,
       }],
     }),
-    listRoutes: vi.fn().mockResolvedValue({
+    listRoutes: vi.fn().mockImplementation(async (input: { includeLocation?: boolean }) => ({
       scannedRouteCount: 1,
       skippedRouteCount: 0,
       routes: [
-        routeLocation ? routeSummaryWithLocation : routeSummaryRedacted,
+        input.includeLocation && routeLocation ? routeSummaryWithLocation : routeSummaryRedacted,
       ],
       nextCursor: null,
       scanComplete: true,
-    }),
+    })),
     findRoutesNearLocation: vi.fn().mockResolvedValue({
       location: {
         source: 'mapbox',
@@ -1360,7 +1364,8 @@ const service = {
       }],
       waypointCount: 1,
     }),
-  } as unknown as InjectedDataService;
+  } as InjectedDataService;
+
   service.getCurrentReadiness = vi.fn().mockImplementation(async input => {
     const legacy = await service.getTodayReadiness(input);
     const personalRange = { tone: 'positive' as const, reason: 'within_range' as const,
@@ -1609,6 +1614,10 @@ const successfulToolArguments: Record<
     activityTypes: ['Running'],
     limit: 1,
   },
+  list_activities_with_location: {
+    activityTypes: ['Running'],
+    limit: 1,
+  },
   query_activities: {
     activityTypes: ['Running'],
     limit: 1,
@@ -1629,6 +1638,9 @@ const successfulToolArguments: Record<
     activityRef: ACTIVITY_REF,
   },
   list_activity_jumps: {
+    activityRef: ACTIVITY_REF,
+  },
+  list_activity_jumps_with_location: {
     activityRef: ACTIVITY_REF,
   },
   list_activity_swim_lengths: {
@@ -1661,6 +1673,10 @@ const successfulToolArguments: Record<
     limit: 1,
   },
   list_routes: {
+    activityTypes: ['Running'],
+    search: 'ridge',
+  },
+  list_routes_with_location: {
     activityTypes: ['Running'],
     search: 'ridge',
   },
@@ -2252,10 +2268,16 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const thresholdTools = tools.filter(tool => (TRAINING_THRESHOLD_TOOLS as readonly string[]).includes(tool.name));
     expect(Buffer.byteLength(JSON.stringify(thresholdTools), 'utf8')).toBeLessThan(24 * 1024);
     expect(Buffer.byteLength(JSON.stringify(manualTools), 'utf8')).toBeLessThan(24 * 1024);
+
+    const explicitLocationTools = tools.filter(tool => [
+      'list_activities_with_location', 'list_activity_jumps_with_location', 'list_routes_with_location',
+    ].includes(tool.name));
+
+    expect(Buffer.byteLength(JSON.stringify(explicitLocationTools), 'utf8')).toBeLessThan(12 * 1024);
     expect(Buffer.byteLength(JSON.stringify(tools.filter(tool => !planTools.includes(tool) && !planWriteTools.includes(tool)
       && !healthTools.includes(tool) && !noteTools.includes(tool) && !sampleTools.includes(tool)
       && !contentWriteTools.includes(tool) && !readinessTools.includes(tool)
-      && !trainingImpactTools.includes(tool) && !manualTools.includes(tool) && !thresholdTools.includes(tool) && !enduranceTools.includes(tool) && !v3StreamTools.includes(tool) && !goalTools.includes(tool) && !templateTools.includes(tool))), 'utf8'))
+      && !trainingImpactTools.includes(tool) && !manualTools.includes(tool) && !thresholdTools.includes(tool) && !enduranceTools.includes(tool) && !v3StreamTools.includes(tool) && !goalTools.includes(tool) && !templateTools.includes(tool) && !explicitLocationTools.includes(tool))), 'utf8'))
       .toBeLessThan(256 * 1024);
     collectObjectSchemas(tools.map(tool => tool.outputSchema))
       .forEach(schema => expect(schema.additionalProperties).toBe(false));
@@ -2307,6 +2329,39 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(validator({ ...fixture, metric: getMcpHealthCatalog().metrics.find(metric => metric.id === 'body_fat') }))
         .toBe(false); // Body composition cannot expose otherwise-valid source series.
     }
+
+    if (toolName === 'list_activities' || toolName === 'query_activities' || toolName === 'list_activities_with_location') {
+      const explicit = toolName === 'list_activities_with_location';
+      expect(dataService.listActivities).toHaveBeenCalledWith(expect.objectContaining({ includeLocation: explicit }));
+
+      const expectedLocation = explicit
+        ? { startPosition: coordinate, endPosition: null }
+        : toolName === 'list_activities'
+          ? { startPosition: null, endPosition: null, locationRedacted: false }
+          : { locationRedacted: true };
+
+      expect(result.structuredContent).toMatchObject({ activities: [expectedLocation] });
+
+      if (explicit) expect(result.structuredContent).toMatchObject({ activities: [{ activityRef: ACTIVITY_REF }] });
+    }
+
+    if (toolName === 'list_activity_jumps' || toolName === 'list_activity_jumps_with_location') {
+      const explicit = toolName === 'list_activity_jumps_with_location';
+      expect(dataService.listActivityJumps).toHaveBeenCalledWith(expect.objectContaining({ includeLocation: explicit }));
+      expect(result.structuredContent).toMatchObject({ items: [{
+        latitudeDegrees: explicit ? coordinate.latitudeDegrees : null,
+        longitudeDegrees: explicit ? coordinate.longitudeDegrees : null,
+      }] });
+    }
+
+    if (toolName === 'list_routes' || toolName === 'list_routes_with_location') {
+      const explicit = toolName === 'list_routes_with_location';
+      expect(dataService.listRoutes).toHaveBeenCalledWith(expect.objectContaining({ includeLocation: explicit }), undefined);
+      expect(result.structuredContent).toMatchObject({
+        routes: [{ bounds: explicit ? routeSummaryWithLocation.bounds : null }],
+      });
+    }
+
     if (toolName === 'list_activities') {
       expect(dataService.listActivities).toHaveBeenCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, activityTypes: ['Running'], limit: 1 }));
@@ -3580,6 +3635,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     );
     connections.push(connection);
     const tools = (await connection.client.listTools()).tools;
+
+    for (const name of ['list_activities_with_location', 'list_activity_jumps_with_location', 'list_routes_with_location']) {
+      expect(tools.map(tool => tool.name)).not.toContain(name);
+    }
+
     const advertised = Object.fromEntries(
       tools.map(tool => [tool.name, tool.outputSchema]),
     );

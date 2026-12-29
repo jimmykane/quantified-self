@@ -96,12 +96,14 @@ export const PUBLIC_MCP_TOOL_NAMES = [
   'get_daily_briefing',
   'list_activity_types',
   'list_activities',
+  'list_activities_with_location',
   'query_activities',
   'query_activities_with_tags',
   'find_activities_near_location',
   'search_activities_near_location',
   'list_activity_laps',
   'list_activity_jumps',
+  'list_activity_jumps_with_location',
   'list_activity_swim_lengths',
   'list_activity_chart_metrics',
   'list_activity_chart_metrics_v2',
@@ -116,6 +118,7 @@ export const PUBLIC_MCP_TOOL_NAMES = [
   'get_activity_overview',
   'rank_activities_by_metric',
   'list_routes',
+  'list_routes_with_location',
   'find_routes_near_location',
   'search_routes_near_location',
   'get_route_geometry',
@@ -126,6 +129,7 @@ export type PublicMcpToolName = typeof PUBLIC_MCP_TOOL_NAMES[number];
 
 export interface McpOutputSchemaScope {
   activityLocation: boolean;
+  assistantActivityLocation?: boolean;
   routeLocation: boolean;
 }
 
@@ -1808,11 +1812,22 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
       scannedActivityCount: count,
       skippedActivityCount: count,
       activities: z.array(
-        scope.activityLocation
+        scope.assistantActivityLocation
           ? activitySummaryWithLocation
           : activitySummaryWithoutLocation,
       ),
       ...MCP_PAGINATION_OUTPUT_SHAPE,
+      scanComplete: z.boolean(),
+    }),
+    list_activities_with_location: z.strictObject({
+      scannedActivityCount: count,
+      skippedActivityCount: count,
+      activities: z.array(z.strictObject({
+        activityRef: MCP_ACTIVITY_REFERENCE_OUTPUT_SCHEMA,
+        startPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
+        endPosition: MCP_COORDINATE_OUTPUT_SCHEMA.nullable(),
+      })),
+      nextCursor: cursor,
       scanComplete: z.boolean(),
     }),
     query_activities_with_tags: z.strictObject({
@@ -1846,6 +1861,12 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
     list_activity_jumps: paginatedItems(
       scope.activityLocation ? jumpWithLocation : jumpWithoutLocation,
     ),
+    list_activity_jumps_with_location: paginatedItems(z.strictObject({
+      index: count,
+      timestampMs,
+      latitudeDegrees: z.number().min(-90).max(90).nullable(),
+      longitudeDegrees: z.number().min(-180).max(180).nullable(),
+    })),
     list_activity_swim_lengths: paginatedItems(swimLength),
     list_activity_chart_metrics: chartCatalog,
     list_activity_chart_metrics_v2: chartCatalogV2,
@@ -1945,6 +1966,16 @@ export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
           : routeSummaryWithoutLocation,
       ),
       ...MCP_PAGINATION_OUTPUT_SHAPE,
+      scanComplete: z.boolean(),
+    }),
+    list_routes_with_location: z.strictObject({
+      scannedRouteCount: count,
+      skippedRouteCount: count,
+      routes: z.array(z.strictObject({
+        routeRef: MCP_ROUTE_REFERENCE_OUTPUT_SCHEMA,
+        bounds: MCP_BOUNDS_OUTPUT_SCHEMA.nullable(),
+      })),
+      nextCursor: cursor,
       scanComplete: z.boolean(),
     }),
     find_routes_near_location: scope.routeLocation

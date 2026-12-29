@@ -697,6 +697,13 @@ describe('MCP HTTP scope enforcement', () => {
   });
 
   it('requires separate activity-detail and route scopes for granular tools', () => {
+    for (const name of ['list_activities_with_location', 'list_activity_jumps_with_location']) {
+      expect(requiredScopesForRequest({ method: 'tools/call', params: { name } }))
+        .toEqual([MCP_OAUTH_SCOPES.ActivityDetailsRead, MCP_OAUTH_SCOPES.ActivityLocationRead]);
+    }
+
+    expect(requiredScopesForRequest({ method: 'tools/call', params: { name: 'list_routes_with_location' } }))
+      .toEqual([MCP_OAUTH_SCOPES.RoutesRead, MCP_OAUTH_SCOPES.RouteLocationRead]);
     expect(requiredScopesForRequest({ method: 'tools/call', params: { name: 'get_readiness_history' } }))
       .toEqual([MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead, MCP_OAUTH_SCOPES.HealthRead]);
     expect(requiredScopesForRequest({
@@ -918,6 +925,7 @@ describe('MCP HTTP scope enforcement', () => {
       'list_activity_types',
       'list_route_waypoints',
       'list_routes',
+      'list_routes_with_location',
       'search_routes_near_location',
     ]);
     await expect(listToolNames([
@@ -932,10 +940,12 @@ describe('MCP HTTP scope enforcement', () => {
       'get_activity_samples_v2',
       'get_activity_samples_v3',
       'list_activities',
+      'list_activities_with_location',
       'list_activity_chart_metrics',
       'list_activity_chart_metrics_v2',
       'list_activity_chart_metrics_v3',
       'list_activity_jumps',
+      'list_activity_jumps_with_location',
       'list_activity_laps',
       'list_activity_swim_lengths',
       'list_activity_types',
@@ -956,10 +966,12 @@ describe('MCP HTTP scope enforcement', () => {
       'get_activity_samples_v2',
       'get_activity_samples_v3',
       'list_activities',
+      'list_activities_with_location',
       'list_activity_chart_metrics',
       'list_activity_chart_metrics_v2',
       'list_activity_chart_metrics_v3',
       'list_activity_jumps',
+      'list_activity_jumps_with_location',
       'list_activity_laps',
       'list_activity_swim_lengths',
       'list_activity_types',
@@ -2085,7 +2097,9 @@ describe('MCP HTTP scope enforcement', () => {
       const listActivities = (await client.listTools()).tools
         .find(tool => tool.name === 'list_activities');
 
-      expect(listActivities?.description).toContain('exact start and end coordinates when present');
+      expect(listActivities?.description).toContain('contain no coordinates');
+      const explicitLocationTool = (await client.listTools()).tools.find(tool => tool.name === 'list_activities_with_location');
+      expect(explicitLocationTool?.description).toContain('exact start and end coordinates when present');
     } finally {
       await client.close();
       await server.close();
