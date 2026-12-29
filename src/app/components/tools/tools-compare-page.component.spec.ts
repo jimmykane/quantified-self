@@ -1692,6 +1692,19 @@ describe('ToolsComparePageComponent', () => {
     expect(selectionToolbarStyles).not.toContain('min-width');
   });
 
+  it('uses the comparison fallback for an imported placeholder name and keeps meaningful titles', () => {
+    userSubject.next(new User('user-1'));
+    const placeholder = makeComparisonEvent('comparison-1', { title: ' New Event ' });
+    const custom = makeComparisonEvent('comparison-2', { title: 'New Event training ride' });
+    component.comparisons.set([placeholder, custom]);
+    const rows = component.comparisonItems();
+    const row = rows.find(item => item.id === 'comparison-1');
+    expect(row?.title).toBe('Benchmark comparison');
+    expect(row?.filterText.toLowerCase()).not.toContain('new event');
+    expect(rows.find(item => item.id === 'comparison-2')?.title).toBe('New Event training ride');
+    expect(placeholder.name).toBe(' New Event ');
+  });
+
   it('exposes the full previous comparison title when the table truncates it', () => {
     const fullTitle = 'Benchmark comparison: morning-device-reference.fit vs evening-device-candidate.gpx';
     userSubject.next(new User('user-1'));

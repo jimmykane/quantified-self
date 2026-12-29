@@ -1,4 +1,5 @@
 import { getEventTags, normalizeEventTagSuggestions, type EventTagsContainer } from '@shared/event-tags';
+import { resolveEventDisplayName } from './event-display-name.helper';
 
 export interface EventTagLibraryEntry {
   key: string;
@@ -6,11 +7,11 @@ export interface EventTagLibraryEntry {
   count: number;
 }
 
-/** Hide the default ISO start-time name, preserving custom names and existing fallbacks. */
+/** Hide generated names while preserving custom names and existing fallbacks. */
 export function getTagLibraryActivityName(event: { name?: string; description?: string; startDate?: Date }): string {
-  if (event.startDate instanceof Date && Number.isFinite(event.startDate.getTime())
-    && event.name === event.startDate.toISOString()) return '';
-  return event.name || event.description || 'Untitled activity';
+  if (event.name) return resolveEventDisplayName(event.name, event.startDate) || '';
+
+  return event.description || 'Untitled activity';
 }
 
 export function buildEventTagLibrary(

@@ -530,6 +530,7 @@ describe('help.content', () => {
       '**Untagged**', '**7 days**', 'previous six local calendar days', 'selected-row bulk actions',
       '**Next** and **Previous**', 'matching total within that date range', 'do not start new event queries', 'shared table preferences',
       'saved tag remains available', '**Refresh activities**', 'Generated timestamp names are hidden',
+      'default **New Event** name is also hidden',
       '**All dates** is the last option and shows a warning', '**Keep current range** to cancel without reloading',
       'Saved All dates links also require confirmation', '**Custom dates**', 'Both dates are included',
       'compact date button opens the presets', 'The button shows your selected dates', '**×** clear button',

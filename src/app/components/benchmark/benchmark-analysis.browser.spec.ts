@@ -147,6 +147,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await screenshot('01-event-details-desktop');
     await click('analytics', 'button.benchmark-btn');
     await waitFor(() => evaluate(`!!document.querySelector('app-benchmark-selection-dialog')`), 'benchmark selection');
+    expect(await evaluate(`Array.from(document.querySelectorAll('app-benchmark-selection-dialog .activity-name'), node => node.textContent.trim())`)).toEqual(['Running', 'Device Bravo', 'Device Charlie', 'Device Delta']);
     await screenshot('02-existing-benchmark-entry');
     await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: true });
     await expectCompactLayout();
@@ -154,6 +155,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await expectSettledRecordingPair();
     await click('Run Benchmark', 'app-benchmark-selection-dialog button');
     await waitFor(() => evaluate(`location.pathname.endsWith('/benchmark') && !!document.querySelector('app-benchmark-workspace app-benchmark-report')`), 'saved benchmark route');
+    expect(await evaluate(`document.querySelector('app-benchmark-workspace app-page-header .qs-page-header__subtitle')?.textContent?.trim() || null`)).toBeNull();
     const pairURL = await evaluate(`location.href`);
     expect(await evaluate(`({ reference: new URLSearchParams(location.search).get('reference'), test: new URLSearchParams(location.search).get('test') })`)).toEqual({ reference: 'device-1', test: 'device-2' });
     await expectCompactLayout();
