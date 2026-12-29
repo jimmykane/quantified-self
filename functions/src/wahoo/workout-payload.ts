@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 export interface ParsedWahooWorkout {
   wahooUserID: string;
   workoutID: string;
@@ -63,6 +65,25 @@ function asOptionalNumber(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+function isThirdPartyFitnessAppID(fitnessAppID: number | undefined): boolean {
+  return fitnessAppID !== undefined && fitnessAppID > 1000;
+}
+
+export const wahooWorkoutSummarySourceSchema = z.object({
+  id: z.union([z.string(), z.number()]),
+  updated_at: z.string().nullish(),
+  created_at: z.string().nullish(),
+  fitness_app_id: z.union([z.number(), z.string()]),
+});
+
+/** The current authenticated workout summary must explicitly identify an excluded source. */
+export function hasCurrentWahooThirdPartySummary(summary: z.infer<typeof wahooWorkoutSummarySourceSchema>, queuedSummaryUpdatedAt: string): boolean {
+  const updatedAt = asISODate(summary.updated_at) || asISODate(summary.created_at);
+
+  return !!asIdentifier(summary.id) && !!updatedAt && Date.parse(updatedAt) >= Date.parse(queuedSummaryUpdatedAt)
+    && isThirdPartyFitnessAppID(asOptionalNumber(summary.fitness_app_id));
+}
+
 export function parseWahooWorkout(
   wahooUserIDValue: unknown,
   workoutValue: unknown,
@@ -91,7 +112,7 @@ export function parseWahooWorkout(
     return null;
   }
 
-  if (typeof fitnessAppID === 'number' && fitnessAppID > 1000) {
+  if (isThirdPartyFitnessAppID(fitnessAppID)) {
     return null;
   }
 
@@ -109,3 +130,5 @@ export function parseWahooWorkout(
     ...(fitnessAppID === undefined ? {} : { fitnessAppID }),
   };
 }
+
+export { asIdentifier as parseWahooIdentifier };

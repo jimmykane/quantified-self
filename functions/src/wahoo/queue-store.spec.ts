@@ -103,6 +103,7 @@ vi.mock('../queue/cleanup-tombstone', () => ({
 }));
 
 import {
+  assertClaimedWahooWorkoutDownloadCurrentInTransaction,
   claimWahooWorkoutQueueRevision,
   completeWahooWorkoutQueueRevision,
   failWahooWorkoutQueueRevision,
@@ -209,7 +210,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
 
         if (scenario === 'refreshed file URL') {
           expect(mocks.transactionUpdate).toHaveBeenCalledExactlyOnceWith(mocks.ref, {
-            processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
+            dispatchedToCloudTask: null, processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
           });
         }
 
@@ -240,6 +241,66 @@ describe('upsertWahooWorkoutQueueItem', () => {
       expect(mocks.transactionSet).not.toHaveBeenCalled();
       expect(mocks.transactionDelete).not.toHaveBeenCalled();
     }
+  });
+
+  it.each([18, 19])('records the first missing-summary observation at retry %i and reserves a final confirmation if needed', async retryCount => {
+    const previousError = { error: 'HTTP 403', atRetryCount: retryCount, date: Date.now() - 900_000 };
+
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const item = { ...input, ref: mocks.ref, retryCount, totalRetryCount: retryCount, processingOwner: 'worker-1',
+      errors: [previousError] } as WahooAPIWorkoutQueueItemInterface;
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => item });
+    const error = new Error('Wahoo workout summary is temporarily unavailable.');
+
+    await expect(failWahooWorkoutQueueRevision(item, 'worker-1', error, undefined, 'record_confirmation'))
+      .resolves.toBe(retryCount === 19 ? QueueResult.Deferred : QueueResult.RetryIncremented);
+
+    const written = mocks.transactionUpdate.mock.calls[0][1];
+    expect(written).toMatchObject({ retryCount: 19, totalRetryCount: retryCount + 1, dispatchedToCloudTask: null,
+      errors: [previousError, { error: error.message, atRetryCount: retryCount + 1, date: expect.any(Number) }] });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+    expect(mocks.transactionDelete).not.toHaveBeenCalled();
+    expect(recordImportCommit).not.toHaveBeenCalled();
+
+    // An ordinary failure on the reserved attempt still consumes the last slot.
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...item, ...written, processingOwner: 'worker-2' }) });
+    await expect(failWahooWorkoutQueueRevision({ ...item, retryCount: 19 }, 'worker-2', new Error('Provider request failed')))
+      .resolves.toBe(QueueResult.MovedToDLQ);
+    expect(mocks.transactionSet).toHaveBeenCalledWith(mocks.failedRef, expect.objectContaining({ context: 'MAX_RETRY_REACHED' }));
+  });
+
+  it('defers an early confirmation at the final retry without replacing the first observation', async () => {
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const item = { ...input, ref: mocks.ref, retryCount: 19, totalRetryCount: 19, processingOwner: 'worker-1',
+      errors: [{ error: 'Wahoo workout summary is temporarily unavailable.', atRetryCount: 19, date: Date.now() - 1_000 }] } as WahooAPIWorkoutQueueItemInterface;
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => item });
+
+    await expect(failWahooWorkoutQueueRevision(item, 'worker-1', new Error(item.errors![0].error), undefined, 'defer_confirmation'))
+      .resolves.toBe(QueueResult.Deferred);
+
+    expect(mocks.transactionUpdate).toHaveBeenCalledExactlyOnceWith(mocks.ref, {
+      dispatchedToCloudTask: null, processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
+    });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+    expect(mocks.transactionDelete).not.toHaveBeenCalled();
+    expect(recordImportCommit).not.toHaveBeenCalled();
+  });
+
+  it('does not exhaust the retry budget when a newer URL arrived during a failed download', async () => {
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const item = { ...input, ref: mocks.ref, retryCount: 19 } as WahooAPIWorkoutQueueItemInterface;
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...item, processingOwner: 'worker-1',
+      FITFileURI: 'https://cdn.wahooligan.com/recovered.fit' }) });
+
+    await expect(failWahooWorkoutQueueRevision(item, 'worker-1', new Error('Old URL failed'))).resolves.toBe(QueueResult.Failed);
+
+    expect(mocks.transactionUpdate).toHaveBeenCalledExactlyOnceWith(mocks.ref, {
+      dispatchedToCloudTask: null, processingOwner: 'delete-sentinel', processingRevision: 'delete-sentinel', processingLeaseExpiresAt: 'delete-sentinel',
+    });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+    expect(mocks.transactionDelete).not.toHaveBeenCalled();
   });
 
   it('queues a new revision and dispatches immediate webhook work', async () => {
@@ -279,12 +340,37 @@ describe('upsertWahooWorkoutQueueItem', () => {
     const replacement = mocks.transactionSet.mock.calls[0][1];
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => replacement });
     await expect(claimWahooWorkoutQueueRevision({ ...input, ref: mocks.ref, connectionHistoryRunId: 'old-run' } as WahooAPIWorkoutQueueItemInterface, 'stale-worker'))
-      .resolves.toBe('superseded');
+      .resolves.toEqual({ status: 'superseded' });
   });
 
   it('preserves completed history work for the same owner', async () => {
     mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...input, connectionHistoryRunId: 'old-run', processed: true }) });
     await expect(upsertWahooWorkoutQueueItem({ ...input, connectionHistoryRunId: 'new-run' }, 'deferred')).resolves.toMatchObject({ queued: false });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+  });
+
+  it('reopens a previously unavailable recording when Wahoo reports a new URL or a fresh history run finds it', async () => {
+    const unavailable = { ...input, processed: true, resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable' };
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => unavailable });
+    await expect(upsertWahooWorkoutQueueItem(input, 'deferred')).resolves.toMatchObject({ queued: false });
+    expect(mocks.transactionSet).not.toHaveBeenCalled();
+
+    const recovered = { ...input, FITFileURI: 'https://cdn.wahooligan.com/recovered.fit' };
+    await expect(upsertWahooWorkoutQueueItem(recovered, 'deferred')).resolves.toMatchObject({ queued: true });
+    expect(mocks.transactionSet).toHaveBeenLastCalledWith(mocks.ref, expect.objectContaining({
+      FITFileURI: recovered.FITFileURI, processed: false, retryCount: 0,
+    }));
+    expect(mocks.transactionSet.mock.lastCall?.[1]).not.toHaveProperty('skippedReason');
+    await expect(upsertWahooWorkoutQueueItem({ ...input, fromHistory: true, connectionHistoryRunId: 'new-run' }, 'deferred'))
+      .resolves.toMatchObject({ queued: true });
+    expect(mocks.transactionSet).toHaveBeenLastCalledWith(mocks.ref, expect.objectContaining({ fromHistory: true, connectionHistoryRunId: 'new-run' }));
+  });
+
+  it('does not reopen a different terminal outcome just because a Wahoo URL changes', async () => {
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...input, processed: true,
+      resultStatus: 'skipped', skippedReason: 'provider_auth_required' }) });
+    await expect(upsertWahooWorkoutQueueItem({ ...input, FITFileURI: 'https://cdn.wahooligan.com/recovered.fit' }, 'deferred'))
+      .resolves.toMatchObject({ queued: false });
     expect(mocks.transactionSet).not.toHaveBeenCalled();
   });
 
@@ -545,8 +631,43 @@ describe('upsertWahooWorkoutQueueItem', () => {
     });
 
     await expect(claimWahooWorkoutQueueRevision({ ...input, ref: mocks.ref } as any, 'worker-2'))
-      .resolves.toBe('busy');
+      .resolves.toEqual({ status: 'busy' });
     expect(mocks.transactionUpdate).not.toHaveBeenCalled();
+  });
+
+  it('returns the live retry observation atomically with the claim and refuses completed rows', async () => {
+    // SAFETY: the fixture supplies the claimed queue reference and its initial retry state.
+    const stale = { ...input, ref: mocks.ref, retryCount: 18 } as WahooAPIWorkoutQueueItemInterface;
+    const lastError = { error: 'Wahoo workout summary is temporarily unavailable.', atRetryCount: 20, date: Date.now() - 1_000 };
+    const current = { ...stale, processed: false, retryCount: 19, totalRetryCount: 20, errors: [lastError] };
+
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
+    await expect(claimWahooWorkoutQueueRevision(stale, 'worker-1')).resolves.toEqual({ status: 'claimed', retryCount: 19, lastError });
+    mocks.transactionUpdate.mockClear();
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...current, processed: true }) });
+    await expect(claimWahooWorkoutQueueRevision(stale, 'worker-1')).resolves.toEqual({ status: 'superseded' });
+    expect(mocks.transactionUpdate).not.toHaveBeenCalled();
+  });
+
+  it('allows recovery only for the current unprocessed Wahoo workout, URL and worker lease', async () => {
+    // SAFETY: synthetic queue reference provides the fields read by the recovery guard.
+    const item = { ...input, ref: mocks.ref, queueRevision: 'revision', connectionHistoryRunId: 'run' } as WahooAPIWorkoutQueueItemInterface;
+
+    const current = { ...item, processed: false, processingOwner: 'worker-1', processingRevision: input.summaryUpdatedAt,
+      processingLeaseExpiresAt: Date.now() + 60_000 };
+
+    // SAFETY: the recovery guard only reads through transaction.get.
+    const transaction = { get: mocks.transactionGet } as Parameters<typeof assertClaimedWahooWorkoutDownloadCurrentInTransaction>[0];
+    mocks.transactionGet.mockResolvedValue({ exists: true, data: () => current });
+    await expect(assertClaimedWahooWorkoutDownloadCurrentInTransaction(transaction, item, 'worker-1')).resolves.toBeUndefined();
+
+    for (const changed of [{ FITFileURI: 'https://cdn.wahooligan.com/recovered.fit' }, { firebaseUserID: 'other' },
+      { wahooUserID: 'other' }, { workoutID: 'other' }, { workoutSummaryID: 'other' }, { queueRevision: 'other' },
+      { connectionHistoryRunId: 'other' }, { processed: true }, { processingOwner: 'other' }, { processingLeaseExpiresAt: Date.now() - 1 }]) {
+      mocks.transactionGet.mockResolvedValue({ exists: true, data: () => ({ ...current, ...changed }) });
+      await expect(assertClaimedWahooWorkoutDownloadCurrentInTransaction(transaction, item, 'worker-1'))
+        .rejects.toThrow('Wahoo workout download changed during recovery.');
+    }
   });
 
   it('keeps an older claimed revision current while a newer summary waits behind its lease', async () => {
@@ -618,7 +739,7 @@ describe('upsertWahooWorkoutQueueItem', () => {
 
     await upsertWahooWorkoutQueueItem(latestRevision, 'deferred');
     await expect(claimWahooWorkoutQueueRevision({ ...latestRevision, ref: mocks.ref } as any, 'latest-worker'))
-      .resolves.toBe('busy');
+      .resolves.toEqual({ status: 'busy' });
 
     const latestPayload = mocks.transactionSet.mock.calls[0][1];
     expect(latestPayload).toEqual(expect.objectContaining({

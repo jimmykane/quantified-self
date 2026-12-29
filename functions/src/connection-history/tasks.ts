@@ -113,6 +113,11 @@ export async function observeHistoryChildren(paths: string[], runId?: string, ex
       GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME, WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME].includes(row.ref.parent.id)
       && data?.resultStatus === 'skipped'
       && ['cross_provider_duplicate', 'outbound_provider_echo'].includes(data.skippedReason)) return false;
+
+    if (row.ref.parent.id === WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME
+      && data?.resultStatus === 'skipped'
+      && ['wahoo_recording_unavailable', 'wahoo_third_party_recording'].includes(data.skippedReason)) return false;
+
     if (row.ref.parent.id === ROUTE_SYNC_QUEUE_COLLECTION_NAME
       && data?.resultStatus === 'skipped'
       && ['provider_route_up_to_date', 'provider_route_content_unchanged', 'provider_route_not_found'].includes(data.skippedReason)) return false;
@@ -123,14 +128,26 @@ export async function observeHistoryChildren(paths: string[], runId?: string, ex
   const summaries = settled.filter(row => row.ref.parent.id === GOOGLE_HEALTH_WORKOUT_QUEUE
     && row.data()?.resultStatus === 'skipped' && row.data()?.skippedReason === 'google_summary_only').length;
 
-  if (missing.length || liveFailure || summaries) return {
-    skippedSummaries: summaries,
-    failedPaths: [...missing, ...liveFailures].map(row => row.ref.path),
-    ...(allowPending ? { pendingPaths: pending.map(row => row.ref.path),
-      retryingCount: pending.filter(row => Number(row.data()?.retryCount) > 0).length } : {}),
-    hadUnavailableRoutes: live.some(row => row.ref.parent.id === ROUTE_SYNC_QUEUE_COLLECTION_NAME
-      && row.data()?.skippedReason === 'provider_route_not_found'),
-  };
+  const hadUnavailableWorkouts = settled.some(row => row.ref.parent.id === WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME
+    && row.data()?.resultStatus === 'skipped' && row.data()?.skippedReason === 'wahoo_recording_unavailable');
+
+  if (missing.length || liveFailure || summaries || hadUnavailableWorkouts) {
+    const observation: Extract<HistoryChildObservation, object> = {
+      skippedSummaries: summaries,
+      failedPaths: [...missing, ...liveFailures].map(row => row.ref.path),
+      hadUnavailableRoutes: live.some(row => row.ref.parent.id === ROUTE_SYNC_QUEUE_COLLECTION_NAME
+        && row.data()?.skippedReason === 'provider_route_not_found'),
+    };
+
+    if (allowPending) {
+      observation.pendingPaths = pending.map(row => row.ref.path);
+      observation.retryingCount = pending.filter(row => Number(row.data()?.retryCount) > 0).length;
+    }
+
+    if (hadUnavailableWorkouts) observation.hadUnavailableWorkouts = true;
+
+    return observation;
+  }
   // A route removed since listing must not abandon the rest of the library.
   return pending.length ? { pendingPaths: pending.map(row => row.ref.path),
     retryingCount: pending.filter(row => Number(row.data()?.retryCount) > 0).length, failedPaths: [] }
