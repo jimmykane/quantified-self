@@ -1619,8 +1619,9 @@ The analytics and map entries follow the
 | `create_timeline_note` | `timeline-notes:read` + `timeline-notes:write`; native client approval gate | Idempotently creates one explicitly authored private note from a stable mutation UUID |
 | `update_timeline_note` | `timeline-notes:read` + `timeline-notes:write`; native client approval gate | Replaces one note at its expected revision; stale changes conflict |
 | `delete_timeline_note` | `timeline-notes:read` + `timeline-notes:write`; native client approval gate | Permanently removes one note at its expected revision and leaves a content-free deletion receipt |
-| `list_activities` | `activity-details:read`; locations add `activity-location:read` | Bounded newest-first activity scans; preferred across MCP hosts, including for today's completed workouts |
-| `query_activities` | `activity-details:read`; locations add `activity-location:read` | Equivalent activity query with structurally exclusive explicit, relative, and unbounded date modes for clients that support its `oneOf` schema |
+| `list_activities` | `activity-details:read` | Bounded coordinate-free newest-first activity scans; preferred across MCP hosts, including for today's completed workouts |
+| `list_activities_with_location` | `activity-details:read` + `activity-location:read` | Explicitly requested activity start/end positions with the same bounded filters |
+| `query_activities` | `activity-details:read` | Equivalent activity query with structurally exclusive explicit, relative, and unbounded date modes for clients that support its `oneOf` schema |
 | `query_activities_with_tags` | `activity-details:read` | Coordinate-free activity summaries with their parent event tags and optional exact case-insensitive `any`/`all` tag filtering |
 | `update_event_tags` | `activity-details:read` + `events:write`; host-controlled approval | Replaces the complete parent-event tag list after an exact current-tag precondition; sibling activities share the result and benchmark events are excluded |
 | `get_event_title` | `activity-details:read` + `events:write` | Reads one editable parent-event title for an opaque activity reference before a rename; no internal event ID |
@@ -1629,12 +1630,14 @@ The analytics and map entries follow the
 | `find_activities_near_location` | `activity-details:read` + `activity-location:read` | Frozen compatibility tool for nearby activity scans |
 | `search_activities_near_location` | `activity-details:read` + `activity-location:read` | Preferred closed-world nearby activity search with structurally paired optional dates |
 | `list_activity_laps` | `activity-details:read` | Paginated allowlisted lap timing and performance fields |
-| `list_activity_jumps` | `activity-details:read` | Paginated MTB jump measurements; coordinates are present only with `activity-location:read` |
+| `list_activity_jumps` | `activity-details:read` | Coordinate-free paginated MTB jump measurements |
+| `list_activity_jumps_with_location` | `activity-details:read` + `activity-location:read` | Jump indexes, elapsed timestamps and coordinates for an explicitly requested jump-location workflow |
 | `list_activity_swim_lengths` | `activity-details:read` | Paginated allowlisted pool-length and stroke fields |
 | `list_activity_chart_metrics` | `activity-details:read` | Static chart metric, unit, axis, and point-limit catalog; no activity or source read |
 | `get_activity_samples` | `activity-details:read` | Paginated selected canonical samples on an elapsed-second grid, without chart downsampling |
 | `get_activity_chart_data` | `activity-details:read`; add `activity-location:read` when `includeLocation` is true | On-demand bounded chart series and optional breadcrumb trace |
-| `list_routes` | `routes:read` | Bounded newest-first scans with optional activity-type and case-insensitive name filters, opaque references, and signed-in app links; exact bounds require `route-location:read` |
+| `list_routes` | `routes:read` | Bounded newest-first scans with optional activity-type and case-insensitive name filters, opaque references, and signed-in app links; coordinate-free |
+| `list_routes_with_location` | `routes:read` + `route-location:read` | Explicitly requested route bounds with the same bounded filters |
 | `find_routes_near_location` | `routes:read` + `route-location:read` | Frozen compatibility tool for nearby saved-route scans |
 | `search_routes_near_location` | `routes:read` + `route-location:read` | Preferred closed-world nearby saved-route search against persisted route previews |
 | `get_route_geometry` | `routes:read` + `route-location:read` | Bounded persisted `polyline5` preview geometry with explicit segment endpoints |
@@ -1983,7 +1986,7 @@ jump pagination. `jumpCount` is availability and volume evidence only; it never 
 
 For a recent or latest jump detail request, use newest-first `list_activities`, choose the first returned activity with
 `jumpCount > 0`, then pass that opaque reference to `list_activity_jumps`. Continue the same query cursor only when the
-page contains no activity with jumps. With `activity-location:read`, only a jump-record coordinate may represent a jump
+page contains no activity with jumps. For an explicit jump location, call the location-bearing jump listing and match its index against the selected jump measurement. Only a jump-record coordinate may represent a jump
 on a map or in prose: an activity's start and end positions are distinct summary locations and must never be substituted.
 
 ## Manual Health measurement management
@@ -2098,7 +2101,7 @@ events, privacy filtering, query bounds, and the MCP transport.
 `activity-details:read` reads flat `users/{uid}/activities` documents through Firestore field masks. Non-location list
 queries select only timestamps, activity type, power/trainer flags, the parent event reference needed to construct a
 signed-in app link, and a fixed set of numeric summary stats. The four persisted `Start Position`/`End Position`
-coordinate leaves enter the query only when `activity-location:read` is present. Detail calls select exactly one
+coordinate leaves enter the query only for an explicitly location-bearing operation with `activity-location:read`. Detail calls select exactly one
 persisted array: `laps`, `events` for jumps, or `swimLengths`.
 Per-activity metric calls select only `eventID` plus the requested canonical `stats.<type>` leaves. They never hydrate a
 whole activity document or position map.
@@ -2122,9 +2125,14 @@ fields remain `null`, and measured zero remains zero. The typing correction alon
 For swimming, the frozen `averageCadenceRpm` wire field contains the source stroke rate; its compatibility name cannot be
 renamed without a registered-contract transition. Jump records expose timestamp, distance,
 height, hang time, speed, rotations, and score. The jump `timestampMs` is an activity-relative elapsed offset in
-milliseconds, not an epoch timestamp. With `activity-location:read`, jump records may also expose latitude/longitude,
-and activity summaries may expose validated `startPosition` and `endPosition` coordinates. Without that scope,
-coordinate fields are omitted and `locationRedacted` is true. Per-activity metric requests expose only selected finite numeric values
+milliseconds, not an epoch timestamp. External MCP activity and jump listings are coordinate-free even with the location grant. For an explicit location
+request, use `list_activities_with_location` or `list_activity_jumps_with_location`, which require both the parent
+and activity-location scope. The registered `list_activities`, `list_activity_jumps`, and `list_routes`
+location-granted schemas retain nullable coordinate/bounds fields and the frozen `locationRedacted: false`
+literal to preserve compatibility; the fields are always null in ordinary external calls. That legacy literal
+reflects the granted scope, not the presence of coordinates. Parent-only profiles omit the fields and return
+`locationRedacted: true`. External `query_activities` always uses the coordinate-free schema. The built-in
+Assistant's separately gated per-conversation location access continues to serve explicit activity-location turns. Per-activity metric requests expose only selected finite numeric values
 from the canonical Sports Lib catalog. Activity names and notes remain excluded from these metric/detail projections. Only the separately authorized description tool below reads parent event text. Raw streams, precise-position metrics, nonnumeric and
 unrequested stats, internal ID fields, device/provider creator data, source keys, original files, nested position
 metadata, and parser extensions are excluded.
@@ -2340,7 +2348,7 @@ Sports Lib activity types and/or a normalized case-insensitive substring of the 
 selected documents and reports scanned/skipped counts, `nextCursor`, and `scanComplete`. Clients repeat the original
 filters until a match is found or the scan completes. The encrypted cursor binds the canonical activity-type set and
 normalized search text to the connection through fixed SHA-256 digests, keeping the cursor within its length limit.
-Bounds enter the field mask only with `route-location:read`; otherwise they are omitted and `locationRedacted` is true.
+Bounds enter the field mask only for the explicit `list_routes_with_location` operation with `route-location:read`. Ordinary listings never fetch bounds. When the legacy location-granted schema requires the bounds field it is null; parent-only listings omit it.
 The projection excludes source/delivery provenance, provider IDs, Storage metadata, creator data, route
 comments/descriptions/links/extensions, streams, and arbitrary stats. Route references and cursors use the same
 UID-and-connection-bound authenticated-encryption design as activity references.
