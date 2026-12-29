@@ -75,6 +75,26 @@ describe('notification device management', () => {
     expect(service.devices()).toEqual([browser]);
     expect(tx.set).not.toHaveBeenCalled(); expect(logRemoval).not.toHaveBeenCalled();
   });
+  it('counts only enrolled Android registrations toward the limit on the web', async () => {
+    const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token' };
+
+    const enrolled = Array.from({ length: 20 }, (_, index) =>
+      row(`00000000-0000-4000-8000-${String(index + 3).padStart(12, '0')}`, { ...registration, activitySync: true }));
+
+    const older = row(betaId, registration);
+
+    readAndroid.mockResolvedValueOnce(snapshot([older, ...enrolled.slice(0, 19)]))
+      .mockResolvedValueOnce(snapshot([older, ...enrolled]));
+    const service = setup();
+
+    await tick();
+    expect(service.androidLimitReached()).toBe(false);
+    await service.reload();
+    expect(service.androidLimitReached()).toBe(true);
+    expect(service.devices().find(device => device.id === betaId)?.usesAndroidSlot).toBe(false);
+    expect(service.devices().filter(device => device.usesAndroidSlot)).toHaveLength(20);
+  });
+
   it('lets the user disable a browser device before the Android Rules are deployed', async () => {
     readAndroid.mockRejectedValue({ code: 'permission-denied' });
     const service = setup(); await tick();

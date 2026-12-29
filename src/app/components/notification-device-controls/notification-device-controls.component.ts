@@ -10,7 +10,7 @@ export const ANDROID_NOTIFICATION_DEVICE = new InjectionToken<boolean>('Android 
   providedIn: 'root', factory: () => isAndroidBeta,
 });
 
-type DeviceAction = 'enable' | 'disable' | 'test' | 'refresh' | 'categories';
+type DeviceAction = 'enable' | 'disable' | 'test' | 'refresh';
 
 @Component({
   selector: 'app-notification-device-controls',
@@ -24,15 +24,13 @@ export class NotificationDeviceControlsComponent {
   readonly deviceListBusy = input(false);
   readonly actionFinished = output<void>();
   readonly android = inject(ANDROID_NOTIFICATION_DEVICE);
-  private readonly native = this.android ? inject(AndroidNotificationService) : null;
-  readonly push = this.native ?? inject(AppPushService);
+  readonly push = this.android ? inject(AndroidNotificationService) : inject(AppPushService);
   private readonly auth = inject(Auth);
   private readonly haptics = inject(AppHapticsService);
   private readonly destroy = inject(DestroyRef);
   private readonly pending = signal<DeviceAction | null>(null);
   readonly operation = computed(() => this.pending() || this.push.operation());
   readonly busy = computed(() => !!this.operation() || this.deviceListBusy());
-  readonly canEnableCategoryAlerts = computed(() => this.native?.canEnableCategoryAlerts() ?? false);
   readonly canRefresh = computed(() => this.push.state() === 'unavailable' && !this.push.canEnable());
   readonly showEnable = computed(() => {
     const state = this.push.state();
@@ -52,10 +50,8 @@ export class NotificationDeviceControlsComponent {
       case 'denied': return this.android
         ? 'Notifications are blocked. Allow them in Android app settings, then return here.'
         : 'Notifications are blocked. Allow them in this site’s permissions in your browser settings, then return here.';
-      case 'disabled': return 'Notifications are off on this device.';
-      case 'enabled': return this.native && !this.native.categoryAlertsEnabled()
-        ? 'Test notifications are enabled on this device.'
-        : 'Notifications are enabled on this device.';
+      case 'disabled': return 'Notifications disabled on this device.';
+      case 'enabled': return 'Notifications enabled on this device.';
     }
   });
 
@@ -67,8 +63,8 @@ export class NotificationDeviceControlsComponent {
     try {
       // Start the permission request in the original click, before asynchronous work.
       const result = await (action === 'refresh' ? this.push.refreshRegistration()
-        : action === 'categories' ? this.native!.enableCategoryAlerts()
-          : action === 'test' ? this.push.sendTest() : this.push[action]());
+        : action === 'test' ? this.push.sendTest() : this.push[action]());
+
       if (this.destroy.destroyed || this.auth.currentUser !== owner || action === 'refresh') return;
       if (result === false) this.haptics.error();
       else this.haptics.success();
@@ -88,7 +84,6 @@ export class NotificationDeviceControlsComponent {
       case 'disable': return this.push.canDisable();
       case 'test': return this.push.canTest();
       case 'refresh': return this.canRefresh();
-      case 'categories': return this.canEnableCategoryAlerts();
     }
   }
 }
