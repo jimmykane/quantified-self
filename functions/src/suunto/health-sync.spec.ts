@@ -957,6 +957,50 @@ describe('Suunto Health provider sync', () => {
     }));
   });
 
+  it.each([false, true])('classifies a native Health request timeout after refresh=%s', async refresh => {
+    const timeout = Object.assign(new DOMException('private-provider-timeout', 'AbortError'), {
+      url: 'https://example.invalid?token=private-token',
+    });
+
+    hoisted.requestGet.mockReset();
+
+    if (refresh) {
+      hoisted.requestGet.mockRejectedValueOnce({ statusCode: 401 });
+    }
+
+    hoisted.requestGet.mockRejectedValueOnce(timeout);
+    const snapshot = tokenSnapshot();
+    let caught: unknown;
+
+    try {
+      await processSuuntoHealthQueueItem(queueItem(), snapshot, 'staged-user', currentAuthorityGuards(snapshot));
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(SuuntoHealthRequestError);
+    expect(getSuuntoHealthFailureTelemetry(sanitizeSuuntoHealthErrorForTelemetry(caught), 'activity_request', 30_000)).toEqual({
+      errorName: 'SuuntoHealthRequestError',
+      errorCode: 'suunto_health_request_failed',
+      failureCategory: 'transport_error',
+      failureStage: 'activity_request',
+      processingElapsedMs: 30_000,
+      transportCode: 'ETIMEDOUT',
+    });
+    expect(JSON.stringify(caught)).not.toContain('private-');
+    expect(hoisted.requestGet).toHaveBeenCalledTimes(refresh ? 2 : 1);
+  });
+
+  it('keeps unrecognized provider request errors opaque', async () => {
+    hoisted.requestGet.mockReset().mockRejectedValueOnce(Object.assign(new Error('private-provider-error'), {
+      name: 'AbortError', code: 20,
+    }));
+    const snapshot = tokenSnapshot();
+
+    await expect(processSuuntoHealthQueueItem(queueItem(), snapshot, 'staged-user', currentAuthorityGuards(snapshot)))
+      .rejects.toMatchObject({ message: 'Suunto Health request failed.', transportCode: undefined });
+  });
+
   it.each([false, true])('logs the response byte limit without leaking payloads after refresh=%s', async refresh => {
     const providerError = Object.assign(new ResponseBodyTooLargeError(4 * 1024 * 1024, 5 * 1024 * 1024), {
       body: 'private-health-data',

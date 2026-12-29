@@ -46,6 +46,7 @@ function hasOnlyKeys(
   allowedKeys: readonly string[],
 ): boolean {
   const allowed = new Set(allowedKeys);
+
   return Object.keys(value).every(key => allowed.has(key));
 }
 
@@ -58,7 +59,9 @@ function isIsoDate(value: unknown): value is string {
     || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) {
     return false;
   }
+
   const parsed = new Date(value);
+
   return Number.isFinite(parsed.getTime()) && parsed.toISOString() === value;
 }
 
@@ -66,19 +69,23 @@ function isSafeEvidenceUrl(value: unknown): value is string {
   if (!isBoundedString(value, 1, 500)) {
     return false;
   }
+
   try {
     const url = new URL(value);
+
     const isHostedOrigin = [
       'https://quantified-self.io',
       'https://www.quantified-self.io',
       'https://beta.quantified-self.io',
     ].includes(url.origin);
+
     const isLoopbackOrigin = (
       url.hostname === 'localhost'
       || url.hostname === '127.0.0.1'
     )
       && (url.protocol === 'http:' || url.protocol === 'https:')
       && !!url.port;
+
     return (isHostedOrigin || isLoopbackOrigin)
       && !url.username
       && !url.password;
@@ -104,10 +111,12 @@ function isEvidence(value: unknown): value is AssistantEvidence {
     && hasOnlyKeys(fact, ['label', 'value'])
     && isBoundedString(fact.label, 1, 80)
     && isBoundedString(fact.value, 1, 160));
+
   const linksValid = value.links.every(link => isRecord(link)
     && hasOnlyKeys(link, ['label', 'url'])
     && isBoundedString(link.label, 1, 80)
     && isSafeEvidenceUrl(link.url));
+
   return factsValid && linksValid;
 }
 
@@ -137,11 +146,13 @@ export function isAssistantTrainingProposal(value: unknown): value is AssistantT
     || !Array.isArray(value.providerPreviews) || value.providerPreviews.length > 100) {
     return false;
   }
+
   const changesValid = value.changes.every(change => isRecord(change)
     && hasOnlyKeys(change, ['index', 'kind', 'summary'])
     && Number.isSafeInteger(change.index) && Number(change.index) >= 0 && Number(change.index) <= 24
     && isBoundedString(change.kind, 1, 64)
     && isBoundedString(change.summary, 1, 500));
+
   const providersValid = value.providerPreviews.every(preview => isRecord(preview)
     && hasOnlyKeys(preview, ['index', 'provider', 'targetType', 'action', 'availability', 'timeZone',
       'eligibleCount', 'warningCount', 'summary'])
@@ -154,45 +165,60 @@ export function isAssistantTrainingProposal(value: unknown): value is AssistantT
     && Number.isSafeInteger(preview.eligibleCount) && Number(preview.eligibleCount) >= 0 && Number(preview.eligibleCount) <= 400
     && Number.isSafeInteger(preview.warningCount) && Number(preview.warningCount) >= 0 && Number(preview.warningCount) <= 400
     && isBoundedString(preview.summary, 1, 500));
+
   const replacement = value.providerPreviews.some(preview => isRecord(preview) && preview.action === 'replace')
     || value.changes.some(change => isRecord(change) && change.kind === 'garmin-workout-replacement');
+
   if (!changesValid || !providersValid) return false;
   const changeIndices = new Set(value.changes.map(change => change.index));
   const goals = value.changes.some(change => isRecord(change) && change.kind === 'set-training-goal');
+
   if (goals || value.goalReview !== undefined) {
     if (!goals || value.permissionMode !== 'schedule' || value.changes.length !== 1 || value.changes[0].index !== 0
       || value.providerPreviews.length !== 0 || value.workoutReviews !== undefined || value.phaseReview !== undefined
       || value.restDayReview !== undefined || value.calendarRestDayReview !== undefined) return false;
+
     try { parseTrainingGoalReview(value.goalReview); } catch { return false; }
   }
+
   if (value.workoutReviews !== undefined && (!isAssistantWorkoutReviews(value.workoutReviews)
     || value.workoutReviews.some(review => !changeIndices.has(review.index)))) return false;
   const phases = value.changes.some(change => isRecord(change) && change.kind === 'set-plan-phases');
   const calendarRest = value.changes.some(change => isRecord(change) && change.kind === 'set-calendar-rest-day');
+
   if (calendarRest || value.calendarRestDayReview !== undefined) {
     if (!calendarRest || value.permissionMode !== 'schedule' || value.changes.length !== 1 || value.changes[0].index !== 0 || value.providerPreviews.length !== 0) return false;
+
     try { parseTrainingCalendarRestDayReview(value.calendarRestDayReview); } catch { return false; }
   }
+
   const restDays = value.changes.some(change => isRecord(change) && change.kind === 'set-plan-rest-days');
+
   if (restDays || value.restDayReview !== undefined) {
     if (!restDays || value.permissionMode !== 'schedule' || value.changes.length !== 1 || value.changes[0].index !== 0 || value.providerPreviews.length !== 0) return false;
+
     try { parseTrainingPlanRestDayReview(value.restDayReview); } catch { return false; }
   }
+
   if (phases || value.phaseReview !== undefined) {
     if (!phases || value.permissionMode !== 'schedule' || value.changes.length !== 1 || value.changes[0].index !== 0 || value.providerPreviews.length !== 0) return false;
+
     try { parseTrainingPlanPhaseReviewV1(value.phaseReview); } catch { return false; }
   }
+
   if (replacement && (value.permissionMode !== 'delivery' || value.changes.length !== 1 || value.providerPreviews.length !== 1
     || value.changes[0].index !== 0 || value.changes[0].kind !== 'garmin-workout-replacement'
     || value.providerPreviews[0].index !== 0 || value.providerPreviews[0].provider !== 'garmin'
     || value.providerPreviews[0].targetType !== 'workout' || value.providerPreviews[0].action !== 'replace'
     || value.providerPreviews[0].availability !== 'ready')) return false;
+
   return changesValid && providersValid && getUtf8ByteLength(value) <= 256 * 1024;
 }
 
 function isDateOnly(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
+
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
@@ -231,21 +257,27 @@ export function isAssistantContentProposal(value: unknown, requireContentReview 
     || value.requiresConfirmation !== true
     || !isRecord(value.arguments)) return false;
   const args = value.arguments;
+
   if (value.kind === 'apply_training_threshold_change') return hasOnlyKeys(args, ['proposalRef'])
     && isBoundedString(args.proposalRef, 1, 2048) && isTrainingThresholdReview(value.thresholdReview)
     && value.measurementReview === undefined && getUtf8ByteLength(value) <= 8 * 1024;
 
   if (value.thresholdReview !== undefined) return false;
+
   if (String(value.kind).endsWith('_manual_measurement')) {
     if (requireContentReview && value.measurementReview === undefined) return false;
     const create = value.kind === 'create_manual_measurement';
     const remove = value.kind === 'delete_manual_measurement';
+
     const referenceValid = create ? isUuid(args.mutationId)
       : isBoundedString(args.measurementRef, 1, 512) && Number.isSafeInteger(args.expectedRevision)
         && Number(args.expectedRevision) > 0 && Number(args.expectedRevision) < Number.MAX_SAFE_INTEGER;
+
     const keys = create ? ['mutationId', 'metricId', 'observedAt'] : ['measurementRef', 'expectedRevision'];
+
     if (!referenceValid || !hasOnlyKeys(args, remove ? keys : [...keys, 'observedAt', 'value', 'unit',
       'diastolicValue', 'pulseValue', 'vo2Context', 'vo2Method'])) return false;
+
     if (!remove && (!isFiniteNumber(args.value) || args.value <= 0 || args.value > 3000
       || !['kg', 'lb', 'percent', 'mmHg', 'ml_per_kg_per_min'].includes(String(args.unit))
       || (create && !isManualHealthMetricId(args.metricId))
@@ -254,38 +286,47 @@ export function isAssistantContentProposal(value: unknown, requireContentReview 
       || (args.pulseValue != null && (!isFiniteNumber(args.pulseValue) || args.pulseValue <= 0 || args.pulseValue > 400))
       || (args.vo2Context !== undefined && !MANUAL_VO2_CONTEXTS.includes(args.vo2Context as never))
       || (args.vo2Method !== undefined && !MANUAL_VO2_METHODS.includes(args.vo2Method as never)))) return false;
+
     if (value.measurementReview !== undefined) {
       const review = value.measurementReview;
+
       if (!isRecord(review) || !hasOnlyKeys(review, ['before', 'after'])
         || (review.before !== null && !isManualMeasurementReviewFields(review.before))
         || (review.after !== null && !isManualMeasurementReviewFields(review.after))
         || (create ? review.before !== null || review.after === null
           : remove ? review.before === null || review.after !== null : review.before === null || review.after === null)) return false;
     }
+
     return getUtf8ByteLength(value) <= 8 * 1024;
   }
 
   if (value.measurementReview !== undefined) return false;
+
   if (value.kind === 'update_event_tags') {
     return hasOnlyKeys(args, ['activityRef', 'expectedTags', 'tags'])
       && isBoundedString(args.activityRef, 1, 512)
       && areTags(args.expectedTags)
       && areTags(args.tags);
   }
+
   if (value.kind === 'delete_timeline_note') {
     return hasOnlyKeys(args, ['noteRef', 'expectedRevision'])
       && isBoundedString(args.noteRef, 1, 512)
       && Number.isSafeInteger(args.expectedRevision) && Number(args.expectedRevision) > 0;
   }
+
   const referenceKeys = value.kind === 'create_timeline_note'
     ? ['mutationId']
     : ['noteRef', 'expectedRevision'];
+
   const allowedKeys = [...referenceKeys, 'category', 'title', 'details', 'startDate', 'endDate', 'timeZone',
     'showOnCharts', 'color'];
+
   const referenceValid = value.kind === 'create_timeline_note'
     ? isUuid(args.mutationId)
     : isBoundedString(args.noteRef, 1, 512)
       && Number.isSafeInteger(args.expectedRevision) && Number(args.expectedRevision) > 0;
+
   return hasOnlyKeys(args, allowedKeys) && referenceValid && hasTimelineNoteFields(args)
     && getUtf8ByteLength(value) <= 80 * 1024;
 }
@@ -301,6 +342,7 @@ function isManualMeasurementReviewFields(value: unknown): boolean {
     || !Number.isFinite(new Date(Number(value.observedAtMs) + Number(value.timezoneOffsetSeconds) * 1000).getTime())) return false;
   const pressure = value.metricId === 'blood_pressure_systolic';
   const vo2 = value.metricId === 'vo2_max';
+
   return (pressure ? isFiniteNumber(value.diastolicValue) && value.diastolicValue > 0 && value.diastolicValue <= 400
     && (value.pulseValue === undefined || (isFiniteNumber(value.pulseValue) && value.pulseValue > 0 && value.pulseValue <= 400))
     : value.diastolicValue === undefined && value.pulseValue === undefined)
@@ -312,6 +354,7 @@ function isManualMeasurementReviewFields(value: unknown): boolean {
 function isManualMeasurementObservationInstant(value: unknown): boolean {
   if (!isBoundedString(value, 1, 64)) return false;
   const parts = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/);
+
   return parts !== null && isDateOnly(parts[1])
     && Number(parts[2]) < 24 && Number(parts[3]) < 60 && Number(parts[4] ?? 0) < 60
     && Number(parts[5] ?? 0) < 24 && Number(parts[6] ?? 0) < 60
@@ -322,8 +365,10 @@ function isIanaTimeZone(value: unknown): value is string {
   if (!isBoundedString(value, 1, 80)) {
     return false;
   }
+
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0);
+
     return true;
   } catch {
     return false;
@@ -343,6 +388,7 @@ function isMapPosition(value: unknown): boolean {
 
 function isChartVisual(value: Record<string, unknown>): boolean {
   const xAxis = value.xAxis;
+
   if (!hasOnlyKeys(value, ['kind', 'title', 'chartType', 'xAxis', 'series'])
     || value.kind !== 'chart'
     || !isBoundedString(value.title, 1, 160)
@@ -365,6 +411,7 @@ function isChartVisual(value: Record<string, unknown>): boolean {
   }
 
   const labels = new Set<string>();
+
   return value.series.every((series) => {
     if (!isRecord(series)
       || !hasOnlyKeys(series, ['label', 'unit', 'dataType', 'points'])
@@ -379,19 +426,24 @@ function isChartVisual(value: Record<string, unknown>): boolean {
       || series.points.length > ASSISTANT_MAX_CHART_POINTS_PER_SERIES) {
       return false;
     }
+
     labels.add(series.label);
+
     return series.points.every((point) => {
       if (!isRecord(point)
         || !hasOnlyKeys(point, ['x', 'y'])
         || (point.y !== null && !isFiniteNumber(point.y))) {
         return false;
       }
+
       if (xAxis.type === 'time') {
         return isIsoDate(point.x);
       }
+
       if (xAxis.type === 'linear') {
         return isFiniteNumber(point.x);
       }
+
       return isFiniteNumber(point.x) || isBoundedString(point.x, 1, 120);
     });
   });
@@ -412,6 +464,7 @@ function isMapVisual(value: Record<string, unknown>): boolean {
   }
 
   const markerKinds = ['start', 'end', 'jump', 'nearby', 'search'];
+
   const markersValid = value.markers.every(marker => isRecord(marker)
     && hasOnlyKeys(marker, ['kind', 'label', 'latitudeDegrees', 'longitudeDegrees'])
     && markerKinds.includes(`${marker.kind}`)
@@ -422,6 +475,7 @@ function isMapVisual(value: Record<string, unknown>): boolean {
     && isFiniteNumber(marker.longitudeDegrees)
     && marker.longitudeDegrees >= -180
     && marker.longitudeDegrees <= 180);
+
   return markersValid && value.path.every(isMapPosition);
 }
 
@@ -429,6 +483,7 @@ function isVisual(value: unknown): value is AssistantVisual {
   if (!isRecord(value)) {
     return false;
   }
+
   return value.kind === 'chart'
     ? isChartVisual(value)
     : value.kind === 'map' && isMapVisual(value);
@@ -442,7 +497,9 @@ function areVisualsValid(value: unknown): value is AssistantVisual[] {
     || !value.every(isVisual)) {
     return false;
   }
+
   const kinds = new Set(value.map(visual => visual.kind));
+
   return kinds.size === value.length;
 }
 
@@ -465,11 +522,14 @@ function isMessage(value: unknown): value is AssistantMessage {
   if (value.role === 'user') {
     return value.evidence === undefined && value.visuals === undefined;
   }
+
   const evidenceValid = value.evidence === undefined
     || (Array.isArray(value.evidence)
       && value.evidence.length <= ASSISTANT_MAX_EVIDENCE_ITEMS
       && value.evidence.every(isEvidence));
+
   const visualsValid = value.visuals === undefined || areVisualsValid(value.visuals);
+
   return evidenceValid && visualsValid;
 }
 
@@ -477,12 +537,16 @@ function hasValidMessageSequence(messages: AssistantMessage[]): boolean {
   if (messages.length % 2 !== 0) {
     return false;
   }
+
   const messageIds = new Set<string>();
+
   return messages.every((message, index) => {
     if (messageIds.has(message.id)) {
       return false;
     }
+
     messageIds.add(message.id);
+
     return message.role === (index % 2 === 0 ? 'user' : 'assistant');
   });
 }
@@ -493,24 +557,30 @@ export function validateAssistantConversation(
   if (!isRecord(value)) {
     return { ok: false, reason: 'conversation_not_object' };
   }
+
   if (!hasOnlyKeys(value, ['version', 'conversationId', 'messages', 'expiresAt'])) {
     return { ok: false, reason: 'unexpected_conversation_fields' };
   }
+
   if (value.version !== ASSISTANT_CONVERSATION_VERSION) {
     return { ok: false, reason: 'unsupported_version' };
   }
+
   if (!isBoundedString(value.conversationId, 1, 120)) {
     return { ok: false, reason: 'invalid_conversation_id' };
   }
+
   if (!Array.isArray(value.messages)
     || value.messages.length > ASSISTANT_MAX_STORED_MESSAGES
     || !value.messages.every(isMessage)
     || !hasValidMessageSequence(value.messages)) {
     return { ok: false, reason: 'invalid_messages' };
   }
+
   if (!isIsoDate(value.expiresAt)) {
     return { ok: false, reason: 'invalid_expiry' };
   }
+
   if (getUtf8ByteLength(value) > ASSISTANT_MAX_CONVERSATION_BYTES) {
     return { ok: false, reason: 'conversation_too_large' };
   }
@@ -524,27 +594,36 @@ export function validateAssistantChatResponse(
   if (!isRecord(value)) {
     return { ok: false, reason: 'response_not_object' };
   }
+
   if (!hasOnlyKeys(value, ['conversation', 'quota', 'pendingRequestId', 'timelineNotesEnabled',
     'activityTagChangesEnabled', 'timelineNoteChangesEnabled', 'measurementChangesEnabled', 'reflectionChangesEnabled', 'trainingThresholdsEnabled', 'trainingPlansEnabled',
     'trainingPlanChangesEnabled', 'trainingDeliveryEnabled', 'pendingTrainingProposal', 'pendingContentProposal'])) {
     return { ok: false, reason: 'unexpected_response_fields' };
   }
+
   if (value.trainingPlansEnabled !== undefined && typeof value.trainingPlansEnabled !== 'boolean') return { ok: false, reason: 'invalid_training_plans_access' };
+
   if (value.trainingPlanChangesEnabled !== undefined && typeof value.trainingPlanChangesEnabled !== 'boolean') return { ok: false, reason: 'invalid_training_plan_changes_access' };
+
   if (value.trainingDeliveryEnabled !== undefined && typeof value.trainingDeliveryEnabled !== 'boolean') return { ok: false, reason: 'invalid_training_delivery_access' };
+
   if ((value.trainingPlanChangesEnabled === true || value.trainingDeliveryEnabled === true)
     && value.trainingPlansEnabled !== true) return { ok: false, reason: 'invalid_training_write_dependency' };
+
   if (value.pendingTrainingProposal !== undefined) {
     if (!isAssistantTrainingProposal(value.pendingTrainingProposal)) {
       return { ok: false, reason: 'invalid_training_proposal' };
     }
   }
+
   if (value.timelineNotesEnabled !== undefined && typeof value.timelineNotesEnabled !== 'boolean') {
     return { ok: false, reason: 'invalid_timeline_notes_access' };
   }
+
   if (value.activityTagChangesEnabled !== undefined && typeof value.activityTagChangesEnabled !== 'boolean') {
     return { ok: false, reason: 'invalid_activity_tag_changes_access' };
   }
+
   if (value.timelineNoteChangesEnabled !== undefined && typeof value.timelineNoteChangesEnabled !== 'boolean') {
     return { ok: false, reason: 'invalid_timeline_note_changes_access' };
   }
@@ -553,24 +632,32 @@ export function validateAssistantChatResponse(
   if (value.reflectionChangesEnabled !== undefined && typeof value.reflectionChangesEnabled !== 'boolean') return { ok: false, reason: 'invalid_reflection_access' };
 
   if (value.trainingThresholdsEnabled !== undefined && typeof value.trainingThresholdsEnabled !== 'boolean') return { ok: false, reason: 'invalid_threshold_access' };
+
   if (value.measurementChangesEnabled !== undefined && typeof value.measurementChangesEnabled !== 'boolean') {
     return { ok: false, reason: 'invalid_measurement_changes_setting' };
   }
+
   if (value.timelineNoteChangesEnabled === true && value.timelineNotesEnabled !== true) {
     return { ok: false, reason: 'invalid_timeline_note_changes_dependency' };
   }
+
   if (value.pendingContentProposal !== undefined && !isAssistantContentProposal(value.pendingContentProposal)) {
     return { ok: false, reason: 'invalid_content_proposal' };
   }
+
   const conversation = validateAssistantConversation(value.conversation);
+
   if (conversation.ok === false) {
     return { ok: false, reason: conversation.reason };
   }
+
   if (value.pendingRequestId !== null
     && !isValidAssistantRequestId(value.pendingRequestId)) {
     return { ok: false, reason: 'invalid_pending_request_id' };
   }
+
   const quota = value.quota;
+
   if (!isRecord(quota)
     || !hasOnlyKeys(quota, [
       'role',
@@ -611,16 +698,20 @@ export function validateAssistantChatResponse(
   const activeRequestCount = quota.activeRequestCount as number;
   const remainingCount = quota.remainingCount as number;
   const isEligible = quota.isEligible as boolean;
+
   const expectedRemainingCount = isEligible
     ? Math.max(0, limit - successfulRequestCount - activeRequestCount)
     : 0;
+
   const expectedBlockedReason = !isEligible
     ? 'requires_pro'
     : expectedRemainingCount === 0
       ? 'limit_reached'
       : null;
+
   const hasPeriodStart = quota.periodStart !== null;
   const hasPeriodEnd = quota.periodEnd !== null;
+
   if (remainingCount !== expectedRemainingCount
     || quota.blockedReason !== expectedBlockedReason
     || hasPeriodStart !== hasPeriodEnd

@@ -31,6 +31,7 @@ export interface HistoryStep extends ConnectionHistoryStepStatus {
   routeAfterId?: string;
   skippedSummaries?: number;
   hadUnavailableRoutes?: boolean;
+  hadUnavailableWorkouts?: boolean;
   windowDays?: number;
   // Snapshot only on new runs: legacy partial admissions must retain their IDs.
   suuntoWindowBatchVersion?: 1;

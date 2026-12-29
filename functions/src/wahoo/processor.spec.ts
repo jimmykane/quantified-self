@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => {
   return {
     parseFIT: vi.fn(),
     downloadFIT: vi.fn(),
+    assertAllowedFileUrl: vi.fn(),
+    getTokenData: vi.fn(),
+    requestWahooAPI: vi.fn(),
+    assertRecoveryCurrent: vi.fn(),
+    upsertQueueItem: vi.fn(),
     deletionSkip: vi.fn(),
     disconnectPending: vi.fn(),
     resolveEventID: vi.fn(),
@@ -103,7 +108,15 @@ vi.mock('./queue-store', () => ({
   isClaimedWahooWorkoutQueueRevisionCurrent: mocks.claimedRevisionCurrent,
 }));
 
-import { processWahooWorkoutQueueItem } from './processor';
+import { processWahooWorkoutQueueItem as processWorkout } from './processor';
+
+const processWahooWorkoutQueueItem = (item: Parameters<typeof processWorkout>[0]) => processWorkout(item, {
+  getToken: mocks.getTokenData,
+  requestAPI: mocks.requestWahooAPI,
+  assertAllowedFileUrl: mocks.assertAllowedFileUrl,
+  assertClaimedDownloadCurrent: mocks.assertRecoveryCurrent,
+  upsert: mocks.upsertQueueItem,
+});
 
 const queueItem = {
   id: 'queue-1',
@@ -141,6 +154,15 @@ describe('processWahooWorkoutQueueItem', () => {
     mocks.assertWahooActiveAccountGuardCurrent.mockResolvedValue(undefined);
     mocks.assertWahooActiveAccountGuardCurrentInTransaction.mockResolvedValue(undefined);
     mocks.downloadFIT.mockResolvedValue(Buffer.from('valid-fit'));
+    mocks.getTokenData.mockResolvedValue({ wahooUserID: 'wahoo-1', accessToken: 'test-token' });
+    mocks.requestWahooAPI.mockResolvedValue({ data: {
+      id: queueItem.workoutID, starts: queueItem.starts,
+      workout_summary: { id: queueItem.workoutSummaryID, updated_at: queueItem.summaryUpdatedAt,
+        file: { url: 'https://cdn.wahooligan.com/recovered.fit' } },
+    } });
+    mocks.upsertQueueItem.mockResolvedValue({ queued: false });
+    mocks.assertRecoveryCurrent.mockResolvedValue(undefined);
+    mocks.assertAllowedFileUrl.mockReturnValue(new URL('https://cdn.wahooligan.com/recovered.fit'));
     mocks.parseFIT.mockResolvedValue({ startDate: new Date('2026-07-18T09:00:00.000Z'), name: '' });
     mocks.resolveEventID.mockResolvedValue('event-1');
     mocks.setEvent.mockResolvedValue({
@@ -155,10 +177,288 @@ describe('processWahooWorkoutQueueItem', () => {
     mocks.fitActivityReferencesFromEvent.mockReturnValue([{ id: 'activity-1', startTimeMs: Date.parse('2026-07-18T09:00:00.000Z') }]);
     mocks.retainWahooTrainingCompletion.mockResolvedValue({ retained: true, linkedWorkoutIds: ['planned-workout'] });
     mocks.hasProAccess.mockResolvedValue(true);
-    mocks.claimRevision.mockResolvedValue('claimed');
+    mocks.claimRevision.mockImplementation(async item => ({ status: 'claimed', retryCount: item.retryCount, lastError: item.errors?.slice(-1)[0] }));
     mocks.claimedRevisionCurrent.mockResolvedValue(true);
     mocks.completeRevision.mockResolvedValue('processed');
     mocks.failRevision.mockResolvedValue('retry');
+  });
+
+  const rejectedDownload = () => Object.assign(new Error('FIT download denied'), { statusCode: 403 });
+
+  it('recovers a changed URL once and imports through the existing workout identity', async () => {
+    const item = { ...queueItem, fromHistory: true, connectionHistoryRunId: 'run', queueRevision: 'revision' };
+    const recoveredUrl = 'https://cdn.wahooligan.com/recovered.fit';
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+
+    await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+
+    expect(mocks.getTokenData).toHaveBeenCalledExactlyOnceWith(expect.anything(), ServiceNames.WahooAPI, false, { opaqueTelemetry: true });
+    expect(mocks.requestWahooAPI).toHaveBeenCalledExactlyOnceWith('test-token', '/v1/workouts/workout-1');
+    expect(mocks.assertAllowedFileUrl).toHaveBeenCalledExactlyOnceWith(recoveredUrl);
+    expect(mocks.upsertQueueItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      workoutID: item.workoutID, workoutSummaryID: item.workoutSummaryID, FITFileURI: recoveredUrl,
+      fromHistory: true, connectionHistoryRunId: 'run', queueRevision: 'revision',
+    }), 'deferred', expect.any(Function), 'revision');
+    const verify = mocks.upsertQueueItem.mock.calls[0][2];
+    await verify({});
+    expect(mocks.assertRecoveryCurrent).toHaveBeenCalledWith({}, item, expect.any(String));
+    expect(mocks.assertWahooActiveAccountGuardCurrentInTransaction).toHaveBeenCalled();
+    expect(mocks.downloadFIT.mock.calls).toEqual([[item.FITFileURI], [recoveredUrl]]);
+    expect(mocks.resolveEventID).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ providerEventID: item.workoutID }));
+    expect(mocks.setEvent).toHaveBeenCalledTimes(1);
+    expect(mocks.completeRevision).toHaveBeenCalledWith({ ...item, FITFileURI: recoveredUrl }, expect.any(String), {}, true);
+  });
+
+  it('keeps a recovered URL available for the next retry if the new download also fails', async () => {
+    mocks.downloadFIT.mockRejectedValue(rejectedDownload());
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.requestWahooAPI).toHaveBeenCalledTimes(1);
+    expect(mocks.upsertQueueItem).toHaveBeenCalledTimes(1);
+    expect(mocks.downloadFIT).toHaveBeenCalledTimes(2);
+    expect(mocks.failRevision).toHaveBeenCalledWith(expect.objectContaining({
+      FITFileURI: 'https://cdn.wahooligan.com/recovered.fit',
+    }), expect.any(String), expect.any(Error));
+    expect(mocks.setEvent).not.toHaveBeenCalled();
+    mocks.downloadFIT.mockResolvedValue(Buffer.from('valid-fit'));
+  });
+
+  it.each([
+    { fitnessAppID: 3373, summaryID: queueItem.workoutSummaryID, file: { url: 'https://cdn.wahooligan.com/recovered.fit' } },
+    { fitnessAppID: '3373', summaryID: 'new-summary', file: null },
+  ])('skips a previously native workout whose current summary is attributed to a third-party app', async ({ fitnessAppID, summaryID, file }) => {
+    const item = { ...queueItem, fitnessAppID: 31, fromHistory: true, connectionHistoryRunId: 'run', queueRevision: 'revision' };
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data: {
+      id: item.workoutID, starts: item.starts,
+      workout_summary: { id: summaryID, updated_at: item.summaryUpdatedAt, fitness_app_id: fitnessAppID, file },
+    } });
+
+    await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+
+    expect(mocks.completeRevision).toHaveBeenCalledExactlyOnceWith(item, expect.any(String), {
+      resultStatus: 'skipped', skippedReason: 'wahoo_third_party_recording',
+    }, false, expect.any(Function));
+    await mocks.completeRevision.mock.calls[0][4]({});
+    expect(mocks.assertRecoveryCurrent).toHaveBeenCalledWith({}, item, expect.any(String));
+    expect(mocks.assertWahooActiveAccountGuardCurrentInTransaction).toHaveBeenCalled();
+    expect(mocks.downloadFIT).toHaveBeenCalledExactlyOnceWith(item.FITFileURI);
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.parseFIT).not.toHaveBeenCalled();
+    expect(mocks.setEvent).not.toHaveBeenCalled();
+    expect(mocks.failRevision).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { id: 'different-workout', workout_summary: { id: queueItem.workoutSummaryID, updated_at: queueItem.summaryUpdatedAt, fitness_app_id: 3373 } },
+    { id: queueItem.workoutID, workout_summary: { id: queueItem.workoutSummaryID, updated_at: '2020-01-01T00:00:00Z', fitness_app_id: 3373 } },
+    { id: queueItem.workoutID, workout_summary: { fitness_app_id: 3373 } },
+    { id: queueItem.workoutID, workout_summary: { id: queueItem.workoutSummaryID, updated_at: queueItem.summaryUpdatedAt, fitness_app_id: [3373] } },
+  ])('does not skip when a third-party classification is stale, incomplete or belongs to a different workout', async data => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.downloadFIT).toHaveBeenCalledExactlyOnceWith(queueItem.FITFileURI);
+  });
+
+  it('retries the first explicitly absent summary through the normal retry path', async () => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data: { id: queueItem.workoutID, workout_summary: null } });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.failRevision).toHaveBeenCalledExactlyOnceWith(queueItem, expect.any(String),
+      new Error('Wahoo workout summary is temporarily unavailable.'), undefined, 'record_confirmation');
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+  });
+
+  it('skips an exact workout with an explicitly absent summary on two consecutive attempts', async () => {
+    const item = { ...queueItem, retryCount: 1, errors: [{ atRetryCount: 1, date: Date.now() - 900_000,
+      error: 'Wahoo workout summary is temporarily unavailable.' }] };
+
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data: { id: queueItem.workoutID, workout_summary: null } });
+
+    await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+
+    expect(mocks.completeRevision).toHaveBeenCalledExactlyOnceWith(item, expect.any(String), {
+      resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable',
+    }, false, expect.any(Function));
+    await mocks.completeRevision.mock.calls[0][4]({});
+    expect(mocks.assertRecoveryCurrent).toHaveBeenCalledWith({}, item, expect.any(String));
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.setEvent).not.toHaveBeenCalled();
+  });
+
+  it('preserves the final retry for an eligible missing-summary confirmation after early redispatch', async () => {
+    const firstObservedAt = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(firstObservedAt);
+    const initial = { ...queueItem, retryCount: 18, totalRetryCount: 18 };
+    const absentSummary = { data: { id: queueItem.workoutID, workout_summary: null } };
+
+    try {
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      await expect(processWahooWorkoutQueueItem(initial)).resolves.toBe('retry');
+      expect(mocks.failRevision).toHaveBeenLastCalledWith(initial, expect.any(String),
+        new Error('Wahoo workout summary is temporarily unavailable.'), undefined, 'record_confirmation');
+
+      const item = { ...initial, retryCount: 19, totalRetryCount: 19, errors: [{ atRetryCount: 19, date: firstObservedAt,
+        error: 'Wahoo workout summary is temporarily unavailable.' }] };
+
+      clock.mockReturnValue(firstObservedAt + 1_000);
+      mocks.failRevision.mockResolvedValueOnce('deferred');
+      await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('deferred');
+      expect(mocks.failRevision).toHaveBeenLastCalledWith(item, expect.any(String),
+        new Error('Wahoo workout summary is temporarily unavailable.'), undefined, 'defer_confirmation');
+      expect(mocks.completeRevision).not.toHaveBeenCalled();
+      expect(mocks.downloadFIT).toHaveBeenCalledTimes(1);
+      expect(mocks.requestWahooAPI).toHaveBeenCalledTimes(1);
+
+      clock.mockReturnValue(firstObservedAt + 900_000);
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+      expect(mocks.failRevision).toHaveBeenCalledTimes(2);
+      expect(mocks.completeRevision).toHaveBeenCalledExactlyOnceWith(item, expect.any(String), {
+        resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable',
+      }, false, expect.any(Function));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('can confirm a first missing summary observed on the final retry after other provider errors', async () => {
+    const firstObservedAt = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(firstObservedAt);
+    const previousError = { atRetryCount: 19, date: firstObservedAt - 900_000, error: 'Wahoo activity processing failed: Error (HTTP 403)' };
+    const initial = { ...queueItem, retryCount: 19, totalRetryCount: 19, errors: [previousError] };
+    const absentSummary = { data: { id: queueItem.workoutID, workout_summary: null } };
+
+    try {
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      mocks.failRevision.mockResolvedValueOnce('deferred');
+      await expect(processWahooWorkoutQueueItem(initial)).resolves.toBe('deferred');
+      expect(mocks.failRevision).toHaveBeenLastCalledWith(initial, expect.any(String),
+        new Error('Wahoo workout summary is temporarily unavailable.'), undefined, 'record_confirmation');
+
+      const item = { ...initial, totalRetryCount: 20, errors: [previousError, { atRetryCount: 20, date: firstObservedAt,
+        error: 'Wahoo workout summary is temporarily unavailable.' }] };
+
+      clock.mockReturnValue(firstObservedAt + 900_000);
+      mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+      mocks.requestWahooAPI.mockResolvedValueOnce(absentSummary);
+      await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+      expect(mocks.failRevision).toHaveBeenCalledTimes(1);
+      expect(mocks.completeRevision).toHaveBeenCalledExactlyOnceWith(item, expect.any(String), {
+        resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable',
+      }, false, expect.any(Function));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('uses the observation from the claimed live row rather than a stale delivery snapshot', async () => {
+    const lastError = { atRetryCount: 20, date: Date.now() - 1_000, error: 'Wahoo workout summary is temporarily unavailable.' };
+    const stale = { ...queueItem, retryCount: 19, errors: [{ atRetryCount: 19, date: Date.now() - 900_000, error: 'HTTP 403' }] };
+
+    mocks.claimRevision.mockResolvedValueOnce({ status: 'claimed', retryCount: 19, lastError });
+    mocks.failRevision.mockResolvedValueOnce('deferred');
+
+    await expect(processWahooWorkoutQueueItem(stale)).resolves.toBe('deferred');
+
+    expect(mocks.failRevision).toHaveBeenCalledWith(stale, expect.any(String),
+      new Error(lastError.error), undefined, 'defer_confirmation');
+    expect(mocks.downloadFIT).not.toHaveBeenCalled();
+    expect(mocks.requestWahooAPI).not.toHaveBeenCalled();
+  });
+
+  it.each([{ id: 'different', workout_summary: null }, { id: queueItem.workoutID },
+    { id: queueItem.workoutID, workout_summary: {} }, { id: queueItem.workoutID, starts: queueItem.starts,
+      workout_summary: { id: queueItem.workoutSummaryID, updated_at: queueItem.summaryUpdatedAt, file: { url: queueItem.FITFileURI } } },
+  ])('retries an inconclusive metadata response without changing the saved URL or skipping', async data => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.downloadFIT).toHaveBeenCalledTimes(1);
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 429, 500])('retries when the metadata API itself returns %s', async statusCode => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockRejectedValueOnce(Object.assign(new Error('Metadata request failed'), { statusCode }));
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.downloadFIT).toHaveBeenCalledTimes(1);
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+  });
+
+  it('uses the pinned account and does not request metadata if token ownership changed', async () => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.getTokenData.mockResolvedValueOnce({ wahooUserID: 'other-account', accessToken: 'test-token' });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.requestWahooAPI).not.toHaveBeenCalled();
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+  });
+
+  it('retries if recovery discovers an untrusted replacement URL', async () => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.assertAllowedFileUrl.mockImplementationOnce(() => { throw new Error('Unsafe Wahoo file URL'); });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.downloadFIT).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries without downloading a replacement when the claim changes during recovery', async () => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.upsertQueueItem.mockImplementationOnce(async (_input, _mode, assertCurrent) => {
+      await assertCurrent({});
+    });
+    mocks.assertRecoveryCurrent.mockRejectedValueOnce(new Error('Wahoo workout download changed during recovery.'));
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.downloadFIT).toHaveBeenCalledTimes(1);
+    expect(mocks.setEvent).not.toHaveBeenCalled();
+  });
+
+  it('lets the existing queue revision path process a newer summary instead of importing it as the old revision', async () => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data: { id: queueItem.workoutID, starts: queueItem.starts,
+      workout_summary: { id: queueItem.workoutSummaryID, updated_at: '2026-07-18T11:00:00.000Z',
+        file: { url: 'https://cdn.wahooligan.com/recovered.fit' } } } });
+    mocks.upsertQueueItem.mockResolvedValueOnce({ queued: true });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('processed');
+
+    expect(mocks.upsertQueueItem).toHaveBeenCalledWith(expect.objectContaining({ summaryUpdatedAt: '2026-07-18T11:00:00.000Z' }), 'deferred', expect.any(Function), undefined);
+    expect(mocks.completeRevision).toHaveBeenCalledWith(queueItem, expect.any(String));
+    expect(mocks.downloadFIT).toHaveBeenCalledTimes(1);
+    expect(mocks.setEvent).not.toHaveBeenCalled();
+  });
+
+  it('does not request new metadata on a successful download or ordinary CDN error', async () => {
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('processed');
+    mocks.downloadFIT.mockRejectedValueOnce(Object.assign(new Error('CDN unavailable'), { statusCode: 500 }));
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.getTokenData).not.toHaveBeenCalled();
+    expect(mocks.requestWahooAPI).not.toHaveBeenCalled();
   });
 
   it('completes a verified duplicate through the claimed revision without import or fan-out', async () => {
@@ -484,7 +784,7 @@ describe('processWahooWorkoutQueueItem', () => {
   });
 
   it('acks a superseded snapshot without downloading or completing the newer revision', async () => {
-    mocks.claimRevision.mockResolvedValue('superseded');
+    mocks.claimRevision.mockResolvedValue({ status: 'superseded' });
 
     await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('processed');
     expect(mocks.downloadFIT).not.toHaveBeenCalled();
@@ -492,7 +792,7 @@ describe('processWahooWorkoutQueueItem', () => {
   });
 
   it('acks a duplicate task while another worker owns the current revision', async () => {
-    mocks.claimRevision.mockResolvedValue('busy');
+    mocks.claimRevision.mockResolvedValue({ status: 'busy' });
 
     await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('processed');
     expect(mocks.downloadFIT).not.toHaveBeenCalled();
