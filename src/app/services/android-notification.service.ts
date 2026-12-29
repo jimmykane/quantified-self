@@ -77,6 +77,7 @@ export class AndroidNotificationService {
 
   readonly operation = signal<'enable' | 'disable' | 'test' | null>(null);
   readonly message = signal('');
+  readonly deviceLimitReached = signal(false);
   readonly registered = computed(() => {
     const installation = this.installation();
     return !!installation && installation.uid === this.owner()?.uid && installation.state !== 'revoking';
@@ -191,6 +192,7 @@ export class AndroidNotificationService {
     if (owner !== this.owner()) {
       this.epoch++;
       this.owner.set(undefined);
+      this.deviceLimitReached.set(false);
       this.confirmed.set(false);
       this.message.set('');
     }
@@ -348,6 +350,7 @@ export class AndroidNotificationService {
     const owner = this.owner(), epoch = this.epoch;
     if (!owner || owner.uid !== expectedUid || !this.canEnable() || !this.current(owner, epoch)) return false;
     this.operation.set('enable');
+    this.deviceLimitReached.set(false);
     this.message.set('');
     let installation: Installation | undefined;
 
@@ -421,11 +424,13 @@ export class AndroidNotificationService {
 
       if (!this.current(owner, epoch)) return false;
 
+      this.deviceLimitReached.set(data.status === 'device_limit');
+
       if (data.status === 'enabled') return true;
 
       if (data.status !== 'device_limit') throw new Error('Invalid notification enrollment.');
 
-      this.message.set(`You can enable notifications on up to ${ANDROID_NOTIFICATION_DEVICE_LIMIT} Android devices. Disable another Android device in Notifications, then try again.`);
+      this.message.set(`You can enable notifications on up to ${ANDROID_NOTIFICATION_DEVICE_LIMIT} Android devices. Disable another Android device marked “Uses a device slot”, then try again. Select Show more devices if needed.`);
 
       return false;
     } finally {
@@ -474,6 +479,7 @@ export class AndroidNotificationService {
     if (!this.canDisable()) return false;
     const owner = this.owner();
     this.operation.set('disable');
+    this.deviceLimitReached.set(false);
     this.message.set('');
     try {
       const revoked = await this.revoke(owner);

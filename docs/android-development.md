@@ -163,8 +163,9 @@ on web and in the APK. Use **Disable on this device** locally or **Disable** nex
 **Send test notification** checks the current device. Tapping the test opens Notifications.
 
 Each enabled installation follows the account's category settings even when activity sync alerts are paused.
-An account can enable notifications on up to 20 Android devices. If all slots are occupied, disable another
-Android device in **Settings → Notifications**, then retry.
+An account can enable notifications on up to 20 Android devices. If all slots are occupied, go to
+**Settings → Notifications** and disable a phone marked **Uses a device slot**, then retry.
+Use **Show more devices** if needed. Older registrations without the enrollment marker do not count toward the limit.
 The activity sync switch controls the Dashboard invitation and new activity alerts.
 The Dashboard offers the invitation to connected accounts with unasked Android permission after other setup prompts
 are cleared. The Android permission request starts when the user selects **Enable on this device**. A single

@@ -657,13 +657,15 @@ describe('SideNavComponent', () => {
         expect(plansItem?.nativeElement.textContent).not.toMatch(/beta/i);
     });
 
-    it('opens Account & settings as the sole settings destination through the Account menu', async () => {
+    it('keeps the settings overview and links directly to Notifications in the Account menu', async () => {
         mockUserService.user.mockReturnValue({ uid: 'user-1', displayName: 'Athlete', email: 'athlete@example.com' });
         const router = await setupNavigation();
         fixture.detectChanges();
         const accountMenu = await openMenu('Account:');
         const settingsLinks = accountMenu.querySelectorAll<HTMLAnchorElement>('a[href^="/settings"]');
-        expect(settingsLinks).toHaveLength(1);
+        expect(settingsLinks).toHaveLength(2);
+        expect(settingsLinks[1].getAttribute('href')).toBe('/settings?section=notifications');
+        expect(settingsLinks[1].textContent).toContain('Notifications');
         expect(settingsLinks[0].textContent).toContain('Account & settings');
         mockHapticsService.selection.mockClear();
         settingsLinks[0].click();
@@ -672,6 +674,25 @@ describe('SideNavComponent', () => {
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
     });
+
+    it.each(['/dashboard', '/settings?section=privacy', '/settings?section=notifications'])(
+        'opens Notifications from %s with one selection on change and none on reselect', async from => {
+            mockUserService.user.mockReturnValue(new User('owner'));
+            const router = await setupNavigation();
+
+            await router.navigateByUrl(from);
+            fixture.detectChanges();
+            const menu = await openMenu('Account:');
+            const notifications = menu.querySelector<HTMLAnchorElement>('a[href="/settings?section=notifications"]')!;
+
+            mockHapticsService.selection.mockClear();
+            notifications.click();
+            await fixture.whenStable();
+            expect(router.url).toBe('/settings?section=notifications');
+            expect(mockHapticsService.selection).toHaveBeenCalledTimes(from === router.url ? 0 : 1);
+            expect(mockSideNavService.close).toHaveBeenCalledOnce();
+        },
+    );
 
     it('returns to the profile summary when reopening Account & settings from a Settings subsection', async () => {
         mockUserService.user.mockReturnValue(new User('settings-owner'));
@@ -689,16 +710,18 @@ describe('SideNavComponent', () => {
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
     });
 
-    it('marks Account & settings current for all settings links including legacy profile links', async () => {
+    it('marks only the matching settings shortcut current, including legacy profile links', async () => {
         mockUserService.user.mockReturnValue(new User('settings-owner'));
         const router = await setupNavigation();
         fixture.detectChanges();
 
-        for (const [url, current] of [
+        for (const [url, current, notificationsCurrent = false] of [
             ['/settings', true],
             ['/settings?section=profile', true],
             ['/settings?section=account&view=details#account', true],
             ['/settings?section=privacy', true],
+            ['/settings?section=notifications', false, true],
+            ['/settings?extra=1&section=notifications#devices', false, true],
             ['/health?section=profile', false],
         ] as const) {
             await router.navigateByUrl(url);
@@ -709,7 +732,11 @@ describe('SideNavComponent', () => {
             const settings = accountMenu.querySelector('a[href="/settings"]');
             expect(settings?.getAttribute('aria-current')).toBe(current ? 'page' : null);
             expect(settings?.classList.contains('active')).toBe(current);
-            expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(current);
+            const notifications = accountMenu.querySelector('a[href="/settings?section=notifications"]');
+
+            expect(notifications?.getAttribute('aria-current')).toBe(notificationsCurrent ? 'page' : null);
+            expect(notifications?.classList.contains('active')).toBe(notificationsCurrent);
+            expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(current || notificationsCurrent);
             await closeMenu('Account:');
         }
     });

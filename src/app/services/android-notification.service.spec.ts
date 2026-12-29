@@ -262,6 +262,8 @@ describe('Android notification registration', () => {
     const service = h.service();
 
     await vi.waitFor(() => expect(service.message()).toMatch(/up to 20 Android devices.*Disable another Android device/));
+    expect(service.deviceLimitReached()).toBe(true);
+    expect(service.message()).toContain('marked “Uses a device slot”');
     expect(h.records.get(path)).toEqual(legacy);
     expect(service.state()).toBe('unavailable');
     expect(service.canTest()).toBe(false);
@@ -270,6 +272,7 @@ describe('Android notification registration', () => {
     await service.refreshRegistration();
     expect(service.state()).toBe('enabled');
     expect(service.message()).toBe('');
+    expect(service.deviceLimitReached()).toBe(false);
   });
 
   it('uses the rotated generation without submitting a create request for an older installation', async () => {

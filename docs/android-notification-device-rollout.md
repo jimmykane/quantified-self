@@ -2,7 +2,9 @@
 
 An account can enable notifications on up to 20 Android devices. Each device follows the account's category settings.
 The updated APK completes enrollment for older registrations when the app opens with permission and the original
-account signed in. If the account is full, disable another Android device in **Settings → Notifications**, then retry.
+account signed in. If the account is full, go to **Settings → Notifications** and disable a phone marked
+**Uses a device slot**, then retry. Select **Show more devices** if needed. Only registrations with
+`activitySync: true` count toward the limit.
 A reinstall with the same FCM token takes over that token's most recent installation slot. Older APKs can still
 rotate tokens and remove existing registrations. The current enrollment callable handles new and older installations.
 

@@ -37,7 +37,8 @@ const preferences = { status: signal('ready'), saving: signal<string | null>(nul
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 const device: NotificationDevice & { current: boolean } = { id: '00000000-0000-4000-8000-000000000001', generation: 'generation', origin: 'https://quantified-self.io',
   label: 'Chrome on macOS', site: 'Production', registeredAt: new Date(1000), current: true };
-const devices = { devices: signal([device]), status: signal('ready'), saving: signal<string | null>(null), message: signal(''),
+
+const devices = { androidLimitReached: signal(false), devices: signal([device]), status: signal('ready'), saving: signal<string | null>(null), message: signal(''),
   canManage: signal(true), canReload: signal(true), hasMore: signal(false), loadingMore: signal(false),
   reload: vi.fn(), loadMore: vi.fn(), disable: vi.fn() };
 beforeEach(() => {
@@ -57,6 +58,7 @@ beforeEach(() => {
   }
 
   androidPush.sendTest.mockResolvedValue(true);
+  devices.androidLimitReached.set(false);
   devices.devices.set([device]); devices.status.set('ready'); devices.saving.set(null); devices.message.set('');
   devices.canManage.set(true); devices.canReload.set(true); devices.hasMore.set(false); devices.loadingMore.set(false);
   devices.disable.mockResolvedValue(true); devices.reload.mockResolvedValue(undefined);
@@ -163,6 +165,30 @@ describe('notification Settings', () => {
     expect(androidPush.sendTest).toHaveBeenCalledOnce();
     expect(androidPush.enable).not.toHaveBeenCalled();
     expect(push.enable).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
+  });
+
+  it('identifies only the Android devices that can free a slot when the limit is reached', async () => {
+    const enrolled = { ...device, id: 'enrolled', transport: 'android' as const, label: 'Quantified Self on Android',
+      current: false, usesAndroidSlot: true };
+
+    const older = { ...enrolled, id: 'older', usesAndroidSlot: false };
+
+    devices.devices.set([device, older, enrolled]);
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Uses a device slot');
+    devices.androidLimitReached.set(true);
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('.notification-device-row');
+
+    expect(rows[0].textContent).not.toContain('Uses a device slot');
+    expect(rows[1].textContent).not.toContain('Uses a device slot');
+    expect(rows[2].textContent).toContain('Uses a device slot');
+    rows[2].querySelector('button').click();
+    await fixture.whenStable();
+    expect(devices.disable).toHaveBeenCalledExactlyOnceWith(enrolled);
     expect(preferences.setEnabled).not.toHaveBeenCalled();
   });
 
