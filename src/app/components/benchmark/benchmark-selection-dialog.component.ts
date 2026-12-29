@@ -1,9 +1,10 @@
-import { Component, Inject, inject } from '@angular/core';
+import { Component, Inject, computed, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ActivityInterface } from '@sports-alliance/sports-lib';
 import { MatSelectionListChange } from '@angular/material/list';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
+import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 
 export interface BenchmarkSelectionData {
   activities: ActivityInterface[];
@@ -21,12 +22,14 @@ export interface BenchmarkSelectionData {
 
       <app-loading-overlay class="benchmark-selection-overlay" [isLoading]="isLoading" height="auto"
         minHeight="var(--benchmark-overlay-min-height)" borderRadius="12px" [showShade]="false" [showSkeleton]="true">
-        @if (activities.length > 0) {
+        @if (activities().length > 0) {
         <mat-selection-list #list class="selection-list" [disabled]="isLoading" (selectionChange)="onSelectionChange($event)">
-          <mat-list-option *ngFor="let activity of activities" [value]="activity" [selected]="isSelected(activity)">
+          @for (row of activityRows(); track row.activity) {
+          @let activity = row.activity;
+          <mat-list-option [value]="activity" [selected]="isSelected(activity)">
             <div class="activity-line">
               <div class="activity-main">
-                <span class="activity-name">{{ activity.name || activity.type || 'Unknown Activity' }}</span>
+                <span class="activity-name">{{ row.label }}</span>
                 <span class="activity-meta">{{ activity.startDate | date:'shortTime' }}</span>
               </div>
               <span class="device-pill" [style.--pill-color]="getActivityColor(activity)">
@@ -35,9 +38,10 @@ export interface BenchmarkSelectionData {
               </span>
             </div>
           </mat-list-option>
+          }
         </mat-selection-list>
         }
-        @if (!isLoading && activities.length === 0) {
+        @if (!isLoading && activities().length === 0) {
         <div class="empty-state">No activities available.</div>
         }
       </app-loading-overlay>
@@ -96,7 +100,7 @@ export interface BenchmarkSelectionData {
     <mat-dialog-actions align="end">
       <button mat-button type="button" (click)="cancel()">Cancel</button>
       @if (data.allowAnalysis) {
-        <button mat-stroked-button [disabled]="isLoading || activities.length < 2" (click)="openAnalysis()">
+        <button mat-stroked-button [disabled]="isLoading || activities().length < 2" (click)="openAnalysis()">
           <mat-icon>auto_awesome</mat-icon>AI analysis <span class="benchmark-beta-label">Beta</span>
         </button>
       }
@@ -113,7 +117,10 @@ export interface BenchmarkSelectionData {
 export class BenchmarkSelectionDialogComponent {
   private readonly haptics = inject(AppHapticsService);
 
-  activities: ActivityInterface[] = [];
+  readonly activities = signal<ActivityInterface[]>([]);
+  readonly activityRows = computed(() => this.activities().map(activity => ({
+    activity, label: resolveEventDisplayName(activity.name, activity.startDate) || activity.type || 'Unknown Activity',
+  })));
   selectedActivities: ActivityInterface[] = [];
   autoAlignTime = true;
   isLoading = false;
@@ -123,7 +130,7 @@ export class BenchmarkSelectionDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: BenchmarkSelectionData,
     private eventColorService: AppEventColorService
   ) {
-    this.activities = data.activities ?? [];
+    this.activities.set(data.activities ?? []);
     this.isLoading = !!data.isLoading;
     // Pre-select activities if provided (for rerun scenarios)
     if (this.data.initialSelection && this.data.initialSelection.length > 0) {
@@ -132,7 +139,7 @@ export class BenchmarkSelectionDialogComponent {
   }
 
   setActivities(activities: ActivityInterface[], initialSelection?: ActivityInterface[]): void {
-    this.activities = activities;
+    this.activities.set(activities);
     this.isLoading = false;
     if (this.selectedActivities.length === 0 && initialSelection?.length) {
       this.selectedActivities = [...initialSelection];
@@ -161,7 +168,7 @@ export class BenchmarkSelectionDialogComponent {
   }
 
   openAnalysis(): void {
-    if (!this.isLoading && this.data.allowAnalysis && this.activities.length >= 2) {
+    if (!this.isLoading && this.data.allowAnalysis && this.activities().length >= 2) {
       this.haptics.selection();
       this.dialogRef.close({ analysis: true });
     }
@@ -189,7 +196,7 @@ export class BenchmarkSelectionDialogComponent {
   }
 
   getActivityColor(activity: ActivityInterface): string {
-    return this.eventColorService.getActivityColor(this.activities, activity);
+    return this.eventColorService.getActivityColor(this.activities(), activity);
   }
 
   getSelectedActivityColor(index: number): string {
