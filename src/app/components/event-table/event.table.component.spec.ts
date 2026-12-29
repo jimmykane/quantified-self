@@ -515,6 +515,24 @@ describe('EventTableComponent', () => {
         expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
     });
 
+    it('preserves the description label and accessible name for an unnamed event in the tag library', () => {
+        const event = component.events[0];
+        event.name = '';
+        event.description = 'New event';
+        component.presentation = 'tag-library';
+        component.ngOnChanges({ presentation: new SimpleChange('dashboard', 'tag-library', false) });
+        const row = component.data.data[0];
+        expect(row['Library Activity Name']).toBe('New event');
+        expect(row['Library Activity Label']).toBe('New event');
+        expect(row['Tag Action Label']).toBe('Add activity tags for New event');
+        expect(row['Tags Accessible Label']).toContain('Activity tags for New event:');
+        expect(row['sort.Name']).toBe('New event');
+        expect(component.data.filterPredicate(row, 'new event')).toBe(true);
+        expect(event.name).toBe('');
+        expect(event.description).toBe('New event');
+        expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
+    });
+
     it('preserves shared search but resets page and selection when explorer filters change', () => {
         component.preserveSearchOnFilterChange = true;
         component.search('Run');

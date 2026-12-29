@@ -11,7 +11,7 @@ export interface EventTagLibraryEntry {
 export function getTagLibraryActivityName(event: { name?: string; description?: string; startDate?: Date }): string {
   if (event.name) return resolveEventDisplayName(event.name, event.startDate) || '';
 
-  return resolveEventDisplayName(event.description) || 'Untitled activity';
+  return event.description || 'Untitled activity';
 }
 
 export function buildEventTagLibrary(
