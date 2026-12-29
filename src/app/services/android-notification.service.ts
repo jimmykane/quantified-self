@@ -303,10 +303,14 @@ export class AndroidNotificationService {
       const saved = snapshot.data();
       if (!isAndroidPushRegistration(saved)) { await this.revoke(owner); return; }
 
-      // Upgrades can add channels even when Android cannot return a token. Channel errors must not block rotation.
-      if (saved.activitySync) await this.ensureCategoryChannels().catch(() => undefined);
+      // A verified enrollment can use its saved token even if Android cannot return a fresh one.
+      if (saved.activitySync) {
+        await this.ensureCategoryChannels().catch(() => undefined);
 
-      if (!this.current(owner, epoch)) return;
+        if (!this.current(owner, epoch)) return;
+
+        void this.preferences?.initializeMorningCheckIn(owner.uid);
+      }
 
       const generation = await this.refreshToken(owner, epoch, installation, saved);
 
@@ -326,16 +330,17 @@ export class AndroidNotificationService {
         // Omitting the token requires the existing generation. A remote disable always wins.
         if (!this.current(owner, epoch) || !this.config.androidPushEnabled()
           || !await this.enroll(owner, epoch, { installationId: installation.id, generation })) return;
-      }
 
-      if (!this.current(owner, epoch)) return;
+        if (!this.current(owner, epoch)) return;
+
+        void this.preferences?.initializeMorningCheckIn(owner.uid);
+      }
 
       if (!this.confirmed()) this.message.set('');
 
       if (installation.state === 'enabling') this.saveInstallation({ ...installation, state: 'enabled' });
 
       this.confirmed.set(true);
-      void this.preferences?.initializeMorningCheckIn(owner.uid);
     };
     this.refreshTask = refresh().catch(() => {
       if (this.epoch === epoch) {

@@ -350,7 +350,7 @@ describe('Android notification registration', () => {
     expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
   });
 
-  it('repairs channels for an enrolled phone even when the native token lookup fails', async () => {
+  it('repairs channels and initializes Morning check-in for an enrolled phone before a failed token lookup', async () => {
     const h = setup();
 
     retain();
@@ -363,8 +363,11 @@ describe('Android notification registration', () => {
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.records.get(path)).toEqual(saved);
     expect(h.functions.call).not.toHaveBeenCalled();
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledBefore(h.native.notificationToken);
     await service.refreshRegistration();
     expect(service.state()).toBe('enabled');
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledTimes(2);
     expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
   });
 
@@ -379,8 +382,11 @@ describe('Android notification registration', () => {
     await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
     expect(h.functions.call).not.toHaveBeenCalled();
     expect(h.records.get(path)).toEqual(legacy);
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
     await service.refreshRegistration();
     expect(h.functions.call).toHaveBeenCalledOnce();
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.functions.call).toHaveBeenCalledBefore(h.initializeMorningCheckIn);
     expect(service.state()).toBe('enabled');
   });
 
