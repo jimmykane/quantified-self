@@ -74,6 +74,7 @@ export class PressPageComponent {
   onFeatureKey(event: Event, direction: number): void {
     event.preventDefault();
     this.moveFeature(direction);
+    this.featureRail()?.nativeElement.querySelectorAll('button')[this.featuredIndex()]?.focus({ preventScroll: true });
   }
 
   startSwipe(event: TouchEvent): void {

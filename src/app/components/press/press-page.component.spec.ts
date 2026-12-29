@@ -37,8 +37,11 @@ describe('PressPageComponent', () => {
     link.addEventListener('click', event => event.preventDefault());
     link.click();
     expect(selection).toHaveBeenCalledTimes(3);
+    features[2].focus();
+    expect(document.activeElement).toBe(features[2]);
     features[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     fixture.detectChanges();
+    expect(document.activeElement).toBe(features[1]);
     expect(page.querySelector('blockquote')?.textContent).toContain('quick analysis comparison of GPS tracks');
     expect(selection).toHaveBeenCalledTimes(4);
   });
