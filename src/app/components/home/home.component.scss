@@ -38,6 +38,43 @@
 .landing-page p { color: var(--mat-sys-on-surface-variant); line-height: 1.65; }
 .home-navigation { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; padding-block: 0.5rem 1rem; }
 .home-navigation a { font-family: 'QS Home Navigation', sans-serif; }
+.home-press {
+  text-align: center;
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+.home-press h2 {
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+  margin-bottom: var(--space-2);
+}
+.home-press-logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-8);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.home-press-logos li { min-width: 0; max-width: 100%; }
+.home-press-logos a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mat-sys-on-surface);
+  padding-inline: var(--space-2);
+  text-decoration: none;
+}
+.home-press-logos a:hover { text-decoration: underline; }
+@media (max-width: 599.98px) {
+  .home-press-logos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+}
 .home-benefits {
   --benefits-gap: 48px;
   --compact-row-accent: var(--mat-sys-primary);

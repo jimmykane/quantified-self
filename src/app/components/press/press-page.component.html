@@ -1,0 +1,76 @@
+<article class="press-page" aria-labelledby="press-title">
+  <header class="press-hero">
+    <p class="eyebrow">Press</p>
+    <h1 id="press-title">Quantified Self in the wild</h1>
+    <p>From smartwatch reviewers to endurance-sport publications, see how Quantified Self is being used.</p>
+  </header>
+
+  <section class="press-section" aria-labelledby="press-featured-title">
+    <h2 id="press-featured-title">In the media</h2>
+    <div class="press-spotlight">
+      <mat-card appearance="outlined" class="press-card quote-card">
+        <app-press-publication-mark [reference]="androidCentral" />
+        <figure>
+          <blockquote>“the service we typically use to directly compare smartwatch fitness data.”</blockquote>
+          <figcaption>Nicholas Sutrich · September 2025</figcaption>
+        </figure>
+        <p>{{ androidCentral.title }}</p>
+        <a mat-button [href]="androidCentral.url" target="_blank" rel="noopener noreferrer" appHapticTap
+          aria-label="Read Android Central article (opens in a new tab)">Read article <mat-icon iconPositionEnd>open_in_new</mat-icon></a>
+      </mat-card>
+      <mat-card appearance="outlined" class="press-card">
+        <app-press-publication-mark [reference]="fiveKRunner" />
+        <h3>{{ fiveKRunner.title }}</h3>
+        <p>{{ fiveKRunner.description }}</p>
+        <p class="press-meta">July 2026</p>
+        <a mat-button [href]="fiveKRunner.url" target="_blank" rel="noopener noreferrer" appHapticTap
+          aria-label="Read the5krunner article (opens in a new tab)">Read article <mat-icon iconPositionEnd>open_in_new</mat-icon></a>
+      </mat-card>
+    </div>
+  </section>
+
+  <section class="press-section" aria-labelledby="press-more-title">
+    <h2 id="press-more-title">More coverage</h2>
+    <ul class="press-list">
+      @for (reference of additionalCoverage; track reference.url) {
+        <li>
+          <app-press-publication-mark [reference]="reference" />
+          <div class="press-reference-copy">
+            <h3><a [href]="reference.url" target="_blank" rel="noopener noreferrer" appHapticTap>{{ reference.title }} <mat-icon aria-label="Opens in a new tab">open_in_new</mat-icon></a></h3>
+            <p>{{ reference.description }}</p>
+            <span class="press-meta">{{ reference.year }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="press-section" aria-labelledby="press-provider-title">
+    <h2 id="press-provider-title">Official provider listings</h2>
+    <div class="press-spotlight provider-listings">
+      @for (reference of providerListings; track reference.url) {
+        <mat-card appearance="outlined" class="press-card">
+          <h3>{{ reference.publication }}</h3>
+          <p>{{ reference.description }}</p>
+          <a mat-button [href]="reference.url" target="_blank" rel="noopener noreferrer" appHapticTap>{{ reference.title }} <mat-icon iconPositionEnd>open_in_new</mat-icon></a>
+        </mat-card>
+      }
+    </div>
+  </section>
+
+  <section class="press-section" aria-labelledby="press-field-title">
+    <h2 id="press-field-title">Used in the field</h2>
+    <ul class="press-list">
+      @for (reference of fieldReferences; track reference.url) {
+        <li>
+          <app-press-publication-mark [reference]="reference" />
+          <div class="press-reference-copy">
+            <h3><a [href]="reference.url" target="_blank" rel="noopener noreferrer" appHapticTap>{{ reference.title }} <mat-icon aria-label="Opens in a new tab">open_in_new</mat-icon></a></h3>
+            <p>{{ reference.description }}</p>
+            <span class="press-meta">{{ reference.year }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+</article>

@@ -36,6 +36,7 @@ describe('PublicFooterComponent', () => {
 
     expect(footer).toBeTruthy();
     expect(footer?.querySelector('a[href="/pricing"]')?.textContent).toContain('Explore membership');
+    expect(footer?.querySelector('a[href="/press"]')?.textContent).toBe('Press & recognition');
     expect(text).toContain('Activity calendar');
     expect(text).toContain('Training analysis');
     expect(text).toContain('Training plans');

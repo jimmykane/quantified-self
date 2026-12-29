@@ -7,6 +7,7 @@ import {
   COROS_INTEGRATION_PRERENDER_METADATA,
   GARMIN_CHATGPT_PRERENDER_METADATA,
   HOME_PRERENDER_METADATA,
+  PRESS_PRERENDER_METADATA,
   PRICING_PRERENDER_METADATA,
   RELEASES_PRERENDER_METADATA,
   GUIDE_PRERENDER_METADATA,
@@ -386,6 +387,10 @@ function assertPrerenderedDocuments() {
     if (route === '/') {
       assertHomeFlowAnimations(documentRef);
       assertPublicSnapshotMetadata(documentRef, route, HOME_PRERENDER_METADATA);
+
+      if (!documentRef.querySelector('.home-press a[href="/press"]')) {
+        throw new Error('Prerendered homepage is missing its press page link.');
+      }
     }
 
     assertDocumentValue(route, 'title', documentRef.title);
@@ -402,6 +407,11 @@ function assertPrerenderedDocuments() {
     if (!documentRef.querySelector('footer.public-footer a[href="/features/health"]')) {
       throw new Error(`Prerendered route ${route} is missing the public Health footer link.`);
     }
+
+    if (!documentRef.querySelector('footer.public-footer a[href="/press"]')) {
+      throw new Error(`Prerendered route ${route} is missing the public press footer link.`);
+    }
+
     for (const preview of documentRef.querySelectorAll('app-public-feature-preview')) {
       if (!preview.querySelector(':scope > div[data-nosnippet]')) {
         throw new Error(`Prerendered route ${route} is missing a native snippet exclusion around a public preview.`);
@@ -488,6 +498,9 @@ function assertPrerenderedDocuments() {
       assertPublicSnapshotMetadata(documentRef, route, COROS_INTEGRATION_PRERENDER_METADATA);
     }
     if (route === '/releases') assertReleasesDocument(documentRef);
+
+    if (route === '/press') assertPublicSnapshotMetadata(documentRef, route, PRESS_PRERENDER_METADATA);
+
     if (route === '/pricing') assertPricingDocument(documentRef);
     if (route === '/features/activity-map') assertActivityMapDocument(documentRef);
 

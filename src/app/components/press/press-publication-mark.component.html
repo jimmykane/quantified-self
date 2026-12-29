@@ -1,0 +1,5 @@
+@if (reference().logo; as logo) {
+  <img [src]="logo" [alt]="reference().publication" width="168" height="28" decoding="async">
+} @else {
+  <span>{{ reference().publication }}</span>
+}

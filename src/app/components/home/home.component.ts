@@ -21,6 +21,9 @@ import { PublicTrainingCatalogComponent } from '../public-seo/public-training-ca
 import { HomeRevealDirective } from './home-reveal.directive';
 import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { TerrainComponent } from '../shared/terrain/terrain.component';
+import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
+import { FEATURED_PRESS_REFERENCES } from '../press/press-coverage.content';
+import { PressPublicationMarkComponent } from '../press/press-publication-mark.component';
 
 const HOME_FEATURES = [
   { id: 'training', label: 'Training' },
@@ -49,7 +52,8 @@ interface HomeFeatureHistory {
   styleUrls: ['./home.component.scss'],
   standalone: true,
   imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatTooltipModule,
-    PublicFeaturePreviewComponent, PublicTrainingCatalogComponent, CompactRowComponent, HomeRevealDirective, TerrainComponent],
+    PublicFeaturePreviewComponent, PublicTrainingCatalogComponent, CompactRowComponent, HomeRevealDirective, TerrainComponent,
+    AppChartSharedModule, PressPublicationMarkComponent],
   providers: [{ provide: MAT_TOOLTIP_DEFAULT_OPTIONS, useValue: {
     showDelay: 0, hideDelay: 0, touchendHideDelay: 1500, touchGestures: 'off',
   } }],
@@ -74,6 +78,7 @@ export class HomeComponent implements OnInit {
   private readonly featureScroll = afterEveryRender(() => this.flushFeatureScroll());
   readonly brandName = QUANTIFIED_SELF_OPERATOR.brandName;
   readonly features = HOME_FEATURES;
+  readonly featuredPress = FEATURED_PRESS_REFERENCES;
   readonly heroMotionPaused = signal(false);
   readonly heroMotionSuspended = signal(true);
   readonly heroProviders = [

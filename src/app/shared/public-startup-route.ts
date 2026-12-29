@@ -8,6 +8,7 @@ const PUBLIC_CONTENT_PATHS = new Set([
   '/pricing',
   '/help',
   '/releases',
+  '/press',
   '/policies',
   '/privacy',
   '/terms',
