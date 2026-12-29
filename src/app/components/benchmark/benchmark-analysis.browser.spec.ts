@@ -425,8 +425,16 @@ it('returns from analysis and benchmark routes to their comparison before the li
     }
 
     async function click(selector: string) {
-      await waitFor(() => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), selector);
-      await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      const target = await waitFor(() => evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element) return null;
+        element.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const bounds = element.getBoundingClientRect();
+        return bounds.width && bounds.height ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 } : null;
+      })()`), selector);
+
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
     }
 
     async function androidBack() {
@@ -484,18 +492,47 @@ it('returns from analysis and benchmark routes to their comparison before the li
     await androidBack();
     await expectRoute(listPath);
 
-    // A directly opened or reloaded analysis keeps the same real parent without growing history on refresh.
+    // A direct link loads a fresh document. Without user activation its real referring entry must
+    // remain the immediate predecessor, so Chromium's browser UI has no injected entry to skip.
+    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await expectRoute(listPath);
+    const referrer = await send('Page.getNavigationHistory');
     await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
     await expectRoute(analysisPath);
     await loadAnalysis();
-    await previousRoute(eventPath);
+    expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
+    await previousRoute(listPath);
     const beforeReload = await send('Page.getNavigationHistory');
+    expect(beforeReload.currentIndex).toBe(referrer.currentIndex + 1);
     await send('Page.reload');
     await loadAnalysis();
-    await previousRoute(eventPath);
+    expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
+    await previousRoute(listPath);
     const afterReload = await send('Page.getNavigationHistory');
     expect(afterReload.currentIndex).toBe(beforeReload.currentIndex);
     await androidBack();
+    await expectRoute(listPath);
+
+    // A programmatic, unactivated shortcut also preserves the real referring entry.
+    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await waitFor(() => evaluate(`!!document.querySelector('#open-analysis')`), 'fresh comparison list');
+    expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
+    await evaluate(`document.querySelector('#open-analysis').click()`);
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await previousRoute(listPath);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // Event details remains a direct parent action from a fresh link even after viewing both tabs.
+    await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await click('a[mat-tab-link]:first-child');
+    await expectRoute(reportPath);
+    await click('a[mat-tab-link]:last-child');
+    await expectRoute(analysisPath);
+    await click('app-page-header a[pageHeaderContext]');
     await expectRoute(eventPath);
     await androidBack();
     await expectRoute(listPath);

@@ -79,10 +79,15 @@ analysis or its settings. Both pages require the current account to own the even
 and use the same event context, existing chart and report logic. The public comparison share URL continues to open
 its read-only numerical report. Opening a route does not start generation on its own.
 
-The event details entry stays directly beneath the first report, including report shortcuts and direct links. Browser
-and Android Back step through the report views before returning to event details. The **Event details** action returns
-to the same event across report views without adding another history entry. Android continues to dismiss an open
-Material overlay before navigating. The one-shot `?benchmark=1` entry is consumed on the event before opening a report.
+The event details entry stays directly beneath the first report when opened from event details or an activated
+in-app report shortcut. A fresh direct report link preserves its actual referring page in browser and Android
+history. Back retraces the visited report views. The **Event details** action returns to the same event across both
+report views without adding another history entry. Android continues to dismiss an open Material overlay before
+navigating. The one-shot `?benchmark=1` entry is consumed on the event before opening a report.
+
+For the fresh-link regression, open an analysis from a separate document and use the browser toolbar Back before
+interacting with the report. It must return to the referring document. The browser test also checks that no extra
+history entry is inserted before activation, including after reload.
 
 ## AI analysis
 

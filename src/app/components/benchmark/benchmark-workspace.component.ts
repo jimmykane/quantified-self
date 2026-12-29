@@ -1,7 +1,7 @@
 import { Location, isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, Router, RouterLink } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 import { DetailLoadStatusComponent } from '../loading/detail-load-status.component';
 import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
@@ -31,7 +32,7 @@ type WorkspaceState = { kind: 'loading' | 'unavailable' | 'error' } | ReadyCompa
 const LOADING: WorkspaceState = { kind: 'loading' };
 
 const reportHistorySchema = z.object({
-  benchmarkReturn: z.object({ ownerID: z.string(), eventID: z.string(), depth: z.number().int().positive() }),
+  benchmarkReturn: z.object({ ownerID: z.string(), eventID: z.string(), depth: z.number().int().positive(), eventParent: z.boolean().default(true) }),
 });
 
 const navigationInfoSchema = z.object({
@@ -175,12 +176,14 @@ export class BenchmarkWorkspaceComponent {
   });
   private measuredReport = '';
   private reportHistoryDepth = 0;
+  private reportHasEventParent = false;
   private returningToEvent = false;
 
   constructor() {
     if (this.isBrowser) {
       this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
         if (event instanceof NavigationEnd) this.updateReportHistory(event.urlAfterRedirects);
+        else if (event instanceof NavigationSkipped && this.router.currentNavigation()?.trigger === 'popstate') this.updateReportHistory(event.url);
         else if (event instanceof NavigationCancel || event instanceof NavigationError) this.returningToEvent = false;
       });
     }
@@ -222,6 +225,7 @@ export class BenchmarkWorkspaceComponent {
     const state = z.record(z.string(), z.unknown()).safeParse(this.browserLocation.getState()).data ?? {};
     const saved = reportHistorySchema.safeParse(state).data?.benchmarkReturn;
     const savedDepth = saved?.ownerID === ownerID && saved.eventID === eventID ? saved.depth : 0;
+    const finishDirectReturn = this.returningToEvent && !this.reportHasEventParent;
 
     this.returningToEvent = false;
 
@@ -229,6 +233,13 @@ export class BenchmarkWorkspaceComponent {
 
     if (navigation.trigger !== 'imperative' || (!navigation.previousNavigation && savedDepth)) {
       this.reportHistoryDepth = savedDepth;
+      this.reportHasEventParent = !!savedDepth && saved?.eventParent === true;
+
+      if (finishDirectReturn && navigation.trigger === 'popstate') {
+        queueMicrotask(() => {
+          if (!this.destroyRef.destroyed) void this.router.navigate(this.eventLink(), { replaceUrl: true });
+        });
+      }
 
       return;
     }
@@ -240,28 +251,31 @@ export class BenchmarkWorkspaceComponent {
     const analysisPath = this.router.serializeUrl(this.router.createUrlTree(this.analysisLink()));
     const replacesEntry = navigation.extras.replaceUrl;
     const withinReport = previousPath === reportPath || previousPath === analysisPath;
-    const hasReportParent = withinReport && this.reportHistoryDepth > 0;
+    const hasReportHistory = withinReport && this.reportHistoryDepth > 0;
     const hasEventParent = previousPath === parentPath && !replacesEntry;
 
-    if (hasReportParent) {
+    // Chromium can skip entries inserted by a document without user activation. A fresh link
+    // preserves its referring page, and only an activated in-app shortcut adds the event parent.
+    const addEventParent = !!previous && !withinReport && !hasEventParent && !replacesEntry
+      && BrowserCompatibilityService.hasTransientUserActivation();
+
+    if (hasReportHistory) {
       if (!replacesEntry) this.reportHistoryDepth++;
     } else {
       this.reportHistoryDepth = 1;
+      this.reportHasEventParent = hasEventParent || addEventParent;
     }
 
-    // Keep the distance to the event in each entry so Back, Forward and refresh can restore it.
-    const historyState = { ...state, benchmarkReturn: { ownerID, eventID, depth: this.reportHistoryDepth } };
+    // Record the report depth and whether the history stack actually has an event parent.
+    const historyState = { ...state, benchmarkReturn: { ownerID, eventID, depth: this.reportHistoryDepth,
+      eventParent: this.reportHasEventParent } };
 
-    if (hasEventParent || hasReportParent) {
+    if (addEventParent) {
+      this.browserLocation.replaceState(parentPath, '', {});
+      this.browserLocation.go(url, '', historyState);
+    } else {
       this.browserLocation.replaceState(url, '', historyState);
-
-      return;
     }
-
-    // Direct/report shortcuts need a real parent entry without loading the event on the way in.
-    // Android then uses its normal WebView Back handling, including giving overlays first refusal.
-    this.browserLocation.replaceState(parentPath, '', {});
-    this.browserLocation.go(url, '', historyState);
   }
 
   returnToEvent(click: MouseEvent): void {
@@ -270,10 +284,12 @@ export class BenchmarkWorkspaceComponent {
 
     if (this.returningToEvent || this.router.currentNavigation()) return;
 
-    if (this.reportHistoryDepth) {
+    const backDepth = this.reportHistoryDepth - (this.reportHasEventParent ? 0 : 1);
+
+    if (backDepth > 0) {
       this.haptics.selection();
       this.returningToEvent = true;
-      this.browserLocation.historyGo(-this.reportHistoryDepth);
+      this.browserLocation.historyGo(-backDepth);
 
       return;
     }
