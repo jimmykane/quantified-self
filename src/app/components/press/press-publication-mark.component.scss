@@ -23,6 +23,8 @@ img {
 
 span {
   font: var(--mat-sys-title-large);
+  font-size: clamp(1rem, 3vw, 1.375rem);
   font-weight: 700;
+  overflow-wrap: normal;
   text-wrap: balance;
 }
