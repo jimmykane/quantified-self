@@ -80,8 +80,8 @@ and use the same event context, existing chart and report logic. The public comp
 its read-only numerical report. Opening a route does not start generation on its own.
 
 The event details entry stays directly beneath the first report when opened from event details or an activated
-in-app report shortcut. A fresh direct report link preserves its actual referring page in browser and Android
-history. Back retraces the visited report views. The **Event details** action returns to the same event across both
+in-app report shortcut, including when its route loads after the gesture expires. A fresh direct report link
+preserves its actual referring page in browser and Android history. Back retraces the visited report views. The **Event details** action returns to the same event across both
 report views without adding another history entry. Android continues to dismiss an open Material overlay before
 navigating. The one-shot `?benchmark=1` entry is consumed on the event before opening a report.
 

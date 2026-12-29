@@ -474,9 +474,12 @@ it('returns from analysis and benchmark routes to their comparison before the li
     await androidBack();
     await expectRoute(listPath);
 
-    // A report shortcut inserts its comparison beneath it, so Back never skips the parent.
+    // A slow activated shortcut must retain its event parent even after transient activation expires.
+    await evaluate(`document.body.dataset.delayReportNavigation = 'true'`);
     await click('#open-analysis');
     await expectRoute(analysisPath);
+    expect(await evaluate('document.body.dataset.reportActivationStarted')).toBe('true');
+    expect(await evaluate('document.body.dataset.reportActivationFinished')).toBe('false');
     await loadAnalysis();
     await previousRoute(eventPath);
     await click('a[mat-tab-link]:first-child');

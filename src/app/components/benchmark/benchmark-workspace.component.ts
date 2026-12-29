@@ -17,7 +17,6 @@ import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 import { DetailLoadStatusComponent } from '../loading/detail-load-status.component';
 import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
@@ -38,6 +37,7 @@ const reportHistorySchema = z.object({
 const navigationInfoSchema = z.object({
   benchmarkReviewTagSuggestions: z.array(z.string()).optional(),
   measureOwnedComparison: z.boolean().optional(),
+  activatedShortcut: z.boolean().optional(),
 });
 
 @Component({
@@ -257,7 +257,7 @@ export class BenchmarkWorkspaceComponent {
     // Chromium can skip entries inserted by a document without user activation. A fresh link
     // preserves its referring page, and only an activated in-app shortcut adds the event parent.
     const addEventParent = !!previous && !withinReport && !hasEventParent && !replacesEntry
-      && BrowserCompatibilityService.hasTransientUserActivation();
+      && navigationInfoSchema.safeParse(navigation.extras.info).data?.activatedShortcut === true;
 
     if (hasReportHistory) {
       if (!replacesEntry) this.reportHistoryDepth++;
