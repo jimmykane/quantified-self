@@ -62,8 +62,8 @@ describe('public prerender metadata', () => {
     const page = readFileSync(new URL('../components/press/press-page.component.html', import.meta.url), 'utf8');
     expect(route).toContain(`title: '${PRESS_PRERENDER_METADATA.title}'`);
     expect(route).toContain(`description: '${PRESS_PRERENDER_METADATA.description}'`);
-    const heading = page.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]+>/g, '').trim();
-    expect(heading).toBe(PRESS_PRERENDER_METADATA.h1);
+    const heading = page.match(/<h1[^>]*>([^<]*)<span[^>]*>([^<]*)<\/span><\/h1>/);
+    expect(heading?.slice(1).join('')).toBe(PRESS_PRERENDER_METADATA.h1);
   });
 
   it.each(['title', 'description', 'h1', 'accessNote', 'freeOfferDescription'] as const)(

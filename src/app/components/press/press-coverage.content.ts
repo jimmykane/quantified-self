@@ -117,7 +117,7 @@ export const ADDITIONAL_PRESS_REFERENCES: readonly PressReference[] = [
     year: 2020,
     description: 'Includes Quantified Self in the published description of sports analysis partner apps.',
     kind: 'Video',
-    logo: 'assets/logos/press/montre.jpg',
+    logo: 'press/montre.jpg',
     logoAppearance: 'symbol',
   },
   YEU_CHAY_BO_COVERAGE,
@@ -157,7 +157,7 @@ export const PRESS_FIELD_REFERENCES: readonly PressReference[] = [
     year: 2024,
     description: 'The athlete shared nine Quantified Self recordings in his report of an unsupported route.',
     kind: 'Athlete report',
-    logo: 'assets/logos/press/fkt-symbol.png',
+    logo: 'press/fkt-symbol.png',
     logoAppearance: 'symbol',
   },
   {
@@ -174,7 +174,7 @@ export const PRESS_FIELD_REFERENCES: readonly PressReference[] = [
     url: 'https://www.correrunamaraton.com/suunto-9/#comment-19279',
     description: 'The author of Correr una Maratón repeatedly recommends QS in responses to readers of his device reviews and GPS guides.',
     kind: 'Reviewer’s recommendations',
-    logo: 'assets/logos/press/correr.webp',
+    logo: 'press/correr.webp',
     logoAppearance: 'color',
     additionalLinks: [
       { title: 'Garmin Connect guide', url: 'https://www.correrunamaraton.com/garmin-connect-guia-completa/#comment-18843' },
@@ -192,7 +192,7 @@ export const PRESS_PROVIDER_REFERENCES: readonly PressReference[] = [
     url: 'https://support.coros.com/hc/en-us/articles/360040256531-Supported-3rd-Party-Apps',
     description: 'COROS lists Quantified Self IO among the supported applications.',
     kind: 'Official app directory',
-    logo: 'assets/logos/coros.svg',
+    logo: 'coros.svg',
   },
   {
     publication: 'Suunto',
@@ -200,7 +200,7 @@ export const PRESS_PROVIDER_REFERENCES: readonly PressReference[] = [
     url: 'https://us.suunto.com/pages/partners/',
     description: 'Lists Quantified Self in the Suunto partner directory.',
     kind: 'Official partner directory',
-    logo: 'assets/logos/suunto.svg',
+    logo: 'suunto.svg',
   },
 ];
 
@@ -211,7 +211,7 @@ export const PRESS_DIRECTORY_REFERENCES: readonly PressReference[] = [
     url: 'https://selftrials.com/tools/open/quantified-self',
     description: 'An independent index of open-source health and personal tracking tools, with links to the app and source code.',
     kind: 'Tool index',
-    logo: 'assets/logos/press/selftrials.svg',
+    logo: 'press/selftrials.svg',
     logoAppearance: 'symbol',
   },
   {
@@ -220,7 +220,7 @@ export const PRESS_DIRECTORY_REFERENCES: readonly PressReference[] = [
     url: 'https://abordage.dev/awesome/garmin',
     description: 'Lists the project among tools for collecting and visualizing sports-device data.',
     kind: 'Curated directory',
-    logo: 'assets/logos/press/abordage.png',
+    logo: 'press/abordage.png',
     logoAppearance: 'symbol',
     additionalLinks: [
       { title: 'Awesome Fitness', url: 'https://abordage.dev/awesome/fitness' },
@@ -232,7 +232,7 @@ export const PRESS_DIRECTORY_REFERENCES: readonly PressReference[] = [
     url: 'https://www.typingmind.com/skills/jimmykane-analyze-quantified-self-health',
     description: 'Lists the published Quantified Self Health skill with a link to the original project.',
     kind: 'AI skill listing',
-    logo: 'assets/logos/press/typingmind.avif',
+    logo: 'press/typingmind.avif',
     logoAppearance: 'symbol',
   },
   {
@@ -241,7 +241,7 @@ export const PRESS_DIRECTORY_REFERENCES: readonly PressReference[] = [
     url: 'https://tracxn.com/d/companies/quantified-self/__V2wWvbrn8FUtYo34YlWv0WKDTmA6j2xkWR136o-h0ew',
     description: 'A public company profile linking to the project’s website.',
     kind: 'Company directory',
-    logo: 'assets/logos/press/tracxn.svg',
+    logo: 'press/tracxn.svg',
   },
 ];
 
@@ -253,7 +253,7 @@ export const PRESS_PROJECT_REFERENCES: readonly PressReference[] = [
     year: 2020,
     description: 'Alexandros Paraschou’s portfolio entry documents work on Quantified Self’s identity, design and web presence.',
     kind: 'Design portfolio',
-    logo: 'assets/logos/press/paraschou.svg',
+    logo: 'press/paraschou.svg',
   },
 ];
 

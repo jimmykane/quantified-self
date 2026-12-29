@@ -10,26 +10,25 @@
 
 img {
   display: block;
-  width: var(--press-mark-width, 168px);
+  width: var(--press-mark-width, 150px);
   max-width: 100%;
   height: var(--press-mark-height, 28px);
   object-fit: contain;
   object-position: var(--press-mark-alignment, center);
 }
 
-img:not(.symbol):not(.color) { filter: brightness(0); }
-:host-context(.dark-theme) img:not(.symbol):not(.color) { filter: brightness(0) invert(.9); }
+img.monochrome { filter: brightness(0); }
+:host-context(.dark-theme) img.monochrome { filter: brightness(0) invert(.9); }
 
 img.symbol {
   width: var(--press-mark-height, 28px);
-  height: var(--press-mark-height, 28px);
   flex: none;
 }
 
 span {
   min-width: 0;
   font: var(--mat-sys-title-large);
-  font-size: var(--press-mark-font-size, clamp(1rem, 3vw, 1.375rem));
+  font-size: var(--press-mark-font-size, 1.125rem);
   font-weight: 700;
   overflow-wrap: anywhere;
   text-wrap: balance;

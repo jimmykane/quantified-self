@@ -1,6 +1,7 @@
 export interface PressPublication {
   readonly publication: string;
   readonly url: string;
+  /** Path relative to assets/logos. */
   readonly logo?: string;
   readonly logoAppearance?: 'symbol' | 'color';
 }
@@ -15,38 +16,38 @@ export const FIVE_K_RUNNER_PUBLICATION: PressPublication = {
 export const DC_RAINMAKER_PUBLICATION: PressPublication = {
   publication: 'DC Rainmaker',
   url: 'https://www.dcrainmaker.com/tools',
-  logo: 'assets/logos/press/dcr-logo.png',
+  logo: 'press/dcr-logo.png',
 };
 
 export const ANDROID_CENTRAL_PUBLICATION: PressPublication = {
   publication: 'Android Central',
   url: 'https://www.androidcentral.com/wearables/its-very-difficult-to-choose-between-amazfit-and-garmin',
-  logo: 'assets/logos/press/android-central.svg',
+  logo: 'press/android-central.svg',
 };
 
 export const FRAG_FITTY_PUBLICATION: PressPublication = {
   publication: 'Frag Fitty',
   url: 'https://fragfitty.de/artikel/open-source-fitness-apps-self-hosted',
-  logo: 'assets/logos/press/frag-fitty.svg',
+  logo: 'press/frag-fitty.svg',
 };
 
 export const YAHOO_TECH_PUBLICATION: PressPublication = {
   publication: 'Yahoo Tech',
   url: 'https://tech.yahoo.com/wearables/articles/amazfit-could-beat-garmin-once-145300155.html',
-  logo: 'assets/logos/press/yahoo-tech.svg',
+  logo: 'press/yahoo-tech.svg',
 };
 
 export const MONTRE_CARDIO_GPS_PUBLICATION: PressPublication = {
   publication: 'Montre Cardio GPS',
   url: 'https://www.montre-cardio-gps.fr/9-appli-pour-le-sport-et-loutdoor-avec-une-montre-gps-comparees/',
-  logo: 'assets/logos/press/montre.jpg',
+  logo: 'press/montre.jpg',
   logoAppearance: 'symbol',
 };
 
 export const YEU_CHAY_BO_PUBLICATION: PressPublication = {
   publication: 'Yêu Chạy Bộ',
   url: 'https://yeuchaybo.com/thu-nghiem-so-sanh-ket-qua-do-nhip-tim-cua-fenix-3hr-vs-day-deo-nguc-magene-mover/',
-  logo: 'assets/logos/press/yeu.svg',
+  logo: 'press/yeu.svg',
 };
 
 export const MOOD_CHECKIN_PUBLICATION: PressPublication = {
@@ -57,7 +58,7 @@ export const MOOD_CHECKIN_PUBLICATION: PressPublication = {
 export const SPORT_LIFE_PUBLICATION: PressPublication = {
   publication: 'Sport Life',
   url: 'https://magazin-sportlife.ru/voprosi-expertam/vopros/kak-perejti-s-garmin-na-coros-suunto-ili-polar-i-sohranit-istoriyu-trenirovok',
-  logo: 'assets/logos/press/sportlife.svg',
+  logo: 'press/sportlife.svg',
   logoAppearance: 'symbol',
 };
 

@@ -28,7 +28,7 @@
         <li><mat-icon aria-hidden="true">download</mat-icon> Original-file exports</li>
         <li><mat-icon aria-hidden="true">verified_user</mat-icon> Your connections</li>
       </ul>
-      <div class="hero-press" aria-label="Featured publications">
+      <div class="hero-press">
         <div class="hero-press-heading">
           <span>Featured in</span>
           <a mat-button routerLink="/press">All coverage →</a>
@@ -261,7 +261,7 @@
         <a mat-flat-button class="qs-mat-primary" routerLink="/tools/compare" (click)="logCompareEntry()">Compare GPX or FIT files <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
         <a mat-button routerLink="/features/workout-data-comparison">Comparison features</a>
       </div>
-      <div class="reviewer-press" aria-label="Referenced by device reviewers">
+      <div class="reviewer-press">
         <p>Referenced by device reviewers</p>
         <ul class="home-press-logos">
           <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: reviewerPress }" />
