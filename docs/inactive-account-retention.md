@@ -13,7 +13,11 @@ the event. Eligibility uses the latest Firebase Auth `lastSignInTime` or
 `lastRefreshTime`. A remembered app session refreshing protects the account. Provider sync and MCP activity do not
 update this clock. No frontend heartbeat or activity collection is added.
 
-Eligibility requires strictly more than six calendar months in UTC, clamping month-end dates. Creation time validates
+Eligibility for a new warning requires strictly more than 12 calendar months in UTC, clamping month-end dates. Existing
+queued and warned notices issued under the earlier six-month policy keep that cutoff and their original 30-day return
+period. Each new episode stores its own `inactivityMonths`. Missing values on legacy episodes imply six months and
+explicit invalid values require a fresh warning before deletion. Once a warning is cancelled, any future warning
+requires the 12-month cutoff. Creation time validates
 the identity but never substitutes for missing activity. Missing, malformed, future or inconsistent dates, disabled or
 tenant users, admins, missing email, unknown roles and any Basic/Pro claim are protected.
 
@@ -54,7 +58,8 @@ Returning or losing eligibility cancels a reminder that has not yet been queued.
   revision before consuming it and acquiring the next lease. Duplicate or superseded events cannot start a fresh
   inventory. A daily run can take over pending work from the saved Auth position and check all notices due that day.
 - `users/{uid}/inactivityRetention/state`: one UID-owned episode with generation, activity/creation snapshots, email
-  fingerprint of the exact Auth address, billing revision, mail ID, queue/acceptance/deadline timestamps and state.
+  fingerprint of the exact Auth address, billing revision, inactivity period for the notice, mail ID,
+  queue/acceptance/deadline timestamps and state.
   Even case-only Auth address edits require a fresh warning. No plaintext email is stored here.
   The `expireAt` TTL is 90 days; recursive account cleanup also erases it. Expired or missing expiry evidence requires
   a fresh notice even if asynchronous TTL cleanup has not removed the record yet.
@@ -160,6 +165,9 @@ Overlapping pages count a UID once per report. The account deletion guard protec
 cleanup removes both leaves. The control document holds the draft and the last published report. Changing settings
 during a scan discards the partial draft on the next dry run. Legacy cursors start a fresh report from the beginning.
 
+Completed dry-run reports retain their original inactivity cutoff for the admin display. Drafts created under the
+six-month policy restart their Auth inventory when the new worker first resumes them.
+
 For rollout, deploy the collection-group ascending index on `inactivityDryRunMatches.scanId` and verify it is ready.
 Deploy the private `continueInactiveAccounts` trigger before updating `processInactiveAccounts`, so the first
 handoff has a listener. Release the scheduler and `getInactivityAdmin` before the admin frontend. Complete a fresh
@@ -239,7 +247,14 @@ mail without extending the deadline. Lifecycle emulator tests use real loopback 
 and Stripe; the existing cleanup suite verifies its recursive data boundary. These do not prove real SMTP delivery,
 remote Stripe permissions or production Auth trigger delivery.
 
-Before an approved rollout:
+For the 12-month policy cutover, seed the updated `account_inactivity_warning` template before deploying either
+worker. The HTML and plain-text templates use `inactivity_months` from new mail records and fall back to six months
+for older queued mail. After confirming the workers are idle, deploy `continueInactiveAccounts` followed by
+`processInactiveAccounts` and `getInactivityAdmin`. Release the updated Hosting copy once these Functions are ready.
+Existing notices and completed reports require no production data migration. Initial warnings from this cutover
+use the new eligibility cutoff, with the original 30-day return period and seven-day reminder window.
+
+Before an approved initial rollout:
 
 1. Review current native billing ownership, indexes, TTL configuration and existing cleanup health. Verify
    `STRIPE_BILLING_KEY` permits Customers, Subscriptions, Subscription Schedules and Checkout Sessions reads. The new

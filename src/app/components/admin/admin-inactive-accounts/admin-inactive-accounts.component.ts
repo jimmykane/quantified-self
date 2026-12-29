@@ -12,7 +12,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSortModule, type SortDirection } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { firstValueFrom } from 'rxjs';
-import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT, type InactivityAdminResponse,
+import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT, LEGACY_INACTIVITY_MONTHS, type InactivityAdminResponse,
   type InactivityAdminView, type InactivityLoginEntry, type InactivityAdminAccount, type InactivityMode, type InactivityScanStatus, type InactivitySettings } from '@shared/admin-inactivity';
 import { AdminInactivityService, type InactivityLoginDirectory } from '../../../services/admin-inactivity.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
@@ -52,6 +52,7 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
     });
   });
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.ordered().length / INACTIVITY_ADMIN_PAGE_SIZE)));
+  readonly legacyInactivityMonths = LEGACY_INACTIVITY_MONTHS;
   readonly columns = computed(() => this.view() === 'eligible'
     ? ['account', 'lastLogin', 'events'] : ['account', 'lastLogin', 'events', 'retention']);
   readonly data = signal<InactivityAdminResponse | null>(null);

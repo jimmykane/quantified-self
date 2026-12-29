@@ -757,7 +757,8 @@ describe('help.content', () => {
   });
   it('explains inactive Free account notice, cancellation and paid protection', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
-    for (const phrase of ['six calendar months', 'Sign in within 30 days', 'no purchase is required',
+
+    for (const phrase of ['12 calendar months', 'earlier six-month policy keep their original deadlines', 'Sign in within 30 days', 'no purchase is required',
       'Provider sync and MCP requests do not reset', 'fresh warning period', 'Active paid memberships',
       'trials and gifts', 'grace period protect', 'run daily', 'Unconfirmed initial warning delivery prevents deletion',
       'one final reminder during the last seven days', 'original deadline in UTC', 'does not extend the 30-day warning period']) {
