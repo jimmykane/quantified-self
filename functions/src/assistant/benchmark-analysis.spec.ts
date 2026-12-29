@@ -122,6 +122,8 @@ describe('group benchmark evidence', () => {
     expect(completed.summary).toContain(good.interpretation);
     expect(completed.findings.find(finding => finding.id === good.id)).toEqual(good);
     expect(completed.findings.find(finding => finding.id === missing.id)?.interpretation).not.toContain('D99');
+    const coverage = input.evidence.findings.find(finding => finding.type === 'Heart Rate' && finding.fact === 'coverage')!;
+    expect(completed.findings.find(finding => finding.id === coverage.id)?.interpretation).toBe('No valid readings are available for D2, D4.');
     expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
     expect(() => validateBenchmarkInterpretation(completed, input.evidence)).not.toThrow();
   });
