@@ -5,8 +5,7 @@
     <p>From smartwatch reviewers to endurance-sport publications, see how Quantified Self is being used.</p>
   </header>
 
-  <section class="press-featured" aria-labelledby="press-featured-title"
-    (keydown.arrowleft)="onFeatureKey($event, -1)" (keydown.arrowright)="onFeatureKey($event, 1)">
+  <section class="press-featured" aria-labelledby="press-featured-title">
     <div class="section-heading">
       <h2 id="press-featured-title">In the media</h2>
       <div class="feature-controls">
@@ -22,7 +21,8 @@
     <div #featureRail class="featured-logos" role="group" aria-label="Featured publications">
       @for (reference of featured; track reference.url; let i = $index) {
         <button mat-button class="feature-logo" [attr.aria-pressed]="i === featuredIndex()"
-          [attr.aria-label]="'Show ' + reference.publication" (click)="selectFeature(i)">
+          [attr.aria-label]="'Show ' + reference.publication" (click)="selectFeature(i)"
+          (keydown.arrowleft)="onFeatureKey($event, -1)" (keydown.arrowright)="onFeatureKey($event, 1)">
           <app-press-publication-mark [reference]="reference" />
         </button>
       }
