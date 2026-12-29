@@ -182,7 +182,8 @@ export async function generateBenchmarkInterpretation(request: BenchmarkAnalysis
   const response = await assistantGenkit.generate({
     system: correction ? `${SYSTEM}\nThe previous response was invalid. Include every window and quality finding, one metric entry per metric, use exact supplied evidence IDs and aliases, and omit numeric measurements.` : SYSTEM,
     prompt: payload,
-    output: { format: 'json', jsonSchema: partialInterpretationJSONSchema },
+    // JSON mode keeps the provider from constraining an intentionally tolerant draft schema.
+    output: { format: 'json', jsonSchema: partialInterpretationJSONSchema, constrained: false },
     config: { maxOutputTokens: 4096, temperature: 0.2 }, use: [middleware],
   });
 

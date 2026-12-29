@@ -167,6 +167,7 @@ describe('group benchmark evidence', () => {
     try {
       const completed = await generateBenchmarkInterpretation(input, benchmarkModelProjection(input));
       expect(provider).toHaveBeenCalledOnce();
+      expect(generate).toHaveBeenCalledWith(expect.objectContaining({ output: expect.objectContaining({ format: 'json', constrained: false }) }));
       expect(completed.summary).toBe(output.summary);
       expect(completed.metrics[0]).toEqual(output.metrics[0]);
       expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
