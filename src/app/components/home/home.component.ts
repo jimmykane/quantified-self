@@ -1,5 +1,5 @@
 import { Component, OnInit, DestroyRef, ElementRef, PLATFORM_ID, afterEveryRender, afterNextRender, inject, signal } from '@angular/core';
-import { DOCUMENT, Location, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,7 +22,7 @@ import { HomeRevealDirective } from './home-reveal.directive';
 import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { TerrainComponent } from '../shared/terrain/terrain.component';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
-import { FEATURED_PRESS_REFERENCES } from '../press/press-coverage.content';
+import { FEATURED_PRESS_PUBLICATIONS, HOME_ADDITIONAL_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
 import { PressPublicationMarkComponent } from '../press/press-publication-mark.component';
 
 const HOME_FEATURES = [
@@ -53,7 +53,7 @@ interface HomeFeatureHistory {
   standalone: true,
   imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatTooltipModule,
     PublicFeaturePreviewComponent, PublicTrainingCatalogComponent, CompactRowComponent, HomeRevealDirective, TerrainComponent,
-    AppChartSharedModule, PressPublicationMarkComponent],
+    AppChartSharedModule, PressPublicationMarkComponent, NgTemplateOutlet],
   providers: [{ provide: MAT_TOOLTIP_DEFAULT_OPTIONS, useValue: {
     showDelay: 0, hideDelay: 0, touchendHideDelay: 1500, touchGestures: 'off',
   } }],
@@ -78,7 +78,9 @@ export class HomeComponent implements OnInit {
   private readonly featureScroll = afterEveryRender(() => this.flushFeatureScroll());
   readonly brandName = QUANTIFIED_SELF_OPERATOR.brandName;
   readonly features = HOME_FEATURES;
-  readonly featuredPress = FEATURED_PRESS_REFERENCES;
+  readonly featuredPress = FEATURED_PRESS_PUBLICATIONS;
+  readonly additionalPress = HOME_ADDITIONAL_PRESS_PUBLICATIONS;
+  readonly reviewerPress = REVIEWER_PRESS_PUBLICATIONS;
   readonly heroMotionPaused = signal(false);
   readonly heroMotionSuspended = signal(true);
   readonly heroProviders = [

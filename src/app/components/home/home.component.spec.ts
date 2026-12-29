@@ -19,7 +19,7 @@ import { ShellNavigationEffectsService } from '../../services/shell-navigation-e
 import { PublicTrainingCatalogComponent } from '../public-seo/public-training-catalog.component';
 import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
 import { HomeComponent } from './home.component';
-import { FEATURED_PRESS_REFERENCES } from '../press/press-coverage.content';
+import { FEATURED_PRESS_PUBLICATIONS, HOME_ADDITIONAL_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
 import { AppThemeService } from '../../services/app.theme.service';
 import { TerrainComponent, TERRAIN_RENDERER_LOADER } from '../shared/terrain/terrain.component';
 
@@ -66,9 +66,14 @@ describe('HomeComponent', () => {
 
   it('shows the featured publication links and the public press page link', () => {
     renderHome();
-    const section: HTMLElement = fixture.nativeElement.querySelector('.home-press');
+    const root: HTMLElement = fixture.nativeElement;
+    const section = root.querySelector<HTMLElement>('.home-press')!;
     const links = Array.from(section.querySelectorAll<HTMLAnchorElement>('.home-press-logos a'));
-    expect(links.map(link => link.getAttribute('href'))).toEqual(FEATURED_PRESS_REFERENCES.map(reference => reference.url));
+    expect(links.map(link => link.getAttribute('href'))).toEqual([...FEATURED_PRESS_PUBLICATIONS, ...HOME_ADDITIONAL_PRESS_PUBLICATIONS].map(reference => reference.url));
+    const heroLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.hero-press-logos a'));
+    expect(heroLinks.map(link => link.getAttribute('href'))).toEqual(FEATURED_PRESS_PUBLICATIONS.map(reference => reference.url));
+    const reviewerLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.reviewer-press .home-press-logos a'));
+    expect(reviewerLinks.map(link => link.getAttribute('href'))).toEqual(REVIEWER_PRESS_PUBLICATIONS.map(reference => reference.url));
     expect(links.every(link => link.target === '_blank' && link.rel === 'noopener noreferrer')).toBe(true);
     expect(section.querySelector('a[href="/press"]')?.textContent).toContain('See all press and mentions');
     expect(selection).not.toHaveBeenCalled();
@@ -165,7 +170,7 @@ describe('HomeComponent', () => {
 
     const newLinks = ['/tools/compare', '/guides/sync-garmin-to-suunto', '/guides/sync-garmin-to-wahoo',
       '/guides/strava-to-garmin', '/guides/strava-to-coros', '/press',
-      ...FEATURED_PRESS_REFERENCES.map(reference => reference.url)];
+      ...[...FEATURED_PRESS_PUBLICATIONS, ...HOME_ADDITIONAL_PRESS_PUBLICATIONS, ...REVIEWER_PRESS_PUBLICATIONS].map(reference => reference.url)];
 
     expect(paths).toEqual(expect.arrayContaining(newLinks));
     expect(paths.every(path => newLinks.includes(path) || path === '/login' || path === '/integrations' || path === '/pricing'

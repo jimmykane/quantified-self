@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { PressReference } from './press-coverage.content';
+import { PressPublication } from './press-publications.content';
 
 @Component({
   selector: 'app-press-publication-mark',
@@ -9,5 +9,5 @@ import { PressReference } from './press-coverage.content';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PressPublicationMarkComponent {
-  readonly reference = input.required<PressReference>();
+  readonly reference = input.required<PressPublication>();
 }
