@@ -920,14 +920,29 @@ describe('firestore indexes', () => {
         ))).toBe(false);
     });
 
-    it('does not index the internal Sports Lib sleep aggregate envelope', () => {
+    it('exempts only Sleep payloads while retaining provider and time queries', () => {
         const config = loadFirestoreIndexes();
+        const overrides = config.fieldOverrides.filter(field => field.collectionGroup === 'sleepSessions');
 
-        expect(config.fieldOverrides).toContainEqual({
+        const payloads = [
+            'sportsLibData', 'stages', 'respirationSamples', 'spo2Samples', 'hrvSamples', 'providerFields', 'score',
+        ];
+
+        // Keep automatic ordering for startTimeMs, endTimeMs, sleepDate and source.provider.
+        expect(overrides).toHaveLength(payloads.length);
+
+        for (const fieldPath of payloads) {
+            expect(overrides).toContainEqual({ collectionGroup: 'sleepSessions', fieldPath, ttl: false, indexes: [] });
+        }
+
+        expect(config.indexes).toContainEqual({
             collectionGroup: 'sleepSessions',
-            fieldPath: 'sportsLibData',
-            ttl: false,
-            indexes: [],
+            queryScope: 'COLLECTION',
+            fields: [
+                { fieldPath: 'source.provider', order: 'ASCENDING' },
+                { fieldPath: 'sleepDate', order: 'ASCENDING' },
+                { fieldPath: '__name__', order: 'ASCENDING' },
+            ],
         });
     });
 

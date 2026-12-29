@@ -57,8 +57,8 @@ const recordings = names.map((_, device) => {
 // SAFETY: Sports Lib imports the synthetic JSON into complete event and activity models.
 
 const event: AppEventInterface = EventImporterJSON.getEventFromJSON({
-  name: 'Synthetic four-device run', startDate: startMs, endDate: startMs + duration * 1000, srcFileType: FileType.FIT,
-  description: null, privacy: Privacy.Private, isMerge: true, stats: { Distance: 1080, Duration: duration }, activities: names.map((name, index) => ({ name, startDate: startMs,
+  name: 'New Event', startDate: startMs, endDate: startMs + duration * 1000, srcFileType: FileType.FIT,
+  description: null, privacy: Privacy.Private, isMerge: true, stats: { Distance: 1080, Duration: duration }, activities: names.map((name, index) => ({ name: index === 0 ? 'New Event' : name, startDate: startMs,
     endDate: startMs + duration * 1000, type: ActivityTypes.Running, powerMeter: true, trainer: false, creator: { name, devices: [] }, stats: { Distance: 1080 + index * 10, Duration: duration }, laps: [], events: [], intensityZones: [], streams: Object.entries(recordings[index].streams).map(([type, data]) => ({ type, data })) })),
 } as Parameters<typeof EventImporterJSON.getEventFromJSON>[0]).setID('synthetic-comparison');
 
@@ -85,7 +85,8 @@ for (const result of Object.values(previousPairs)) result.timestamp = new Date(r
 event.benchmarkResults = previousPairs;
 
 let generated = Number(sessionStorage.getItem('benchmark-fixture-requests') || '0');
-let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
+let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-model-generations') || '0');
+let successfulGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
 
 const terminalReceipts = new Set<string>();
 let saved: BenchmarkSavedAnalysis | null = benchmarkSavedAnalysisSchema.safeParse(JSON.parse(sessionStorage.getItem('benchmark-fixture-analysis') || 'null')).data ?? null;
@@ -154,7 +155,7 @@ const service = {
 
     modelGenerations++;
     document.body.dataset['modelGenerations'] = String(modelGenerations);
-    sessionStorage.setItem('benchmark-fixture-credits', String(modelGenerations));
+    sessionStorage.setItem('benchmark-fixture-model-generations', String(modelGenerations));
 
     if (outcome === 'terminal') {
       terminalReceipts.add(request.requestId);
@@ -171,6 +172,8 @@ const service = {
         metrics: request.evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [request.evidence.findings.find(item => item.type === metric.type)!.id], interpretation: 'Compare the recorded values and available evidence.' })),
         findings: ordered.map(item => ({ id: item.id, interpretation: 'Inspect the measured differences and relevant coverage.' })),
       }) };
+    successfulGenerations++;
+    sessionStorage.setItem('benchmark-fixture-credits', String(successfulGenerations));
     savedStatus$.next(true);
     sessionStorage.setItem('benchmark-fixture-analysis', JSON.stringify(saved));
     document.body.dataset['savedRequestId'] = saved.requestId;
@@ -256,7 +259,7 @@ bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(
   { provide: AppDeviceColorPreferenceService, useValue: { deviceColorByName: signal({}) } },
   { provide: AppEventColorService, useValue: { getActivityColor: (_activities: unknown[], activity: { getID(): string }) => colors[Number(activity.getID().split('-')[1]) - 1], getColorForActivityTypeByActivityTypeGroup: () => colors[0], getDifferenceColor: () => colors[0] } },
   { provide: BenchmarkAnalysisService, useValue: service },
-  { provide: AssistantQuotaService, useValue: { loadQuotaStatus: async () => ({ remainingCount: 20 - modelGenerations }) } },
+  { provide: AssistantQuotaService, useValue: { loadQuotaStatus: async () => ({ remainingCount: 20 - successfulGenerations }) } },
   { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
   { provide: AppHapticsService, useValue: { selection() {}, success() {}, error() {} } },
 

@@ -10,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { ActivityInterface } from '@sports-alliance/sports-lib';
+import { ActivityInterface, ActivityTypes } from '@sports-alliance/sports-lib';
 import { AppDeviceColorPreferenceService } from '../../services/color/app-device-color-preference.service';
 
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
@@ -89,6 +89,18 @@ describe('BenchmarkSelectionDialogComponent', () => {
         component.cancel();
         expect(haptics.selection).toHaveBeenCalledTimes(2);
         expect(mockDialogRef.close).toHaveBeenCalledOnce();
+    });
+
+    it('shows sport labels for placeholder names while preserving real names and activity identity', () => {
+        const placeholderActivity = { ...mockData.activities[0], name: ' New Event ', type: ActivityTypes.Walking };
+        const customActivity = { ...mockData.activities[1], name: 'New Event training ride' };
+        component.setActivities([placeholderActivity, customActivity]);
+        fixture.detectChanges();
+        const root: HTMLElement = fixture.nativeElement;
+        const labels = Array.from(root.querySelectorAll('.activity-name'), element => element.textContent?.trim());
+        expect(labels).toEqual([ActivityTypes.Walking, 'New Event training ride']);
+        expect(component.activityRows()[0].activity).toBe(placeholderActivity);
+        expect(placeholderActivity.name).toBe(' New Event ');
     });
 
     it('should create' , () => {
