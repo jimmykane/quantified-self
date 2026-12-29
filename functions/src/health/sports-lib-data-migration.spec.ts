@@ -76,6 +76,7 @@ function sleepDocument() {
 
 function fakeTransactionDatabase(snapshotData: unknown) {
     const update = vi.fn();
+
     const transaction = {
         get: vi.fn(async () => ({
             exists: snapshotData !== null,
@@ -83,9 +84,11 @@ function fakeTransactionDatabase(snapshotData: unknown) {
         })),
         update,
     };
+
     const db = {
         runTransaction: vi.fn(async (runner: (value: typeof transaction) => unknown) => runner(transaction)),
     };
+
     return { db: db as unknown as admin.firestore.Firestore, transaction, update };
 }
 
@@ -95,6 +98,7 @@ function fakeQueryDatabase(documentValues: readonly unknown[]) {
         data: () => value,
         ref: { id: `opaque-${index + 1}` },
     }));
+
     const query = {
         orderBy: vi.fn(),
         limit: vi.fn(),
@@ -102,6 +106,7 @@ function fakeQueryDatabase(documentValues: readonly unknown[]) {
         select: vi.fn(),
         get: vi.fn(async () => ({ docs: documents })),
     };
+
     query.orderBy.mockReturnValue(query);
     query.limit.mockReturnValue(query);
     query.startAfter.mockReturnValue(query);
@@ -109,10 +114,12 @@ function fakeQueryDatabase(documentValues: readonly unknown[]) {
     const childCollection = vi.fn(() => query);
     const userDocument = { collection: childCollection };
     const usersCollection = { doc: vi.fn(() => userDocument) };
+
     const db = {
         collection: vi.fn(() => usersCollection),
         runTransaction: vi.fn(),
     };
+
     return {
         db: db as unknown as admin.firestore.Firestore,
         dbMock: db,
@@ -191,17 +198,21 @@ describe('Health and sleep Sports Lib data migration', () => {
             },
         });
         expect(first.status).toBe('update');
+
         if (first.status !== 'update') return;
         expect(buildHealthSportsLibDataMigrationDecision(first.update)).toEqual({ status: 'unchanged' });
     });
 
     it('keeps Sports-Lib-only Health metrics unchanged after legacy-write cleanup', () => {
         const first = buildHealthSportsLibDataMigrationDecision(healthDocument());
+
         if (first.status !== 'update') throw new Error('Expected a Health migration update.');
         const metrics = first.update.metrics as Array<Record<string, unknown>>;
+
         const sportsLibOnly = metrics.map(metric => {
             const copy = { ...metric };
             delete copy.canonical;
+
             return copy;
         });
 
@@ -216,6 +227,7 @@ describe('Health and sleep Sports Lib data migration', () => {
             canonical: { value: 12_000, unit: HEALTH_UNITS.Count },
         };
         const migration = buildHealthSportsLibDataMigrationDecision(legacy);
+
         if (migration.status !== 'update') throw new Error('Expected a Health migration update.');
 
         const cleanup = buildHealthSportsLibLegacyScalarCleanupDecision(migration.update);
@@ -238,6 +250,7 @@ describe('Health and sleep Sports Lib data migration', () => {
                 }],
             },
         });
+
         if (cleanup.status !== 'update') return;
         const cleanedMetric = (cleanup.update.metrics as Array<Record<string, unknown>>)[0];
         expect(cleanedMetric).not.toHaveProperty('canonical');
@@ -253,6 +266,7 @@ describe('Health and sleep Sports Lib data migration', () => {
 
     it('refuses Health cleanup when a legacy scalar contains unrecognized data', () => {
         const migration = buildHealthSportsLibDataMigrationDecision(healthDocument());
+
         if (migration.status !== 'update') throw new Error('Expected a Health migration update.');
         const migrated = migration.update as ReturnType<typeof healthDocument>;
 
@@ -288,6 +302,7 @@ describe('Health and sleep Sports Lib data migration', () => {
             },
         });
         expect(first.status).toBe('update');
+
         if (first.status !== 'update') return;
         expect(buildSleepSportsLibDataMigrationDecision({
             ...legacy,
@@ -298,12 +313,14 @@ describe('Health and sleep Sports Lib data migration', () => {
     it('removes validated duplicate Sleep aggregates while preserving score metadata', () => {
         const legacy = sleepDocument();
         const migration = buildSleepSportsLibDataMigrationDecision(legacy);
+
         if (migration.status !== 'update') throw new Error('Expected a Sleep migration update.');
         const migrated = { ...legacy, ...migration.update };
 
         const cleanup = buildSleepSportsLibLegacyScalarCleanupDecision(migrated);
 
         expect(cleanup.status).toBe('update');
+
         if (cleanup.status !== 'update') return;
         expect(cleanup.update).toEqual({
             durationSeconds: expect.anything(),
@@ -312,10 +329,12 @@ describe('Health and sleep Sports Lib data migration', () => {
             'score.value': expect.anything(),
             vitals: expect.anything(),
         });
+
         const newOnly = {
             sportsLibData: migrated.sportsLibData,
             score: { qualifier: 'excellent' },
         };
+
         expect(buildSleepSportsLibLegacyScalarCleanupDecision(newOnly))
             .toEqual({ status: 'unchanged' });
     });
@@ -324,6 +343,7 @@ describe('Health and sleep Sports Lib data migration', () => {
         expect(buildSleepSportsLibLegacyScalarCleanupDecision(sleepDocument()))
             .toEqual({ status: 'invalid' });
         const migration = buildSleepSportsLibDataMigrationDecision(sleepDocument());
+
         if (migration.status !== 'update') throw new Error('Expected a Sleep migration update.');
         expect(buildSleepSportsLibLegacyScalarCleanupDecision({
             ...sleepDocument(),
@@ -409,15 +429,19 @@ describe('Health and sleep Sports Lib data migration', () => {
         { flags: ['--remove-legacy-scalars'] },
     ])('stops before an invalid document and every unexecuted candidate with flags $flags', async ({ flags }) => {
         const migration = buildHealthSportsLibDataMigrationDecision(healthDocument());
+
         if (migration.status !== 'update') throw new Error('Expected a Health migration update.');
+
         const candidate = flags.includes('--remove-legacy-scalars')
             ? migration.update
             : healthDocument();
+
         const invalid = healthDocument();
         (invalid.metrics[0] as Record<string, unknown>).sportsLibData = {
             schemaVersion: 1,
             metrics: { value: { Steps: 999 } },
         };
+
         const fake = fakeQueryDatabase([
             candidate,
             invalid,
@@ -474,6 +498,7 @@ describe('Health and sleep Sports Lib data migration', () => {
             maximumActive = Math.max(maximumActive, active);
             await new Promise(resolve => setTimeout(resolve, 5));
             active -= 1;
+
             return 'migrated';
         });
 
@@ -502,7 +527,9 @@ describe('Health and sleep Sports Lib data migration', () => {
             const currentIndex = transactionIndex;
             transactionIndex += 1;
             await new Promise(resolve => setTimeout(resolve, 5));
+
             if (currentIndex === 1) throw new Error('transient');
+
             return 'migrated';
         });
 
@@ -530,12 +557,15 @@ describe('Health and sleep Sports Lib data migration', () => {
         'skipped_missing',
     ] as const)('resumes before a transactional %s cleanup outcome', async outcome => {
         const migration = buildHealthSportsLibDataMigrationDecision(healthDocument());
+
         if (migration.status !== 'update') throw new Error('Expected a Health migration update.');
+
         const fake = fakeQueryDatabase([
             migration.update,
             migration.update,
             migration.update,
         ]);
+
         fake.dbMock.runTransaction
             .mockResolvedValueOnce('migrated')
             .mockResolvedValueOnce(outcome);
@@ -646,6 +676,7 @@ describe('Health and sleep Sports Lib data migration', () => {
 
     it('revalidates Sports Lib data before deleting legacy Sleep fields in a transaction', async () => {
         const migration = buildSleepSportsLibDataMigrationDecision(sleepDocument());
+
         if (migration.status !== 'update') throw new Error('Expected a Sleep migration update.');
         const fake = fakeTransactionDatabase({ ...sleepDocument(), ...migration.update });
         const documentRef = {} as admin.firestore.DocumentReference;

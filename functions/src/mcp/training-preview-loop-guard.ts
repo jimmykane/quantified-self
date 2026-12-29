@@ -63,9 +63,11 @@ const defaultDependencies: TrainingPreviewLoopGuardDependencies = {
     .doc(documentId),
   runTransaction: operation => {
     const db = admin.firestore();
+
     return db.runTransaction(async transaction => operation({
       get: async reference => {
         const snapshot = await transaction.get(reference as admin.firestore.DocumentReference);
+
         return { exists: snapshot.exists, data: () => snapshot.data() };
       },
       set: (reference, value) => {
@@ -73,6 +75,7 @@ const defaultDependencies: TrainingPreviewLoopGuardDependencies = {
       },
       assertUserAvailable: async (uid, nowMs) => {
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
+
         if (guard.shouldSkip) throw new Error('The MCP account is unavailable.');
       },
     }));
@@ -88,15 +91,18 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 export function invalidTrainingPreviewTool(body: unknown): InvalidTrainingPreviewCall | null {
   const envelope = asRecord(body);
+
   if (envelope?.method !== 'tools/call') return null;
   const params = asRecord(envelope.params);
   const toolName = params?.name;
   const args = asRecord(params?.arguments) ?? {};
+
   if (typeof toolName !== 'string' || !(TRAINING_PREVIEW_TOOLS as readonly string[]).includes(toolName)) return null;
   // One reviewed preview catalog owns registration, validation and loop coverage.
   // A new additive editor must not silently bypass the malformed-call guard.
   const name = toolName as GuardedTrainingPreviewTool;
   const parsed = TRAINING_WRITE_INPUTS[name].safeParse(args);
+
   return parsed.success ? null : { toolName: name,
     validationIssues: summarizeMcpValidationIssues(parsed.error) ?? [] };
 }
@@ -107,6 +113,7 @@ export function buildTrainingPreviewLoopGuardBucketId(
   connectionId: string,
 ): string {
   const subject = subjectKind === 'connection' ? `${uid}:${connectionId}` : uid;
+
   return createHash('sha256')
     .update(`training-preview-validation:${subjectKind}:${subject}`, 'utf8')
     .digest('base64url');
@@ -114,6 +121,7 @@ export function buildTrainingPreviewLoopGuardBucketId(
 
 function safeNonNegativeInteger(value: unknown): number | null {
   const parsed = Number(value);
+
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
@@ -131,6 +139,7 @@ function nextCounterState(
   const data = snapshot.exists ? snapshot.data() : undefined;
   const previousWindowStartMs = safeNonNegativeInteger(data?.windowStartMs);
   const previousBlockedUntilMs = safeNonNegativeInteger(data?.blockedUntilMs) ?? 0;
+
   if (previousBlockedUntilMs > nowMs) {
     return {
       count: safeNonNegativeInteger(data?.count) ?? maximum,
@@ -140,12 +149,15 @@ function nextCounterState(
       newlyBlocked: false,
     };
   }
+
   const withinWindow = previousWindowStartMs !== null
     && nowMs >= previousWindowStartMs
     && nowMs - previousWindowStartMs < WINDOW_MS;
+
   const windowStartMs = withinWindow ? previousWindowStartMs : nowMs;
   const previousCount = withinWindow ? safeNonNegativeInteger(data?.count) ?? 0 : 0;
   const count = previousCount + 1;
+
   if (count > maximum) {
     return {
       count: maximum,
@@ -155,6 +167,7 @@ function nextCounterState(
       newlyBlocked: true,
     };
   }
+
   return {
     count,
     windowStartMs,
@@ -171,6 +184,7 @@ export async function consumeInvalidTrainingPreviewAttempt(
 ): Promise<void> {
   const resolved = { ...defaultDependencies, ...dependencies };
   const nowMs = resolved.now();
+
   const counters = [
     {
       subjectKind: 'connection' as const,
@@ -193,11 +207,13 @@ export async function consumeInvalidTrainingPreviewAttempt(
   await resolved.runTransaction(async transaction => {
     await transaction.assertUserAvailable(uid, nowMs);
     const snapshots = await Promise.all(counters.map(counter => transaction.get(counter.reference)));
+
     const states = snapshots.map((snapshot, index) => nextCounterState(
       snapshot,
       nowMs,
       counters[index].maximum,
     ));
+
     blockedForSeconds = Math.max(...states.map(state => state.blockedForSeconds));
     shouldLog = states[0].newlyBlocked
       || (states[0].blockedForSeconds === 0 && states[1].newlyBlocked);
@@ -215,6 +231,7 @@ export async function consumeInvalidTrainingPreviewAttempt(
       )),
     }));
   });
+
   if (blockedForSeconds > 0) {
     throw new McpTrainingPreviewLoopGuardError(blockedForSeconds, shouldLog);
   }

@@ -8,9 +8,11 @@ const hoisted = vi.hoisted(() => {
         getQueue: vi.fn(),
         getTask: vi.fn(),
     };
+
     const CloudTasksClientSpy = vi.fn(() => mockCloudTasksClient);
     const mockTaskQueue = { enqueue: vi.fn() };
     const mockFunctions = { taskQueue: vi.fn(() => mockTaskQueue) };
+
     return { mockCloudTasksClient, CloudTasksClientSpy, mockTaskQueue, mockFunctions };
 });
 
@@ -124,12 +126,14 @@ describe('Cloud Tasks Utils', () => {
 
         it('reads local queue depth from the task emulator without touching Cloud Tasks', async () => {
             process.env.CLOUD_TASKS_EMULATOR_HOST = '127.0.0.1:9199';
+
             const fetchMock = vi.fn().mockResolvedValue({
                 ok: true,
                 json: async () => ({
                     'queue:test-project-test-location-processWorkoutTask': { numberOfTasks: 3 },
                 }),
             });
+
             vi.stubGlobal('fetch', fetchMock);
             const { getCloudTaskQueueStatsForQueue } = await import('./cloud-tasks');
 
@@ -265,9 +269,11 @@ describe('Cloud Tasks Utils', () => {
 
         it('preserves the workout recovery path for a stale production task-name reservation', async () => {
             const { enqueueWorkoutTask } = await import('./cloud-tasks');
+
             const duplicateError = Object.assign(new Error('Already exists'), {
                 code: 'functions/task-already-exists',
             });
+
             const notFoundError = Object.assign(new Error('NOT_FOUND'), { code: 5 });
             hoisted.mockTaskQueue.enqueue
                 .mockRejectedValueOnce(duplicateError)
@@ -320,9 +326,11 @@ describe('Cloud Tasks Utils', () => {
 
         it('advances a durable recovery generation before retrying an unavailable workout dispatch', async () => {
             const { enqueueWorkoutTaskWithDispatchRecovery } = await import('./cloud-tasks');
+
             const enqueueTask = vi.fn()
                 .mockResolvedValueOnce(false)
                 .mockResolvedValueOnce(true);
+
             const advanceDispatchRecoveryGeneration = vi.fn().mockResolvedValue({
                 id: 'item-recovery',
                 dateCreated: 1000,
@@ -365,6 +373,7 @@ describe('Cloud Tasks Utils', () => {
         it('retries a transient post-enqueue dispatch marker write', async () => {
             vi.useFakeTimers();
             const { markWorkoutTaskDispatchedWithRetry } = await import('./cloud-tasks');
+
             const markDispatched = vi.fn()
                 .mockRejectedValueOnce(Object.assign(new Error('temporarily unavailable'), { code: 'unavailable' }))
                 .mockResolvedValueOnce(true);
@@ -374,6 +383,7 @@ describe('Cloud Tasks Utils', () => {
                 queueItemId: 'item-marker',
                 markDispatched,
             });
+
             await vi.runAllTimersAsync();
 
             await expect(result).resolves.toBe(true);
@@ -460,18 +470,24 @@ describe('Cloud Tasks Utils', () => {
         it.each(['live', 'missing', 'unknown'])('handles a %s duplicate task for revision-bound route history', async state => {
             const { enqueueRouteSyncTask } = await import('./cloud-tasks');
             hoisted.mockTaskQueue.enqueue.mockRejectedValueOnce(Object.assign(new Error('Already exists'), { code: 6 }));
+
             if (state === 'live') hoisted.mockCloudTasksClient.getTask.mockResolvedValueOnce([{}]);
+
             if (state === 'missing') hoisted.mockCloudTasksClient.getTask.mockRejectedValueOnce(Object.assign(new Error('NOT_FOUND'), { code: 5 }));
+
             if (state === 'unknown') hoisted.mockCloudTasksClient.getTask.mockRejectedValueOnce(new Error('lookup unavailable'));
+
             const pending = enqueueRouteSyncTask('route-history', 1000, undefined, {
                 queueRevision: 'revision-2', queueDateCreated: 1000, recoveryTaskKey: 'minute-123', recoveryScheduleDelaySeconds: 900,
             });
+
             if (state === 'unknown') await expect(pending).rejects.toThrow('lookup unavailable');
             else await expect(pending).resolves.toBe(true);
             expect(hoisted.mockTaskQueue.enqueue).toHaveBeenNthCalledWith(1,
                 { queueItemId: 'route-history', queueRevision: 'revision-2', queueDateCreated: 1000 },
                 { id: 'route-sync-route-history-1000-revision-revision-2', scheduleDelaySeconds: 1 });
             expect(hoisted.mockTaskQueue.enqueue).toHaveBeenCalledTimes(state === 'missing' ? 2 : 1);
+
             if (state === 'missing') expect(hoisted.mockTaskQueue.enqueue).toHaveBeenNthCalledWith(2,
                 { queueItemId: 'route-history', queueRevision: 'revision-2', queueDateCreated: 1000 },
                 { id: 'route-sync-route-history-1000-revision-revision-2-dedupe-recovery-minute-123', scheduleDelaySeconds: 900 });

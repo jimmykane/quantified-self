@@ -35,6 +35,7 @@ const {
     const createPreview = vi.fn();
     const retrieveSubscription = vi.fn();
     const retrieveCoupon = vi.fn();
+
     return {
         mockCreatePreview: createPreview,
         mockRetrieveSubscription: retrieveSubscription,

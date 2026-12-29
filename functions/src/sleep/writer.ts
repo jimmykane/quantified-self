@@ -57,6 +57,7 @@ function cleanUndefined<T>(value: T): T {
 
 function nestedSleepValueIsExplicitlyNull(value: unknown, field: string): boolean {
     if (value === null) return true;
+
     return Boolean(value)
         && typeof value === 'object'
         && !Array.isArray(value)
@@ -110,6 +111,7 @@ function sleepSessionFirestoreWritePayload(session: SleepSession): Record<string
     const payload = cleanUndefined(session) as unknown as Record<string, unknown>;
     const sportsLibData = payload.sportsLibData as Record<string, unknown>;
     const metrics = sportsLibData.metrics as Record<string, unknown>;
+
     for (const field of Object.values(SLEEP_SPORTS_LIB_METRIC_FIELDS)) {
         if (shouldDeleteSleepSportsLibMetric(session, field)) {
             // The session write intentionally merges provider-owned maps. Delete
@@ -127,6 +129,7 @@ function sleepSessionFirestoreWritePayload(session: SleepSession): Record<string
     payload.inBedDurationSeconds = FieldValue.delete();
     payload.stageDurationsSeconds = FieldValue.delete();
     const score = payload.score;
+
     if (session.score === null) {
         payload.score = FieldValue.delete();
     } else if (score && typeof score === 'object' && !Array.isArray(score)) {
@@ -139,7 +142,9 @@ function sleepSessionFirestoreWritePayload(session: SleepSession): Record<string
         // removing only the duplicated normalized scalar.
         payload.score = { value: FieldValue.delete() };
     }
+
     payload.vitals = FieldValue.delete();
+
     return payload;
 }
 
@@ -205,9 +210,11 @@ async function sleepLifecycleFieldsMatch(
     guard: NonNullable<SleepLifecycleWriterDependencies['requiredDocumentFieldValues']>,
 ): Promise<boolean> {
     const snapshot = await getSleepLifecycleGuardSnapshot(transaction, guard.documentRef);
+
     const data = snapshot.exists
         ? snapshot.data() as Record<string, unknown> | undefined
         : undefined;
+
     return Boolean(data) && !Object.entries(guard.expectedFields)
         .some(([field, expectedValue]) => data?.[field] !== expectedValue);
 }
@@ -222,11 +229,13 @@ async function allSleepLifecycleFieldsMatch(
             : []),
         ...(dependencies.additionalRequiredDocumentFieldValues || []),
     ];
+
     for (const guard of guards) {
         if (!(await sleepLifecycleFieldsMatch(transaction, guard))) {
             return false;
         }
     }
+
     return true;
 }
 
@@ -235,7 +244,9 @@ function sleepLifecycleSnapshotMatchesCredential(
     expectedCredential: TokenCredentialSnapshot | undefined,
 ): boolean {
     if (!snapshot.exists) return false;
+
     if (!expectedCredential) return true;
+
     return areTokenCredentialSnapshotsEqual(
         getTokenCredentialSnapshot(snapshot.data() as Record<string, unknown> | undefined),
         expectedCredential,
@@ -244,6 +255,7 @@ function sleepLifecycleSnapshotMatchesCredential(
 
 async function shouldSkipSleepUserWrite(userID: string, provider: SleepProvider, target: 'session' | 'state'): Promise<boolean> {
     const deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
+
     if (!deletionGuard.shouldSkip) {
         return false;
     }
@@ -251,6 +263,7 @@ async function shouldSkipSleepUserWrite(userID: string, provider: SleepProvider,
     logger.warn(
         `[SleepSync] Skipping ${provider} sleep sync ${target} write for user ${userID} because the user is missing or deletion is in progress.`,
     );
+
     return true;
 }
 
@@ -262,6 +275,7 @@ async function shouldSkipSleepUserWriteInTransaction(
     target: 'session' | 'state',
 ): Promise<boolean> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
@@ -275,6 +289,7 @@ async function shouldSkipSleepUserWriteInTransaction(
     logger.warn(
         `[SleepSync] Skipping ${provider} sleep sync ${target} write for user ${userID} because the user is missing or deletion is in progress.`,
     );
+
     return true;
 }
 
@@ -284,6 +299,7 @@ export async function buildSleepSessionDocumentId(userID: string, provider: Slee
 
 function stageDurationSeconds(session: Pick<SleepSession, 'stageDurationsSeconds'>, stages: readonly string[]): number {
     const stageDurations = session.stageDurationsSeconds || {};
+
     return stages.reduce((total, stage) => total + Math.max(0, Number(stageDurations[stage as keyof typeof stageDurations]) || 0), 0);
 }
 
@@ -313,17 +329,20 @@ function stableComparableValue(value: unknown): unknown {
     if (Array.isArray(value)) {
         return value.map(stableComparableValue);
     }
+
     if (!value || typeof value !== 'object') {
         return value === undefined ? null : value;
     }
 
     const source = value as Record<string, unknown>;
+
     return Object.keys(source)
         .sort()
         .reduce<Record<string, unknown>>((target, key) => {
             if (source[key] !== undefined) {
                 target[key] = stableComparableValue(source[key]);
             }
+
             return target;
         }, {});
 }
@@ -342,6 +361,7 @@ function comparableSleepSessionPayload(session: SleepSession | SleepMapperResult
     const source = payload.source && typeof payload.source === 'object'
         ? payload.source as Record<string, unknown>
         : {};
+
     payload.source = {
         ...source,
         callbackURL: undefined,
@@ -355,16 +375,20 @@ function comparableSleepSessionPayload(session: SleepSession | SleepMapperResult
         // output neither clears them through merge writes nor forces a write
         // on every poll.
         delete payload.hrvSamples;
+
         const providerFields = payload.providerFields && typeof payload.providerFields === 'object'
             ? { ...payload.providerFields as Record<string, unknown> }
             : null;
+
         const corosFields = providerFields?.coros && typeof providerFields.coros === 'object'
             ? { ...providerFields.coros as Record<string, unknown> }
             : null;
+
         if (providerFields && corosFields) {
             for (const field of ['step', 'calorie', 'rhr', 'ppgHrv', 'sleepAvgHr']) {
                 delete corosFields[field];
             }
+
             providerFields.coros = corosFields;
             payload.providerFields = providerFields;
         }
@@ -397,11 +421,13 @@ export async function upsertSleepSession(
     validateSleepLifecycleWriterDependencies(dependencies);
     const incomingSession = encodeSleepSessionSportsLibData(mapperResult.session);
     const provider = incomingSession.source.provider;
+
     const id = await buildSleepSessionDocumentId(
         userID,
         provider,
         mapperResult.sourceSessionKey,
     );
+
     const skippedSession: SleepSession = {
         ...incomingSession,
         id,
@@ -412,16 +438,20 @@ export async function upsertSleepSession(
 
     const db = admin.firestore();
     const docRef = userSleepSessionsRef(db, userID).doc(id);
+
     return db.runTransaction(async (transaction) => {
         await assertHistoryWrite(transaction);
+
         if (await shouldSkipSleepUserWriteInTransaction(db, transaction, userID, provider, 'session')) {
             return { id, session: skippedSession, written: false };
         }
+
         if (dependencies.requiredExistingDocumentRef) {
             const lifecycleSnapshot = await getSleepLifecycleGuardSnapshot(
                 transaction,
                 dependencies.requiredExistingDocumentRef,
             );
+
             if (!sleepLifecycleSnapshotMatchesCredential(
                 lifecycleSnapshot,
                 dependencies.requiredExistingTokenCredential,
@@ -434,6 +464,7 @@ export async function upsertSleepSession(
                 };
             }
         }
+
         if (!(await allSleepLifecycleFieldsMatch(transaction, dependencies))) {
             return {
                 id,
@@ -444,21 +475,27 @@ export async function upsertSleepSession(
         }
 
         const existing = await transaction.get(docRef);
+
         const existingSession = existing.exists
             ? decodeSleepSessionSportsLibData(existing.data() as SleepSession)
             : null;
+
         if (existingSession && shouldKeepExistingSleepSession(existingSession, incomingSession)) {
             logger.info(`[SleepSync] Preserved fuller ${provider} sleep session ${id} for ${userID}`);
+
             return { id, session: existingSession, written: false };
         }
+
         if (existingSession && isIdempotentSleepSessionWrite(existingSession, incomingSession)) {
             logger.info(`[SleepSync] Skipped unchanged ${provider} sleep session ${id} for ${userID}`);
+
             return { id, session: existingSession, written: false };
         }
 
         const createdAtMs = existingSession && typeof existingSession.createdAtMs === 'number'
             ? existingSession.createdAtMs
             : nowMs;
+
         const session: SleepSession = {
             ...incomingSession,
             id,
@@ -466,8 +503,10 @@ export async function upsertSleepSession(
             createdAtMs,
             updatedAtMs: nowMs,
         };
+
         transaction.set(docRef, sleepSessionFirestoreWritePayload(session), { merge: true });
         logger.info(`[SleepSync] Upserted ${provider} sleep session ${id} for ${userID}`);
+
         return { id, session, written: true, ...(!existing.exists ? { created: true as const } : {}) };
     });
 }
@@ -480,6 +519,7 @@ export async function upsertSleepSessions(
 ): Promise<{ written: number; skipped: number; lifecycleGuardSkipped?: true; createdSessions?: SleepSession[] }> {
     validateSleepLifecycleWriterDependencies(dependencies);
     const provider = mapperResults.find((mapperResult) => mapperResult?.session?.source?.provider)?.session.source.provider;
+
     if (provider && await shouldSkipSleepUserWrite(userID, provider, 'session')) {
         return {
             written: 0,
@@ -490,13 +530,17 @@ export async function upsertSleepSessions(
     let written = 0;
     let skipped = 0;
     const createdSessions: SleepSession[] = [];
+
     for (let index = 0; index < mapperResults.length; index += 1) {
         const mapperResult = mapperResults[index];
+
         if (!mapperResult?.sourceSessionKey) {
             skipped += 1;
             continue;
         }
+
         const result = await upsertSleepSession(userID, mapperResult, nowMs, dependencies);
+
         if (result.lifecycleGuardSkipped) {
             return {
                 written,
@@ -504,13 +548,16 @@ export async function upsertSleepSessions(
                 lifecycleGuardSkipped: true,
             };
         }
+
         if (result.written) {
             written += 1;
+
             if (result.created && morningCheckInCandidate(result.session, nowMs)) createdSessions.push(result.session);
         } else {
             skipped += 1;
         }
     }
+
     return { written, skipped, ...(createdSessions.length ? { createdSessions } : {}) };
 }
 
@@ -542,16 +589,20 @@ export async function updateSleepSyncState(
     validateSleepLifecycleWriterDependencies(dependencies);
     const db = admin.firestore();
     const stateRef = userSleepSyncStateRef(db, userID, provider);
+
     return db.runTransaction(async (transaction) => {
         await assertHistoryWrite(transaction);
+
         if (await shouldSkipSleepUserWriteInTransaction(db, transaction, userID, provider, 'state')) {
             return false;
         }
+
         if (dependencies.requiredExistingDocumentRef) {
             const lifecycleSnapshot = await getSleepLifecycleGuardSnapshot(
                 transaction,
                 dependencies.requiredExistingDocumentRef,
             );
+
             if (!sleepLifecycleSnapshotMatchesCredential(
                 lifecycleSnapshot,
                 dependencies.requiredExistingTokenCredential,
@@ -559,15 +610,18 @@ export async function updateSleepSyncState(
                 return false;
             }
         }
+
         if (!(await allSleepLifecycleFieldsMatch(transaction, dependencies))) {
             return false;
         }
+
         transaction.set(stateRef, cleanUndefined({
             provider,
             status: update.status || SLEEP_SYNC_STATUSES.Ready,
             ...update,
             updatedAtMs: nowMs,
         }), { merge: true });
+
         return true;
     });
 }
@@ -580,6 +634,7 @@ export async function markSleepSyncError(
     dependencies: SleepLifecycleWriterDependencies = {},
 ): Promise<boolean> {
     const message = error instanceof Error ? error.message : `${error}`;
+
     return updateSleepSyncState(userID, provider, {
         status: SLEEP_SYNC_STATUSES.Failed,
         lastError: message,

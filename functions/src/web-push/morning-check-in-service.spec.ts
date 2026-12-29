@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
 
 import { Firestore } from 'firebase-admin/firestore';
@@ -11,13 +12,16 @@ import { liveSleepQueue, morningCheckInCandidate, morningCheckInWindow, MORNING_
 const now = Date.UTC(2026, 10, 16, 8), publicKey = 'B' + 'A'.repeat(86), origin = 'https://quantified-self.io';
 const preferencePath = 'users/owner/notificationPreferences/morning_check_in';
 const id = '00000000-0000-4000-8000-000000000001', generation = '00000000-0000-4000-8000-000000000002';
+
 function harness(initialNow = now) {
   let clock = initialNow, commits = 0, lock = Promise.resolve();
   const reads: string[] = [];
+
   const rows = new Map<string, any>([['users/owner', {}], [preferencePath, { schemaVersion: 1, enabled: true, revision: 1, timeZone: 'UTC' }], [`users/owner/pushSubscriptions/${id}`, {
     schemaVersion: 1, generation, origin, vapidPublicKey: publicKey, endpoint: 'https://web.push.apple.com/private-canary',
     keys: { p256dh: publicKey, auth: 'A'.repeat(22) },
   }]]);
+
   const hooks: { beforeRead?: (path: string) => void; afterCommit: (count: number) => void } = { afterCommit: () => {} };
   const snapshot = (path: string) => ({ id: path.split('/').at(-1), exists: rows.has(path), data: () => structuredClone(androidDeviceListFixture(rows, path)) });
 
@@ -31,6 +35,7 @@ function harness(initialNow = now) {
   }), runTransaction: (fn: (tx: any) => Promise<unknown>) => {
     const operation = lock.then(async () => {
       const writes: (() => void)[] = [];
+
       const tx = {
         get: async (ref: any) => {
           if (writes.length) throw new Error('Read after write');
@@ -51,30 +56,44 @@ function harness(initialNow = now) {
           const options = args.pop();
           expect(options.fieldMask).toEqual(['startTimeMs', 'endTimeMs', 'isNap', 'createdAtMs', 'source.provider', 'source.providerUserId', 'lastBackfillEndMs']);
           args.forEach(ref => reads.push(ref.path));
+
           return args.map(ref => snapshot(ref.path));
         },
         set: ({ path }: any, value: unknown) => writes.push(() => rows.set(path, structuredClone(value))),
         delete: ({ path }: any) => writes.push(() => rows.delete(path)),
       };
-      const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits); return result;
-    }); lock = operation.then(() => undefined, () => undefined); return operation;
+
+      const result = await fn(tx); writes.forEach(write => write()); hooks.afterCommit(++commits);
+
+      return result;
+    });
+
+    lock = operation.then(() => undefined, () => undefined);
+
+    return operation;
   } });
 
   const deps: MorningCheckInDependencies = { db, now: () => clock, configuration: vi.fn(async () => ({ enabled: true, publicKey })),
     send: vi.fn(async () => ({})), outcome: vi.fn() };
+
   const seed = (provider = SLEEP_PROVIDERS.GarminAPI as SleepSession['source']['provider']) => {
     const candidate: MorningCheckInCandidate = { sessionId: provider, provider, providerUserId: 'account',
       startMs: clock - 8 * 3600000, endMs: clock - 60000, createdAtMs: clock };
+
     const queue = { id: provider, type: provider === SLEEP_PROVIDERS.GarminAPI ? 'garmin_push' : provider === SLEEP_PROVIDERS.SuuntoApp ? 'suunto_poll' : 'coros_poll',
       provider, providerUserId: 'account', userID: 'owner', dateCreated: clock, morningCheckInOrigin: 'live' } as SleepSyncQueueItemInterface;
+
     rows.set(`sleepSyncQueue/${queue.id}`, structuredClone(queue));
     rows.set(`users/owner/${SLEEP_SESSIONS_COLLECTION_ID}/${candidate.sessionId}`, { startTimeMs: candidate.startMs, endTimeMs: candidate.endMs,
       createdAtMs: candidate.createdAtMs, isNap: false, source: { provider, providerUserId: 'account' } });
     rows.set(`users/owner/meta/${SLEEP_SERVICE_NAMES[provider]}`, { connectionState: 'connected', connectionStateGeneration: 'connection', providerUserId: 'account',
       activityNotificationConnectedAtMs: clock - 48 * 3600000 });
+
     return { candidate, queue };
   };
+
   const seedValue = seed();
+
   return { rows, reads, hooks, deps, seed, ...seedValue, advance: (ms = 86400000) => { clock += ms; },
     admit: (value = seedValue) => admitMorningCheckIn('owner', value.candidate, value.queue, deps),
     send: () => sendMorningCheckIn('owner', deps), state: () => rows.get('users/owner/pushState/sleepReady'),
@@ -137,11 +156,13 @@ describe('Morning check-in notifications', () => {
     });
     await h.admit(); await Promise.all([h.send(), h.send(), h.send()]);
     expect(h.deps.send).toHaveBeenCalledTimes(2);
+
     for (const [registration, body] of vi.mocked(h.deps.send).mock.calls) {
       expect(JSON.parse(body)).toMatchObject({ web_push: 8030, notification: { navigate: registration.origin + '/dashboard?focus=readiness',
         title: 'Good morning', tag: 'qs-morning-check-in', renotify: true, body: 'Your sleep is in. Tap to see today’s readiness.' } });
       expect(body).not.toMatch(/private-canary|account|Garmin|score|duration|2026/);
     }
+
     expect(h.state().pending).toBeUndefined(); expect(h.state().dueAt).toBeUndefined();
     await h.admit(); await h.send(); expect(h.deps.send).toHaveBeenCalledTimes(2);
   });
@@ -175,6 +196,7 @@ describe('Morning check-in notifications', () => {
     const late = harness(almostNoon);
     await late.admit();
     late.hooks.afterCommit = count => { if (count === 2) late.advance(5000); };
+
     await late.send();
     expect(late.deps.send).not.toHaveBeenCalled();
     expect(late.state().pending).toBeUndefined();
@@ -244,6 +266,7 @@ describe('Morning check-in notifications', () => {
   });
   it.each(['off', 'duplicate'])('skips device and session reads when admission is already suppressed: %s', async kind => {
     const h = harness();
+
     if (kind === 'off') h.preference(false, 1);
     else await h.admit();
     h.reads.length = 0;
@@ -255,48 +278,77 @@ describe('Morning check-in notifications', () => {
   it.each(['history', 'legacy', 'active history', 'initial backfill', 'reconnect', 'wrong queue', 'wrong account', 'wrong owner',
     'missing sleep', 'nap', 'missing generation', 'deleted user', 'off', 'malformed preference', 'no devices', 'disabled', 'stale preparation'])('rejects %s', async reason => {
     const h = harness(); const queue = h.rows.get(`sleepSyncQueue/${h.queue.id}`), meta = h.meta();
+
     if (reason === 'history') queue.connectionHistoryRunId = 'history';
+
     if (reason === 'legacy') delete h.queue.morningCheckInOrigin;
+
     if (reason === 'active history') meta.connectionHistoryImport = { active: true };
+
     if (reason === 'initial backfill' || reason === 'reconnect') meta.activityNotificationConnectedAtMs = now;
+
     if (reason === 'wrong queue') queue.queueRevision = 'replacement';
+
     if (reason === 'wrong account') meta.providerUserId = 'different';
+
     if (reason === 'wrong owner') queue.userID = 'different';
+
     if (reason === 'missing sleep') h.rows.delete(`users/owner/${SLEEP_SESSIONS_COLLECTION_ID}/${h.candidate.sessionId}`);
+
     if (reason === 'nap') h.rows.get(`users/owner/${SLEEP_SESSIONS_COLLECTION_ID}/${h.candidate.sessionId}`).isNap = true;
+
     if (reason === 'missing generation') delete meta.connectionStateGeneration;
+
     if (reason === 'deleted user') h.rows.delete('users/owner');
+
     if (reason === 'off') h.preference(false, 1);
+
     if (reason === 'malformed preference') h.rows.set(preferencePath, {});
+
     if (reason === 'no devices') h.rows.delete(`users/owner/pushSubscriptions/${id}`);
+
     if (reason === 'disabled') vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: false, publicKey });
+
     if (reason === 'stale preparation') h.advance(MORNING_CHECK_IN.expiryMs + 1);
     await h.admit(); expect(h.state()).toBeUndefined();
   });
   it.each(['off and on', 'removed device', 'replaced device', 'deleted sleep', 'updated end', 'disconnected', 'connection changed',
     'import started', 'deleted account', 'disabled', 'expired batch'])('cancels pending alerts after %s', async reason => {
     const h = harness(); await h.admit();
+
     if (reason === 'off and on') h.preference(true, 2);
+
     if (reason === 'removed device') h.rows.delete(`users/owner/pushSubscriptions/${id}`);
+
     if (reason === 'replaced device') h.rows.get(`users/owner/pushSubscriptions/${id}`).generation = '00000000-0000-4000-8000-000000000004';
+
     if (reason === 'deleted sleep') h.rows.delete(`users/owner/${SLEEP_SESSIONS_COLLECTION_ID}/${h.candidate.sessionId}`);
+
     if (reason === 'updated end') h.rows.get(`users/owner/${SLEEP_SESSIONS_COLLECTION_ID}/${h.candidate.sessionId}`).endTimeMs++;
+
     if (reason === 'disconnected') h.meta().connectionState = 'reconnect_required';
+
     if (reason === 'connection changed') h.meta().connectionStateGeneration = 'new';
+
     if (reason === 'import started') h.meta().connectionHistoryImport = { active: true };
+
     if (reason === 'deleted account') h.rows.delete('users/owner');
+
     if (reason === 'disabled') vi.mocked(h.deps.configuration).mockResolvedValue({ enabled: false, publicKey });
+
     if (reason === 'expired batch') h.advance(MORNING_CHECK_IN.expiryMs + 1);
     await h.send(); expect(h.deps.send).not.toHaveBeenCalled(); expect(h.state()?.pending).toBeUndefined();
   });
   it('rechecks consent after claiming, before sending', async () => {
     const h = harness(); await h.admit(); h.hooks.afterCommit = count => { if (count === 2) h.preference(false, 1); };
+
     await h.send(); expect(h.deps.send).not.toHaveBeenCalled();
   });
   it('rechecks direct backfills after claiming, before sending', async () => {
     const h = harness(); await h.admit(); h.hooks.afterCommit = count => {
       if (count === 2) h.rows.set(`users/owner/${SLEEP_SYNC_STATE_COLLECTION_ID}/GarminAPI`, { lastBackfillEndMs: now });
     };
+
     await h.send(); expect(h.deps.send).not.toHaveBeenCalled();
   });
   it('never replays an ambiguous send and expires only the matching device generation', async () => {
@@ -331,7 +383,9 @@ describe('Morning check-in eligibility', () => {
   it('rejects naps, future or old sleeps, and malformed times', () => {
     const session = { id: 'sleep', source: { provider: SLEEP_PROVIDERS.GarminAPI, providerUserId: 'account' }, sleepDate: '2026-11-16',
       startTimeMs: now - 8 * 3600000, endTimeMs: now - 60000, createdAtMs: now, durationSeconds: 28000, isNap: false } as SleepSession;
+
     expect(morningCheckInCandidate(session, now)).not.toBeNull();
+
     for (const patch of [{ isNap: true }, { startTimeMs: NaN }, { endTimeMs: now + 1 }, { durationSeconds: 0 },
       { startTimeMs: now - 2 * MORNING_CHECK_IN.recentMs, endTimeMs: now - MORNING_CHECK_IN.recentMs - 1 }]) {
       expect(morningCheckInCandidate({ ...session, ...patch }, now)).toBeNull();

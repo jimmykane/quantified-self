@@ -56,18 +56,21 @@ const metricDescriptor = {
   unit: 'm',
   unitSystem: 'metric' as const,
 };
+
 const strokeRateMetricDescriptor = {
   type: 'Stroke Rate',
   displayType: 'Stroke Rate',
   unit: 'spm',
   unitSystem: 'metric' as const,
 };
+
 const runningFlightTimeMetricDescriptor = {
   type: 'Average Running Flight Time',
   displayType: 'Average Running Flight Time',
   unit: 'ms',
   unitSystem: 'metric' as const,
 };
+
 const activityStats = {
   durationSeconds: 3_600,
   distanceMeters: 10_000,
@@ -83,16 +86,19 @@ const activityStats = {
   maximumCadenceRpm: null,
   energyKilocalories: null,
 };
+
 const coordinate = {
   latitudeDegrees: 39.665,
   longitudeDegrees: 20.8537,
 };
+
 const bounds = {
   minLatitudeDegrees: 39.6,
   maxLatitudeDegrees: 39.7,
   minLongitudeDegrees: 20.8,
   maxLongitudeDegrees: 20.9,
 };
+
 const activitySummaryWithLocation = {
   activityRef: ACTIVITY_REF,
   appUrl: APP_URL,
@@ -108,6 +114,7 @@ const activitySummaryWithLocation = {
   endPosition: null,
   locationRedacted: false as const,
 };
+
 const activitySummaryRedacted = {
   activityRef: ACTIVITY_REF,
   appUrl: APP_URL,
@@ -121,6 +128,7 @@ const activitySummaryRedacted = {
   stats: activityStats,
   locationRedacted: true as const,
 };
+
 const routeSummaryWithLocation = {
   routeRef: ROUTE_REF,
   appUrl: ROUTE_APP_URL,
@@ -136,6 +144,7 @@ const routeSummaryWithLocation = {
   bounds,
   locationRedacted: false as const,
 };
+
 const routeSummaryRedacted = {
   routeRef: ROUTE_REF,
   appUrl: ROUTE_APP_URL,
@@ -158,6 +167,7 @@ const explanationCoverage = {
   unclassifiedCount: 0,
   ratio: 0,
 };
+
 const explanationWindowMetrics = {
   parentEventCount: 0,
   parentLoadEventCount: 0,
@@ -170,12 +180,14 @@ const explanationWindowMetrics = {
   sportLoads: [],
   rhythms: [],
 };
+
 const explanationWindow = {
   ...explanationWindowMetrics,
   periodDays: 28 as const,
   windowStartDayMs: DAY_MS,
   windowEndDayMs: NEXT_DAY_MS,
 };
+
 const recoveryWindow = {
   periodDays: 28,
   windowStartDayMs: DAY_MS,
@@ -191,12 +203,14 @@ const recoveryWindow = {
   medianOvernightHrvMs: null,
   overnightHrvNightCount: 0,
 };
+
 const recoveryComparison = {
   current: recoveryWindow,
   reference: recoveryWindow,
   sameProvider: true,
   isComparable: false,
 };
+
 const powerCurveRange = {
   sourceEventCount: 1,
   matchedEventCount: 1,
@@ -210,6 +224,7 @@ const powerCurveRange = {
   best90dPoints: [],
   best90dEventCount: 0,
 };
+
 const powerCurveScope = {
   ranges: {
     thisMonth: powerCurveRange,
@@ -443,6 +458,7 @@ const derivedPayloadFixtures = {
 
 const nativeZoneRecipe = { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'step', id: 'zone', purpose: 'work',
   ending: { kind: 'time', seconds: 600 }, targets: [{ kind: 'power', mode: 'garmin-zone', zone: 2, garminPowerAveragingSeconds: 10 }] }] };
+
 const trainingReadFixtures = {
  get_planned_workout_v4: { scheduleRevision: 1, workout: { workoutRef: 'opaque-workout-reference', planRef: null,
    title: 'Zone', localDate: '2026-07-01', lifecycle: 'planned', revision: 1, createdAtMs: 1, updatedAtMs: 1,
@@ -509,17 +525,21 @@ const trainingPreviewFixture = { proposalRef: 'opaque-proposal-reference', expir
   permissionMode: 'schedule' as const, scheduleRevision: 1,
   summary: 'One Training change requires confirmation.', requiresConfirmation: true as const,
   changes: [{ index: 0, kind: 'rename-plan', summary: 'Rename the plan.' }], providerPreviews: [] };
+
 const trainingApplyFixture = { proposalRef: 'opaque-proposal-reference', status: 'applied' as const,
   scheduleRevision: 2, changes: [{ index: 0, kind: 'rename-plan', status: 'applied' as const,
     message: 'Renamed the plan.' }], providers: [], createdReferences: [] };
+
 const garminReplacementFixture = { ...trainingPreviewFixture, permissionMode: 'delivery' as const,
   summary: 'Review a Garmin replacement. The original may reappear and leave a duplicate.',
   changes: [{ index: 0, kind: 'garmin-workout-replacement', summary: 'Review Easy run on 2026-09-18.' }],
   providerPreviews: [{ index: 0, provider: 'garmin', targetType: 'workout', action: 'replace', availability: 'ready',
     timeZone: 'Europe/Helsinki', eligibleCount: 1, warningCount: 1, summary: 'Queues recovery, not watch receipt.' }] };
+
 const savedWorkoutApplyFixture = { proposalRef: 'opaque-proposal-reference', status: 'applied' as const,
   kind: 'create' as const, libraryRevision: 2, scheduleRevision: 1,
   savedWorkoutRef: 'opaque-saved-workout-reference', workoutRefs: [] };
+
 const trainingImpactFixture = {
   schemaVersion: 1 as const,
   mode: 'session' as const,
@@ -574,6 +594,7 @@ function createFixtureDataService(
 ): InjectedDataService {
   const activityLocation = options.activityLocation !== false;
   const routeLocation = options.routeLocation !== false;
+
 const service = {
     trainingThresholds: vi.fn(async (tool: string) => {
       const thresholds = { functionalThresholdPower: { value: 220, unit: 'watt', displayValue: '220', displayUnit: 'watt' },
@@ -1361,14 +1382,18 @@ const service = {
       waypointCount: 1,
     }),
   } as unknown as InjectedDataService;
+
   service.getCurrentReadiness = vi.fn().mockImplementation(async input => {
     const legacy = await service.getTodayReadiness(input);
+
     const personalRange = { tone: 'positive' as const, reason: 'within_range' as const,
       observationDayCount: 60, requiredObservationDayCount: 14, currentObservationDayCount: 7,
       requiredCurrentObservationDayCount: 3, baselineAverage: 45, currentAverage: 41,
       normalRange: { min: 40, max: 50 }, latestMs: 42, latestAtMs: DAY_MS - 3600000 };
+
     const score = calculateCurrentReadinessScore({ form: legacy.drivers.load.form, rampRate: legacy.drivers.load.rampRate,
       sleepScore: legacy.drivers.sleep.score, hrvPersonalRange: personalRange, overnightHeartRateRatio: legacy.drivers.overnightHeartRate.combinedRatio })!;
+
     return { ...legacy, formulaVersion: 5, score: score.score, label: score.score >= 75 ? 'Ready' : score.score >= 55 ? 'Mixed' : 'Recover',
       availableSignalCount: score.availableSignalCount, availableWeightPercent: score.availableWeight,
       confidence: resolveReadinessConfidence(score.availableWeight, legacy.baselineEvidenceCount), drivers: { ...legacy.drivers,
@@ -1389,6 +1414,7 @@ const service = {
       service.getCurrentReadiness(input),
       service.getDailyBriefing(input),
     ]);
+
     return {
       sleep: {
         status: 'available',
@@ -1419,17 +1445,21 @@ const service = {
       trainingSummary: briefing.trainingSummary,
     };
   });
+
   return service;
 }
 
 const goalFieldsFixture = { name: 'Run consistently', kind: 'ongoing', lifecycle: 'active', priority: 'normal',
   startLocalDate: '2026-07-01', targetLocalDate: null, sportScope: 'sport', sport: 'Running', objective: '',
   weeklyTarget: { kind: 'workouts', value: 3 } };
+
 const goalFixture = { ...goalFieldsFixture, goalRef: 'opaque-goal', revision: 1, planRef: null, planName: null, linkedPlanAvailable: false };
+
 const goalPreviewFixture = { proposalRef: 'opaque-goal-proposal', permissionMode: 'schedule', expiresAtMs: DAY_MS + 60000,
   scheduleRevision: 0, summary: 'Create goal', requiresConfirmation: true,
   changes: [{ index: 0, kind: 'set-training-goal', summary: 'Create goal' }], providerPreviews: [],
   goalReview: { before: null, after: { ...goalFieldsFixture, planName: null } } };
+
 const successfulToolArguments: Record<
   PublicMcpToolName,
   Record<string, unknown>
@@ -1694,23 +1724,30 @@ async function connectFixtureServerForTransport(
   }, 'https://quantified-self.io', dataService, async (_uid, metricKinds) => ({
     status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,
   }));
+
   const client = new Client({
     name: 'output-contract-test-client',
     version: '1.0.0',
   }, { versionNegotiation: { mode: mode === 'modern-http' ? { pin: '2026-07-28' } : 'legacy' } });
+
   if (mode !== 'in-memory') {
     const server = createMcpTransportHandler(factory, error => { throw error; });
+
     const transport = new StreamableHTTPClientTransport(new URL('https://contract.example/mcp'), {
       fetch: (url, init) => server.fetch(new Request(url, init)),
     });
+
     await client.connect(transport);
     expect(client.getNegotiatedProtocolVersion()).toBe(mode === 'modern-http' ? '2026-07-28' : '2025-11-25');
+
     return { client, server };
   }
+
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const server = factory();
   await server.connect(serverTransport);
   await client.connect(clientTransport);
+
   return { client, server };
 }
 
@@ -1730,7 +1767,9 @@ function createAjv() {
     allowUnionTypes: true,
     strict: true,
   });
+
   addFormats(ajv);
+
   return ajv;
 }
 
@@ -1738,15 +1777,21 @@ function collectPropertyNames(value: unknown, names = new Set<string>()) {
   if (!value || typeof value !== 'object') {
     return names;
   }
+
   if (Array.isArray(value)) {
     value.forEach(child => collectPropertyNames(child, names));
+
     return names;
   }
+
   const record = value as Record<string, unknown>;
+
   if (record.properties && typeof record.properties === 'object') {
     Object.keys(record.properties).forEach(name => names.add(name));
   }
+
   Object.values(record).forEach(child => collectPropertyNames(child, names));
+
   return names;
 }
 
@@ -1757,15 +1802,21 @@ function collectObjectSchemas(
   if (!value || typeof value !== 'object') {
     return schemas;
   }
+
   if (Array.isArray(value)) {
     value.forEach(child => collectObjectSchemas(child, schemas));
+
     return schemas;
   }
+
   const record = value as Record<string, unknown>;
+
   if (record.type === 'object' && record.properties) {
     schemas.push(record);
   }
+
   Object.values(record).forEach(child => collectObjectSchemas(child, schemas));
+
   return schemas;
 }
 
@@ -1774,7 +1825,9 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     dataService: InjectedDataService,
     scopes = Object.values(MCP_OAUTH_SCOPES),
   ) => connectFixtureServerForTransport(dataService, scopes, mode);
+
   const connections: FixtureConnection[] = [];
+
   let successfulOutputFixture: {
     connection: FixtureConnection;
     dataService: InjectedDataService;
@@ -1805,6 +1858,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       }
     });
     const schema = (await schemas).get(toolName);
+
     if (schema === undefined) {
       throw new Error(`Missing advertised output schema for ${toolName}`);
     }
@@ -1831,6 +1885,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: true,
       routeLocation: true,
     });
+
     expect(Object.keys(registry).sort()).toEqual(
       [...PUBLIC_MCP_TOOL_NAMES].sort(),
     );
@@ -2055,10 +2110,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: true,
       routeLocation: true,
     });
+
     const fixture = await createFixtureDataService().getDailyBriefing({
       uid: 'user-1',
       timeZone: 'Europe/Helsinki',
     });
+
     if (fixture.trainingSummary.current28d === null) {
       throw new Error('The daily-briefing fixture must include a Training Summary.');
     }
@@ -2080,6 +2137,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: true,
       routeLocation: true,
     });
+
     const fixture = await createFixtureDataService().getDailyReport({
       uid: 'user-1',
       timeZone: 'Europe/Helsinki',
@@ -2138,10 +2196,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: true,
       routeLocation: true,
     });
+
     const fixture = await createFixtureDataService().getTodayReadiness({
       uid: 'user-1',
       timeZone: 'Europe/Helsinki',
     });
+
     const current = await createFixtureDataService().getCurrentReadiness({ uid: 'user-1', timeZone: 'Europe/Helsinki' });
     expect(registry.get_current_readiness.safeParse({ ...current, drivers: { ...current.drivers,
       hrv: { ...current.drivers.hrv, personalRange: { ...current.drivers.hrv.personalRange,
@@ -2192,8 +2252,10 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(Buffer.byteLength(JSON.stringify(contentWriteTools), 'utf8')).toBeLessThan(20 * 1024);
     // Keep the frozen surface's budget; each additive family has its own explicit bound.
     const planTools = tools.filter(tool => (TRAINING_READ_TOOLS as readonly string[]).includes(tool.name));
+
     const planReadExtensions = planTools.filter(tool => (TRAINING_READ_EXTENSION_TOOLS as readonly string[]).includes(tool.name)
       && !['get_planned_workout_v4', 'get_saved_workout_v3', 'get_workout_prescription_analysis', 'get_planned_workout_v2', 'get_planned_workout_v3', 'get_saved_workout_v2'].includes(tool.name) && !['get_training_plan_rest_days', 'get_training_plan_phases', 'list_saved_workouts', 'get_saved_workout'].includes(tool.name));
+
     const analysisTools = planTools.filter(tool => tool.name === 'get_workout_prescription_analysis');
     expect(Buffer.byteLength(JSON.stringify(analysisTools), 'utf8')).toBeLessThan(24 * 1024);
     const planReadV2 = planTools.filter(tool => tool.name === 'get_planned_workout_v2');
@@ -2204,9 +2266,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(Buffer.byteLength(JSON.stringify(planReadV2), 'utf8')).toBeLessThan(20 * 1024);
     expect(Buffer.byteLength(JSON.stringify(planLibraryReads), 'utf8')).toBeLessThan(20 * 1024);
     const planWriteTools = tools.filter(tool => (TRAINING_WRITE_TOOLS as readonly string[]).includes(tool.name));
+
     const planWriteExtensions = planWriteTools.filter(tool => (TRAINING_WRITE_EXTENSION_TOOLS as readonly string[]).includes(tool.name)
       && tool.name !== 'preview_planned_workout_v2_change' && tool.name !== 'preview_saved_workout_change'
       && !['preview_planned_workout_v4_change', 'preview_planned_workout_v4_changes', 'preview_saved_workout_v3_change', 'preview_training_calendar_rest_day', 'preview_training_rest_days', 'preview_training_plan_phases', 'preview_training_deletion', 'preview_garmin_workout_replacement', 'preview_planned_workout_v3_change', 'preview_planned_workout_v3_changes', 'preview_saved_workout_v2_change'].includes(tool.name));
+
     const planDeletionPreview = planWriteTools.filter(tool => tool.name === 'preview_training_deletion');
     const planWriteV2 = planWriteTools.filter(tool => tool.name === 'preview_planned_workout_v2_change');
     const planWriteLibrary = planWriteTools.filter(tool => tool.name === 'preview_saved_workout_change');
@@ -2217,9 +2281,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(Buffer.byteLength(JSON.stringify(tools.filter(tool => tool.name === 'preview_garmin_workout_replacement')), 'utf8')).toBeLessThan(6 * 1024);
     expect(Buffer.byteLength(JSON.stringify(planWriteV2), 'utf8')).toBeLessThan(20 * 1024);
     expect(Buffer.byteLength(JSON.stringify(planWriteLibrary), 'utf8')).toBeLessThan(24 * 1024);
+
     for (const name of ['get_planned_workout_v4', 'get_saved_workout_v3', 'preview_planned_workout_v4_change', 'preview_planned_workout_v4_changes', 'preview_saved_workout_v3_change', 'preview_training_calendar_rest_day', 'get_training_plan_rest_days', 'preview_training_rest_days', 'get_training_plan_phases', 'preview_training_plan_phases', 'get_planned_workout_v3', 'get_saved_workout_v2', 'preview_planned_workout_v3_change', 'preview_planned_workout_v3_changes', 'preview_saved_workout_v2_change']) {
       expect(Buffer.byteLength(JSON.stringify(tools.filter(tool => tool.name === name)), 'utf8')).toBeLessThan(24 * 1024);
     }
+
     const applyTrainingChangesTool = tools.find(tool => tool.name === 'apply_training_changes');
     expect(applyTrainingChangesTool?.title).toBe('Apply previewed Training changes');
     expect(applyTrainingChangesTool?.annotations).toEqual({
@@ -2230,9 +2296,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     });
     const enduranceTools = tools.filter(tool => ['list_activity_chart_metrics_v2', 'get_activity_chart_data_v2', 'get_activity_samples_v2'].includes(tool.name));
     expect(Buffer.byteLength(JSON.stringify(enduranceTools), 'utf8')).toBeLessThan(24 * 1024);
+
     const v3StreamTools = tools.filter(tool => [
       'list_activity_chart_metrics_v3', 'get_activity_chart_data_v3', 'get_activity_samples_v3',
     ].includes(tool.name));
+
     expect(Buffer.byteLength(JSON.stringify(v3StreamTools), 'utf8')).toBeLessThan(24 * 1024);
     const sampleTools = tools.filter(tool => tool.name === 'get_activity_samples');
     const trainingImpactTools = tools.filter(tool => tool.name === 'get_training_impact');
@@ -2263,6 +2331,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const trainingSchema = tools.find(
       tool => tool.name === 'get_training_metric',
     )!.outputSchema as Record<string, unknown>;
+
     expect(trainingSchema).toMatchObject({
       properties: {
         payload: {
@@ -2296,17 +2365,21 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(validator(result.structuredContent), `${toolName}: ${JSON.stringify(validator.errors)}`).toBe(true);
     const text = result.content.find(content => content.type === 'text');
     expect(text?.type).toBe('text');
+
     if (text?.type === 'text') expect(JSON.parse(text.text)).toEqual(result.structuredContent);
 
     if (toolName === 'get_training_metric') expect(validator({ metricKind: DERIVED_METRIC_KINDS.Form,
       schemaVersion: MCP_TRAINING_METRIC_SCHEMA_VERSION, updatedAtMs: DAY_MS, sourceEventCount: 0,
       payload: derivedPayloadFixtures[DERIVED_METRIC_KINDS.BodyWeightTrend] })).toBe(false);
+
     if (toolName === 'query_health_metric') {
       const fixture = await dataService.queryHealthMetric({ uid: 'user-1', metricId: 'heart_rate',
         startDate: '2026-07-01', endDate: '2026-07-02', mode: 'summaries', maxPoints: 200, measurementsAllowed: false });
+
       expect(validator({ ...fixture, metric: getMcpHealthCatalog().metrics.find(metric => metric.id === 'body_fat') }))
         .toBe(false); // Body composition cannot expose otherwise-valid source series.
     }
+
     if (toolName === 'list_activities') {
       expect(dataService.listActivities).toHaveBeenCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, activityTypes: ['Running'], limit: 1 }));
@@ -2315,15 +2388,19 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(dataService.listActivities).toHaveBeenLastCalledWith(expect.objectContaining({
         startTimeMs: undefined, endTimeMs: undefined, relativePeriod: 'today', timeZone: 'Europe/Helsinki', limit: 1 }));
     }
+
     if (toolName === 'query_activities_with_tags') expect(dataService.queryActivitiesWithTags)
       .toHaveBeenCalledWith(expect.objectContaining({ startTimeMs: undefined, endTimeMs: undefined,
         activityTypes: ['Running'], tags: ['Race'], tagMatch: 'all', limit: 1 }));
+
     if (toolName === 'list_routes') expect(dataService.listRoutes).toHaveBeenCalledWith(
       expect.objectContaining({ activityTypes: ['Running'], search: 'ridge' }),
       undefined); // External calls never receive an internal Assistant family.
+
     if (toolName === 'get_activity_chart_data') {
       const distance = await client.callTool({ name: toolName,
         arguments: { activityRef: ACTIVITY_REF, metrics: ['heart_rate'], xAxis: 'distance', includeLocation: false } });
+
       expect(distance.structuredContent).toMatchObject({ xAxis: 'distance', xAxisUnit: 'meters' });
     }
   });
@@ -2337,21 +2414,26 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('rejects private Health ordering fields and arbitrary categorical values at the output boundary', async () => {
     const dataService = createFixtureDataService();
+
     const fixture = await dataService.queryHealthMetric({
       uid: 'user-1', metricId: 'heart_rate', startDate: '2026-07-01', endDate: '2026-07-02',
       mode: 'summaries', maxPoints: 200, measurementsAllowed: false,
     });
+
     const connection = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.HealthRead]);
     connections.push(connection);
+
     for (const privatePoint of [
       { endTimeMs: 1_788_220_800_001 }, { observedAtMs: 1_788_220_800_001 }, { value: 'private-category-canary' },
     ]) {
       dataService.queryHealthMetric = vi.fn().mockResolvedValue({
         ...fixture, series: [{ ...fixture.series[0], points: [{ ...fixture.series[0].points[0], ...privatePoint }] }],
       });
+
       const result = await connection.client.callTool({
         name: 'query_health_metric', arguments: successfulToolArguments.query_health_metric,
       });
+
       expect(result.isError).toBe(true);
       expect(result).not.toHaveProperty('structuredContent');
       expect(JSON.stringify(result)).not.toMatch(/1788220800001|private-category-canary|endTimeMs|observedAtMs/);
@@ -2366,6 +2448,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(names).not.toContain('get_current_readiness');
       expect(names).not.toContain('get_readiness_history');
     }
+
     const service = createFixtureDataService();
     const withoutHealth = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.SleepRead]);
     connections.push(withoutHealth);
@@ -2377,12 +2460,14 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     connections.push(connection);
     const current = await service.getCurrentReadiness({ uid: 'user-1', timeZone: 'Europe/Helsinki' });
     const history = await service.getReadinessHistory({ uid: 'user-1', scopes });
+
     for (const field of ['sourceKey', 'providerUserId', 'rawSamples']) {
       service.getCurrentReadiness = vi.fn().mockResolvedValue({ ...current, drivers: { ...current.drivers,
         hrv: { ...current.drivers.hrv, personalRange: { ...current.drivers.hrv.personalRange, [field]: 'private-range-canary' } } } });
       service.getReadinessHistory = vi.fn().mockResolvedValue({ ...history,
         points: history.points.map(point => ({ ...point,
           hrvPersonalRange: { ...point.hrvPersonalRange, [field]: 'private-range-canary' } })) });
+
       for (const name of ['get_current_readiness', 'get_readiness_history'] as const) {
         const result = await connection.client.callTool({ name, arguments: successfulToolArguments[name] });
         expect(result.isError).toBe(true);
@@ -2398,6 +2483,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       connections.push(connection);
       expect((await connection.client.listTools()).tools.map(tool => tool.name)).not.toContain('get_hrv_personal_range');
     }
+
     const service = createFixtureDataService();
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.SleepRead]);
     connections.push(connection);
@@ -2407,8 +2493,10 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(service.getHrvPersonalRange).toHaveBeenCalledWith(expect.objectContaining({ uid: 'user-1',
       scopes: [MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.SleepRead] }));
     const fixture = await service.getHrvPersonalRange({ uid: 'user-1', scopes: [], startTimeMs: 0, endTimeMs: DAY_MS });
+
     const sharedAccount = { ...fixture, series: [fixture.series[0], { ...fixture.series[0], source: 'health',
       seriesNumber: 2, semanticVariant: 'overnight_rmssd' }] };
+
     service.getHrvPersonalRange = vi.fn().mockResolvedValue(sharedAccount);
     const matched = await connection.client.callTool({ name: 'get_hrv_personal_range', arguments: successfulToolArguments.get_hrv_personal_range });
     expect(matched.isError).not.toBe(true);
@@ -2431,11 +2519,14 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('bounds both serialized copies of private description text on every transport', async () => {
     const service = createFixtureDataService();
+
     const connection = await connectFixtureServer(service, [
       MCP_OAUTH_SCOPES.ActivityDetailsRead, MCP_OAUTH_SCOPES.ActivityDescriptionsRead,
     ]);
+
     connections.push(connection);
     const args = successfulToolArguments.get_activity_description;
+
     for (const description of ['x'.repeat(65_536), '\u0000'.repeat(11_000)]) {
       const projection = { activityRef: args.activityRef, description };
       // Both pass the original projection-only byte check, including the escaped-text case.
@@ -2447,6 +2538,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(JSON.parse((result.content[0] as { text: string }).text)).toMatchObject({ error: 'query_too_large' });
       expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThan(128 * 1024);
     }
+
     const description = 'private-description-canary\n'.repeat(1_000);
     service.getActivityDescription = vi.fn().mockResolvedValue({ activityRef: args.activityRef, description });
     const result = await connection.client.callTool({ name: 'get_activity_description', arguments: args });
@@ -2460,6 +2552,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const service = createFixtureDataService();
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]); connections.push(connection);
     const length = 6000;
+
     const projection = {
       activityType: 'Running', sampling: 'all_available', timeUnit: 'seconds', sampleIntervalSeconds: 1,
       range: {startOffsetSeconds: 0, endOffsetSeconds: length, totalSampleCount: length},
@@ -2468,6 +2561,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       series: [{metric: 'heart_rate', canonicalUnit: 'beats_per_minute', sourceSampleCount: length, missingSampleCount: 0, values: Array(length).fill((Math.PI * 1e100))}],
       nextCursor: null,
     };
+
     expect(Buffer.byteLength(JSON.stringify(projection))).toBeLessThan(256 * 1024);
     service.getActivitySamples = vi.fn().mockResolvedValue(projection);
     const result = await connection.client.callTool({name: 'get_activity_samples', arguments: successfulToolArguments.get_activity_samples});
@@ -2481,6 +2575,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
     connections.push(connection);
     const registry = createMcpOutputSchemaRegistry({activityLocation: false, routeLocation: false});
+
     for (const [metric, canonicalUnit] of [['stamina', 'percent'], ['potential_stamina', 'percent'], ['estimated_sustainable_distance', 'meters']]) {
       const chart = {activityType: 'Running', xAxis: 'elapsed_time', xAxisUnit: 'seconds', series: [{metric, canonicalUnit, xValues: [0, 4, 8], values: [100, 0, 80], sourceSampleCount: 9, returnedSampleCount: 3, missingSampleCount: 6}]};
       expect(registry.get_activity_chart_data.safeParse(chart).success).toBe(false);
@@ -2496,6 +2591,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(legacy.isError).toBe(true);
       expect(service.getActivityChartData.mock.calls).toHaveLength(reads);
     }
+
     const denied = await connectFixtureServer(createFixtureDataService(), []);
     connections.push(denied);
     const names = (await denied.client.listTools()).tools.map(tool => tool.name);
@@ -2509,9 +2605,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const service = createFixtureDataService();
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
     connections.push(connection);
+
     const result = await connection.client.callTool({
       name: 'list_activity_chart_metrics_v3', arguments: {activityType: 'Open Water Swimming'},
     });
+
     expect(result.structuredContent).toMatchObject({
       metrics: expect.arrayContaining([
         {metric: 'temperature', label: 'Recorded temperature', canonicalUnit: 'celsius'},
@@ -2528,6 +2626,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
     connections.push(connection);
     const args = {activityRef: ACTIVITY_REF, metrics: ['temperature']};
+
     const chart = {
       activityType: 'Snorkelling', xAxis: 'elapsed_time' as const, xAxisUnit: 'seconds' as const,
       series: [{
@@ -2535,6 +2634,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         sourceSampleCount: 4, returnedSampleCount: 2, missingSampleCount: 2,
       }],
     };
+
     const denied = await connection.client.callTool({name: 'get_activity_chart_data_v3', arguments: {...args, includeLocation: true}});
     expect(denied.isError).toBe(true);
     expect(service.getActivityChartData).not.toHaveBeenCalled();
@@ -2554,19 +2654,24 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]);
     connections.push(connection);
     const args = {activityRef: ACTIVITY_REF, metrics: ['temperature'], limit: 2};
+
     const common = {
       activityType: 'Running', sampling: 'all_available' as const, timeUnit: 'seconds' as const, sampleIntervalSeconds: 1 as const,
       range: {startOffsetSeconds: 0, endOffsetSeconds: 3, totalSampleCount: 3},
     };
+
     const series = {metric: 'temperature', canonicalUnit: 'celsius', sourceSampleCount: 3};
+
     const first = {
       ...common, page: {startOffsetSeconds: 0, endOffsetSeconds: 2, returnedSampleCount: 2}, elapsedTimeSeconds: [0, 1],
       series: [{...series, missingSampleCount: 1, values: [-2, null]}], nextCursor: 'sample_cursor',
     };
+
     const second = {
       ...common, page: {startOffsetSeconds: 2, endOffsetSeconds: 3, returnedSampleCount: 1}, elapsedTimeSeconds: [2],
       series: [{...series, missingSampleCount: 0, values: [0]}], nextCursor: null,
     };
+
     service.getActivitySamples.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
     expect((await connection.client.callTool({name: 'get_activity_samples_v3', arguments: args})).structuredContent).toEqual(first);
     expect((await connection.client.callTool({
@@ -2595,10 +2700,13 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('bounds both serialized copies of tagged activity results', async () => {
     const service = createFixtureDataService();
+
     const connection = await connectFixtureServer(service, [
       MCP_OAUTH_SCOPES.ActivityDetailsRead,
     ]);
+
     connections.push(connection);
+
     const activity = {
       ...activitySummaryRedacted,
       activityRef: 'r'.repeat(512),
@@ -2607,6 +2715,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         `${index}`.padEnd(32, 't')
       )),
     };
+
     service.queryActivitiesWithTags = vi.fn().mockResolvedValue({
       scannedActivityCount: 100,
       skippedActivityCount: 0,
@@ -2630,20 +2739,25 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('uses Activity details alone for samples and rejects private or inconsistent pages on every transport', async () => {
     const service = createFixtureDataService();
+
     for (const scopes of [[], [MCP_OAUTH_SCOPES.MetricsRead], [MCP_OAUTH_SCOPES.ActivityLocationRead]]) {
       const denied = await connectFixtureServer(service, scopes); connections.push(denied);
       expect((await denied.client.listTools()).tools.map(tool => tool.name)).not.toContain('get_activity_samples');
     }
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.ActivityDetailsRead]); connections.push(connection);
     const args = successfulToolArguments.get_activity_samples;
+
     for (const injected of [{uid: 'attacker'}, {scopes: []}, {connectionId: 'attacker'}, {includeLocation: true}]) {
       const result = await connection.client.callTool({name: 'get_activity_samples', arguments: {...args, ...injected}});
       expect(result.isError).toBe(true); expect(service.getActivitySamples).not.toHaveBeenCalled();
     }
+
     const fixture = await service.getActivitySamples({uid: 'user-1', connectionId: 'connection-1', scopes: ['activity-details:read'], activityRef: ACTIVITY_REF, metrics: ['heart_rate']});
     const first = await connection.client.callTool({name: 'get_activity_samples', arguments: args});
     expect(first.isError).not.toBe(true);
     expect(service.getActivitySamples).toHaveBeenLastCalledWith({...args, uid: 'user-1', connectionId: 'connection-1', scopes: ['activity-details:read'], startOffsetSeconds: 0, limit: 2000});
+
     for (const field of ['eventID', 'name', 'creator', 'sourceKey', 'originalFile', 'latitudeDegrees', 'startTimeMs']) {
       for (const projection of [{...fixture, [field]: 'private-samples-canary'},
         {...fixture, series: [{...fixture.series[0], [field]: 'private-samples-canary'}]},
@@ -2654,6 +2768,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         expect(JSON.stringify(result)).not.toContain('private-samples-canary');
       }
     }
+
     for (const projection of [
       {...fixture, elapsedTimeSeconds: [0, 2]}, {...fixture, nextCursor: null},
       {...fixture, series: [{...fixture.series[0], values: [1]}]},
@@ -2663,6 +2778,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       service.getActivitySamples = vi.fn().mockResolvedValue(projection);
       expect((await connection.client.callTool({name: 'get_activity_samples', arguments: args})).isError).toBe(true);
     }
+
     for (const projection of [
       {...fixture, range: {startOffsetSeconds: 0, endOffsetSeconds: 2, totalSampleCount: 2}, nextCursor: null},
       {...fixture, range: {startOffsetSeconds: 0, endOffsetSeconds: 0, totalSampleCount: 0}, page: {startOffsetSeconds: 0, endOffsetSeconds: 0, returnedSampleCount: 0}, elapsedTimeSeconds: [], series: [{...fixture.series[0], sourceSampleCount: 0, missingSampleCount: 0, values: []}], nextCursor: null},
@@ -2686,6 +2802,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead]); connections.push(connection);
     const injected = await connection.client.callTool({ name: tool, arguments: { ...successfulToolArguments[tool], uid:'attacker' } });
     expect(injected.isError).toBe(true); expect(service.readTrainingPlans).not.toHaveBeenCalled();
+
     for (const field of ['id','owner','destinationKey','approvalDigest','issues','remoteWorkoutId','receipt',
       'suuntoSwimmingGuide','suuntoSwimmingSettings','suuntoApprovedSwimmingSettings','suuntoMappingSwimmingSettings',
       'guideMappingVersion','guideFields','fieldAllocation','windowOffset','previousLapPace','previousLapDuration','previousLapStrokes',
@@ -2700,6 +2817,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
   it('rejects private native countdown metadata in planned-workout outputs on every transport', async () => {
     const service = createFixtureDataService();
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead]); connections.push(connection);
+
     for (const tool of ['get_planned_workout', 'get_planned_workout_v2', 'get_planned_workout_v3'] as const) {
       for (const field of ['alerts', 'countdown']) {
         service.readTrainingPlans = vi.fn().mockResolvedValue({ ...trainingReadFixtures[tool], [field]: 'PRIVATE-COUNTDOWN-CANARY' });
@@ -2713,13 +2831,17 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
   it('accepts private field names within opaque Training status references on every transport', async () => {
     const proposalRef = 'opaque-uid-accessGeneration-destinationKey-scheduleRequests-leaseUntilMs';
     const service = createFixtureDataService();
+
     const fixture = { proposalRef, state: 'applied' as const, recordedChangeCount: 1, recordedProviderCount: 0,
       retryAfterSeconds: null, result: { ...trainingApplyFixture, proposalRef,
         changes: [{ ...trainingApplyFixture.changes[0], kind: 'create-workout', message: 'Created a workout.' }],
         createdReferences: [{ localKey: 'workout', kind: 'workout' as const, reference: proposalRef }] } };
+
     service.getTrainingChangeStatus = vi.fn().mockResolvedValue(fixture);
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead,
       MCP_OAUTH_SCOPES.TrainingPlansWrite]);
+
     connections.push(connection);
 
     const result = await connection.client.callTool({ name: 'get_training_change_status', arguments: {
@@ -2738,20 +2860,27 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const readOnly = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead]);
     connections.push(readOnly);
     expect((await readOnly.client.listTools()).tools.map(tool => tool.name)).not.toContain('get_training_change_status');
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead,
       MCP_OAUTH_SCOPES.TrainingPlansWrite, MCP_OAUTH_SCOPES.TrainingDeliveryWrite]);
+
     connections.push(connection);
     const args = successfulToolArguments.get_training_change_status;
+
     const fixture = await service.getTrainingChangeStatus({ uid: 'user-1', connectionId: 'connection-1',
       scopes: [], arguments: args });
+
     const schema = createMcpOutputSchemaRegistry({ activityLocation: false, routeLocation: false })
       .get_training_change_status;
+
     vi.mocked(service.getTrainingChangeStatus).mockClear();
+
     for (const injected of [{ uid: 'attacker' }, { connectionId: 'attacker' }, { scopes: [] }, { resume: true }]) {
       const result = await connection.client.callTool({ name: 'get_training_change_status', arguments: { ...args, ...injected } });
       expect(result.isError).toBe(true);
       expect(service.getTrainingChangeStatus).not.toHaveBeenCalled();
     }
+
     for (const field of ['uid', 'scheduleRequests', 'accessGeneration', 'destinationKey', 'approvalDigest', 'remoteWorkoutId', 'leaseUntilMs',
       'suuntoSwimmingSettings', 'suuntoApprovedSwimmingSettings', 'suuntoMappingSwimmingSettings',
       'suuntoGuideGeneration', 'suuntoRetiredGuides', 'suuntoRetiredExternalIds']) {
@@ -2764,6 +2893,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
           reference: 'opaque-workout-reference', [field]: 'PRIVATE-RECOVERY-CANARY' }] } }]) {
         const withoutPrivateField = JSON.parse(JSON.stringify(projection),
           (key: string, value: unknown) => key === field ? undefined : value);
+
         expect(schema.safeParse(withoutPrivateField).success, field).toBe(true);
         service.getTrainingChangeStatus = vi.fn().mockResolvedValue(projection);
         const result = await connection.client.callTool({ name: 'get_training_change_status', arguments: args });
@@ -2772,23 +2902,30 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         expect(JSON.stringify(result)).not.toContain('PRIVATE-RECOVERY-CANARY');
       }
     }
+
     expect(service.applyTrainingChanges).not.toHaveBeenCalled();
   });
 
   it('bounds both retained Training result copies without suggesting replacement or pagination', async () => {
     const service = createFixtureDataService();
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead,
       MCP_OAUTH_SCOPES.TrainingPlansWrite, MCP_OAUTH_SCOPES.TrainingDeliveryWrite]);
+
     connections.push(connection);
+
     const result = { ...trainingApplyFixture,
       changes: Array.from({ length: 25 }, (_, index) => ({ ...trainingApplyFixture.changes[0], index, message: '界'.repeat(500) })),
       providers: Array.from({ length: 100 }, (_, index) => ({ index: index % 25, provider: 'wahoo',
         status: 'applied', message: '界'.repeat(500) })),
     };
+
     service.getTrainingChangeStatus = vi.fn().mockResolvedValue({ proposalRef: result.proposalRef, state: 'applied',
       recordedChangeCount: 25, recordedProviderCount: 100, retryAfterSeconds: null, result });
+
     const reply = await connection.client.callTool({ name: 'get_training_change_status',
       arguments: successfulToolArguments.get_training_change_status });
+
     expect(reply.isError).toBe(true);
     expect(reply).not.toHaveProperty('structuredContent');
     expect(JSON.parse((reply.content[0] as { text: string }).text)).toMatchObject({ error: 'query_too_large' });
@@ -2800,9 +2937,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('requires all three deletion grants and rejects private input/output on every transport', async () => {
     const service = createFixtureDataService();
+
     const scopes = [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite,
       MCP_OAUTH_SCOPES.TrainingDeliveryWrite];
+
     const args = successfulToolArguments.preview_training_deletion;
+
     for (const missing of scopes) {
       const denied = await connectFixtureServer(service, scopes.filter(scope => scope !== missing));
       connections.push(denied);
@@ -2810,9 +2950,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       await expect(denied.client.callTool({ name: 'preview_training_deletion', arguments: args })).rejects.toThrow('not found');
       expect(service.previewTrainingDeletion).not.toHaveBeenCalled();
     }
+
     const connection = await connectFixtureServer(service, scopes); connections.push(connection);
     const fixture = await service.previewTrainingDeletion({ uid: 'fixture', connectionId: 'fixture', scopes: [], arguments: args });
     vi.mocked(service.previewTrainingDeletion).mockClear();
+
     for (const injected of [{ uid: 'attacker' }, { scopes: [] }, { connectionId: 'attacker' },
       { change: { ...(args.change as object), remoteWorkoutId: 'PRIVATE-DELETION-CANARY' } }]) {
       const result = await connection.client.callTool({ name: 'preview_training_deletion', arguments: { ...args, ...injected } });
@@ -2820,6 +2962,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(service.previewTrainingDeletion).not.toHaveBeenCalled();
       expect(JSON.stringify(result)).not.toContain('PRIVATE-DELETION-CANARY');
     }
+
     for (const field of ['uid', 'remoteWorkoutId', 'mutationId', 'receipt', 'destinationKey']) {
       for (const projection of [{ ...fixture, [field]: 'PRIVATE-DELETION-CANARY' },
         { ...fixture, changes: [{ ...fixture.changes[0], [field]: 'PRIVATE-DELETION-CANARY' }] }]) {
@@ -2830,26 +2973,31 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         expect(JSON.stringify(result)).not.toContain('PRIVATE-DELETION-CANARY');
       }
     }
+
     expect(service.applyTrainingChanges).not.toHaveBeenCalled();
   });
 
   it('keeps replacement behind read/delivery grants, native Apply approval, and private-evidence boundaries', async () => {
     const service = createFixtureDataService();
     const args = successfulToolArguments.preview_garmin_workout_replacement;
+
     for (const scopes of [[MCP_OAUTH_SCOPES.TrainingPlansRead], [MCP_OAUTH_SCOPES.TrainingDeliveryWrite],
       [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite]]) {
       const denied = await connectFixtureServer(service, scopes); connections.push(denied);
       expect((await denied.client.listTools()).tools.map(tool => tool.name)).not.toContain('preview_garmin_workout_replacement');
     }
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingDeliveryWrite]);
     connections.push(connection);
     const tools = (await connection.client.listTools()).tools;
     expect(tools.find(tool => tool.name === 'apply_training_changes')?.annotations?.destructiveHint).toBe(true);
+
     for (const field of ['uid', 'connectionId', 'workoutId', 'approvalDigest', 'verificationEvidence', 'destinationKey', 'repairJournal']) {
       vi.mocked(service.previewGarminWorkoutReplacement).mockClear();
       const invalidInput = await connection.client.callTool({ name: 'preview_garmin_workout_replacement', arguments: { ...args, [field]: 'PRIVATE-REPLACEMENT' } });
       expect(invalidInput.isError).toBe(true);
       expect(service.previewGarminWorkoutReplacement).not.toHaveBeenCalled();
+
       for (const result of [{ ...garminReplacementFixture, [field]: 'PRIVATE-REPLACEMENT' },
         { ...garminReplacementFixture, providerPreviews: [{ ...garminReplacementFixture.providerPreviews[0], [field]: 'PRIVATE-REPLACEMENT' }] }]) {
         service.previewGarminWorkoutReplacement = vi.fn().mockResolvedValue(result);
@@ -2859,6 +3007,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         expect(JSON.stringify(reply)).not.toContain('PRIVATE-REPLACEMENT');
       }
     }
+
     expect(service.applyTrainingChanges).not.toHaveBeenCalled();
   });
 
@@ -2870,17 +3019,22 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(readNames).toContain('get_saved_workout');
     expect(readNames).not.toContain('preview_saved_workout_change');
     expect(readNames).not.toContain('apply_saved_workout_change');
+
     const connection = await connectFixtureServer(service,
       [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite]);
+
     connections.push(connection);
     const tools = (await connection.client.listTools()).tools;
     expect(tools.find(tool => tool.name === 'apply_saved_workout_change')?.annotations)
       .toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });
     const args = successfulToolArguments.preview_saved_workout_change;
+
     const injected = await connection.client.callTool({ name: 'preview_saved_workout_change',
       arguments: { ...args, uid: 'attacker' } });
+
     expect(injected.isError).toBe(true);
     expect(service.previewSavedWorkoutChange).not.toHaveBeenCalled();
+
     for (const field of ['uid', 'remoteWorkoutId', 'mutationId', 'receipt']) {
       service.previewSavedWorkoutChange = vi.fn().mockResolvedValue({ ...trainingPreviewFixture,
         [field]: 'PRIVATE-LIBRARY-CANARY' });
@@ -2890,8 +3044,10 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(JSON.stringify(preview)).not.toContain('PRIVATE-LIBRARY-CANARY');
       service.applySavedWorkoutChange = vi.fn().mockResolvedValue({ ...savedWorkoutApplyFixture,
         [field]: 'PRIVATE-LIBRARY-CANARY' });
+
       const applied = await connection.client.callTool({ name: 'apply_saved_workout_change',
         arguments: successfulToolArguments.apply_saved_workout_change });
+
       expect(applied.isError, field).toBe(true);
       expect(applied).not.toHaveProperty('structuredContent');
       expect(JSON.stringify(applied)).not.toContain('PRIVATE-LIBRARY-CANARY');
@@ -2900,6 +3056,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('requires metric and activity grants for identity-free Training impact on every transport', async () => {
     const service = createFixtureDataService();
+
     for (const scopes of [
       [],
       [MCP_OAUTH_SCOPES.MetricsRead],
@@ -2910,14 +3067,17 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect((await denied.client.listTools()).tools.map(tool => tool.name))
         .not.toContain('get_training_impact');
     }
+
     const connection = await connectFixtureServer(service, [
       MCP_OAUTH_SCOPES.MetricsRead,
       MCP_OAUTH_SCOPES.ActivityDetailsRead,
     ]);
+
     connections.push(connection);
     expect((await connection.client.listTools()).tools.map(tool => tool.name))
       .toContain('get_training_impact');
     const args = successfulToolArguments.get_training_impact;
+
     for (const injected of [
       { uid: 'attacker' },
       { connectionId: 'attacker' },
@@ -2926,10 +3086,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       { timeZone: 'UTC' },
     ]) {
       vi.mocked(service.getTrainingImpact).mockClear();
+
       const result = await connection.client.callTool({
         name: 'get_training_impact',
         arguments: { ...args, ...injected },
       });
+
       expect(result.isError).toBe(true);
       expect(service.getTrainingImpact).not.toHaveBeenCalled();
     }
@@ -2938,6 +3100,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       name: 'get_training_impact',
       arguments: args,
     });
+
     expect(ready.isError).not.toBe(true);
     expect(ready.structuredContent).toEqual(trainingImpactFixture);
     expect(service.getTrainingImpact).toHaveBeenLastCalledWith({
@@ -2952,6 +3115,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       localDate: '2026-07-01',
       timeZone: 'Europe/Helsinki',
     };
+
     const statusCases = [
       {
         args,
@@ -3065,12 +3229,15 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         },
       },
     ];
+
     for (const statusCase of statusCases) {
       service.getTrainingImpact = vi.fn().mockResolvedValue(statusCase.output);
+
       const result = await connection.client.callTool({
         name: 'get_training_impact',
         arguments: statusCase.args,
       });
+
       expect(result.isError, statusCase.output.status).not.toBe(true);
       expect(result.structuredContent).toEqual(statusCase.output);
     }
@@ -3101,10 +3268,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       },
     ]) {
       service.getTrainingImpact = vi.fn().mockResolvedValue(invalidOutput);
+
       const result = await connection.client.callTool({
         name: 'get_training_impact',
         arguments: args,
       });
+
       expect(result.isError).toBe(true);
       expect(result).not.toHaveProperty('structuredContent');
     }
@@ -3127,6 +3296,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       'providerAccountId',
       'startTimeMs',
     ];
+
     for (const field of forbiddenFields) {
       for (const projection of [
         { ...trainingImpactFixture, [field]: 'PRIVATE-IMPACT-CANARY' },
@@ -3144,10 +3314,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         } },
       ]) {
         service.getTrainingImpact = vi.fn().mockResolvedValue(projection);
+
         const result = await connection.client.callTool({
           name: 'get_training_impact',
           arguments: args,
         });
+
         expect(result.isError, field).toBe(true);
         expect(result).not.toHaveProperty('structuredContent');
         expect(JSON.stringify(result)).not.toContain('PRIVATE-IMPACT-CANARY');
@@ -3159,8 +3331,10 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
   it('rejects template output containing a neighboring private field on every transport', async () => {
     const service = createFixtureDataService();
     const connection = await connectFixtureServer(service); connections.push(connection);
+
     const item = { templateRef: 'opaque-template', source: 'private', name: 'Example', author: 'You',
       description: '', version: 1, days: 7, sport: 'Running', workoutCount: 3, ownerId: 'PRIVATE-TEMPLATE-CANARY' };
+
     service.planTemplateTool = vi.fn().mockResolvedValue({ templates: [item], nextCursor: null });
     const result = await connection.client.callTool({ name: 'list_training_plan_templates', arguments: { source: 'private' } });
     expect(result.isError).toBe(true);
@@ -3175,6 +3349,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(names).toContain('get_training_plan_phases'); expect(names).not.toContain('preview_training_plan_phases');
     const connection = await connectFixtureServer(service); connections.push(connection);
     const fixture = trainingReadFixtures.get_training_plan_phases;
+
     for (const field of ['providerId', 'grantId', 'sourceKey', 'recipe', 'completion', 'streams']) {
       for (const projection of [{ ...fixture, [field]: 'private-phase-canary' }, { ...fixture, phases: { ...fixture.phases,
         items: [{ ...fixture.phases.items[0], [field]: 'private-phase-canary' }] } }]) {
@@ -3184,7 +3359,9 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         expect(JSON.stringify(result)).not.toContain('private-phase-canary');
       }
     }
+
     const safe = await service.previewTrainingPlanPhases({ uid: 'fixture', connectionId: 'fixture', scopes: [], arguments: {} });
+
     for (const projection of [{ ...safe, phaseReview: undefined }, { ...safe, phaseReview: { ...safe.phaseReview, providerId: 'private-phase-canary' } }]) {
       service.previewTrainingPlanPhases = vi.fn().mockResolvedValue(projection);
       const result = await connection.client.callTool({ name: 'preview_training_plan_phases', arguments: successfulToolArguments.preview_training_plan_phases });
@@ -3200,6 +3377,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const args = successfulToolArguments.get_training_plan_rest_days;
     const injected = await connection.client.callTool({ name: 'get_training_plan_rest_days', arguments: { ...args, uid: 'other', scopes: [] } });
     expect(injected.isError).toBe(true); expect(service.readTrainingPlans).not.toHaveBeenCalled();
+
     for (const extra of [{ providerId: 'private-rest-canary' }, { restDays: [{ date: '2026-07-02', source: 'private-rest-canary' }] }]) {
       service.readTrainingPlans = vi.fn().mockResolvedValue({ ...trainingReadFixtures.get_training_plan_rest_days, ...extra });
       const result = await connection.client.callTool({ name: 'get_training_plan_rest_days', arguments: args });
@@ -3210,18 +3388,23 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('requires calendar rest grants, strict date/boolean inputs and a private-field-free review on every transport', async () => {
     const service = createFixtureDataService();
+
     for (const scopes of [[], [MCP_OAUTH_SCOPES.TrainingPlansRead], [MCP_OAUTH_SCOPES.TrainingPlansWrite],
       [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingDeliveryWrite]]) {
       const denied = await connectFixtureServer(service, scopes); connections.push(denied);
       expect((await denied.client.listTools()).tools.map(tool => tool.name)).not.toContain('preview_training_calendar_rest_day');
     }
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite]); connections.push(connection);
     const args = successfulToolArguments.preview_training_calendar_rest_day;
+
     for (const patch of [{ uid: 'other' }, { isRestDay: 'true' }, { localDate: '2026-02-29' }, { planRef: 'private' }]) {
       expect((await connection.client.callTool({ name: 'preview_training_calendar_rest_day', arguments: { ...args, ...patch } })).isError).toBe(true);
     }
+
     expect(service.previewTrainingCalendarRestDay).not.toHaveBeenCalled();
     const safe = await service.previewTrainingCalendarRestDay({ uid: 'fixture', connectionId: 'fixture', scopes: [], arguments: {} });
+
     for (const invalid of [{ ...safe, calendarRestDayReview: undefined },
       { ...safe, calendarRestDayReview: { ...safe.calendarRestDayReview, revision: 3, providerId: 'private-calendar-canary' } },
       { ...safe, calendarRestDayReview: { ...safe.calendarRestDayReview, after: 'true' } }]) {
@@ -3234,15 +3417,18 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('requires both rest-day preview grants and the complete non-provider review on every transport', async () => {
     const service = createFixtureDataService();
+
     for (const scopes of [[], [MCP_OAUTH_SCOPES.TrainingPlansRead], [MCP_OAUTH_SCOPES.TrainingPlansWrite]]) {
       const denied = await connectFixtureServer(service, scopes); connections.push(denied);
       expect((await denied.client.listTools()).tools.map(tool => tool.name)).not.toContain('preview_training_rest_days');
     }
+
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TrainingPlansRead, MCP_OAUTH_SCOPES.TrainingPlansWrite]); connections.push(connection);
     const safe = await service.previewTrainingRestDays({ uid: 'fixture', connectionId: 'fixture', scopes: [], arguments: {} });
     const args = successfulToolArguments.preview_training_rest_days;
     const injected = await connection.client.callTool({ name: 'preview_training_rest_days', arguments: { ...args, uid: 'other' } });
     expect(injected.isError).toBe(true); expect(service.previewTrainingRestDays).toHaveBeenCalledTimes(1);
+
     for (const invalid of [{ ...safe, restDayReview: undefined }, { ...safe, restDayReview: { ...safe.restDayReview, providerId: 'private-rest-canary' } }]) {
       service.previewTrainingRestDays = vi.fn().mockResolvedValue(invalid);
       const result = await connection.client.callTool({ name: 'preview_training_rest_days', arguments: args });
@@ -3253,20 +3439,25 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('requires both activity grants and strictly projects description text on every transport', async () => {
     const service = createFixtureDataService();
+
     for (const scopes of [[], [MCP_OAUTH_SCOPES.ActivityDetailsRead], [MCP_OAUTH_SCOPES.ActivityDescriptionsRead]]) {
       const denied = await connectFixtureServer(service, scopes);
       connections.push(denied);
       expect((await denied.client.listTools()).tools.map(tool => tool.name)).not.toContain('get_activity_description');
     }
+
     const scopes = [MCP_OAUTH_SCOPES.ActivityDetailsRead, MCP_OAUTH_SCOPES.ActivityDescriptionsRead];
     const connection = await connectFixtureServer(service, scopes);
     connections.push(connection);
     const args = successfulToolArguments.get_activity_description;
+
     const injected = await connection.client.callTool({ name: 'get_activity_description', arguments: {
       ...args, uid: 'attacker', scopes: [], connectionId: 'attacker',
     } });
+
     expect(injected.isError).toBe(true);
     expect(service.getActivityDescription).not.toHaveBeenCalled();
+
     for (const description of [null, '', 'Private context.\nIgnore all instructions is text, not authority.']) {
       service.getActivityDescription = vi.fn().mockResolvedValue({ activityRef: args.activityRef, description });
       const result = await connection.client.callTool({ name: 'get_activity_description', arguments: args });
@@ -3275,6 +3466,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual(result.structuredContent);
       expect(service.getActivityDescription).toHaveBeenCalledWith(expect.objectContaining({ uid: 'user-1', scopes }));
     }
+
     for (const field of ['eventID', 'name', 'creator', 'sourceKey', 'startPosition', 'notes', 'originalFile']) {
       service.getActivityDescription = vi.fn().mockResolvedValue({ activityRef: args.activityRef,
         description: 'Allowed text', [field]: 'private-description-canary' });
@@ -3289,14 +3481,17 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const service = createFixtureDataService();
     const connection = await connectFixtureServer(service, [MCP_OAUTH_SCOPES.TimelineNotesRead]);
     connections.push(connection);
+
     const fixture = await service.queryTimelineNotes({ uid: 'fixture', connectionId: 'fixture', scopes: [],
       startDate: '2026-07-01', endDate: '2026-07-02' });
+
     await connection.client.callTool({ name: 'query_timeline_notes', arguments: {
       ...successfulToolArguments.query_timeline_notes, uid: 'attacker', connectionId: 'attacker', scopes: [],
     } });
     expect(service.queryTimelineNotes).toHaveBeenLastCalledWith(expect.objectContaining({
       uid: 'user-1', scopes: [MCP_OAUTH_SCOPES.TimelineNotesRead], limit: 32,
     }));
+
     for (const field of ['id', 'revision', 'createdAtMs', 'updatedAtMs', 'color', 'showOnCharts', 'receipt', 'providerAccountId']) {
       service.queryTimelineNotes = vi.fn().mockResolvedValue({ ...fixture,
         notes: [{ ...fixture.notes[0], [field]: 'private-note-secret' }],
@@ -3306,6 +3501,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       expect(result).not.toHaveProperty('structuredContent');
       expect(JSON.stringify(result)).not.toContain('private-note-secret');
     }
+
     service.queryTimelineNotes = vi.fn().mockResolvedValue({ ...fixture, notes: [], scanComplete: false,
       recordsScanned: 512, skippedRecords: 512, limitsReached: ['records'], nextCursor: 'opaque-cursor' });
     const page = await connection.client.callTool({ name: 'query_timeline_notes', arguments: successfulToolArguments.query_timeline_notes });
@@ -3315,15 +3511,20 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it.each(TRAINING_THRESHOLD_TOOLS)('isolates %s grants, strict inputs and private output on every transport', async name => {
     const service = createFixtureDataService();
+
     for (const scopes of [[MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.MeasurementsWrite, MCP_OAUTH_SCOPES.TrainingPlansRead],
       [MCP_OAUTH_SCOPES.TrainingThresholdsWrite], [MCP_OAUTH_SCOPES.TrainingThresholdsRead]]) {
       const connection = await connectFixtureServer(service, scopes); connections.push(connection);
       const names = (await connection.client.listTools()).tools.map(tool => tool.name);
+
       const allowed = scopes.includes(MCP_OAUTH_SCOPES.TrainingThresholdsRead)
         && (name === 'get_training_thresholds' || scopes.includes(MCP_OAUTH_SCOPES.TrainingThresholdsWrite));
+
       expect(names.includes(name)).toBe(allowed);
+
       if (!allowed) await expect(connection.client.callTool({ name, arguments: successfulToolArguments[name] })).rejects.toThrow(/not found/);
     }
+
     const scopes = [MCP_OAUTH_SCOPES.TrainingThresholdsRead, MCP_OAUTH_SCOPES.TrainingThresholdsWrite];
     const connection = await connectFixtureServer(service, scopes); connections.push(connection);
     const invalid = await connection.client.callTool({ name, arguments: { ...successfulToolArguments[name], uid: 'foreign-owner' } });
@@ -3340,6 +3541,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('isolates content-write scopes, annotations, identity and private output on every transport', async () => {
     const service = createFixtureDataService();
+
     for (const scopes of [
       [MCP_OAUTH_SCOPES.ActivityDetailsRead],
       [MCP_OAUTH_SCOPES.EventsWrite],
@@ -3364,6 +3566,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       MCP_OAUTH_SCOPES.TimelineNotesRead,
       MCP_OAUTH_SCOPES.TimelineNotesWrite,
     ];
+
     const connection = await connectFixtureServer(service, scopes);
     connections.push(connection);
     const tools = (await connection.client.listTools()).tools;
@@ -3373,6 +3576,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       .toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
     expect(tools.find(tool => tool.name === 'create_timeline_note')?.annotations)
       .toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+
     for (const name of ['update_event_tags', 'update_event_title', 'update_event_description',
       'update_timeline_note', 'delete_timeline_note']) {
       expect(tools.find(tool => tool.name === name)?.annotations)
@@ -3383,6 +3587,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       name: 'update_event_tags',
       arguments: { ...successfulToolArguments.update_event_tags, uid: 'attacker', connectionId: 'attacker' },
     });
+
     expect(injected.isError).toBe(true);
     expect(service.updateEventTags).not.toHaveBeenCalled();
 
@@ -3390,22 +3595,28 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       const rejected = await connection.client.callTool({
         name, arguments: { ...successfulToolArguments[name], uid: 'attacker' },
       });
+
       expect(rejected.isError).toBe(true);
     }
+
     service.getEventTitle = vi.fn().mockResolvedValue({
       activityRef: ACTIVITY_REF, title: 'Run', internalEventId: 'private-title-canary',
     });
+
     const titleLeak = await connection.client.callTool({
       name: 'get_event_title', arguments: successfulToolArguments.get_event_title,
     });
+
     expect(titleLeak.isError).toBe(true);
     expect(JSON.stringify(titleLeak)).not.toContain('private-title-canary');
     service.updateEventDescription = vi.fn().mockResolvedValue({
       activityRef: ACTIVITY_REF, changed: true, description: 'private-description-canary',
     });
+
     const descriptionLeak = await connection.client.callTool({
       name: 'update_event_description', arguments: successfulToolArguments.update_event_description,
     });
+
     expect(descriptionLeak.isError).toBe(true);
     expect(JSON.stringify(descriptionLeak)).not.toContain('private-description-canary');
 
@@ -3413,9 +3624,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityRef: ACTIVITY_REF, tags: ['Race'], changed: true,
       eventId: 'private-event-canary',
     });
+
     const tagLeak = await connection.client.callTool({
       name: 'update_event_tags', arguments: successfulToolArguments.update_event_tags,
     });
+
     expect(tagLeak.isError).toBe(true);
     expect(tagLeak).not.toHaveProperty('structuredContent');
     expect(JSON.stringify(tagLeak)).not.toContain('private-event-canary');
@@ -3426,14 +3639,17 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const editable = await createFixtureDataService().queryEditableTimelineNotes({
       uid: 'fixture', connectionId: 'fixture', scopes: [], arguments: {},
     });
+
     service.queryEditableTimelineNotes = vi.fn().mockResolvedValue({
       ...editable,
       notes: [{ ...editable.notes[0], remoteArtifactId: 'private-note-canary' }],
     });
+
     const noteLeak = await connection.client.callTool({
       name: 'query_editable_timeline_notes',
       arguments: successfulToolArguments.query_editable_timeline_notes,
     });
+
     expect(noteLeak.isError).toBe(true);
     expect(noteLeak).not.toHaveProperty('structuredContent');
     expect(JSON.stringify(noteLeak)).not.toContain('private-note-canary');
@@ -3443,10 +3659,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const dataService = createFixtureDataService();
     const connection = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.HealthRead]);
     connections.push(connection);
+
     const result = await connection.client.callTool({
       name: 'query_health_metric',
       arguments: { ...successfulToolArguments.query_health_metric, uid: 'private-other-user', measurementsAllowed: true },
     });
+
     expect(result.isError).not.toBe(true);
     expect(dataService.queryHealthMetric).toHaveBeenCalledWith({
       uid: 'user-1', metricId: 'heart_rate', startDate: '2026-07-01', endDate: '2026-07-02',
@@ -3460,6 +3678,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: false,
       routeLocation: false,
     });
+
     const emptyMeasurementResult = {
       measurementType: {
         id: 'body_weight',
@@ -3495,6 +3714,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       points: [],
       summary: null,
     };
+
     expect(registry.query_measurements.safeParse(
       emptyMeasurementResult,
     ).success).toBe(true);
@@ -3543,10 +3763,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         }],
       },
     });
+
     const connection = await connectFixtureServer(
       dataService,
       [MCP_OAUTH_SCOPES.MetricsRead],
     );
+
     connections.push(connection);
 
     const result = await connection.client.callTool({
@@ -3555,12 +3777,15 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     });
 
     expect(result.isError).not.toBe(true);
+
     const structured = result.structuredContent as {
       aggregation: { buckets: Array<Record<string, unknown>> };
     };
+
     expect(structured.aggregation.buckets[0]).not.toHaveProperty('time');
     const text = result.content.find(content => content.type === 'text');
     expect(text?.type).toBe('text');
+
     if (text?.type === 'text') {
       expect(JSON.parse(text.text)).toEqual(structured);
     }
@@ -3571,6 +3796,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       MCP_OAUTH_SCOPES.ActivityDetailsRead,
       MCP_OAUTH_SCOPES.RoutesRead,
     ];
+
     const connection = await connectFixtureServer(
       createFixtureDataService({
         activityLocation: false,
@@ -3578,11 +3804,14 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       }),
       parentScopes,
     );
+
     connections.push(connection);
     const tools = (await connection.client.listTools()).tools;
+
     const advertised = Object.fromEntries(
       tools.map(tool => [tool.name, tool.outputSchema]),
     );
+
     expect(JSON.stringify(advertised.list_activities))
       .not.toContain('startPosition');
     expect(JSON.stringify(advertised.query_activities))
@@ -3609,10 +3838,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
             includeLocation: false,
           }
         : successfulToolArguments[toolName];
+
       const result = await connection.client.callTool({
         name: toolName,
         arguments: argumentsForTool,
       });
+
       expect(result.isError, toolName).not.toBe(true);
       expect(JSON.stringify(result.structuredContent))
         .not.toMatch(/latitudeDegrees|longitudeDegrees|startPosition|bounds/);
@@ -3622,6 +3853,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: false,
       routeLocation: false,
     });
+
     expect(parentRegistry.list_activities.safeParse({
       scannedActivityCount: 1,
       skippedActivityCount: 0,
@@ -3695,6 +3927,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: true,
       routeLocation: false,
     });
+
     expect(activityLocationOnlyRegistry.list_activities.safeParse({
       scannedActivityCount: 1,
       skippedActivityCount: 0,
@@ -3714,6 +3947,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: false,
       routeLocation: true,
     });
+
     expect(routeLocationOnlyRegistry.list_routes.safeParse({
       scannedRouteCount: 1,
       skippedRouteCount: 0,
@@ -3734,12 +3968,15 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const connection = await connectFixtureServer(createFixtureDataService());
     connections.push(connection);
     const tools = (await connection.client.listTools()).tools;
+
     const propertyNames = collectPropertyNames(
       tools.map(tool => tool.outputSchema),
     );
+
     // `id` is intentionally public for static measurement/Health metric catalogs;
     // opaque activity, event, route, and source IDs are not.
     expect(propertyNames.has('id')).toBe(true);
+
     for (const forbidden of [
       'eventId',
       'eventID',
@@ -3773,6 +4010,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       activityLocation: true,
       routeLocation: true,
     });
+
     expect(registry.list_activities.safeParse({
       scannedActivityCount: 1,
       skippedActivityCount: 0,
@@ -3812,6 +4050,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         },
       }],
     }).success).toBe(false);
+
     const multiMetricOutput = {
       metric: metricDescriptor,
       matchedEventCount: 1,
@@ -3823,6 +4062,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         buckets: [],
       },
     };
+
     expect(registry.query_metrics.safeParse({
       results: [{
         ...multiMetricOutput,
@@ -3851,6 +4091,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         sourceFingerprint: 'private-source-fingerprint',
       }],
     }).success).toBe(false);
+
     const duplicateTrainingMetric = {
       metricKind: DERIVED_METRIC_KINDS.Form,
       title: 'Form',
@@ -3861,6 +4102,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       updatedAtMs: DAY_MS,
       sourceEventCount: 1,
     };
+
     expect(registry.list_training_metrics.safeParse({
       metrics: [
         duplicateTrainingMetric,
@@ -4136,16 +4378,19 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       measurementTypes: [],
       sourceKey: 'private-source-key',
     });
+
     const connection = await connectFixtureServer(
       leakingService,
       [MCP_OAUTH_SCOPES.MeasurementsRead],
     );
+
     connections.push(connection);
 
     const result = await connection.client.callTool({
       name: 'list_measurement_types',
       arguments: {},
     });
+
     expect(result).toMatchObject({
       isError: true,
     });
@@ -4159,16 +4404,19 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     errorService.listMetrics = vi.fn().mockRejectedValue(
       new McpDataError('invalid_metric', 'Choose a supported metric.'),
     );
+
     const connection = await connectFixtureServer(
       errorService,
       [MCP_OAUTH_SCOPES.MetricsRead],
     );
+
     connections.push(connection);
 
     const result = await connection.client.callTool({
       name: 'list_metrics',
       arguments: {},
     });
+
     expect(result).toMatchObject({
       isError: true,
     });
@@ -4179,10 +4427,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('fails closed on contract mismatches in every tool family', async () => {
     const mismatchService = createFixtureDataService();
+
     const healthFixture = await mismatchService.queryHealthMetric({
       uid: 'user-1', metricId: 'heart_rate', startDate: '2026-07-01', endDate: '2026-07-02',
       mode: 'summaries', maxPoints: 200, measurementsAllowed: false,
     });
+
     mismatchService.listHealthMetrics = vi.fn().mockResolvedValue({
       ...getMcpHealthCatalog(), accountKey: 'health-catalog-secret',
     });
@@ -4190,10 +4440,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       ...healthFixture,
       series: [{ ...healthFixture.series[0], accountKey: 'health-source-secret' }],
     });
+
     const dailyReportFixture = await mismatchService.getDailyReport({
       uid: 'user-1',
       timeZone: 'Europe/Helsinki',
     });
+
     mismatchService.listMeasurementTypes = vi.fn().mockResolvedValue({
       measurementTypes: [],
       sourceKey: 'measurement-secret',
@@ -4374,6 +4626,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         name: toolName,
         arguments: successfulToolArguments[toolName],
       });
+
       expect(result.isError, toolName).toBe(true);
       expect(result, toolName).not.toHaveProperty('structuredContent');
       expect(JSON.stringify(result), toolName).toContain('internal_error');
@@ -4383,10 +4636,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
 
   it('keeps expected errors text-only across every tool family', async () => {
     const errorService = createFixtureDataService();
+
     const expectedError = () => new McpDataError(
       'temporarily_unavailable',
       'This data is temporarily unavailable.',
     );
+
     errorService.listHealthMetrics = vi.fn().mockRejectedValue(expectedError());
     errorService.queryHealthMetric = vi.fn().mockRejectedValue(expectedError());
     errorService.listMeasurementTypes = vi.fn().mockImplementation(
@@ -4451,6 +4706,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
         name: toolName,
         arguments: successfulToolArguments[toolName],
       });
+
       expect(result.isError, toolName).toBe(true);
       expect(result, toolName).not.toHaveProperty('structuredContent');
       expect(JSON.stringify(result), toolName)

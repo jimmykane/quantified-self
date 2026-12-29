@@ -44,9 +44,11 @@ const {
     const mockRecursiveDelete = vi.fn();
     const mockGetUserDeletionGuardState = vi.fn();
     const mockGetUserDeletionGuardStateInTransaction = vi.fn();
+
     const mockRunTransaction = vi.fn(async (runner: (transaction: { update: (ref: { update?: (data: unknown) => Promise<void> }, data: unknown) => Promise<void> | void }) => unknown) => runner({
         update: (ref, data) => ref.update?.(data),
     }));
+
     const mockTokenCollectionGroup = vi.fn();
     const mockTokenWhere = vi.fn();
     const mockTokenLimit = vi.fn();
@@ -54,6 +56,7 @@ const {
     const mockMarkQueueItemDeletedForUserCleanup = vi.fn();
     const mockMarkQueueItemDispatchedIfUserActive = vi.fn();
     const mockDeleteSleepQueueRevisionWithTombstone = vi.fn();
+
     const mockFirestore = vi.fn(() => ({
         collection: mockQueueCollection,
         collectionGroup: mockTokenCollectionGroup,
@@ -188,22 +191,29 @@ describe('sleep/dispatcher', () => {
         mockMarkQueueItemDeletedForUserCleanup.mockResolvedValue(true);
         mockDeleteSleepQueueRevisionWithTombstone.mockImplementation(async (ref, id, _attempted, collectionName, reason) => {
             const tombstoneWritten = await mockMarkQueueItemDeletedForUserCleanup(collectionName, id, reason);
+
             if (!tombstoneWritten) throw new Error('tombstone write failed');
             await mockRecursiveDelete(ref);
+
             return true;
         });
         mockMarkQueueItemDispatchedIfUserActive.mockImplementation(async (params) => {
             const deletionGuard = await mockGetUserDeletionGuardStateInTransaction();
+
             if (deletionGuard.shouldSkip) {
                 const tombstoneWritten = await mockMarkQueueItemDeletedForUserCleanup(
                     'sleepSyncQueue',
                     params.queueItemId,
                     'dispatcher_cleanup',
                 );
+
                 if (tombstoneWritten) await mockRecursiveDelete(params.queueItemDocument);
+
                 return 'skipped_deleted_user';
             }
+
             await params.queueItemDocument.update?.({ dispatchedToCloudTask: params.dispatchedAtMs });
+
             return 'marked';
         });
         mockGetUserDeletionGuardState.mockResolvedValue({
@@ -225,6 +235,7 @@ describe('sleep/dispatcher', () => {
             startAfter: mockQueueStartAfter,
             where: mockQueueWhere,
         };
+
         mockQueueCollection.mockReturnValue(queryChain);
         mockQueueWhere.mockReturnValue(queryChain);
         mockQueueOrderBy.mockReturnValue(queryChain);
@@ -242,6 +253,7 @@ describe('sleep/dispatcher', () => {
             limit: mockTokenLimit,
             where: mockTokenWhere,
         };
+
         mockTokenCollectionGroup.mockReturnValue(tokenQueryChain);
         mockTokenWhere.mockReturnValue(tokenQueryChain);
         mockTokenLimit.mockReturnValue(tokenQueryChain);
@@ -254,6 +266,7 @@ describe('sleep/dispatcher', () => {
 
     it('counts committed markers across scheduled recovery and leaves failed or replaced work unmarked', async () => {
         const nowMs = 1_700_000_000_000;
+
         const row = (id: string, fields: Record<string, unknown> = {}) => ({
             id,
             data: () => ({
@@ -263,14 +276,17 @@ describe('sleep/dispatcher', () => {
             }),
             ref: { update: vi.fn().mockResolvedValue(undefined) },
         });
+
         const unmarked = row('garmin-unmarked');
         const stale = row('garmin-stale', { dispatchedToCloudTask: nowMs - 2 * 60 * 60 * 1000 - 1 });
+
         const expiredLease = row('garmin-expired-lease', {
             dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
             processingOwner: 'worker',
             processingRevision: 'revision-1',
             processingLeaseExpiresAt: nowMs - 1,
         });
+
         const recent = row('garmin-recent', { dispatchedToCloudTask: nowMs - 1000 });
         const unconfirmed = row('garmin-unconfirmed');
         const replaced = row('garmin-replaced', { queueRevision: 'revision-1' });
@@ -285,25 +301,32 @@ describe('sleep/dispatcher', () => {
         const enqueueError = new Error('Cloud Tasks unavailable');
         mockEnqueueSleepSyncTask.mockImplementation(async (id: string) => {
             if (id === failed.id) throw enqueueError;
+
             return id !== unconfirmed.id;
         });
         mockMarkQueueItemDispatchedIfUserActive.mockImplementation(async params => {
             if (params.queueItemId === replaced.id) {
                 expect(params.isCurrent({ ...replaced.data(), queueRevision: 'revision-2' })).toBe(false);
+
                 return 'not_current';
             }
+
             await params.queueItemDocument.update({ dispatchedToCloudTask: params.dispatchedAtMs });
+
             return 'marked';
         });
 
         const totals = await reconcileSleepSyncQueueDispatches(nowMs);
         expect(totals).toEqual({ inspected: 10, dispatched: 4, skippedRecent: 1 });
+
         for (const candidate of [unmarked, stale, expiredLease, suunto]) {
             expect(candidate.ref.update).toHaveBeenCalledExactlyOnceWith({ dispatchedToCloudTask: nowMs });
         }
+
         for (const candidate of [recent, unconfirmed, replaced, malformed, noProviderIdentity, failed]) {
             expect(candidate.ref.update).not.toHaveBeenCalled();
         }
+
         expect(mockLoggerError).toHaveBeenCalledExactlyOnceWith(
             '[SleepSyncDispatcher] Failed to dispatch queue item garmin-error',
             enqueueError,
@@ -330,9 +353,11 @@ describe('sleep/dispatcher', () => {
             backfillDepth < MAX_PENDING_TASKS ? [['type', '==', 'garmin_health_backfill']] : [],
         );
         expect(mockQueueSampleGet).toHaveBeenCalledOnce();
+
         const samples = mockLoggerInfo.mock.calls
             .filter(([message, fields]) => message === '[HealthSleep]' && fields?.event === 'queue_sample')
             .map(([, fields]) => [fields.provider, fields.workload, fields.dueSample, fields.ageLowerBoundMs]);
+
         expect(samples).toEqual([
             ['GarminAPI', 'sleep_sync', 0, 0],
             ['SuuntoApp', 'sleep_sync', 0, 0],
@@ -348,12 +373,14 @@ describe('sleep/dispatcher', () => {
         const nowMs = 1_700_000_000_000;
         mockGetCloudTaskQueueDepthForQueue.mockImplementation(async (queue: string) =>
             queue === 'processGarminHealthBackfillTask' ? MAX_PENDING_TASKS : MAX_PENDING_TASKS - 1);
+
         const row = (id: string, dateCreated: number) => ({
             id,
             data: () => ({ dateCreated, provider: 'GarminAPI', type: 'garmin_ping_batch',
                 userID: 'uid', providerUserId: 'provider-user', dispatchedToCloudTask: null }),
             ref: { update: vi.fn() },
         });
+
         const oldest = row('oldest', nowMs - 2000);
         const waiting = row('waiting', nowMs - 1000);
         mockQueueGet.mockResolvedValue({ docs: [oldest, waiting] });
@@ -615,12 +642,15 @@ describe('sleep/dispatcher', () => {
     it('paginates past recently dispatched rows so new queue items still dispatch', async () => {
         const nowMs = 1_700_000_000_000;
         const recentDispatchedAt = nowMs - (10 * 60 * 1000);
+
         const firstPageRecentDocs = Array.from({ length: 100 }, (_, index) => ({
             id: `recent-item-${index}`,
             data: () => ({ dispatchedToCloudTask: recentDispatchedAt, dateCreated: index, userID: `recent-user-${index}` }),
             ref: { update: vi.fn().mockResolvedValue(undefined) },
         }));
+
         const updateUndispatched = vi.fn().mockResolvedValue(undefined);
+
         const undispatchedDoc = {
             id: 'older-undispatched-item',
             data: () => ({
@@ -757,6 +787,7 @@ describe('sleep/dispatcher', () => {
         const nowMs = 1_700_000_000_000;
         vi.useFakeTimers();
         vi.setSystemTime(nowMs + 45_000);
+
         try {
             const update = vi.fn().mockResolvedValue(undefined);
             mockQueueGet.mockResolvedValue({
@@ -991,6 +1022,7 @@ describe('sleep/dispatcher', () => {
         const nowMs = 1_700_000_000_000;
         const updateLegacy = vi.fn().mockResolvedValue(undefined);
         const legacyRef = { update: updateLegacy, path: 'sleepSyncQueue/legacy-provider-item' };
+
         const tokenLookupResult = {
             empty: false,
             size: 1,
@@ -1005,6 +1037,7 @@ describe('sleep/dispatcher', () => {
                 },
             ],
         };
+
         mockTokenGet
             .mockResolvedValueOnce(tokenLookupResult)
             .mockResolvedValueOnce(tokenLookupResult);

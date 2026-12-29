@@ -101,13 +101,16 @@ describe('checkAndSendSubscriptionEmails', () => {
             where: vi.fn().mockReturnThis(),
             orderBy: vi.fn().mockReturnThis(),
         };
+
         collectionSpy.mockImplementation((path: string) => {
             if (path === 'mail') {
                 return { doc: docSpy };
             }
+
             if (path.includes('/subscriptions')) {
                 return activeQuery;
             }
+
             return { doc: vi.fn() };
         });
         firestoreDocSpy.mockImplementation((path: string) => ({ kind: 'current-subscription', path }));
@@ -122,6 +125,7 @@ describe('checkAndSendSubscriptionEmails', () => {
                         data: () => currentSubscriptionData,
                     };
                 }
+
                 if (ref.kind === 'active-query') {
                     return {
                         empty: activeSubscriptionData.length === 0,
@@ -131,6 +135,7 @@ describe('checkAndSendSubscriptionEmails', () => {
                         })),
                     };
                 }
+
                 return ref.get!();
             },
             create: (_ref, data) => {
@@ -280,12 +285,14 @@ describe('checkAndSendSubscriptionEmails', () => {
         const timestamp = { seconds: Math.floor(futureDate.getTime() / 1000), toDate: () => futureDate };
 
         const before = { status: 'active', role: 'pro', cancel_at_period_end: false };
+
         const after = {
             status: 'active',
             role: 'pro',
             cancel_at_period_end: true,
             current_period_end: timestamp
         };
+
         const eventId = 'evt4';
 
         await checkAndSendSubscriptionEmails(uid, subId, before, after, eventId);
@@ -335,6 +342,7 @@ describe('checkAndSendSubscriptionEmails', () => {
         const timestamp = { seconds: Math.floor(periodEnd.getTime() / 1000), toDate: () => periodEnd };
         const before = { status: 'active', role: 'pro', cancel_at_period_end: false };
         const after = { status: 'active', role: 'pro', cancel_at_period_end: true, current_period_end: timestamp };
+
         const continuing = {
             status: 'active',
             role: 'pro',
@@ -364,12 +372,14 @@ describe('checkAndSendSubscriptionEmails', () => {
         const earlierTimestamp = { seconds: Math.floor(earlierEnd.getTime() / 1000), toDate: () => earlierEnd };
         const laterTimestamp = { seconds: Math.floor(laterEnd.getTime() / 1000), toDate: () => laterEnd };
         const before = { status: 'active', role: 'pro', cancel_at_period_end: false };
+
         const after = {
             status: 'active',
             role: 'pro',
             cancel_at_period_end: true,
             current_period_end: earlierTimestamp,
         };
+
         const laterSubscription = {
             status: 'active',
             role: 'pro',
@@ -549,12 +559,14 @@ describe('checkAndSendSubscriptionEmails', () => {
         const subId = 'sub1';
         const before = { status: 'active', role: 'unknown-role' };
         const periodEnd = new Date('2026-08-01T00:00:00.000Z');
+
         const after = {
             status: 'active',
             role: 'unknown-role',
             cancel_at_period_end: true,
             current_period_end: { seconds: 123, toDate: () => periodEnd }
         };
+
         const eventId = 'evt_unknown_1';
 
         await checkAndSendSubscriptionEmails(uid, subId, before, after, eventId);

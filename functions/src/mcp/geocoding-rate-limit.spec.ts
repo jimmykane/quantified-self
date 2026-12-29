@@ -25,6 +25,7 @@ describe('MCP geocoding rate limit', () => {
     const set = vi.fn();
     const assertUserAvailable = vi.fn().mockResolvedValue(undefined);
     const count = { value: 29 };
+
     const dependencies = {
       now: () => 75_000,
       document: vi.fn().mockReturnValue('rate-limit-document'),
@@ -72,6 +73,7 @@ describe('MCP geocoding rate limit', () => {
     const get = vi.fn();
     const set = vi.fn();
     const unavailable = new Error('account unavailable');
+
     const dependencies = {
       now: () => 75_000,
       document: vi.fn().mockReturnValue('rate-limit-document'),

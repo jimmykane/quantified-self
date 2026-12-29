@@ -6,6 +6,7 @@ describe('Health failure diagnostics', () => {
     const error = Object.assign(new Error('private-token/private-path'), {
       code, details: 'private-health', cause: new Error('private-cause'), response: { body: 'private-body' },
     });
+
     const telemetry = getHealthFailureTelemetry(error, 'failure_state_write', 42);
     expect(telemetry).toEqual({ errorName: 'Error', failureCategory: 'rpc_error', rpcStatusCode: code,
       failureStage: 'failure_state_write', processingElapsedMs: 42 });
@@ -26,6 +27,7 @@ describe('Health failure diagnostics', () => {
       name, code, details: 'private-health', response: { body: 'private-body' },
       cause: new Error('private-cause'),
     });
+
     expect(getHealthFailureTelemetry(error, 'token_refresh', 42)).toEqual({
       errorName: name, failureCategory: 'rpc_error', rpcStatusCode,
       failureStage: 'token_refresh', processingElapsedMs: 42,
@@ -46,6 +48,7 @@ describe('Health failure diagnostics', () => {
     const error = Object.assign(new Error('private-path'), {
       name: 'FetchError', cause: { code: 'ECONNRESET', message: 'private-token', response: 'private-body' },
     });
+
     expect(getHealthFailureTelemetry(error, 'token_refresh', 42)).toEqual({
       errorName: 'FetchError', failureCategory: 'transport_error', transportCode: 'ECONNRESET',
       failureStage: 'token_refresh', processingElapsedMs: 42,

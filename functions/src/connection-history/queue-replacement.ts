@@ -16,7 +16,9 @@ export function replacesSupersededHistoryWork(
   if (!incoming.connectionHistoryRunId || !incoming.firebaseUserID
     || existing.connectionHistoryRunId === incoming.connectionHistoryRunId
     || existing.firebaseUserID !== incoming.firebaseUserID) return false;
+
   if (incoming.reimportCompletedActivities && isReimportableCompletedActivity(existing)) return true;
+
   return typeof existing.connectionHistoryRunId === 'string'
     && (existing.processed !== true || !!existing.skippedReason || (!!existing.resultStatus && existing.resultStatus !== 'success'));
 }

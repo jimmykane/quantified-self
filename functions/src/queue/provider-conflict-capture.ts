@@ -51,6 +51,7 @@ export function createProviderConflictReview(
   // An unpinned legacy job can resolve through more than one local account.
   if (error.reviewReason !== POSSIBLE_DUPLICATE_SUMMARY || !source || !uid || queueItem.firebaseUserID !== uid) return;
   const captureId = randomUUID();
+
   return {
     uid,
     fields: {
@@ -62,17 +63,21 @@ export function createProviderConflictReview(
     async capture(queueRef, failedRef) {
       try {
         const db = admin.firestore();
+
         const authorized = await db.runTransaction(async transaction => {
           await assertHistoryWrite(transaction);
           const deletion = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
           if (deletion.shouldSkip) return false;
           const [live, failed] = await transaction.getAll(queueRef, failedRef);
           const data = failed.data();
+
           return !live.exists && data?.firebaseUserID === uid
             && data.originalCollection === queueRef.parent.id && data.context === error.code
             && data.reviewCaptureId === captureId && data.reviewReason === POSSIBLE_DUPLICATE_SUMMARY
             && data.reviewCaptureFormat === source.format && await authorize(transaction);
         });
+
         if (authorized) {
           await saveDebugCaptureIfAbsent(`activityIdentityConflict/${captureId}.${source.format}`, source.bytes, uid);
         }
@@ -91,6 +96,7 @@ export function authorizeProviderConflictToken(
 ): CaptureAuthorization {
   return async transaction => {
     const rootRef = getServiceTokenRootDocumentRef(uid, service);
+
     if (usedToken.ref.parent.path !== rootRef.collection('tokens').path) return false;
     const metaRef = rootRef.firestore.doc(`users/${uid}/meta/${service}`);
     const [root, token, meta] = await transaction.getAll(rootRef, usedToken.ref, metaRef);
@@ -98,6 +104,7 @@ export function authorizeProviderConflictToken(
     const data = token.data();
     const connection = meta.data();
     const original = usedToken.data();
+
     return !!data && data.serviceName === service && data[providerIdField] === providerUserId
       && !isServiceUnavailableForSyncConnection(connection) && !isServiceDisconnectPendingData(rootData)
       && doesServiceDisconnectOperationPermitTokenUse(rootData, undefined)

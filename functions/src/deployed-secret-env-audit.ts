@@ -51,9 +51,11 @@ function parseSingleValue(
 ): string | undefined {
   const prefix = `--${name}=`;
   const matches = args.filter(value => value.startsWith(prefix));
+
   if (matches.length > 1) {
     throw new DeployedSecretAuditError(`Argument --${name} may be specified only once.`);
   }
+
   return matches[0]?.slice(prefix.length).trim() || undefined;
 }
 
@@ -61,9 +63,11 @@ export function parseDeployedSecretAuditArgs(
   args: readonly string[],
 ): DeployedSecretAuditCliOptions {
   const allowedPrefixes = ['--project=', '--region=', '--regions='];
+
   const unexpected = args.find(argument => (
     !allowedPrefixes.some(prefix => argument.startsWith(prefix))
   ));
+
   if (unexpected) {
     throw new DeployedSecretAuditError(`Unknown argument: ${unexpected}`);
   }
@@ -71,11 +75,13 @@ export function parseDeployedSecretAuditArgs(
   const projectId = parseSingleValue(args, 'project');
   const region = parseSingleValue(args, 'region');
   const regionsValue = parseSingleValue(args, 'regions');
+
   if (!projectId || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
     throw new DeployedSecretAuditError(
       'A valid --project=<firebase-project-id> argument is required.',
     );
   }
+
   if (region && regionsValue) {
     throw new DeployedSecretAuditError(
       'Specify either --region or --regions, not both.',
@@ -87,6 +93,7 @@ export function parseDeployedSecretAuditArgs(
     : region
       ? [region]
       : [];
+
   if (
     regions.length === 0
     || regions.length > 10
@@ -97,6 +104,7 @@ export function parseDeployedSecretAuditArgs(
       'A valid --region=<region> or comma-separated --regions=<regions> argument is required.',
     );
   }
+
   return { projectId, regions };
 }
 
@@ -113,6 +121,7 @@ export function createDeployedSecretEnvironmentAudit(
   const missingDeployedFunctions = repositoryFunctionNames
     .filter(name => !deployedByName.has(name))
     .sort();
+
   const unmanagedDeployedFunctions = deployedFunctions
     .filter(entry => !repositoryNames.has(entry.name))
     .map(entry => `${entry.region}/${entry.name}`)
@@ -120,19 +129,24 @@ export function createDeployedSecretEnvironmentAudit(
 
   for (const functionName of repositoryFunctionNames) {
     const deployed = deployedByName.get(functionName);
+
     if (!deployed) continue;
 
     const identity = `${deployed.region}/${functionName}`;
+
     if (deployed.state !== 'ACTIVE') {
       violations.push(`${identity}: deployed state is ${deployed.state || 'unknown'}`);
     }
 
     const ordinaryNames = sorted(deployed.environmentVariableNames);
     const actualSecrets = sorted(deployed.secretEnvironmentVariableNames);
+
     const expectedSecrets = sorted(
       (policy[functionName] || []).map(secret => secret.name),
     );
+
     const legacyPlaintext = ordinaryNames.filter(name => managedPlaintextNames.has(name));
+
     const exactSecrets = actualSecrets.length === expectedSecrets.length
       && actualSecrets.every((name, index) => name === expectedSecrets[index]);
 
@@ -141,6 +155,7 @@ export function createDeployedSecretEnvironmentAudit(
         `${identity}: managed plaintext bindings [${legacyPlaintext.join(', ')}]`,
       );
     }
+
     if (!exactSecrets) {
       violations.push(
         `${identity}: expected secrets [${expectedSecrets.join(', ')}], found [${actualSecrets.join(', ')}]`,

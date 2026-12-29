@@ -13,9 +13,11 @@ import {
 
 function mapKnownError(error: unknown): HttpsError | null {
     if (error instanceof TrainingPlanContractError) return new HttpsError('invalid-argument', error.message);
+
     if (error instanceof TrainingScheduleMutationError) {
         return new HttpsError(error.code === 'not-found' ? 'not-found' : 'failed-precondition', error.message);
     }
+
     return null;
 }
 
@@ -25,6 +27,7 @@ export const getTrainingScheduleHistory = onCall({
 }, async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     enforceAppCheck(request);
+
     try {
         return await getTrainingScheduleHistoryForUser(
             request.auth.uid,
@@ -32,6 +35,7 @@ export const getTrainingScheduleHistory = onCall({
         );
     } catch (error) {
         const known = mapKnownError(error);
+
         if (known) throw known;
         logger.error('[TrainingPlans] History query failed.', {
             errorName: error instanceof Error ? error.name : 'UnknownError',
@@ -46,6 +50,7 @@ export const previewTrainingScheduleRestore = onCall({
 }, async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
     enforceAppCheck(request);
+
     try {
         return await previewTrainingScheduleRestoreForUser(
             request.auth.uid,
@@ -53,6 +58,7 @@ export const previewTrainingScheduleRestore = onCall({
         );
     } catch (error) {
         const known = mapKnownError(error);
+
         if (known) throw known;
         logger.error('[TrainingPlans] Restore preview failed.', {
             errorName: error instanceof Error ? error.name : 'UnknownError',

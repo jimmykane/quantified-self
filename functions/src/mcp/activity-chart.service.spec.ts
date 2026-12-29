@@ -40,6 +40,7 @@ function activityJson(
   type = ActivityTypes.Running,
 ) {
   const length = Math.max(1, ...Object.values(streams).map(values => values.length));
+
   return {
     name: 'Private source activity',
     startDate,
@@ -65,6 +66,7 @@ function eventWithActivities(
 ) {
   const startDate = Math.min(...activities.map(activity => activity.startDate));
   const endDate = Math.max(...activities.map(activity => activity.endDate));
+
   return EventImporterJSON.getEventFromJSON({
     name: 'Private original file',
     srcFileType: FileType.FIT,
@@ -139,19 +141,23 @@ describe('MCP on-demand activity charts', () => {
     ['Backcountry Skiing', 'Ski Touring'],
   ])('reads a renamed %s source as %s through its persisted identity', async (oldType, newType) => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, { [DataHeartRate.type]: [100, 105, 110] }, oldType as ActivityTypes),
     ]);
+
     // Synthetic parser result: no binary fixtures or decoding changes.
     parsed.getActivities()[0].type = newType as ActivityTypes;
     parsed.getActivities()[0].addStat(new DataDuration(2));
     const sourceHash = 'a'.repeat(64);
     Object.assign(parsed.getActivities()[0], { sourceActivityKey: `${sourceHash}:${'c'.repeat(64)}:0` });
+
     const oldIdentity = {
       ...persistedIdentity(startDate, 3, oldType as ActivityTypes),
       sourceActivityKey: `${sourceHash}:${'b'.repeat(64)}:0`,
       getStat: (type: string) => type === DataDuration.type ? new DataDuration(2) : null,
     };
+
     const result = await getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [oldIdentity],
@@ -160,6 +166,7 @@ describe('MCP on-demand activity charts', () => {
       loadSource: vi.fn().mockResolvedValue(Buffer.from('synthetic source')),
       parseSource: vi.fn().mockResolvedValue(parsed),
     });
+
     expect(result.series[0].values).toEqual([100, 105, 110]);
     expect(oldIdentity.type).toBe(oldType);
     expect(parsed.getActivities()[0].type).toBe(newType);
@@ -174,16 +181,20 @@ describe('MCP on-demand activity charts', () => {
     'original.fit.gz',
   ])('accepts bounded %s sources and requests only selected dependencies', async (path) => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100, 105, 110],
         [DataDistance.type]: [0, 10, 20],
       }),
     ]);
+
     const parseSource = vi.fn().mockResolvedValue(parsed);
+
     const raw = path.endsWith('.gz')
       ? gzipSync(Buffer.from('prepared'))
       : Buffer.from('prepared');
+
     const result = await getActivityChartDataFromSources({
       sourceFiles: [{ path, startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, 3)],
@@ -221,11 +232,13 @@ describe('MCP on-demand activity charts', () => {
 
   it('preserves whole-domain endpoints and bucket extrema when downsampling', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100, 101, 180, 102, 103, 70, 104, 105, 106, 110],
       }),
     ]);
+
     const result = await getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, 10)],
@@ -264,9 +277,11 @@ describe('MCP on-demand activity charts', () => {
     'returns canonical $metric duration values without converting them to speed',
     async ({ metric, streamType, type, unit, values }) => {
       const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
       const parsed = eventWithActivities([
         activityJson(startDate, { [streamType]: values }, type),
       ]);
+
       const result = await getActivityChartDataFromSources({
         sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
         existingActivities: [persistedIdentity(startDate, values.length, type)],
@@ -289,6 +304,7 @@ describe('MCP on-demand activity charts', () => {
 
   it('retains transitive Sports Lib derivation streams for budget accounting', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataGradeAdjustedPace.type]: [300, 295],
@@ -303,6 +319,7 @@ describe('MCP on-demand activity charts', () => {
         [DataLongitudeDegrees.type]: [20.1, 20.2],
       }),
     ]);
+
     const parseSource = vi.fn().mockResolvedValue(parsed);
 
     const result = await getActivityChartDataFromSources({
@@ -338,6 +355,7 @@ describe('MCP on-demand activity charts', () => {
 
   it('returns an aligned bounded breadcrumb only when requested', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100, 101, 102, 103, 104],
@@ -345,6 +363,7 @@ describe('MCP on-demand activity charts', () => {
         [DataLongitudeDegrees.type]: [20.1, 20.2, null, 20.4, 20.5],
       }),
     ]);
+
     const result = await getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, 5)],
@@ -371,6 +390,7 @@ describe('MCP on-demand activity charts', () => {
 
   it('counts every importer-materialized stream before pruning unrequested data', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100],
@@ -398,6 +418,7 @@ describe('MCP on-demand activity charts', () => {
 
   it('removes every stream outside the requested public chart allowlist', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100, 101],
@@ -428,6 +449,7 @@ describe('MCP on-demand activity charts', () => {
 
   it('bounds and prunes streams materialized by multi-source merging', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsedSources = [
       eventWithActivities([
         activityJson(startDate, { [DataHeartRate.type]: [100] }),
@@ -436,6 +458,7 @@ describe('MCP on-demand activity charts', () => {
         activityJson(startDate + 60_000, { [DataHeartRate.type]: [101] }),
       ]),
     ];
+
     const merged = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100, 101],
@@ -443,6 +466,7 @@ describe('MCP on-demand activity charts', () => {
         [DataPace.type]: [300, 295],
       }),
     ]);
+
     const mergeSpy = vi.spyOn(EventUtilities, 'mergeEvents')
       .mockReturnValue(merged);
 
@@ -476,6 +500,7 @@ describe('MCP on-demand activity charts', () => {
           ),
         }),
       ]);
+
       mergeSpy.mockReturnValue(oversizedMerged);
       await expect(getActivityChartDataFromSources({
         sourceFiles: [
@@ -504,6 +529,7 @@ describe('MCP on-demand activity charts', () => {
 
   it('spatially simplifies breadcrumbs while preserving endpoints and aligned axes', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, {
         [DataHeartRate.type]: [100, 101, 102, 103, 104],
@@ -511,6 +537,7 @@ describe('MCP on-demand activity charts', () => {
         [DataLongitudeDegrees.type]: [0, 1, 2, 3, 4],
       }),
     ]);
+
     const result = await getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, 5)],
@@ -536,6 +563,7 @@ describe('MCP on-demand activity charts', () => {
   it('merges source events and matches the requested persisted identity', async () => {
     const firstStart = Date.parse('2026-07-01T08:00:00.000Z');
     const secondStart = Date.parse('2026-07-01T09:00:00.000Z');
+
     const events = [
       eventWithActivities([activityJson(firstStart, {
         [DataHeartRate.type]: [100, 101],
@@ -544,9 +572,11 @@ describe('MCP on-demand activity charts', () => {
         [DataHeartRate.type]: [150, 151],
       })]),
     ];
+
     const parseSource = vi.fn()
       .mockResolvedValueOnce(events[0])
       .mockResolvedValueOnce(events[1]);
+
     const result = await getActivityChartDataFromSources({
       sourceFiles: [
         { path: 'first.fit', startDate: new Date(firstStart) },
@@ -594,10 +624,12 @@ describe('MCP on-demand activity charts', () => {
     expect(loadSource).not.toHaveBeenCalled();
 
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const parsed = eventWithActivities([
       activityJson(startDate, { [DataHeartRate.type]: [100, 101] }),
       activityJson(startDate, { [DataHeartRate.type]: [110, 111] }),
     ]);
+
     await expect(getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [
@@ -616,13 +648,16 @@ describe('MCP on-demand activity charts', () => {
 
   it('fails the whole request when sample or runtime budgets are exceeded', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const oversized = Array.from(
       { length: MCP_ACTIVITY_CHART_MAX_SELECTED_SAMPLES + 1 },
       () => 100,
     );
+
     const parsed = eventWithActivities([
       activityJson(startDate, { [DataHeartRate.type]: oversized }),
     ]);
+
     await expect(getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, oversized.length)],
@@ -639,6 +674,7 @@ describe('MCP on-demand activity charts', () => {
       .mockReturnValueOnce(0)
       .mockReturnValueOnce(0)
       .mockReturnValueOnce(20_001);
+
     await expect(getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, 2)],
@@ -657,9 +693,11 @@ describe('MCP on-demand activity charts', () => {
 
   it('enforces source-count, raw-input, decompressed-input, and response budgets', async () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const smallEvent = eventWithActivities([
       activityJson(startDate, { [DataHeartRate.type]: [100, 101] }),
     ]);
+
     const loadSource = vi.fn().mockResolvedValue(Buffer.from('source'));
     await expect(getActivityChartDataFromSources({
       sourceFiles: Array.from(
@@ -710,6 +748,7 @@ describe('MCP on-demand activity charts', () => {
     const decompressionBomb = gzipSync(
       Buffer.alloc(MCP_ACTIVITY_CHART_MAX_DECOMPRESSED_BYTES + 1),
     );
+
     await expect(getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit.gz', startDate: new Date(startDate) }],
       existingActivities: [persistedIdentity(startDate, 2)],
@@ -723,6 +762,7 @@ describe('MCP on-demand activity charts', () => {
     })).rejects.toThrow('decompression');
 
     const oversizedActivityType = 'x'.repeat(MCP_ACTIVITY_CHART_MAX_RESPONSE_BYTES);
+
     const fakeActivity = {
       startDate,
       endDate: startDate + 1_000,
@@ -737,6 +777,7 @@ describe('MCP on-demand activity charts', () => {
       ),
       getStat: () => null,
     };
+
     await expect(getActivityChartDataFromSources({
       sourceFiles: [{ path: 'original.fit', startDate: new Date(startDate) }],
       existingActivities: [{
@@ -760,10 +801,13 @@ describe('MCP on-demand activity charts', () => {
   it('counts selected samples across every parsed activity and never assigns IDs', async () => {
     const firstStart = Date.parse('2026-07-01T08:00:00.000Z');
     const secondStart = Date.parse('2026-07-01T09:00:00.000Z');
+
     const samplesPerActivity = Math.floor(
       MCP_ACTIVITY_CHART_MAX_SELECTED_SAMPLES / 2,
     ) + 1;
+
     const setID = vi.fn();
+
     const activities = [
       activityJson(firstStart, {
         [DataHeartRate.type]: Array(samplesPerActivity).fill(100),
@@ -772,10 +816,13 @@ describe('MCP on-demand activity charts', () => {
         [DataHeartRate.type]: Array(samplesPerActivity).fill(110),
       }),
     ];
+
     const parsed = eventWithActivities(activities);
+
     const parsedActivity = parsed.getActivities()[0] as unknown as {
       setID?: (id: string) => unknown;
     };
+
     parsedActivity.setID = setID;
 
     await expect(getActivityChartDataFromSources({

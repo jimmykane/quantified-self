@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const state = vi.hoisted(() => ({ docs: new Map<string, any>(), deleted: false, db: null as any }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => state.db }));
+
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: () => 'SERVER_TIMESTAMP' } }));
+
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: async () => ({ shouldSkip: state.deleted }) }));
+
 import { DataPause, EventImporterJSON } from '@sports-alliance/sports-lib';
 import { defaultAppliedTrainingLoadPolicy, resolveEffectiveTrainingLoad, type TrainingLoadMetadata } from '../../../shared/training-load-policy';
 import { sanitizeActivityFirestoreWritePayload, sanitizeEventFirestoreWritePayload } from '../../../shared/firestore-write-sanitizer';
@@ -15,8 +21,10 @@ const base = 'users/u';
 const resultPath = `${base}/events/merged`;
 const metadataPath = `${resultPath}/metaData/trainingLoad`;
 const reference = (path: string): any => ({ path, id: path.split('/').pop(), collection: (child: string) => collection(`${path}/${child}`) });
+
 const collection = (path: string): any => ({ path, doc: (id: string) => reference(`${path}/${id}`),
   where: (field: string, _op: string, value: unknown) => ({ path, field, value, limit: (limit: number) => ({ path, field, value, limit }) }) });
+
 const snapshot = (path: string, data: unknown): any => ({ id: path.split('/').pop(), exists: data !== undefined,
   data: () => data, updateTime: { seconds: 100, nanoseconds: 0 } });
 
@@ -25,19 +33,25 @@ function source(id: string, score = 100, method = 'POWER', type = 'Cycling') {
     activities: [{ startDate: 1000, endDate: 3601000, type, creator: { name: 'Test' },
       laps: [], intensityZones: [], streams: [], stats: { Duration: 3600, [DataPause.type]: 0, Distance: 10000, Energy: 210, Weight: 70,
         'Training Stress Score': score, 'Training Stress Score Method': method } }] } as any).setID(id);
+
   event.getFirstActivity().setID('leg');
   const data = sanitizeActivityFirestoreWritePayload(event.getFirstActivity().toJSON()) as unknown as Record<string, unknown>;
+
   const item: MergeTrainingLoadSource = { eventId: id, parent: sanitizeEventFirestoreWritePayload(event.toJSON()) as unknown as Record<string, unknown>,
     activities: [{ id: 'leg', data }] };
+
   const result = { score, method: method as any, estimated: false, reasons: [], provenance: method === 'IMPORTED' ? 'imported' : 'calculated' };
+
   const metadata: TrainingLoadMetadata = { version: 1, revision: 7, excluded: false, controls: {},
     parentFingerprint: trainingLoadSourceFingerprint(item.parent), legs: { old: { activityId: 'leg',
       identity: { startMs: 1000, endMs: 3601000, type, duration: 3600, distance: 10000 },
       recordedTss: score, evaluations: { automatic: result, hr: result, met: result } as any,
       policy: { ...defaultAppliedTrainingLoadPolicy(type), revision: 4, effectiveAtMs: 500, method: 'HR' },
       sourceFingerprint: trainingLoadSourceFingerprint(data) } } };
+
   return { event, item, metadata };
 }
+
 function putSource(record: ReturnType<typeof source>) {
   const { item, metadata } = record;
   // IDs are globally unique in production; use distinct source IDs in integration fixtures too.
@@ -48,6 +62,7 @@ function putSource(record: ReturnType<typeof source>) {
   state.docs.set(`${base}/events/${item.eventId}/metaData/trainingLoad`, metadata);
   state.docs.set(`${base}/activities/${childId}`, { ...item.activities[0].data, eventID: item.eventId });
 }
+
 function persist(event: ReturnType<typeof mergeRecordedEvents>) {
   state.docs.set(resultPath, sanitizeEventFirestoreWritePayload(event.toJSON()));
   event.getActivities().forEach(activity => state.docs.set(`${base}/activities/${activity.getID()}`,
@@ -59,25 +74,34 @@ beforeEach(() => {
   state.db = { doc: reference, collection,
     runTransaction: async (callback: any) => {
       const writes: Array<() => void> = [];
+
       const get = async (ref: any) => {
         if (ref.field) {
           const docs = [...state.docs].filter(([path, data]) => path.startsWith(`${ref.path}/`) &&
             path.split('/').length === ref.path.split('/').length + 1 && data[ref.field] === ref.value)
             .slice(0, ref.limit).map(([path, data]) => snapshot(path, data));
+
           return { size: docs.length, docs };
         }
+
         return snapshot(ref.path, state.docs.get(ref.path));
       };
+
       const transaction = { get, getAll: (...refs: any[]) => Promise.all(refs.map(get)),
         set: (ref: any, data: any) => writes.push(() => state.docs.set(ref.path, structuredClone(data))),
         delete: (ref: any) => writes.push(() => state.docs.delete(ref.path)) };
-      const value = await callback(transaction); writes.forEach(write => write()); return value;
+
+      const value = await callback(transaction);
+      writes.forEach(write => write());
+
+      return value;
     } };
 });
 
 describe('merge Training load snapshots', () => {
   it.each(['missing', 'toString'])('rejects an orphaned association %s as a changed source instead of crashing or borrowing calibration', key => {
     const a = source('a'); a.metadata.controls[key] = { activityId: 'leg' };
+
     try {
       mergedTrainingLoadLegs('merged', [{ ...a.item, metadata: a.metadata }]);
       throw new Error('Expected source review');
@@ -132,8 +156,10 @@ describe('merge Training load snapshots', () => {
     a.metadata.legs!.current.policy.swimThresholdSpeed = 1;
     expect(mergedTrainingLoadLegs('merged', [{ ...a.item, metadata: a.metadata }]).legs![mergedActivityId('merged', 'a', 'leg')].policy.swimThresholdSpeed).toBe(1);
     a.metadata.legs!.current.policy.swimThresholdSpeed = 2;
+
     const imported = { preference: 'AUTOMATIC' as const, score: 0, method: 'IMPORTED' as const,
       provenance: 'imported' as const, estimated: false, reasons: ['imported-score' as const] };
+
     a.metadata.legs!.current.evaluations = { version: 1, automatic: imported, hr: { ...imported, preference: 'HR' },
       met: { ...imported, preference: 'MET' }, swimPace: { ...imported, preference: 'SWIM_PACE' } };
     delete a.metadata.controls.old.override;
@@ -150,10 +176,15 @@ describe('merge Training load snapshots', () => {
   });
   it.each(['pending', 'unresolved', 'stale-parent', 'stale-child', 'missing-leg'])('rejects %s metadata without guessing', mode => {
     const a = source('a');
+
     if (mode === 'pending') a.metadata.sourceWritePending = true;
+
     if (mode === 'unresolved') a.metadata.legs!.old.activityId = null;
+
     if (mode === 'stale-parent') a.metadata.parentFingerprint = 'different';
+
     if (mode === 'stale-child') a.metadata.legs!.old.sourceFingerprint = 'different';
+
     if (mode === 'missing-leg') a.metadata.legs = {};
     expect(() => mergedTrainingLoadLegs('merged', [{ ...a.item, metadata: a.metadata }])).toThrow(/changed|review/);
   });
@@ -166,10 +197,12 @@ describe('merge metadata coordination', () => {
     const finishOlder = await prepareMergedTrainingLoad('u', merged, [a.item, b.item]);
     persist(merged);
     const finishNewer = await prepareMergedTrainingLoad('u', merged, [a.item, b.item]);
+
     if (phase === 'completed') await finishNewer();
     const before = structuredClone(state.docs.get(metadataPath));
     await expect(finishOlder()).rejects.toThrow(/changed|review|superseded/);
     expect(state.docs.get(metadataPath)).toEqual(before);
+
     if (phase === 'pending') await finishNewer();
     expect(resolveEffectiveTrainingLoad(merged, state.docs.get(metadataPath))).toMatchObject({ score: 200, status: 'available' });
   });
@@ -219,9 +252,11 @@ describe('merge metadata coordination', () => {
     const id = mergedActivityId('merged', 'a', 'a-leg');
     const frozen = structuredClone(state.docs.get(metadataPath).legs[id]);
     a.metadata.legs!.old.policy[threshold] = 2;
+
     for (const candidate of Object.values(a.metadata.legs!.old.evaluations!)) {
       if (candidate && typeof candidate === 'object' && 'score' in candidate) candidate.score = 12.5;
     }
+
     const finish = await prepareMergedTrainingLoad('u', merged, [a.item, b.item]);
     persist(merged); await finish();
     const retained = state.docs.get(metadataPath).legs[id];
@@ -245,9 +280,13 @@ describe('merge metadata coordination', () => {
   it.each(['source-parent', 'source-child', 'extra-child', 'missing-parent'])('fails before preparation writes after %s changes', async mode => {
     const a = source('a'), b = source('b'); putSource(a); putSource(b);
     const merged = mergeRecordedEvents([a.event, b.event], 'merged');
+
     if (mode === 'source-parent') state.docs.set(`${base}/events/a`, { ...a.item.parent, stats: { Energy: 999 } });
+
     if (mode === 'source-child') state.docs.set(`${base}/activities/a-leg`, { ...a.item.activities[0].data, eventID: 'a', stats: { Energy: 999 } });
+
     if (mode === 'extra-child') state.docs.set(`${base}/activities/extra`, { ...a.item.activities[0].data, eventID: 'a' });
+
     if (mode === 'missing-parent') state.docs.delete(`${base}/events/a`);
     await expect(prepareMergedTrainingLoad('u', merged, [a.item, b.item])).rejects.toThrow(/changed|review/);
     expect(state.docs.has(metadataPath)).toBe(false);
@@ -260,9 +299,13 @@ describe('merge metadata coordination', () => {
     putSource(a); putSource(b);
     const merged = mergeRecordedEvents([a.event, b.event], 'merged');
     const changed = { ...a.item.parent };
+
     if (mode === 'legacy-reference') changed.originalFile = { ...first, path: 'replaced.fit' };
+
     if (mode === 'array-reference') changed.originalFiles = [{ ...first, path: 'replaced.fit' }, second];
+
     if (mode === 'generation') changed.originalFiles = [{ ...first, generation: '9' }, second];
+
     if (mode === 'file-order') changed.originalFiles = [second, first];
     state.docs.set(`${base}/events/a`, changed);
     await expect(prepareMergedTrainingLoad('u', merged, [a.item, b.item])).rejects.toThrow(/changed|review/);
@@ -282,8 +325,11 @@ describe('merge metadata coordination', () => {
     const a = source('a'), b = source('b'); putSource(a); putSource(b);
     const merged = mergeRecordedEvents([a.event, b.event], 'merged');
     const finish = await prepareMergedTrainingLoad('u', merged, [a.item, b.item]); persist(merged);
+
     if (mode === 'target-parent') state.docs.set(resultPath, { stats: { Energy: 999 } });
+
     if (mode === 'target-child') state.docs.delete(`${base}/activities/${merged.getFirstActivity().getID()}`);
+
     if (mode === 'deleted-user') state.deleted = true;
     await expect(finish()).rejects.toThrow();
     expect(state.docs.get(metadataPath).sourceWritePending).toBe(true);

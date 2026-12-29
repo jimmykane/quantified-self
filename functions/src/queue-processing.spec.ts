@@ -20,11 +20,14 @@ const {
 } = vi.hoisted(() => {
     const mockIncreaseRetryCountForQueueItem = vi.fn(async (queueItem: any, error: any, incrementBy = 1) => {
         queueItem.retryCount = (queueItem.retryCount || 0) + incrementBy;
+
         if (queueItem.ref && queueItem.ref.update) {
             await queueItem.ref.update({ retryCount: queueItem.retryCount });
         }
     });
+
     const mockCollectionGroup = vi.fn();
+
     const mockCollection = vi.fn(() => ({
         doc: vi.fn(() => ({
             get: vi.fn(),
@@ -35,16 +38,19 @@ const {
         where: vi.fn().mockReturnThis(),
         get: vi.fn(),
     }));
+
     const mockBatch = vi.fn(() => ({
         set: vi.fn(),
         delete: vi.fn(),
         commit: vi.fn().mockResolvedValue(undefined),
     }));
+
     const mockFirestore = {
         collectionGroup: mockCollectionGroup,
         collection: mockCollection,
         batch: mockBatch,
     };
+
     return {
         mockSetEvent: vi.fn(),
         mockGetTokenData: vi.fn(),
@@ -168,11 +174,13 @@ vi.mock('firebase-admin', () => {
 describe('parseWorkoutQueueItemForServiceName', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+
         // Reset default mock implementations if needed
         const tokenQuery = {
             where: mockWhere,
             get: mockGet,
         };
+
         mockWhere.mockReturnValue(tokenQuery);
         mockCollectionGroup.mockReturnValue(tokenQuery);
         mockShouldSkipQueueWorkForDeletedUser.mockResolvedValue(false);

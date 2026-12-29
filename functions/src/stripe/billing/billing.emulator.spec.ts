@@ -18,9 +18,12 @@ import { onSubscriptionUpdated } from '../subscriptions';
 import { STRIPE_CHECKOUT_TERMS_VERSION } from '../../../../shared/stripe-checkout-terms';
 
 vi.unmock('firebase-admin');
+
 vi.mock('../client', () => ({ getBillingStripe: vi.fn() }));
+
 const enabled = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const unique = () => randomUUID().replaceAll('-', '');
+
 describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_000 }, () => {
   let db: admin.firestore.Firestore;
   beforeAll(async () => {
@@ -35,15 +38,20 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   async function fixture(mode: 'subscription' | 'payment' = 'subscription') {
     const uid = unique(), requestId = unique(), customerId = `cus_${uid}`, priceId = `price_${uid}`, productId = `prod_${uid}`;
     const customer = { id: customerId, livemode: false, metadata: { firebaseUID: uid }, email: 'synthetic@example.com' };
+
     const price = { id: priceId, product: productId, type: mode === 'subscription' ? 'recurring' : 'one_time', active: true,
       unit_amount: 1000, currency: 'eur', recurring: mode === 'subscription' ? { interval: 'month', interval_count: 1 } : null, metadata: { trial_days: '7' } };
+
     const product = { id: productId, active: true, metadata: { firebaseRole: mode === 'subscription' ? 'pro' : 'basic' } as Record<string, string>, name: 'Synthetic billing product',
       description: null, images: [], tax_code: null };
+
     const sub = { id: `sub_${uid}`, customer: customerId, status: 'active', created: 100,
       livemode: false, metadata: {}, cancel_at_period_end: false, trial_start: null, trial_end: null, cancel_at: null, canceled_at: null, ended_at: null,
       items: { data: [{ id: 'si_fixture', price, quantity: 1, current_period_start: 100, current_period_end: 200 }], has_more: false } };
+
     let acceptedCustomer = false;
     const sessions = new Map<string, any>();
+
     const stripe = {
       customers: {
         create: vi.fn(async (_params: unknown, _opts: unknown) => { acceptedCustomer = true; return customer; }),
@@ -57,55 +65,72 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
         create: vi.fn(async (params: any, opts: any) => {
           if (!sessions.has(opts.idempotencyKey)) sessions.set(opts.idempotencyKey, { id: `cs_${opts.idempotencyKey}`, status: 'open', customer: params.customer,
             url: 'https://checkout.stripe.com/c/pay/synthetic', mode: params.mode, metadata: params.metadata });
+
           return sessions.get(opts.idempotencyKey);
         }),
         retrieve: vi.fn(async (id: string) => [...sessions.values()].find(s => s.id === id)),
         list: vi.fn(async () => ({ data: [...sessions.values()], has_more: false })),
         expire: vi.fn(async (id: string, _params: unknown, _options: unknown) => {
           const session = [...sessions.values()].find(s => s.id === id);
+
           if (!session || session.status !== 'open') throw new Error('not open');
-          session.status = 'expired'; session.url = null; return session;
+          session.status = 'expired'; session.url = null;
+
+          return session;
         }),
       } },
       billingPortal: { sessions: { create: vi.fn(async () => ({ url: 'https://billing.stripe.com/p/session/synthetic' })) } },
     };
+
     await db.doc(`users/${uid}`).set({ synthetic: true });
     await db.doc(`products/${productId}`).set(product);
     await db.doc(`products/${productId}/prices/${priceId}`).set(price);
+
     const request = { price: priceId, mode, success_url: 'https://quantified-self.io/subscriptions', cancel_url: 'https://quantified-self.io/subscriptions',
       automatic_tax: { enabled: true }, allow_promotion_codes: true, metadata: { firebaseUID: uid } };
+
     const ref = db.doc(`customers/${uid}/checkout_sessions/${requestId}`);
     await ref.set(request);
     const ctx = { db, stripe: stripe as unknown as Stripe, auth: { getUser: vi.fn(async () => ({ uid, email: 'synthetic@example.com' })) } as any };
     const admit = () => admitBillingCheckout(db, uid, requestId, request, Timestamp.now());
     const run = (id: string, generation = 0) => processBillingJob(ctx, id, generation);
     const readyRetry = (id: string) => db.collection(BILLING_JOBS).doc(id).update({ dueAt: Timestamp.fromMillis(0) });
+
     const event = (): BillingEvent => ({ eventId: `evt_${unique()}`, type: 'customer.subscription.updated', objectId: sub.id,
       customerId, created: 1, livemode: false, kind: 'subscription' });
+
     return { uid, requestId, customerId, customer, product, price, sub, stripe, ctx, request, ref, admit, run, readyRetry, event, sessions };
   }
+
   async function nextRequest(f: Awaited<ReturnType<typeof fixture>>, data = f.request) {
     const requestId = unique(), ref = db.doc(`customers/${f.uid}/checkout_sessions/${requestId}`);
     await ref.set(data);
     const id = (await admitBillingCheckout(db, f.uid, requestId, data, Timestamp.now()))!;
+
     return { requestId, ref, id, operation: db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${requestId}`) };
   }
+
   async function changePrice(f: Awaited<ReturnType<typeof fixture>>) {
     f.price.id = `price_${unique()}`;
     await db.doc(`products/${f.product.id}/prices/${f.price.id}`).set(f.price);
+
     return { ...f.request, price: f.price.id };
   }
+
   it.each(['annual to monthly', 'new Pro price', 'one-time payment'])('safely switches %s, retaining only one open checkout', async scenario => {
     const f = await fixture(scenario === 'one-time payment' ? 'payment' : 'subscription');
+
     if (scenario === 'annual to monthly') f.price.recurring!.interval = 'year';
     await f.run((await f.admit())!);
     const original = (await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`).get()).data()!;
+
     if (scenario === 'annual to monthly') f.price.recurring!.interval = 'month';
     const next = await nextRequest(f, await changePrice(f));
     const expire = f.stripe.checkout.sessions.expire.getMockImplementation()!;
     f.stripe.checkout.sessions.expire.mockImplementationOnce(async (...args) => {
       expect((await next.operation.get()).get('replacement.sessionId')).toBe(original.result.id);
       expect((await next.ref.get()).get('status')).toBe('updating');
+
       return expire(...args);
     });
     await f.run(next.id); await f.run(next.id);
@@ -161,7 +186,9 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const expire = f.stripe.checkout.sessions.expire.getMockImplementation()!;
     const lock = db.doc(`stripeBillingLocks/${billingId(`customer:${f.uid}`)}`);
     f.stripe.checkout.sessions.expire.mockImplementationOnce(async (...args) => {
-      const result = await expire(...args); await lock.update({ token: 'replacement-owner' }); return result;
+      const result = await expire(...args); await lock.update({ token: 'replacement-owner' });
+
+      return result;
     });
     await f.run(next.id);
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
@@ -190,6 +217,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); await f.run((await f.admit())!);
     const next = await nextRequest(f, await changePrice(f));
     const previous = [...f.sessions.values()][0]; previous.subscription = f.sub.id;
+
     if (when === 'before switch') previous.status = 'complete';
     else f.stripe.checkout.sessions.expire.mockImplementationOnce(async () => { previous.status = 'complete'; throw new Error('already complete'); });
     const warn = vi.mocked(logger.warn); warn.mockClear();
@@ -200,10 +228,12 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
       expect(warn).not.toHaveBeenCalled();
     }
+
     if (when === 'during expiration') {
       expect((await next.operation.get()).get('completed')).toBe(true);
       expect((await db.doc(`${BILLING_ACCOUNTS}/${f.uid}`).get()).get('activeCheckout')).toBe(`checkout_${f.requestId}`);
     }
+
     f.sub.status = 'canceled'; f.stripe.subscriptions.list.mockResolvedValue({ data: [f.sub], has_more: false });
     const returning = await nextRequest(f, await changePrice(f)); await f.run(returning.id);
     expect((await returning.ref.get()).get('url')).toBeTruthy();
@@ -258,6 +288,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const latest = await nextRequest(f); await f.run(latest.id);
     expect((await latest.ref.get()).get('sessionId')).toBe((await f.ref.get()).get('sessionId'));
     const previous = [...f.sessions.values()][0]; previous.status = status;
+
     if (status === 'expired') previous.url = null;
     Object.assign(f.price, olderPrice);
     await f.run(older.id);
@@ -270,11 +301,13 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); await f.run((await f.admit())!);
     const latest = await nextRequest(f);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       const first = await createBillingCheckout(f.ctx, lease, f.uid, latest.requestId, f.request);
       expect(await createBillingCheckout(f.ctx, lease, f.uid, latest.requestId, f.request)).toEqual(first);
       expect(first.sessionId).toBe((await f.ref.get()).get('sessionId'));
     } finally { await releaseBillingLease(db, lease); }
+
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
     expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
   });
@@ -293,11 +326,13 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture('payment'); await f.run((await f.admit())!);
     const reused = await nextRequest(f);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       // Simulate a worker stopping after reuse is journaled, before its public
       // result and job completion can commit.
       await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, f.request);
     } finally { await releaseBillingLease(db, lease); }
+
     const previous = [...f.sessions.values()][0]; previous.status = status; previous.url = null;
     await f.run(reused.id);
     expect((await reused.ref.get()).get('error.code')).toBe(status === 'expired' ? 'checkout_expired' : 'checkout_completed');
@@ -312,8 +347,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   it.each(['expired', 'complete'])('finishes a checkpointed checkout as an expected outcome after it becomes %s', async status => {
     const f = await fixture('payment'), id = (await f.admit())!;
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try { await createBillingCheckout(f.ctx, lease, f.uid, f.requestId, f.request); }
     finally { await releaseBillingLease(db, lease); }
+
     const previous = [...f.sessions.values()][0]; previous.status = status; previous.url = null;
     await f.run(id);
     expect((await f.ref.get()).get('error.code')).toBe(status === 'expired' ? 'checkout_expired' : 'checkout_completed');
@@ -325,14 +362,17 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture('payment'); await f.run((await f.admit())!);
     const reused = await nextRequest(f);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try { await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, f.request); }
     finally { await releaseBillingLease(db, lease); }
+
     [...f.sessions.values()][0].status = status;
     const retrieve = f.stripe.checkout.sessions.retrieve.getMockImplementation()!;
     const lock = db.doc(`stripeBillingLocks/${billingId(`customer:${f.uid}`)}`);
     f.stripe.checkout.sessions.retrieve.mockImplementationOnce(async id => {
       const session = await retrieve(id);
       await lock.update({ token: 'replacement-owner', until: Timestamp.fromMillis(Date.now() + 360_000) });
+
       return session;
     });
     await f.run(reused.id);
@@ -343,6 +383,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await f.run(reused.id, job.get('generation'));
     const result = await reused.ref.get();
     expect(result.get('error')).toEqual(status === 'complete' ? expect.objectContaining({ code: 'checkout_completed' }) : null);
+
     if (status === 'open') expect(result.get('sessionId')).toBe((await f.ref.get()).get('sessionId'));
     expect((await db.doc(`${BILLING_JOBS}/${reused.id}`).get()).get('state')).toBe(status === 'complete' ? 'skipped' : 'done');
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
@@ -365,33 +406,43 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   });
   it.each(['none', 'rejected', 'expired', 'canceled', 'open'])('recovers a lost reservation reply with a %s predecessor', async predecessor => {
     const f = await fixture();
+
     if (predecessor !== 'none') {
       if (predecessor === 'rejected') f.stripe.checkout.sessions.create.mockRejectedValueOnce({ type: 'StripeInvalidRequestError', statusCode: 400 });
       await f.run((await f.admit())!);
+
       if (predecessor === 'expired') [...f.sessions.values()][0].status = 'expired';
+
       if (predecessor === 'canceled') {
         const session = [...f.sessions.values()][0]; session.status = 'complete'; session.subscription = f.sub.id;
         f.sub.status = 'canceled'; f.stripe.subscriptions.list.mockResolvedValue({ data: [f.sub], has_more: false });
       }
     }
+
     const next = await nextRequest(f, predecessor === 'open' ? await changePrice(f) : f.request);
     const callsBefore = f.stripe.checkout.sessions.create.mock.calls.length;
     const transaction = db.runTransaction.bind(db);
     let injected = false;
+
     const spy = vi.spyOn(db, 'runTransaction').mockImplementation(async (...args) => {
       const result = await transaction(...args);
+
       if (!injected && (await next.operation.get()).exists) {
         injected = true;
         throw new Error('synthetic lost reservation reply');
       }
+
       return result;
     });
+
     try { await expect(f.run(next.id)).rejects.toThrow(); }
     finally { spy.mockRestore(); }
+
     expect(injected).toBe(true);
     const frozen = (await next.operation.get()).data()!;
     expect((await db.doc(`${BILLING_JOBS}/${next.id}`).get()).get('state')).toBe('pending');
     expect((await db.doc(`${BILLING_ACCOUNTS}/${f.uid}`).get()).get('activeCheckout')).toBe(`checkout_${next.requestId}`);
+
     if (predecessor !== 'none') expect((await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`).get())
       .get('replacedBy')).toBe(`checkout_${next.requestId}`);
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(callsBefore);
@@ -438,14 +489,17 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); await f.run((await f.admit())!);
     const next = await nextRequest(f, await changePrice(f)); await f.run(next.id);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try { await expect(createBillingCheckout(f.ctx, lease, f.uid, f.requestId, f.request)).rejects.toMatchObject({ code: 'checkout_replaced' }); }
     finally { await releaseBillingLease(db, lease); }
+
     expect(f.stripe.checkout.sessions.expire).toHaveBeenCalledTimes(1);
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(2);
   });
   it.each(['rejected', 'expired', 'complete', 'canceled'])('skips a delayed retry of a %s checkout after a later purchase starts', async status => {
     const f = await fixture(status === 'canceled' ? 'subscription' : 'payment'), id = (await f.admit())!;
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       // The provider result is checkpointed, but the worker stops before
       // committing the public result and finishing its job.
@@ -454,12 +508,16 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
         await expect(createBillingCheckout(f.ctx, lease, f.uid, f.requestId, f.request)).rejects.toMatchObject({ code: 'checkout_rejected' });
       } else await createBillingCheckout(f.ctx, lease, f.uid, f.requestId, f.request);
     } finally { await releaseBillingLease(db, lease); }
+
     const previous = [...f.sessions.values()][0];
+
     if (previous) { previous.status = status === 'canceled' ? 'complete' : status; previous.url = null; }
+
     if (status === 'canceled') {
       previous.subscription = f.sub.id;
       f.sub.status = 'canceled'; f.stripe.subscriptions.list.mockResolvedValue({ data: [f.sub], has_more: false });
     }
+
     const next = await nextRequest(f); await f.run(next.id);
     const successor = (await next.operation.get()).data();
     const warn = vi.mocked(logger.warn); warn.mockClear();
@@ -479,7 +537,9 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const next = await nextRequest(f, await changePrice(f));
     const expire = f.stripe.checkout.sessions.expire.getMockImplementation()!;
     f.stripe.checkout.sessions.expire.mockImplementationOnce(async (...args) => {
-      const result = await expire(...args); await db.doc(`userDeletionTombstones/${f.uid}`).set({}); return result;
+      const result = await expire(...args); await db.doc(`userDeletionTombstones/${f.uid}`).set({});
+
+      return result;
     });
     await f.run(next.id);
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
@@ -512,10 +572,13 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); await f.run((await f.admit())!);
     const offer = await changePrice(f), a = await nextRequest(f, offer), b = await nextRequest(f, offer);
     await Promise.all([f.run(a.id), f.run(b.id)]);
+
     for (const next of [a, b]) {
       const job = await db.doc(`${BILLING_JOBS}/${next.id}`).get();
+
       if (job.get('state') === 'pending') { await f.readyRetry(next.id); await f.run(next.id, job.get('generation')); }
     }
+
     expect((await a.ref.get()).get('sessionId')).toBe((await b.ref.get()).get('sessionId'));
     expect(f.stripe.checkout.sessions.expire).toHaveBeenCalledTimes(1);
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(2);
@@ -523,11 +586,14 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   describe('admin introductory trial policy', () => {
     const policy = (basicTrialDays: number | null, proTrialDays: number | null, revision = 1) =>
       db.doc(BILLING_TRIAL_POLICY_PATH).set({ revision, basicTrialDays, proTrialDays });
+
     it.each([0, 7, 14, 30])('enforces the configured %i-day offer over Stripe metadata', async days => {
       await policy(0, days);
       const f = await fixture(); f.product.metadata.firebaseRole = 'pro';
+
       const data = { ...f.request, trial_policy_revision: 1, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION,
         ...(days ? { trial_period_days: days } : {}) };
+
       await f.ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
       expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
       const params = f.stripe.checkout.sessions.create.mock.calls[0][0];
@@ -544,8 +610,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     });
     it('does not accept a forged duration or give returning members another trial', async () => {
       await policy(14, 0);
+
       for (const history of [false, true]) {
         const f = await fixture();
+
         if (history) f.stripe.subscriptions.list.mockResolvedValue({ data: [{ status: 'canceled' }], has_more: false });
         const data = { ...f.request, trial_policy_revision: 1, trial_period_days: history ? 14 : 30 };
         await f.ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
@@ -562,10 +630,12 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       vi.spyOn(policyRef, 'get').mockImplementationOnce(async () => {
         const previous = await readPolicy();
         await policyRef.set({ revision: 1, basicTrialDays: 0, proTrialDays: 0 });
+
         return previous;
       });
       const document = db.doc.bind(db);
       const resolve = vi.spyOn(db, 'doc').mockImplementation(path => path === BILLING_TRIAL_POLICY_PATH ? policyRef : document(path));
+
       try {
         await f.run((await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))!);
         expect((await f.ref.get()).get('error.code')).toBe('trial_policy_changed');
@@ -577,11 +647,14 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const f = await fixture();
       const originalData = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(originalData);
+
       if (action !== 'create') await f.run((await admitBillingCheckout(db, f.uid, f.requestId, originalData, Timestamp.now()))!);
       const data = action === 'replace' ? { ...await changePrice(f), trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION } : originalData;
+
       const selected = action === 'create'
         ? { ref: f.ref, requestId: f.requestId, id: (await admitBillingCheckout(db, f.uid, f.requestId, data, Timestamp.now()))! }
         : await nextRequest(f, data);
+
       const baselineCreates = f.stripe.checkout.sessions.create.mock.calls.length;
       const policyRef = db.doc(BILLING_TRIAL_POLICY_PATH), readPolicy = policyRef.get.bind(policyRef);
       vi.spyOn(policyRef, 'get').mockImplementationOnce(async () => {
@@ -591,10 +664,12 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
         // current-policy request at the same path; the queued job is unchanged.
         await selected.ref.delete();
         await selected.ref.set({ ...f.request, price: data.price, trial_policy_revision: 1 });
+
         return prepared;
       });
       const document = db.doc.bind(db);
       const resolve = vi.spyOn(db, 'doc').mockImplementation(path => path === BILLING_TRIAL_POLICY_PATH ? policyRef : document(path));
+
       try {
         await f.run(selected.id);
         expect((await selected.ref.get()).get('error.code')).toBe('trial_policy_changed');
@@ -609,6 +684,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const data = { ...f.request, trial_period_days: 7, checkout_terms_version: STRIPE_CHECKOUT_TERMS_VERSION };
       await f.ref.set(data);
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
       try {
         const result = await createBillingCheckout(f.ctx, lease, f.uid, f.requestId, data);
         await policy(0, 0);
@@ -627,17 +703,21 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const original = (await originalRef.get()).data()!;
       const reused = await nextRequest(f, data);
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
       try {
         // Reuse was accepted, but the worker stopped before publishing its URL.
         await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, data);
       } finally { await releaseBillingLease(db, lease); }
+
       expect((await originalRef.get()).get('selection.requestId')).toBe(reused.requestId);
       expect((await reused.ref.get()).get('url')).toBeUndefined();
       await policy(0, 0);
       const session = [...f.sessions.values()][0]; session.status = status;
+
       if (status !== 'open') session.url = null;
       await f.run(reused.id);
       const result = await reused.ref.get();
+
       if (status === 'open') {
         expect(result.get('error')).toBeNull();
         expect(result.get('sessionId')).toBe(original.result.id);
@@ -657,16 +737,20 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const older = await nextRequest(f, data), newer = await nextRequest(f, data);
       const accepted = newestFirst ? [newer, older] : [older, newer];
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
       try {
         for (const selected of accepted) await createBillingCheckout(f.ctx, lease, f.uid, selected.requestId, data);
       } finally { await releaseBillingLease(db, lease); }
+
       await policy(0, 0);
+
       for (const selected of accepted) {
         await f.run(selected.id);
         const result = await selected.ref.get();
         expect(result.get('error')).toBeNull();
         expect(result.get('sessionId')).toBe((await f.ref.get()).get('sessionId'));
       }
+
       const original = await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`).get();
       expect(original.get('selection.requestId')).toBe(newer.requestId);
       expect(original.get('params.subscription_data.trial_period_days')).toBe(7);
@@ -677,8 +761,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const f = await fixture(); await f.run((await f.admit())!);
       const reused = await nextRequest(f);
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
       try { await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, f.request); }
       finally { await releaseBillingLease(db, lease); }
+
       // Simulate the pre-receipt journal: only the original selection was saved.
       await reused.operation.delete();
       await policy(0, 0);
@@ -691,8 +777,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const f = await fixture(); await f.run((await f.admit())!);
       const reused = await nextRequest(f);
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
       try { await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, f.request); }
       finally { await releaseBillingLease(db, lease); }
+
       const next = await nextRequest(f, await changePrice(f)); await f.run(next.id);
       const successor = (await next.operation.get()).data();
       await f.run(reused.id);
@@ -707,6 +795,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       const f = await fixture(); await f.run((await f.admit())!);
       const reused = await nextRequest(f);
       const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
       try {
         await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, f.request);
         const original = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
@@ -718,6 +807,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
         });
         expect(f.stripe.checkout.sessions.retrieve).not.toHaveBeenCalled();
       } finally { await releaseBillingLease(db, lease); }
+
       expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
       expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
     });
@@ -860,6 +950,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture();
     const id = (await f.admit())!;
     const operationRef = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
+
     if (phase === 'reserved') {
       f.stripe.checkout.sessions.create.mockRejectedValueOnce(new Error('uncertain provider response'));
       await expect(f.run(id)).rejects.toThrow();
@@ -867,19 +958,24 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     } else {
       await f.run(id);
     }
+
     const original = (await operationRef.get()).data()!;
     let requestId = f.requestId;
+
     if (phase === 'reuse receipt') {
       const next = await nextRequest(f);
       await f.run(next.id);
       requestId = next.requestId;
     }
+
     f.product.metadata.firebaseRole = 'basic';
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       await expect(createBillingCheckout(f.ctx, lease, f.uid, requestId, f.request))
         .rejects.toMatchObject({ code: 'invalid_request' });
     } finally { await releaseBillingLease(db, lease); }
+
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
     expect(f.stripe.checkout.sessions.expire).not.toHaveBeenCalled();
     expect((await operationRef.get()).get('params')).toEqual(original.params);
@@ -906,12 +1002,15 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await ref.set(data); await f.run((await admitBillingCheckout(db, f.uid, next, data, Timestamp.now()))!);
     const newer = (await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${next}`).get()).data();
     const originalRef = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
+
     // Older journals without the supersession marker must still fail closed.
     if (!confirmed) await originalRef.update({ replacedBy: admin.firestore.FieldValue.delete() });
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       await expect(createBillingCheckout(f.ctx, lease, f.uid, f.requestId, data)).rejects.toMatchObject({ code: confirmed ? 'checkout_replaced' : 'operation_uncertain' });
     } finally { await releaseBillingLease(db, lease); }
+
     expect((await db.doc(`${BILLING_ACCOUNTS}/${f.uid}`).get()).get('activeCheckout')).toBe(`checkout_${next}`);
     expect((await originalRef.get()).data()).toEqual({ ...original, ...(confirmed ? { replacedBy: `checkout_${next}` } : {}) });
     expect((await db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${next}`).get()).data()).toEqual(newer);
@@ -942,9 +1041,12 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   });
   it('persists paid Checkout line items with Stripe SDK decimal values as JSON strings', async () => {
     const f = await fixture('payment'); await db.doc(`customers/${f.uid}`).set({ stripeId: f.customerId });
+
     class StripeDecimal { toJSON() { return '500.00'; } }
+
     const payment = { id: `pi_${unique()}`, customer: f.customerId, amount: 500, amount_received: 500,
       status: 'succeeded', currency: 'eur', created: 123, description: null, metadata: {}, latest_charge: null };
+
     Object.assign(f.stripe, { paymentIntents: { retrieve: vi.fn(async () => payment) } });
     f.stripe.checkout.sessions.list.mockResolvedValue({ data: [{ id: 'cs_payment' }], has_more: false });
     Object.assign(f.stripe.checkout.sessions, { listLineItems: vi.fn(async () => ({ has_more: false,
@@ -1019,6 +1121,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     expect(f.stripe.checkout.sessions.create.mock.calls[0]).toEqual(f.stripe.checkout.sessions.create.mock.calls[1]);
     expect(f.sessions.size).toBe(1);
   });
+
   async function lostBasicCheckout() {
     const f = await fixture();
     const create = f.stripe.checkout.sessions.create.getMockImplementation()!;
@@ -1034,12 +1137,14 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const operation = db.doc(`${BILLING_ACCOUNTS}/${f.uid}/operations/checkout_${f.requestId}`);
     const original = (await operation.get()).data()!;
     const session = f.sessions.get(original.key);
+
     return { f, next, operation, original, session };
   }
 
   it.each(['open', 'expired', 'complete'])('reconciles an uncheckpointed %s Basic session before a Pro checkout', async status => {
     const { f, next, operation, original, session } = await lostBasicCheckout();
     session.status = status;
+
     if (status === 'complete') session.subscription = f.sub.id;
     await f.run(next.id);
     expect((await operation.get()).data()).toMatchObject({ params: original.params, key: original.key, result: { id: session.id } });
@@ -1056,12 +1161,14 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       expect(f.stripe.checkout.sessions.create.mock.calls[1][0].line_items[0].price).toBe(f.price.id);
       expect(session.status).toBe('expired');
     }
+
     expect(f.stripe.checkout.sessions.expire).toHaveBeenCalledTimes(status === 'open' ? 1 : 0);
   });
 
   it.each(['missing', 'duplicate', 'truncated', 'foreign'])('retains the Basic reservation when recovery is %s', async outcome => {
     const { f, next, operation, original, session } = await lostBasicCheckout();
     const matches = outcome === 'missing' ? [] : outcome === 'duplicate' ? [session, session] : [session];
+
     if (outcome === 'foreign') session.customer = 'cus_foreign';
     f.stripe.checkout.sessions.list.mockResolvedValueOnce({ data: matches, has_more: outcome === 'truncated' });
 
@@ -1151,6 +1258,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await ref.set({ metadata: { retained: 'old', removed: 'stale' }, appOwned: { retained: true }, 'stripe_metadata_old.key': 'stale' });
     const projection = { path: ref.path, data: { metadata: { retained: 'new' }, 'stripe_metadata_new.key': 'new' } };
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       await commitBillingProjections(f.ctx, lease, f.uid, f.customerId, [projection]);
       const first = await ref.get();
@@ -1184,6 +1292,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     f.stripe.customers.create.mockImplementationOnce(async (...args) => {
       const result = await create(...args);
       await db.doc(`userDeletionTombstones/${f.uid}`).set({}); await requestBillingDeletion(db, f.uid);
+
       return result;
     });
     await f.run((await f.admit())!);
@@ -1219,6 +1328,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); const id = billingId('delete', f.uid);
     const subscriptions = db.collection(`customers/${f.uid}/subscriptions`);
     const batch = db.batch();
+
     for (let i = 0; i < 101; i++) batch.set(subscriptions.doc(`sub_${i}`), { status: 'active', role: 'pro' });
     await batch.commit();
     await requestBillingDeletion(db, f.uid, f.customerId);
@@ -1241,6 +1351,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     f.stripe.customers.del.mockImplementationOnce(async () => {
       await db.doc(`userDeletionTombstones/${f.uid}`).set({});
       await db.recursiveDelete(db.doc(`customers/${f.uid}`));
+
       return { id: f.customerId, deleted: true };
     });
     await f.run(billingId('delete', f.uid));
@@ -1254,6 +1365,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await requestBillingDeletion(db, f.uid, f.customerId);
     f.stripe.customers.del.mockImplementationOnce(async () => {
       await db.doc(`customers/${f.uid}`).set({ stripeId: 'cus_replacement' });
+
       return { id: f.customerId, deleted: true };
     });
     const id = billingId('delete', f.uid);
@@ -1297,8 +1409,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await requestBillingDeletion(db, f.uid);
     f.stripe.customers.search.mockImplementationOnce(async () => {
       await db.doc(BILLING_CONTROL).update({ owner: 'extension' });
+
       return { data: [], has_more: false };
     });
+
     try {
       await expect(f.run(billingId('delete', f.uid))).rejects.toThrow();
       expect(f.stripe.customers.create).toHaveBeenCalledTimes(1);
@@ -1310,16 +1424,20 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); await f.run((await f.admit())!);
     const reused = await nextRequest(f);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try { await createBillingCheckout(f.ctx, lease, f.uid, reused.requestId, f.request); }
     finally { await releaseBillingLease(db, lease); }
+
     expect((await reused.operation.get()).get('reusedOperation')).toBe(`checkout_${f.requestId}`);
     await db.doc(`userDeletionTombstones/${f.uid}`).set({});
     await f.run(reused.id);
     expect((await reused.ref.get()).get('url')).toBeUndefined();
     expect(f.stripe.checkout.sessions.create).toHaveBeenCalledTimes(1);
+
     if (ordering === 'auth-first') await requestBillingDeletion(db, f.uid);
     await db.recursiveDelete(db.doc(`customers/${f.uid}`));
     await requestBillingDeletion(db, f.uid, f.customerId);
+
     if (ordering === 'document-first') await requestBillingDeletion(db, f.uid);
     await f.run(billingId('delete', f.uid));
     expect(f.stripe.customers.del).toHaveBeenCalledWith(f.customerId);
@@ -1335,15 +1453,19 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await requestBillingDeletion(db, f.uid);
     const remove = db.recursiveDelete.bind(db);
     let lateEventDelivered = false;
+
     const spy = vi.spyOn(db, 'recursiveDelete').mockImplementation(async (ref, writer) => {
       if (!lateEventDelivered && ref.path === `${BILLING_ACCOUNTS}/${f.uid}/operations`) {
         lateEventDelivered = true;
         await requestBillingDeletion(db, f.uid, f.customerId);
       }
+
       return remove(ref, writer);
     });
+
     try { await expect(f.run(id)).resolves.toBeUndefined(); }
     finally { spy.mockRestore(); }
+
     expect(lateEventDelivered).toBe(true);
     const job = db.doc(`${BILLING_JOBS}/${id}`);
     expect((await job.get()).get('deleteIds')).toContain(f.customerId);
@@ -1379,15 +1501,18 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); const id = billingId('delete', f.uid);
     await requestBillingDeletion(db, f.uid, f.customerId);
     const ref = db.doc(`${BILLING_JOBS}/${id}`);
+
     if (state === 'failed') {
       await ref.update({ attempts: PROVIDER_MAX_RETRY_COUNT - 1 });
       f.stripe.customers.del.mockRejectedValueOnce(new Error('temporary deletion failure'));
     }
+
     await f.run(id);
     expect((await ref.get()).get('state')).toBe(state);
     const lateCustomerId = `cus_late_${f.uid}`;
     await requestBillingDeletion(db, f.uid, lateCustomerId);
     expect((await ref.get()).get('deleteIds')).toEqual(expect.arrayContaining([f.customerId, lateCustomerId]));
+
     if (state === 'failed') {
       expect((await ref.get()).get('state')).toBe('failed');
       expect((await ref.get()).get('attempts')).toBe(PROVIDER_MAX_RETRY_COUNT);
@@ -1415,7 +1540,9 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   it('fences webhook projection when deletion begins during the API request', async () => {
     const f = await fixture(); await db.doc(`customers/${f.uid}`).set({ stripeId: f.customerId });
     f.stripe.subscriptions.retrieve.mockImplementationOnce(async () => {
-      await db.doc(`userDeletionTombstones/${f.uid}`).set({}); await db.recursiveDelete(db.doc(`customers/${f.uid}`)); return f.sub;
+      await db.doc(`userDeletionTombstones/${f.uid}`).set({}); await db.recursiveDelete(db.doc(`customers/${f.uid}`));
+
+      return f.sub;
     });
     await f.run((await admitBillingEvent(db, f.event()))!);
     expect((await db.doc(`customers/${f.uid}/subscriptions/${f.sub.id}`).get()).exists).toBe(false);
@@ -1427,6 +1554,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       await db.doc(`userDeletionTombstones/${f.uid}`).set({});
       await requestBillingDeletion(db, f.uid);
       await db.recursiveDelete(db.doc(`customers/${f.uid}`));
+
       return session;
     });
     await f.run((await f.admit())!);
@@ -1479,8 +1607,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const id = (await admitBillingEvent(db, f.event()))!;
     vi.mocked(getBillingStripe).mockResolvedValue(f.ctx.stripe);
     f.stripe.subscriptions.retrieve.mockRejectedValueOnce(new Error('temporary provider outage'));
+
     const request = { data: { id, generation: 0 }, retryCount: PROVIDER_MAX_RETRY_COUNT - 1,
       executionCount: PROVIDER_MAX_RETRY_COUNT, queueName: 'processStripeBillingTask', id: 'synthetic-task', scheduledTime: new Date().toISOString(), retryReason: 'UNAVAILABLE' };
+
     await expect(processStripeBillingTask.run(request as any)).rejects.toThrow();
     const job = await db.doc(`${BILLING_JOBS}/${id}`).get();
     expect(job.get('state')).toBe('pending');
@@ -1528,11 +1658,13 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   it('does not write retry failures or recreate checkout during deletion in a failed enqueue', async () => {
     const f = await fixture(); const id = (await f.admit())!; const ref = db.doc(`${BILLING_JOBS}/${id}`);
     await ref.update({ recoveries: PROVIDER_MAX_RETRY_COUNT - 1 });
+
     const transport = { exists: vi.fn(), enqueue: vi.fn(async () => {
       await requestBillingDeletion(db, f.uid);
       await db.recursiveDelete(db.doc(`customers/${f.uid}`));
       throw new Error('ambiguous dispatch reply');
     }) };
+
     await dispatchBillingJob(db, id, transport);
     expect((await ref.get()).get('recoveries')).toBe(PROVIDER_MAX_RETRY_COUNT - 1);
     expect((await db.doc(`failed_jobs/stripe_billing_${id}`).get()).exists).toBe(false);
@@ -1553,6 +1685,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); await db.doc(`customers/${f.uid}`).set({ stripeId: f.customerId });
     expect(await createBillingPortal(f.ctx, f.uid, 'https://quantified-self.io/subscriptions')).toEqual({ url: 'https://billing.stripe.com/p/session/synthetic' });
     await db.doc(BILLING_CONTROL).update({ requestsEnabled: false });
+
     try { await expect(createBillingPortal(f.ctx, f.uid, 'https://quantified-self.io/subscriptions')).rejects.toThrow('temporarily'); }
     finally { await db.doc(BILLING_CONTROL).update({ requestsEnabled: true }); }
   });
@@ -1562,8 +1695,10 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const dispatchTime = (await job.get()).get('dueAt').toMillis() + 1;
     Object.assign(f.ctx, { now: () => dispatchTime });
     await db.doc(BILLING_CONTROL).update({ owner: 'extension' });
+
     try { expect(await f.admit()).toBeNull(); await f.run(id); expect(f.stripe.customers.create).not.toHaveBeenCalled(); }
     finally { await db.doc(BILLING_CONTROL).update({ owner: 'native' }); }
+
     expect((await job.get()).get('attempts')).toBe(0);
     expect((await job.get()).get('leaseUntil')).toBeUndefined();
     await f.run(id); expect((await f.ref.get()).get('url')).toBeTruthy();
@@ -1587,15 +1722,18 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   });
   it.each(['customer', 'catalog'])('durably defers %s contention once, without error logs or failure budgets', async scope => {
     const f = await fixture();
+
     const id = scope === 'customer' ? (await f.admit())! : (await admitBillingEvent(db, {
       ...f.event(), kind: 'product', type: 'product.updated', objectId: f.product.id, customerId: null,
     }))!;
+
     const ref = db.doc(`${BILLING_JOBS}/${id}`);
     await ref.update({ recoveries: 3, dispatchedAt: Timestamp.now() });
     const lease = await acquireBillingLease(db, scope === 'customer' ? `customer:${f.uid}` : 'catalog');
     vi.mocked(getBillingStripe).mockResolvedValue(f.ctx.stripe);
     vi.mocked(logger.warn).mockClear(); vi.mocked(logger.error).mockClear();
     const before = Date.now();
+
     try {
       // Exercise the task entrypoint as well as simultaneous duplicate delivery.
       await Promise.all([processStripeBillingTask.run({ data: { id, generation: 0 } } as any), f.run(id)]);
@@ -1617,6 +1755,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       await f.run(id); // An old task retry cannot consume the new generation.
       expect((await ref.get()).get('attempts')).toBe(0);
     } finally { await releaseBillingLease(db, lease); }
+
     await f.readyRetry(id); await f.run(id, 1);
     expect((await ref.get()).data()).toMatchObject({ state: 'done', generation: 1, attempts: 1, recoveries: 3 });
   });
@@ -1626,8 +1765,14 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     let unblock!: () => void, started!: () => void;
     const waiting = new Promise<void>(resolve => { unblock = resolve; });
     const entered = new Promise<void>(resolve => { started = resolve; });
-    f.stripe.subscriptions.retrieve.mockImplementationOnce(async () => { started(); await waiting; return f.sub; });
+    f.stripe.subscriptions.retrieve.mockImplementationOnce(async () => {
+      started();
+      await waiting;
+
+      return f.sub;
+    });
     const running = f.run(first);
+
     try {
       await entered;
       const claim = (await db.doc(`${BILLING_JOBS}/${first}`).get()).data();
@@ -1636,6 +1781,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       expect((await db.doc(`${BILLING_JOBS}/${second}`).get()).data()).toMatchObject({ generation: 1, attempts: 0 });
       expect(f.stripe.subscriptions.retrieve).toHaveBeenCalledTimes(1);
     } finally { unblock(); await running; }
+
     expect((await db.doc(`${BILLING_JOBS}/${first}`).get()).get('state')).toBe('done');
     await f.readyRetry(second); await f.run(second, 1);
     expect((await db.doc(`${BILLING_JOBS}/${second}`).get()).get('state')).toBe('done');
@@ -1644,29 +1790,37 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   it('keeps a short local contention retry undispatched until local recovery can deliver it', async () => {
     const f = await fixture(); const id = (await f.admit())!; const ref = db.doc(`${BILLING_JOBS}/${id}`);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try { await f.run(id); } finally { await releaseBillingLease(db, lease); }
+
     // Keep this transport check in the future even on a slow emulator host;
     // the contention cases above verify the actual 5–10 second delay.
     const dueAt = Timestamp.fromMillis(Date.now() + 60_000);
     await ref.update({ dueAt, recoverAt: dueAt });
     vi.stubEnv('QS_BILLING_LOCAL', 'true'); vi.stubEnv('STRIPE_BILLING_KEY', 'rk_test_synthetic');
     vi.stubEnv('GCLOUD_PROJECT', 'demo-stripe-billing-tests');
+
     const localFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
       expect(String(url)).toBe(`http://127.0.0.1:5001/${process.env.GCLOUD_PROJECT}/europe-west3/processStripeBillingTask`);
       const { data } = JSON.parse(init!.body as string);
       await f.run(data.id, data.generation);
+
       return new Response(null, { status: 200 });
     });
+
     vi.mocked(logger.warn).mockClear(); vi.mocked(logger.error).mockClear();
+
     try {
       const transport = billingTransport();
       const time = Date.now();
       const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+
       try {
         // Sending even slightly early would make the worker create an
         // unnecessary successor generation instead of honoring its due time.
         expect(await transport.enqueue(id, 1, new Date(time + 500))).toBe('deferred');
       } finally { clock.mockRestore(); }
+
       await dispatchBillingJob(db, id, transport);
       const deferred = (await ref.get()).data()!;
       expect(deferred.dispatchedAt).toBeUndefined();
@@ -1687,13 +1841,16 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   it.each(['generation', 'claim'])('fences a late local deferral against a concurrent %s change', async change => {
     const f = await fixture(); const id = (await f.admit())!; const ref = db.doc(`${BILLING_JOBS}/${id}`);
     let concurrent: admin.firestore.DocumentData | undefined;
+
     const transport = { exists: vi.fn(), enqueue: vi.fn(async () => {
       await ref.update(change === 'generation' ? { generation: 1 } : {
         lease: 'synthetic-active-worker', leaseUntil: Timestamp.fromMillis(Date.now() + 60_000), attempts: 1,
       });
       concurrent = (await ref.get()).data();
+
       return 'deferred' as const;
     }) };
+
     await dispatchBillingJob(db, id, transport);
     expect((await ref.get()).data()).toEqual(concurrent);
     expect(f.stripe.customers.create).not.toHaveBeenCalled();
@@ -1703,6 +1860,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const retryAt = Timestamp.fromMillis(Date.now() + 900_000);
     await dispatchBillingJob(db, id, { exists: vi.fn(), enqueue: vi.fn(async () => {
       await ref.update({ dispatchRetryAt: retryAt, recoverAt: retryAt, recoveries: 2 });
+
       return 'deferred' as const;
     }) });
     const pending = (await ref.get()).data()!;
@@ -1715,15 +1873,20 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     const f = await fixture(); const id = (await f.admit())!; const ref = db.doc(`${BILLING_JOBS}/${id}`);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
     const transaction = db.runTransaction.bind(db);
+
     const spy = vi.spyOn(db, 'runTransaction').mockImplementationOnce(transaction).mockImplementationOnce(async (...args) => {
       if (committed) await transaction(...args);
       throw new Error('synthetic lost Firestore reply');
     });
+
     try { await expect(f.run(id)).rejects.toThrow('synthetic lost Firestore reply'); }
     finally { spy.mockRestore(); await releaseBillingLease(db, lease); }
+
     expect((await ref.get()).data()).toMatchObject({ state: 'pending', generation: committed ? 1 : 0, attempts: 0 });
     expect(f.stripe.customers.create).not.toHaveBeenCalled();
+
     if (committed) { await f.run(id); expect(f.stripe.customers.create).not.toHaveBeenCalled(); }
+
     await f.readyRetry(id); await f.run(id, committed ? 1 : 0);
     expect((await ref.get()).get('state')).toBe('done');
     expect(f.stripe.customers.create).toHaveBeenCalledTimes(1);
@@ -1742,7 +1905,9 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
     await ref.update({ recoveries: 2, dispatchRetryAt: retryAt });
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
     vi.mocked(logger.warn).mockClear(); vi.mocked(logger.error).mockClear();
+
     try { await f.run(id); } finally { await releaseBillingLease(db, lease); }
+
     expect((await ref.get()).data()).toMatchObject({ generation: 1, attempts: 1, recoveries: 2, error: failed.error });
     expect((await ref.get()).get('dueAt').isEqual(retryAt)).toBe(true);
     expect((await operation.get()).data()).toEqual(frozen);
@@ -1755,6 +1920,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   it('does not let an earlier dispatch completion overwrite the contention successor', async () => {
     const f = await fixture(); const id = (await f.admit())!; const ref = db.doc(`${BILLING_JOBS}/${id}`);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       await dispatchBillingJob(db, id, { exists: vi.fn(), enqueue: vi.fn(async () => { await f.run(id); }) });
       expect((await ref.get()).get('generation')).toBe(1);
@@ -1764,11 +1930,15 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
   });
   it.each(['tombstone', 'missing-user', 'deleting'])('guards %s accounts during contention while retaining deletion work', async guard => {
     const f = await fixture(); const id = (await f.admit())!;
+
     if (guard === 'deleting') await requestBillingDeletion(db, f.uid, f.customerId);
+
     if (guard === 'tombstone') await db.doc(`userDeletionTombstones/${f.uid}`).set({});
+
     if (guard === 'missing-user') await db.recursiveDelete(db.doc(`users/${f.uid}`));
     const deletionId = billingId('delete', f.uid);
     const lease = await acquireBillingLease(db, `customer:${f.uid}`);
+
     try {
       await f.run(id);
       expect((await db.doc(`${BILLING_JOBS}/${id}`).get()).exists).toBe(false);
@@ -1778,6 +1948,7 @@ describe.skipIf(!enabled)('native Stripe billing transactions', { timeout: 30_00
       expect(f.stripe.customers.create).not.toHaveBeenCalled();
       expect(f.stripe.customers.del).not.toHaveBeenCalled();
     } finally { await releaseBillingLease(db, lease); }
+
     await f.readyRetry(deletionId); await f.run(deletionId, 1);
     expect(f.stripe.customers.del).toHaveBeenCalledWith(f.customerId);
     expect((await db.doc(`customers/${f.uid}`).get()).exists).toBe(false);

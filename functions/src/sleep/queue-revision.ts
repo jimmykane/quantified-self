@@ -32,6 +32,7 @@ export interface SleepQueueRevisionFields {
 
 function legacySleepQueueIdentity(queueItem: SleepQueueRevisionFields): string | null {
   const dateCreated = Number(queueItem.dateCreated);
+
   return Number.isFinite(dateCreated) ? `legacy-date:${dateCreated}` : null;
 }
 
@@ -67,6 +68,7 @@ function requireSleepQueueReference(queueItem: SleepSyncQueueItemInterface): adm
   if (!queueItem.ref) {
     throw new Error(`No document reference supplied for Sleep queue item ${queueItem.id}`);
   }
+
   return queueItem.ref;
 }
 
@@ -75,6 +77,7 @@ function isSleepQueueOwnedByUser(
   userID: string,
 ): boolean {
   const storedUserID = typeof queueItem.userID === 'string' ? queueItem.userID.trim() : '';
+
   // Legacy provider-only rows predate the durable uid. Their token lookup is
   // still required before this claim; every new row must match exactly.
   return !storedUserID || storedUserID === userID;
@@ -87,33 +90,41 @@ export async function claimSleepQueueRevision(
 ): Promise<SleepQueueClaimResult> {
   const queueRef = requireSleepQueueReference(queueItem);
   const processingRevision = getSleepQueueRevisionIdentity(queueItem);
+
   if (!processingRevision) {
     throw new Error(`No revision identity supplied for Sleep queue item ${queueItem.id}`);
   }
 
   const db = admin.firestore();
   let claimedWebhookFeedMask: unknown;
+
   const claimResult = await db.runTransaction(async transaction => {
     const nowMs = Date.now();
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID, nowMs);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'sleep_queue_revision_claim', error);
     }
+
     if (deletionGuard.shouldSkip) return 'deleted_user';
 
     const snapshot = await transaction.get(queueRef);
+
     if (!snapshot.exists) return 'superseded';
     const current = snapshot.data() as Partial<SleepSyncQueueItemInterface>;
+
     if (!isSleepQueueOwnedByUser(current, userID)) return 'superseded';
 
     const activeLease = getActiveRevisionProcessingLease(current, nowMs);
     const currentIsProcessed = (current as { processed?: unknown }).processed === true;
+
     // The worker's initial document read and this transaction are separated by
     // token/lifecycle lookups. A duplicate task can complete the same revision
     // in between; never reclaim a row after any terminal transition wins.
     if (currentIsProcessed) return 'superseded';
+
     if (!isCurrentSleepQueueRevision(current, queueItem)) {
       if (!activeLease
         && current.processingRevision === processingRevision
@@ -125,6 +136,7 @@ export async function claimSleepQueueRevision(
           ...clearRevisionProcessingLeaseUpdate(),
         });
       }
+
       return 'superseded';
     }
 
@@ -138,14 +150,17 @@ export async function claimSleepQueueRevision(
     // The worker's initial read can precede a coalesced notification. The
     // claim is the final serialized read before the provider requests start.
     claimedWebhookFeedMask = current.suuntoHealthWebhookFeedMask;
+
     return 'claimed';
   });
+
   if (claimResult === 'claimed' && queueItem.type === 'suunto_health_poll'
     && queueItem.healthTrigger === 'webhook') {
     queueItem.suuntoHealthWebhookFeedMask = claimedWebhookFeedMask === 1
       || claimedWebhookFeedMask === 2 || claimedWebhookFeedMask === 3
       ? claimedWebhookFeedMask : undefined;
   }
+
   return claimResult;
 }
 
@@ -156,21 +171,26 @@ export async function releaseSleepQueueRevision(
 ): Promise<void> {
   const queueRef = requireSleepQueueReference(queueItem);
   const processingRevision = getSleepQueueRevisionIdentity(queueItem);
+
   if (!processingRevision) return;
 
   const db = admin.firestore();
   await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, 'sleep_queue_revision_release', error);
     }
+
     if (deletionGuard.shouldSkip) return;
 
     const snapshot = await transaction.get(queueRef);
+
     if (!snapshot.exists) return;
     const current = snapshot.data() as Partial<SleepSyncQueueItemInterface>;
+
     if (!isSleepQueueOwnedByUser(current, userID)
       || current.processingOwner !== processingOwner
       || current.processingRevision !== processingRevision) return;
@@ -194,8 +214,10 @@ export async function deleteSleepQueueRevisionWithTombstone(
 ): Promise<boolean> {
   const db = admin.firestore();
   const tombstoneRef = getQueueCleanupTombstoneDocumentRef(db, collectionName, queueItemID);
+
   return db.runTransaction(async transaction => {
     const currentSnapshot = await transaction.get(queueItemRef);
+
     if (!currentSnapshot.exists || !isCurrentSleepQueueRevision(
       currentSnapshot.data() as Partial<SleepSyncQueueItemInterface>,
       attemptedQueueItem,
@@ -207,6 +229,7 @@ export async function deleteSleepQueueRevisionWithTombstone(
       { merge: true },
     );
     transaction.delete(queueItemRef);
+
     return true;
   });
 }

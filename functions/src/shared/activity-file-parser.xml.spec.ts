@@ -5,12 +5,14 @@ import { parseActivityFilePayload, parseOriginalActivityFile } from './activity-
 
 const start = '2026-01-01T10:00:00Z';
 const end = '2026-01-01T10:01:00Z';
+
 const gpx = `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Synthetic test">
   <trk><name>Example track</name><trkseg>
     <trkpt lat="37" lon="23"><ele>10</ele><time>${start}</time></trkpt>
     <trkpt lat="37.001" lon="23.001"><ele>12</ele><time>${end}</time></trkpt>
   </trkseg></trk>
 </gpx>`;
+
 const tcx = `<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
   <Activities><Activity Sport="Running"><Id>${start}</Id><Lap StartTime="${start}">
     <TotalTimeSeconds>60</TotalTimeSeconds><DistanceMeters>100</DistanceMeters><Calories>7</Calories>
@@ -19,6 +21,7 @@ const tcx = `<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/Tra
       <Trackpoint><Time>${end}</Time><DistanceMeters>100</DistanceMeters></Trackpoint>
     </Track></Lap></Activity></Activities>
 </TrainingCenterDatabase>`;
+
 const route = `<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Synthetic test">
   <rte><name>Example route</name><rtept lat="37" lon="23"/><rtept lat="37.001" lon="23.001"/></rte>
 </gpx>`;
@@ -78,9 +81,12 @@ describe('maintained XML parser with real Sports Lib importers', () => {
   ])('rejects malformed XML without logging its content %#', xml => {
     const warn = vi.spyOn(console, 'warn');
     const error = vi.spyOn(console, 'error');
+
     try {
       let failure: unknown;
+
       try { new XmlDOMParser().parseFromString(xml); } catch (caught) { failure = caught; }
+
       expect(failure).toBeInstanceOf(Error);
       expect((failure as Error).message).toBe('Invalid XML document');
       expect(failure).not.toHaveProperty('cause');

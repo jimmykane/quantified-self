@@ -7,10 +7,13 @@ import { ROUTE_USAGE_LIMITS } from '../../../shared/limits';
 
 const hoisted = vi.hoisted(() => {
   const capturedOnRequestOptions = { value: undefined as unknown };
+
   const mockOnRequest = vi.fn((options: unknown, handler: unknown) => {
     capturedOnRequestOptions.value = options;
+
     return handler;
   });
+
   const mockVerifyIdToken = vi.fn();
   const mockVerifyAppCheckToken = vi.fn();
   const mockGetAll = vi.fn();
@@ -19,26 +22,32 @@ const hoisted = vi.hoisted(() => {
   const mockDocSet = vi.fn();
   const mockTransactionGet = vi.fn();
   const mockTransactionSet = vi.fn();
+
   const mockRunTransaction = vi.fn(async (handler: unknown) => (
     handler as (transaction: unknown) => Promise<unknown>
   )({
     get: mockTransactionGet,
     set: mockTransactionSet,
   }));
+
   const mockStorageSave = vi.fn();
   const mockStorageDelete = vi.fn();
+
   const mockStorageFile = vi.fn((path: string) => ({
     path,
     save: mockStorageSave,
     delete: mockStorageDelete,
   }));
+
   const mockHasProAccess = vi.fn();
   const mockHasBasicAccess = vi.fn();
   const mockEnforceAppCheckFlag = { value: true };
+
   const mockSportsLib = {
     importRoutesFromFit: vi.fn(),
     importRoutesFromGPX: vi.fn(),
   } as Record<string, unknown>;
+
   const mockServerTimestamp = vi.fn(() => 'SERVER_TIMESTAMP');
   const mockSportsLibVersionToCode = vi.fn(() => 15000005);
 
@@ -213,7 +222,9 @@ vi.mock('../../../shared/functions-manifest', () => ({
 import { uploadRoute } from './upload-route';
 
 type UploadRouteRequestDouble = Pick<Request, 'method' | 'rawBody' | 'header'>;
+
 type UploadRouteResponseDouble = Pick<Response, 'status' | 'json'>;
+
 type MockUploadRouteResponse = UploadRouteResponseDouble & {
   status: ReturnType<typeof vi.fn>;
   json: ReturnType<typeof vi.fn>;
@@ -221,6 +232,7 @@ type MockUploadRouteResponse = UploadRouteResponseDouble & {
 
 function makeRouteFile() {
   let id: string | null = null;
+
   const routeSegment = {
     id: null as string | null,
     getID() {
@@ -290,11 +302,14 @@ function makeRequest(overrides?: {
 
 function makeResponse(): MockUploadRouteResponse {
   const json = vi.fn();
+
   const response = {
     json,
     status: vi.fn(),
   } as MockUploadRouteResponse;
+
   response.status.mockImplementation(() => response);
+
   return response;
 }
 
@@ -322,9 +337,11 @@ function activeUserGuardSnapshot(ref: { path: string }) {
   if (ref.path === 'users/user-1') {
     return makeSnapshot(true);
   }
+
   if (ref.path === 'userDeletionTombstones/user-1') {
     return makeSnapshot(false);
   }
+
   return null;
 }
 
@@ -353,6 +370,7 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 0 });
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockDocSet.mockResolvedValue(undefined);
@@ -366,12 +384,15 @@ describe('uploadRoute', () => {
       if (ref.path === 'users/user-1') {
         return makeSnapshot(true);
       }
+
       if (ref.path === 'userDeletionTombstones/user-1') {
         return makeSnapshot(false);
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 0 });
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockTransactionSet.mockResolvedValue(undefined);
@@ -396,6 +417,7 @@ describe('uploadRoute', () => {
   it('uploads a GPX route through sports-lib route parsing and an atomic route write', async () => {
     const response = makeResponse();
     const rawBody = Buffer.from('<gpx><rte></rte></gpx>');
+
     const request = makeRequest({
       rawBody,
       headers: {
@@ -491,6 +513,7 @@ describe('uploadRoute', () => {
     const response = makeResponse();
     const gpxPayload = Buffer.from('<gpx><rte><rtept lat="60.1" lon="24.9"></rtept></rte></gpx>');
     const compressedPayload = gzipSync(gpxPayload);
+
     const request = makeRequest({
       rawBody: compressedPayload,
       headers: {
@@ -586,6 +609,7 @@ describe('uploadRoute', () => {
 
   it('short-circuits duplicate route uploads before parsing or storage writes', async () => {
     const rawBody = Buffer.from('<gpx></gpx>');
+
     const expectedRouteID = createHash('sha256')
       .update('gpx')
       .update(':')
@@ -593,6 +617,7 @@ describe('uploadRoute', () => {
       .update(':')
       .update(rawBody)
       .digest('hex');
+
     hoisted.mockDocGet.mockImplementation(async (path: string) => {
       if (path === `users/user-1/routes/${expectedRouteID}`) {
         return makeSnapshot(true, {
@@ -602,9 +627,11 @@ describe('uploadRoute', () => {
           notes: 'Keep this note',
         });
       }
+
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 3 });
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -627,6 +654,7 @@ describe('uploadRoute', () => {
 
   it('preserves existing route documents when a duplicate appears during final write', async () => {
     const rawBody = Buffer.from('<gpx></gpx>');
+
     const expectedRouteID = createHash('sha256')
       .update('gpx')
       .update(':')
@@ -634,14 +662,18 @@ describe('uploadRoute', () => {
       .update(':')
       .update(rawBody)
       .digest('hex');
+
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 3 });
       }
+
       return ref.path.includes('/routes/') ? makeSnapshot(true) : makeSnapshot(false);
     });
     const response = makeResponse();
@@ -669,12 +701,15 @@ describe('uploadRoute', () => {
     hoisted.mockHasBasicAccess.mockResolvedValue(true);
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free - 1 });
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -692,12 +727,15 @@ describe('uploadRoute', () => {
     hoisted.mockHasProAccess.mockResolvedValue(true);
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 250 });
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -719,6 +757,7 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free });
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockRoutesCountGet.mockResolvedValue({ data: () => ({ count: ROUTE_USAGE_LIMITS.free }) });
@@ -744,16 +783,20 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free }, counterUpdateTime);
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free }, counterUpdateTime);
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -785,13 +828,16 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free }, originalCounterUpdateTime);
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(
           true,
@@ -799,6 +845,7 @@ describe('uploadRoute', () => {
           changedCounterUpdateTime,
         );
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -819,12 +866,15 @@ describe('uploadRoute', () => {
       if (ref.path === 'users/user-1') {
         return makeSnapshot(true);
       }
+
       if (ref.path === 'userDeletionTombstones/user-1') {
         return makeSnapshot(true, {});
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 0 });
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -846,19 +896,24 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free });
       }
+
       if (path.includes('/routes/')) {
         return makeSnapshot(true);
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: ROUTE_USAGE_LIMITS.free });
       }
+
       return ref.path.includes('/routes/') ? makeSnapshot(true) : makeSnapshot(false);
     });
     const response = makeResponse();
@@ -881,6 +936,7 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(false);
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockRoutesCountGet.mockResolvedValue({ data: () => ({ count: 4 }) });
@@ -906,17 +962,21 @@ describe('uploadRoute', () => {
       if (path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 'invalid' });
       }
+
       return makeSnapshot(false);
     });
     hoisted.mockRoutesCountGet.mockResolvedValue({ data: () => ({ count: 4 }) });
     hoisted.mockTransactionGet.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return makeSnapshot(true, { routeCount: 'invalid' });
       }
+
       return makeSnapshot(false);
     });
     const response = makeResponse();
@@ -938,6 +998,7 @@ describe('uploadRoute', () => {
   it('routes FIT course uploads to the FIT route importer', async () => {
     const response = makeResponse();
     const rawBody = Buffer.from([0x01, 0x02, 0x03]);
+
     const request = makeRequest({
       rawBody,
       headers: {

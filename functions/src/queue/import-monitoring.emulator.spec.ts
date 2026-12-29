@@ -12,6 +12,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('recorded import observati
   let db: Firestore;
   beforeEach(() => { vi.clearAllMocks(); db = new Firestore({ projectId: `demo-import-monitor-${randomUUID().slice(0, 8)}` }); });
   afterEach(async () => { await db.terminate(); });
+
   async function seed(queue = 'garminAPIActivityQueue', root = 'garminAPITokens', identity = 'userID', id = 'qa', service = ServiceNames.GarminAPI) {
     const user = db.collection('users').doc(id);
     await user.set({ private: 'PRIVATE_OWNER' });
@@ -20,9 +21,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('recorded import observati
     await db.collection(root).doc(id).collection('tokens').doc('account').set({ [identity]: 'account', accessToken: 'PRIVATE_TOKEN' });
     const ref = db.collection(queue).doc(id);
     await ref.set({ firebaseUserID: id, [identity]: 'account', processed: false, retryCount: 0, dispatchedToCloudTask: null, dateCreated: 1, callbackURL: 'PRIVATE_CALLBACK', queueRevision: 'R1' });
+
     return ref;
   }
+
   function sample(provider = 'garmin') { return vi.mocked(logger.info).mock.calls.find(([, fields]) => fields.provider === provider && fields.event === 'queue_sample')?.[1]; }
+
   it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])('emits an idle heartbeat for %s', async service => {
     await observeImportQueue(db, service);
     expect(logger.info).toHaveBeenCalledWith('[ActivityImport]', expect.objectContaining({ event: 'queue_sample', dueSample: 0, ageLowerBoundMs: 0, unknownSample: 0 }));
@@ -89,6 +93,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('recorded import observati
   });
   it('caps work at twenty rows plus look-ahead rather than enumerating the backlog', async () => {
     const batch = db.batch();
+
     for (let index = 0; index < 100; index++) batch.set(db.collection('garminAPIActivityQueue').doc(`legacy-${index}`), { processed: false, retryCount: 0, dispatchedToCloudTask: null });
     await batch.commit();
     await observeImportQueue(db, ServiceNames.GarminAPI);

@@ -5,25 +5,31 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 
 const hoisted = vi.hoisted(() => {
   const queueCollectionName = 'routeSyncQueue';
+
   const state = {
     existingQueueData: null as Record<string, unknown> | null,
   };
+
   const queueDocRef = {
     path: `${queueCollectionName}/route-sync-queue-id`,
     parent: { id: queueCollectionName },
   };
+
   const transactionGet = vi.fn();
   const transactionSet = vi.fn();
   const transactionUpdate = vi.fn();
   const collectionDoc = vi.fn(() => queueDocRef);
+
   const collection = vi.fn(() => ({
     doc: collectionDoc,
   }));
+
   const collectionGroup = vi.fn(() => ({
     where: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
     get: vi.fn().mockResolvedValue({ docs: [] }),
   }));
+
   const runTransaction = vi.fn(async (handler: (transaction: unknown) => Promise<unknown>) => handler({
     get: transactionGet,
     set: transactionSet,

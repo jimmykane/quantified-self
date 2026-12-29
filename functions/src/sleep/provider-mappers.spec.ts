@@ -138,6 +138,7 @@ describe('sleep provider mappers', () => {
                 IsNap: false,
             },
         }, 'suunto-user-1', 2000);
+
         const nap = mapSuuntoSleepSample({
             timestamp: '2026-05-26T05:00:00.000+03:00',
             entryData: {

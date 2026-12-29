@@ -14,6 +14,7 @@ const {
 } = vi.hoisted(() => {
     const mockTransactionUpdate = vi.fn((ref: { update?: (data: unknown) => Promise<void> }, data: unknown) => ref.update?.(data));
     const mockTransactionGet = vi.fn();
+
     return {
         mockLoggerError: vi.fn(),
         mockLoggerWarn: vi.fn(),
@@ -97,6 +98,7 @@ describe('queue dispatch marker guarded updates', () => {
             deletionInProgress: false,
             shouldSkip: true,
         });
+
         const queueItemDocument = {
             parent: { id: 'sleepSyncQueue' },
             update: vi.fn(),
@@ -128,6 +130,7 @@ describe('queue dispatch marker guarded updates', () => {
             shouldSkip: true,
         });
         mockMarkQueueItemDeletedForUserCleanup.mockResolvedValueOnce(false);
+
         const queueItemDocument = {
             parent: { id: 'sleepSyncQueue' },
             update: vi.fn(),
@@ -161,6 +164,7 @@ describe('queue dispatch marker guarded updates', () => {
             deletionInProgress: true,
             shouldSkip: true,
         });
+
         const queueItemDocument = {
             parent: { id: 'sleepSyncQueue' },
             update: vi.fn(),
@@ -188,6 +192,7 @@ describe('queue dispatch marker guarded updates', () => {
             exists: true,
             data: () => ({ revision: 'newer' }),
         });
+
         const queueItemDocument = {
             parent: { id: 'wahooAPIWorkoutQueue' },
             update: vi.fn(),
@@ -214,10 +219,12 @@ describe('queue dispatch marker guarded updates', () => {
             exists: true,
             data: () => ({ revision: 'expected' }),
         });
+
         const queueItemDocument = {
             parent: { id: 'routeDeliverySyncQueue' },
             update: vi.fn(),
         };
+
         const isAuthorizedInTransaction = vi.fn().mockResolvedValue(false);
 
         const result = await updateQueueItemIfUserActive({
@@ -245,6 +252,7 @@ describe('queue dispatch marker guarded updates', () => {
             exists: true,
             data: () => ({ dispatchedToCloudTask: 456 }),
         });
+
         const queueItemDocument = {
             parent: { id: 'activitySyncQueue' },
             update: vi.fn(),

@@ -5,11 +5,14 @@ import { isCrossProviderRunCopy, isExactRecordingCopy, isGarminActivityCopy } fr
 function pair(type = 'Treadmill', generic = 'Running', distance = 5000) {
   const startMs = 1_700_000_000_000;
   const stats: Record<string, number> = { Duration: 1800.4, Distance: distance };
+
   const saved: ActivityIdentityLike = { getID: () => 'saved', type,
     sourceIdentity: { version: 1, activityId: 'saved', startMs, endMs: startMs + 1_850_000, importedType: type },
     getStat: key => ({ getValue: () => stats[key] }) };
+
   const incoming: ActivityIdentityLike = { type: generic, startDate: new Date(startMs), endDate: new Date(startMs + 1_800_000),
     getStat: key => ({ getValue: () => stats[key] }) };
+
   return { saved, incoming, startMs };
 }
 
@@ -40,6 +43,7 @@ describe('cross-provider outdoor run recordings', () => {
     const result = pair(type, generic);
     result.incoming.endDate = new Date(result.startMs + 1_850_000);
     result.incoming.getStat = key => ({ getValue: () => key === 'Duration' ? duration : distance });
+
     return result;
   }
 
@@ -64,18 +68,29 @@ describe('cross-provider outdoor run recordings', () => {
     'zero-duration', 'zero-distance', 'negative-distance', 'duration-exceeds-window'])(
     'rejects insufficient evidence: %s', scenario => {
       const { saved, incoming, startMs } = runPair();
+
       if (scenario === 'start') incoming.startDate = new Date(startMs + 1);
+
       if (scenario === 'end') incoming.endDate = new Date(startMs + 1_850_001);
+
       if (scenario === 'missing-source') delete saved.sourceIdentity;
+
       if (scenario === 'wrong-source-id') saved.getID = () => 'other';
+
       if (scenario === 'missing-stat') incoming.getStat = () => null;
+
       if (scenario === 'nonfinite-stat') incoming.getStat = () => ({ getValue: () => NaN });
+
       if (scenario === 'zero-duration') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 0 : 5000 });
+
       if (scenario === 'zero-distance') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1800.4 : 0 });
+
       if (scenario === 'negative-distance') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1800.4 : -1 });
+
       if (scenario === 'duration-exceeds-window') {
         saved.getStat = incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1851.01 : 5000 });
       }
+
       expect(isCrossProviderRunCopy(saved, incoming)).toBe(false);
     });
 
@@ -102,18 +117,31 @@ describe('Garmin activity copies from Suunto', () => {
     'end-not-active-time', 'end-after-saved', 'source-id', 'missing-source', 'source-window', 'sport',
   ])('rejects insufficient or contradictory evidence: %s', scenario => {
     const { saved, incoming, startMs } = pair();
+
     if (scenario === 'start') incoming.startDate = new Date(startMs + 1);
+
     if (scenario === 'duration') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1801 : 5000 });
+
     if (scenario === 'distance') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1800.4 : 5001 });
+
     if (scenario === 'missing-stat') saved.getStat = () => null;
+
     if (scenario === 'nonfinite-stat') saved.getStat = () => ({ getValue: () => NaN });
+
     if (scenario === 'negative-distance') saved.getStat = key => ({ getValue: () => key === 'Duration' ? 1800.4 : -1 });
+
     if (scenario === 'zero-duration') saved.getStat = key => ({ getValue: () => key === 'Duration' ? 0 : 5000 });
+
     if (scenario === 'end-not-active-time') incoming.endDate = new Date(startMs + 1_802_000);
+
     if (scenario === 'end-after-saved') (saved.sourceIdentity as Record<string, unknown>).endMs = startMs + 1_799_000;
+
     if (scenario === 'source-id') saved.getID = () => 'another-activity';
+
     if (scenario === 'missing-source') delete saved.sourceIdentity;
+
     if (scenario === 'source-window') (saved.sourceIdentity as Record<string, unknown>).endMs = startMs - 1;
+
     if (scenario === 'sport') incoming.type = 'Trail Running';
     expect(isGarminActivityCopy(saved, incoming)).toBe(false);
   });
@@ -135,6 +163,7 @@ describe('Garmin activity copies from Suunto', () => {
   function virtualPair() {
     const result = pair('Virtual Running', 'Running');
     (result.saved.sourceIdentity as Record<string, unknown>).endMs = result.startMs + 1_801_000;
+
     return result;
   }
 
@@ -147,13 +176,21 @@ describe('Garmin activity copies from Suunto', () => {
     'rejects contradictory new-pair evidence: %s', scenario => {
       for (const kind of ['trail', 'virtual']) {
         const { saved, incoming, startMs } = kind === 'trail' ? pair('Running', 'Trail Running') : virtualPair();
+
         if (kind === 'trail') incoming.endDate = new Date(startMs + 1_850_000);
+
         if (scenario === 'start') incoming.startDate = new Date(startMs + 1);
+
         if (scenario === 'end') incoming.endDate = new Date(Number(incoming.endDate) - 1);
+
         if (scenario === 'duration') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1801.401 : 5000 });
+
         if (scenario === 'distance') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 1800.4 : 5000.01 });
+
         if (scenario === 'source') delete saved.sourceIdentity;
+
         if (scenario === 'sport') incoming.type = 'Hiking';
+
         if (scenario === 'zero-duration') incoming.getStat = key => ({ getValue: () => key === 'Duration' ? 0 : 5000 });
         expect(isGarminActivityCopy(saved, incoming)).toBe(false);
       }

@@ -180,6 +180,7 @@ export function getMcpTrainingMetricDescriptors(
   search?: string,
 ): McpTrainingMetricDescriptor[] {
   const normalizedSearch = `${search || ''}`.trim().toLowerCase();
+
   return Object.values(DERIVED_METRIC_KINDS)
     .map(metricKind => ({
       metricKind,

@@ -7,21 +7,27 @@ import { observeEmailOutbox } from './monitoring-probe';
 import { newEmailDeliveryFields } from './queue-metadata';
 
 vi.unmock('firebase-admin');
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 const enabled = !!process.env.FIRESTORE_EMULATOR_HOST && !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
+
 describe.skipIf(!enabled)('email monitoring (isolated demo Firestore, no SMTP/extension)', () => {
   let db: admin.firestore.Firestore;
   beforeAll(() => {
     for (const key of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST']) {
       if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env[key] || '')) throw new Error('Loopback emulators required');
     }
+
     admin.initializeApp({ projectId: 'demo-email-monitoring' }); db = admin.firestore();
   });
   afterAll(async () => { await admin.app().delete(); });
   beforeEach(async () => { await db.recursiveDelete(db.collection('mail')); vi.clearAllMocks(); });
   const ref = () => db.collection('mail').doc(`synthetic-${randomUUID()}`);
+
   const samples = () => vi.mocked(logger.info).mock.calls.filter(call => (call[1] as Record<string, unknown>)?.event === 'outbox_sample')
     .map(call => call[1] as Record<string, unknown>);
+
   it('uses one original mail write with complete pending metadata and preserves payload/TTL', async () => {
     const mail = ref();
     await mail.create({ ...newEmailDeliveryFields(), to: 'private-canary@example.invalid', message: { text: 'private-body-canary' },
@@ -60,6 +66,7 @@ describe.skipIf(!enabled)('email monitoring (isolated demo Firestore, no SMTP/ex
   });
   it('stress: 100 pending mails yield bounded lower bounds, never totals or private data', async () => {
     const batch = db.batch();
+
     for (let i = 0; i < 100; i++) batch.set(ref(), { ...newEmailDeliveryFields(), marketing: { campaignId: null }, message: { text: 'private-body-canary' } });
     await batch.commit(); await observeEmailOutbox(db, Date.now() + 20 * 60_000);
     expect(samples().find(sample => sample.source === 'marketing')).toMatchObject({ sampled: EMAIL_PROBE_LIMIT, dueSample: EMAIL_PROBE_LIMIT, truncated: true });

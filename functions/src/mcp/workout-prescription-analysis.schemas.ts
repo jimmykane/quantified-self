@@ -7,6 +7,7 @@ const positive = z.number().finite().positive();
 const count = z.number().int().nonnegative().max(9900);
 const coverage = z.enum(['none', 'partial', 'complete']);
 const range = z.strictObject({ minimumSeconds: positive, maximumSeconds: positive });
+
 const summary = z.strictObject({ executedSteps: count, earlyLapSteps: count,
   duration: z.strictObject({ exactSubtotalSeconds: number, exactSteps: count,
     estimatedSubtotalRange: range.nullable(), estimatedSteps: count, unknownSteps: count,
@@ -15,7 +16,9 @@ const summary = z.strictObject({ executedSteps: count, earlyLapSteps: count,
   distance: z.strictObject({ exactSubtotalMeters: number, exactSteps: count, unknownSteps: count,
     completeExactMeters: positive.nullable(), coverage }),
 });
+
 const nodeId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/);
+
 /** Explicit allowlist; adding an internal analysis field never exposes it automatically. */
 export const WORKOUT_PRESCRIPTION_ANALYSIS_SCHEMA = z.strictObject({ version: z.literal(1),
   counts: z.strictObject({ structuralNodes: count.max(100), definedSteps: count.max(100), executedSteps: count }),

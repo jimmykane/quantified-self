@@ -13,6 +13,7 @@ describe('getSportsLibVersion', () => {
         const loadPackageJson = vi.fn(() => {
             throw new Error('boom');
         });
+
         expect(() => getSportsLibVersion(loadPackageJson)).toThrow('boom');
     });
 });

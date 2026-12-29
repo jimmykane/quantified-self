@@ -65,12 +65,14 @@ async function assertNoPendingBilling(stripe: Stripe, customer: string) {
         stripe.invoiceItems.list({ customer, pending: true, limit: 1 }),
         stripe.checkout.sessions.list({ customer, status: 'open', limit: 1 }),
     ]);
+
     requireSafe(!open.data.length && !draft.data.length && !pending.data.length && !sessions.data.length,
         'pending_checkout_or_billing');
 }
 
 async function inspect(deps: RetirementDependencies, uid: string, now: number): Promise<OriginalTerms> {
     const { db, stripe, auth } = deps;
+
     const [binding, guard, control, status, account, giftLock] = await Promise.all([
         db.doc(`customers/${uid}`).get(),
         getUserDeletionGuardState(db, uid),
@@ -79,12 +81,14 @@ async function inspect(deps: RetirementDependencies, uid: string, now: number): 
         db.doc(`stripeBillingAccounts/${uid}`).get(),
         db.doc(`users/${uid}/adminSubscriptionGiftState/lock`).get(),
     ]);
+
     const cid = stripeId(binding.get('stripeId'));
     requireSafe(cid && (!account.get('customerId') || account.get('customerId') === cid), 'missing_or_conflicting_binding');
     requireSafe(!guard.shouldSkip && !account.get('deleting') && billingControl(control.data()).owner === 'native',
         'missing_deleting_or_unmanaged_account');
     requireSafe(!giftLock.exists || giftLock.get('status') === 'idle', 'unfinished_gift');
     requireSafe(!status.get('basicRetirementCompleted'), 'existing_retirement');
+
     const [owners, user, customer, subscriptions, schedules] = await Promise.all([
         db.collection('customers').where('stripeId', '==', cid).limit(2).get(),
         auth.getUser(uid),
@@ -92,6 +96,7 @@ async function inspect(deps: RetirementDependencies, uid: string, now: number): 
         stripe.subscriptions.list({ customer: cid, limit: 100 }),
         stripe.subscriptionSchedules.list({ customer: cid, limit: 100 }),
     ]);
+
     requireSafe(owners.size === 1 && owners.docs[0].id === uid, 'duplicate_binding');
     requireSafe(!user.disabled && user.customClaims?.stripeRole === 'basic', 'unexpected_auth_role');
     assertCustomer(customer, uid, deps.livemode);
@@ -110,12 +115,14 @@ async function inspect(deps: RetirementDependencies, uid: string, now: number): 
     const [item] = subscription.items.data;
     const productId = stripeId(item.price.product);
     requireSafe(productId, 'missing_product');
+
     const [product, projection, localActive] = await Promise.all([
         stripe.products.retrieve(productId),
         binding.ref.collection('subscriptions').doc(subscription.id).get(),
         binding.ref.collection('subscriptions').where('status', 'in', ['active', 'trialing']).limit(2).get(),
         assertNoPendingBilling(stripe, cid),
     ]);
+
     requireSafe(product.livemode === deps.livemode && product.metadata.firebaseRole === 'basic'
         && !product.active && !item.price.active && item.price.type === 'recurring', 'not_a_retired_basic_price');
     const periodEnd = item.current_period_end * 1000;
@@ -136,6 +143,7 @@ async function inspect(deps: RetirementDependencies, uid: string, now: number): 
     const naturalEnd = Math.max(periodEnd, subscription.status === 'trialing' ? trialEnd ?? 0 : 0, giftEnd);
     const accessEnd = Math.min(naturalEnd, cancelAt ?? Infinity);
     requireSafe(Number.isSafeInteger(accessEnd) && accessEnd > now, 'access_already_ended');
+
     return { accessEnd, customerId: cid, subscriptionId: subscription.id, priceId: item.price.id, productId,
         status: subscription.status, invoiceId: stripeId(subscription.latest_invoice), periodEnd, trialEnd, cancelAt,
         cancelAtPeriodEnd: subscription.cancel_at_period_end };
@@ -145,13 +153,16 @@ async function grant(deps: RetirementDependencies, uid: string, terms: OriginalT
     const { db } = deps;
     const ref = db.doc(basicRetirementPath(uid));
     const status = db.doc(`users/${uid}/system/status`);
+
     return db.runTransaction(async tx => {
         const [guard, existing, currentStatus, binding, projection] = await Promise.all([
             getUserDeletionGuardStateInTransaction(db, tx, uid),
             tx.get(ref), tx.get(status), tx.get(db.doc(`customers/${uid}`)),
             tx.get(db.doc(`customers/${uid}/subscriptions/${terms.subscriptionId}`)),
         ]);
+
         requireSafe(!guard.shouldSkip && binding.get('stripeId') === terms.customerId, 'account_changed');
+
         if (existing.exists) return existing.data() as RetirementJournal;
         requireSafe(!currentStatus.get('complimentaryProUntil') && projection.get('status') === terms.status
             && projection.get('role') === 'basic' && getTimestampMillis(projection.get('current_period_end')) === terms.periodEnd,
@@ -163,6 +174,7 @@ async function grant(deps: RetirementDependencies, uid: string, terms: OriginalT
             gracePeriodUntil: FieldValue.delete(),
             scheduledGracePeriodUntil: FieldValue.delete(),
         }, { merge: true });
+
         return journal;
     });
 }
@@ -176,6 +188,7 @@ async function leaseCancellation(deps: RetirementDependencies, uid: string, jour
             getUserDeletionGuardStateInTransaction(db, tx, uid),
             tx.get(ref), tx.get(db.doc(`users/${uid}/system/status`)), tx.get(db.doc(`customers/${uid}`)),
         ]);
+
         requireSafe(!guard.shouldSkip && binding.get('stripeId') === journal.terms.customerId, 'account_changed');
         requireSafe(current.get('completed') === false && current.get('terms.subscriptionId') === journal.terms.subscriptionId
             && (current.get('leaseUntil') ?? 0) <= now, 'cancellation_in_progress');
@@ -183,6 +196,7 @@ async function leaseCancellation(deps: RetirementDependencies, uid: string, jour
             'grant_not_confirmed');
         tx.update(ref, { lease, leaseUntil: now + CANCELLATION_LEASE_MS });
     });
+
     return lease;
 }
 
@@ -192,15 +206,19 @@ async function cancelAndReconcile(deps: RetirementDependencies, uid: string, jou
     const ref = db.doc(basicRetirementPath(uid));
     const lease = await leaseCancellation(deps, uid, journal, now);
     let canceled = await stripe.subscriptions.retrieve(terms.subscriptionId);
+
     if (canceled.status !== 'canceled') {
         const current = await inspect(deps, uid, now);
         requireSafe(JSON.stringify(current) === JSON.stringify(terms), 'terms_changed_after_grant');
+
         const [guard, currentLease, currentStatus] = await Promise.all([
             getUserDeletionGuardState(db, uid), ref.get(), db.doc(`users/${uid}/system/status`).get(),
         ]);
+
         requireSafe(!guard.shouldSkip && currentLease.get('lease') === lease && currentLease.get('leaseUntil') > Date.now()
             && currentStatus.get('complimentaryProUntil') === journal.expiresAt && hasComplimentaryPro(currentStatus.data()),
         'cancellation_lease_or_grant_unavailable');
+
         try {
             canceled = await stripe.subscriptions.cancel(terms.subscriptionId, { invoice_now: false, prorate: false });
         } catch {
@@ -209,14 +227,17 @@ async function cancelAndReconcile(deps: RetirementDependencies, uid: string, jou
             canceled = await stripe.subscriptions.retrieve(terms.subscriptionId);
         }
     }
+
     requireSafe(canceled.livemode === deps.livemode && canceled.status === 'canceled'
         && stripeId(canceled.customer) === terms.customerId && stripeId(canceled.latest_invoice) === terms.invoiceId,
     'unverified_cancellation_or_invoice');
+
     const [product, invoices] = await Promise.all([
         stripe.products.retrieve(terms.productId),
         stripe.invoices.list({ customer: terms.customerId, created: { gte: Math.floor(journal.startedAt / 1000) }, limit: 100 }),
         assertNoPendingBilling(stripe, terms.customerId),
     ]);
+
     requireSafe(!invoices.has_more && invoices.data.every(invoice => invoice.id === terms.invoiceId),
         'unexpected_invoice_after_grant');
     const projection = subscriptionProjection(db, uid, canceled, [product]);
@@ -225,6 +246,7 @@ async function cancelAndReconcile(deps: RetirementDependencies, uid: string, jou
             getUserDeletionGuardStateInTransaction(db, tx, uid),
             tx.get(ref), tx.get(db.doc(`customers/${uid}`)), tx.get(db.doc(`users/${uid}/system/status`)),
         ]);
+
         requireSafe(!guard.shouldSkip && current.get('lease') === lease && binding.get('stripeId') === terms.customerId
             && status.get('complimentaryProUntil') === journal.expiresAt, 'account_changed');
         tx.set(db.doc(projection.path), projection.data, { merge: true });
@@ -235,17 +257,24 @@ async function cancelAndReconcile(deps: RetirementDependencies, uid: string, jou
 
 export async function retireBasicAccount(deps: RetirementDependencies, uid: string, execute: boolean, now = Date.now()): Promise<BasicRetirementResult> {
     requireSafe(/^[A-Za-z0-9_-]{1,128}$/.test(uid), 'invalid_account');
+
     try {
         const stored = await deps.db.doc(basicRetirementPath(uid)).get();
         let journal = stored.data() as RetirementJournal | undefined;
+
         if (journal?.completed) return { state: 'complete', expiresAt: journal.expiresAt };
+
         if (journal && !execute) return { state: 'resume', expiresAt: journal.expiresAt };
+
         if (!journal) {
             const terms = await inspect(deps, uid, now);
+
             if (!execute) return { state: 'eligible', expiresAt: basicRetirementExpiry(now, terms.accessEnd) };
             journal = await grant(deps, uid, terms, now);
         }
+
         if (!journal.completed) await cancelAndReconcile(deps, uid, journal, now);
+
         return { state: 'complete', expiresAt: journal.expiresAt };
     } catch (error) {
         return { state: 'held', reason: error instanceof RetirementHold ? error.message : 'unverified_external_outcome' };

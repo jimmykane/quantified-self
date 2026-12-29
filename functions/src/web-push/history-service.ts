@@ -17,6 +17,7 @@ export type HistoryPushOutcome = PushOutcome;
 export type HistoryPushDependencies = PushDependencies;
 
 interface Receipt { runId: string; createdAt: number; attemptedAt: number; outcome: HistoryPushOutcome | 'claimed'; }
+
 interface HistoryPushState { attempts: number[]; providers: Record<string, Receipt>; }
 
 export function historyNotificationResult(run: ConnectionHistoryRun): HistoryNotificationResult | null {
@@ -62,6 +63,7 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
   if (expected.id !== runId || !historyNotificationResult(expected)) return;
   const { db } = deps;
   const config = await deps.configuration();
+
   if (!config.enabled) return;
   const runRef = db.doc(`connectionHistoryImports/${runId}`);
   const stateRef = db.doc(`users/${expected.userID}/pushState/historyCompletion`);
@@ -77,6 +79,7 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
       tx.get(runRef), tx.get(metaRef),
       tx.get(db.doc(notificationPreferencePath(expected.userID, 'history_import'))),
     ]);
+
     const run = snapshot.data() as ConnectionHistoryRun | undefined;
     const meta = metaSnapshot.data();
     const preference = readNotificationCategoryPreference(preferenceSnapshot.data());
@@ -107,11 +110,14 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
 
     return { result, browser, automaticBefore: unchanged && started >= 0 ? started : null };
   };
+
   const claim = await db.runTransaction(async tx => {
     const live = await current(tx);
     const state = (await tx.get(stateRef)).data() as HistoryPushState | undefined;
+
     if (!live) return null;
     const previous = state?.providers?.[expected.serviceName];
+
     if (previous && previous.createdAt >= expected.dateCreated) return null;
     const targets = await notificationTargets(db, tx, expected.userID, config, ACTIVITY_PUSH.deviceLimit, live);
 
@@ -129,8 +135,14 @@ export async function sendHistoryCompletion(runId: string, expected: ConnectionH
 
     return { targets, limited };
   });
+
   if (!claim) return;
-  if (claim.limited) { deps.outcome('limited'); return; }
+
+  if (claim.limited) {
+    deps.outcome('limited');
+
+    return;
+  }
 
   const outcomes = await deliverNotifications(expected.userID, 'history_import', claim.targets, deps, config, async (tx, target, origin) => {
     const live = await current(tx, true);

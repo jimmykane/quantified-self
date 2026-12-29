@@ -19,16 +19,20 @@ export function getActiveRevisionProcessingLease(
   const processingOwner = typeof queueItem?.processingOwner === 'string'
     ? queueItem.processingOwner.trim()
     : '';
+
   const processingRevision = typeof queueItem?.processingRevision === 'string'
     ? queueItem.processingRevision.trim()
     : '';
+
   const processingLeaseExpiresAt = Number(queueItem?.processingLeaseExpiresAt || 0);
+
   if (!processingOwner
     || !processingRevision
     || !Number.isFinite(processingLeaseExpiresAt)
     || processingLeaseExpiresAt <= nowMs) {
     return null;
   }
+
   return {
     processingOwner,
     processingRevision,

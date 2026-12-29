@@ -47,6 +47,7 @@ function getErrorMessage(error: unknown): string {
     if (error instanceof Error) {
         return error.message;
     }
+
     return `${error}`;
 }
 
@@ -99,6 +100,7 @@ async function writeWorkerRouteReparseStatus(
 ): Promise<boolean> {
     try {
         await writeRouteReparseStatus(job.uid, job.routeId, payload);
+
         return true;
     } catch (error) {
         if (isRouteReparsePersistenceSkippedForUserDeletionError(error)) {
@@ -107,8 +109,10 @@ async function writeWorkerRouteReparseStatus(
                 uid: job.uid,
                 routeId: job.routeId,
             });
+
             return false;
         }
+
         throw error;
     }
 }
@@ -116,6 +120,7 @@ async function writeWorkerRouteReparseStatus(
 async function assertUserDeletionAllowed(job: SportsLibRouteReparseJob, jobId: string, phase: string): Promise<void> {
     try {
         const deletionGuard = await getUserDeletionGuardState(admin.firestore(), job.uid);
+
         if (!deletionGuard.shouldSkip) {
             return;
         }
@@ -133,6 +138,7 @@ async function assertUserDeletionAllowed(job: SportsLibRouteReparseJob, jobId: s
         if (error instanceof SportsLibRouteReparseSkippedForUserDeletionError) {
             throw error;
         }
+
         throw new UserDeletionGuardReadError(job.uid, 'sports_lib_route_reparse_worker', error);
     }
 }
@@ -140,11 +146,13 @@ async function assertUserDeletionAllowed(job: SportsLibRouteReparseJob, jobId: s
 async function shouldSkipForUserDeletion(job: SportsLibRouteReparseJob, jobId: string, phase: string): Promise<boolean> {
     try {
         await assertUserDeletionAllowed(job, jobId, phase);
+
         return false;
     } catch (error) {
         if (error instanceof SportsLibRouteReparseSkippedForUserDeletionError) {
             return true;
         }
+
         throw error;
     }
 }
@@ -162,17 +170,22 @@ async function processSportsLibRouteReparseTaskRequest(
 
     const jobRef = getJobRef(jobId);
     const snapshot = await jobRef.get();
+
     if (!snapshot.exists) {
         logger.warn(`[sports-lib-route-reparse-worker] Job ${jobId} not found. Skipping.`);
+
         return;
     }
 
     const job = snapshot.data() as SportsLibRouteReparseJob;
     const deleteForUserDeletion = (phase: string) => deleteJobForUserDeletion(jobRef, jobId, job, phase);
+
     if (job.status === 'completed') {
         logger.info(`[sports-lib-route-reparse-worker] Job ${jobId} already completed. Skipping.`);
+
         return;
     }
+
     if (job.status === 'failed'
         && (job.terminalFailure === true || isSportsLibRouteReparseTerminalFailureMessage(getJobLastError(job)))) {
         logger.info('[sports-lib-route-reparse-worker] Job already has a terminal failure. Skipping.', {
@@ -181,18 +194,21 @@ async function processSportsLibRouteReparseTaskRequest(
             routeId: job.routeId,
             lastError: getJobLastError(job),
         });
+
         return;
     }
 
     try {
         if (await shouldSkipForUserDeletion(job, jobId, 'start')) {
             await deleteForUserDeletion('start');
+
             return;
         }
     } catch (error) {
         if (isUserDeletionGuardReadError(error)) {
             await markJobFailed(jobRef, getErrorMessage(error));
         }
+
         throw error;
     }
 
@@ -212,6 +228,7 @@ async function processSportsLibRouteReparseTaskRequest(
 
         if (await shouldSkipForUserDeletion(job, jobId, 'before_status_write')) {
             await deleteForUserDeletion('before_status_write');
+
             return;
         }
 
@@ -224,8 +241,10 @@ async function processSportsLibRouteReparseTaskRequest(
                 terminalFailure: FieldValue.delete(),
                 terminalFailureAt: FieldValue.delete(),
             });
+
             if (!statusWritten) {
                 await deleteForUserDeletion('status_write_skipped');
+
                 return;
             }
 
@@ -247,8 +266,10 @@ async function processSportsLibRouteReparseTaskRequest(
                 terminalFailure: FieldValue.delete(),
                 terminalFailureAt: FieldValue.delete(),
             });
+
             if (!statusWritten) {
                 await deleteForUserDeletion('status_write_skipped');
+
                 return;
             }
 
@@ -278,26 +299,32 @@ async function processSportsLibRouteReparseTaskRequest(
     } catch (error) {
         if (error instanceof SportsLibRouteReparseSkippedForUserDeletionError) {
             await deleteForUserDeletion(error.phase);
+
             return;
         }
+
         if (isUserDeletionGuardReadError(error)) {
             await markJobFailed(jobRef, getErrorMessage(error));
             throw error;
         }
+
         try {
             if (await shouldSkipForUserDeletion(job, jobId, 'before_failure_status_write')) {
                 await deleteForUserDeletion('before_failure_status_write');
+
                 return;
             }
         } catch (guardError) {
             if (isUserDeletionGuardReadError(guardError)) {
                 await markJobFailed(jobRef, getErrorMessage(guardError));
             }
+
             throw guardError;
         }
 
         const errorMessage = getErrorMessage(error);
         const terminalFailure = isSportsLibRouteReparseTerminalFailureMessage(errorMessage);
+
         try {
             const statusWritten = await writeWorkerRouteReparseStatus(job, jobId, {
                 status: 'failed',
@@ -310,14 +337,17 @@ async function processSportsLibRouteReparseTaskRequest(
                     ? FieldValue.serverTimestamp()
                     : FieldValue.delete(),
             });
+
             if (!statusWritten) {
                 await deleteForUserDeletion('failure_status_write_skipped');
+
                 return;
             }
         } catch (statusWriteError) {
             if (isUserDeletionGuardReadError(statusWriteError)) {
                 await markJobFailed(jobRef, getErrorMessage(statusWriteError));
             }
+
             throw statusWriteError;
         }
 
@@ -338,6 +368,7 @@ async function processSportsLibRouteReparseTaskRequest(
                 routeId: job.routeId,
                 error: errorMessage,
             });
+
             return;
         }
 

@@ -8,36 +8,47 @@ const hoisted = vi.hoisted(() => {
     const sourceMetadata = vi.fn();
     const reparseEventFromOriginalFiles = vi.fn();
     const writeReparseStatus = vi.fn();
+
     const isReparsePersistenceSkippedForUserDeletionError = vi.fn((error: unknown) =>
         error instanceof Error && ['EventWriteSkippedForDeletedUserError', 'EventWriteSkippedForDeletedEventError'].includes(error.name));
+
     const isSportsLibReparseTerminalFailureMessage = vi.fn((errorMessage: string) =>
         errorMessage.startsWith('[sports-lib-reparse] Reparse target sports-lib version ')
         || /^Event .* was not found for user .*$/.test(errorMessage)
         || errorMessage.includes('Reparse exceeded safe runtime budget')
         || errorMessage.includes('is too heavy for automatic reparse')
         || errorMessage.includes('Previous heavy reparse attempt did not complete before retry'));
+
     const getSportsLibReparseFailureReason = vi.fn((errorMessage: string) =>
         errorMessage.includes('Reparse exceeded safe runtime budget')
         || errorMessage.includes('is too heavy for automatic reparse')
         || errorMessage.includes('Previous heavy reparse attempt did not complete before retry')
             ? 'TOO_HEAVY_FOR_AUTO_REPARSE'
             : 'REPARSE_FAILED');
+
     const resolveTargetSportsLibVersion = vi.fn(() => '9.0.99');
     const resolveRuntimeSportsLibVersion = vi.fn(() => '9.0.99');
+
     const classifySportsLibReparseVersionDisposition = vi.fn((targetVersion: string, runtimeVersion: string) => {
         if (targetVersion === runtimeVersion) return 'match';
+
         return targetVersion < runtimeVersion ? 'target_superseded' : 'runtime_behind';
     });
+
     const getSportsLibReparseEventDurationMs = vi.fn(() => null);
+
     const isSportsLibReparseDurationHeavy = vi.fn((durationMs: number | null | undefined) =>
         typeof durationMs === 'number' && durationMs >= 24 * 60 * 60 * 1000);
+
     const isSportsLibReparseTooHeavyForAutomaticReparse = vi.fn(() => false);
     const enqueueSportsLibReparseHeavyTask = vi.fn().mockResolvedValue(true);
+
     const getUserDeletionGuardState = vi.fn().mockResolvedValue({
         userExists: true,
         deletionInProgress: false,
         shouldSkip: false,
     });
+
     const runtimeDefaults = {
         enabled: false,
         scanLimit: 200,
@@ -48,6 +59,7 @@ const hoisted = vi.hoisted(() => {
     const jobGet = vi.fn();
     const jobSet = vi.fn().mockResolvedValue(undefined);
     const recursiveDelete = vi.fn().mockResolvedValue(undefined);
+
     const collection = vi.fn((collectionName: string) => ({
         doc: vi.fn((id: string) => ({
             path: `${collectionName}/${id}`,
@@ -55,6 +67,7 @@ const hoisted = vi.hoisted(() => {
             set: jobSet,
         })),
     }));
+
     const eventDocGet = vi.fn().mockResolvedValue({ exists: false, data: () => ({}) });
     const doc = vi.fn(() => ({ get: eventDocGet }));
 
@@ -197,6 +210,7 @@ describe('processSportsLibReparseTask', () => {
         hoisted.resolveRuntimeSportsLibVersion.mockReturnValue('9.0.99');
         hoisted.classifySportsLibReparseVersionDisposition.mockImplementation((targetVersion: string, runtimeVersion: string) => {
             if (targetVersion === runtimeVersion) return 'match';
+
             return targetVersion < runtimeVersion ? 'target_superseded' : 'runtime_behind';
         });
     });
@@ -381,6 +395,7 @@ describe('processSportsLibReparseTask', () => {
         });
         hoisted.reparseEventFromOriginalFiles.mockImplementation(async (_uid, _eventId, options) => {
             await options.beforePersist();
+
             return {
                 status: 'completed',
                 sourceFilesCount: 1,
@@ -421,6 +436,7 @@ describe('processSportsLibReparseTask', () => {
         });
         hoisted.reparseEventFromOriginalFiles.mockImplementation(async (_uid, _eventId, options) => {
             await options.beforePersist();
+
             return {
                 status: 'completed',
                 sourceFilesCount: 1,
@@ -898,10 +914,12 @@ describe('processSportsLibReparseTask', () => {
 
     it.each(['normal', 'heavy'])('recovers a committed skip after interruption on the %s worker', async tier => {
         const sources = [{ path: 'original.fit' }];
+
         const status = { status: 'skipped', reason: 'MONITORING_SOURCE', nonActivitySources: {
             schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources),
             sources: [{ path: 'original.fit', bucket: 'quantified-self-io', generation: '1', md5: 'checksum', sha256: 'hash', kind: 'monitoring' }],
         } };
+
         hoisted.jobGet.mockResolvedValue({ exists: true, data: () => ({ uid: 'u1', eventId: 'e1',
             status: 'processing', processingTier: tier, attemptCount: 1, targetSportsLibVersion: '9.0.99' }) });
         hoisted.eventDocGet.mockResolvedValueOnce({ exists: true, data: () => ({ originalFiles: sources }) })
@@ -916,10 +934,12 @@ describe('processSportsLibReparseTask', () => {
 
     it.each(['normal', 'heavy'])('retries a metadata outage during committed skip recovery on the %s worker', async tier => {
         const sources = [{ path: 'original.fit' }];
+
         const status = { status: 'skipped', reason: 'MONITORING_SOURCE', nonActivitySources: {
             schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources),
             sources: [{ path: 'original.fit', bucket: 'quantified-self-io', generation: '1', md5: 'checksum', sha256: 'hash', kind: 'monitoring' }],
         } };
+
         hoisted.jobGet.mockResolvedValue({ exists: true, data: () => ({ uid: 'u1', eventId: 'e1',
             status: 'processing', processingTier: tier, attemptCount: 1, targetSportsLibVersion: '9.0.99' }) });
         hoisted.eventDocGet.mockResolvedValueOnce({ exists: true, data: () => ({ originalFiles: sources }) })
@@ -934,11 +954,13 @@ describe('processSportsLibReparseTask', () => {
 
     it.each(['normal', 'heavy'])('finishes its committed skip even when the original was replaced before retry (%s)', async tier => {
         const sources = [{ path: 'original.fit' }];
+
         const status = { status: 'skipped', reason: 'ROUTE_SOURCE', targetSportsLibVersion: '9.0.99',
             checkedAt: new Timestamp(100, 2), nonActivitySources: {
                 schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources),
                 sources: [{ path: 'original.fit', bucket: 'quantified-self-io', generation: '1', md5: 'checksum', sha256: 'hash', kind: 'route' }],
             } };
+
         hoisted.jobGet.mockResolvedValue({ exists: true, data: () => ({ uid: 'u1', eventId: 'e1',
             status: 'processing', processingTier: tier, attemptCount: 1, targetSportsLibVersion: '9.0.99',
             updatedAt: new Timestamp(100, 1) }) });
@@ -958,6 +980,7 @@ describe('processSportsLibReparseTask', () => {
                 schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint([{ path: 'original.fit' }]),
                 sources: [{ path: 'original.fit', bucket: 'quantified-self-io', generation: '1', md5: 'checksum', sha256: 'hash', kind: 'route' }],
             } };
+
         hoisted.jobGet.mockResolvedValue({ exists: true, data: () => ({ uid: 'u1', eventId: 'e1',
             status: 'processing', processingTier: 'heavy', attemptCount: 1, targetSportsLibVersion: '9.0.99',
             updatedAt: new Timestamp(100, 2) }) });

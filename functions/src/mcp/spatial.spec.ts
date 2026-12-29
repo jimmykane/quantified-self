@@ -93,6 +93,7 @@ describe('MCP spatial helpers', () => {
       latitudeDegrees: 39.665,
       longitudeDegrees: 20.8537,
     };
+
     expect(boundsMayBeWithinRadius(ioannina, {
       minLatitudeDegrees: 39.6,
       maxLatitudeDegrees: 39.8,

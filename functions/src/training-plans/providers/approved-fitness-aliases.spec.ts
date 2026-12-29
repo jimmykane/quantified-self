@@ -14,6 +14,7 @@ const rows = [
     .map(sport => ({ sport, garmin: 'GENERIC', wahoo: 42 })),
   { sport: ActivityTypes.Pilates, garmin: 'PILATES', wahoo: 42 },
 ];
+
 const recipe = (sport: ActivityTypes): WorkoutStructureV1 => ({ version: 1, sport, nodes: [
   { kind: 'repeat', id: 'round', count: 2, steps: [
     { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 31 }, targets: [], note: 'Original instruction' },
@@ -28,12 +29,14 @@ describe('approved cardio and mobility workout aliases', () => {
     expect(g.artifact.sport).toBe(garmin);
     expect(g.artifact.segments[0].sport).toBe(garmin);
     expect(g.level).toBe(sport === ActivityTypes.Pilates ? 'exact' : 'degraded');
+
     if (sport !== ActivityTypes.Pilates) expect(() => serializeGarminWorkoutV1(source, { name: 'Alias fixture', allowDegraded: false })).toThrow();
     expect(wahooWorkoutSportProfileV1(sport)).toMatchObject({ family: 6, location: 0, workoutType: wahoo, untargetedTimeOnly: true });
     const options = { name: 'Alias fixture', location: 'indoor' as const, allowDegraded: true };
     const w = serializeWahooPlanJsonV1(source, options);
     expect(w.artifact.header).toMatchObject({ workout_type_family: 6, workout_type_location: 0, duration_s: 96 });
     expect(w.artifact.intervals[0]).toMatchObject({ exit_trigger_type: 'repeat', exit_trigger_value: 1 });
+
     if (sport !== ActivityTypes.EllipticalTrainer) expect(() => serializeWahooPlanJsonV1(source, { ...options, allowDegraded: false })).toThrow();
     expect(assessPlannedWorkoutProviderMappingV1('coros', source).level).toBe('unsupported');
     expect(source).toEqual(before);
@@ -48,6 +51,7 @@ describe('approved cardio and mobility workout aliases', () => {
     ]) {
       const source = { version: 1, sport, nodes: [step] };
       expect(assessPlannedWorkoutProviderMappingV1('wahoo', source).level).toBe('unsupported');
+
       if (garmin === 'GENERIC') expect(assessPlannedWorkoutProviderMappingV1('garmin', source).level).toBe('unsupported');
     }
   });

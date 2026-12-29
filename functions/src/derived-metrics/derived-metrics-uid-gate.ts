@@ -8,12 +8,15 @@ const DERIVED_METRICS_UID_ALLOWLIST = new Set<string>();
  */
 export function isDerivedMetricsUidAllowed(uid: string): boolean {
     const normalizedUid = `${uid || ''}`.trim();
+
     if (!normalizedUid) {
         return false;
     }
+
     if (!DERIVED_METRICS_UID_ALLOWLIST.size) {
         return true;
     }
+
     return DERIVED_METRICS_UID_ALLOWLIST.has(normalizedUid);
 }
 

@@ -11,20 +11,25 @@ import { assessTrainingDeliveryMapping } from '../delivery/mapping';
 
 const sports = [ActivityTypes.WeightTraining, ActivityTypes.Kettlebell, ActivityTypes.Calisthenics, ActivityTypes.CoreTraining,
   ActivityTypes.LesMillsCore, ActivityTypes.LesMillsGritStrength, ActivityTypes['LES MILLS BODYPUMP']];
+
 const details = () => parseStrengthWorkoutDetailsV1({ version: 1, workoutId: 'fixture', revision: 1, exercises: [
   { id: 'squat', name: 'Goblet Squat', sets: [{ id: 'set', ending: { kind: 'time', seconds: 31 }, externalLoadKg: 12.5, restAfterSeconds: 17 }] },
 ] });
+
 const coros = { athleteId: 123, workoutId: 456, title: 'Strength fixture', localDate: '2026-10-20',
   lastModifiedDate: '2026-10-20T12:00:00', allowDegraded: true };
 
 describe('complete-prescription strength sport aliases', () => {
   it.each(sports)('preserves %s and requires the complete matching prescription and profile review', sport => {
     const full = details(), recipe = projectStrengthWorkoutToV1(full, sport), before = structuredClone(full);
+
     const workout = { schemaVersion: 1 as const, id: 'fixture', planId: null, title: 'Strength fixture', localDate: '2026-10-20',
       lifecycle: 'planned' as const, revision: 1, createdAtMs: 1, updatedAtMs: 1, structure: recipe };
+
     expect(recipe.sport).toBe(sport);
     expect(strengthProjectionMatchesDetails(recipe, full)).toBe(true);
     expect(parseWorkoutStructureV1(JSON.parse(JSON.stringify(recipe)))).toEqual(recipe);
+
     for (const provider of ['garmin', 'coros', 'wahoo'] as const) {
       expect(assessPlannedWorkoutProviderMappingV1(provider, recipe).level).toBe('unsupported');
       expect(assessPlannedWorkoutProviderMappingV1(provider, recipe, full)).toMatchObject({ level: 'degraded',
@@ -37,6 +42,7 @@ describe('complete-prescription strength sport aliases', () => {
       expect(assessTrainingDeliveryMapping(provider, { ...workout, structure: projectStrengthWorkoutToV1(changed, sport) },
         'destination', 'UTC', changed).digest).not.toBe(assessTrainingDeliveryMapping(provider, workout, 'destination', 'UTC', full).digest);
     }
+
     const suunto = guideMapping(workout, 'destination', 'QS', full);
     expect(suunto.artifact.activities).toEqual(sport === ActivityTypes.Kettlebell ? [63] : sport === ActivityTypes.Calisthenics ? [104] : [23]);
     expect(suunto.artifact.steps.length).toBeGreaterThan(0);

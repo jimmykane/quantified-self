@@ -14,10 +14,13 @@ const hoisted = vi.hoisted(() => {
   const capturedOnRequestOptions = { value: undefined as unknown };
   const capturedFirestoreAdapter = { value: undefined as unknown };
   const capturedStorageAdapter = { value: undefined as unknown };
+
   const mockOnRequest = vi.fn((options: unknown, handler: unknown) => {
     capturedOnRequestOptions.value = options;
+
     return handler;
   });
+
   const mockVerifyIdToken = vi.fn();
   const mockVerifyAppCheckToken = vi.fn();
   const mockEventsCountGet = vi.fn();
@@ -32,6 +35,7 @@ const hoisted = vi.hoisted(() => {
   const mockHasBasicAccess = vi.fn();
   const mockAssertEventWriteUserActive = vi.fn();
   const mockSetEventDocumentIfUserActive = vi.fn();
+
   class MockEventWriteSkippedForDeletedUserError extends Error {
     public readonly name = 'EventWriteSkippedForDeletedUserError';
     public readonly code = 'user_deleted_or_deleting';
@@ -43,6 +47,7 @@ const hoisted = vi.hoisted(() => {
       super(`Skipping event write for user ${userID} during ${phase} because the user is missing or deletion is in progress.`);
     }
   }
+
   const mockEnforceAppCheckFlag = { value: true };
   const mockFITImporter = { getFromArrayBuffer: vi.fn() };
   const mockGPXImporter = { getFromString: vi.fn() };
@@ -221,7 +226,9 @@ vi.mock('../../../shared/functions-manifest', () => ({
 import { uploadActivity } from './upload-activity';
 
 type UploadRequestDouble = Pick<Request, 'method' | 'rawBody' | 'header'>;
+
 type UploadResponseDouble = Pick<Response, 'status' | 'json'>;
+
 type MockUploadResponse = UploadResponseDouble & {
   status: ReturnType<typeof vi.fn>;
   json: ReturnType<typeof vi.fn>;
@@ -250,11 +257,14 @@ function makeRequest(overrides?: {
 
 function makeResponse(): MockUploadResponse {
   const json = vi.fn();
+
   const response = {
     json,
     status: vi.fn(),
   } as MockUploadResponse;
+
   response.status.mockImplementation(() => response);
+
   return response;
 }
 
@@ -267,6 +277,7 @@ async function invokeUploadActivity(
 
 function makeParsedEvent() {
   const activity = { getID: vi.fn(() => null), setID: vi.fn() };
+
   return {
     startDate: new Date('2026-01-10T10:00:00.000Z'),
     name: '',
@@ -395,6 +406,7 @@ describe('uploadActivity', () => {
       const firestoreAdapter = hoisted.capturedFirestoreAdapter.value as {
         setDoc: (path: string[], data: unknown) => Promise<void>;
       };
+
       await firestoreAdapter.setDoc(['users', 'user-1', 'events', 'event-1'], { name: 'blocked event' });
     });
     hoisted.mockSetEventDocumentIfUserActive.mockRejectedValueOnce(
@@ -649,6 +661,7 @@ describe('uploadActivity', () => {
 
   it('should accept lowercase request headers for app check, filename, and extension', async () => {
     const response = makeResponse();
+
     const request: UploadRequestDouble = {
       method: 'POST',
       rawBody: Buffer.from([0x01, 0x02, 0x03]),
@@ -883,10 +896,13 @@ describe('uploadActivity', () => {
     const payload = Buffer.from(new FitEncoder().writeMessage(0, [
       { number: 0, size: 1, baseType: FitBaseType.Enum, value: fileType },
     ]).close());
+
     const sportsLib = await vi.importActual<typeof import('@sports-alliance/sports-lib')>('@sports-alliance/sports-lib');
+
     const parserError: unknown = await sportsLib.EventImporterFIT.getFromArrayBuffer(
       payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength) as ArrayBuffer,
     ).catch((error: unknown) => error);
+
     expect(parserError).toMatchObject({ code: 'PARSING_LIB_ERROR', message: 'FIT file is not an activity file' });
     hoisted.mockFITImporter.getFromArrayBuffer.mockRejectedValueOnce(parserError);
     const response = makeResponse();
@@ -1061,6 +1077,7 @@ describe('uploadActivity', () => {
       userID: string;
       payloadSha256: string;
     });
+
     expect(warnings.map(({ userID }) => userID)).toEqual(['old-user', 'new-user']);
     expect(warnings.map(({ payloadSha256 }) => payloadSha256)).toEqual([
       createHash('sha256').update(rawBody).digest('hex'),
@@ -1145,12 +1162,14 @@ describe('uploadActivity', () => {
       getID: vi.fn(() => null),
       setID: vi.fn(),
     };
+
     const event = {
       startDate: new Date('2026-01-10T10:00:00.000Z'),
       name: '',
       setID: vi.fn(),
       getActivities: vi.fn(() => [routeActivity]),
     };
+
     hoisted.mockGPXImporter.getFromString.mockResolvedValueOnce(event);
 
     const response = makeResponse();
@@ -1178,12 +1197,14 @@ describe('uploadActivity', () => {
       setID: vi.fn(),
       toJSON: vi.fn(() => ({ activityType: 'Course' })),
     };
+
     const event = {
       startDate: new Date('2026-01-10T10:00:00.000Z'),
       name: '',
       setID: vi.fn(),
       getActivities: vi.fn(() => [courseActivity]),
     };
+
     hoisted.mockFITImporter.getFromArrayBuffer.mockResolvedValueOnce(event);
 
     const response = makeResponse();
@@ -1352,12 +1373,14 @@ describe('uploadActivity', () => {
   it('should not regenerate activity ids when the parser already provided them', async () => {
     const response = makeResponse();
     const activity = { getID: vi.fn(() => 'existing-activity-id'), setID: vi.fn() };
+
     const event = {
       startDate: new Date('2026-01-10T10:00:00.000Z'),
       name: '',
       setID: vi.fn(),
       getActivities: vi.fn(() => [activity]),
     };
+
     hoisted.mockFITImporter.getFromArrayBuffer.mockResolvedValueOnce(event);
 
     await invokeUploadActivity(makeRequest({
@@ -1519,6 +1542,7 @@ describe('uploadActivity', () => {
 
   it('should return 400 when fit payload has gzip magic but is not valid gzip data', async () => {
     const response = makeResponse();
+
     const invalidGzipLikeFit = Buffer.from([
       0x1f, 0x8b, // gzip magic
       0x08, 0x00, 0x00, 0x00, 0x00, 0x00, // looks like gzip header start
@@ -1605,6 +1629,7 @@ describe('uploadActivity', () => {
       createBlob(data: Uint8Array): unknown;
       generateID(): string;
     };
+
     const storageAdapter = hoisted.capturedStorageAdapter.value as {
       uploadFile(path: string, data: unknown): Promise<void>;
       getBucketName(): string;
@@ -1667,13 +1692,16 @@ describe('uploadActivity', () => {
   it('uses atomic import preparation and applies live edit preservation to both document kinds', async () => {
     const response = makeResponse();
     await invokeUploadActivity(makeRequest({ headers: { Authorization: 'Bearer token', 'X-Firebase-AppCheck': 'app-check' } }), response);
+
     const adapter = hoisted.capturedFirestoreAdapter.value as {
       prepareTrainingLoad: (event: unknown) => Promise<unknown>;
       setDoc: (path: string[], data: unknown) => Promise<void>;
     };
+
     const parsed = { ...makeParsedEvent(), getID: () => 'saved' };
     await adapter.prepareTrainingLoad(parsed);
     expect(hoisted.mockPrepareTrainingLoad).toHaveBeenCalledWith('user-1', parsed);
+
     for (const kind of ['events', 'activities']) {
       await adapter.setDoc(['users', 'user-1', kind, 'saved'], { creator: { name: 'Parsed' } });
       const transform = hoisted.mockSetEventDocumentIfUserActive.mock.calls.at(-1)![5] as (incoming: object, saved: object) => object;
@@ -1681,6 +1709,7 @@ describe('uploadActivity', () => {
         kind === 'events' ? { name: 'Edited', description: 'Saved', tags: ['Tag'] } : { type: 'Stretching', creator: { name: 'Edited watch' } }))
         .toMatchObject(kind === 'events' ? { name: 'Edited', description: 'Saved', tags: ['Tag'] } : { type: 'Yoga', creator: { name: 'Edited watch' } });
     }
+
     hoisted.mockPrepareTrainingLoad.mockRejectedValueOnce(new Error('deleted or superseded'));
     await expect(adapter.prepareTrainingLoad(parsed)).rejects.toThrow('deleted or superseded');
   });

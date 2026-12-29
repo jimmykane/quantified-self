@@ -16,41 +16,53 @@ import { HEALTH_UNITS } from '../../../shared/health';
 import { DistanceUnits } from '@sports-alliance/sports-lib';
 import { normalizeUserUnitSettings } from '../../../shared/unit-aware-display';
 import { nightlyHealthAccountKey } from '../../../shared/nightly-hrv';
+
 const DAY = 86400000;
+
 vi.mock('firebase-admin', () => ({ firestore: vi.fn() }));
+
 const end = Date.parse('2026-09-10T23:59:59.999Z');
 const input: HrvRangeInput = { uid: 'owner', scopes: ['health:read', 'sleep:read'], startTimeMs: end - 29 * DAY, endTimeMs: end };
+
 function reads(count = 70): HrvRangeReads {
   const documents = Array.from({ length: count }, (_, i) => {
     const time = end - i * DAY;
+
     return { cursor: `private-${i}`, data: { startTimeMs: time - (8 * 60 * 60 * 1000), endTimeMs: time,
       durationSeconds: 8 * 60 * 60, sleepDate: new Date(time).toISOString().slice(0, 10),
       source: { provider: 'SuuntoApp', providerUserId: 'private-account', callbackURL: 'private-url' },
       vitals: { averageHrvMs: 40 + i % 5 }, private: 'private-data' } };
   });
+
   return { fetchUnitSettings: vi.fn().mockResolvedValue(null), activeOwner: vi.fn().mockResolvedValue(true), fetchPage: vi.fn(async (_uid, source, _start, _end, limit, cursor) => {
     if (source === 'health') return [];
     const offset = cursor ? documents.findIndex(doc => doc.cursor === cursor) + 1 : 0;
+
     return documents.slice(offset, offset + limit);
   }) };
 }
+
 describe('MCP shared HRV personal range', () => {
   it('reads canonical duration and Suunto wake-date evidence through the Firestore mask', async () => {
     const encoded = encodeSleepSessionSportsLibData({ durationSeconds: 28800,
       vitals: { averageHrvMs: 42, hrvSampleCount: 96, overnightHrvMs: 44 } } as SleepSession);
+
     const selectedMetrics: Record<string, unknown> = {};
     const selectedFields = new Set<string>();
     const projectedEndTimeMs = Date.parse('2026-09-10T23:30:00.000Z');
+
     const query = {
       where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
       select: vi.fn((...fields: (string | FieldPath)[]) => {
         fields.filter((field): field is string => typeof field === 'string')
           .forEach(field => selectedFields.add(field));
+
         for (const field of Object.values(SLEEP_SPORTS_LIB_METRIC_FIELDS)) {
           if (fields.some(path => path instanceof FieldPath && path.isEqual(new FieldPath('sportsLibData', 'metrics', field)))) {
             selectedMetrics[field] = encoded.sportsLibData!.metrics[field];
           }
         }
+
         return query;
       }),
       get: vi.fn(async () => ({ docs: [{ data: () => ({
@@ -64,6 +76,7 @@ describe('MCP shared HRV personal range', () => {
         sportsLibData: { schemaVersion: encoded.sportsLibData!.schemaVersion, metrics: selectedMetrics },
       }) }] })),
     };
+
     vi.mocked(admin.firestore).mockReturnValue({ collection: () => ({ doc: () => ({ collection: () => query }) }) } as never);
     const deps = reads(0);
     deps.fetchPage = async (...args) => args[1] === 'health' ? [] : firestoreHrvRangeReads.fetchPage(...args);
@@ -161,10 +174,13 @@ describe('MCP shared HRV personal range', () => {
   );
   it('uses the same baseline as the frontend and excludes private neighboring fields', async () => {
     const result = await queryHrvPersonalRange(input, reads());
+
     const observations = Array.from({ length: 70 }, (_, i) => ({ timestampMs: end - i * DAY,
       calendarDate: new Date(end - i * DAY).toISOString().slice(0, 10), value: 40 + i % 5 }));
+
     const expected = calculatePersonalMetricRange(observations, end, { baselineWindowDays: 60,
       baselineMinimumObservationDays: 14, currentWindowDays: 7, currentMinimumObservationDays: 3 });
+
     expect(result.series[0].normalRange).toEqual(expected.normalRange);
     expect(result.series[0].currentAverage).toBe(expected.currentAverage);
     expect(result.series[0].readings).toHaveLength(30);
@@ -209,6 +225,7 @@ describe('MCP shared HRV personal range', () => {
   });
   it('uses the shared wake-date fallback for non-Suunto sleep without accepting malformed dates', async () => {
     const deps = reads(0);
+
     const session = {
       source: { provider: 'GarminAPI', providerUserId: 'private-account' },
       startTimeMs: Date.parse('2026-09-09T20:00:00.000Z'),
@@ -217,6 +234,7 @@ describe('MCP shared HRV personal range', () => {
       isNap: false,
       vitals: { averageHrvMs: 42 },
     };
+
     vi.mocked(deps.fetchPage).mockImplementation(async (_uid, requestedSource) => requestedSource === 'health' ? [] : [
       { cursor: 'missing-date', data: session },
       { cursor: 'malformed-date', data: { ...session, sleepDate: 'not-a-date', vitals: { averageHrvMs: 99 } } },

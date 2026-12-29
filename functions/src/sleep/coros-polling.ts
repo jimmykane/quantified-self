@@ -20,10 +20,12 @@ interface PollWindow {
     pollAtMs: number;
     reconciliation: boolean;
 }
+
 interface PendingPoll extends PollWindow {
     queueId: string;
     dedupeKey: string;
 }
+
 interface PollState {
     bindingKey: string;
     lastSuccessfulEndMs: number | null;
@@ -40,11 +42,14 @@ function validTime(value: unknown, nowMs: number): value is number {
 export function getCOROSPollWindow(nowMs: number, lastSuccessfulEndMs?: unknown, lastReconciledEndMs?: unknown): PollWindow {
     const pollAtMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
     const earliestMs = pollAtMs - SLEEP_SYNC_RECENT_WINDOW_DAYS * DAY_MS;
+
     const reconciliation = !validTime(lastSuccessfulEndMs, pollAtMs)
         || !validTime(lastReconciledEndMs, pollAtMs) || pollAtMs - lastReconciledEndMs >= DAY_MS;
+
     const overlapStartMs = validTime(lastSuccessfulEndMs, pollAtMs)
         ? Math.floor(lastSuccessfulEndMs / DAY_MS) * DAY_MS - DAY_MS
         : earliestMs;
+
     return { startMs: reconciliation ? earliestMs : Math.max(earliestMs, overlapStartMs),
         endMs: pollAtMs + 14 * HOUR_MS, pollAtMs, reconciliation };
 }
@@ -54,6 +59,7 @@ function pendingPoll(value: unknown, lastScheduledSlotMs: unknown): PendingPoll 
     const data = value as PendingPoll;
     // Retain receipts/admission retries from the original UTC-only scheduler.
     const pollAtMs = data.pollAtMs ?? lastScheduledSlotMs;
+
     return /^[a-f0-9]{64}$/.test(data.queueId) && typeof data.dedupeKey === 'string'
         && Number.isSafeInteger(data.startMs) && Number.isSafeInteger(data.endMs)
         && typeof pollAtMs === 'number' && Number.isSafeInteger(pollAtMs)
@@ -74,50 +80,64 @@ export async function enqueueCOROSDailyPoll(userID: string, providerUserId: stri
     const metaRef = user.collection('meta').doc(ServiceNames.COROSAPI);
     const rootRef = db.collection(COROSAPI_ACCESS_TOKENS_COLLECTION_NAME).doc(userID);
     const tokenRef = rootRef.collection('tokens').doc(providerUserId);
+
     const reserved = await db.runTransaction(async tx => {
         if ((await getUserDeletionGuardStateInTransaction(db, tx, userID, nowMs)).shouldSkip) return null;
         const [stateSnapshot, meta, root, token] = await tx.getAll(pollingRef, metaRef, rootRef, tokenRef);
+
         if (!root.exists || !token.exists || !doesServiceDisconnectOperationPermitTokenUse(root.data(), undefined, nowMs)
             || isServiceUnavailableForSyncConnection(meta.data())
             || meta.get('providerUserId') !== providerUserId
             || (token.get('openId') != null && token.get('openId') !== '' && token.get('openId') !== providerUserId)
             || !doesOAuthCredentialGenerationAuthorizeToken(root.data(), token.get('tokenCredentialGeneration'))) return null;
+
         const bindingKey = await generateIDFromParts([userID, providerUserId,
             String(meta.get('connectionStateGeneration') ?? ''), String(token.get('tokenCredentialGeneration') ?? '')]);
+
         const fences = { corosTokenCredentialGeneration: token.get('tokenCredentialGeneration') ?? null,
             corosRootOAuthCredentialGeneration: root.get(ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD) ?? null,
             corosConnectionStateGeneration: meta.get('connectionStateGeneration') ?? null };
+
         const saved = stateSnapshot.data() as PollState | undefined;
         const state = saved?.bindingKey === bindingKey ? saved : undefined;
         const slotMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
+
         if (typeof state?.lastScheduledSlotMs === 'number' && state.lastScheduledSlotMs > slotMs) return null;
         let lastSuccessfulEndMs = validTime(state?.lastSuccessfulEndMs, slotMs) ? state.lastSuccessfulEndMs : null;
         let lastReconciledEndMs = validTime(state?.lastReconciledEndMs, slotMs) ? state.lastReconciledEndMs : null;
         const pending = pendingPoll(state?.pending, state?.lastScheduledSlotMs);
+
         if (pending) {
             const queue = await tx.get(db.collection(SLEEP_SYNC_QUEUE_COLLECTION_NAME).doc(pending.queueId));
+
             if (queue.exists && queue.get('processed') !== true) return null; // Includes retries and active leases.
+
             if (queue.exists && queue.get('resultStatus') === 'success'
                 && queue.get('userID') === userID && queue.get('providerUserId') === providerUserId
                 && queue.get('provider') === SLEEP_PROVIDERS.COROSAPI && queue.get('type') === 'coros_poll'
                 && queue.get('rangeStartMs') === pending.startMs && queue.get('rangeEndMs') === pending.endMs
                 && validTime(pending.pollAtMs, slotMs)) {
                 lastSuccessfulEndMs = Math.max(lastSuccessfulEndMs ?? 0, pending.pollAtMs);
+
                 if (pending.reconciliation) lastReconciledEndMs = Math.max(lastReconciledEndMs ?? 0, pending.pollAtMs);
             }
+
             if (state?.lastScheduledSlotMs === slotMs) {
                 // Recover admission that failed before creating its durable queue row.
                 if (!queue.exists && !(await tx.get(db.collection('failed_jobs').doc(pending.queueId))).exists)
                     return { pending, bindingKey, guards: lifecycleGuards(), fences };
+
                 return null;
             }
         }
+
         const window = getCOROSPollWindow(slotMs, lastSuccessfulEndMs, lastReconciledEndMs);
         const dedupeKey = `coros-routine:${bindingKey}:${slotMs}`;
         const queueId = await generateIDFromParts([SLEEP_PROVIDERS.COROSAPI, 'coros_poll', providerUserId, dedupeKey]);
         const nextPending: PendingPoll = { ...window, queueId, dedupeKey };
         tx.set(pollingRef, { bindingKey, lastSuccessfulEndMs, lastReconciledEndMs,
             lastScheduledSlotMs: slotMs, pending: nextPending });
+
         return { pending: nextPending, bindingKey, guards: lifecycleGuards(), fences };
 
         function lifecycleGuards() {
@@ -133,6 +153,7 @@ export async function enqueueCOROSDailyPoll(userID: string, providerUserId: stri
             ];
         }
     });
+
     if (!reserved) return false;
     await addSleepSyncQueueItem({
         type: 'coros_poll', provider: SLEEP_PROVIDERS.COROSAPI, userID, providerUserId, morningCheckInOrigin: 'live',
@@ -142,5 +163,6 @@ export async function enqueueCOROSDailyPoll(userID: string, providerUserId: stri
         requiredDocumentFieldValues: [...reserved.guards, { documentRef: pollingRef,
             expectedFields: { bindingKey: reserved.bindingKey, lastScheduledSlotMs: reserved.pending.pollAtMs } }],
     });
+
     return true;
 }

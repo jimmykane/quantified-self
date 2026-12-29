@@ -35,6 +35,7 @@ type SleepSyncTaskClass = 'sleep_sync' | 'garmin_health_backfill';
 
 function toDispatchTimestamp(value: unknown): number | null {
     const timestamp = Number(value);
+
     return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : null;
 }
 
@@ -48,14 +49,17 @@ function toDateCreatedTimestamp(value: unknown): number | null {
 
 function toNonEmptyString(value: unknown): string | null {
     const normalized = `${value || ''}`.trim();
+
     return normalized.length > 0 ? normalized : null;
 }
 
 function toSleepProvider(value: unknown): SleepProvider | null {
     const provider = toNonEmptyString(value);
+
     if (!provider) {
         return null;
     }
+
     return Object.values(SLEEP_PROVIDERS).includes(provider as SleepProvider)
         ? provider as SleepProvider
         : null;
@@ -82,6 +86,7 @@ async function resolveFirebaseUserIDForSleepDispatchCandidate(
     providerUserId: string,
 ): Promise<string | null> {
     const lookup = tokenLookupForProvider(provider);
+
     if (!lookup) {
         return null;
     }
@@ -92,6 +97,7 @@ async function resolveFirebaseUserIDForSleepDispatchCandidate(
         .where(lookup.providerUserField, '==', providerUserId)
         .limit(1)
         .get();
+
     return tokenSnapshot.docs[0]?.ref.parent.parent?.id || null;
 }
 
@@ -101,6 +107,7 @@ async function deleteSleepSyncCandidateBeforeDispatch(
 ): Promise<void> {
     try {
         const attempted = doc.data() as Partial<SleepSyncQueueItemInterface>;
+
         const deleted = await deleteSleepQueueRevisionWithTombstone(
             doc.ref,
             doc.id,
@@ -108,10 +115,13 @@ async function deleteSleepSyncCandidateBeforeDispatch(
             SLEEP_SYNC_QUEUE_COLLECTION_NAME,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.DispatcherCleanup,
         );
+
         if (!deleted) {
             logger.info(`[SleepSyncDispatcher] Skipped cleanup for stale queue revision ${doc.id}.`);
+
             return;
         }
+
         logger.info(`[SleepSyncDispatcher] Deleted queue item ${doc.id} instead of dispatching: ${reason}.`);
     } catch (error) {
         logger.error(`[SleepSyncDispatcher] Failed to delete queue item ${doc.id} before dispatch after ${reason}`, error);
@@ -126,34 +136,41 @@ async function shouldDispatchSleepSyncCandidate(
 ): Promise<boolean> {
     if (!provider || !providerUserId) {
         await deleteSleepSyncCandidateBeforeDispatch(doc, 'missing provider identity');
+
         return false;
     }
 
     let resolvedUserID = userID;
+
     if (!resolvedUserID) {
         try {
             resolvedUserID = await resolveFirebaseUserIDForSleepDispatchCandidate(provider, providerUserId);
         } catch (error) {
             logger.error(`[SleepSyncDispatcher] Failed to resolve Firebase uid for queue item ${doc.id}; leaving item undispatched for a future run.`, error);
+
             return false;
         }
 
         if (!resolvedUserID) {
             await deleteSleepSyncCandidateBeforeDispatch(doc, 'provider user no longer resolves to a local token');
+
             return false;
         }
     }
 
     try {
         const deletionGuard = await getUserDeletionGuardState(admin.firestore(), resolvedUserID);
+
         if (!deletionGuard.shouldSkip) {
             return true;
         }
 
         await deleteSleepSyncCandidateBeforeDispatch(doc, `user ${resolvedUserID} is missing or deletion is in progress`);
+
         return false;
     } catch (error) {
         logger.error(`[SleepSyncDispatcher] Failed to check deletion guard for queue item ${doc.id} and user ${resolvedUserID}; leaving item undispatched for a future run.`, error);
+
         return false;
     }
 }
@@ -163,6 +180,7 @@ function isQueueDocumentInTaskClass(
     taskClass: SleepSyncTaskClass,
 ): boolean {
     const isGarminHealthBackfill = doc.data().type === 'garmin_health_backfill';
+
     return taskClass === 'garmin_health_backfill'
         ? isGarminHealthBackfill
         : !isGarminHealthBackfill;
@@ -178,9 +196,11 @@ async function scanSleepSyncQueueTaskClass(
         let query = admin.firestore()
             .collection(SLEEP_SYNC_QUEUE_COLLECTION_NAME)
             .where('processed', '==', false);
+
         if (taskClass === 'garmin_health_backfill') {
             query = query.where('type', '==', 'garmin_health_backfill');
         }
+
         query = query
             .orderBy('dateCreated', 'asc')
             .limit(SLEEP_SYNC_RECONCILIATION_PAGE_SIZE);
@@ -190,12 +210,14 @@ async function scanSleepSyncQueueTaskClass(
         }
 
         const pageSnapshot = await query.get();
+
         if (pageSnapshot.empty) break;
 
         const remainingCapacity = MAX_SLEEP_SYNC_QUEUE_SCAN - matchedDocs.length;
         matchedDocs.push(...pageSnapshot.docs
             .filter(doc => isQueueDocumentInTaskClass(doc, taskClass))
             .slice(0, remainingCapacity));
+
         if (pageSnapshot.docs.length < SLEEP_SYNC_RECONCILIATION_PAGE_SIZE) break;
 
         pageCursor = pageSnapshot.docs[pageSnapshot.docs.length - 1];
@@ -213,10 +235,13 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
         getCloudTaskQueueDepthForQueue(config.cloudtasks.sleepSyncQueue, true),
         getCloudTaskQueueDepthForQueue(config.cloudtasks.garminHealthBackfillQueue, true),
     ]);
+
     reportBackfillDepth?.(pendingGarminHealthBackfillTasks);
+
     if (pendingSleepTasks >= MAX_PENDING_TASKS
         && pendingGarminHealthBackfillTasks >= MAX_PENDING_TASKS) {
         logger.info('[SleepSyncDispatcher] Both task queues are at capacity; skipping dispatch reconciliation.');
+
         return {
             inspected: 0,
             dispatched: 0,
@@ -225,6 +250,7 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
     }
 
     const availableSleepSlots = Math.max(0, MAX_PENDING_TASKS - pendingSleepTasks);
+
     const availableGarminHealthBackfillSlots = Math.max(
         0,
         MAX_PENDING_TASKS - pendingGarminHealthBackfillTasks,
@@ -252,12 +278,15 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             const data = doc.data() as Partial<SleepSyncQueueItemInterface>;
             const provider = toSleepProvider(data.provider);
             const dispatchedToCloudTask = toDispatchTimestamp(data.dispatchedToCloudTask);
+
             const hasRetainedProcessingLease = typeof data.processingOwner === 'string'
                 && data.processingOwner.trim().length > 0
                 && typeof data.processingRevision === 'string'
                 && data.processingRevision.trim().length > 0;
+
             const needsLeaseRecovery = hasRetainedProcessingLease
                 && getActiveRevisionProcessingLease(data, nowMs) === null;
+
             // A task may finish its durable transition and then fail to release
             // the lease, or an older worker may crash after a replacement is
             // installed. Once the 12-minute lease is no longer active, the
@@ -265,6 +294,7 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
             // previous task's timestamp/sentinel marker.
             const isUndispatched = dispatchedToCloudTask === null || needsLeaseRecovery;
             const isStale = !isUndispatched && (nowMs - dispatchedToCloudTask) >= SLEEP_SYNC_REDISPATCH_STALE_MS;
+
             return {
                 doc,
                 isUndispatched,
@@ -283,6 +313,7 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
         .sort((left, right) => {
             const leftPriority = left.isUndispatched ? 0 : (left.isStale ? 1 : 2);
             const rightPriority = right.isUndispatched ? 0 : (right.isStale ? 1 : 2);
+
             if (leftPriority !== rightPriority) {
                 return leftPriority - rightPriority;
             }
@@ -317,11 +348,13 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
 
         try {
             const isGarminHealthBackfill = candidate.type === 'garmin_health_backfill';
+
             if ((isGarminHealthBackfill
                     && garminHealthBackfillDispatched >= availableGarminHealthBackfillSlots)
                 || (!isGarminHealthBackfill && sleepDispatched >= availableSleepSlots)) {
                 continue;
             }
+
             if (!(await shouldDispatchSleepSyncCandidate(
                 candidate.doc,
                 candidate.userID,
@@ -336,9 +369,11 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
                 queueDateCreated: candidate.dateCreated,
                 recoveryTaskKey: `${candidate.needsLeaseRecovery ? 'lease' : 'dispatch'}-${nowMs}`,
             };
+
             const enqueueTask = isGarminHealthBackfill
                 ? enqueueGarminHealthBackfillTask
                 : enqueueSleepSyncTask;
+
             const wasTaskEnqueued = await enqueueTask(
                 candidate.doc.id,
                 candidate.dateCreated,
@@ -347,20 +382,24 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
                     : Math.max(1, Math.ceil((candidate.dispatchAfterMs - Date.now()) / 1000)),
                 taskIdentity,
             );
+
             if (!wasTaskEnqueued) {
                 recordHealthSleepDispatch(candidate.doc.data(), 'failed');
                 logger.info(`[SleepSyncDispatcher] Task not enqueued for ${candidate.doc.id}; leaving dispatch marker unchanged.`);
                 continue;
             }
+
             const userIDForMarker = candidate.userID || (
                 candidate.provider && candidate.providerUserId
                     ? await resolveFirebaseUserIDForSleepDispatchCandidate(candidate.provider, candidate.providerUserId)
                     : null
             );
+
             if (!userIDForMarker) {
                 await deleteSleepSyncCandidateBeforeDispatch(candidate.doc, 'provider user no longer resolves to a local token before dispatch marker');
                 continue;
             }
+
             const markerResult = await markQueueItemDispatchedIfUserActive({
                 queueItemDocument: candidate.doc.ref,
                 queueItemId: candidate.doc.id,
@@ -373,10 +412,13 @@ export async function reconcileSleepSyncQueueDispatches(nowMs = Date.now(), repo
                     dateCreated: taskIdentity.queueDateCreated,
                 }),
             });
+
             if (markerResult !== QueueDispatchMarkerResult.Marked) {
                 continue;
             }
+
             dispatched += 1;
+
             if (isGarminHealthBackfill) {
                 garminHealthBackfillDispatched += 1;
             } else {
@@ -401,13 +443,16 @@ export const dispatchSleepSyncQueue = functions.region('europe-west2').runWith({
     maxInstances: 1,
 }).pubsub.schedule(QUEUE_SCHEDULE).onRun(async () => {
     let backfillDepth: number | undefined;
+
     try {
         const totals = await reconcileSleepSyncQueueDispatches(Date.now(), depth => { backfillDepth = depth; });
+
         try {
             logger.info('[SleepSyncDispatcher] Reconciliation completed', totals);
         } catch {
             // Summary logging must not fail a completed reconciliation.
         }
+
         recordHealthSleepDispatch(undefined, 'completed');
     } catch (error) {
         recordHealthSleepDispatch(undefined, 'failed');

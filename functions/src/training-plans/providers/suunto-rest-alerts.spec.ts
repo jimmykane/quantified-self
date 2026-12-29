@@ -15,17 +15,21 @@ const work: WorkoutStepV1 = {kind:'step',id:'work',purpose:'work',ending:{kind:'
 const rest: WorkoutStepV1 = {kind:'step',id:'rest',purpose:'rest',ending:{kind:'time',seconds:15},targets:[]};
 const settings = defaultSuuntoSwimmingGuideSettings();
 const owner = 'Synthetic QA';
+
 function workout(sport = ActivityTypes.Swimming, nodes: ScheduledWorkoutV1['structure']['nodes'] = [work,rest]): ScheduledWorkoutV1 {
   return {schemaVersion:1,id:'synthetic-rest-alert',planId:null,title:'Rest alerts',localDate:'2026-12-30',
     lifecycle:'planned',revision:1,createdAtMs:1,updatedAtMs:1,structure:{version:1,sport,nodes:structuredClone(nodes)}};
 }
+
 function screens(steps: SuuntoGuideStepV1[]): SuuntoGuideFieldsStepV1[] {
   return steps.flatMap(step=>step.type==='repeat'?step.steps:[step]);
 }
+
 function frozen(value: ScheduledWorkoutV1) {
   const assessment = (value.structure.sport===ActivityTypes.Swimming || value.structure.sport===ActivityTypes.OpenWaterSwimming)
     ? assessSuuntoGuideV15ForRecovery(value,'destination','Europe/Helsinki',owner,undefined,settings)
     : assessSuuntoGuideV13ForRecovery(value,'destination','Europe/Helsinki',owner);
+
   return guidePayloadForRecovery({kind:'upsert',workout:value,destinationKey:'destination',timeZone:'Europe/Helsinki',
     digest:assessment.digest,suuntoSwimmingSettings:settings} as DeliveryOperation,owner)!;
 }
@@ -41,18 +45,22 @@ describe('Suunto native timed Rest countdown alerts',()=>{
       const fields=screens(mapped.steps);
       const rests=fields.filter(step=>step.title.startsWith('Rest'));
       expect(rests.length).toBeGreaterThan(0);
+
       for (const step of rests) expect(step.alerts).toEqual([{type:'default',condition:{type:'stepDuration',value:15},countdown:{type:'standard'}}]);
+
       for (const step of fields.filter(step=>!step.title.startsWith('Rest'))) expect(step.alerts).toBeUndefined();
       const withoutAlerts=structuredClone(mapped);
       screens(withoutAlerts.steps).forEach(step=>delete step.alerts);
       const prior = frozen(value);
       const swimming = [ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(sport);
+
       if (swimming) {
         // V18 changes only this fixture's planned text; execution and alert policy stay intact.
         for (const step of screens(prior.steps)) for (const field of step.fields) {
           if (field.type === 'text' && field.value === 'Plan Prev: 100.0 m') field.value = 'Last 100.0 m';
         }
       }
+
       expect(withoutAlerts).toEqual(prior);
       expect(assessSuuntoGuide(value,'destination','Europe/Helsinki',owner).mappingVersion)
         .toBe(swimming ? 'suunto-guides-v18' : 'suunto-guides-v16');
@@ -64,9 +72,11 @@ describe('Suunto native timed Rest countdown alerts',()=>{
     const old=frozen(value);
     const mapped=guideMapping(value,'destination',owner).artifact;
     expect(screens(mapped.steps).filter(step=>step.alerts).length).toBeGreaterThan(0);
+
     for (const step of screens(mapped.steps)) if (step.alerts) {
       expect(step.alerts).toEqual([{type:'default',condition:{type:'stepDuration',value:seconds},countdown:{type:'standard'}}]);
     }
+
     const withoutAlerts=structuredClone(mapped);
     screens(withoutAlerts.steps).forEach(step=>delete step.alerts);
     expect(withoutAlerts).toEqual(old);
@@ -89,6 +99,7 @@ describe('Suunto native timed Rest countdown alerts',()=>{
   it('retains alert metadata on both incoming early-Lap branches, authored targets and notes',()=>{
     const value=workout(ActivityTypes.Swimming,[work,{...rest,ending:{kind:'time',seconds:15,allowEarlyLap:true},
       targets:[{kind:'heart-rate',mode:'absolute',minimumBpm:80,maximumBpm:120}],note:'Breathe slowly'}]);
+
     const mapped=guideMapping(value,'destination',owner,undefined,undefined,undefined,settings).artifact;
     const rests=screens(mapped.steps).filter(step=>step.title.startsWith('Rest'));
     expect(rests).toHaveLength(2);
@@ -104,6 +115,7 @@ describe('Suunto native timed Rest countdown alerts',()=>{
     const nodes=Array.from({length:10},(_,i)=>({kind:'repeat' as const,id:`repeat-${i}`,count:100,steps:[
       {...work,id:`work-${i}`,ending:{kind:'manual' as const}}, {...rest,id:`rest-${i}`},
     ]}));
+
     const mapped=guideMapping(workout(ActivityTypes.Swimming,nodes),'destination',owner,undefined,undefined,undefined,settings).artifact;
     expect(mapped.steps.some(step=>step.type==='repeat')).toBe(true);
     expect(screens(mapped.steps).filter(step=>step.title.startsWith('Rest')).every(step=>step.alerts?.length===1)).toBe(true);
@@ -115,6 +127,7 @@ describe('Suunto native timed Rest countdown alerts',()=>{
     const strength={version:1 as const,workoutId:'synthetic-rest-alert',revision:1,exercises:[{id:'plank',name:'Plank',sets:[
       {id:'hold',ending:{kind:'time' as const,seconds:20},externalLoadKg:5,restAfterSeconds:15},
     ]}]};
+
     const value=workout(ActivityTypes.StrengthTraining);
     value.structure=projectStrengthWorkoutToV1(strength);
     const before=structuredClone(strength);
@@ -131,12 +144,15 @@ describe('Suunto native timed Rest countdown alerts',()=>{
       name:'A long exercise name requiring abbreviated watch instructions',sets:[
         {id:'set',ending:{kind:'repetitions' as const,repetitions:5},externalLoadKg:45.359237,restAfterSeconds:15},
       ]}]};
+
     const value=workout(ActivityTypes.StrengthTraining);
     value.structure=projectStrengthWorkoutToV1(strength);
     const old=structuredClone(guideMapping(value,'destination',owner,strength,WeightUnits.Pounds).artifact);
     screens(old.steps).forEach(step=>delete step.alerts);
+
     const digest=hashTrainingScheduleRequestPayload({mappingVersion:'suunto-guides-v13',destination:'destination',
       zone:'Europe/Helsinki',owner,strength:strength.exercises,payload:old});
+
     const assessed=assessSuuntoGuide(value,'destination','Europe/Helsinki',owner,strength,WeightUnits.Pounds);
     expect(assessed).toMatchObject({level:'degraded',requiresApproval:true,mappingVersion:'suunto-guides-v16'});
     expect(assessed.compatibleApprovalDigests).toContain(digest);
@@ -151,6 +167,7 @@ describe('Suunto native timed Rest countdown alerts',()=>{
       steps:Array.from({length:11},(_,index)=>({...rest,id:`rest-${index}`,ending:{kind:'time',seconds:15,allowEarlyLap:true},
         targets:[{kind:'heart-rate',mode:'absolute',minimumBpm:80,maximumBpm:120},
           {kind:'speed',mode:'absolute',presentation:'pace',minimumMetersPerSecond:1,maximumMetersPerSecond:2}],note:'A'.repeat(40)}))}]);
+
     expect(Buffer.byteLength(JSON.stringify(frozen(value)))).toBeLessThanOrEqual(256*1024);
     expect(assessSuuntoGuide(value,'destination','Europe/Helsinki',owner)).toMatchObject({level:'unsupported',mappingVersion:'suunto-guides-v16'});
     expect(()=>guideMapping(value,'destination',owner)).toThrow('supported file size');

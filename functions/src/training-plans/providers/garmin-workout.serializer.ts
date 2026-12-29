@@ -21,8 +21,11 @@ import {
 } from './provider-mapping';
 
 export type GarminWorkoutSportV1 = GarminWorkoutSportFamilyV1;
+
 export type GarminWorkoutIntensityV1 = 'REST' | 'WARMUP' | 'COOLDOWN' | 'RECOVERY' | 'ACTIVE';
+
 export type GarminWorkoutDurationTypeV1 = 'TIME' | 'DISTANCE' | 'OPEN' | 'FIXED_REST' | 'REPS';
+
 export type GarminWorkoutTargetTypeV1 = 'SPEED' | 'PACE' | 'HEART_RATE' | 'CADENCE' | 'POWER' | 'POWER_3S' | 'POWER_10S' | 'POWER_30S' | 'OPEN';
 
 interface GarminTargetFieldsV1 {
@@ -107,20 +110,25 @@ function truncateCodePoints(value: string, maximum: number): string {
 
 function requiredText(value: string, label: string): string {
     const normalized = value.trim();
+
     if (normalized.length === 0) throw new Error(`${label} must not be empty.`);
+
     return normalized;
 }
 
 function optionalPositiveSafeInteger(value: number | undefined, label: string): number | undefined {
     if (value === undefined) return undefined;
+
     if (!Number.isSafeInteger(value) || value <= 0) {
         throw new Error(`${label} must be a positive safe integer.`);
     }
+
     return value;
 }
 
 function sportToGarmin(sport: ActivityTypes): GarminWorkoutSportV1 {
     const family = garminWorkoutSportFamilyV1(sport);
+
     if (family) return family;
     throw new Error(`Unsupported Garmin sport reached after compatibility validation: ${sport}.`);
 }
@@ -169,6 +177,7 @@ function absoluteTargetRange(target: WorkoutTargetV1): {
 } {
     if (target.mode === 'garmin-zone') throw new Error('A Garmin zone is not an absolute watt range.');
     const scale = (value: number, percent: number): number => value * percent / 100;
+
     if (target.mode === 'absolute') {
         switch (target.kind) {
             case 'heart-rate':
@@ -229,11 +238,13 @@ function primaryTargetFields(target: WorkoutTargetV1 | undefined, swimming: bool
             targetValueType: null,
         };
     }
+
     if (target.mode === 'garmin-zone') return {
         targetType: powerTargetType(target, 'POWER'), targetValue: target.zone,
         targetValueLow: null, targetValueHigh: null, targetValueType: null,
     };
     const range = absoluteTargetRange(target);
+
     return {
         targetType: powerTargetType(target, range.type),
         targetValue: null,
@@ -253,7 +264,9 @@ function secondaryTargetFields(target: WorkoutTargetV1 | undefined): GarminSecon
             secondaryTargetValueType: null,
         };
     }
+
     const range = absoluteTargetRange(target);
+
     return {
         secondaryTargetType: powerTargetType(target, range.type),
         secondaryTargetValue: null,
@@ -278,14 +291,19 @@ function stepToGarmin(step: CanonicalWorkoutStepV1, stepOrder: number, swimming:
 function structureToGarminNodes(structure: WorkoutStructureV1): GarminWorkoutNodeV1[] {
     let stepOrder = 0;
     const swimming = structure.sport === ActivityTypes.Swimming;
+
     return structure.nodes.map(node => {
         stepOrder += 1;
+
         if (node.kind === 'step') return stepToGarmin(node, stepOrder, swimming);
         const repeatOrder = stepOrder;
+
         const steps = node.steps.map(step => {
             stepOrder += 1;
+
             return stepToGarmin(step, stepOrder, swimming);
         });
+
         return {
             type: 'WorkoutRepeatStep',
             stepOrder: repeatOrder,
@@ -309,6 +327,7 @@ export function serializeGarminStrengthWorkoutV1(
     options: SerializeGarminWorkoutOptionsV1 & { sport?: ActivityTypes },
 ): ProviderSerializationResultV1<GarminWorkoutPayloadV1> {
     const details = parseStrengthWorkoutDetailsV1(detailsValue);
+
     return serializeWorkout(projectStrengthWorkoutToV1(details, options.sport), options, details);
 }
 
@@ -324,12 +343,14 @@ function strengthNodes(details: StrengthWorkoutDetailsV1): GarminWorkoutStepV1[]
             ...garminStrengthExercise(exercise.name)!,
             weightValue: set.externalLoadKg ?? null,
             weightDisplayUnit: set.externalLoadKg === undefined ? null : 'KILOGRAM' });
+
         if (set.restAfterSeconds !== undefined) nodes.push({ type: 'WorkoutStep', stepOrder: nodes.length + 1,
             intensity: 'REST', description: `Rest after ${exercise.name}`, durationType: 'FIXED_REST',
             durationValue: set.restAfterSeconds, durationValueType: null,
             ...primaryTargetFields(undefined, false), ...secondaryTargetFields(undefined),
             exerciseCategory: null, exerciseName: null, weightValue: null, weightDisplayUnit: null });
     }));
+
     return nodes;
 }
 
@@ -338,14 +359,17 @@ function serializeWorkout(structureValue: unknown, options: SerializeGarminWorko
     const structure = parseWorkoutStructureV1(structureValue);
     const workoutName = requiredText(options.name, 'Garmin workout name');
     const authoredDescription = options.description?.trim() ?? '';
+
     // Keep the authored sport visible even though Garmin cannot receive its native profile.
     // Include this prefix in the provider's description limit and degradation review.
     const rawDescription = garminWorkoutSportFamilyV1(structure.sport) === 'GENERIC'
         ? [`Quantified Self sport: ${structure.sport}. Delivered as Garmin Generic; device support varies.`, authoredDescription]
             .filter(Boolean).join('\n\n')
         : authoredDescription;
+
     const ownerId = optionalPositiveSafeInteger(options.ownerId, 'Garmin owner ID');
     const additionalIssues: ProviderSerializationIssueV1[] = [];
+
     if (codePointLength(rawDescription) > 1024) {
         additionalIssues.push({
             severity: 'degraded',
@@ -362,9 +386,11 @@ function serializeWorkout(structureValue: unknown, options: SerializeGarminWorko
         allowDegraded: options.allowDegraded,
         strength,
     });
+
     const sport = sportToGarmin(structure.sport);
     const swimming = sport === 'LAP_SWIMMING';
     const poolLength = structure.poolLength;
+
     const artifact: GarminWorkoutPayloadV1 = {
         ...(ownerId === undefined ? {} : { ownerId }),
         workoutName,
@@ -389,6 +415,7 @@ function serializeWorkout(structureValue: unknown, options: SerializeGarminWorko
             steps: strength ? strengthNodes(strength) : structureToGarminNodes(structure),
         }],
     };
+
     return { ...resolved, artifact };
 }
 
@@ -399,5 +426,6 @@ export function serializeGarminWorkoutScheduleV1(
     if (!Number.isSafeInteger(workoutId) || workoutId <= 0) {
         throw new Error('Garmin workout ID must be a positive safe integer.');
     }
+
     return { workoutId, date: normalizeTrainingLocalDate(localDate) };
 }

@@ -1,33 +1,52 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import type { SleepSession } from '../../../shared/sleep';
 import type { SleepSyncQueueItemInterface } from '../queue/queue-item.interface';
 import { notifyMorningCheckInAfterPersistence } from './morning-check-in-admission';
 import { admitMorningCheckIn, sendMorningCheckIn } from './morning-check-in-service';
 import { automaticPushConfiguration } from './history-consent';
+
 const mocks = vi.hoisted(() => ({ template: vi.fn(), error: vi.fn(), history: vi.fn() }));
+
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
+
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: mocks.template }) }));
+
 vi.mock('firebase-functions/logger', () => ({ error: mocks.error }));
+
 vi.mock('../connection-history/context', () => ({ currentHistoryExecution: mocks.history }));
+
 vi.mock('./morning-check-in-service', () => ({ admitMorningCheckIn: vi.fn(), sendMorningCheckIn: vi.fn() }));
+
 beforeEach(() => { vi.clearAllMocks(); mocks.history.mockReturnValue(undefined); vi.mocked(admitMorningCheckIn).mockResolvedValue('claim'); vi.mocked(sendMorningCheckIn).mockResolvedValue(); });
+
 function input() {
   const now = Date.now();
   const queue = { id: 'queue', type: 'garmin_push', morningCheckInOrigin: 'live', dateCreated: now } as SleepSyncQueueItemInterface;
+
   const session = { id: 'canonical', source: { provider: 'GarminAPI', providerUserId: 'account' },
     sleepDate: new Date(now).toISOString().slice(0, 10), startTimeMs: now - 8 * 3600000, endTimeMs: now - 60000,
     createdAtMs: now, isNap: false, durationSeconds: 28000 } as SleepSession;
+
   return { queue, session };
 }
+
 describe('post-persistence sleep admission', () => {
   it.each(['update', 'history', 'execution history', 'backfill', 'legacy', 'old sleep', 'nap'])('skips %s before configuration or database access', async kind => {
     const { queue, session } = input();
+
     if (kind === 'history') queue.connectionHistoryRunId = 'history';
+
     if (kind === 'execution history') mocks.history.mockReturnValue({});
+
     if (kind === 'backfill') queue.type = 'garmin_health_backfill';
+
     if (kind === 'legacy') delete queue.morningCheckInOrigin;
+
     if (kind === 'old sleep') { session.endTimeMs -= 2 * 86400000; session.startTimeMs -= 2 * 86400000; }
+
     if (kind === 'nap') session.isNap = true;
     await notifyMorningCheckInAfterPersistence('owner', queue, kind === 'update' ? undefined : [session]);
     expect(admitMorningCheckIn).not.toHaveBeenCalled(); expect(mocks.template).not.toHaveBeenCalled();

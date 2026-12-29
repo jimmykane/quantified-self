@@ -10,9 +10,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
     if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
         throw new Error('A loopback Firestore emulator is required.');
     }
+
     const db = new Firestore({ projectId: 'demo-training-library' });
     const uids: string[] = [];
     const nowMs = Date.parse('2026-09-30T10:00:00Z');
+
     const structure = { version: 1 as const, sport: ActivityTypes.Running, nodes: [{ kind: 'step' as const,
         id: 'step-1', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 1800 }, targets: [] }] };
 
@@ -20,6 +22,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
         const uid = `library-${randomUUID()}`; uids.push(uid);
         const ref = db.collection('users').doc(uid);
         await ref.set({ test: true });
+
         return { uid, ref };
     }
 
@@ -30,21 +33,27 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
 
     it('saves a prescription, places it on multiple dates once, and keeps copies independent', async () => {
         const { uid, ref } = await user();
+
         const create = { mutationId: 'create-1', operation: { kind: 'create' as const,
             itemId: 'template-1', title: 'Easy run', structure } };
+
         const created = await mutateWorkoutLibraryForUser(uid, create, { db, nowMs });
         expect(created.item?.revision).toBe(1);
         expect((await ref.collection('trainingPlanState').doc('current')
             .collection('workoutLibraryMutationReceipts').doc(create.mutationId).get())
             .get('expireAt').toMillis()).toBe(nowMs + 30 * 86_400_000);
         expect(await mutateWorkoutLibraryForUser(uid, create, { db, nowMs: nowMs + 1 })).toEqual(created);
+
         const copied = await mutateWorkoutLibraryForUser(uid, { mutationId: 'copy-1', operation: {
             kind: 'copy', itemId: 'template-copy', sourceItemId: 'template-1', expectedSourceRevision: 1,
         } }, { db, nowMs: nowMs + 1 });
+
         expect(copied.item).toMatchObject({ title: 'Easy run copy', revision: 1, status: 'active' });
+
         const place = { mutationId: 'place-1', itemId: 'template-1', expectedTemplateRevision: 1,
             expectedStateRevision: 0, planId: null, expectedPlanRevision: null,
             dates: ['2026-10-01', '2026-10-08', '2026-10-15'], confirmPlanRangeExtension: false };
+
         const placed = await placeWorkoutLibraryForUser(uid, place, { db, nowMs: nowMs + 2 });
         expect(placed.workoutIds).toHaveLength(3);
         expect(placed.stateRevision).toBe(1);
@@ -84,9 +93,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
         await mutateWorkoutLibraryForUser(uid, { mutationId: 'unicode-create', operation: { kind: 'create',
             itemId: 'unicode', title: '🧱'.repeat(60), structure,
         } }, { db, nowMs });
+
         const unicodeCopy = await mutateWorkoutLibraryForUser(uid, { mutationId: 'unicode-copy', operation: {
             kind: 'copy', itemId: 'unicode-copy', sourceItemId: 'unicode', expectedSourceRevision: 1,
         } }, { db, nowMs });
+
         expect(unicodeCopy.item?.title).toBe(new TextDecoder().decode(new TextEncoder().encode(unicodeCopy.item!.title)));
         expect(unicodeCopy.item?.title.endsWith(' copy')).toBe(true);
     });
@@ -100,15 +111,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
         await mutateWorkoutLibraryForUser(uid, { mutationId: 'template-create', operation: {
             kind: 'create', itemId: 'template-1', title: 'Easy run', structure,
         } }, { db, nowMs });
+
         const request = { mutationId: 'plan-place', itemId: 'template-1', expectedTemplateRevision: 1,
             expectedStateRevision: 1, planId: 'plan-1', expectedPlanRevision: 1,
             dates: ['2026-10-02', '2026-10-09'], confirmPlanRangeExtension: false };
+
         await expect(placeWorkoutLibraryForUser(uid, request, { db, nowMs: nowMs + 1 }))
             .rejects.toThrow('requires extending');
         expect((await ref.collection('scheduledWorkouts').get()).empty).toBe(true);
+
         const placed = await placeWorkoutLibraryForUser(uid, {
             ...request, confirmPlanRangeExtension: true,
         }, { db, nowMs: nowMs + 2 });
+
         expect(placed.planRevision).toBe(2);
         expect((await ref.collection('trainingPlans').doc('plan-1').get()).get('endLocalDate')).toBe('2026-10-09');
         expect((await ref.collection('trainingPlans').doc('plan-1').collection('revisions').get()).size).toBe(2);
@@ -120,9 +135,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
 
     it.each([ActivityTypes.StrengthTraining, ...STRENGTH_WORKOUT_SPORT_ALIASES_V1])('places full %s prescriptions and saves them without losing exercises or identity', async sport => {
         const { uid, ref } = await user();
+
         const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat', sets: [
             { id: 'set-1', ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80 },
         ] }] };
+
         const strengthStructure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'template', revision: 1 }, sport);
         await mutateWorkoutLibraryForUser(uid, { mutationId: 'strength-create', operation: {
             kind: 'create', itemId: 'strength-template', title: 'Strength A', structure: strengthStructure, strength,
@@ -131,12 +148,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
             kind: 'update', itemId: 'strength-template', expectedRevision: 1, title: 'Keep complete strength', structure: strengthStructure,
         } }, { db, nowMs: nowMs + 1 })).rejects.toThrow('exercise prescription');
         expect((await ref.collection('workoutLibrary').doc('strength-template').get()).get('strength')).toEqual(strength);
+
         const placed = await placeWorkoutLibraryForUser(uid, {
             mutationId: 'strength-place', itemId: 'strength-template', expectedTemplateRevision: 1,
             expectedStateRevision: 0, planId: null, expectedPlanRevision: null,
             dates: ['2026-10-01', '2026-10-08'], confirmPlanRangeExtension: false,
         }, { db, nowMs: nowMs + 1 });
+
         expect(new Set(placed.workoutIds).size).toBe(2);
+
         for (const workoutId of placed.workoutIds) {
             const snapshot = await ref.collection('scheduledWorkouts').doc(workoutId).get();
             expect(snapshot.get('structure')).toEqual(strengthStructure);
@@ -144,6 +164,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
             expect(details.get('exercises')).toEqual(strength.exercises);
             expect(details.get('workoutId')).toBe(workoutId);
         }
+
         await mutateTrainingScheduleForUser(uid, { mutationId: 'strength-skip', expectedRevisions: [
             { scope: 'state', id: 'current', revision: 1 },
             { scope: 'workout', id: placed.workoutIds[0], revision: 1 },
@@ -151,10 +172,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
         { db, nowMs: nowMs + 2 });
         expect((await ref.collection('scheduledWorkouts').doc(placed.workoutIds[0])
             .collection('strengthDetails').doc('current').get()).get('revision')).toBe(1);
+
         const saved = await mutateWorkoutLibraryForUser(uid, { mutationId: 'strength-save-after-skip', operation: {
             kind: 'save-workout', itemId: 'strength-saved', sourceWorkoutId: placed.workoutIds[0],
             expectedSourceRevision: 2,
         } }, { db, nowMs: nowMs + 3 });
+
         expect(saved.item?.strength).toEqual(strength);
     });
 
@@ -163,15 +186,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('workout library Firestore
         await mutateWorkoutLibraryForUser(uid, { mutationId: 'hundred-create', operation: {
             kind: 'create', itemId: 'template-100', title: 'Base run', structure,
         } }, { db, nowMs });
+
         const dates = Array.from({ length: 100 }, (_, index) => {
             const date = new Date(Date.UTC(2026, 9, 1 + index));
+
             return date.toISOString().slice(0, 10);
         });
+
         const placed = await placeWorkoutLibraryForUser(uid, {
             mutationId: 'hundred-place', itemId: 'template-100', expectedTemplateRevision: 1,
             expectedStateRevision: 0, planId: null, expectedPlanRevision: null,
             dates, confirmPlanRangeExtension: false,
         }, { db, nowMs: nowMs + 1 });
+
         expect(placed.workoutIds).toHaveLength(100);
         expect((await ref.collection('scheduledWorkouts').get()).size).toBe(100);
         expect((await ref.collection('trainingPlanState').doc('current').get()).get('currentWorkoutCount')).toBe(100);

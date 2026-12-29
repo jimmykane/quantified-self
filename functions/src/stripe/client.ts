@@ -43,11 +43,13 @@ export const STRIPE_API_VERSION = '2026-07-29.dahlia' as const;
 
 async function createStripeClient(secretName: 'STRIPE_SECRET_KEY' | 'STRIPE_ADMIN_BILLING_KEY' | 'STRIPE_BILLING_KEY'): Promise<Stripe> {
     const stripeKey = process.env[secretName];
+
     if (!stripeKey) {
         throw new Error(`${secretName} is unavailable to this Function invocation.`);
     }
 
     const { default: StripeClient } = await import('stripe');
+
     return new StripeClient(stripeKey, {
         apiVersion: STRIPE_API_VERSION,
         ...(secretName === 'STRIPE_BILLING_KEY' ? { timeout: 20_000, maxNetworkRetries: 1 } : {}),
@@ -83,6 +85,7 @@ export async function getStripe() {
     if (!stripeInstance) {
         stripeInstance = await createStripeClient('STRIPE_SECRET_KEY');
     }
+
     return stripeInstance as Stripe;
 }
 
@@ -95,13 +98,16 @@ export async function getAdminBillingStripe(): Promise<Stripe> {
     if (!adminBillingStripeInstance) {
         adminBillingStripeInstance = await createStripeClient('STRIPE_ADMIN_BILLING_KEY');
     }
+
     return adminBillingStripeInstance;
 }
 
 /** Native billing credential; independent of the extension and admin gift key. */
 export async function getBillingStripe(): Promise<Stripe> {
     assertLocalBillingEnvironment(process.env);
+
     if (!billingStripeInstance) billingStripeInstance = await createStripeClient('STRIPE_BILLING_KEY');
+
     return billingStripeInstance;
 }
 

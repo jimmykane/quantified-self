@@ -36,6 +36,7 @@ describe('staged Training restore lock', () => {
     it('treats equivalent expected-revision order as one restore intent but retains exact request hashes', () => {
         const replacement = { ...request, mutationId: 'restore-replacement',
             expectedRevisions: [...request.expectedRevisions].reverse() };
+
         expect(stagedRestoreIntentHash(replacement)).toBe(stagedRestoreIntentHash(request));
         expect(hashTrainingScheduleRequestPayload(replacement)).not.toBe(hashTrainingScheduleRequestPayload(request));
         expect(readBulkRestoreLock({ ...lock(), aliases: [{ mutationId: replacement.mutationId,

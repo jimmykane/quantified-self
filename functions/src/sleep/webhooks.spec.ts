@@ -109,6 +109,7 @@ describe('sleep webhooks', () => {
             : summaryType === 'allDayRespiration'
                 ? 'respiration'
                 : summaryType;
+
         return `https://apis.garmin.com/wellness-api/rest/${endpointPath}?uploadStartTimeInSeconds=${start}&uploadEndTimeInSeconds=${start + 60}&token=garmin-token`;
     }
 
@@ -257,6 +258,7 @@ describe('sleep webhooks', () => {
     it('deduplicates and durably batches Garmin callbacks before acknowledgement', async () => {
         hoisted.garminHealthEnabled = true;
         const response = createResponse();
+
         const callbacks = Array.from(
             { length: 251 },
             (_, index) => garminCallbackURL('dailies', 1_760_000_000 + (index * 61)),
@@ -421,9 +423,11 @@ describe('sleep webhooks', () => {
                 unsupportedDirectSummaryCountByFamily: {},
             }),
         );
+
         const telemetry = vi.mocked(logger.info).mock.calls.find(
             ([message]) => message === '[HealthSync][Garmin] Webhook accepted',
         )?.[1];
+
         expect(JSON.stringify(telemetry)).not.toContain('connected-garmin-user');
         expect(JSON.stringify(telemetry)).not.toContain('garmin-token');
         expect(JSON.stringify(telemetry)).not.toContain('test-user-uid');
@@ -547,9 +551,11 @@ describe('sleep webhooks', () => {
 
     it('validates Suunto HMAC before queueing sleep samples', async () => {
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -578,9 +584,11 @@ describe('sleep webhooks', () => {
             name: 'ProviderQueueUserNotConnectedError',
         }));
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -600,9 +608,11 @@ describe('sleep webhooks', () => {
     it('acknowledges scoped Suunto sleep webhooks without queueing when username is not allowed', async () => {
         hoisted.suuntoWebhookTokenMatches = false;
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -623,9 +633,11 @@ describe('sleep webhooks', () => {
         hoisted.allowedUserIDs = [];
         hoisted.suuntoWebhookResolvedUserIDs = ['connected-user-1', 'connected-user-2'];
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -663,9 +675,11 @@ describe('sleep webhooks', () => {
             }))
             .mockResolvedValueOnce({ id: 'active-queue-id' });
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -693,9 +707,11 @@ describe('sleep webhooks', () => {
             .mockResolvedValueOnce({ id: 'first-queue-id' })
             .mockRejectedValueOnce(new Error('cloud tasks unavailable'));
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -717,9 +733,11 @@ describe('sleep webhooks', () => {
         hoisted.suuntoWebhookTokenMatches = false;
         const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-01T12:00:00.000Z'));
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -760,9 +778,11 @@ describe('sleep webhooks', () => {
 
     it('uses nested Suunto sleep identifiers for webhook dedupe keys', async () => {
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -789,9 +809,11 @@ describe('sleep webhooks', () => {
 
     it('uses deterministic payload digests for Suunto samples without explicit identifiers', async () => {
         const rawBody = Buffer.from(JSON.stringify({ type: 'SUUNTO_247_SLEEP_CREATED' }));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -829,6 +851,7 @@ describe('sleep webhooks', () => {
         'SUUNTO_247_RECOVERY_CREATED',
     ])('durably accepts compact canonical ingress for signed %s notifications before fan-out', async (type) => {
         hoisted.suuntoEnabled = false;
+
         const body = {
             type,
             username: 'suunto-user-1',
@@ -837,10 +860,13 @@ describe('sleep webhooks', () => {
                 { timestamp: '2026-08-27T23:50:00.000+03:00', entryData: { HR: 62 } },
             ],
         };
+
         const rawBody = Buffer.from(JSON.stringify(body));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -871,10 +897,13 @@ describe('sleep webhooks', () => {
                     entryData: { HR: heartRate },
                 }],
             };
+
             const rawBody = Buffer.from(JSON.stringify(body));
+
             const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
                 .update(rawBody)
                 .digest('hex');
+
             await receiveSuunto247Data({
                 rawBody,
                 body,
@@ -888,6 +917,7 @@ describe('sleep webhooks', () => {
 
         const notificationDigests = hoisted.persistSuuntoHealthWebhookIngress.mock.calls
             .map(([input]) => input.notificationDigest);
+
         expect(notificationDigests[0]).toBe(notificationDigests[1]);
         expect(notificationDigests[2]).not.toBe(notificationDigests[0]);
         expect(notificationDigests.every(digest => /^[a-f0-9]{64}$/.test(digest))).toBe(true);
@@ -895,15 +925,19 @@ describe('sleep webhooks', () => {
 
     it('returns a retryable response when the single durable Health ingress write fails', async () => {
         hoisted.persistSuuntoHealthWebhookIngress.mockRejectedValueOnce(new Error('firestore unavailable'));
+
         const body = {
             type: 'SUUNTO_247_ACTIVITY_CREATED',
             username: 'suunto-user-1',
             samples: [{ timestamp: '2026-08-27T12:00:00Z' }],
         };
+
         const rawBody = Buffer.from(JSON.stringify(body));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -920,15 +954,19 @@ describe('sleep webhooks', () => {
     it('acknowledges a signed Health notification discarded before ingress persistence', async () => {
         hoisted.persistSuuntoHealthWebhookIngress.mockResolvedValueOnce('permanent_skip');
         const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-01T12:00:00.000Z'));
+
         const body = {
             type: 'SUUNTO_247_ACTIVITY_CREATED',
             username: 'suunto-user-1',
             samples: [{ timestamp: '2026-08-27T12:00:00Z' }],
         };
+
         const rawBody = Buffer.from(JSON.stringify(body));
+
         const signature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(rawBody)
             .digest('hex');
+
         const response = createResponse();
 
         await receiveSuunto247Data({
@@ -988,10 +1026,13 @@ describe('sleep webhooks', () => {
             username: 'suunto-user-1',
             samples: [{ timestamp: '2026-08-27T12:00:00' }],
         };
+
         const malformedRawBody = Buffer.from(JSON.stringify(malformedBody));
+
         const malformedSignature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(malformedRawBody)
             .digest('hex');
+
         const malformedResponse = createResponse();
 
         await receiveSuunto247Data({
@@ -1009,10 +1050,13 @@ describe('sleep webhooks', () => {
             username: 'a'.repeat(513),
             samples: [{ timestamp: '2026-08-27T12:00:00Z' }],
         };
+
         const invalidAccountRawBody = Buffer.from(JSON.stringify(invalidAccountBody));
+
         const invalidAccountSignature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(invalidAccountRawBody)
             .digest('hex');
+
         const invalidAccountResponse = createResponse();
 
         await receiveSuunto247Data({
@@ -1026,9 +1070,11 @@ describe('sleep webhooks', () => {
         expect(hoisted.persistSuuntoHealthWebhookIngress).not.toHaveBeenCalled();
 
         const oversizedRawBody = Buffer.alloc(suuntoWebhookTestInternals.SUUNTO_HEALTH_WEBHOOK_MAX_BYTES + 1, 1);
+
         const oversizedSignature = createHmac('sha256', process.env.SUUNTOAPP_NOTIFICATION_SECRET || '')
             .update(oversizedRawBody)
             .digest('hex');
+
         const oversizedResponse = createResponse();
         await receiveSuunto247Data({
             rawBody: oversizedRawBody,

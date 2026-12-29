@@ -21,6 +21,7 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock('../OAuth2', () => ({ retryInterruptedExplicitDisconnects: hoisted.retryInterruptedExplicitDisconnects }));
+
 vi.mock('../service-disconnect-cleanup', () => ({ retryServiceDisconnectCleanup: hoisted.retryServiceDisconnectCleanup }));
 
 vi.mock('firebase-functions/v2/scheduler', () => ({
@@ -130,6 +131,7 @@ function mockEmptyGraceAndSubscription(): void {
 
 function buildPagedQuery(pages: any[][]) {
   let pageIndex = 0;
+
   return {
     where: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
@@ -193,6 +195,7 @@ describe('retry-pending-service-disconnects', () => {
     const root = { id: 'test-user', data: () => ({
       disconnectState: 'disconnect_pending', disconnectOperationGeneration: 'explicit-operation',
     }) } as any;
+
     const config = { serviceName: ServiceNames.SuuntoApp, collectionName: 'suuntoAppAccessTokens' };
     expect(await retryPendingServiceDisconnectsTestInternals.clearPendingDisconnectRootIfEntitled(config, root)).toBe(false);
     await retryPendingServiceDisconnectsTestInternals.retryPendingDisconnectRoot(config, root);
@@ -332,6 +335,7 @@ describe('retry-pending-service-disconnects', () => {
       id: ServiceNames.WahooAPI,
       ref: buildUserServiceMetaRef(`user-${index}`, ServiceNames.WahooAPI),
     }));
+
     const query = {
       where: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
@@ -339,6 +343,7 @@ describe('retry-pending-service-disconnects', () => {
       startAfter: vi.fn().mockReturnThis(),
       get: vi.fn().mockResolvedValue({ docs }),
     };
+
     const cursorRef = buildCursorRef();
     hoisted.collectionGroup.mockReturnValueOnce(query);
     hoisted.doc.mockImplementation((path: string) => (
@@ -351,6 +356,7 @@ describe('retry-pending-service-disconnects', () => {
       'wahoo_reconnect_release',
       'wahooReconnectReleasePending',
     );
+
     expect(page).toHaveLength(25);
     expect(cursorRef.set).not.toHaveBeenCalled();
 
@@ -369,6 +375,7 @@ describe('retry-pending-service-disconnects', () => {
   it('continues lifecycle repair after its durable document-path cursor', async () => {
     const cursorPath = `users/user-24/meta/${ServiceNames.WahooAPI}`;
     const cursorRef = buildCursorRef({ documentPath: cursorPath });
+
     const query = {
       where: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
@@ -379,6 +386,7 @@ describe('retry-pending-service-disconnects', () => {
         ref: buildUserServiceMetaRef('user-25', ServiceNames.WahooAPI),
       }] }),
     };
+
     hoisted.collectionGroup.mockReturnValueOnce(query);
     hoisted.doc.mockImplementation((path: string) => (
       path === 'pendingServiceDisconnectRetryCursors/lifecycle_wahoo_reconnect_release'
@@ -390,6 +398,7 @@ describe('retry-pending-service-disconnects', () => {
       'wahoo_reconnect_release',
       'wahooReconnectReleasePending',
     );
+
     await retryPendingServiceDisconnectsTestInternals.checkpointLifecycleRepairPage(
       'wahoo_reconnect_release',
       page,
@@ -556,6 +565,7 @@ describe('retry-pending-service-disconnects', () => {
         ],
       }),
     };
+
     const activeSubscriptionQuery = {
       where: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
@@ -565,6 +575,7 @@ describe('retry-pending-service-disconnects', () => {
         docs: [{ data: () => ({ role: 'pro' }) }],
       }),
     };
+
     hoisted.collection
       .mockReturnValueOnce(pendingRootQuery)
       .mockReturnValueOnce(activeSubscriptionQuery);
@@ -585,6 +596,7 @@ describe('retry-pending-service-disconnects', () => {
       id: `free-user-${index}`,
       data: () => ({ disconnectState: 'disconnect_pending' }),
     }));
+
     const pendingRootQuery = buildPagedQuery([firstPageDocs]);
     const cursorRef = buildCursorRef();
     hoisted.collection.mockImplementation((path: string) => {
@@ -628,6 +640,7 @@ describe('retry-pending-service-disconnects', () => {
       id: 'entitled-user',
       data: () => ({ disconnectState: 'disconnect_pending' }),
     };
+
     const pendingRootQuery = buildPagedQuery([[entitledRoot]]);
     const cursorRef = buildCursorRef({ documentId: 'free-user-49' });
     hoisted.collection.mockImplementation((path: string) => {
@@ -669,6 +682,7 @@ describe('retry-pending-service-disconnects', () => {
 
   it('bounds due pending disconnect root scans to one page and stores a cursor', async () => {
     const nextAttemptAt = { toMillis: () => 500 };
+
     const firstPageDocs = Array.from({ length: 50 }, (_, index) => ({
       id: `due-user-${index}`,
       data: () => ({
@@ -676,6 +690,7 @@ describe('retry-pending-service-disconnects', () => {
         disconnectNextAttemptAt: nextAttemptAt,
       }),
     }));
+
     const dueQuery = buildPagedQuery([firstPageDocs]);
     const cursorRef = buildCursorRef();
     hoisted.collection.mockReturnValue(dueQuery);
@@ -708,6 +723,7 @@ describe('retry-pending-service-disconnects', () => {
   it('wraps due pending disconnect root scans when a stored cursor reaches EOF', async () => {
     const cursorNextAttemptAt = { toMillis: () => 500 };
     const wrappedNextAttemptAt = { toMillis: () => 600 };
+
     const wrappedDoc = {
       id: 'due-user-0',
       data: () => ({
@@ -715,14 +731,17 @@ describe('retry-pending-service-disconnects', () => {
         disconnectNextAttemptAt: wrappedNextAttemptAt,
       }),
     };
+
     const dueQuery = buildPagedQuery([
       [],
       [wrappedDoc],
     ]);
+
     const cursorRef = buildCursorRef({
       documentId: 'due-user-49',
       disconnectNextAttemptAt: cursorNextAttemptAt,
     });
+
     hoisted.collection.mockReturnValue(dueQuery);
     hoisted.doc.mockImplementation((path: string) => {
       if (path.startsWith('pendingServiceDisconnectRetryCursors/')) {

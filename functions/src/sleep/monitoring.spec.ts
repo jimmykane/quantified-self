@@ -33,10 +33,12 @@ describe('Health/Sleep operational telemetry', () => {
         expect(chain.limit).toHaveBeenCalledWith(21);
         expect(chain.select.mock.calls[0]).not.toContain('payload');
         expect(chain.select.mock.calls[0]).not.toContain('callbackURL');
+
         for (const [, fields] of vi.mocked(logger.info).mock.calls) expect(fields).toMatchObject({ event: 'queue_sample_unavailable' });
     });
     it('late reads cannot emit a false empty sample after the deadline', async () => {
         vi.useFakeTimers();
+
         try {
             let release!: (value: unknown) => void;
             const pending = new Promise(resolve => { release = resolve; });
@@ -55,6 +57,7 @@ describe('Health/Sleep operational telemetry', () => {
     });
     it('stops token lookups and later candidates when the snapshot finishes after the deadline', async () => {
         vi.useFakeTimers();
+
         try {
             let release!: (value: unknown[]) => void;
             const pending = new Promise<unknown[]>(resolve => { release = resolve; });
@@ -64,8 +67,10 @@ describe('Health/Sleep operational telemetry', () => {
             const candidate = { ref: reference, updateTime, data: () => data };
             const chain = { where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ docs: [candidate, candidate], size: 2 }) };
             const transaction = { getAll: vi.fn().mockReturnValue(pending), get: vi.fn() };
+
             const db = { collection: (name: string) => name === 'sleepSyncQueue' ? chain : reference,
                 runTransaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction)) };
+
             const observing = observeHealthSleepQueue(db as unknown as FirebaseFirestore.Firestore, 0, 10);
             await vi.advanceTimersByTimeAsync(5_000); await observing;
             release([{ exists: true, updateTime, data: () => data }, { exists: true }, { exists: false }, { get: () => undefined }, { exists: true, get: () => undefined }]);
@@ -75,6 +80,7 @@ describe('Health/Sleep operational telemetry', () => {
             expect(reference.collection).not.toHaveBeenCalledWith('tokens');
             expect(db.runTransaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), { readOnly: true });
             expect(logger.info).toHaveBeenCalledTimes(4);
+
             for (const [, fields] of vi.mocked(logger.info).mock.calls) expect(fields.event).toBe('queue_sample_unavailable');
         } finally { vi.useRealTimers(); }
     });

@@ -18,6 +18,7 @@ export const currentHrvRangeSchema = z.strictObject({
 }).refine(value => normalizeReadinessHrvPersonalRange(value) !== null, 'Invalid HRV range evidence');
 
 const nullableNumber = z.number().nullable();
+
 export const currentReadinessHistorySchema = z.strictObject({
   formulaVersion: z.literal(READINESS_FORMULA_VERSION), dayBoundary: z.literal('UTC'),
   asOfDayMs: z.number().int(), generatedAtMs: z.number().int(), historyDays: z.literal(14),

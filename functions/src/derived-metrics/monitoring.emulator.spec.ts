@@ -4,10 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from 'firebase-functions/logger';
 import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metric-kinds';
 import firestoreIndexes from '../../../firestore.indexes.json';
+
 const mocks = vi.hoisted(() => ({ firestore: vi.fn(), enqueue: vi.fn(async () => true) }));
+
 vi.mock('firebase-admin', () => ({ firestore: mocks.firestore }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('../shared/cloud-tasks', () => ({ enqueueDerivedMetricsTask: mocks.enqueue }));
+
 import { observeDerivedMetricsQueue, DERIVED_METRICS_PROBE_FIELDS, DERIVED_METRICS_PROBE_LIMIT } from './monitoring-probe';
 import { markDerivedMetricsDirtyAndMaybeQueue, startDerivedMetricsProcessing, completeDerivedMetricsProcessing,
     failDerivedMetricsProcessing, markDerivedMetricSnapshotsBuilding, markDerivedMetricSnapshotsFailed,
@@ -15,6 +20,7 @@ import { markDerivedMetricsDirtyAndMaybeQueue, startDerivedMetricsProcessing, co
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitoring / real read-only Firestore observation', { timeout: 30_000 }, () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback Firestore emulator required');
     let db: Firestore;
     const uid = 'PRIVATE_OWNER';
@@ -24,8 +30,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
     const user = () => db.doc(`users/${uid}`);
     const coordinator = () => db.doc(`users/${uid}/derivedMetrics/coordinator`);
     const tombstone = () => db.doc(`userDeletionTombstones/${uid}`);
+
     const observations = (event?: string) => vi.mocked(logger.info).mock.calls
         .filter(([message, fields]) => message === '[DerivedMetrics]' && (!event || fields.event === event)).map(([, fields]) => fields);
+
     const sample = (state = 'queued') => observations('queue_sample').find(fields => fields.state === state);
     beforeEach(async () => {
         vi.clearAllMocks(); mocks.enqueue.mockResolvedValue(true);
@@ -34,23 +42,29 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
         await user().set({ private: 'PRIVATE_PROFILE' });
     });
     afterEach(async () => { vi.restoreAllMocks(); await db.terminate(); });
+
     async function seed(patch: Record<string, unknown> = {}, owner = uid) {
         const ref = db.doc(`users/${owner}/derivedMetrics/coordinator`);
         await ref.set({ entryType: 'coordinator', status: 'queued', generation: 4, dirtyMetricKinds: kinds,
             processingMetricKinds: kinds, requestedAtMs: now - hour, startedAtMs: now - hour / 2,
             updatedAtMs: now - 5 * hour, lastError: 'PRIVATE_ERROR', payload: 'PRIVATE_PAYLOAD', ...patch });
+
         return ref;
     }
+
     async function claim() {
         const queued = await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds);
         const started = (await startDerivedMetricsProcessing(uid, queued.generation!))!;
+
         return { generation: queued.generation!, startedAtMs: started.startedAtMs };
     }
+
     it('reports three genuine idle heartbeat groups, not athlete inactivity or retained ready snapshots', async () => {
         await seed({ status: 'idle', updatedAtMs: 1, requestedAtMs: 1 });
         await db.doc(`users/${uid}/derivedMetrics/form`).set({ entryType: 'snapshot', status: 'ready', updatedAtMs: 1, payload: 'PRIVATE_OLD' });
         await observeDerivedMetricsQueue(db, now);
         expect(observations()).toHaveLength(3);
+
         for (const state of ['queued', 'processing', 'failed']) expect(sample(state)).toMatchObject({ pendingSample: 0, ageLowerBoundMs: 0, unknownSample: 0, truncated: false });
     });
     it.each(['queued', 'processing', 'failed'])('observes eligible %s generation timing without writes, source reads or private log fields', async status => {
@@ -69,9 +83,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
     });
     it.each(['missing', 'deleting', 'retry-backoff'])('excludes expected %s without reporting a stalled generation', async reason => {
         await seed(reason === 'retry-backoff' ? { status: 'failed', updatedAtMs: now - 60_000 } : {});
+
         if (reason === 'missing') await db.recursiveDelete(user());
+
         // Re-seed the orphan only to verify the missing-owner fence, never in production.
         if (reason === 'missing') await seed();
+
         if (reason === 'deleting') await tombstone().set({ private: 'PRIVATE_DELETION' });
         await observeDerivedMetricsQueue(db, now);
         expect(observations().some(fields => fields.pendingSample > 0)).toBe(false);
@@ -83,10 +100,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
     });
     it('preserves oldest-update priority and uses generation only to break equal-timestamp ties', async () => {
         await seed({ updatedAtMs: 1, generation: 50 });
+
         for (const [owner, generation] of [['PRIVATE_Z_LOW', 1], ['PRIVATE_A_HIGH', 5]] as const) {
             await db.doc(`users/${owner}`).set({ private: 'PRIVATE_PROFILE' });
             await seed({ updatedAtMs: 2, generation }, owner);
         }
+
         const reads = vi.spyOn(Transaction.prototype, 'getAll');
         await observeDerivedMetricsQueue(db, now);
         expect(reads.mock.calls.map(call => (call[0] as FirebaseFirestore.DocumentReference).path)).toEqual([
@@ -97,10 +116,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
     });
     it('omits generation-less records but keeps present malformed generations unknown', async () => {
         await seed({ generation: 'PRIVATE_INVALID_GENERATION' });
+
         for (const owner of ['PRIVATE_MISSING_GENERATION', 'PRIVATE_VALID']) {
             await db.doc(`users/${owner}`).set({ private: 'PRIVATE_PROFILE' });
             await seed({}, owner);
         }
+
         await db.doc('users/PRIVATE_MISSING_GENERATION/derivedMetrics/coordinator').update({ generation: FieldValue.delete() });
         const reads = vi.spyOn(Transaction.prototype, 'getAll');
         await observeDerivedMetricsQueue(db, now);
@@ -115,12 +136,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
         // Verify the declared index's field-presence invariant against real writer output.
         const indexes = firestoreIndexes.indexes.filter(index => index.collectionGroup === 'derivedMetrics'
             && index.queryScope === 'COLLECTION_GROUP');
+
         expect(indexes).toHaveLength(1);
         const fields = indexes[0].fields.map(field => field.fieldPath);
         expect(fields).toEqual(['entryType', 'status', 'updatedAtMs', 'generation']);
         const hasIndexEntry = (data: FirebaseFirestore.DocumentData) => fields.every(field => Object.hasOwn(data, field));
         const current = await claim();
         const snapshot = db.doc(`users/${uid}/derivedMetrics/${kinds[0]}`);
+
         const expectSnapshotExcluded = async (status: string) => {
             const coordinatorData = (await coordinator().get()).data()!;
             const snapshotData = (await snapshot.get()).data()!;
@@ -130,6 +153,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
             expect(snapshotData).not.toHaveProperty('generation');
             expect(hasIndexEntry(snapshotData)).toBe(false);
         };
+
         expect(await markDerivedMetricSnapshotsBuilding(uid, kinds, current)).toBe(true);
         await expectSnapshotExcluded('building');
         await markDerivedMetricSnapshotsFailed(uid, kinds, new Error('PRIVATE_ERROR'), current);
@@ -181,6 +205,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
         const ref = await seed(); const original = db.runTransaction.bind(db);
         vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (callback, options) => {
             await ref.update({ generation: 5, requestedAtMs: now, updatedAtMs: now });
+
             return original(callback, options);
         });
         await observeDerivedMetricsQueue(db, now);
@@ -195,6 +220,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
         for (let index = 0; index <= DERIVED_METRICS_PROBE_LIMIT; index++) {
             const owner = `PRIVATE_${index}`; await db.doc(`users/${owner}`).set({ private: true }); await seed({}, owner);
         }
+
         const transactions = vi.spyOn(db, 'runTransaction');
         await observeDerivedMetricsQueue(db, now);
         expect(transactions).toHaveBeenCalledTimes(DERIVED_METRICS_PROBE_LIMIT);
@@ -252,7 +278,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
     it('suppresses publication and failure observations if deletion starts before a transaction commits', async () => {
         const current = await claim(); const original = db.runTransaction.bind(db);
         vi.spyOn(db, 'runTransaction').mockImplementationOnce(async (callback, options) => {
-            await tombstone().set({ private: 'PRIVATE_DELETION' }); return original(callback, options);
+            await tombstone().set({ private: 'PRIVATE_DELETION' });
+
+            return original(callback, options);
         });
         expect(await writeDerivedMetricSnapshotsReady(uid, kinds, {}, { claim: current })).toBe(false);
         await failDerivedMetricsProcessing(uid, current.generation, new Error('PRIVATE_ERROR'), kinds, current);
@@ -264,7 +292,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived metrics monitorin
         vi.spyOn(db, 'runTransaction').mockImplementationOnce((callback, options) => original(async tx => {
             const result = await callback(tx); attempts++;
             expect(observations('snapshot_commit')).toHaveLength(0);
+
             if (attempts === 1) throw Object.assign(new Error('Synthetic retriable abort'), { code: 10 });
+
             return result;
         }, options));
         expect(await writeDerivedMetricSnapshotsReady(uid, kinds, {}, { claim: current })).toBe(true);

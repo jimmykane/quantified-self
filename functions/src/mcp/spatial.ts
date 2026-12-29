@@ -23,7 +23,9 @@ export function isValidSpatialPosition(value: unknown): value is SpatialPosition
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return false;
   }
+
   const candidate = value as Record<string, unknown>;
+
   return typeof candidate.latitudeDegrees === 'number'
     && Number.isFinite(candidate.latitudeDegrees)
     && Math.abs(candidate.latitudeDegrees) <= 90
@@ -39,17 +41,21 @@ export function haversineDistanceMeters(
   const firstLatitude = toRadians(first.latitudeDegrees);
   const secondLatitude = toRadians(second.latitudeDegrees);
   const deltaLatitude = secondLatitude - firstLatitude;
+
   const deltaLongitude = toRadians(normalizeLongitudeDeltaDegrees(
     second.longitudeDegrees - first.longitudeDegrees,
   ));
+
   const haversine = Math.sin(deltaLatitude / 2) ** 2
     + Math.cos(firstLatitude)
     * Math.cos(secondLatitude)
     * Math.sin(deltaLongitude / 2) ** 2;
+
   const angularDistance = 2 * Math.atan2(
     Math.sqrt(Math.max(0, haversine)),
     Math.sqrt(Math.max(0, 1 - haversine)),
   );
+
   return EARTH_RADIUS_METERS * angularDistance;
 }
 
@@ -68,6 +74,7 @@ export function boundsMayBeWithinRadius(
   }
 
   const latitudePadding = toDegrees(radiusMeters / EARTH_RADIUS_METERS);
+
   if (
     position.latitudeDegrees < bounds.minLatitudeDegrees - latitudePadding
     || position.latitudeDegrees > bounds.maxLatitudeDegrees + latitudePadding
@@ -83,6 +90,7 @@ export function boundsMayBeWithinRadius(
       Math.abs(bounds.maxLatitudeDegrees),
     ),
   );
+
   const longitudePadding = Math.min(
     180,
     latitudePadding / Math.max(
@@ -90,8 +98,10 @@ export function boundsMayBeWithinRadius(
       Math.cos(toRadians(maximumAbsoluteLatitude)),
     ),
   );
+
   const minimumLongitude = bounds.minLongitudeDegrees - longitudePadding;
   const maximumLongitude = bounds.maxLongitudeDegrees + longitudePadding;
+
   if (maximumLongitude - minimumLongitude >= 360) {
     return true;
   }
@@ -115,10 +125,13 @@ export function findNearestPointOnPolyline(
   ) {
     return null;
   }
+
   const points = [...rawPoints];
+
   if (points.length === 0) {
     return null;
   }
+
   if (points.length === 1) {
     return {
       distanceMeters: haversineDistanceMeters(position, points[0]),
@@ -128,12 +141,14 @@ export function findNearestPointOnPolyline(
   }
 
   let nearest: NearestPolylinePoint | null = null;
+
   for (let index = 0; index < points.length - 1; index += 1) {
     const candidate = nearestPointOnGreatCircleSegment(
       position,
       points[index],
       points[index + 1],
     );
+
     if (!nearest || candidate.distanceMeters < nearest.distanceMeters) {
       nearest = {
         ...candidate,
@@ -141,6 +156,7 @@ export function findNearestPointOnPolyline(
       };
     }
   }
+
   return nearest;
 }
 
@@ -163,6 +179,7 @@ function nearestPointOnGreatCircleSegment(
   end: SpatialPosition,
 ): Omit<NearestPolylinePoint, 'segmentPointIndex'> {
   const segmentAngularDistance = angularDistance(start, end);
+
   if (segmentAngularDistance <= Number.EPSILON) {
     return {
       distanceMeters: haversineDistanceMeters(point, start),
@@ -174,6 +191,7 @@ function nearestPointOnGreatCircleSegment(
   const segmentBearing = initialBearingRadians(start, end);
   const pointBearing = initialBearingRadians(start, point);
   const bearingDelta = pointBearing - segmentBearing;
+
   const alongTrackAngularDistance = Math.atan2(
     Math.sin(startToPointAngularDistance) * Math.cos(bearingDelta),
     Math.cos(startToPointAngularDistance),
@@ -185,6 +203,7 @@ function nearestPointOnGreatCircleSegment(
       position: start,
     };
   }
+
   if (alongTrackAngularDistance >= segmentAngularDistance) {
     return {
       distanceMeters: haversineDistanceMeters(point, end),
@@ -197,6 +216,7 @@ function nearestPointOnGreatCircleSegment(
     segmentBearing,
     alongTrackAngularDistance,
   );
+
   return {
     distanceMeters: haversineDistanceMeters(point, nearestPosition),
     position: nearestPosition,
@@ -213,9 +233,11 @@ function initialBearingRadians(
 ): number {
   const startLatitude = toRadians(start.latitudeDegrees);
   const endLatitude = toRadians(end.latitudeDegrees);
+
   const deltaLongitude = toRadians(normalizeLongitudeDeltaDegrees(
     end.longitudeDegrees - start.longitudeDegrees,
   ));
+
   return Math.atan2(
     Math.sin(deltaLongitude) * Math.cos(endLatitude),
     Math.cos(startLatitude) * Math.sin(endLatitude)
@@ -230,6 +252,7 @@ function destinationPoint(
 ): SpatialPosition {
   const startLatitude = toRadians(start.latitudeDegrees);
   const startLongitude = toRadians(start.longitudeDegrees);
+
   const destinationLatitude = Math.asin(clamp(
     Math.sin(startLatitude) * Math.cos(angularDistanceRadians)
       + Math.cos(startLatitude)
@@ -238,6 +261,7 @@ function destinationPoint(
     -1,
     1,
   ));
+
   const destinationLongitude = startLongitude + Math.atan2(
     Math.sin(bearingRadians)
       * Math.sin(angularDistanceRadians)
@@ -245,6 +269,7 @@ function destinationPoint(
     Math.cos(angularDistanceRadians)
       - Math.sin(startLatitude) * Math.sin(destinationLatitude),
   );
+
   return {
     latitudeDegrees: clamp(toDegrees(destinationLatitude), -90, 90),
     longitudeDegrees: normalizeLongitudeDegrees(toDegrees(destinationLongitude)),
@@ -257,6 +282,7 @@ function normalizeLongitudeDeltaDegrees(value: number): number {
 
 function normalizeLongitudeDegrees(value: number): number {
   const normalized = ((value + 540) % 360) - 180;
+
   return normalized === -180 ? 180 : normalized;
 }
 

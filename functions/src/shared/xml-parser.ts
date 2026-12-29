@@ -6,16 +6,19 @@ export class XmlDOMParser {
   parseFromString(source: string, mimeType = 'application/xml'): Document {
     let invalid = false;
     const reject = () => { invalid = true; };
+
     try {
       const document = new DOMParser({
         errorHandler: { warning: reject, error: reject, fatalError: reject },
       }).parseFromString(source, mimeType);
+
       if (!invalid && document?.documentElement) {
         return document;
       }
     } catch {
       // Keep the original text and parser exception out of queue/log errors.
     }
+
     throw new Error('Invalid XML document');
   }
 }
