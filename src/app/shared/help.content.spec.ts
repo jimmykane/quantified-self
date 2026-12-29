@@ -164,6 +164,8 @@ describe('help.content', () => {
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
+    expect(copy).toContain('On Android, select **Enable on this device** once');
+    expect(copy).not.toMatch(/enable category alerts|test-only devices/i);
     expect(copy).toContain('Opening **Updates** marks them as read.');
     expect(copy).toContain('Only browser alerts require the checkbox for each import');
     expect(copy).toContain('They share the same notification categories and alert limits');

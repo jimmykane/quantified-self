@@ -159,12 +159,12 @@ Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider 
 
 In the signed beta APK, **Enable on this device** under **Settings → Notifications** requests Android permission and
 registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
-on web and in the APK. The row can be disabled from either surface. A self-test opens Notifications when tapped.
+on web and in the APK. Use **Disable on this device** locally or **Disable** next to another device.
+**Send test notification** checks the current device. Tapping the test opens Notifications.
 
-New opt-ins register for all enabled account categories even when activity sync alerts are paused. An account can
-have up to 20 Android installations with category alerts enabled. If all slots are occupied, disable a device marked
-**Category alerts enabled** in **Settings → Notifications**, then retry. Test-only devices use a slot when promoted.
-Previously test-only devices can opt in with **Enable category alerts** under **Settings → Notifications**.
+Each enabled installation follows the account's category settings even when activity sync alerts are paused.
+An account can enable notifications on up to 20 Android devices. If all slots are occupied, disable another
+Android device in **Settings → Notifications**, then retry.
 The activity sync switch controls the Dashboard invitation and new activity alerts.
 The Dashboard offers the invitation to connected accounts with unasked Android permission after other setup prompts
 are cleared. The Android permission request starts when the user selects **Enable on this device**. A single
@@ -188,9 +188,11 @@ confirms invalidation. An old account's device row can remain until Firestore cl
 account can remove the row from the web device list.
 
 The private leaf is `users/{uid}/androidPushRegistrations/{installationId}`. Each opt-in uses a fresh installation
-ID. Token rotation changes the generation and preserves the installation ID and the optional `activitySync: true`
-consent. Older test-only registrations remain eligible for tests and can opt into category alerts without replacing
-their token. The enrollment callable reserves a slot and writes consent after Android permission and channel creation.
+ID. Token rotation changes the generation and preserves the installation ID and the existing enrollment marker
+`activitySync: true`. On startup or resume, the app checks the signed-in installation, Android permission and
+server registration. For an older registration missing the marker, the app refreshes the token if needed and
+creates the notification channels. It then calls the enrollment function with the installation ID and current
+generation only. This reserves a slot without recreating a remotely disabled registration or prompting again.
 Owner-only Firestore Rules validate existing registration updates and bound device-list reads. Impersonated
 sessions cannot access the registration. The existing recursive
 account deletion removes it. Device tokens must stay out of logs, analytics, screenshots and UI.
@@ -217,7 +219,7 @@ Also verify permission denial, web disable, sign-out and switch behavior before 
 additional notification categories.
 
 For activity-sync release, follow the [sender rollout](web-push-notifications.md#android-activity-sync-rollout).
-On a signed Android build, verify allow and deny on a fresh install, a test-only device upgrade, browser opt-in on
+On a signed Android build, verify allow and deny on a fresh install, an existing registration after an update, browser opt-in on
 the same account, account-wide dismissal, and tap routing for a single activity and a grouped alert with the APK
 foregrounded, backgrounded and closed. Also verify category opt-out, Android permission revocation, remote device
 disable, sign-out and account switching before broader activation.

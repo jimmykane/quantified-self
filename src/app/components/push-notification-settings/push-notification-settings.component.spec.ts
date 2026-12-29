@@ -29,12 +29,7 @@ function createPushMock() {
 }
 
 const push = createPushMock();
-const androidPush = {
-  ...createPushMock(),
-  categoryAlertsEnabled: signal(false),
-  canEnableCategoryAlerts: signal(false),
-  enableCategoryAlerts: vi.fn(),
-};
+const androidPush = createPushMock();
 const categoryEnabled = signal(true);
 const preferences = { status: signal('ready'), saving: signal<string | null>(null), message: signal(''), canEdit: signal(true), reloadRequired: signal(false),
   categories: computed(() => NOTIFICATION_CATEGORIES.map(category => ({ ...category, enabled: categoryEnabled() }))),
@@ -61,9 +56,7 @@ beforeEach(() => {
     service.disable.mockResolvedValue(true);
   }
 
-  androidPush.categoryAlertsEnabled.set(false);
-  androidPush.canEnableCategoryAlerts.set(false);
-  androidPush.enableCategoryAlerts.mockResolvedValue(true);
+  androidPush.sendTest.mockResolvedValue(true);
   devices.devices.set([device]); devices.status.set('ready'); devices.saving.set(null); devices.message.set('');
   devices.canManage.set(true); devices.canReload.set(true); devices.hasMore.set(false); devices.loadingMore.set(false);
   devices.disable.mockResolvedValue(true); devices.reload.mockResolvedValue(undefined);
@@ -140,24 +133,34 @@ describe('notification Settings', () => {
     expect(haptics.success).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps test notifications and the category alert upgrade available in Android Settings', async () => {
+  it('shows one control for the current Android device and lets the user send a test', async () => {
     TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
     androidPush.state.set('enabled');
     androidPush.registered.set(true);
     androidPush.canEnable.set(false);
     androidPush.canDisable.set(true);
     androidPush.canTest.set(true);
-    androidPush.canEnableCategoryAlerts.set(true);
+    androidPush.message.set('Notifications enabled on this device.');
+    devices.devices.set([
+      { ...device, transport: 'android', label: 'Quantified Self on Android', site: 'Beta' },
+      { ...device, current: false },
+    ]);
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
     const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
-    expect(fixture.nativeElement.textContent).toContain('Test notifications are enabled on this device');
-    expect(buttons.find(button => button.textContent.includes('Send test notification'))?.disabled).toBe(false);
+    const rows = fixture.nativeElement.querySelectorAll('.notification-device-row');
+
+    expect(fixture.nativeElement.querySelectorAll('app-notification-device-controls [role="status"]')).toHaveLength(1);
+    expect(fixture.nativeElement.textContent).toContain('Notifications enabled on this device.');
+    expect(fixture.nativeElement.textContent).not.toMatch(/category alerts|test notifications only/i);
+    expect(buttons).toHaveLength(2);
     expect(buttons.find(button => button.textContent.includes('Disable on this device'))?.disabled).toBe(false);
-    buttons.find(button => button.textContent.includes('Enable category alerts'))!.click();
+    expect(rows[0].querySelector('button')).toBeNull();
+    expect(rows[1].querySelector('button').disabled).toBe(false);
+    buttons.find(button => button.textContent.includes('Send test notification'))!.click();
     await fixture.whenStable();
-    expect(androidPush.enableCategoryAlerts).toHaveBeenCalledOnce();
+    expect(androidPush.sendTest).toHaveBeenCalledOnce();
     expect(androidPush.enable).not.toHaveBeenCalled();
     expect(push.enable).not.toHaveBeenCalled();
     expect(preferences.setEnabled).not.toHaveBeenCalled();
