@@ -141,6 +141,15 @@ describe('group benchmark evidence', () => {
     expect(completed.findings.find(finding => finding.id === distance.id)?.interpretation).toBe(expected);
     expect(completed.metrics.find(metric => metric.type === 'Distance')?.interpretation).toBe(expected);
   });
+  it.each(['findings', 'metrics'] as const)('recovers an entirely empty %s section from evidence', section => {
+    const input = request(), output = interpretationFor(input);
+    output[section] = [];
+    const completed = completeBenchmarkInterpretation(output, input);
+    expect(completed.summary).toBe(output.summary);
+    expect(completed.metrics).toHaveLength(input.evidence.metrics.length);
+    expect(completed.findings.length).toBeGreaterThanOrEqual(input.evidence.metrics.length);
+    expect(() => validateBenchmarkInterpretation(completed, input.evidence)).not.toThrow();
+  });
   it('fails instead of inventing an AI analysis when no usable response is returned', () => {
     const input = request();
     expect(() => completeBenchmarkInterpretation({ summary: 'D99', metrics: [], findings: [] }, input)).toThrow('insufficient usable analysis');

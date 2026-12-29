@@ -55,7 +55,7 @@ function requiredFindings(evidence: BenchmarkEvidence): BenchmarkFinding[] {
 }
 
 const partialInterpretationSchema = z.strictObject({
-  summary: z.unknown(), metrics: z.array(z.unknown()).max(32), findings: z.array(z.unknown()).max(80),
+  summary: z.unknown(), metrics: z.array(z.unknown()).max(32).default([]), findings: z.array(z.unknown()).max(80).default([]),
 });
 
 // The measured finding determines this wording. Never invent device accuracy, causes, or readings.
@@ -115,7 +115,7 @@ export function completeBenchmarkInterpretation(parsed: PartialBenchmarkInterpre
   const validSummary = summaryText && validInterpretationAliases(summaryText, evidence.offsets.map((_, index) => index));
   const summary = validSummary ? summaryText : [...validFindings.values(), ...validMetrics.values()].slice(0, 2).map(item => item.interpretation).join(' ');
 
-  if (!summary || !validFindings.size || !validMetrics.size) throw new Error('The model returned insufficient usable analysis.');
+  if (!summary || (!validFindings.size && !validMetrics.size)) throw new Error('The model returned insufficient usable analysis.');
 
   const required = requiredFindings(evidence);
   const requiredIds = new Set(required.map(finding => finding.id));
