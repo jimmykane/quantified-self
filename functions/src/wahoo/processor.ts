@@ -31,7 +31,7 @@ import { ACTIVITY_SYNC_ROUTES, ACTIVITY_SYNC_ROUTE_IDS } from '../../../shared/a
 import { assertAllowedWahooFileUrl, downloadWahooFITFile } from './file-download';
 import { getTokenData } from '../tokens';
 import { requestWahooAPI, WahooAPIRequestError } from './auth/api';
-import { parseWahooIdentifier, parseWahooWorkout } from './workout-payload';
+import { hasCurrentWahooThirdPartySummary, parseWahooIdentifier, parseWahooWorkout, wahooWorkoutSummarySourceSchema } from './workout-payload';
 import { getWahooErrorLogDetails, getWahooRetryError } from './error-details';
 import { PROVIDER_CLOUD_TASK_RETRY_CONFIG } from '../shared/queue-config';
 import {
@@ -252,6 +252,14 @@ export async function processWahooWorkoutQueueItem(
 
         return await completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
           resultStatus: 'skipped', skippedReason: 'wahoo_recording_unavailable',
+        }, false, assertRecoveryCurrent);
+      }
+
+      const summarySource = wahooWorkoutSummarySourceSchema.safeParse(workout.workout_summary);
+
+      if (summarySource.success && hasCurrentWahooThirdPartySummary(summarySource.data, queueItem.summaryUpdatedAt)) {
+        return await completeWahooWorkoutQueueRevision(queueItem, processingOwner, {
+          resultStatus: 'skipped', skippedReason: 'wahoo_third_party_recording',
         }, false, assertRecoveryCurrent);
       }
 

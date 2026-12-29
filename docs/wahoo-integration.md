@@ -253,6 +253,11 @@ application quota cooldown. Only an allowlisted, changed file URL for the same s
 can be persisted. Newer revisions follow the existing queue admission/lease path; same-revision replacements
 are saved before one additional download attempt. The original workout identity and history provenance are retained.
 
+If the exact workout now has a current summary attributed to a third-party fitness app (`fitness_app_id > 1000`),
+the worker commits `wahoo_third_party_recording` through the same account and revision guards and completes the
+history child as an intentional exclusion. No replacement FIT download, event write or fan-out is needed.
+The existing third-party eligibility filter remains in webhook and history admission.
+
 An explicitly null workout summary may be temporary. After two consecutive authenticated observations on separate
 normal retry attempts at least one configured minimum retry interval apart, the worker commits `wahoo_recording_unavailable`. History keeps scanning and reports
 that recordings were skipped. An early redispatch preserves the original observation and retry count while releasing
