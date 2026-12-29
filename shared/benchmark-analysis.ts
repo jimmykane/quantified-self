@@ -82,12 +82,6 @@ export const benchmarkInterpretationSchema = z.strictObject({
   findings: z.array(z.strictObject({ id: findingSchema.shape.id, interpretation: z.string().min(1).max(350) })).min(1).max(40),
 });
 
-export function benchmarkInterpretationJSONSchema() {
-  return z.toJSONSchema(benchmarkInterpretationSchema, { target: 'draft-7', override: ({ jsonSchema }) => {
-    for (const key of ['pattern', 'minLength', 'maxLength', 'minItems', 'maxItems'] as const) delete jsonSchema[key];
-  } });
-}
-
 export type BenchmarkMetric = z.infer<typeof metricSchema>;
 
 export type BenchmarkPair = z.infer<typeof pairSchema>;
@@ -129,6 +123,10 @@ export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): Ben
 
 
   const types = new Set(evidence.metrics.map(metric => metric.type));
+
+  const findingTypes = new Set(evidence.findings.map(finding => finding.type));
+
+  if (evidence.metrics.some(metric => !findingTypes.has(metric.type))) throw new Error('Missing metric evidence.');
 
   if (types.size !== evidence.metrics.length || new Set(evidence.findings.map(finding => finding.id)).size !== evidence.findings.length) {
     throw new Error('Duplicate metric or evidence identifier.');
@@ -190,7 +188,7 @@ export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): Ben
   return request;
 }
 
-function validInterpretationAliases(text: string, devices: readonly number[]): boolean {
+export function validInterpretationAliases(text: string, devices: readonly number[]): boolean {
   const allowed = new Set(devices.map(device => `D${device + 1}`));
   const aliases = [...text.matchAll(/\bD[0-9]+\b/gi)].map(match => match[0].toUpperCase());
 

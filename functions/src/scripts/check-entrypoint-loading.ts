@@ -515,6 +515,13 @@ function probe(targetArgument: string): void {
     if (runtimeTarget === 'processMailOutbox' && (path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/') || path.includes('/lib/functions/src/admin/'))) return true;
 
+    if ((runtimeTarget === 'scheduleSuuntoSleepSync' || runtimeTarget === 'scheduleSuuntoHealthSync') && (
+      path.includes('/node_modules/@sports-alliance/sports-lib/')
+      || path.includes('/node_modules/@google-cloud/tasks/')
+      || path.endsWith('/lib/functions/src/sleep/queue.js')
+      || path.endsWith('/lib/functions/src/sleep/coros-polling.js')
+    )) return true;
+
     if (runtimeTarget === 'observeDerivedMetricsHealth' && (
       path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/')

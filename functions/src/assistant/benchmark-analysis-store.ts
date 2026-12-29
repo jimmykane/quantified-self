@@ -9,6 +9,7 @@ import {
 import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
 import { DataDistance, DataGNSSDistance, DataRRRMSSD } from '@sports-alliance/sports-lib/metrics';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
+import { finalizeAssistantQuotaReservationInTransaction, type AssistantQuotaReservation } from './quota';
 
 const RECEIPT_RETENTION_MS = 7 * 86_400_000;
 
@@ -27,7 +28,8 @@ interface State {
 export interface BenchmarkAnalysisStore {
   begin(uid: string, request: BenchmarkAnalysisRequest): Promise<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>;
   assertActive(uid: string, request: BenchmarkAnalysisRequest, token: string): Promise<void>;
-  finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: BenchmarkSavedAnalysis | null): Promise<void>;
+  finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: BenchmarkSavedAnalysis, reservation: AssistantQuotaReservation): Promise<void>;
+  finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: null): Promise<void>;
 }
 
 function requireActive(state: State, request: BenchmarkAnalysisRequest, token: string, eventCreatedAt: number, now: number): void {
@@ -53,7 +55,8 @@ function validateTotals(request: BenchmarkAnalysisRequest, snapshots: FirebaseFi
 
 export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now): BenchmarkAnalysisStore {
   async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
-    action: (state: State, eventCreatedAt: number, now: number) => { value: T; write?: boolean }): Promise<T> {
+    action: (state: State, eventCreatedAt: number, now: number) => { value: T; write?: boolean },
+    beforeWrite?: (database: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>): Promise<T> {
     const database = db();
     const event = database.doc(`users/${uid}/events/${request.eventId}`);
     const metadata = event.collection('metaData').doc('benchmarkAnalysis');
@@ -92,6 +95,7 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
           throw new HttpsError('resource-exhausted', 'The comparison analysis is too large. Choose fewer recordings.');
         }
 
+        await beforeWrite?.(database, tx);
         tx.set(metadata, value);
       }
 
@@ -131,7 +135,9 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
 
       return { value: undefined };
     }),
-    finish: (uid, request, token, response) => transaction(uid, request, (state, eventCreatedAt, now) => {
+    finish: (uid, request, token, response, reservation?: AssistantQuotaReservation) => transaction(uid, request, (state, eventCreatedAt, now) => {
+      if (response && (!reservation || reservation.userID !== uid)) throw new HttpsError('internal', 'Analysis allowance is unavailable.');
+
       requireActive(state, request, token, eventCreatedAt, now);
       const receipt = state.receipts.find(item => item.id === request.requestId);
 
@@ -142,6 +148,8 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
       state.pending = null;
 
       return { value: undefined, write: true };
-    }),
+    }, reservation && response ? async (database, tx) => {
+      await finalizeAssistantQuotaReservationInTransaction(database, tx, reservation);
+    } : undefined),
   };
 }

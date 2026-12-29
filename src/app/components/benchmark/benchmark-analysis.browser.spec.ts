@@ -339,7 +339,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate(`document.body.innerText.includes('The previous analysis could not be recovered.') && document.body.innerText.includes('Generate again · 1 credit') && !document.body.innerText.includes('Check analysis status')`), 'terminal receipt offers a fresh generation');
     expect(await evaluate(`document.body.dataset.benchmarkRequestId`)).toBe(terminalId);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('3');
-    await waitFor(() => evaluate(`document.body.innerText.includes('17 Assistant credits remaining')`), 'terminal replay did not debit another credit');
+    await waitFor(() => evaluate(`document.body.innerText.includes('18 Assistant credits remaining')`), 'failed generation and terminal replay used no credits');
     await screenshot('12b-terminal-receipt-phone');
     await click('Generate again');
     await finishStage('prepare', 'Preparing recordings…');
