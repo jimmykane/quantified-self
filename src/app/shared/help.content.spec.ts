@@ -164,6 +164,9 @@ describe('help.content', () => {
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
+    expect(copy).toContain('On Android, select **Enable on this device** once');
+    expect(copy).toContain('marked **Uses a device slot**');
+    expect(copy).not.toMatch(/enable category alerts|test-only devices/i);
     expect(copy).toContain('Opening **Updates** marks them as read.');
     expect(copy).toContain('Only browser alerts require the checkbox for each import');
     expect(copy).toContain('They share the same notification categories and alert limits');
@@ -510,7 +513,7 @@ describe('help.content', () => {
     expect(copy).toContain('**Send activities** in Overview when signed in');
     expect(copy).toContain('**Help & support** for Help, Release Notes');
     expect(copy).toContain('the installed app version at the bottom of **Help & support**');
-    expect(copy).toContain('**Account & settings**, **Connectivity**, **Subscription**, **Appearance**');
+    expect(copy).toContain('**Account & settings**, **Notifications**, **Connectivity**, **Subscription**, **Appearance**');
     expect(copy).toContain('When signed out, **Appearance** has its own row.');
   });
 
@@ -528,6 +531,7 @@ describe('help.content', () => {
       '**Untagged**', '**7 days**', 'previous six local calendar days', 'selected-row bulk actions',
       '**Next** and **Previous**', 'matching total within that date range', 'do not start new event queries', 'shared table preferences',
       'saved tag remains available', '**Refresh activities**', 'Generated timestamp names are hidden',
+      'default **New Event** name is also hidden',
       '**All dates** is the last option and shows a warning', '**Keep current range** to cancel without reloading',
       'Saved All dates links also require confirmation', '**Custom dates**', 'Both dates are included',
       'compact date button opens the presets', 'The button shows your selected dates', '**×** clear button',

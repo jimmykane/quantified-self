@@ -1,6 +1,6 @@
 import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
-import { Component, computed, inject, Injector, input } from '@angular/core';
+import { Component, computed, DOCUMENT, inject, Injector, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -148,6 +148,17 @@ export class SideNavComponent {
     }
 
     this.sideNav.close();
+  }
+
+  public openNotifications(inSettings: boolean, alreadyActive: boolean): void {
+    this.sideNav.close();
+
+    // Shell navigation handles feedback for changes of path, but not a section change.
+    if (inSettings && !alreadyActive) this.selectionFeedback();
+
+    if (alreadyActive) {
+      this.injector.get(DOCUMENT).getElementById('settings-notifications-title')?.scrollIntoView?.({ block: 'start' });
+    }
   }
 
   public openCompareFilesFromNav(): void {

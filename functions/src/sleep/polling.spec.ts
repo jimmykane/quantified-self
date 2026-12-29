@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { SLEEP_PROVIDERS } from '../../../shared/sleep';
 
@@ -28,15 +28,7 @@ const hoisted = vi.hoisted(() => ({
     suuntoRootLimit: vi.fn(),
     suuntoRootGet: vi.fn(),
     suuntoTokenOrderBy: vi.fn(),
-    scheduledOptions: new Map<unknown, unknown>(),
     installedTokenDocs: [] as MockTokenDocument[],
-}));
-
-vi.mock('firebase-functions/v2/scheduler', () => ({
-    onSchedule: vi.fn((options: unknown, handler: unknown) => {
-        hoisted.scheduledOptions.set(handler, options);
-        return handler;
-    }),
 }));
 
 vi.mock('firebase-functions/logger', () => ({
@@ -74,7 +66,7 @@ vi.mock('../coros/account', () => ({
     getActiveCOROSTokenSnapshot: (...args: unknown[]) => hoisted.getActiveCOROSTokenSnapshot(...args),
 }));
 
-import { scheduleCOROSSleepSync, sleepPollingTestInternals } from './polling';
+import { scheduleCOROSSleepSync, scheduleSuuntoHealthSync, scheduleSuuntoSleepSync, sleepPollingTestInternals } from './polling';
 import { addSleepSyncQueueItem } from './queue';
 import { enqueueCOROSDailyPoll } from './coros-polling';
 import { recordHealthSleepDispatch } from './monitoring';
@@ -103,9 +95,9 @@ describe('sleep polling', () => {
     });
 
     it('runs the existing COROS scheduler hourly with 512 MiB', () => {
-        expect(hoisted.scheduledOptions.get(scheduleCOROSSleepSync)).toMatchObject({
-            memory: '512MiB',
-            schedule: 'every 60 minutes',
+        expect(scheduleCOROSSleepSync.__endpoint).toMatchObject({
+            availableMemoryMb: 512,
+            scheduleTrigger: { schedule: 'every 60 minutes' },
         });
     });
 
@@ -296,8 +288,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.COROSAPI,
-            ServiceNames.COROSAPI,
-            30,
             nowMs,
         );
 
@@ -324,8 +314,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.COROSAPI,
-            ServiceNames.COROSAPI,
-            30,
             nowMs,
         );
 
@@ -348,8 +336,6 @@ describe('sleep polling', () => {
 
         await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.COROSAPI,
-            ServiceNames.COROSAPI,
-            30,
             nowMs,
         );
 
@@ -359,14 +345,14 @@ describe('sleep polling', () => {
     it('counts only newly admitted COROS polls', async () => {
         installCollectionGroupTokenMock([createTokenDoc('owner', { serviceName: ServiceNames.COROSAPI, openId: 'account' })]);
         vi.mocked(enqueueCOROSDailyPoll).mockResolvedValue(false);
-        expect(await sleepPollingTestInternals.enqueueProviderPolls(SLEEP_PROVIDERS.COROSAPI, ServiceNames.COROSAPI, 30)).toBe(0);
+        expect(await sleepPollingTestInternals.enqueueProviderPolls(SLEEP_PROVIDERS.COROSAPI)).toBe(0);
     });
 
     it('uses transactional COROS lifecycle checks without redundant best-effort reads hiding failures', async () => {
         installCollectionGroupTokenMock([createTokenDoc('owner', { serviceName: ServiceNames.COROSAPI, openId: 'account' })]);
         hoisted.mockGetUserDeletionGuardState.mockRejectedValue(new Error('PRIVATE_READ_FAILURE'));
         vi.mocked(enqueueCOROSDailyPoll).mockRejectedValue(new Error('PRIVATE_TRANSACTION_FAILURE'));
-        await expect((scheduleCOROSSleepSync as unknown as () => Promise<void>)()).rejects.toThrow('1 COROS hourly polls');
+        await expect(scheduleCOROSSleepSync.run({ scheduleTime: new Date().toISOString() })).rejects.toThrow('1 COROS hourly polls');
         expect(enqueueCOROSDailyPoll).toHaveBeenCalledExactlyOnceWith('owner', 'account', expect.any(Number));
         expect(hoisted.mockGetUserDeletionGuardState).not.toHaveBeenCalled();
         expect(hoisted.metaDocGet).not.toHaveBeenCalled();
@@ -383,7 +369,7 @@ describe('sleep polling', () => {
 
             return true;
         });
-        await expect((scheduleCOROSSleepSync as unknown as () => Promise<void>)()).rejects.toThrow('1 COROS hourly polls');
+        await expect(scheduleCOROSSleepSync.run({ scheduleTime: new Date().toISOString() })).rejects.toThrow('1 COROS hourly polls');
         expect(enqueueCOROSDailyPoll).toHaveBeenCalledTimes(2);
         expect(recordHealthSleepDispatch).toHaveBeenCalledWith({ provider: SLEEP_PROVIDERS.COROSAPI, type: 'coros_poll' }, 'failed');
         expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('private provider error');
@@ -392,7 +378,7 @@ describe('sleep polling', () => {
     it('records successful scheduler runs without treating a pending poll as failure', async () => {
         installCollectionGroupTokenMock([createTokenDoc('owner', { serviceName: ServiceNames.COROSAPI, openId: 'account' })]);
         vi.mocked(enqueueCOROSDailyPoll).mockResolvedValue(false);
-        await (scheduleCOROSSleepSync as unknown as () => Promise<void>)();
+        await scheduleCOROSSleepSync.run({ scheduleTime: new Date().toISOString() });
         expect(recordHealthSleepDispatch).toHaveBeenCalledWith({ provider: SLEEP_PROVIDERS.COROSAPI, type: 'coros_poll' }, 'completed');
     });
 
@@ -407,7 +393,7 @@ describe('sleep polling', () => {
 
             return tokens[1];
         });
-        await expect((scheduleCOROSSleepSync as unknown as () => Promise<void>)()).rejects.toThrow('1 COROS hourly polls');
+        await expect(scheduleCOROSSleepSync.run({ scheduleTime: new Date().toISOString() })).rejects.toThrow('1 COROS hourly polls');
         expect(enqueueCOROSDailyPoll).toHaveBeenCalledExactlyOnceWith('two', 'account-two', expect.any(Number));
         expect(recordHealthSleepDispatch).toHaveBeenCalledWith({ provider: SLEEP_PROVIDERS.COROSAPI, type: 'coros_poll' }, 'failed');
         expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('PRIVATE_LOOKUP_FAILURE');
@@ -420,7 +406,7 @@ describe('sleep polling', () => {
     ])('treats expected inactive accounts as healthy scheduler observations (%j)', async properties => {
         installCollectionGroupTokenMock([createTokenDoc('one', { serviceName: ServiceNames.COROSAPI })]);
         hoisted.getActiveCOROSTokenSnapshot.mockRejectedValue(Object.assign(new Error('PRIVATE_LIFECYCLE_SKIP'), properties));
-        await (scheduleCOROSSleepSync as unknown as () => Promise<void>)();
+        await scheduleCOROSSleepSync.run({ scheduleTime: new Date().toISOString() });
         expect(enqueueCOROSDailyPoll).not.toHaveBeenCalled();
         expect(recordHealthSleepDispatch).toHaveBeenCalledWith({ provider: SLEEP_PROVIDERS.COROSAPI, type: 'coros_poll' }, 'completed');
         expect(logger.warn).not.toHaveBeenCalled();
@@ -466,8 +452,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -503,8 +487,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -531,8 +513,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -559,8 +539,6 @@ describe('sleep polling', () => {
 
         const firstQueued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -580,8 +558,6 @@ describe('sleep polling', () => {
 
         const secondQueued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs + 1,
         );
 
@@ -619,8 +595,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -634,32 +608,73 @@ describe('sleep polling', () => {
         expect(hoisted.suuntoRootStartAfter).toHaveBeenCalledWith('user-b');
     });
 
-    it('pauses a completed production-wide Suunto sweep for 24 hours', async () => {
+    describe.each([
+        { name: 'Sleep', schedule: scheduleSuuntoSleepSync, type: 'suunto_poll' },
+        { name: 'Health', schedule: scheduleSuuntoHealthSync, type: 'suunto_health_poll' },
+    ])('Suunto $name scheduler', ({ schedule, type }) => {
         const nowMs = Date.UTC(2026, 3, 28);
-        installCollectionGroupTokenMock([
-            createTokenDoc('user-a', {
-                serviceName: ServiceNames.SuuntoApp,
-                userName: 'provider-a',
-            }),
-        ]);
-        hoisted.maintenanceCursorGet.mockResolvedValue({
-            exists: true,
-            data: () => ({
-                lastCompletedUserID: null,
-                lastCompletedSweepAtMs: nowMs - (60 * 60 * 1000),
-            }),
+        const dayMs = 24 * 60 * 60 * 1000;
+        const run = () => schedule.run({ scheduleTime: new Date(nowMs).toISOString() });
+
+        beforeEach(() => {
+            vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+            installCollectionGroupTokenMock([
+                createTokenDoc('user-a', { serviceName: ServiceNames.SuuntoApp, userName: 'provider-a' }),
+            ]);
         });
 
-        const queued = await sleepPollingTestInternals.enqueueProviderPolls(
-            SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
-            nowMs,
-        );
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
 
-        expect(queued).toBe(0);
-        expect(hoisted.suuntoRootGet).not.toHaveBeenCalled();
-        expect(addSleepSyncQueueItem).not.toHaveBeenCalled();
+        it('reads only the cursor until 24 hours after the last complete sweep', async () => {
+            hoisted.maintenanceCursorGet.mockResolvedValue({
+                exists: true,
+                data: () => ({ cursorScope: 'global-v1', lastCompletedSweepAtMs: nowMs - dayMs + 1 }),
+            });
+
+            await run();
+
+            expect(hoisted.maintenanceCursorGet).toHaveBeenCalledTimes(1);
+            expect(hoisted.suuntoRootGet).not.toHaveBeenCalled();
+            expect(hoisted.maintenanceCursorSet).not.toHaveBeenCalled();
+            expect(addSleepSyncQueueItem).not.toHaveBeenCalled();
+        });
+
+        it('queues the entire seven-day window at the boundary before committing the cursor', async () => {
+            hoisted.maintenanceCursorGet.mockResolvedValue({
+                exists: true,
+                data: () => ({ cursorScope: 'global-v1', lastCompletedSweepAtMs: nowMs - dayMs }),
+            });
+
+            await run();
+
+            expect(hoisted.maintenanceCursorGet).toHaveBeenCalledTimes(1);
+            expect(addSleepSyncQueueItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                type, userID: 'user-a', providerUserId: 'provider-a',
+                rangeStartMs: nowMs - 7 * dayMs, rangeEndMs: nowMs,
+            }));
+            expect(hoisted.maintenanceCursorSet).toHaveBeenCalledTimes(1);
+            expect(addSleepSyncQueueItem).toHaveBeenCalledBefore(hoisted.maintenanceCursorSet);
+        });
+
+        it('commits a due page even when it contains no tokens', async () => {
+            installCollectionGroupTokenMock([]);
+
+            await run();
+
+            expect(hoisted.maintenanceCursorSet).toHaveBeenCalledWith(
+                expect.objectContaining({ lastCompletedSweepAtMs: nowMs }), { merge: false },
+            );
+            expect(addSleepSyncQueueItem).not.toHaveBeenCalled();
+        });
+
+        it('keeps the cursor unchanged on an admission error', async () => {
+            vi.mocked(addSleepSyncQueueItem).mockRejectedValueOnce(new Error('admission failed'));
+
+            await expect(run()).rejects.toThrow('admission failed');
+            expect(hoisted.maintenanceCursorSet).not.toHaveBeenCalled();
+        });
     });
 
     it('queues production-wide Suunto Health polls from canonical account roots', async () => {
@@ -762,8 +777,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -788,8 +801,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -814,8 +825,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -845,8 +854,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -879,8 +886,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 
@@ -912,8 +917,6 @@ describe('sleep polling', () => {
 
         const queued = await sleepPollingTestInternals.enqueueProviderPolls(
             SLEEP_PROVIDERS.SuuntoApp,
-            ServiceNames.SuuntoApp,
-            28,
             nowMs,
         );
 

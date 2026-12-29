@@ -6,7 +6,7 @@ import { Auth, user, type FirebaseUserType } from 'app/firebase/auth';
 import { Firestore, Timestamp, collection, doc, documentId, getDocsFromServer, limit, orderBy, query, runTransaction, startAfter } from 'app/firebase/firestore';
 import { logBrowserPushRemoval } from '../helpers/push-removal-log.helper';
 import { isPushDeviceInfo, isPushId, isPushOrigin, type PushDeviceInfo } from '@shared/web-push';
-import { ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, isAndroidPushRegistration } from '@shared/android-push';
+import { ANDROID_NOTIFICATION_DEVICE_LIMIT, ANDROID_PUSH_COLLECTION, ANDROID_PUSH_ORIGIN, isAndroidPushRegistration } from '@shared/android-push';
 import { AndroidNotificationService } from './android-notification.service';
 import { AppPushService } from './app.push.service';
 import { nextNotificationInvitation } from '../helpers/notification-invitation.helper';
@@ -14,7 +14,7 @@ import { nextNotificationInvitation } from '../helpers/notification-invitation.h
 export interface NotificationDevice {
   id: string;
   transport?: 'android';
-  categoryAlertsEnabled?: boolean;
+  usesAndroidSlot?: boolean;
   generation: string;
   origin: string;
   label: string;
@@ -42,6 +42,9 @@ export class AppNotificationDevicesService {
   readonly message = signal('');
   readonly canManage = computed(() => this.status() === 'ready' && !this.saving() && !this.loadingMore() && !this.push.operation() && !this.android?.operation());
   readonly canReload = computed(() => ['ready', 'error'].includes(this.status()) && !this.saving() && !this.loadingMore() && !this.push.operation() && !this.android?.operation());
+  // The phone can reach the limit before all pages load. Other clients can infer it from the list.
+  readonly androidLimitReached = computed(() => this.android?.deviceLimitReached()
+    || this.records().filter(device => device.usesAndroidSlot).length >= ANDROID_NOTIFICATION_DEVICE_LIMIT);
   readonly devices = computed(() => {
     this.push.state(); // Re-evaluate the local installation marker after enable/disable/reconciliation.
     return this.records().map(record => ({ ...record, current: record.transport === 'android'
@@ -120,8 +123,8 @@ export class AppNotificationDevicesService {
         if (!isPushId(item.id)) continue;
         const registeredAt = data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : null;
         if (name === ANDROID_PUSH_COLLECTION) {
-          if (isAndroidPushRegistration(data)) devices.push({ transport: 'android', id: item.id, generation: data.generation, categoryAlertsEnabled: data.activitySync === true,
-            origin: ANDROID_PUSH_ORIGIN, label: 'Quantified Self on Android', site: 'Beta', registeredAt });
+          if (isAndroidPushRegistration(data)) devices.push({ transport: 'android', id: item.id, generation: data.generation,
+            usesAndroidSlot: data.activitySync === true, origin: ANDROID_PUSH_ORIGIN, label: 'Quantified Self on Android', site: 'Beta', registeredAt });
           continue;
         }
         if (!isPushId(data.generation) || !isPushOrigin(data.origin)) continue;
