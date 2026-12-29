@@ -52,7 +52,9 @@ function warnAndroidListUnavailable() {
   warn('[AndroidNotificationDevices]', { outcome: 'list_unavailable' });
 }
 
-function androidTokenOwners(devices: QueryDocumentSnapshot[] | null): AndroidTokenOwner[] {
+function androidTokenOwners(devices: QueryDocumentSnapshot[] | null | undefined): AndroidTokenOwner[] {
+  if (devices === undefined) return [];
+
   if (!devices) {
     warnAndroidListUnavailable();
 
@@ -195,7 +197,8 @@ export async function deliverNotifications(uid: string, category: NotificationCa
 
     const ready = await deps.db.runTransaction(async tx => {
       if (android) {
-        const owners = androidTokenOwners(await listAndroidDevices(deps.db, tx, uid));
+        // An already selected Android target should have a device list.
+        const owners = androidTokenOwners((await listAndroidDevices(deps.db, tx, uid)) ?? null);
         const owner = owners.find(({ target: current }) => sameTarget(current, target));
 
         if (!owner) return null;
