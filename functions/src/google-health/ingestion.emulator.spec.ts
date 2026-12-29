@@ -1414,11 +1414,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Google Health history and
       serial: manufacturer === 1 ? 101 : 202, sampled: true, sport, subSport, distanceMeters, heartRate });
 
   it.each([
-    { first: ServiceNames.GarminAPI, approximate: false }, { first: ServiceNames.SuuntoApp, approximate: true },
-    { first: ServiceNames.GarminAPI, approximate: true }, { first: ServiceNames.SuuntoApp, approximate: false },
-  ])('retains both independent originals with stable IDs and edits ($first, approximate=$approximate)', async ({ first, approximate }) => {
+    { first: ServiceNames.GarminAPI, approximate: false, garminTimestampAtStart: false },
+    { first: ServiceNames.SuuntoApp, approximate: true, garminTimestampAtStart: false },
+    { first: ServiceNames.GarminAPI, approximate: true, garminTimestampAtStart: false },
+    { first: ServiceNames.SuuntoApp, approximate: false, garminTimestampAtStart: false },
+    { first: ServiceNames.GarminAPI, approximate: true, garminTimestampAtStart: true },
+  ])('retains both independent originals with stable IDs and edits ($first, approximate=$approximate, Garmin timestamp at start=$garminTimestampAtStart)', async ({ first, approximate, garminTimestampAtStart }) => {
     const storage = independentWatchStorage();
-    const garmin = await independentWatch(ServiceNames.GarminAPI, watchBytes(1), 'garmin-native');
+
+    const garminBytes = garminTimestampAtStart
+      ? syntheticProviderFit({ startMs: +new Date(start), manufacturer: 1, product: 100, serial: 101,
+        sampled: true, sport: 1, distanceMeters: 100, heartRate: 120, sessionTimestampOffsetSeconds: 0, sessionElapsedMs: 3_599_994 })
+      : watchBytes(1);
+
+    const garmin = await independentWatch(ServiceNames.GarminAPI, garminBytes, 'garmin-native');
     const suunto = await independentWatch(ServiceNames.SuuntoApp, watchBytes(23, 1, approximate ? 101 : 100, 137, approximate ? 3 : 0), 'suunto-native');
     const [a, b] = first === ServiceNames.GarminAPI ? [garmin, suunto] : [suunto, garmin];
     const measured = first === ServiceNames.GarminAPI && !approximate;
