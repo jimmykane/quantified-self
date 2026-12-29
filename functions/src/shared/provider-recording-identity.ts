@@ -126,7 +126,8 @@ const sample = z.object({ timestamp: z.date(), position_lat: z.number().min(-90)
 
 const recording = z.object({ file_ids: z.array(device.extend({ type: z.union([z.string(), z.number()]).optional() })).max(1),
   device_infos: z.array(device.extend({ device_index: z.union([z.string(), z.number()]).optional() })).optional(),
-  sessions: z.array(z.object({ start_time: z.date(), timestamp: z.date() })).max(1), records: z.array(sample).max(MAX_RECORDING_SAMPLES) });
+  sessions: z.array(z.object({ start_time: z.date(), timestamp: z.date(), total_elapsed_time: z.number().optional() })).max(1),
+  records: z.array(sample).max(MAX_RECORDING_SAMPLES) });
 
 type FITRecording = z.infer<typeof recording>;
 
@@ -195,18 +196,32 @@ function creatorIdentity(file: FITRecording) {
 
 function samplesByTime(file: FITRecording, start: number): Map<number, FITSample> | null {
   const session = file.sessions?.[0];
-  const end = timestamp(session?.timestamp);
 
-  if (file.sessions?.length !== 1 || timestamp(session?.start_time) !== start || !(end > start)
+  if (file.sessions?.length !== 1 || timestamp(session?.start_time) !== start
     || !file.records?.length || file.records.length > MAX_RECORDING_SAMPLES) return null;
+  let end = timestamp(session.timestamp);
+  const useElapsedEnd = end === start && file.file_ids[0]?.manufacturer === 'garmin';
+
+  if (useElapsedEnd) {
+    const elapsed = session.total_elapsed_time;
+
+    if (elapsed === undefined || !Number.isFinite(elapsed) || elapsed <= 0) return null;
+    end = start + elapsed * 1000;
+  }
+
+  if (!Number.isFinite(end) || !(end > start)) return null;
   const result = new Map<number, FITSample>();
+  let last = start;
 
   for (const sample of file.records) {
     const time = timestamp(sample.timestamp);
 
     if (!Number.isFinite(time) || time < start || time > end || result.has(time)) return null;
     result.set(time, sample);
+    last = Math.max(last, time);
   }
+
+  if (useElapsedEnd && end - last > 1000) return null;
 
   return result;
 }

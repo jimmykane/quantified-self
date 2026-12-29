@@ -45,6 +45,32 @@ describe('recording device evidence from FIT originals', () => {
     expect(await compare(garmin, suunto)).toBe('independent');
     expect(await compare(suunto, garmin)).toBe('independent');
   });
+  it.each([3_599_994, 3_600_000])('verifies a Garmin session timestamped at its start with elapsed time %i ms', async sessionElapsedMs => {
+    const recording = { ...garmin, sessionTimestampOffsetSeconds: 0, sessionElapsedMs };
+
+    expect(await compare(recording, suunto)).toBe('independent');
+    expect(await compare(suunto, recording)).toBe('independent');
+  });
+
+  it.each([null, 0, 3_598_999, 3_600_001])('rejects missing or inconsistent Garmin elapsed time %s ms', async sessionElapsedMs => {
+    const recording = { ...garmin, sessionTimestampOffsetSeconds: 0, sessionElapsedMs };
+
+    expect(await compare(recording, suunto)).toBe('ambiguous');
+  });
+
+  it('keeps the normal session end valid without elapsed time', async () => {
+    expect(await compare({ ...garmin, sessionElapsedMs: null }, suunto)).toBe('independent');
+  });
+
+  it('does not replace earlier Garmin timestamps or equal-start Suunto timestamps', async () => {
+    expect(await compare({ ...garmin, sessionTimestampOffsetSeconds: -1 }, suunto)).toBe('ambiguous');
+    expect(await compare(garmin, { ...suunto, sessionTimestampOffsetSeconds: 0 })).toBe('ambiguous');
+  });
+
+  it('still requires distinct measured samples when using a derived Garmin session end', async () => {
+    expect(await compare({ ...garmin, sessionTimestampOffsetSeconds: 0 }, { ...suunto, heartRate: 120 })).toBe('ambiguous');
+  });
+
   it('can establish different manufacturers/products without relying on serial or device display names', async () => {
     expect(await compare({ ...garmin, serial: 0 }, { ...suunto, serial: undefined })).toBe('independent');
   });

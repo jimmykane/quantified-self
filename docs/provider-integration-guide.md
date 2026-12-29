@@ -1280,6 +1280,9 @@ consistent explicit creator-index device messages, distinct manufacturers or dis
 in measured samples at two shared instants. Secondary sensors, edited creator names, transport accounts, filenames,
 and aggregate workout totals do not establish device independence. Conflicting positive evidence remains an identity
 conflict. Missing legacy provenance, unpinned originals, summary-only or multipart sources cannot establish this proof.
+For a native Garmin FIT with a session timestamp equal to its verified start, a positive finite elapsed time may
+establish the session end only when every sample is within the session and the last sample is at most one second
+before the derived end.
 The ordinary verified-copy checks still apply where their evidence is sufficient.
 
 A confirmed distinct recording uses the existing deterministic provider-specific collision ID. If an exact reservation
