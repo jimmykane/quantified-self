@@ -477,6 +477,44 @@ describe('EventTableComponent', () => {
         expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
     });
 
+    it('suppresses imported placeholder names in every table presentation and restores custom names after a rename', () => {
+        const event = component.events[0];
+        event.name = '  NEW EVENT  ';
+        component.hideGeneratedNames = true;
+        component.ngOnChanges({ hideGeneratedNames: new SimpleChange(false, true, false) });
+        let row = component.data.data[0];
+        expect(row.Name).toBe('');
+        expect(row['Library Activity Name']).toBe('');
+        expect(row['Library Activity Label']).toMatch(/^Run on /);
+        expect(row['Tag Action Label']).toMatch(/^Add activity tags for Run on /);
+        expect(row['sort.Name']).toBe('Run');
+        expect(component.data.filterPredicate(row, 'new event')).toBe(false);
+
+        component.hideGeneratedNames = false;
+        component.presentation = 'tag-library';
+        component.ngOnChanges({
+            hideGeneratedNames: new SimpleChange(true, false, false),
+            presentation: new SimpleChange('dashboard', 'tag-library', false),
+        });
+        row = component.data.data[0];
+        expect(row.Name).toBe('');
+        expect(row['Library Activity Name']).toBe('');
+        expect(row['sort.Name']).toBe('Run');
+        expect(component.data.filterPredicate(row, 'new event')).toBe(false);
+
+        component.presentation = 'browse';
+        component.ngOnChanges({ presentation: new SimpleChange('tag-library', 'browse', false) });
+        expect(component.data.data[0].Name).toBe('');
+        expect(event.name).toBe('  NEW EVENT  ');
+
+        event.name = 'New Event training ride';
+        component.hideGeneratedNames = true;
+        component.ngOnChanges({ events: new SimpleChange(component.events, [...component.events], false) });
+        expect(component.data.data[0].Name).toBe('New Event training ride');
+        expect(component.data.data[0]['Library Activity Name']).toBe('New Event training ride');
+        expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
+    });
+
     it('preserves shared search but resets page and selection when explorer filters change', () => {
         component.preserveSearchOnFilterChange = true;
         component.search('Run');

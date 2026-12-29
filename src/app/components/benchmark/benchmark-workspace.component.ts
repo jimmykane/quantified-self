@@ -16,6 +16,7 @@ import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 import { DetailLoadStatusComponent } from '../loading/detail-load-status.component';
 import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
 import { PageHeaderComponent } from '../shared/page-header/page-header.component';
@@ -93,7 +94,7 @@ export class BenchmarkWorkspaceComponent {
   readonly eventTitle = computed(() => {
     const event = this.ready()?.event;
 
-    return event?.comparisonTitle || event?.name || null;
+    return event?.comparisonTitle || resolveEventDisplayName(event?.name, event?.startDate);
   });
   readonly canBenchmark = computed(() => (this.ready()?.event.getActivities().length ?? 0) >= 2);
   readonly canAnalyse = computed(() => {

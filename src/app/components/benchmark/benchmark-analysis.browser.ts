@@ -57,8 +57,8 @@ const recordings = names.map((_, device) => {
 // SAFETY: Sports Lib imports the synthetic JSON into complete event and activity models.
 
 const event: AppEventInterface = EventImporterJSON.getEventFromJSON({
-  name: 'Synthetic four-device run', startDate: startMs, endDate: startMs + duration * 1000, srcFileType: FileType.FIT,
-  description: null, privacy: Privacy.Private, isMerge: true, stats: { Distance: 1080, Duration: duration }, activities: names.map((name, index) => ({ name, startDate: startMs,
+  name: 'New Event', startDate: startMs, endDate: startMs + duration * 1000, srcFileType: FileType.FIT,
+  description: null, privacy: Privacy.Private, isMerge: true, stats: { Distance: 1080, Duration: duration }, activities: names.map((name, index) => ({ name: index === 0 ? 'New Event' : name, startDate: startMs,
     endDate: startMs + duration * 1000, type: ActivityTypes.Running, powerMeter: true, trainer: false, creator: { name, devices: [] }, stats: { Distance: 1080 + index * 10, Duration: duration }, laps: [], events: [], intensityZones: [], streams: Object.entries(recordings[index].streams).map(([type, data]) => ({ type, data })) })),
 } as Parameters<typeof EventImporterJSON.getEventFromJSON>[0]).setID('synthetic-comparison');
 
