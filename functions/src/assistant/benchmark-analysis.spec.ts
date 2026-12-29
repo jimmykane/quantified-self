@@ -212,6 +212,17 @@ describe('private benchmark generation and shared allowance', () => {
     expect(dependencies.release).toHaveBeenCalledOnce();
     expect(dependencies.generate).not.toHaveBeenCalled();
   });
+  it('does not count whitespace-only model text with valid evidence IDs as a successful analysis', async () => {
+    const dependencies = deps(), input = request(), output = interpretationFor(input);
+    output.summary = '   ';
+    output.findings = output.findings.map(item => ({ ...item, interpretation: '\n ' }));
+    output.metrics = output.metrics.map(item => ({ ...item, interpretation: '  ' }));
+    dependencies.generate.mockImplementation(async () => completeBenchmarkInterpretation(output, input));
+    await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'unavailable' });
+    expect(dependencies.generate).toHaveBeenCalledTimes(2);
+    expect(dependencies.release).toHaveBeenCalledExactlyOnceWith({ reservationID: 'reservation' });
+    expect(dependencies.store.finish).toHaveBeenCalledExactlyOnceWith(auth.auth.uid, input, 'lease', null);
+  });
   it('releases the reserved credit when result persistence fails', async () => {
     const dependencies = deps(), input = request();
     dependencies.store.finish.mockRejectedValueOnce(new Error('Firestore unavailable'));

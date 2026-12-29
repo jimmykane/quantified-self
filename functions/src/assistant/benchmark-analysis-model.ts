@@ -95,25 +95,33 @@ export function completeBenchmarkInterpretation(parsed: PartialBenchmarkInterpre
   for (const rawFinding of parsed.findings) {
     const item = benchmarkInterpretationSchema.shape.findings.element.safeParse(rawFinding).data;
     const finding = item && knownFindings.get(item.id);
+    const interpretation = item?.interpretation.trim();
 
-    if (item && finding && validInterpretationAliases(item.interpretation, finding.devices) && !validFindings.has(item.id)) validFindings.set(item.id, item);
+    if (item && finding && interpretation && validInterpretationAliases(interpretation, finding.devices) && !validFindings.has(item.id)) {
+      validFindings.set(item.id, { ...item, interpretation });
+    }
   }
 
   for (const rawMetric of parsed.metrics) {
     const item = benchmarkInterpretationSchema.shape.metrics.element.safeParse(rawMetric).data;
 
-    if (!item || !knownMetrics.has(item.type) || validMetrics.has(item.type)) continue;
+    const interpretation = item?.interpretation.trim();
+
+    if (!item || !interpretation || !knownMetrics.has(item.type) || validMetrics.has(item.type)) continue;
 
     const references = item.evidenceIds.map(id => knownFindings.get(id));
 
     if (references.some(finding => finding?.type !== item.type)) continue;
 
-    if (validInterpretationAliases(item.interpretation, references.flatMap(finding => finding!.devices))) validMetrics.set(item.type, item);
+    if (validInterpretationAliases(interpretation, references.flatMap(finding => finding!.devices))) validMetrics.set(item.type, { ...item, interpretation });
   }
 
-  const summaryText = benchmarkInterpretationSchema.shape.summary.safeParse(parsed.summary).data;
+  const rawSummary = z.string().safeParse(parsed.summary).data;
+  const summaryText = benchmarkInterpretationSchema.shape.summary.safeParse(rawSummary?.trim()).data;
   const validSummary = summaryText && validInterpretationAliases(summaryText, evidence.offsets.map((_, index) => index));
-  const summary = validSummary ? summaryText : [...validFindings.values(), ...validMetrics.values()].slice(0, 2).map(item => item.interpretation).join(' ');
+  const fallbackTexts = [...validFindings.values(), ...validMetrics.values()].slice(0, 2).map(item => item.interpretation);
+  const combined = fallbackTexts.join(' ');
+  const summary = validSummary ? summaryText : (combined.length <= 900 ? combined : fallbackTexts[0]);
 
   if (!summary || (!validFindings.size && !validMetrics.size)) throw new Error('The model returned insufficient usable analysis.');
 
