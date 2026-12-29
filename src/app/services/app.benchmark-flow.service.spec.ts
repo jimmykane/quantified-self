@@ -116,10 +116,10 @@ describe('AppBenchmarkFlowService', () => {
     await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'other' });
     await service.openBenchmarkReport({ event, user, result: { ...createResult(), requiresRegeneration: true }, comparisonOwnerUid: 'owner' });
     expect(analyticsService.logOwnedResultView).not.toHaveBeenCalled();
-    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner', replaceReportNavigation: true });
+    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner' });
     await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner', isCurrent: () => false });
     expect(router.navigate).toHaveBeenCalledTimes(2);
-    expect(router.navigate).toHaveBeenLastCalledWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({ queryParams: { reference: 'a1', test: 'b1' }, replaceUrl: true, info: expect.objectContaining({ measureOwnedComparison: true }) }));
+    expect(router.navigate).toHaveBeenLastCalledWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({ queryParams: { reference: 'a1', test: 'b1' }, replaceUrl: false, info: expect.objectContaining({ measureOwnedComparison: true }) }));
     expect(bottomSheet.open).toHaveBeenCalledTimes(2);
     expect(analyticsService.logOwnedResultView).not.toHaveBeenCalled();
   });

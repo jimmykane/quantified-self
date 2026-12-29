@@ -411,3 +411,94 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     expect(await evaluate(`document.querySelector('app-benchmark-report') === null`)).toBe(true);
   }, { spaRoutes: true });
 }, 120_000);
+
+
+it('returns from analysis and benchmark routes to their comparison before the list, including Android Back and reload', async () => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    const eventPath = '/user/synthetic-owner/event/synthetic-comparison';
+    const reportPath = eventPath + '/benchmark';
+    const analysisPath = reportPath + '/analysis';
+    const listPath = '/activities';
+
+    async function expectRoute(path: string) {
+      await waitFor(async () => await evaluate('location.pathname') === path, `route ${path}`);
+    }
+
+    async function click(selector: string) {
+      await waitFor(() => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`), selector);
+      await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    }
+
+    async function androidBack() {
+      // Match the native committed Back callback: give the overlay the first opportunity to consume it.
+      await evaluate(`(() => {
+        if (window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))) history.back();
+      })()`);
+    }
+
+    async function loadAnalysis() {
+      await waitFor(() => evaluate(`document.body.dataset.analysisStage === 'load'`), 'initial analysis load');
+      await evaluate(`document.dispatchEvent(new CustomEvent('benchmark-fixture-continue', { detail: 'ok' }))`);
+      await waitFor(() => evaluate(`!!document.querySelector('.analysis-controls mat-select')`), 'analysis recording selector');
+    }
+
+    async function previousRoute(expected: string) {
+      const history = await send('Page.getNavigationHistory');
+      expect(new URL(history.entries[history.currentIndex - 1].url).pathname).toBe(expected);
+    }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await expectRoute(listPath);
+    await click('#open-event');
+    await expectRoute(eventPath);
+    await click('.event-ai-analysis-mobile button');
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await previousRoute(eventPath);
+    await click('.analysis-controls mat-select');
+    await waitFor(() => evaluate(`!!document.querySelector('[role="listbox"]')`), 'Android recording overlay');
+    await androidBack();
+    await waitFor(() => evaluate(`!document.querySelector('[role="listbox"]')`), 'Android Back dismisses overlay');
+    await expectRoute(analysisPath);
+    await androidBack();
+    await expectRoute(eventPath);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // A report shortcut inserts its comparison beneath it, so Back never skips the parent.
+    await click('#open-analysis');
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await previousRoute(eventPath);
+    await click('a[mat-tab-link]:first-child');
+    await expectRoute(reportPath);
+    await androidBack();
+    await expectRoute(analysisPath);
+    await click('a[mat-tab-link]:first-child');
+    await expectRoute(reportPath);
+    await click('a[mat-tab-link]:last-child');
+    await expectRoute(analysisPath);
+    await click('app-page-header a[pageHeaderContext]');
+    await expectRoute(eventPath);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // A directly opened or reloaded analysis keeps the same real parent without growing history on refresh.
+    await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await previousRoute(eventPath);
+    const beforeReload = await send('Page.getNavigationHistory');
+    await send('Page.reload');
+    await loadAnalysis();
+    await previousRoute(eventPath);
+    const afterReload = await send('Page.getNavigationHistory');
+    expect(afterReload.currentIndex).toBe(beforeReload.currentIndex);
+    await androidBack();
+    await expectRoute(eventPath);
+    await androidBack();
+    await expectRoute(listPath);
+    expect(await evaluate('document.body.dataset.generations')).toBe('0');
+  }, { spaRoutes: true });
+}, 90_000);

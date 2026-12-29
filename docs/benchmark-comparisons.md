@@ -79,6 +79,11 @@ analysis or its settings. Both pages require the current account to own the even
 and use the same event context, existing chart and report logic. The public comparison share URL continues to open
 its read-only numerical report. Opening a route does not start generation on its own.
 
+The event details entry stays directly beneath the first report, including report shortcuts and direct links. Browser
+and Android Back step through the report views before returning to event details. The **Event details** action returns
+to the same event across report views without adding another history entry. Android continues to dismiss an open
+Material overlay before navigating. The one-shot `?benchmark=1` entry is consumed on the event before opening a report.
+
 ## AI analysis
 
 Owners can open AI analysis directly from the event details or from the benchmark selection or report and choose two to ten recordings,

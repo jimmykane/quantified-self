@@ -38,7 +38,6 @@ export interface BenchmarkFlowConfig {
   /** Set only by a private comparison entry point with a known owner. */
   comparisonOwnerUid?: string;
   analysisOwnerUid?: string;
-  replaceReportNavigation?: boolean;
   isCurrent?: () => boolean;
 }
 
@@ -214,7 +213,7 @@ export class AppBenchmarkFlowService {
 
     if (!ownerID || !eventID || config.isCurrent?.() === false) return;
     await this.router.navigate(benchmarkReportCommands(ownerID, eventID, analysis), {
-      replaceUrl: config.replaceReportNavigation === true,
+      replaceUrl: false,
       queryParams: !analysis && config.result ? { reference: config.result.referenceId, test: config.result.testId } : undefined,
       info: { benchmarkReviewTagSuggestions: config.reviewTagSuggestions, measureOwnedComparison: config.comparisonOwnerUid === ownerID },
     });

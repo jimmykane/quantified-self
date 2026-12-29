@@ -5,9 +5,10 @@ import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { ActivityTypes, AppThemes, EventImporterJSON, FileType, Privacy, Stream, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, of } from 'rxjs';
 import { MaterialModule } from '../../modules/material.module';
-import { provideRouter, RouterOutlet, RouteReuseStrategy } from '@angular/router';
+import { provideRouter, RouterLink, RouterOutlet, RouteReuseStrategy } from '@angular/router';
 import { ComparisonRouteReuseStrategy } from '../../resolvers/comparison-route-reuse.strategy';
-import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from '../../helpers/benchmark-report-route.helper';
+import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH, benchmarkReportCommands } from '../../helpers/benchmark-report-route.helper';
+import { handleAndroidBackOverlay } from '../../helpers/android-webview.helper';
 import { BenchmarkWorkspaceComponent } from './benchmark-workspace.component';
 import { AppEventSummaryTabsLocalStorageService } from '../../services/storage/app.event-summary-tabs.local.storage.service';
 import { AppEventReprocessService } from '../../services/app.event-reprocess.service';
@@ -194,13 +195,25 @@ class BenchmarkBrowserEventComponent {
   readonly units = getDefaultUserUnitSettings();
 }
 
-@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
-class BenchmarkBrowserComponent {}
+@Component({ selector: 'app-benchmark-browser-list', standalone: true, imports: [RouterLink],
+  template: `<a id="open-event" [routerLink]="eventLink">Open comparison</a>
+    <a id="open-analysis" [routerLink]="analysisLink">Open AI analysis</a>` })
+class BenchmarkBrowserListComponent {
+  readonly eventLink = ['/user', user.uid, 'event', event.getID()];
+  readonly analysisLink = benchmarkReportCommands(user.uid, event.getID(), true);
+}
+
+@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />',
+  host: { '(window:qs-android-back)': 'onAndroidBack($event)' } })
+class BenchmarkBrowserComponent {
+  onAndroidBack(event: Event): void { handleAndroidBackOverlay(document, event); }
+}
 
 document.querySelector('app-benchmark-browser')?.parentElement?.classList.remove('qs-workspace-page');
 
 bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(), provideRouter([
   { path: '', pathMatch: 'full', redirectTo: 'user/synthetic-owner/event/synthetic-comparison' },
+  { path: 'activities', component: BenchmarkBrowserListComponent },
   { path: BENCHMARK_ANALYSIS_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'analysis' } },
   { path: BENCHMARK_REPORT_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'report' } },
   { path: 'user/:userID/event/:eventID', component: BenchmarkBrowserEventComponent },

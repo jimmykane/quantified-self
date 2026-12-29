@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Location, isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Router, RouterLink } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { BehaviorSubject, catchError, combineLatest, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { z } from 'zod';
@@ -29,6 +30,10 @@ type WorkspaceState = { kind: 'loading' | 'unavailable' | 'error' } | ReadyCompa
 
 const LOADING: WorkspaceState = { kind: 'loading' };
 
+const reportHistorySchema = z.object({
+  benchmarkReturn: z.object({ ownerID: z.string(), eventID: z.string(), depth: z.number().int().positive() }),
+});
+
 const navigationInfoSchema = z.object({
   benchmarkReviewTagSuggestions: z.array(z.string()).optional(),
   measureOwnedComparison: z.boolean().optional(),
@@ -45,6 +50,8 @@ const navigationInfoSchema = z.object({
 export class BenchmarkWorkspaceComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly browserLocation = inject(Location);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly auth = inject(AppAuthService);
   private readonly events = inject(AppEventService);
   private readonly flow = inject(AppBenchmarkFlowService);
@@ -89,6 +96,8 @@ export class BenchmarkWorkspaceComponent {
   readonly analysisView = computed(() => this.routeData()['benchmarkView'] === 'analysis');
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   readonly eventLink = computed(() => ['/user', this.location().ownerID, 'event', this.location().eventID]);
+  private readonly eventURL = computed(() => this.router.serializeUrl(this.router.createUrlTree(this.eventLink())));
+  readonly eventHref = computed(() => this.browserLocation.prepareExternalUrl(this.eventURL()));
   readonly reportLink = computed(() => benchmarkReportCommands(this.location().ownerID, this.location().eventID));
   readonly analysisLink = computed(() => benchmarkReportCommands(this.location().ownerID, this.location().eventID, true));
   readonly eventTitle = computed(() => {
@@ -165,8 +174,17 @@ export class BenchmarkWorkspaceComponent {
     };
   });
   private measuredReport = '';
+  private reportHistoryDepth = 0;
+  private returningToEvent = false;
 
   constructor() {
+    if (this.isBrowser) {
+      this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+        if (event instanceof NavigationEnd) this.updateReportHistory(event.urlAfterRedirects);
+        else if (event instanceof NavigationCancel || event instanceof NavigationError) this.returningToEvent = false;
+      });
+    }
+
     effect(() => {
       if (!this.analysisView() && this.pendingReportReload()) {
         this.pendingReportReload.set(false);
@@ -198,7 +216,70 @@ export class BenchmarkWorkspaceComponent {
     if (this.analysisView() !== analysis) this.haptics.selection();
   }
 
-  backFeedback(): void { this.haptics.selection(); }
+  private updateReportHistory(url: string): void {
+    const navigation = this.router.currentNavigation();
+    const { ownerID, eventID } = this.location();
+    const state = z.record(z.string(), z.unknown()).safeParse(this.browserLocation.getState()).data ?? {};
+    const saved = reportHistorySchema.safeParse(state).data?.benchmarkReturn;
+    const savedDepth = saved?.ownerID === ownerID && saved.eventID === eventID ? saved.depth : 0;
+
+    this.returningToEvent = false;
+
+    if (!navigation || navigation.extras.skipLocationChange) return;
+
+    if (navigation.trigger !== 'imperative' || (!navigation.previousNavigation && savedDepth)) {
+      this.reportHistoryDepth = savedDepth;
+
+      return;
+    }
+
+    const previous = navigation.previousNavigation?.finalUrl;
+    const previousPath = previous ? this.router.serializeUrl(previous).split(/[?#]/)[0] : null;
+    const parentPath = this.eventURL();
+    const reportPath = this.router.serializeUrl(this.router.createUrlTree(this.reportLink()));
+    const analysisPath = this.router.serializeUrl(this.router.createUrlTree(this.analysisLink()));
+    const replacesEntry = navigation.extras.replaceUrl;
+    const withinReport = previousPath === reportPath || previousPath === analysisPath;
+    const hasReportParent = withinReport && this.reportHistoryDepth > 0;
+    const hasEventParent = previousPath === parentPath && !replacesEntry;
+
+    if (hasReportParent) {
+      if (!replacesEntry) this.reportHistoryDepth++;
+    } else {
+      this.reportHistoryDepth = 1;
+    }
+
+    // Keep the distance to the event in each entry so Back, Forward and refresh can restore it.
+    const historyState = { ...state, benchmarkReturn: { ownerID, eventID, depth: this.reportHistoryDepth } };
+
+    if (hasEventParent || hasReportParent) {
+      this.browserLocation.replaceState(url, '', historyState);
+
+      return;
+    }
+
+    // Direct/report shortcuts need a real parent entry without loading the event on the way in.
+    // Android then uses its normal WebView Back handling, including giving overlays first refusal.
+    this.browserLocation.replaceState(parentPath, '', {});
+    this.browserLocation.go(url, '', historyState);
+  }
+
+  returnToEvent(click: MouseEvent): void {
+    if (click.button !== 0 || click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
+    click.preventDefault();
+
+    if (this.returningToEvent || this.router.currentNavigation()) return;
+
+    if (this.reportHistoryDepth) {
+      this.haptics.selection();
+      this.returningToEvent = true;
+      this.browserLocation.historyGo(-this.reportHistoryDepth);
+
+      return;
+    }
+
+    void this.router.navigate(this.eventLink(), { replaceUrl: true });
+  }
 
   selectPair(value: string | null): void {
     const result = this.results().find(item => getBenchmarkPairKey(item.referenceId, item.testId) === value);
