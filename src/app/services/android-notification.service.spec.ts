@@ -347,6 +347,40 @@ describe('Android notification registration', () => {
     expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
   });
 
+  it('repairs channels for an enrolled phone even when the native token lookup fails', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, saved);
+    h.native.notificationToken.mockRejectedValueOnce(new Error('Token unavailable'));
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
+    expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
+    expect(h.records.get(path)).toEqual(saved);
+    expect(h.functions.call).not.toHaveBeenCalled();
+    await service.refreshRegistration();
+    expect(service.state()).toBe('enabled');
+    expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
+  });
+
+  it('waits for a verified token before enrolling an older phone', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
+    h.native.notificationToken.mockRejectedValueOnce(new Error('Token unavailable'));
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
+    expect(h.functions.call).not.toHaveBeenCalled();
+    expect(h.records.get(path)).toEqual(legacy);
+    await service.refreshRegistration();
+    expect(h.functions.call).toHaveBeenCalledOnce();
+    expect(service.state()).toBe('enabled');
+  });
+
   it('rotates a token during refresh even when channel creation fails', async () => {
     const h = setup();
     retain();

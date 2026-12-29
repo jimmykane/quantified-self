@@ -301,14 +301,16 @@ export class AndroidNotificationService {
       const saved = snapshot.data();
       if (!isAndroidPushRegistration(saved)) { await this.revoke(owner); return; }
 
+      // Upgrades can add channels even when Android cannot return a token. Channel errors must not block rotation.
+      if (saved.activitySync) await this.ensureCategoryChannels().catch(() => undefined);
+
+      if (!this.current(owner, epoch)) return;
+
       const generation = await this.refreshToken(owner, epoch, installation, saved);
 
       if (!generation || !this.current(owner, epoch)) return;
 
-      if (saved.activitySync) {
-        // A temporary channel error must not interrupt an already enrolled device.
-        await this.ensureCategoryChannels().catch(() => undefined);
-      } else {
+      if (!saved.activitySync) {
         this.confirmed.set(false);
 
         if (!this.config.androidPushEnabled()) {
