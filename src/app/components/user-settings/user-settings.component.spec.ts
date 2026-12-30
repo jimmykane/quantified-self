@@ -267,7 +267,10 @@ describe('UserSettingsComponent', () => {
             const name = component.userSettingsFormGroup.get('displayName'); name.setValue('Unsaved name'); name.markAsDirty();
             component.activeSection = section; fixture.detectChanges();
             const blocks = await fixture.getDeferBlocks();
+            await blocks[index].render(DeferBlockState.Placeholder); fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(`#settings-${section}-content [role="status"]`).textContent).toContain('Loading');
             await blocks[index].render(DeferBlockState.Error); fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector(`#settings-${section}-content .settings-section-loading`)).toBeNull();
             expect(fixture.nativeElement.querySelector(`#settings-${section}-content app-deferred-load-error button`)).toBeTruthy();
             expect(name.value).toBe('Unsaved name'); expect(name.dirty).toBe(true);
             expect(TestBed.inject(AppUserService).updateUserProperties).not.toHaveBeenCalled();
@@ -668,7 +671,7 @@ describe('UserSettingsComponent', () => {
         expect(overview.firstElementChild).toBe(summary);
         expect(summary.nextElementSibling.classList.contains('settings-theme-control')).toBe(true);
         expect(summary.querySelector('.user-profile-header')).toBeTruthy();
-        expect(edit.textContent).toContain('Edit profile');
+        expect(edit.getAttribute('aria-label')).toBe('Edit profile');
         expect(edit.getAttribute('aria-expanded')).toBe('false');
         expect(profilePanel.hidden).toBe(true);
         expect(summary.querySelector('.settings-plan-label')?.textContent).toContain('Starter');
@@ -676,6 +679,7 @@ describe('UserSettingsComponent', () => {
         edit.click();
         await fixture.whenStable(); fixture.detectChanges();
         expect(edit.getAttribute('aria-expanded')).toBe('true');
+        expect(edit.getAttribute('aria-label')).toBe('Close editor');
         expect(profilePanel.hidden).toBe(false);
         expect(overview.querySelector<HTMLElement>('#settings-data-management-content')!.hidden).toBe(true);
         component.userSettingsFormGroup.get('displayName').setValue('Draft name');
@@ -746,6 +750,31 @@ describe('UserSettingsComponent', () => {
             expect(panel.getAttribute('aria-labelledby')).toBe(button.id);
             expect(panel.hidden).toBe(true);
         }
+    });
+
+    it('replaces only the open section summary and restores the draft summary on collapse', async () => {
+        await renderSettings();
+        const root: HTMLElement = fixture.nativeElement;
+        const dashboard = root.querySelector<HTMLButtonElement>('#settings-dashboard-title')!;
+        dashboard.click();
+        await fixture.whenStable(); fixture.detectChanges();
+        expect(dashboard.querySelector('.settings-section-description')).toBeNull();
+        expect(root.querySelector('#settings-dashboard-content')!.hasAttribute('hidden')).toBe(false);
+        const count = component.userSettingsFormGroup.get('eventsPerPage');
+        count.setValue(50); count.markAsDirty();
+        const maps = root.querySelector<HTMLButtonElement>('#settings-map-title')!;
+        maps.scrollIntoView = vi.fn();
+        maps.click();
+        await fixture.whenStable(); fixture.detectChanges();
+        fixture.ngZone!.run(() => TestBed.tick());
+        expect(maps.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+        expect(dashboard.textContent).toContain('50 activities per page');
+        expect(root.querySelector('#settings-dashboard-content')!.hasAttribute('hidden')).toBe(true);
+        expect(root.querySelectorAll('.settings-section-trigger[aria-expanded="true"]')).toHaveLength(1);
+        expect(root.querySelector('.settings-save-bar')).toBeTruthy();
+        maps.click();
+        await fixture.whenStable(); fixture.detectChanges();
+        expect(maps.scrollIntoView).toHaveBeenCalledOnce();
     });
 
     it('renders the settings heading before the overview', async () => {

@@ -157,14 +157,14 @@ Roll out after approval. Deploy `stageAndroidProviderReturn`, the four provider 
 
 ## Android notification registration
 
-In the signed beta APK, **Enable on this device** under **Settings → Notifications** requests Android permission and
-registers that installation to the signed-in account. **Notification devices** shows **Quantified Self on Android**
-on web and in the APK. Use **Disable on this device** locally or **Disable** next to another device.
-**Send test notification** checks the current device. Tapping the test opens Notifications.
+In the signed beta APK, turning on **This Android device** in **Settings → Notifications** requests Android
+permission and registers that installation to the signed-in account. **Devices** lists **Quantified Self on Android**
+on web and in the APK. Turn off the local switch or use **Disable** next to another device.
+**Send test** checks the current device. Tapping the test opens Notifications.
 
 Each enabled installation follows the account's category settings even when activity sync alerts are paused.
 An account can enable notifications on up to 20 Android devices. If all slots are occupied, go to
-**Settings → Notifications** and disable a phone marked **Uses a device slot**, then retry.
+**Settings → Notifications → Devices** and disable a phone marked **Uses a device slot**, then retry.
 Use **Show more devices** if needed. Older registrations without the enrollment marker do not count toward the limit.
 The activity sync switch controls the Dashboard invitation and new activity alerts.
 The Dashboard offers the invitation to connected accounts with unasked Android permission after other setup prompts

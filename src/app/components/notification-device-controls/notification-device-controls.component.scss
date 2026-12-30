@@ -1,5 +1,49 @@
 :host { display: block; min-width: 0; }
-p { margin: var(--space-3) 0; overflow-wrap: anywhere; }
-.notification-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+.notification-device {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--mat-sys-surface-container-low);
+  border-radius: var(--radius-md);
+
+  > mat-icon, > mat-spinner {
+    color: var(--settings-accent, var(--mat-sys-primary));
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.notification-device-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-title-small);
+
+  [role="status"] {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+
+    mat-icon {
+      flex-shrink: 0;
+      width: var(--space-4);
+      height: var(--space-4);
+      font-size: var(--space-4);
+    }
+  }
+
+  .notification-enabled {
+    color: color-mix(in srgb, var(--qs-theme-success) 50%, var(--mat-sys-on-surface));
+  }
+}
+
+p { margin: var(--space-3) 0; overflow-wrap: anywhere; font: var(--mat-sys-body-small); }
+.notification-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1); }
+.notification-actions button { min-height: var(--qs-tap-min); padding-inline: var(--space-2); }
 .notification-button-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
-.notification-button-content mat-icon, .notification-button-content mat-spinner { width: 20px; height: 20px; flex: 0 0 20px; }
+.notification-button-content mat-icon, .notification-button-content mat-spinner { width: 20px; height: 20px; font-size: 20px; flex: 0 0 20px; }

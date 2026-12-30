@@ -6,6 +6,9 @@ import { BrowserModule, platformBrowser } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
 import { User } from '@sports-alliance/sports-lib';
 import { of } from 'rxjs';
+import { Auth } from 'app/firebase/auth';
+import { Firestore } from 'app/firebase/firestore';
+import { AppPushService } from '../../services/app.push.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
 import type { AppUserInterface } from '../../models/app-user.interface';
@@ -66,6 +69,13 @@ class AccountSettingsBrowserRoute {
     provideHttpClient(),
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppAuthService, useValue: {} },
+    // Exercise the real deferred panel while notification access is still loading, without a Firebase session.
+    { provide: Auth, useValue: { onIdTokenChanged: () => () => undefined } },
+    { provide: Firestore, useValue: {} },
+    { provide: AppPushService, useValue: {
+      state: signal('loading'), operation: signal(null), message: signal(''), registered: signal(false),
+      canEnable: signal(false), canDisable: signal(false), canTest: signal(false),
+    } },
     { provide: AppUserService, useValue: { user: signal(syntheticUser), isProSignal: () => true, hasPaidAccessSignal: () => true, isAdmin: async () => false } },
     { provide: AppSideNavService, useValue: { close: () => drawerOpen.set(false) } },
     { provide: AppThemeService, useValue: { themePreference, getThemePreference: () => of(SYSTEM_THEME_PREFERENCE) } },
