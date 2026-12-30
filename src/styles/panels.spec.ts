@@ -1,3 +1,4 @@
+import { compile } from 'sass';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,18 @@ describe('shared panel elevation styles', () => {
     expect(surfaceStyles).toMatch(/--mat-card-filled-container-elevation:\s*var\(--qs-card-shadow\)/);
     expect(surfaceStyles).toMatch(/--mat-card-outlined-container-elevation:\s*var\(--qs-card-shadow\)/);
     expect(panelStyles).not.toContain('--qs-glass-panel-shadow');
+  });
+
+  it('keeps recommended pricing accents independent of a panel-outline theme override', () => {
+    const pricing = compile(resolve(process.cwd(), 'src/app/components/pricing/pricing.component.scss')).css;
+    const publicPricing = compile(resolve(process.cwd(), 'src/app/components/public-pricing/public-pricing.component.scss')).css;
+    const card = pricing.match(/\.products-grid \.product-card\s*\{([^}]+)\}/)?.[1];
+    const proCard = pricing.match(/\.products-grid \.product-card\.pro-card\s*\{([^}]+)\}/)?.[1];
+
+    expect(card).toContain('border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));');
+    expect(proCard).toContain('border: 2px solid var(--mat-sys-primary);');
+    expect(proCard).not.toContain('--qs-panel-outline-color');
+    expect(publicPricing).toMatch(/\.pro-card\s*\{[^}]*border-color: var\(--mat-sys-primary\);/);
   });
 
   it('reserves the stronger token for floating overlay surfaces', () => {
