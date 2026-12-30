@@ -60,6 +60,7 @@ export const PRERENDERED_STATIC_PUBLIC_ROUTES = [
   'pricing',
   'help',
   'releases',
+  'press',
   'policies',
   'privacy',
   'terms',
