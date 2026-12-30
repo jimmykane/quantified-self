@@ -32,8 +32,7 @@
         <app-page-header
           class="settings-page-header"
           title="Settings"
-          titleId="settings-page-title"
-          subtitle="Manage your account and app preferences.">
+          titleId="settings-page-title">
         </app-page-header>
 
         <ng-container *ngTemplateOutlet="settingsValidationInfo"></ng-container>
@@ -62,11 +61,12 @@
                   </div>
                 </div>
               </div>
-              <button mat-button type="button" class="settings-profile-edit" id="settings-account-title"
+              @let profileAction = activeSection === 'account' ? 'Close editor' : 'Edit profile';
+              <button mat-icon-button type="button" class="settings-profile-edit" id="settings-account-title"
+                [attr.aria-label]="profileAction" [matTooltip]="profileAction"
                 [attr.aria-expanded]="activeSection === 'account'" aria-controls="settings-account-content"
                 [disabled]="isDeleting" (click)="toggleSettingsSection('account')">
                 <mat-icon aria-hidden="true">{{ activeSection === 'account' ? 'expand_less' : 'edit' }}</mat-icon>
-                {{ activeSection === 'account' ? 'Close editor' : 'Edit profile' }}
               </button>
             </div>
             <section class="settings-panel-section" role="region" id="settings-account-content"
@@ -99,7 +99,7 @@
             @if (themeSaveError) {
               <span class="settings-theme-status settings-save-status--error" role="alert">Theme could not be saved. Select it again to retry.</span>
             } @else {
-              <span class="settings-theme-status" role="status">
+              <span class="settings-theme-status" [class.cdk-visually-hidden]="!isSavingTheme && !themeSaved" role="status">
                 @if (isSavingTheme) { Saving theme… }
                 @else if (themeSaved) { Theme saved }
                 @else { Saves automatically }
@@ -123,7 +123,10 @@
                     <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
                     <span class="settings-section-copy">
                       <span class="settings-section-label">{{ section.label }}</span>
-                      <span class="settings-section-description">{{ sectionSummaries()[section.id] || section.description }}</span>
+                      @if (activeSection !== section.id) {
+                      @let summary = section.id === 'notifications' ? notificationPanel()?.summary() : sectionSummaries()[section.id];
+                      <span class="settings-section-description">{{ summary || section.description }}</span>
+                      }
                     </span>
                     <mat-icon class="settings-section-chevron" aria-hidden="true">{{ activeSection === section.id ? 'expand_less' : 'expand_more' }}</mat-icon>
                   </span>
@@ -162,6 +165,8 @@
           <div class="settings-panel-body">
             @defer (when activeSection === 'training') {
               <app-training-load-settings [uid]="user.uid" [unitSettings]="user.settings.unitSettings"></app-training-load-settings>
+            } @placeholder {
+              <p class="settings-section-loading" role="status">Loading training load settings…</p>
             } @error {
               <app-deferred-load-error area="training-settings" />
             }
@@ -172,6 +177,8 @@
           <div class="settings-panel-body">
             @defer (when activeSection === 'workout-power') {
               <app-workout-power-settings [uid]="user.uid"></app-workout-power-settings>
+            } @placeholder {
+              <p class="settings-section-loading" role="status">Loading workout power settings…</p>
             } @error {
               <app-deferred-load-error area="power-settings" />
             }
@@ -210,7 +217,7 @@
         <ng-template #mapSettings>
           <div class="settings-panel-body">
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Map Layer (Default)</mat-label>
+              <mat-label>Default map layer</mat-label>
               <mat-select formControlName="mapType" (selectionChange)="onPreferenceChange()">
                 @for (type of mapTypes | keyvalue; track type) {
                 <mat-option [value]="type.value">{{ type.key }}</mat-option>
@@ -219,7 +226,7 @@
             </mat-form-field>
 
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Lap Markers</mat-label>
+              <mat-label>Lap markers</mat-label>
               <mat-select formControlName="mapLapTypes" multiple (selectionChange)="onPreferenceChange()">
                 @for (lapType of lapTypes; track lapType) {
                 <mat-option [value]="lapType">{{ lapType }}</mat-option>
@@ -229,14 +236,21 @@
             </mat-form-field>
 
             <div class="settings-toggle-list">
-              <mat-slide-toggle formControlName="showMapLaps" (change)="onPreferenceChange()">Enable Auto-Laps</mat-slide-toggle>
-              <mat-slide-toggle formControlName="showMapArrows" (change)="onPreferenceChange()">Show Directional Arrows</mat-slide-toggle>
+              <h4 class="settings-subsection-title">Route display</h4>
+              <div class="settings-toggle-block">
+                <label [for]="laps.buttonId">Auto-laps</label>
+                <mat-slide-toggle #laps aria-label="Auto-laps" formControlName="showMapLaps" (change)="onPreferenceChange()" />
+              </div>
+              <div class="settings-toggle-block">
+                <label [for]="arrows.buttonId">Direction arrows</label>
+                <mat-slide-toggle #arrows aria-label="Direction arrows" formControlName="showMapArrows" (change)="onPreferenceChange()" />
+              </div>
             </div>
 
             <div class="settings-slider-block">
-              <p>Route Line Width</p>
+              <p>Route line width <output>{{ userSettingsFormGroup.get('mapStrokeWidth').value }} px</output></p>
               <mat-slider [max]="10" [min]="0.5" [step]="0.5" discrete>
-                <input matSliderThumb formControlName="mapStrokeWidth" (valueChange)="onPreferenceChange()">
+                <input matSliderThumb aria-label="Route line width in pixels" formControlName="mapStrokeWidth" (valueChange)="onPreferenceChange()">
               </mat-slider>
             </div>
           </div>
@@ -269,13 +283,21 @@
               </mat-hint>
             </mat-form-field>
 
-            <div class="settings-toggle-grid">
-              <mat-slide-toggle formControlName="showAllData"
-                matTooltip="Adds every chartable metric recorded by the activity to Visible charts without showing it automatically." (change)="onPreferenceChange()">
-                Include all recorded metrics
-              </mat-slide-toggle>
-              <mat-slide-toggle formControlName="chartCursorBehaviour" (change)="onPreferenceChange()">Selection Tool by Default</mat-slide-toggle>
-              <mat-slide-toggle formControlName="useAnimations" (change)="onPreferenceChange()">Enable Animations</mat-slide-toggle>
+            <div class="settings-toggle-list">
+              <div class="settings-toggle-block">
+                <label [for]="allMetrics.buttonId">Include all recorded metrics</label>
+                <mat-slide-toggle #allMetrics aria-label="Include all recorded metrics" formControlName="showAllData"
+                  matTooltip="Adds every chartable metric recorded by the activity to Visible charts without showing it automatically."
+                  (change)="onPreferenceChange()" />
+              </div>
+              <div class="settings-toggle-block">
+                <label [for]="selection.buttonId">Selection tool by default</label>
+                <mat-slide-toggle #selection aria-label="Selection tool by default" formControlName="chartCursorBehaviour" (change)="onPreferenceChange()" />
+              </div>
+              <div class="settings-toggle-block">
+                <label [for]="animations.buttonId">Animations</label>
+                <mat-slide-toggle #animations aria-label="Animations" formControlName="useAnimations" (change)="onPreferenceChange()" />
+              </div>
             </div>
 
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -309,11 +331,12 @@
                 <mat-slider [max]="10" [min]="0.5" [step]="0.5" discrete>
                   <input matSliderThumb formControlName="chartStrokeWidth" (valueChange)="onPreferenceChange()">
                 </mat-slider>
-                <mat-slide-toggle formControlName="useDistinctComparisonLinePatterns"
-                  matTooltip="Use solid, dashed, dotted, and dash-dot device lines in merged and benchmark charts. Off by default."
-                  (change)="onDistinctLinePatternsChange($event.checked)">
-                  Distinct line patterns
-                </mat-slide-toggle>
+                <div class="settings-toggle-block">
+                  <label [for]="patterns.buttonId">Distinct line patterns</label>
+                  <mat-slide-toggle #patterns aria-label="Distinct line patterns" formControlName="useDistinctComparisonLinePatterns"
+                    matTooltip="Use solid, dashed, dotted, and dash-dot device lines in merged and benchmark charts. Off by default."
+                    (change)="onDistinctLinePatternsChange($event.checked)" />
+                </div>
               </div>
               <div class="settings-slider-block">
                 <p>Fill Intensity</p>
@@ -505,7 +528,9 @@
         <ng-template #notificationSettings>
           <div class="settings-panel-body">
             @defer (when activeSection === 'notifications') {
-              <app-push-notification-settings />
+              <app-push-notification-settings #notificationPanel />
+            } @placeholder {
+              <p class="settings-section-loading" role="status">Loading notifications…</p>
             } @error {
               <app-deferred-load-error area="notification-settings" />
             }

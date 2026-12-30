@@ -619,8 +619,8 @@ describe('Firebase Hosting configuration', () => {
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-30');
-    // Approved corrections preserve manual Health permissions and link existing account tools.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
+    // Inactivity policy extends the cutoff for new warnings and preserves existing notice deadlines.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-29');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
@@ -722,10 +722,9 @@ describe('Firebase Hosting configuration', () => {
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-30');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-06');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-06');
-    // Retention copy identifies protected paid access without naming plans.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2026-12-06');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-29');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-29');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2026-12-29');
   });
 
   it('keeps client-rendered routes out of the sitemap and noindexed at the hosting layer', () => {

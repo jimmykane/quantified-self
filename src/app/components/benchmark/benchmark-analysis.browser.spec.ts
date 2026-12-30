@@ -421,7 +421,21 @@ it('returns from analysis and benchmark routes to their comparison before the li
     const listPath = '/activities';
 
     async function expectRoute(path: string) {
-      await waitFor(async () => await evaluate('location.pathname') === path, `route ${path}`);
+      const selector = path === listPath ? 'app-benchmark-browser-list'
+        : path === eventPath ? 'app-benchmark-browser-event' : 'app-benchmark-workspace';
+
+      await waitFor(() => evaluate(`location.pathname === ${JSON.stringify(path)} && !!document.querySelector(${JSON.stringify(selector)})`), `route ${path}`);
+    }
+
+    async function waitForNewDocument(previousOrigin: number) {
+      await waitFor(() => evaluate(`performance.timeOrigin !== ${previousOrigin} && document.readyState === 'complete'`), 'new document');
+    }
+
+    async function navigateFresh(path: string) {
+      const previousOrigin = await evaluate('performance.timeOrigin');
+      await send('Page.navigate', { url: new URL(path.slice(1), url).href });
+      await waitForNewDocument(previousOrigin);
+      await expectRoute(path);
     }
 
     async function click(selector: string) {
@@ -439,9 +453,17 @@ it('returns from analysis and benchmark routes to their comparison before the li
 
     async function androidBack() {
       // Match the native committed Back callback: give the overlay the first opportunity to consume it.
-      await evaluate(`(() => {
-        if (window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))) history.back();
-      })()`);
+      const unhandled = await evaluate(`window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))`);
+
+      if (!unhandled) return;
+
+      // Cross-document Back can destroy the execution context before Chrome acknowledges history.back().
+      // Every caller checks the resulting route or overlay before continuing.
+      try {
+        await evaluate('history.back()');
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== 'Inspected target navigated or closed') throw error;
+      }
     }
 
     async function loadAnalysis() {
@@ -456,8 +478,7 @@ it('returns from analysis and benchmark routes to their comparison before the li
     }
 
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
-    await expectRoute(listPath);
+    await navigateFresh(listPath);
     await click('#open-event');
     await expectRoute(eventPath);
     await click('.event-ai-analysis-mobile button');
@@ -497,17 +518,17 @@ it('returns from analysis and benchmark routes to their comparison before the li
 
     // A direct link loads a fresh document. Without user activation its real referring entry must
     // remain the immediate predecessor, so Chromium's browser UI has no injected entry to skip.
-    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
-    await expectRoute(listPath);
+    await navigateFresh(listPath);
     const referrer = await send('Page.getNavigationHistory');
-    await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
-    await expectRoute(analysisPath);
+    await navigateFresh(analysisPath);
     await loadAnalysis();
     expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
     await previousRoute(listPath);
     const beforeReload = await send('Page.getNavigationHistory');
     expect(beforeReload.currentIndex).toBe(referrer.currentIndex + 1);
+    const beforeReloadOrigin = await evaluate('performance.timeOrigin');
     await send('Page.reload');
+    await waitForNewDocument(beforeReloadOrigin);
     await loadAnalysis();
     expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
     await previousRoute(listPath);
@@ -517,7 +538,7 @@ it('returns from analysis and benchmark routes to their comparison before the li
     await expectRoute(listPath);
 
     // A programmatic, unactivated shortcut also preserves the real referring entry.
-    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await navigateFresh(listPath);
     await waitFor(() => evaluate(`!!document.querySelector('#open-analysis')`), 'fresh comparison list');
     expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
     await evaluate(`document.querySelector('#open-analysis').click()`);
@@ -528,8 +549,7 @@ it('returns from analysis and benchmark routes to their comparison before the li
     await expectRoute(listPath);
 
     // Event details remains a direct parent action from a fresh link even after viewing both tabs.
-    await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
-    await expectRoute(analysisPath);
+    await navigateFresh(analysisPath);
     await loadAnalysis();
     await click('a[mat-tab-link]:first-child');
     await expectRoute(reportPath);

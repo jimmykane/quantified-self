@@ -164,7 +164,7 @@ describe('help.content', () => {
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
     expect(copy).toContain('Your browser and OS control banners, sound and vibration');
     expect(copy).toContain('Enabling or disabling this device preserves your saved categories');
-    expect(copy).toContain('On Android, select **Enable on this device** once');
+    expect(copy).toContain('On Android, turn on the switch beside **This Android device** once');
     expect(copy).toContain('marked **Uses a device slot**');
     expect(copy).not.toMatch(/enable category alerts|test-only devices/i);
     expect(copy).toContain('Opening **Updates** marks them as read.');
@@ -173,7 +173,9 @@ describe('help.content', () => {
     expect(copy).toContain('Leave the checkbox unchecked to skip the alert everywhere');
     expect(copy).toContain('history selected when connecting or reconnecting a service');
     expect(copy).toContain('receive the same result on Android and in the browser');
-    expect(copy).toContain('Open **Settings → Notifications** and select **Enable on this device**.');
+    expect(copy).toContain('Open **Settings → Notifications** and turn on the switch beside **This browser** or **This Android device**.');
+    expect(copy).toContain('**Send test** checks this device');
+    expect(copy).toContain('Select **Devices** to expand **Notification devices**');
     expect(copy).not.toContain('Updates & notifications');
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
       '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
@@ -758,7 +760,8 @@ describe('help.content', () => {
   });
   it('explains inactive Free account notice, cancellation and paid protection', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
-    for (const phrase of ['six calendar months', 'Sign in within 30 days', 'no purchase is required',
+
+    for (const phrase of ['12 calendar months', 'earlier six-month policy keep their original deadlines', 'Sign in within 30 days', 'no purchase is required',
       'Provider sync and MCP requests do not reset', 'fresh warning period', 'Active paid memberships',
       'trials and gifts', 'grace period protect', 'run daily', 'Unconfirmed initial warning delivery prevents deletion',
       'one final reminder during the last seven days', 'original deadline in UTC', 'does not extend the 30-day warning period']) {

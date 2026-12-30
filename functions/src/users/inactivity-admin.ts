@@ -6,7 +6,7 @@ import { INACTIVITY_ADMIN_PAGE_SIZE, INACTIVITY_ADMIN_VIEWS, INACTIVITY_DEFAULT_
 import { toEpochMillis } from '../admin/shared/date.utils';
 import { getUserSubcollectionCountStats } from '../admin/shared/user-collection-count';
 import { DRY_RUN_MATCHES } from './inactivity-dry-run';
-import { INACTIVITY_COLLECTION, INACTIVITY_CONTINUATION, INACTIVITY_CONTROL, INACTIVITY_DAY_MS, acceptedNoticeDeadline, inactivityMode, timestampMillis, warningAcceptedAt } from './inactivity-policy';
+import { INACTIVITY_COLLECTION, INACTIVITY_CONTINUATION, INACTIVITY_CONTROL, INACTIVITY_DAY_MS, acceptedNoticeDeadline, inactivityMode, parseNoticeInactivityMonths, timestampMillis, warningAcceptedAt } from './inactivity-policy';
 
 const validUid = (uid: unknown): uid is string => typeof uid === 'string' && uid.length > 0 && uid.length <= 128
     && !uid.includes('/') && uid !== '.' && uid !== '..';
@@ -205,7 +205,8 @@ export async function readInactivityAdmin(db: Firestore, auth: Pick<Auth, 'getUs
         scanStatus: scanStatus(config, pendingWork, now, limitReached), dailyLimitReached: limitReached,
         running: (date(config, 'leaseUntil') ?? 0) > now,
         lastStartedAt: date(config, 'lastStartedAt'), lastFinishedAt: date(config, 'lastFinishedAt'), lastScanCompletedAt: date(config, 'lastScanCompletedAt'),
-        lastCompletedDryRun: report ? { id: report.id, finishedAt: report.finishedAt.toMillis(), eligibleCount: report.eligibleCount } : null,
+        lastCompletedDryRun: report ? { id: report.id, finishedAt: report.finishedAt.toMillis(), eligibleCount: report.eligibleCount,
+            inactivityMonths: parseNoticeInactivityMonths(report) } : null,
         budgetDay: today, warningsReserved: config.get('budgetDay') === today ? count(config.get('warnings')) : 0,
         deletionsReserved: config.get('budgetDay') === today ? count(config.get('deletions')) : 0,
         lastRun: lastRunFinishedAt !== null && ['completed', 'failed'].includes(lastRunOutcome) ? {

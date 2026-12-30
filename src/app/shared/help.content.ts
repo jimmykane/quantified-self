@@ -1862,7 +1862,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 
 ## Settings you can change yourself
 
-Your account summary appears at the top of Settings. Choose **Edit profile** to change your name. Choose **Theme** below the profile summary to apply and save it immediately. For other preferences, open a section and
+Your account summary appears at the top of Settings. Use the **Edit profile** pencil to change your name. **Theme** and **Notifications** save immediately. For other preferences, open a section and
 select **Save changes** when you are ready. A thin bar under the app toolbar shows when a save is in progress.
 You can keep editing and switching sections while it runs. New edits stay in your draft for the next save, and
 failed saves keep your choices for retry. A saved regional format applies once your remaining edits are saved.
@@ -2011,7 +2011,7 @@ This action cannot be undone in the app. Deleted uploaded files can remain in pr
 
 Some older email delivery records may remain after account deletion. Those with a 90-day expiry are removed automatically after that date.
 
-**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than six calendar months and your account is Free, we may email your current sign-in address with a deletion warning. This includes former paid members whose access and grace period have ended. Active paid memberships, including trials and gifts, and an active grace period protect your account.
+**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than 12 calendar months and your account is Free, we may email your current sign-in address with a new deletion warning. Existing warnings issued under the earlier six-month policy keep their original deadlines. This includes former paid members whose access and grace period have ended. Active paid memberships, including trials and gifts, and an active grace period protect your account.
 
 Sign in within 30 days of the warning to keep your account; no purchase is required. An existing app session refreshing also counts as activity. Provider sync and MCP requests do not reset this period. If your sign-in email changes, a fresh warning period is required at the new address.
 
@@ -2109,7 +2109,7 @@ Select **Reload page** to start a new check. Reloading does not guarantee accept
 
 The header bell shows **1** for unread release notes, regardless of how many you missed. Opening **Updates** marks them as read. A separate red **1** on the opposite side means an app update is ready. It stays visible after you open the tray; select **Reload** to apply the update.
 
-Open **Settings → Notifications** and select **Enable on this device**. QS asks for browser or Android permission after you select the button. **Disable on this device** stops new sends to that registration. Enabling or disabling this device preserves your saved categories. Settings also lets you send a test, change account-wide categories and manage devices. For blocked permissions, follow the instructions shown for your browser or Android app.
+Open **Settings → Notifications** and turn on the switch beside **This browser** or **This Android device**. QS then asks for permission if needed. Turn the switch off to stop new sends to that registration. Enabling or disabling this device preserves your saved categories. Settings also lets you send a test, change account-wide categories and manage devices. For blocked permissions, follow the instructions shown for your browser or Android app.
 
 On your own Dashboard, a connected service can make a **Know when your activities arrive** invitation available once other setup prompts are cleared. **Not now** snoozes it for 30 days. **Don’t ask again** dismisses it across your account. Android snoozes apply to that installation. Enabling or disabling a browser stops browser reminders without stopping an eligible Android invitation. You can manage this device at any time in **Settings → Notifications**.
 
@@ -2139,11 +2139,11 @@ On your own Dashboard, a connected service can make a **Know when your activitie
 - An alert opens that connection's history results. It says **finished with issues** or **needs attention** if the import did not fully succeed. Delivery is best-effort; check Connections for progress even if no alert arrives. Retrying the same import does not produce a second alert after a send attempt.
 - Garmin request completion does not prove activities have arrived, so Garmin has no completion-alert option. Standalone Sleep, Health and route imports have no completion alert.
 - Disabling this device or signing out can cancel an unsent import alert. Re-enabling notifications or refreshing a replaced registration does not transfer an earlier import's choice to the new registration.
-- On Android, select **Enable on this device** once. You can enable several browsers and phones. They share the same notification categories and alert limits. If notifications were already on, open the updated app to finish setup. **Send test notification** checks this device. A test opens Notifications, a single activity alert opens the workout, and a grouped alert opens Activities.
-- You can enable notifications on up to 20 Android devices per account. If you reach the limit, go to **Notification devices** and disable a phone marked **Uses a device slot**, then try again. Select **Show more devices** if needed.
-- **Notification devices** lists registrations across production and beta, with a **This browser** marker, browser/platform hint and registration-update date. This is not a live check of another device’s browser permission. Older registrations show a generic label and short identifier until that browser opens QS. The APK appears as **Quantified Self on Android**. Use **Refresh list** for current registrations and **Show more devices** for additional pages.
+- On Android, turn on the switch beside **This Android device** once. You can enable several browsers and phones. They share the same notification categories and alert limits. If notifications were already on, open the updated app to finish setup. **Send test** checks this device. A test opens Notifications, a single activity alert opens the workout, and a grouped alert opens Activities.
+- You can enable notifications on up to 20 Android devices per account. If you reach the limit, open **Devices** and disable a phone marked **Uses a device slot**, then try again. Select **Show more devices** if needed.
+- Select **Devices** to expand **Notification devices**. It lists registrations across production and beta, with a **This browser** marker, browser/platform hint and registration-update date. This is not a live check of another device’s browser permission. Older registrations show a generic label and short identifier until that browser opens QS. The APK appears as **Quantified Self on Android**. Use **Refresh list** for current registrations and **Show more devices** for additional pages.
 - To turn off notifications on another device, select **Disable** next to it. Disabling a browser stops future QS sends to that browser and site without changing its browser permission or your other devices. You can also disable the Android APK from either web or APK Settings. Open QS on that device and explicitly enable notifications to receive them again. Already sent pushes may still arrive.
-- **Disable on this device** stops notifications for this browser or phone. Sign-out also attempts device cleanup; signing into another account requires a fresh opt-in. Already delivered notifications cannot be recalled. If browser permission is blocked, allow it in your browser or device settings and return to QS.
+- Use the switch at the top to stop notifications for this browser or phone. Sign-out also attempts device cleanup; signing into another account requires a fresh opt-in. Already delivered notifications cannot be recalled. If browser permission is blocked, allow it in your browser or device settings and return to QS.
 
 ## Release notes
 
