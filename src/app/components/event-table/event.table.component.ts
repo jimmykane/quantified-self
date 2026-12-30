@@ -58,6 +58,7 @@ import { AppOriginalFileDownloadService } from '../../services/app.original-file
 import { AppProcessingService } from '../../services/app.processing.service';
 import { AppEventUtilities } from '../../utils/app.event.utilities';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { MergeOptionsDialogComponent } from './merge-options-dialog/merge-options-dialog.component';
 import { AppEventMergeService, EventMergeError, MergeEventResponse, MergeType } from '../../services/app.event-merge.service';
 import { EventTagService } from '../../services/event-tag.service';
@@ -632,6 +633,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     event.stopPropagation();
     event.preventDefault();
 
+    const activatedShortcut = BrowserCompatibilityService.hasTransientUserActivation();
     const user = this.user;
     const owner = this.targetUser || user;
     const ownerID = owner?.uid;
@@ -664,7 +666,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         user,
         result,
         initialSelection
-      });
+      }, activatedShortcut);
     } else {
       this.benchmarkFlow.openBenchmarkSelectionDialog({
         event: appEvent,
