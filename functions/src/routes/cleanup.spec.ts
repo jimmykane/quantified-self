@@ -4,8 +4,11 @@ import { createHash } from 'node:crypto';
 const hoisted = vi.hoisted(() => {
   const capturedOnDocumentDeletedOptions = { value: undefined as unknown };
 
-  const mockOnDocumentDeleted = vi.fn((options: unknown, handler: unknown) => {
+  const capturedHandler: CapturedRouteDeleteHandler = {};
+
+  const mockOnDocumentDeleted = vi.fn((options: { document: string; region: string; retry: boolean }, handler: NonNullable<typeof capturedHandler.value>) => {
     capturedOnDocumentDeletedOptions.value = options;
+    capturedHandler.value = handler;
 
     return handler;
   });
@@ -31,14 +34,26 @@ const hoisted = vi.hoisted(() => {
     return { path };
   });
 
-  const docMock = vi.fn((path: string) => ({ path }));
+  const routeGetMock = vi.fn().mockResolvedValue({ exists: false });
+  const docMock = vi.fn((path: string) => path === 'users/user-1/routes/route-1' ? { path, get: routeGetMock } : { path });
   const transactionGetMock = vi.fn();
-  const transactionSetMock = vi.fn();
+  const markers = new Map<string, Record<string, string | number | boolean | null>>();
+
+  const transactionSetMock = vi.fn((ref: { path: string }, value: Record<string, string | number | boolean | null>) => {
+    if (ref.path.includes('/routeQuota/deletions/')) markers.set(ref.path, { ...markers.get(ref.path), ...value });
+  });
+
+  const get = async (ref: { path: string }) => {
+    const stored = markers.get(ref.path);
+    const snapshot = await transactionGetMock(ref);
+
+    return stored ? { exists: true, data: () => ({ ...snapshot.data(), ...stored }) } : snapshot;
+  };
 
   const runTransactionMock = vi.fn(async (handler: unknown) => (
     handler as (transaction: unknown) => Promise<unknown>
   )({
-    get: transactionGetMock,
+    get,
     set: transactionSetMock,
   }));
 
@@ -47,11 +62,15 @@ const hoisted = vi.hoisted(() => {
 
   return {
     capturedOnDocumentDeletedOptions,
+    capturedHandler,
     mockOnDocumentDeleted,
     recursiveDeleteMock,
     routesCountGetMock,
     collectionMock,
     docMock,
+    routeGetMock,
+    markers,
+    get,
     transactionGetMock,
     transactionSetMock,
     runTransactionMock,
@@ -111,9 +130,28 @@ function activeUserGuardSnapshot(ref: { path: string }) {
   return null;
 }
 
+interface CapturedRouteDeleteHandler {
+  value?: (event: RouteDeleteFixture) => Promise<void>;
+}
+
+interface RouteDeleteFixture {
+  id: string;
+  data: { updateTime?: { seconds: number; nanoseconds: number } };
+  params: { userId: string; routeId: string };
+}
+
+async function runRouteDelete(event: RouteDeleteFixture): Promise<void> {
+  const handler = hoisted.capturedHandler.value;
+
+  if (!handler) throw new Error('Route delete handler was not registered.');
+  await handler(event);
+}
+
 describe('cleanupRouteFiles', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hoisted.markers.clear();
+    hoisted.routeGetMock.mockResolvedValue({ exists: false });
     hoisted.routesCountGetMock.mockResolvedValue({ data: () => ({ count: 2 }) });
     hoisted.transactionGetMock.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
@@ -137,7 +175,7 @@ describe('cleanupRouteFiles', () => {
     hoisted.runTransactionMock.mockImplementation(async (handler: unknown) => (
       handler as (transaction: unknown) => Promise<unknown>
     )({
-      get: hoisted.transactionGetMock,
+      get: hoisted.get,
       set: hoisted.transactionSetMock,
     }));
   });
@@ -192,6 +230,7 @@ describe('cleanupRouteFiles', () => {
         eventTime: '2026-06-07T07:00:00.000Z',
         processedAt: 'SERVER_TIMESTAMP',
       },
+      { merge: true },
     );
     expect(hoisted.collectionMock).toHaveBeenCalledWith('users/user-1/routes/route-1/metaData');
     expect(hoisted.recursiveDeleteMock).toHaveBeenCalledWith({ path: 'users/user-1/routes/route-1/metaData' });
@@ -303,7 +342,7 @@ describe('cleanupRouteFiles', () => {
   it('continues route cleanup when quota counter reconciliation fails', async () => {
     const wrapped = cleanupRouteFiles as unknown as (event: unknown) => Promise<void>;
     const error = new Error('quota counter failed');
-    hoisted.runTransactionMock.mockRejectedValueOnce(error);
+    hoisted.routesCountGetMock.mockRejectedValueOnce(error);
 
     await expect(wrapped({
       id: 'delete-event-1',
@@ -368,6 +407,7 @@ describe('cleanupRouteFiles', () => {
         routeId: 'route-1',
         eventId: 'delete-event-1',
       }),
+      { merge: true },
     );
     expect(hoisted.recursiveDeleteMock).toHaveBeenCalledWith({ path: 'users/user-1/routes/route-1/metaData' });
   });
@@ -417,7 +457,7 @@ describe('cleanupRouteFiles', () => {
     );
   });
 
-  it('does not reconcile quota twice when the same delete event is retried', async () => {
+  it('finishes file cleanup when an older receipt already records quota reconciliation', async () => {
     const wrapped = cleanupRouteFiles as unknown as (event: unknown) => Promise<void>;
     hoisted.transactionGetMock.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
@@ -435,7 +475,7 @@ describe('cleanupRouteFiles', () => {
 
       return {
         exists: true,
-        data: () => ({ routeId: 'route-1' }),
+        data: () => ({ routeId: 'route-1', processedAt: 'SERVER_TIMESTAMP' }),
       };
     });
 
@@ -449,13 +489,49 @@ describe('cleanupRouteFiles', () => {
       },
     });
 
-    expect(hoisted.transactionSetMock).not.toHaveBeenCalled();
     expect(hoisted.routesCountGetMock).not.toHaveBeenCalled();
     expect(hoisted.recursiveDeleteMock).toHaveBeenCalledWith({ path: 'users/user-1/routes/route-1/metaData' });
     expect(hoisted.deleteFilesMock).toHaveBeenCalledWith({
       prefix: 'users/user-1/routes/route-1/',
       force: true,
     });
+  });
+
+  it('uses the deleted revision to serialize two event IDs and acknowledge completed duplicates', async () => {
+
+    const event = { id: 'london-event', data: { updateTime: { seconds: 123, nanoseconds: 456 } },
+      params: { userId: 'user-1', routeId: 'route-1' } };
+
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let started!: () => void;
+    const entered = new Promise<void>(resolve => { started = resolve; });
+    hoisted.deleteFilesMock.mockImplementationOnce(async () => { started(); await pending; });
+
+    const original = runRouteDelete(event);
+    await entered;
+    const duplicate = { ...event, id: 'frankfurt-event' };
+
+    try {
+      await expect(runRouteDelete(duplicate)).rejects.toThrow('already in progress');
+    } finally {
+      release();
+      await original;
+    }
+
+    await runRouteDelete(duplicate);
+
+    expect(hoisted.routesCountGetMock).toHaveBeenCalledOnce();
+    expect(hoisted.recursiveDeleteMock).toHaveBeenCalledOnce();
+    expect(hoisted.deleteFilesMock).toHaveBeenCalledOnce();
+  });
+
+  it('preserves metadata and files when the route has already been created again', async () => {
+    hoisted.routeGetMock.mockResolvedValueOnce({ exists: true });
+    await runRouteDelete({ id: 'delete-event', data: {}, params: { userId: 'user-1', routeId: 'route-1' } });
+    expect(hoisted.routesCountGetMock).toHaveBeenCalledOnce();
+    expect(hoisted.recursiveDeleteMock).not.toHaveBeenCalled();
+    expect(hoisted.deleteFilesMock).not.toHaveBeenCalled();
   });
 
   it('does nothing when trigger params are missing', async () => {

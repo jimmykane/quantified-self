@@ -63,7 +63,7 @@ import { cleanupServiceDisconnectTasksForUser, SERVICE_DISCONNECT_CLEANUP_COLLEC
 import {
     ACCOUNT_DELETION_ROOT_COLLECTIONS, ACCOUNT_DELETION_TARGETS_COLLECTION, beginAccountDataCleanup, checkpointAccountDeletionIdentifiers,
     checkpointAccountDeletionTarget, removeAccountDeletionTargetCheckpoint, assertAccountFirestoreTreeAbsent, deleteAccountOperationalTree, type AccountDeletionTarget,
-    completeAccountDataCleanup, deleteAccountFirestoreRoot, assertAccountFirestoreRootAbsent,
+    ACCOUNT_DELETION_CLEANUP_TIMEOUT_SECONDS, completeAccountDataCleanup, deleteAccountFirestoreRoot, assertAccountFirestoreRootAbsent,
     deleteAccountStorageFiles, assertAccountStorageAbsent, assertAccountCleanupQueryEmpty,
 } from './data-cleanup';
 
@@ -1135,7 +1135,7 @@ async function cleanupTopLevelQueueState(uid: string, identifiers: UserProviderI
 
 export const ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS = {
     failurePolicy: true,
-    timeoutSeconds: 540,
+    timeoutSeconds: ACCOUNT_DELETION_CLEANUP_TIMEOUT_SECONDS,
     memory: '1GB',
     secrets: FUNCTION_SECRET_BINDINGS.cleanupUserAccounts,
 } as const;
@@ -1149,6 +1149,9 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
     const db = admin.firestore();
     // Fail closed before any destructive stage if the durable fence cannot be established.
     const savedIdentifiers = await beginAccountDataCleanup(db, uid);
+
+    if (!savedIdentifiers) return;
+
     const failures: CleanupFailures = [];
     logger.info(`[Cleanup] User ${uid} deleted. Starting service deauthorization cleanup.`);
 

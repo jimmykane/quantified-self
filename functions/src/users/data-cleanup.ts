@@ -8,6 +8,10 @@ import { USER_DELETION_TOMBSTONES_COLLECTION } from '../shared/user-deletion-gua
 export const ACCOUNT_DELETION_STORAGE_BUCKET = 'quantified-self-io';
 export const ACCOUNT_DELETION_ROOT_COLLECTIONS = ['users', 'customers'] as const;
 const COMPLETED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const ACCOUNT_DELETION_CLEANUP_TIMEOUT_SECONDS = 540;
+// A timed-out invocation cannot still be running when another attempt becomes eligible.
+
+const ACCOUNT_CLEANUP_LEASE_MS = (ACCOUNT_DELETION_CLEANUP_TIMEOUT_SECONDS + 60) * 1000;
 
 export interface AccountDeletionIdentifiers {
     suuntoUserNames: string[];
@@ -37,16 +41,31 @@ export interface AccountDeletionTarget {
     sourceQueues?: string[];
 }
 
-/** Atomically restore lookup authority and supersede any older invocation. */
-export async function beginAccountDataCleanup(db: admin.firestore.Firestore, uid: string): Promise<AccountDeletionAttempt> {
+/** Claim cleanup for one invocation across all regions, retaining checkpoints on retry. */
+export async function beginAccountDataCleanup(db: admin.firestore.Firestore, uid: string): Promise<AccountDeletionAttempt | null> {
     const ref = marker(db, uid);
     const attemptId = randomUUID();
 
     return db.runTransaction(async tx => {
         const snapshot = await tx.get(ref);
-        const saved = snapshot.data()?.providerIdentifiers;
+        const state = snapshot.data();
+
+        if (state?.cleanupStatus === 'complete') return null;
+
+        const now = Date.now();
+        const leaseUntil = state?.cleanupLeaseUntil;
+        const lastAttempt = state?.lastAttemptAt;
+        // A pre-upgrade invocation only recorded its start time. Honor its maximum runtime.
+
+        const activeUntil = leaseUntil instanceof Timestamp ? leaseUntil.toMillis()
+            : lastAttempt instanceof Timestamp ? lastAttempt.toMillis() + ACCOUNT_CLEANUP_LEASE_MS : 0;
+
+        if (state?.cleanupAttemptId && activeUntil > now) throw new Error('Account cleanup is already in progress.');
+
+        const saved = state?.providerIdentifiers;
         tx.set(ref, {
             cleanupStatus: 'pending', cleanupAttemptId: attemptId,
+            cleanupLeaseUntil: Timestamp.fromMillis(now + ACCOUNT_CLEANUP_LEASE_MS),
             lastAttemptAt: FieldValue.serverTimestamp(),
             expireAt: FieldValue.delete(), completedAt: FieldValue.delete(),
         }, { merge: true });
@@ -180,6 +199,7 @@ export async function completeAccountDataCleanup(db: admin.firestore.Firestore, 
         if (!targets.empty) throw new Error('Account operational cleanup targets remain.');
         tx.set(ref, {
             cleanupStatus: 'complete', completedAt: FieldValue.serverTimestamp(),
+            cleanupLeaseUntil: FieldValue.delete(),
             expireAt: Timestamp.fromMillis(Date.now() + COMPLETED_RETENTION_MS),
         }, { merge: true });
     });

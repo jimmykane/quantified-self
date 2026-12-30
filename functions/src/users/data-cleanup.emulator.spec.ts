@@ -65,6 +65,9 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         return uid;
     };
 
+    const expireCleanupLease = (uid: string) => db.doc(`userDeletionTombstones/${uid}`)
+        .update({ cleanupLeaseUntil: Timestamp.fromMillis(0) });
+
     const emptyIdentifiers = { suuntoUserNames: [], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [] };
     beforeAll(() => {
         if (!host || !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
@@ -138,6 +141,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect((await uidRow.get()).exists).toBe(false);
             expect((await db.doc(`users/${uid}`).get()).exists).toBe(false);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.cleanupStatus).toBe('pending');
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await legacyRow.get()).exists).toBe(false);
             expect((await legacyRow.collection('attempts').get()).empty).toBe(true);
@@ -233,6 +237,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow();
             intercept.mockRestore();
             await token.set({ serviceName: 'Suunto app', userName: provider });
+            await expireCleanupLease(uid);
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow();
             expect((await child.get()).exists).toBe(true);
             expect((await token.get()).exists).toBe(true);
@@ -268,6 +273,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('remains');
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.expireAt).toBeUndefined();
             await db.recursiveDelete(intent);
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.cleanupStatus).toBe('complete');
         } finally { await db.recursiveDelete(intent); }
@@ -352,6 +358,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect(changed).toBe(true);
             expect((await mail.get()).get('marketing.uid')).toBe(other);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).get('cleanupStatus')).toBe('pending');
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid, email } as admin.auth.UserRecord);
             expect((await mail.get()).get('marketing.uid')).toBe(other);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).get('cleanupStatus')).toBe('complete');
@@ -417,7 +424,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         await db.doc(`users/${uid}`).set({ synthetic: true });
         const marker = db.doc(`userDeletionTombstones/${uid}`);
         await marker.set({ expireAt: Timestamp.fromMillis(Date.now() - 1) });
-        const { attemptId } = await beginAccountDataCleanup(db, uid);
+        const { attemptId } = (await beginAccountDataCleanup(db, uid))!;
         await checkpointAccountDeletionIdentifiers(db, uid, emptyIdentifiers, attemptId);
         // Both transactions contend on the same marker; allow bounded emulator lock waits and SDK backoff.
         await Promise.all(['synthetic-provider-one', 'synthetic-provider-two'].map(id =>
@@ -436,7 +443,8 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const pending = (await marker.get()).data()!;
         expect(pending.expireAt).toBeUndefined();
         expect(isUserDeletionTombstoneActive(pending, Date.now() + 30 * 86400_000)).toBe(true);
-        const restored = await beginAccountDataCleanup(db, uid);
+        await expireCleanupLease(uid);
+        const restored = (await beginAccountDataCleanup(db, uid))!;
         expect(restored.suuntoUserNames.sort()).toEqual(['synthetic-provider-one', 'synthetic-provider-two']);
         await deleteAccountFirestoreRoot(db, uid, 'users');
         await assertAccountFirestoreRootAbsent(db, uid, 'users');
@@ -448,10 +456,16 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         expect(complete.providerIdentifiers.suuntoUserNames).toHaveLength(2);
     }, 30_000);
 
-    it('prevents superseded invocations and pending operational targets from recording completion', async () => {
+    it('prevents concurrent deletion, then recovers an expired attempt without reopening completion', async () => {
         const uid = owner();
-        const first = await beginAccountDataCleanup(db, uid);
-        const second = await beginAccountDataCleanup(db, uid);
+        const attempts = await Promise.allSettled([beginAccountDataCleanup(db, uid), beginAccountDataCleanup(db, uid)]);
+        expect(attempts.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+        expect(attempts.filter(result => result.status === 'rejected')).toEqual([
+            expect.objectContaining({ reason: expect.objectContaining({ message: 'Account cleanup is already in progress.' }) }),
+        ]);
+        const first = attempts.find(result => result.status === 'fulfilled')!.value!;
+        await expireCleanupLease(uid);
+        const second = (await beginAccountDataCleanup(db, uid))!;
         await expect(completeAccountDataCleanup(db, uid, first.attemptId)).rejects.toThrow('superseded');
         await expect(checkpointAccountDeletionIdentifiers(db, uid, emptyIdentifiers, first.attemptId)).rejects.toThrow('superseded');
 
@@ -463,7 +477,8 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.expireAt).toBeUndefined();
         await target.delete(); // Synthetic leaf checkpoint.
         await completeAccountDataCleanup(db, uid, second.attemptId);
-    });
+        await expect(beginAccountDataCleanup(db, uid)).resolves.toBeNull();
+    }, 30_000);
 
     it('preserves a different provider with the same ID string and no connected credentials', async () => {
         const uid = owner();
@@ -512,6 +527,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect((await root.get()).exists).toBe(false);
             expect((await root.collection('unknown').get()).empty).toBe(false);
             fail = false;
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await root.collection('unknown').get()).empty).toBe(true);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.cleanupStatus).toBe('complete');
@@ -521,7 +537,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
     it('recovers an MCP parent lost before interruption and refuses a reassigned checkpoint target', async () => {
         const uid = owner();
         const other = owner();
-        const attempt = await beginAccountDataCleanup(db, uid);
+        const attempt = (await beginAccountDataCleanup(db, uid))!;
         const root = db.doc(`mcpOAuthAccessTokens/${uid}`);
         await root.collection('unknown').doc('retained').set({ synthetic: true });
         await checkpointAccountDeletionTarget(db, uid, attempt.attemptId, {
@@ -535,6 +551,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         });
 
         try {
+            await expireCleanupLease(uid);
             await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('ownership changed');
             expect((await root.collection('unknown').get()).empty).toBe(true);
             expect((await reassigned.get()).data()?.userID).toBe(other);
@@ -547,10 +564,11 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
         const uid = owner();
         const other = owner();
         await db.doc(`users/${other}`).set({ synthetic: true });
-        const attempt = await beginAccountDataCleanup(db, uid);
+        const attempt = (await beginAccountDataCleanup(db, uid))!;
         await checkpointAccountDeletionTarget(db, uid, attempt.attemptId, {
             path: `users/${other}`, fieldName: 'uid', value: uid, providerKeyed: false,
         });
+        await expireCleanupLease(uid);
         await expect(cleanupUserAccounts({ uid } as admin.auth.UserRecord)).rejects.toThrow('outside the configured scope');
         expect((await db.doc(`users/${other}`).get()).exists).toBe(true);
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.expireAt).toBeUndefined();
@@ -577,6 +595,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect((await root.collection('tokens').get()).empty).toBe(true);
             expect((await child.get()).exists).toBe(true);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.expireAt).toBeUndefined();
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await child.get()).exists).toBe(false);
             expect((await db.doc(`userDeletionTombstones/${uid}`).get()).data()?.cleanupStatus).toBe('complete');
@@ -662,6 +681,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect(checkpoints.docs[0].data()).toMatchObject({ path: owned[0].path, ownerUid: uid });
             expect(checkpoints.docs[0].data()).not.toHaveProperty('email');
             fail = false;
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
 
             for (const ref of owned) {
@@ -731,6 +751,7 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             expect((await receipt.get()).data()?.providerIdentifiers.suuntoUserNames).toContain(provider);
             expect((await receipt.get()).data()?.cleanupStatus).toBe('pending');
             fail = false;
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await history.collection('receipts').get()).empty).toBe(true);
             expect((await receipt.collection('operationalTargets').get()).empty).toBe(true);
@@ -764,13 +785,14 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             await assertAccountFirestoreRootAbsent(db, uid, 'users');
             // Simulate the existing lease owner finishing; account cleanup cannot erase its claim early.
             await reservation.delete();
+            await expireCleanupLease(uid);
             await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
             expect((await receipt.get()).data()?.cleanupStatus).toBe('complete');
             expect((await foreign.get()).exists).toBe(true);
         } finally { await db.recursiveDelete(reservation); await db.recursiveDelete(foreign); }
     }, 30_000);
 
-    it('keeps the verified receipt when an overlapping older invocation resumes', async () => {
+    it('keeps one owner for overlapping Auth events and preserves its completed receipt', async () => {
         const uid = owner();
         const other = owner();
         await db.doc(`users/${uid}/unknown/missing/deep/owned`).set({ synthetic: true });
@@ -788,17 +810,23 @@ describe.skipIf(!host)('native account deletion (loopback Firestore emulator)', 
             return checkpoint(...args);
         });
 
-        const olderAttempt = cleanupUserAccounts({ uid } as admin.auth.UserRecord);
+        // SAFETY: The handler reads uid and optional tenant and email fields from this default-project fixture.
+        const deletedUser = { uid } as admin.auth.UserRecord;
+        const olderAttempt = cleanupUserAccounts(deletedUser);
         // Attach immediately: a failure must never become an unhandled rejection.
         const olderAttemptResult = olderAttempt.then(() => null, error => error);
 
         try {
             await ready;
-            await cleanupUserAccounts({ uid } as admin.auth.UserRecord);
+            await expect(cleanupUserAccounts(deletedUser)).rejects.toThrow('already in progress');
+            const pending = (await db.doc(`userDeletionTombstones/${uid}`).get()).data()!;
+            expect(pending.cleanupStatus).toBe('pending');
+            resume();
+            expect(await olderAttemptResult).toBeNull();
             const receipt = (await db.doc(`userDeletionTombstones/${uid}`).get()).data()!;
             expect(receipt.cleanupStatus).toBe('complete');
-            resume();
-            expect(await olderAttemptResult).toEqual(expect.objectContaining({ message: 'Account cleanup attempt was superseded.' }));
+            expect(receipt.cleanupAttemptId).toBe(pending.cleanupAttemptId);
+            await cleanupUserAccounts(deletedUser);
             const after = (await db.doc(`userDeletionTombstones/${uid}`).get()).data()!;
             expect(after.cleanupStatus).toBe('complete');
             expect(after.cleanupAttemptId).toBe(receipt.cleanupAttemptId);
