@@ -1,15 +1,11 @@
-<div class="admin-container">
-    <div class="header-container">
-        <div class="header-content">
-            <button mat-icon-button routerLink="/admin" matTooltip="Back to Dashboard">
-                <mat-icon>arrow_back</mat-icon>
-            </button>
-            <div>
-                <h1 class="app-text-gradient">Changelog Management</h1>
-                <p class="premium-subtitle">Manage application release notes and updates</p>
-            </div>
-        </div>
-    </div>
+<main class="qs-workspace-page" aria-labelledby="changelog-title">
+    <app-page-header title="Changelog Management" titleId="changelog-title" eyebrow="Administration"
+        subtitle="Manage application release notes and updates" [leadingAction]="true">
+        <button pageHeaderLeading mat-icon-button routerLink="/admin" matTooltip="Back to Dashboard"
+            aria-label="Back to Dashboard">
+            <mat-icon>arrow_back</mat-icon>
+        </button>
+    </app-page-header>
 
     <div class="dashboard-section">
         <!-- Editor Section -->
@@ -175,4 +171,4 @@
             </div>
         </mat-card>
     </div>
-</div>
+</main>

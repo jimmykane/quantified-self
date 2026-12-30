@@ -20,7 +20,7 @@
     "colours": 0
   },
   "src/app/components/admin/admin-changelog/admin-changelog.component.scss": {
-    "tokens": 15,
+    "tokens": 13,
     "colours": 1
   },
   "src/app/components/admin/admin-dashboard/admin-dashboard.component.scss": {
@@ -32,15 +32,15 @@
     "colours": 0
   },
   "src/app/components/admin/admin-financials/admin-financials.component.scss": {
-    "tokens": 4,
-    "colours": 2
+    "tokens": 2,
+    "colours": 1
   },
   "src/app/components/admin/admin-inactive-accounts/admin-inactive-accounts.component.scss": {
     "tokens": 20,
     "colours": 0
   },
   "src/app/components/admin/admin-maintenance/admin-maintenance.component.scss": {
-    "tokens": 7,
+    "tokens": 5,
     "colours": 0
   },
   "src/app/components/admin/admin-marketing/admin-marketing.component.scss": {
@@ -51,13 +51,9 @@
     "tokens": 10,
     "colours": 0
   },
-  "src/app/components/admin/admin-queue-monitor/admin-queue-monitor.component.scss": {
-    "tokens": 1,
-    "colours": 0
-  },
   "src/app/components/admin/admin-queue-stats/admin-queue-stats.component.scss": {
-    "tokens": 20,
-    "colours": 8
+    "tokens": 18,
+    "colours": 7
   },
   "src/app/components/admin/admin-user-table/admin-user-table.component.scss": {
     "tokens": 1,
@@ -252,7 +248,7 @@
     "colours": 0
   },
   "src/app/components/history-import-form/history-import.form.component.css": {
-    "tokens": 20,
+    "tokens": 19,
     "colours": 4
   },
   "src/app/components/history-import-progress/history-import-cards.component.scss": {
@@ -492,7 +488,7 @@
     "colours": 2
   },
   "src/app/components/shared/summary-primary-info/summary-primary-info.component.scss": {
-    "tokens": 46,
+    "tokens": 0,
     "colours": 1
   },
   "src/app/components/shared/table-date-filter/table-date-filter.component.scss": {
@@ -606,10 +602,6 @@
   "src/app/components/wahoo-route-access-reconnect-dialog/wahoo-route-access-reconnect-dialog.component.scss": {
     "tokens": 1,
     "colours": 0
-  },
-  "src/app/components/whats-new/whats-new-item.component.scss": {
-    "tokens": 0,
-    "colours": 2
   },
   "src/styles.scss": {
     "tokens": 0,

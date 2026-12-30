@@ -632,8 +632,9 @@ describe('EventCardChartActionsComponent', () => {
     expect(overlay.textContent).toContain('Recommended for Trail Running');
     expect(component.seriesBadgeLabel).toBe('4/4');
     const choices = Array.from(overlay.querySelectorAll<HTMLButtonElement>('.series-menu__item'));
-    expect(choices.map(choice => choice.textContent.trim())).toEqual(['Pace', 'Power', 'Altitude', 'Heart Rate']);
-    expect(choices[3].getAttribute('aria-pressed')).toBe('true');
+    expect(choices.map(choice => choice.querySelector('.series-menu__label')?.textContent.trim())).toEqual(['Pace', 'Power', 'Altitude', 'Heart Rate']);
+    expect(choices.every(choice => choice.getAttribute('role') === 'menuitemcheckbox')).toBe(true);
+    expect(choices[3].getAttribute('aria-checked')).toBe('true');
     choices[3].click();
     expect(toggle).toHaveBeenCalledExactlyOnceWith({dataType: 'Heart Rate', visible: false});
     Array.from(overlay.querySelectorAll<HTMLButtonElement>('button'))

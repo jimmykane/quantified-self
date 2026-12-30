@@ -21,10 +21,13 @@ import { Timestamp } from 'app/firebase/firestore';
 import { LoggerService } from '../../../services/logger.service';
 import { WhatsNewItemComponent } from '../../whats-new/whats-new-item.component';
 
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+
 @Component({
     selector: 'app-admin-changelog',
     standalone: true,
     imports: [
+        PageHeaderComponent,
         CommonModule,
         ReactiveFormsModule,
         RouterModule,

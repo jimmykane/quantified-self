@@ -9,8 +9,8 @@ describe('SummaryPrimaryInfoComponent layout styles', () => {
       'utf8',
     );
 
-    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, 24px);');
-    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, 12px);');
+    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, var(--space-6));');
+    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, var(--space-3));');
   });
 
   it('bounds projected metrics and actions so summary content can wrap instead of overflowing', () => {

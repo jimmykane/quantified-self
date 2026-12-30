@@ -11,12 +11,15 @@ import { LoggerService } from '../../../services/logger.service';
 import { AdminQueueStatsComponent, AdminQueueStatsView } from '../admin-queue-stats/admin-queue-stats.component';
 import { AppChartSharedModule } from '../../../modules/app-chart-shared.module';
 
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+
 @Component({
     selector: 'app-admin-queue-monitor',
     templateUrl: './admin-queue-monitor.component.html',
     styleUrls: ['./admin-queue-monitor.component.scss'],
     standalone: true,
     imports: [
+        PageHeaderComponent,
         CommonModule,
         RouterModule,
         MatButtonModule,

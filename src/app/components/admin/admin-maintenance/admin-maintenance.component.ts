@@ -16,12 +16,15 @@ import { AdminService } from '../../../services/admin.service';
 import { LoggerService } from '../../../services/logger.service';
 import { ConfirmationDialogComponent } from '../../confirmation-dialog/confirmation-dialog.component';
 
+import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
+
 @Component({
     selector: 'app-admin-maintenance',
     templateUrl: './admin-maintenance.component.html',
     styleUrls: ['./admin-maintenance.component.scss'],
     standalone: true,
     imports: [
+        PageHeaderComponent,
         CommonModule,
         FormsModule,
         MatButtonModule,

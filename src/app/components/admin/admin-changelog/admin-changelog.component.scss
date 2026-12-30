@@ -2,48 +2,11 @@
 
 :host {
     display: block;
-    min-height: 100%;
-}
-
-.admin-container {
-    padding: 2rem;
-    max-width: 1200px;
-    margin: 0 auto;
-
-    @include bp.xsmall {
-        padding: 1rem;
-    }
-}
-
-.header-container {
-    margin-bottom: 2rem;
-    animation: fadeIn 0.5s ease-out;
-
-    .header-content {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-
-        h1 {
-            margin: 0;
-            font: var(--mat-sys-headline-large);
-
-            @include bp.xsmall {
-                font: var(--mat-sys-headline-medium);
-            }
-        }
-    }
 }
 
 .post-summary {
     margin: 0;
     font: var(--mat-sys-body-small);
-    color: var(--mat-sys-on-surface-variant);
-    opacity: 0.8;
-}
-
-.premium-subtitle {
-    margin: 4px 0 0 0;
     color: var(--mat-sys-on-surface-variant);
     opacity: 0.8;
 }

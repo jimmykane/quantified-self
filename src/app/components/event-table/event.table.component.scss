@@ -13,7 +13,13 @@
     @include mat.icon-button-overrides((state-layer-size: 36px, icon-size: 20px));
     @include mat.checkbox-overrides((state-layer-size: 32px, touch-target-display: none));
   }
-  .mat-mdc-cell, .mat-mdc-header-cell { padding-inline: var(--space-2) !important; }
+  :is(td[mat-cell], th[mat-header-cell]) {
+    padding: 0 var(--space-2);
+
+    @include bp.handset-or-tablet-portrait {
+      padding-inline: var(--space-1);
+    }
+  }
   // Size to visible content rather than stretching a short column selection.
   table.mat-mdc-table { width: max-content; min-width: 0; }
 }
@@ -360,16 +366,7 @@
 .mat-mdc-cell {
   font-family: var(--qs-font-numeric);
   white-space: nowrap !important;
-  padding: 0 var(--space-4) !important;
   border-bottom-color: var(--mat-sys-outline-variant) !important;
-}
-
-.mat-mdc-header-cell {
-  color: var(--mat-sys-on-surface-variant) !important;
-  font-weight: 600 !important;
-  text-transform: none;
-  font-size: 0.95rem !important;
-  letter-spacing: normal;
 }
 
 .mat-mdc-row {
@@ -436,20 +433,6 @@
   max-width: 160px;
 }
 
-/* Icons alignment in headers */
-::ng-deep .mat-sort-header-container {
-  display: flex !important;
-  align-items: center !important;
-}
-
-/* Mobile Adjustments for Overall Table Compactness */
-@include bp.handset-or-tablet-portrait {
-
-  .activity-table .mat-mdc-header-cell,
-  .activity-table .mat-mdc-cell {
-    padding: 0 var(--space-1) !important;
-  }
-}
 
 @include bp.xsmall {
 

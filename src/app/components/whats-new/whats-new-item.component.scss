@@ -74,18 +74,13 @@
 // Compact Mode (Cards)
 .changelog-card {
     cursor: pointer;
-    transition: transform var(--motion-duration-medium) var(--motion-easing-standard), box-shadow var(--motion-duration-medium) var(--motion-easing-standard);
+    transition: border-color var(--motion-duration-medium) var(--motion-easing-standard);
     border-radius: var(--radius-md);
     overflow: hidden;
 
     &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         border-color: var(--mat-sys-primary);
 
-        :host-context(.dark-theme) & {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-        }
     }
 
     mat-card-header {

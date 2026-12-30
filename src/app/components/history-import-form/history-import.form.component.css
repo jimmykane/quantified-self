@@ -201,12 +201,11 @@
 
 .history-import-action-content {
   align-items: center;
-  display: inline-flex;
-  gap: 8px;
+  display: flex;
+  gap: var(--space-2);
   justify-content: center;
   line-height: 20px;
   min-height: 20px;
-  vertical-align: middle;
 }
 
 .history-import-action-content mat-spinner {
@@ -254,10 +253,10 @@
 }
 
 .sleep-backfill-button-content {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
   min-height: 24px;
   line-height: 20px;
 }

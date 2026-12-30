@@ -44,12 +44,6 @@
     justify-content: space-between;
     min-height: 140px;
     border-left: 4px solid transparent;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-
-    &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 12px -1px rgba(0, 0, 0, 0.15);
-    }
 
     &.status-success {
         border-left-color: var(--mat-sys-primary);
