@@ -1,3 +1,4 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => {
@@ -95,6 +96,7 @@ function callSetEventSharing(request: {
 describe('setEventSharing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(demoAccess, 'requireRegularAccount').mockResolvedValue(undefined);
     hoisted.mockEventGet.mockResolvedValue({
       exists: true,
       data: () => ({

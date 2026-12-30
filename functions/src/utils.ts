@@ -204,6 +204,8 @@ export async function assertEventWriteUserActive(userID: string, phase: string):
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
+  if (deletionGuard.demo) throw new HttpsError('permission-denied', 'Demo activities are read-only.');
+
   if (!deletionGuard.shouldSkip) {
     return;
   }

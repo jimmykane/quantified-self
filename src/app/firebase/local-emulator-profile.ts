@@ -1,5 +1,12 @@
 export const mobilePocProject = 'demo-qs-mobile';
-export const mobilePocPorts = { auth: 19099, firestore: 18081, storage: 19199, functions: 15001 };
+declare const QS_PILOT_EMULATOR: boolean | undefined;
+
+export const mobilePocPorts = {
+  auth: 19099,
+  firestore: typeof QS_PILOT_EMULATOR !== 'undefined' && QS_PILOT_EMULATOR ? 28081 : 18081,
+  storage: 19199,
+  functions: 15001,
+};
 
 export function isolatedEmulatorsFor(projectId: string | undefined) {
   if (projectId === 'demo-stripe-billing') {

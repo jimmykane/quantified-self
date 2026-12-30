@@ -43,8 +43,13 @@ export const processDerivedMetricsTask = onTaskDispatched({
     memory: '2GiB',
     timeoutSeconds: 540,
     region: FUNCTIONS_MANIFEST.ensureDerivedMetrics.region,
-}, async (request) => observeDerivedMetricAttempt('calculation', async () => {
-    const payload = request.data as DerivedMetricsTaskPayload;
+}, async (request) => calculateDerivedMetrics(request.data));
+
+export function calculateDerivedMetrics(payload: DerivedMetricsTaskPayload) {
+    return observeDerivedMetricAttempt('calculation', () => runCalculation(payload));
+}
+
+async function runCalculation(payload: DerivedMetricsTaskPayload) {
     const uid = `${payload?.uid || ''}`.trim();
     const generation = Number(payload?.generation);
 
@@ -337,4 +342,4 @@ export const processDerivedMetricsTask = onTaskDispatched({
 
         throw processingError;
     }
-}));
+}

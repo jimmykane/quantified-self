@@ -37,6 +37,14 @@ describe('saveChecksummedStorageFile', () => {
         });
     });
 
+    it('reserves an absent object when the importer requires a create-only upload', async () => {
+        const save = vi.fn().mockResolvedValue(undefined);
+        await saveChecksummedStorageFile({ save }, '123456789', true);
+        expect(save).toHaveBeenCalledExactlyOnceWith(Buffer.from('123456789'), {
+            validation: 'crc32c', metadata: { crc32c: '4waSgw==' }, preconditionOpts: { ifGenerationMatch: 0 },
+        });
+    });
+
     it('preserves already compressed bytes and hashes the stored representation', async () => {
         const bytes = gzipSync(Buffer.from('<gpx>Δ</gpx>'));
         const checksum = new CRC32C();

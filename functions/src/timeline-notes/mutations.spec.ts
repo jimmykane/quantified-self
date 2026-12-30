@@ -3,7 +3,8 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { decodeTimelineNote, isTimelineNoteVisible, timelineToday, timelineNoteOverlaps, validateTimelineFields } from '../../../shared/timeline-notes';
 const mocks = vi.hoisted(() => ({ guard: vi.fn() }));
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: mocks.guard }));
-import { deleteTimelineNote, saveTimelineNote, validateSaveTimelineNote } from './mutations';
+
+import { deleteTimelineNote, saveTimelineNote, TimelineNoteUnavailableError, validateSaveTimelineNote } from './mutations';
 
 const now = Date.UTC(2026, 8, 7, 12);
 const fields = { category: 'sickness', title: 'A private note', details: '<b>plain text</b>', startDate: '2026-09-01', endDate: null, timeZone: 'Europe/Helsinki' };
@@ -19,6 +20,15 @@ function database() {
 }
 describe('Timeline notes', () => {
   beforeEach(() => mocks.guard.mockResolvedValue({ shouldSkip: false }));
+
+  it('keeps demo accounts read-only, including deletion receipts', async () => {
+    const fake = database();
+    mocks.guard.mockResolvedValue({ shouldSkip: false, demo: { state: 'ready' } });
+    await expect(saveTimelineNote('owner', create, fake.deps)).rejects.toThrow(TimelineNoteUnavailableError);
+    await expect(deleteTimelineNote('owner', { noteId: 'a'.repeat(64), expectedRevision: 1 }, fake.deps))
+      .rejects.toThrow(TimelineNoteUnavailableError);
+    expect(fake.stored.size).toBe(0);
+  });
   it.each([null, 1, 'RED', '#ff0000', 'url(secret)', {}, []])('rejects unsupported colors %j', color => {
     expect(() => validateSaveTimelineNote({ ...create, color }, now)).toThrow();
   });

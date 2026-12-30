@@ -21,7 +21,9 @@ export const trainingPlanTemplates = onCall({ region: FUNCTIONS_MANIFEST.trainin
   const parsed = input.safeParse(req.data);
 
   if (!parsed.success) throw new HttpsError('invalid-argument', 'Invalid template request.');
-  const args = parsed.data, access = ownerAccess(req.auth.uid);
+  const args = parsed.data;
+  // Enrollment previews also persist proposals under the protected schedule.
+  const access = ownerAccess(req.auth.uid, ['list', 'get', 'attribution'].includes(args.action));
 
   try {
     switch (args.action) {

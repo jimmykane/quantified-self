@@ -11,7 +11,7 @@ beta/main builds and approved manual deployment workflows. Independent jobs run 
 | `functions_entrypoint_isolated` | Separate Functions build and a fresh-process check of every isolated entrypoint |
 | `frontend_plan` | Frontend allocation/policy/shard guards and one automatically balanced plan for the tested commit |
 | `frontend_tests` | Two runners covering the complete suite across all three projects |
-| `rules_tests` | Firestore and Storage Rules tests with Java/Firebase emulators |
+| `rules_tests` | Firestore and Storage Rules tests with Java/Firebase emulators and the [Admin demo rehearsal](demo-accounts.md#isolated-admin-rehearsal) |
 | `functions_emulators` | Complete lifecycle, completion and MCP/data emulator groups |
 | `delivery_plan` | Registry/discovery validation and one automatically balanced delivery plan for the tested commit |
 | `delivery_emulators` | Two isolated emulator runners covering every delivery spec exactly once |

@@ -35,7 +35,8 @@ export function buildAdminUserTableRows(users: readonly AdminUser[], locale: str
         const role = withoutRetiredBasicRole(user.customClaims?.stripeRole || 'free');
         const isAdmin = user.customClaims?.admin === true;
         const subscriptionStatus = user.subscription?.status?.toLowerCase();
-        const isSubscriptionGiftEligible = !isAdmin
+
+        const isSubscriptionGiftEligible = !user.demo && !isAdmin
             && !user.disabled
             && role === 'pro'
             && (subscriptionStatus === 'active' || subscriptionStatus === 'trialing');
@@ -45,7 +46,7 @@ export function buildAdminUserTableRows(users: readonly AdminUser[], locale: str
             isAdmin,
             isSubscriptionGiftEligible,
             canOpenSubscriptionGiftDialog: isSubscriptionGiftEligible
-                || (!isAdmin && user.hasSubscribedOnce === true),
+                || (!user.demo && !isAdmin && user.hasSubscribedOnce === true),
             subscriptionState,
             subscriptionLabel: subscriptionHistoryLabel(subscriptionState),
             subscriptionDetails: subscriptionHistoryDetails(user, subscriptionState, normalizedLocale),

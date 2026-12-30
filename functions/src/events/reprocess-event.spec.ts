@@ -1,3 +1,4 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => {
@@ -64,6 +65,7 @@ vi.mock('./activity-ascent.service', () => ({
 describe('reprocessEvent', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.spyOn(demoAccess, 'requireRegularAccount').mockResolvedValue(undefined);
         hoisted.mockGet.mockResolvedValue({ exists: true });
         hoisted.mockReparseEventFromOriginalFiles.mockResolvedValue({
             status: 'completed',

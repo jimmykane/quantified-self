@@ -389,3 +389,5 @@ export { processInactiveAccounts, continueInactiveAccounts } from './schedule/in
 export { getInactivityAdmin } from './admin/handlers/inactivity.handlers';
 
 export { stageAndroidProviderReturn } from './android-provider-return-handler';
+
+export { manageDemoAccounts, processDemoAccount, recoverDemoAccounts } from './demo/handlers';

@@ -16,7 +16,7 @@ export async function enrichUsers(
     users: BasicUser[],
     db: admin.firestore.Firestore
 ): Promise<EnrichedUser[]> {
-    const userFlagsByUid = new Map<string, { onboardingCompleted: boolean; hasSubscribedOnce: boolean }>();
+    const userFlagsByUid = new Map<string, { demo?: EnrichedUser['demo']; onboardingCompleted: boolean; hasSubscribedOnce: boolean }>();
     const eventStatsByUid = new Map<string, EnrichedUser['eventStats']>();
     const routeStatsByUid = new Map<string, EnrichedUser['routeStats']>();
 
@@ -27,6 +27,7 @@ export async function enrichUsers(
             snapshots.forEach(snapshot => {
                 const userData = snapshot.data() || {};
                 userFlagsByUid.set(snapshot.id, {
+                    demo: userData.demoAccount,
                     onboardingCompleted: userData.onboardingCompleted === true,
                     hasSubscribedOnce: userData.hasSubscribedOnce === true
                 });
@@ -117,6 +118,7 @@ export async function enrichUsers(
                 ...user,
                 subscription: subscriptionData,
                 connectedServices: connectedServices,
+                demo: userFlagsByUid.get(user.uid)?.demo,
                 onboardingCompleted: userFlagsByUid.get(user.uid)?.onboardingCompleted === true,
                 hasSubscribedOnce,
                 assistantRequestsUsed: await assistantUsage,

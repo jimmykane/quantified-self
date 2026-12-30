@@ -344,12 +344,11 @@ describe('processSportsLibReparseTask', () => {
         }), { merge: true });
     });
 
-    it('should no-op before reparse writes when the user is missing or deletion is active', async () => {
-        hoisted.getUserDeletionGuardState.mockResolvedValueOnce({
-            userExists: false,
-            deletionInProgress: false,
-            shouldSkip: true,
-        });
+    it.each([
+        { userExists: false, deletionInProgress: false, shouldSkip: true },
+        { userExists: true, deletionInProgress: false, shouldSkip: false, demo: { state: 'ready' } },
+    ])('skips reparse writes on a missing or demo account %j', async guard => {
+        hoisted.getUserDeletionGuardState.mockResolvedValueOnce(guard);
         hoisted.jobGet.mockResolvedValue({
             exists: true,
             data: () => ({

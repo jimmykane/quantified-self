@@ -37,7 +37,7 @@ export function assertDemoSession(environment, emulators) {
 
 export function webDemoEnvironment(environment, directory) {
   const allowed = ['PATH', 'JAVA_HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'ComSpec',
-    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN', 'QS_WEB_E2E_EVIDENCE_DIRECTORY'];
+    'FIREBASE_EMULATORS_PATH', 'CHROME_BIN', 'QS_WEB_E2E_EVIDENCE_DIRECTORY', 'QS_DEMO_BASELINE'];
 
   return {
     ...Object.fromEntries(allowed.filter(key => environment[key] !== undefined).map(key => [key, environment[key]])),
@@ -89,6 +89,11 @@ async function stageFirebase(directory) {
     '}',
     'require("./lib/functions/src/bootstrap").initializeFirebase()',
     'Object.assign(exports, require("./web-onboarding-stubs.cjs"))',
+    ...(process.argv.includes('--admin') ? [
+      'exports.processDemoAccount = require("./lib/functions/src/demo/handlers").processDemoAccount',
+      'exports.manageDemoAccounts = require("./lib/functions/src/demo/handlers").manageDemoAccounts',
+      'exports.listUsers = require("./lib/functions/src/admin/handlers/users.handlers").listUsers',
+    ] : []),
     'exports.uploadActivity = require("./lib/functions/src/events/upload-activity").uploadActivity',
   ].join('\n');
   const manifest = {
@@ -287,7 +292,9 @@ async function checkCorosSleepSwitch({ db, uid, send, evaluate, url, awaitUi, vi
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
-  return withBuiltAngularApp(join(directory, 'web/browser'), origins, async ({ evaluate, send, url, version, errors }) => {
+  const build = account?.before ? process.env.QS_DEMO_BASELINE : join(directory, 'web/browser');
+
+  return withBuiltAngularApp(build, origins, async ({ evaluate, send, url, version, errors }) => {
     console.log('Browser ' + version);
     const awaitUi = (expression, description, timeout = 15000) =>
       waitFor(() => evaluate(expression), description, timeout, signal);
@@ -329,11 +336,30 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
         return;
       }
 
-      await signIn('wrong-demo-password');
-      await awaitUi(visibleText('[role=alert]', 'Could not sign in to the local emulator.'), 'the wrong-password message');
-      removeExpectedLoginLog(errors);
+      if (!process.argv.includes('--pilot')) {
+        await signIn('wrong-demo-password');
+        await awaitUi(visibleText('[role=alert]', 'Could not sign in to the local emulator.'), 'the wrong-password message');
+        removeExpectedLoginLog(errors);
+      }
+
       await signIn(account.password);
       await awaitUi('location.pathname === "/dashboard"', 'sign-in and the Dashboard redirect');
+
+      if (account.target) {
+        const { checkAdminPages } = await import('./test-admin-demo.mjs');
+        await checkAdminPages({ send, url, awaitUi, visibleText, evaluate, click, errors, account });
+
+        return;
+      }
+
+      if (process.argv.includes('--pilot')) {
+        if (account.managed) await awaitUi(visibleText('.demo-banner', 'Synthetic data'), 'the demo provenance banner');
+        const { checkPilotPages } = await import('./test-demo-account.mjs');
+        await checkPilotPages({ send, url, awaitUi, visibleText, evaluate, errors });
+
+        return;
+      }
+
       const recentStability = '7-day stability 10,0% · 6 of 7 nights';
       const historyStability = '30-day stability 10,0% · 14 of 30 nights';
       await awaitUi(visibleText('.dashboard-readiness-hrv', recentStability), 'Today HRV stability before today’s sleep sync');
@@ -463,6 +489,22 @@ async function insideEmulators(signal) {
   assertDemoSession(process.env, await fetchDemoJson('hub', '/emulators'));
   logTime('Emulator startup', Number(process.env.QS_WEB_E2E_EMULATORS_START));
   const directory = process.env.QS_WEB_E2E_DIRECTORY;
+
+  if (process.argv.includes('--pilot')) {
+    const { rehearse } = await import('./test-demo-account.mjs');
+
+    const browser = process.argv.includes('--core') ? undefined
+      : account => runBrowser(directory, account, undefined, signal);
+
+    if (process.argv.includes('--admin')) {
+      const { rehearseAdmin } = await import('./test-admin-demo.mjs');
+
+      return rehearseAdmin(directory, browser);
+    }
+
+    return rehearse(directory, browser);
+  }
+
   const fixture = join(directory, activityName + '.gpx');
   const account = await createDemoAccount();
   await writeFile(fixture, buildDemoGpx(), { mode: 0o600 });
@@ -495,16 +537,37 @@ async function main() {
     const config = await stageFirebase(directory);
     const started = Date.now();
     const functionsOutput = join(directory, 'functions/lib');
-    await run(process.execPath, ['functions/node_modules/typescript/bin/tsc', '--project', 'functions/tsconfig.json',
-      '--outDir', functionsOutput], env, signal);
-    await cp(join(root, 'functions/templates'), join(functionsOutput, 'functions/templates'), { recursive: true });
+    const session = process.argv.includes('--pilot') && process.argv.includes('--session');
+
+    if (session) {
+      await run('npm', ['--prefix', 'functions', 'run', 'build'], env, signal);
+      await cp(join(root, 'functions/lib'), functionsOutput, { recursive: true });
+    } else {
+      await run(process.execPath, ['functions/node_modules/typescript/bin/tsc', '--project', 'functions/tsconfig.json',
+        '--outDir', functionsOutput], env, signal);
+      await cp(join(root, 'functions/templates'), join(functionsOutput, 'functions/templates'), { recursive: true });
+    }
+
     logTime('Functions compilation', started);
-    const webStarted = Date.now();
-    await run(process.execPath, ['tools/angular-build.mjs', '--configuration=web-e2e', '--output-path=' + join(directory, 'web'), '--progress=false'], env, signal);
-    logTime('Angular compilation', webStarted);
+    const pilot = process.argv.includes('--pilot');
+
+    if (session) {
+      return await run('npm', ['run', 'firebase', '--', 'emulators:start', '--project', demoProject,
+        '--config', config, '--only', services.join(',')], env, signal);
+    }
+
+    const coreOnly = pilot && process.argv.includes('--core');
+
+    if (!coreOnly) {
+      const webStarted = Date.now();
+      await run(process.execPath, ['tools/angular-build.mjs', '--configuration=web-e2e', '--output-path=' + join(directory, 'web'),
+        '--progress=false', ...(pilot ? ['--define=QS_PILOT_EMULATOR=true'] : [])], env, signal);
+      logTime('Angular compilation', webStarted);
+    }
+
     await assertFreePorts();
     await run('npm', ['run', 'firebase', '--', 'emulators:exec', '--project', demoProject, '--config', config,
-      '--only', services.join(','), 'node tools/test-web-e2e.mjs --inside'], {
+      '--only', services.join(','), 'node tools/test-web-e2e.mjs --inside' + (pilot ? ' --pilot' : '') + (coreOnly ? ' --core' : '') + (process.argv.includes('--admin') ? ' --admin' : '')], {
       ...env, QS_WEB_E2E_DIRECTORY: directory, QS_WEB_E2E_EMULATORS_START: String(Date.now()),
     }, signal);
   } finally {
@@ -516,6 +579,7 @@ async function main() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   main().catch(error => {
+    if (process.argv.includes('--session') && error === 'SIGINT') return;
     console.error(error instanceof Error ? error.message : 'Browser smoke stopped (' + error + ').');
     process.exitCode = 1;
   });

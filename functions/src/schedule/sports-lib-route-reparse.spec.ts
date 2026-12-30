@@ -342,17 +342,23 @@ describe('scheduleSportsLibRouteReparseScan', () => {
         }), { merge: true });
     });
 
-    it('skips non-route processing metadata from the global metadata scan', async () => {
+    it.each(['non-route', 'demo route'])('skips %s processing metadata in the global scan', async kind => {
         hoisted.mockRuntimeDefaults.enabled = true;
-        hoisted.mockProcessingQueryGet.mockResolvedValue({
-            empty: false,
-            size: 1,
-            docs: [makeProcessingDoc('users/user-1/events/event-1')],
-        });
+
+        if (kind === 'demo route') {
+            hoisted.mockRouteDocGet.mockResolvedValueOnce({ exists: true, data: () => ({ syntheticDemo: true }) });
+        } else {
+            hoisted.mockProcessingQueryGet.mockResolvedValue({
+                empty: false,
+                size: 1,
+                docs: [makeProcessingDoc('users/user-1/events/event-1')],
+            });
+        }
 
         await (scheduleSportsLibRouteReparseScan as any)({});
 
-        expect(hoisted.mockRouteDocGet).not.toHaveBeenCalled();
+        expect(hoisted.mockRouteDocGet).toHaveBeenCalledTimes(kind === 'demo route' ? 1 : 0);
+        expect(hoisted.mockWriteRouteReparseStatus).not.toHaveBeenCalled();
         expect(hoisted.mockJobSet).not.toHaveBeenCalled();
         expect(hoisted.mockEnqueueRouteTask).not.toHaveBeenCalled();
         expect(hoisted.mockCheckpointSet).toHaveBeenLastCalledWith(expect.objectContaining({

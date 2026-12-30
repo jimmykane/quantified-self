@@ -2,6 +2,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import type { ActivityHealthRangeResult } from '../../../shared/activity-health';
+import { requireSourceAccess } from '../shared/demo-access';
 import { enforceAppCheck } from '../utils';
 import {
     ActivityHealthQueryValidationError,
@@ -20,6 +21,7 @@ export const queryActivityHealthRange = onCall({
     }
 
     enforceAppCheck(request);
+    await requireSourceAccess(request.auth.uid);
 
     try {
         return await readActivityHealthRange(request.auth.uid, request.data);

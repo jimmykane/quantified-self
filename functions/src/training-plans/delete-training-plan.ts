@@ -356,7 +356,7 @@ async function ensurePlanDeletionLock(
     return db.runTransaction(async (transaction) => {
         const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-        if (deletionGuard.shouldSkip) {
+        if (deletionGuard.shouldSkip || deletionGuard.demo) {
             throw new TrainingScheduleMutationError('failed-precondition', 'This account is being deleted or is no longer available.');
         }
 
@@ -562,7 +562,7 @@ async function prepareStandaloneRevisionSnapshots(
         await db.runTransaction(async (transaction) => {
             const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-            if (deletionGuard.shouldSkip) {
+            if (deletionGuard.shouldSkip || deletionGuard.demo) {
                 throw new TrainingScheduleMutationError(
                     'failed-precondition',
                     'This account is being deleted or is no longer available.',
@@ -619,7 +619,7 @@ async function preparePlanDeletionTombstones(
     await db.runTransaction(async (transaction) => {
         const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-        if (deletionGuard.shouldSkip) {
+        if (deletionGuard.shouldSkip || deletionGuard.demo) {
             throw new TrainingScheduleMutationError(
                 'failed-precondition',
                 'This account is being deleted or is no longer available.',
@@ -739,7 +739,7 @@ async function persistPlanDeletionResumeReceipt(
     await db.runTransaction(async (transaction) => {
         const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-        if (deletionGuard.shouldSkip) {
+        if (deletionGuard.shouldSkip || deletionGuard.demo) {
             throw new TrainingScheduleMutationError(
                 'failed-precondition',
                 'This account is being deleted or is no longer available.',
@@ -810,7 +810,7 @@ async function finalizePlanDeletion(
     return db.runTransaction(async (transaction) => {
         const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-        if (deletionGuard.shouldSkip) {
+        if (deletionGuard.shouldSkip || deletionGuard.demo) {
             throw new TrainingScheduleMutationError('failed-precondition', 'This account is being deleted or is no longer available.');
         }
 
