@@ -85,17 +85,6 @@ mat-card-header mat-icon {
   padding: 0 !important;
 }
 
-/* --- Pill Tabs Styling --- */
-/* Standard Material Tabs (No Overrides) */
-::ng-deep .mat-mdc-tab-body-wrapper {
-  margin-top: 0.5rem;
-}
-
-.tab-content-wrapper {
-  /* Optional: specific padding for tab content if not provided by children */
-  padding: 0.5rem 0;
-}
-
 /* Ensure identical padding and sizing for alignment */
 .secondary-details-container {
   padding: 0 0 var(--space-3);
