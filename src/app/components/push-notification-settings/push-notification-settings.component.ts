@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MaterialModule } from '../../modules/material.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppNotificationPreferencesService } from '../../services/app.notification-preferences.service';
@@ -6,7 +6,7 @@ import type { MatSlideToggle } from '@angular/material/slide-toggle';
 import type { NotificationCategoryId } from '@shared/notification-categories';
 import { DatePipe } from '@angular/common';
 import { AppNotificationDevicesService, type NotificationDevice } from '../../services/app.notification-devices.service';
-import { NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
+import { type DeviceAction, NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
 @Component({
   selector: 'app-push-notification-settings', standalone: true, imports: [MaterialModule, DatePipe, NotificationDeviceControlsComponent],
   providers: [AppNotificationDevicesService],
@@ -17,6 +17,30 @@ export class PushNotificationSettingsComponent {
   readonly preferences = inject(AppNotificationPreferencesService);
   readonly devices = inject(AppNotificationDevicesService);
   private readonly haptics = inject(AppHapticsService);
+  readonly devicesOpen = signal(false);
+  readonly deviceCount = computed(() => this.devices.status() === 'ready'
+    ? `${this.devices.devices().length}${this.devices.hasMore() ? '+' : ''}` : null);
+
+  readonly summary = computed(() => {
+    const count = this.deviceCount();
+
+    if (count === null || this.preferences.status() !== 'ready') return null;
+    const categories = this.preferences.categories();
+    const enabled = categories.filter(category => category.enabled).length;
+
+    return `${enabled} of ${categories.length} categories on · ${count} ${count === '1' ? 'device' : 'devices'}`;
+  });
+
+  toggleDevices(): void {
+    this.devicesOpen.update(open => !open);
+    this.haptics.selection();
+  }
+
+  deviceActionFinished(action: DeviceAction): void {
+    if (action === 'enable' && this.devices.androidLimitReached()) this.devicesOpen.set(true);
+    void this.devices.reload();
+  }
+
   async setCategory(category: NotificationCategoryId, enabled: boolean, toggle?: MatSlideToggle): Promise<void> {
     // Material toggles before emitting change; retain the saved value until the write is acknowledged.
     if (toggle) toggle.checked = this.preferences.isEnabled(category);

@@ -72,9 +72,14 @@ beforeEach(() => {
 describe('notification Settings', () => {
   it('renders real controls and stays silent on initialization', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
-    expect(buttons.map(b => b.textContent)).toEqual([expect.stringContaining('Enable on this device'), expect.stringContaining('Send test notification')]);
-    expect(buttons[0].disabled).toBe(false); expect(buttons[1].disabled).toBe(true); expect(haptics.selection).not.toHaveBeenCalled();
+    const root: HTMLElement = fixture.nativeElement;
+    const toggle = root.querySelector<HTMLButtonElement>('.notification-device [role="switch"]')!;
+    expect(root.textContent).toContain('This browser');
+    expect(toggle.getAttribute('aria-label')).toBe('Notifications on this device');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('[aria-label="Send test notification"]')!.disabled).toBe(true);
+    expect(haptics.selection).not.toHaveBeenCalled();
   });
   it.each([
     { platform: 'web', isAndroid: false, service: push, otherService: androidPush },
@@ -96,20 +101,26 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
     const settings: HTMLElement = fixture.nativeElement;
-    const findDeviceButton = (label: string) => Array.from(settings.querySelectorAll<HTMLButtonElement>('.notification-actions button'))
-      .find(button => button.textContent.includes(label));
-    const enable = findDeviceButton('Enable on this device')!;
-    expect(enable.disabled).toBe(false);
+    const toggle = settings.querySelector<HTMLButtonElement>('.notification-device [role="switch"]')!;
+    const test = settings.querySelector<HTMLButtonElement>('[aria-label="Send test notification"]')!;
+    expect(toggle.disabled).toBe(false);
     expect(service.enable).not.toHaveBeenCalled();
-    enable.click();
+    toggle.click();
     expect(service.enable).toHaveBeenCalledOnce();
     fixture.detectChanges();
-    expect(enable.disabled).toBe(true);
-    expect(enable.querySelector('mat-spinner')?.getAttribute('aria-label')).toBe('Enabling notifications');
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(settings.querySelector('mat-spinner')?.getAttribute('aria-label')).toBe('Enabling notifications');
+    // Native enrollment temporarily has an installation before its token is confirmed.
+    service.registered.set(true);
+    service.state.set('unavailable');
+    fixture.detectChanges();
+    expect(settings.querySelector('.notification-device [role="switch"]')).toBe(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(settings.textContent).not.toContain('Notifications are currently unavailable');
     expect(haptics.success).not.toHaveBeenCalled();
 
     service.state.set('enabled');
-    service.registered.set(true);
     service.canEnable.set(false);
     service.canDisable.set(true);
     service.canTest.set(true);
@@ -117,22 +128,66 @@ describe('notification Settings', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const disable = findDeviceButton('Disable on this device')!;
-    expect(disable.disabled).toBe(false);
-    expect(findDeviceButton('Send test notification')?.disabled).toBe(false);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.disabled).toBe(false);
+    expect(test.disabled).toBe(false);
     expect(haptics.success).toHaveBeenCalledOnce();
-    disable.click();
+    toggle.click();
     expect(service.disable).toHaveBeenCalledOnce();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(findDeviceButton('Enable on this device')?.disabled).toBe(false);
-    expect(findDeviceButton('Send test notification')?.disabled).toBe(true);
+    expect(toggle.disabled).toBe(false);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(test.disabled).toBe(true);
     expect(otherService.enable).not.toHaveBeenCalled();
     expect(otherService.disable).not.toHaveBeenCalled();
     expect(preferences.setEnabled).not.toHaveBeenCalled();
     expect(devices.reload).toHaveBeenCalledTimes(2);
     expect(haptics.success).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the switch off when enabling fails and allows another attempt', async () => {
+    push.enable.mockResolvedValueOnce(false);
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('.notification-device [role="switch"]');
+    toggle.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.disabled).toBe(false);
+    expect(haptics.error).toHaveBeenCalledOnce();
+    expect(haptics.success).not.toHaveBeenCalled();
+  });
+
+  it('opens the device list inline without reloading or changing categories', () => {
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const trigger = root.querySelector<HTMLButtonElement>('.notification-device-trigger')!;
+    const list = root.querySelector<HTMLElement>('#' + trigger.getAttribute('aria-controls'))!;
+    expect(list.hidden).toBe(true);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.textContent).toContain('Devices (1)');
+    expect(fixture.componentInstance.summary()).toBe('7 of 7 categories on · 1 device');
+    devices.hasMore.set(true);
+    trigger.click();
+    fixture.detectChanges();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger.textContent).toContain('Devices (1+)');
+    expect(fixture.componentInstance.summary()).toBe('7 of 7 categories on · 1+ devices');
+    expect(list.hidden).toBe(false);
+    expect(haptics.selection).toHaveBeenCalledOnce();
+    devices.status.set('error');
+    trigger.click();
+    fixture.detectChanges();
+    expect(list.hidden).toBe(true);
+    expect(trigger.textContent).not.toContain('(1');
+    expect(fixture.componentInstance.summary()).toBeNull();
+    expect(haptics.selection).toHaveBeenCalledTimes(2);
+    expect(devices.reload).not.toHaveBeenCalled();
+    expect(preferences.setEnabled).not.toHaveBeenCalled();
   });
 
   it('shows one control for the current Android device and lets the user send a test', async () => {
@@ -144,7 +199,7 @@ describe('notification Settings', () => {
     androidPush.canTest.set(true);
     androidPush.message.set('Notifications enabled on this device.');
     devices.devices.set([
-      { ...device, transport: 'android', label: 'Quantified Self on Android', site: 'Beta' },
+      { ...device, id: 'android-01', transport: 'android', label: 'Quantified Self on Android', site: 'Beta' },
       { ...device, current: false },
     ]);
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
@@ -154,13 +209,18 @@ describe('notification Settings', () => {
     const rows = fixture.nativeElement.querySelectorAll('.notification-device-row');
 
     expect(fixture.nativeElement.querySelectorAll('app-notification-device-controls [role="status"]')).toHaveLength(1);
-    expect(fixture.nativeElement.textContent).toContain('Notifications enabled on this device.');
+    expect(fixture.nativeElement.textContent).toContain('This Android device');
+    expect(fixture.nativeElement.textContent).toContain('Notifications on');
     expect(fixture.nativeElement.textContent).not.toMatch(/category alerts|test notifications only/i);
     expect(buttons).toHaveLength(2);
-    expect(buttons.find(button => button.textContent.includes('Disable on this device'))?.disabled).toBe(false);
+    const switches = fixture.nativeElement.querySelectorAll('.notification-device [role="switch"]');
+    expect(switches).toHaveLength(1);
+    expect(switches[0].disabled).toBe(false);
+    buttons.find(button => button.textContent.includes('Devices'))!.click();
+    fixture.detectChanges();
     expect(rows[0].querySelector('button')).toBeNull();
     expect(rows[1].querySelector('button').disabled).toBe(false);
-    buttons.find(button => button.textContent.includes('Send test notification'))!.click();
+    buttons.find(button => button.textContent.includes('Send test'))!.click();
     await fixture.whenStable();
     expect(androidPush.sendTest).toHaveBeenCalledOnce();
     expect(androidPush.enable).not.toHaveBeenCalled();
@@ -180,7 +240,9 @@ describe('notification Settings', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Uses a device slot');
     devices.androidLimitReached.set(true);
+    fixture.componentInstance.deviceActionFinished('enable');
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#notification-devices').hidden).toBe(false);
     const rows = fixture.nativeElement.querySelectorAll('.notification-device-row');
 
     expect(rows[0].textContent).not.toContain('Uses a device slot');
@@ -201,6 +263,7 @@ describe('notification Settings', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Allow them in Android app settings');
     expect(fixture.nativeElement.textContent).not.toContain('Enable on this device');
+    expect(fixture.nativeElement.querySelector('.notification-device [role="switch"]')).toBeNull();
     expect(push.enable).not.toHaveBeenCalled();
   });
 
@@ -215,6 +278,7 @@ describe('notification Settings', () => {
 
     expect(fixture.nativeElement.textContent).toContain(instructions);
     expect(fixture.nativeElement.textContent).not.toContain('Enable on this device');
+    expect(fixture.nativeElement.querySelector('.notification-device [role="switch"]')).toBeNull();
     expect(push.enable).not.toHaveBeenCalled();
   });
 
@@ -238,8 +302,8 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('This device is still registered.');
   });
-  it('can retry enabling a retained browser registration without disabling it first', async () => {
-    push.state.set('unavailable');
+  it.each(['unavailable', 'disabled'])('can retry a retained %s browser registration without disabling it first', async state => {
+    push.state.set(state);
     push.registered.set(true);
     push.canDisable.set(true);
     push.unavailableReason.set('Could not check this device. Enable this device to retry.');
@@ -259,9 +323,12 @@ describe('notification Settings', () => {
   });
   it('renders the default-on category and keeps its saved state while a change is pending or fails', async () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
-    const toggle = fixture.debugElement.query(By.css('mat-slide-toggle')).componentInstance;
+    const toggle = fixture.debugElement.query(By.css('.notification-categories mat-slide-toggle')).componentInstance;
     expect(toggle.checked).toBe(true); expect(toggle.disabled).toBe(false);
-    expect(fixture.debugElement.queryAll(By.css('mat-slide-toggle'))).toHaveLength(NOTIFICATION_CATEGORIES.length);
+    expect(fixture.debugElement.queryAll(By.css('.notification-categories mat-slide-toggle'))).toHaveLength(NOTIFICATION_CATEGORIES.length);
+    const history = fixture.nativeElement.querySelector('.notification-category-row [role="switch"]');
+    expect(history.getAttribute('aria-label')).toBe('History imports');
+    expect(history.getAttribute('aria-describedby')).toBe('notification-category-history_import');
     expect(fixture.nativeElement.textContent).toContain('all your enabled browsers and Android devices');
     expect(fixture.nativeElement.textContent).toContain('Training sync');
     expect(fixture.nativeElement.textContent).toContain('Training send results');
@@ -308,7 +375,8 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
     const button = [...fixture.nativeElement.querySelectorAll('button')].find((item: HTMLButtonElement) => item.textContent.trim() === 'Reload app') as HTMLButtonElement;
     expect(button).toBeTruthy(); expect(fixture.nativeElement.textContent).not.toContain('Retry category settings');
-    for (const toggle of fixture.debugElement.queryAll(By.css('mat-slide-toggle'))) expect(toggle.componentInstance.disabled).toBe(true);
+
+    for (const toggle of fixture.debugElement.queryAll(By.css('.notification-categories mat-slide-toggle'))) expect(toggle.componentInstance.disabled).toBe(true);
     expect(preferences.reload).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     button.click(); expect(preferences.reload).toHaveBeenCalledOnce(); expect(haptics.selection).toHaveBeenCalledOnce();
     expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();

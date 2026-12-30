@@ -1,4 +1,4 @@
-import { Component, DestroyRef, DOCUMENT, Injector, Input, OnChanges, OnDestroy, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { Component, DestroyRef, DOCUMENT, Injector, Input, OnChanges, OnDestroy, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -18,6 +18,7 @@ import {
 } from '../../helpers/event-chart-line-continuity.helper';
 
 import { MatDialog } from '@angular/material/dialog';
+import type { PushNotificationSettingsComponent } from '../push-notification-settings/push-notification-settings.component';
 import { DeleteAccountDialogComponent } from '../delete-account-dialog/delete-account-dialog.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AbstractControl, UntypedFormControl, UntypedFormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
@@ -104,6 +105,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private saveNoticeTimer?: ReturnType<typeof setTimeout>;
   public activeSection: SettingsSectionId | null = null;
   public readonly customUnitsExpanded = signal(false);
+  public readonly notificationPanel = viewChild<PushNotificationSettingsComponent>('notificationPanel');
   public readonly sectionSummaries = signal<Partial<Record<SettingsSectionId, string>>>({});
   public readonly sectionOrder: SettingsSectionId[] = [
     'account',
@@ -133,10 +135,10 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     {
       id: 'training',
       label: 'Training load',
-      description: 'Dated sport preferences for fitness and fatigue',
+      description: 'Sport preferences for fitness and fatigue',
       icon: 'monitor_heart',
     },
-    { id: 'workout-power', label: 'Workout power', description: 'Sport and source references for generated workouts', icon: 'bolt' },
+    { id: 'workout-power', label: 'Workout power', description: 'Reference power for generated workouts', icon: 'bolt' },
     {
       id: 'charts',
       label: 'Charts',
@@ -149,7 +151,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       description: 'Route rendering defaults',
       icon: 'map',
     },
-    { id: 'notifications', label: 'Notifications', description: 'Categories, device permissions and test notifications', icon: 'notifications' },
+    { id: 'notifications', label: 'Notifications', description: 'Categories, devices and test notifications', icon: 'notifications' },
     {
       id: 'privacy',
       label: 'Privacy & emails',
@@ -505,7 +507,8 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   async selectSettingsSection(section: SettingsSectionId | null): Promise<void> {
     if (section === this.activeSection || this.isDeleting) return;
-    this.activeSection = section;
+
+    this.openSection(section);
     this.hapticsService.selection();
 
     await this.router.navigate([], {
@@ -876,31 +879,26 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   private applySectionParam(section: unknown): void {
-    if (section === 'delete-account') {
-      this.activeSection = 'data-management';
-      return;
-    }
+    if (section === 'delete-account') return this.openSection('data-management');
 
-    if (section === 'profile') {
-      this.activeSection = 'account';
-      return;
-    }
+    if (section === 'profile') return this.openSection('account');
 
-    if (this.isSettingsSection(section)) {
-      // A direct link can open this disclosure below the fold. Local toggles already set activeSection.
-      if (section === 'notifications' && this.activeSection !== section) {
-        afterNextRender(() => {
-          if (this.activeSection !== section) return;
+    this.openSection(this.isSettingsSection(section) ? section : null);
+  }
 
-          this.injector.get(DOCUMENT).getElementById('settings-notifications-title')?.scrollIntoView?.({ block: 'start' });
-        }, { injector: this.injector });
-      }
+  private openSection(section: SettingsSectionId | null): void {
+    if (section === this.activeSection) return;
 
-      this.activeSection = section;
-      return;
-    }
+    this.activeSection = section;
 
-    this.activeSection = null;
+    if (!section || section === 'account') return;
+
+    // Closing a long section above the new one can move its heading out of view.
+    afterNextRender(() => {
+      if (this.activeSection !== section) return;
+
+      this.injector.get(DOCUMENT).getElementById(`settings-${section}-title`)?.scrollIntoView?.({ block: 'start' });
+    }, { injector: this.injector });
   }
 
   private isSettingsSection(section: unknown): section is SettingsSectionId {
