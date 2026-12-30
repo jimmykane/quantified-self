@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
 }
@@ -47,9 +51,7 @@ header p {
 .visual-content {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-lowest));
 }
 
 .map-disclosure {
@@ -62,9 +64,7 @@ header p {
 }
 
 .map-disclosure mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 @media (max-width: 720px) {

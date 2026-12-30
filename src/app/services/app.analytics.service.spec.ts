@@ -160,6 +160,14 @@ describe('AppAnalyticsService', () => {
         expect(setAnalyticsCollectionEnabled).toHaveBeenCalledWith(expect.anything(), false);
     });
 
+    it('disables analytics for demos even with tracking consent and a forced collection build', () => {
+        environment.forceAnalyticsCollection = true;
+        userSubject.next(Object.assign(new User('demo'), { acceptedTrackingPolicy: true, demoAccount: { state: 'ready' } }));
+        expect(service.logEvent('demo_view')).toBe(false);
+        expect(setAnalyticsCollectionEnabled).toHaveBeenLastCalledWith(expect.anything(), false);
+        expect(logEvent).not.toHaveBeenCalled();
+    });
+
     it('should log event if forceAnalyticsCollection is TRUE, regardless of user consent', () => {
         (environment as any).forceAnalyticsCollection = true;
 

@@ -1,3 +1,4 @@
+import { compile } from 'sass';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -1676,7 +1677,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('keeps saved comparison bulk actions within the horizontal scroller and allows page scrolling', () => {
-    const styles = readFileSync('src/app/components/tools/tools-compare-page.component.scss', 'utf8');
+    const styles = compile('src/app/components/tools/tools-compare-page.component.scss').css;
     const tableShellStyles = styles.match(/\.comparison-table-shell\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
     const selectionToolbarStyles = styles.match(/\.comparison-selection-toolbar\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
 

@@ -20,7 +20,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: 8px; }
 /* The action list keeps the preview selection visible independently of hover/focus. */
 .chart-library-list button[aria-pressed="true"] { background: var(--mat-sys-secondary-container); border-inline-start-color: var(--mat-sys-primary); }
 .chart-library-list .chart-library-row-meta { display: flex; align-items: center; align-self: center; gap: 8px; margin-inline: 8px 12px; }
-.chart-library-row-meta > mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.chart-library-row-meta > mat-icon { width: var(--qs-icon-size-md); height: var(--qs-icon-size-md); font-size: var(--qs-icon-size-md); }
 .chart-library-list [matListItemLine] { font: var(--mat-sys-body-small); }
 .chart-library-count, .chart-library-empty, .chart-library-destination, .chart-library-preview-placeholder p { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .chart-library-count { margin-block: 12px 4px; }
@@ -31,7 +31,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: 8px; }
 .chart-library-preview-heading .chart-library-back { display: none; }
 .chart-library-error { color: var(--mat-sys-error); font: var(--mat-sys-body-medium); margin: 0; flex: 1; }
 .chart-library-save button { min-width: 180px; }
-.chart-library-button-icon, .chart-library-button-icon mat-icon { width: 18px; height: 18px; font-size: 18px; line-height: 18px; }
+.chart-library-button-icon, .chart-library-button-icon mat-icon { width: var(--qs-icon-size-md); height: var(--qs-icon-size-md); font-size: var(--qs-icon-size-md); line-height: var(--qs-icon-size-md); }
 .chart-library-button-icon { display: flex; align-items: center; justify-content: center; }
 .chart-library-save { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 0 0 auto; padding: 12px 24px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--mat-sys-outline-variant); }
 .chart-library-button-content { display: flex; align-items: center; justify-content: center; gap: 8px; }

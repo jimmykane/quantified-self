@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 .today-editor {
   display: flex;
   flex-direction: column;
@@ -42,9 +44,7 @@ mat-checkbox {
 .today-editor-available .today-editor-availability { display: flex; }
 .today-editor-row .today-editor-availability { grid-column: 2 / -1; }
 .today-editor-availability mat-icon {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
+  @include icons.size(var(--qs-icon-size-sm));
   flex: 0 0 16px;
 }
 .today-editor-availability[data-state="ready"] mat-icon { color: var(--mat-sys-primary); }
@@ -68,9 +68,7 @@ mat-checkbox {
 }
 .today-editor-save mat-icon,
 .today-editor-save mat-spinner {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
   margin: 0;
 }
 

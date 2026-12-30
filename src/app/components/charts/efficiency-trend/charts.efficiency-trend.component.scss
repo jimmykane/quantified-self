@@ -1,0 +1,65 @@
+@use '../../../../styles/chart-chrome' as chrome;
+
+:host {
+  @include chrome.dashboard-host;
+}
+
+.efficiency-layout {
+  @include chrome.dashboard-layout;
+}
+
+.efficiency-header {
+  @include chrome.dashboard-header;
+}
+
+.efficiency-header.efficiency-header-reserve-actions {
+  padding-right: 132px;
+}
+
+.title-row {
+  @include chrome.title-row;
+}
+
+.efficiency-title-group {
+  @include chrome.title-group;
+}
+
+.efficiency-title {
+  @include chrome.title-text;
+}
+
+.title-info-button {
+  @include chrome.info-button;
+  line-height: var(--qs-icon-size-lg);
+  flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+  .efficiency-header.efficiency-header-reserve-actions {
+    padding-right: 104px;
+  }
+}
+
+.title-info-button mat-icon {
+  @include chrome.info-glyph;
+}
+
+.efficiency-value {
+  font-family: var(--qs-font-numeric);
+  font-size: 1.3rem;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--mat-sys-on-surface);
+}
+
+.efficiency-subtitle {
+  font-size: 0.68rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.efficiency-chart {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 90px;
+  min-width: 0;
+}

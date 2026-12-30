@@ -166,7 +166,7 @@ export const setTrainingBuildBenchmark = onCall({
     const db = admin.firestore();
     const deletionGuard = await getUserDeletionGuardState(db, uid);
 
-    if (deletionGuard.shouldSkip) {
+    if (deletionGuard.shouldSkip || deletionGuard.demo) {
         throw new HttpsError('failed-precondition', 'This account is being deleted or is no longer available.');
     }
 
@@ -177,7 +177,7 @@ export const setTrainingBuildBenchmark = onCall({
         await db.runTransaction(async (transaction) => {
             const writeDeletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
 
-            if (writeDeletionGuard.shouldSkip) {
+            if (writeDeletionGuard.shouldSkip || writeDeletionGuard.demo) {
                 throw new HttpsError('failed-precondition', 'This account is being deleted or is no longer available.');
             }
 

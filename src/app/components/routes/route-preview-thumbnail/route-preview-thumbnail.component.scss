@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: inline-flex;
   flex: 0 0 auto;
@@ -6,8 +8,7 @@
 .route-preview-thumbnail {
   align-items: center;
   background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 6px;
+  @include surfaces.panel-frame(6px);
   box-sizing: border-box;
   display: inline-flex;
   height: 44px;

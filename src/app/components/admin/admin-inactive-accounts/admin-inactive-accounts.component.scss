@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 .toolbar, .section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .section-heading { justify-content: space-between; }
 .section { padding: 24px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
@@ -9,7 +11,7 @@ mat-form-field { width: 100%; min-width: 0; }
 .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin: 20px 0; }
 dt { font: var(--mat-sys-label-medium); margin-bottom: 6px; }
 dd { margin: 0; }
-.number { font-family: 'Barlow Condensed', sans-serif; font-size: 26px; }
+.number { font-family: var(--qs-font-numeric); font-size: 26px; }
 .account-table-scroll { max-width: 100%; overflow-x: auto; }
 table { width: 100%; }
 .mat-column-account { min-width: 9rem; overflow-wrap: anywhere; }
@@ -27,7 +29,7 @@ td.mat-mdc-cell { padding-block: 12px; }
 .button-content, .button-icon { display: flex; align-items: center; justify-content: center; }
 .button-content { gap: 8px; }
 .button-icon { width: 18px; height: 18px; flex: 0 0 18px; }
-.button-icon mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.button-icon mat-icon { @include icons.size(var(--qs-icon-size-md)); }
 @media (max-width: 600px) {
   .limits, .status-grid { grid-template-columns: minmax(0, 1fr); }
   .toolbar { gap: 8px; }

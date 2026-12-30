@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
 }
@@ -59,7 +63,7 @@
   min-width: 0;
 }
 
-.plan-color-label > mat-icon { flex: 0 0 18px; width: 18px; height: 18px; font-size: 18px; }
+.plan-color-label > mat-icon { flex: 0 0 18px; @include icons.size(var(--qs-icon-size-md)); }
 .plan-color-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .plan-activation-hint {
@@ -86,9 +90,7 @@
 .button-content > mat-icon,
 .button-content > mat-spinner {
   flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 .plans-header-actions,
@@ -359,8 +361,7 @@
   gap: 16px;
   margin: 0;
   padding: 12px 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--mat-sys-corner-small);
+  @include surfaces.panel-frame(var(--mat-sys-corner-small));
   min-width: 0;
 }
 
@@ -513,9 +514,7 @@
 
 .workout-completion-state mat-icon {
   flex: 0 0 16px;
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
+  @include icons.size(var(--qs-icon-size-sm));
 }
 
 .workout-row-actions {

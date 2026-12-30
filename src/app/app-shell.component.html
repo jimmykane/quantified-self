@@ -74,6 +74,22 @@
     <mat-sidenav-content>
       <div class="app-shell-scroll-content" [style.padding-top.px]="layoutTopOffsetPx">
         <app-impersonation-banner></app-impersonation-banner>
+        @if (currentUser?.demoAccount; as demo) {
+          <div class="demo-banner" role="status">
+            <mat-icon>science</mat-icon>
+            <span>Demo account · Synthetic data ·
+              @if (demo.state === 'ready') {
+                Access ends {{ demo.expires | date:'mediumDate':'UTC' }} UTC
+              } @else if (demo.state === 'expired') {
+                Access expired
+              } @else if (demo.state === 'failed') {
+                Setup paused. Contact the administrator.
+              } @else {
+                {{ demo.phase }}
+              }
+            </span>
+          </div>
+        }
         <div class="router-outlet-container">
           <router-outlet #outlet="outlet"></router-outlet>
         </div>

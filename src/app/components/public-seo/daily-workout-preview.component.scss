@@ -1,9 +1,9 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host { display: block; min-width: 0; }
 .daily-workout-preview {
   padding: clamp(0.75rem, 2vw, 1.25rem);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-lg);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-low));
 }
 header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
 h3, header p { margin: 0; }

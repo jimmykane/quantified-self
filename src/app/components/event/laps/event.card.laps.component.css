@@ -238,7 +238,7 @@
 .lap-selected-summary-row .mat-mdc-footer-cell {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-label-large);
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;
 }
 
 .lap-average-row .lap-average-label,

@@ -63,7 +63,8 @@ export async function saveTimelineNote(uid: string, value: unknown, deps = defau
   const removed = root.collection(TIMELINE_NOTE_DELETIONS_COLLECTION).doc(id);
   return deps.db.runTransaction(async tx => {
     const guard = await getUserDeletionGuardStateInTransaction(deps.db, tx, uid, deps.now());
-    if (guard.shouldSkip) throw new TimelineNoteUnavailableError();
+
+    if (guard.shouldSkip || guard.demo) throw new TimelineNoteUnavailableError();
     await deps.transactionPrecondition?.(tx);
     const [snapshot, deletion] = await Promise.all([tx.get(ref), tx.get(removed)]);
     if (deletion.exists) throw new TimelineNoteNotFoundError();
@@ -106,7 +107,9 @@ export async function deleteTimelineNote(uid: string, value: unknown, deps = def
   const ref = root.collection(TIMELINE_NOTES_COLLECTION).doc(request.noteId);
   const removed = root.collection(TIMELINE_NOTE_DELETIONS_COLLECTION).doc(request.noteId);
   return deps.db.runTransaction(async tx => {
-    if ((await getUserDeletionGuardStateInTransaction(deps.db, tx, uid, deps.now())).shouldSkip) throw new TimelineNoteUnavailableError();
+    const guard = await getUserDeletionGuardStateInTransaction(deps.db, tx, uid, deps.now());
+
+    if (guard.shouldSkip || guard.demo) throw new TimelineNoteUnavailableError();
     await deps.transactionPrecondition?.(tx);
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) {

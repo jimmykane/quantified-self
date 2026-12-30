@@ -1698,6 +1698,13 @@ describe('help.content', () => {
     );
   });
 
+  it('explains demonstration provenance, access and external copies', () => {
+    const help = HELP_SECTIONS.map(section => section.content).join('\n');
+
+    for (const phrase of ['**Synthetic data** banner', '**Admin → Users**', 'metrics and sleep reads',
+      'authorize your client again', 'Copies already imported']) expect(help).toContain(phrase);
+  });
+
   it('should document the bounded MCP-backed Assistant and external MCP alternative', () => {
     const assistantSection = HELP_SECTIONS.find(section => section.id === 'ai-insights');
 

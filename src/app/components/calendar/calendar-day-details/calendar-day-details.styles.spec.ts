@@ -105,7 +105,7 @@ describe('compact day-sheet styles', () => {
   it('does not reset the numeric count font through supporting-text descendants', () => {
     const number = document.querySelector('.calendar-day-number')!;
     expect(declarations(number, 'font')).toEqual([]);
-    expect(declarations(number, 'font-family')).toEqual(['"Barlow Condensed", sans-serif']);
+    expect(declarations(number, 'font-family')).toEqual(['var(--qs-font-numeric)']);
     expect(declarations(number.parentElement!, 'font')).toEqual(['var(--mat-sys-body-small)']);
     expect(declarations(document.querySelector('.calendar-day-empty')!, 'font')).toEqual(['var(--mat-sys-body-small)']);
   });

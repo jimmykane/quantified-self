@@ -1,3 +1,4 @@
+import { canReadDemoSources, demoConnectionLimit } from '../../../shared/admin-demo';
 import * as admin from 'firebase-admin';
 import {
   createHash,
@@ -15,6 +16,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import {
   getUserDeletionGuardStateInTransaction,
+  type UserDeletionGuardState,
 } from '../shared/user-deletion-guard';
 
 export const MCP_OAUTH_SCOPES = {
@@ -625,6 +627,11 @@ function toMcpConnectionSummary(connection: McpConnection): McpConnectionSummary
   };
 }
 
+function demoDenied(guard: Pick<UserDeletionGuardState, 'demo'>, scopes: readonly string[], now: number) {
+  return !!guard.demo && (!canReadDemoSources(guard.demo, now)
+    || scopes.some(scope => scope !== 'metrics:read' && scope !== 'sleep:read'));
+}
+
 export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
   const db = admin.firestore();
   const collection = (name: string) => db.collection(name);
@@ -824,7 +831,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
       return db.runTransaction(async (transaction) => {
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, input.uid, input.nowMs);
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || demoDenied(guard, input.connection.scopes, input.nowMs)) {
           throw new McpOAuthError('access_denied', 'This account is no longer available.', 403);
         }
 
@@ -837,6 +844,14 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         const existingConnection = documentData<McpConnection>(
           await transaction.get(pendingConnectionRef),
         );
+
+        if (guard.demo && !existingConnection) {
+          const grants = await transaction.get(pendingConnectionRef.parent.select().limit(demoConnectionLimit));
+
+          if (grants.size >= demoConnectionLimit) {
+            throw new McpOAuthError('access_denied', 'This demo cannot connect another client.', 403);
+          }
+        }
 
         if (
           existingConnection
@@ -941,7 +956,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
 
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, code.uid, input.nowMs);
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || demoDenied(guard, code.scopes, input.nowMs)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant is no longer valid.', 400, 'unavailable_grant');
         }
 
@@ -1045,7 +1060,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
 
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, refresh.uid, input.nowMs);
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || demoDenied(guard, refresh.scopes, input.nowMs)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant is no longer valid.', 400, 'unavailable_grant');
         }
 
@@ -1195,7 +1210,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           nowMs,
         );
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || demoDenied(guard, token.scopes, nowMs)) {
           throw new McpBearerAuthenticationError(
             'user_deleted',
             'The MCP account is no longer available.',

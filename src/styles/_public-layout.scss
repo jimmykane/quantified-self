@@ -1,0 +1,82 @@
+@mixin page-host {
+  display: block;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}
+
+@mixin page-shell($padding: 1.5rem 1rem 3rem) {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: $padding;
+}
+
+@mixin section-spacing($padding: 2rem 0) {
+  padding: $padding;
+}
+
+@mixin hero-layout($gap: 1.25rem) {
+  display: grid;
+  gap: $gap;
+}
+
+@mixin eyebrow {
+  margin: 0;
+  color: var(--mat-sys-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+@mixin hero-title($max-width: 48rem) {
+  max-width: $max-width;
+  margin-bottom: 0;
+  font-size: 4rem;
+  line-height: 1.02;
+  letter-spacing: 0;
+}
+
+@mixin section-title {
+  margin-bottom: 0.5rem;
+  font-size: 2.35rem;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+@mixin card-title {
+  margin-bottom: 0.25rem;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+
+@mixin hero-copy($max-width: 48rem) {
+  max-width: $max-width;
+  margin-bottom: 0;
+  font-size: 1.12rem;
+}
+
+@mixin supporting-copy {
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.65;
+}
+
+@mixin action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+@mixin provider-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-pill);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font-weight: 600;
+}

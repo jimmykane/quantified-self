@@ -332,8 +332,9 @@ async function scanSportsLibReparse(): Promise<void> {
     ): Promise<void> => {
         const parsed = parseUidAndEventIdFromEventPath(eventRef.path);
         let reservationLease = options?.reservationLease ?? null;
+        // Admin verifies and resets synthetic sources against sealed document versions.
 
-        if (!parsed) {
+        if (!parsed || eventData.syntheticDemo === true) {
             reservationLease?.release();
 
             return;

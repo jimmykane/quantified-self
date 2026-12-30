@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
   min-width: 0;
@@ -13,9 +15,7 @@
   align-items: start;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-low));
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
 

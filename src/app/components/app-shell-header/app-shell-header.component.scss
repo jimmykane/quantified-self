@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 @use '@angular/material' as mat;
 @use '../../../styles/breakpoints' as bp;
 
@@ -209,10 +211,8 @@ nav button[mat-stroked-button] {
 
 .responsive-action-icon-button mat-icon {
   margin: 0;
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
-  line-height: 20px;
+  @include icons.size(var(--qs-icon-size-lg));
+  line-height: var(--qs-icon-size-lg);
 }
 
 nav button[mat-icon-button] {

@@ -131,8 +131,11 @@ async function findAndLinkStripeCustomer(
     const customerRef = db.collection('customers').doc(uid);
     const billingAccountRef = db.doc(`stripeBillingAccounts/${uid}`);
 
-    const mayLink = async () => !(await getUserDeletionGuardState(db, uid)).shouldSkip
-        && (await billingAccountRef.get()).data()?.deleting !== true;
+    const mayLink = async () => {
+        const guard = await getUserDeletionGuardState(db, uid);
+
+        return !guard.shouldSkip && !guard.demo && (await billingAccountRef.get()).data()?.deleting !== true;
+    };
 
     if (!await mayLink()) return { found: false };
     // This binding is server-owned: clients cannot write customers/{uid}.stripeId.
@@ -247,7 +250,7 @@ async function findAndLinkStripeCustomer(
 
                 const currentStripeId = currentCustomer.data()?.stripeId;
 
-                if (deletionGuard.shouldSkip || billingAccount.data()?.deleting === true
+                if (deletionGuard.shouldSkip || deletionGuard.demo || billingAccount.data()?.deleting === true
                     || (boundStripeId && currentStripeId !== boundStripeId)
                     || (currentStripeId && currentStripeId !== customer.id)
                     || owners.docs.some(owner => owner.id !== uid)) {

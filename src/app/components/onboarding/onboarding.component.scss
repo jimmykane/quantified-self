@@ -1,3 +1,5 @@
+@use '../../../styles/typography' as typography;
+
 @use '@angular/material' as mat;
 @use '../../../styles/breakpoints' as bp;
 
@@ -75,7 +77,9 @@ h1:focus { outline: none; }
 .policy-item { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .policy-item h2 { font: var(--mat-sys-title-medium); margin: 0; }
 .policy-requirement { font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); margin-left: 8px; white-space: nowrap; }
-.policy-subtitle { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin: 0; }
+.policy-subtitle {
+  @include typography.supporting-text;
+}
 .policy-details { font: var(--mat-sys-body-medium); overflow-wrap: anywhere; }
 .policy-details > div + div { margin-top: 12px; }
 .setup-note { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin: 24px 0 0; }

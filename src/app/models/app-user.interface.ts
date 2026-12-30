@@ -336,6 +336,7 @@ export interface AppUserSettingsInterface extends UserSettingsInterface {
 }
 
 export interface AppUserInterface extends User {
+    demoAccount?: import('@shared/admin-demo').DemoAccount;
     email?: string | null;
     displayName?: string | null;
     photoURL?: string | null;

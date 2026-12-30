@@ -43,6 +43,11 @@
   /* Touch: minimum tap target (Material 48dp). */
   --qs-tap-min: 48px;
   --qs-control-height: 40px;
+  --qs-icon-size-xs: 14px;
+  --qs-icon-size-sm: 16px;
+  --qs-icon-size-md: 18px;
+  --qs-icon-size-lg: 20px;
+  --qs-icon-size-xl: 24px;
 
   /* Page widths. Focused pages (Settings, Connections, Assistant) share one centred column. */
   --qs-page-width-focused: 800px;
@@ -51,7 +56,8 @@
   --qs-header-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
 
   /* Text: compact UI ladder shared from the Training workspace, one step smaller on phones. */
-  --qs-font-numeric: 'Barlow Condensed', sans-serif;
+  --qs-font-numeric-face: 'Barlow Condensed';
+  --qs-font-numeric: var(--qs-font-numeric-face), sans-serif;
   --qs-text-base: 15px;
   --qs-text-body: 14px;
   --qs-text-caption: 13px;

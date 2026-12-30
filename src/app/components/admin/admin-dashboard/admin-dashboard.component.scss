@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 @use '../../../../styles/breakpoints' as bp;
 
 :host {
@@ -121,15 +123,13 @@
     text-transform: uppercase;
 
     mat-icon {
-        width: 20px;
-        height: 20px;
-        font-size: 20px;
+        @include icons.size(var(--qs-icon-size-lg));
     }
 }
 
 .overview-value,
 .mini-card-value {
-    font-family: 'Barlow Condensed', var(--mat-sys-title-large-font);
+    font-family: var(--qs-font-numeric-face), var(--mat-sys-title-large-font);
     color: var(--mat-sys-on-surface);
     font-weight: 500;
 }
@@ -385,7 +385,7 @@ mat-chip {
     }
 
     .queue-metric-value {
-        font-family: 'Barlow Condensed', var(--mat-sys-title-large-font);
+        font-family: var(--qs-font-numeric-face), var(--mat-sys-title-large-font);
         color: var(--mat-sys-on-surface);
         font-size: 1.35rem;
         font-weight: 500;
@@ -406,7 +406,5 @@ mat-chip {
 
 button mat-icon,
 button mat-spinner {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
+    @include icons.size(var(--qs-icon-size-lg));
 }

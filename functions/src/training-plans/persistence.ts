@@ -530,6 +530,7 @@ export function trainingScheduleRevisionDocumentId(revision: number): string {
 export interface TrainingScheduleMutationOptions {
     /** Explicit first-party replacement only; checked transactionally after successful-receipt replay. */
     requireUncompletedWorkout?: true;
+    demoProvisioning?: true;
     db?: admin.firestore.Firestore;
     nowMs?: number;
     transactionPrecondition?: (transaction: admin.firestore.Transaction) => Promise<void>;
@@ -714,7 +715,7 @@ export async function mutateTrainingScheduleBatchForUser(
     const responses = await db.runTransaction(async (transaction) => {
         const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-        if (deletionGuard.shouldSkip) {
+        if (deletionGuard.shouldSkip || deletionGuard.demo && (!options.demoProvisioning || !options.transactionPrecondition)) {
             throw new TrainingScheduleMutationError(
                 'failed-precondition',
                 'This account is being deleted or is no longer available.',
@@ -790,7 +791,7 @@ export async function mutateTrainingScheduleBatchForUser(
         });
         assertTrainingBatchFitsTransaction(items, additionalWriteBudget);
 
-        const deliveryItems = items.filter(item => !isTemplateEnrollment(item));
+        const deliveryItems = deletionGuard.demo ? [] : items.filter(item => !isTemplateEnrollment(item));
 
         if (deliveryItems.length) stageTrainingDeliveryReconciliation(transaction, db, uid, reconciliationWorkoutTargets(deliveryItems));
         const invalidatedWorkoutIds = new Set<string>();

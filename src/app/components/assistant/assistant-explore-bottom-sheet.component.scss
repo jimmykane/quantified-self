@@ -1,3 +1,7 @@
+@use '../../../styles/typography' as typography;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
   height: 100%;
@@ -39,9 +43,7 @@
 }
 
 .assistant-training-summary {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
+  @include typography.supporting-text;
 }
 
 .assistant-training-dependency {
@@ -74,11 +76,11 @@ h3 {
 }
 
 .assistant-explore-prompts mat-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   flex: 0 0 auto;
   color: var(--mat-sys-primary);
-  font-size: 18px;
+  font-size: var(--qs-icon-size-md);
 }
 
 .assistant-data-access {
@@ -92,9 +94,7 @@ h3 {
   align-items: start;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 18px;
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(18px, var(--mat-sys-surface-container-low));
 }
 
 .assistant-location-icon {
@@ -148,10 +148,10 @@ h3 {
 }
 
 .assistant-data-access mat-icon {
-  width: 20px;
-  height: 20px;
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
   color: var(--mat-sys-primary);
-  font-size: 20px;
+  font-size: var(--qs-icon-size-lg);
 }
 
 .assistant-mcp-link {

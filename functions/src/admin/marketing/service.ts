@@ -350,6 +350,8 @@ export async function prepareCampaign(idInput: unknown): Promise<MarketingCampai
         if (!user.email) return { exclusion: 'noEmail' as const };
         const guard = await getUserDeletionGuardState(db(), uid);
 
+        if (guard.demo) return { exclusion: 'disabledOrAdmin' as const };
+
         if (!guard.userExists) return { exclusion: 'noProfile' as const };
 
         if (guard.deletionInProgress) return { exclusion: 'deletionMarked' as const };
@@ -399,7 +401,7 @@ export async function prepareCampaign(idInput: unknown): Promise<MarketingCampai
           // identifying snapshot write with its user root and deletion fence.
           const guard = guards[index];
 
-          if (guard.shouldSkip) {
+          if (guard.shouldSkip || guard.demo) {
             excluded.push(guard.userExists ? 'deletionMarked' : 'noProfile');
             continue;
           }
@@ -466,7 +468,7 @@ export async function reserveMail(mailId: string, data: Record<string, unknown>,
       recipientUid ? getUserDeletionGuardStateInTransaction(db(), tx, recipientUid) : undefined,
     ]);
 
-    if (guard?.shouldSkip) throw new HttpsError('failed-precondition', 'The test recipient account is missing or being deleted.');
+    if (guard?.shouldSkip || guard?.demo) throw new HttpsError('failed-precondition', 'The test recipient account is missing or being deleted.');
     const cap = controlDoc.exists ? validDailyCap(controlDoc.get('dailyCap')) : DEFAULT_MARKETING_DAILY_CAP;
     const used = dayDoc.get('used') || 0;
 
@@ -544,7 +546,7 @@ export async function sendTest(idInput: unknown, adminUid: string, secret: strin
       throw new HttpsError('failed-precondition', 'The campaign changed while preparing the test. Refresh and try again.');
     }
 
-    if (guard?.shouldSkip) throw new HttpsError('failed-precondition', 'The test recipient account is missing or being deleted.');
+    if (guard?.shouldSkip || guard?.demo) throw new HttpsError('failed-precondition', 'The test recipient account is missing or being deleted.');
     const cap = controlDoc.exists ? validDailyCap(controlDoc.get('dailyCap')) : DEFAULT_MARKETING_DAILY_CAP;
     const used = dayDoc.get('used') || 0;
 
@@ -724,7 +726,7 @@ async function dispatchCampaignsInternal(secret: string, nowProvider: () => Date
 
           const guard = await getUserDeletionGuardState(db(), uid);
 
-          if (guard.shouldSkip) {
+          if (guard.shouldSkip || guard.demo) {
             if (await skipRecipient(campaignRef, recipientDoc.ref, 'deleted', nowProvider) === 'waiting') { waiting = true; break; }
 
             continue;
@@ -761,7 +763,7 @@ async function dispatchCampaignsInternal(secret: string, nowProvider: () => Date
             if (used >= latestCap) return 'capped';
             const plan = subscriptions.docs.some(doc => doc.data().role === 'pro') ? 'pro' : 'free';
 
-            if (!consent.exists || consent.get(ACCEPTED_MARKETING_POLICY_FIELD) !== true || latestGuard.shouldSkip ||
+            if (!consent.exists || consent.get(ACCEPTED_MARKETING_POLICY_FIELD) !== true || latestGuard.shouldSkip || latestGuard.demo ||
                 !selectedPlan(plan, draft.filters)) {
               tx.update(recipientDoc.ref, { status: 'skipped', skippedReason: 'consent-account-or-plan', skippedAt: now.toISOString() });
               tx.update(campaignRef, { stats: transitionStats(campaign.get('stats') as MarketingCampaignStats, 'pending', 'skipped') });

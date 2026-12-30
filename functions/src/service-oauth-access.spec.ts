@@ -7,6 +7,8 @@ const hoisted = vi.hoisted(() => ({
   getServiceConnectionMeta: vi.fn(),
 }));
 
+import * as demoAccess from './shared/demo-access';
+
 vi.mock('./utils', () => ({
   hasProAccess: hoisted.hasProAccess,
 }));
@@ -22,8 +24,16 @@ vi.mock('./service-connection-meta', () => ({
 import { hasServiceOAuthConnectAccess } from './service-oauth-access';
 
 describe('service-oauth-access', () => {
+  it('rejects demos before all entitlement and manual recovery checks', async () => {
+    vi.mocked(demoAccess.isDemoAccount).mockResolvedValueOnce(true);
+    await expect(hasServiceOAuthConnectAccess('demo', ServiceNames.SuuntoApp)).resolves.toBe(false);
+    expect(hoisted.hasProAccess).not.toHaveBeenCalled();
+    expect(hoisted.isServiceDisconnectManualReviewRequiredForUser).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(demoAccess, 'isDemoAccount').mockResolvedValue(false);
     hoisted.hasProAccess.mockResolvedValue(false);
     hoisted.isServiceDisconnectManualReviewRequiredForUser.mockResolvedValue(false);
     hoisted.getServiceConnectionMeta.mockResolvedValue(null);

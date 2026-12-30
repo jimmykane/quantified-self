@@ -5,9 +5,9 @@
 }
 
 mat-icon.toolTip{
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
+  font-size: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
 }
 
 .regenerate-stat-item {

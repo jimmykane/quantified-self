@@ -1,8 +1,10 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host { display: block; min-width: 0; }
 mat-dialog-content { max-height: 65vh; }
 mat-form-field { width: 100%; min-width: 0; }
 .phase-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.phase-row { min-width: 0; margin: 16px 0; padding: 12px; border: 1px solid var(--mat-sys-outline-variant); border-radius: 12px; }
+.phase-row { min-width: 0; margin: 16px 0; padding: 12px; @include surfaces.panel-frame(var(--radius-md)); }
 .phase-row legend { font: var(--mat-sys-title-small); }
 .phase-add-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .phase-hint { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
