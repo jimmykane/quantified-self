@@ -607,10 +607,13 @@ app use 12 px of top and inline padding at widths up to 720 px and in landscape 
 480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
 alongside the route-specific class and keep outer spacing in the shared stylesheet.
 Settings uses a centered 800 px overview in one column on desktop and phones. The profile summary at the top shows the
-account identity and plan, with an **Edit profile** disclosure for the name field and copying the user ID. Theme is directly editable below the
+account identity and plan, with an **Edit profile** pencil button for the name field and copying the user ID. Theme is directly editable below the
 profile summary, above **Preferences** and **Privacy & data**. The remaining disclosures are Units & formatting, Dashboard,
 Training load, Workout power, Charts, Maps, Notifications, Privacy & emails, and Data management. Each section uses a surface-free Material button disclosure with
-`aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one section is open.
+`aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one top-level section is open.
+Opening a section brings its heading into view and replaces the summary with inline controls. Maps, Charts and notification categories put
+switches on the trailing edge. Notification categories save immediately. The local device switch reflects the
+confirmed registration state. **Devices** expands the list inline, keeping the local controls available.
 An absent or invalid `section` query parameter shows the collapsed overview, and valid section links open their
 panel; legacy `profile` links open Account, `delete-account` opens Data management, and `app` shows the inline Theme control. Closing a panel removes the section parameter.
 The Account disclosure edits the profile name. Data management is the final section and contains the account-deletion action;
