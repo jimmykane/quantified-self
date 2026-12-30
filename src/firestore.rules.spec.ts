@@ -33,6 +33,67 @@ describe('Firestore Security Rules', () => {
         await testEnv.clearFirestore();
     });
 
+    it('keeps demo designation, worker state, expiry and source ownership on the server', async () => {
+        const path = 'users/athlete';
+        const uid = 'athlete';
+        const demoAccount = { state: 'ready', expires: Date.now() + 86400000 };
+        const owner = testEnv.authenticatedContext(uid).firestore();
+        await assertFails(owner.doc(path).set({ demoAccount }));
+        await assertFails(owner.doc(path).set({ demoWakeAt: 0 }));
+        await assertSucceeds(owner.doc(path).set({ onboardingCompleted: true }));
+        await assertFails(owner.doc(path).update({ demoAccount }));
+
+        for (const name of ['events', 'routes']) {
+            const source = path + '/' + name + '/ordinary';
+            await testEnv.withSecurityRulesDisabled(ctx => ctx.firestore().doc(source).set({ name: 'Ordinary' }));
+            await assertFails(owner.doc(source).update({ syntheticDemo: true }));
+        }
+
+        const journal = path + '/demoProvisioning/current';
+
+        for (const context of [testEnv.authenticatedContext(uid), testEnv.authenticatedContext('admin', { admin: true })]) {
+            await assertFails(context.firestore().doc(journal).get());
+            await assertFails(context.firestore().doc(journal).set({ state: 'ready' }));
+            await assertFails(context.firestore().doc(journal + '/originals/x').get());
+        }
+
+        const sources = ['events/run', 'routes/park', 'activities/run', 'sleepSessions/nap', 'healthSourceRecords/day',
+            'trainingPlans/base', 'scheduledWorkouts/easy', 'derivedMetrics/form'];
+
+        await testEnv.withSecurityRulesDisabled(async context => {
+            const db = context.firestore();
+            await db.doc(path).update({ demoAccount });
+            await db.doc(path + '/legal/agreements').set({ acceptedTos: true, acceptedTrackingPolicy: true });
+
+            for (const source of sources) await db.doc(path + '/' + source).set({ name: 'Demo', privacy: 'private' });
+        });
+        const agreements = owner.doc(path + '/legal/agreements');
+        await assertSucceeds(agreements.update({ acceptedTrackingPolicy: false }));
+        await assertFails(agreements.update({ acceptedTrackingPolicy: true }));
+        await assertFails(agreements.update({ acceptedMarketingPolicy: true }));
+        await assertFails(agreements.update({ acceptedTos: false }));
+        await assertFails(owner.doc(path).update({ 'demoAccount.expires': Date.now() + 999999999 }));
+        await assertFails(owner.doc(path + '/events/run').update({ name: 'Changed' }));
+        await assertFails(owner.doc(path + '/routes/park').delete());
+
+        for (const source of sources) {
+            await assertSucceeds(owner.doc(path + '/' + source).get());
+            await expect(testEnv.authenticatedContext('other').firestore().doc(path + '/' + source).get(), 'cross-user ' + source)
+                .rejects.toMatchObject({ code: 'permission-denied' });
+        }
+
+        for (const patch of [{ ...demoAccount, state: 'writing' }, { ...demoAccount, expires: Date.now() - 60000 }]) {
+            await testEnv.withSecurityRulesDisabled(ctx => ctx.firestore().doc(path).update({ demoAccount: patch }));
+            await assertSucceeds(owner.doc(path).get());
+
+            for (const source of sources) {
+                const session = testEnv.authenticatedContext(uid).firestore();
+                await expect(session.doc(path + '/' + source).get({ source: 'server' }), patch.state + ' ' + source)
+                    .rejects.toMatchObject({ code: 'permission-denied' });
+            }
+        }
+    });
+
     it('keeps the Assistant monthly activation marker server-only for members and browser admins', async () => {
         const path = 'configuration/assistantQuota';
         const marker = { monthlyProStartsAt: new Date('2026-03-19T12:00:00Z') };

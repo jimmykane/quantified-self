@@ -8,7 +8,7 @@ import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import type { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 
 const state = vi.hoisted(() => ({
-    enqueue: vi.fn(), download: vi.fn(), upload: vi.fn(), status: vi.fn(), processing: vi.fn(), fingerprint: vi.fn(),
+    enqueue: vi.fn(), taskExists: vi.fn(), download: vi.fn(), upload: vi.fn(), status: vi.fn(), processing: vi.fn(), fingerprint: vi.fn(),
     afterCooldownRead: undefined as undefined | (() => Promise<void>),
 }));
 
@@ -54,9 +54,11 @@ vi.mock('../wahoo/rate-limit', async original => {
 });
 
 import { processActivitySyncQueueItem } from './process-queue-item';
+import { reconcileActivitySyncQueueDispatches } from './dispatcher';
 import { processActivitySyncTask } from '../tasks/activity-sync-worker';
 import { QueueResult, PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER } from '../queue-utils';
 import { extendWahooRateLimitCooldown } from '../wahoo/rate-limit';
+import { ProviderOperationError } from '../shared/provider-operation-error';
 import { getActivitySyncTaskId } from '../shared/cloud-tasks';
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs in isolated Firestore', () => {
@@ -76,6 +78,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         vi.clearAllMocks();
         state.afterCooldownRead = undefined;
         state.enqueue.mockReset().mockResolvedValue(true);
+        state.taskExists.mockReset().mockResolvedValue(false);
         state.download.mockResolvedValue([Buffer.from('SYNTHETIC_FIT')]);
         state.fingerprint.mockResolvedValue({ exactFingerprintId: 'synthetic-fingerprint' });
         state.upload.mockResolvedValue({ status: 'success', uploadId: 'upload', workoutKey: 'workout' });
@@ -134,6 +137,94 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         expect((await cooldownRef().get()).updateTime!.isEqual(capacityBefore.updateTime!)).toBe(true);
         expectNoExpensiveWork();
     });
+    it('reserves one recovery generation in contending Firestore transactions and keeps its Wahoo cooldown poll', async () => {
+        const now = Date.now();
+        const original = await seed(true, { dateCreated: now - 4 * 60 * 60_000, dispatchedToCloudTask: now - 3 * 60 * 60_000 });
+        // Both reconciliation runs see the missing task; the guarded transaction decides who owns recovery.
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 0 };
+        const outcomes = await Promise.all([reconcileActivitySyncQueueDispatches(now, undefined, transport), reconcileActivitySyncQueueDispatches(now, undefined, transport)]);
+        expect(outcomes.map(result => result.dispatched).sort()).toEqual([0, 1]);
+        const reserved = await readItem();
+        expect(reserved).toMatchObject({ dispatchRecoveryGeneration: 1, dispatchedToCloudTask: now, destinationUploadID: 'accepted-upload' });
+        const identity = { queueDateCreated: original.dateCreated, dispatchRecoveryGeneration: 1 };
+        expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queueId, original.dateCreated, undefined, identity);
+        await expect(processActivitySyncQueueItem(original)).resolves.toBe(QueueResult.AcknowledgedStale);
+        expectNoExpensiveWork();
+        expect(state.enqueue).toHaveBeenCalledOnce();
+        await expect(processActivitySyncQueueItem(reserved)).resolves.toBe(QueueResult.ProviderQuotaDeferred);
+        const waiting = await readItem();
+        expect(waiting.dispatchedToCloudTask).toBeGreaterThan(now);
+        expect(waiting).toMatchObject({ processed: false, dispatchRecoveryGeneration: 1, destinationUploadID: 'accepted-upload', retryCount: original.retryCount });
+        expectNoExpensiveWork();
+    }, 30_000);
+
+    it('preserves the live native retry of a recovered Wahoo poll after its dispatch deadline is cleared', async () => {
+        const now = Date.now();
+        const due = now - 60_000;
+
+        const original = await seed(true, {
+            dateCreated: now - 4 * 60 * 60_000, dispatchedToCloudTask: due,
+            dispatchRecoveryGeneration: 2, retryCount: 1,
+        });
+
+        await cooldownRef().update({ notBeforeMs: now - 1 });
+        state.status.mockRejectedValueOnce(new ProviderOperationError({ serviceName: ServiceNames.WahooAPI,
+            operation: 'activity_upload_status', disposition: 'retryable', retryMode: 'resume',
+            code: 'unavailable', message: 'Synthetic transient status failure', providerOperationId: 'accepted-upload' }));
+
+        await expect(processActivitySyncQueueItem(original, undefined, due)).resolves.toBe(QueueResult.RetryIncremented);
+        const retrying = await readItem();
+        expect(retrying).toMatchObject({ processed: false, dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: due,
+            dispatchRecoveryGeneration: 2, destinationUploadID: 'accepted-upload', retryCount: 2 });
+
+        state.taskExists.mockImplementation(async (_id, timestamp, generation) => timestamp === due && generation === 2);
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 1 };
+        await expect(reconcileActivitySyncQueueDispatches(now, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.taskExists).toHaveBeenCalledWith(queueId, due, 2);
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect((await readItem()).dispatchRecoveryGeneration).toBe(2);
+
+        state.taskExists.mockResolvedValue(false);
+        await expect(reconcileActivitySyncQueueDispatches(now + 30 * 60_000, undefined, transport)).resolves.toMatchObject({ dispatched: 1 });
+        expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queueId, original.dateCreated, undefined, { queueDateCreated: original.dateCreated, dispatchRecoveryGeneration: 3 });
+        expect(await readItem()).toMatchObject({ dispatchRecoveryGeneration: 3, activitySyncActiveTaskTimestamp: null, destinationUploadID: 'accepted-upload' });
+        expect(state.status).toHaveBeenCalledOnce();
+        expect(state.upload).not.toHaveBeenCalled();
+    });
+
+    it('does not supersede an initial task that commits a retry while reconciliation is checking liveness', async () => {
+        const now = Date.now();
+
+        const original = await seed(false, { dateCreated: now - 60_000, dispatchedToCloudTask: null,
+            dispatchRecoveryGeneration: 1, retryCount: 0, totalRetryCount: 0, errors: [] });
+
+        await cooldownRef().update({ notBeforeMs: now - 1 });
+        state.download.mockRejectedValueOnce(Object.assign(new Error('Synthetic transient source read failure'), { code: 'unavailable' }));
+        let retryResult: QueueResult | undefined;
+
+        state.taskExists.mockImplementationOnce(async () => {
+            retryResult = await processActivitySyncQueueItem(original);
+
+            return false;
+        });
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 1 };
+
+        await expect(reconcileActivitySyncQueueDispatches(now, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect(retryResult).toBe(QueueResult.RetryIncremented);
+        const retrying = await readItem();
+
+        expect(retrying).toMatchObject({ processed: false, dispatchedToCloudTask: null, providerOperationStartedAt: null,
+            dispatchRecoveryGeneration: 1, retryCount: 1, totalRetryCount: 1 });
+        expect(retrying.activitySyncActiveTaskTimestamp).toBeUndefined();
+        state.taskExists.mockResolvedValueOnce(true);
+        await expect(reconcileActivitySyncQueueDispatches(now + 30 * 60_000, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.taskExists).toHaveBeenCalledTimes(2);
+        expect(state.taskExists).toHaveBeenLastCalledWith(queueId, original.dateCreated, 1);
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect(state.upload).not.toHaveBeenCalled();
+    });
+
     it('converges ten concurrent deliveries on one saved deadline and deterministic task identity', async () => {
         const item = await seed(true);
         const results = await Promise.allSettled(Array.from({ length: 10 }, () => processActivitySyncQueueItem({ ...item })));

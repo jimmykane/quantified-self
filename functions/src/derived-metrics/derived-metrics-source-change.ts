@@ -32,6 +32,7 @@ export function hasGarminSleepHeartRateSource(data: unknown): boolean {
 export function hasDerivedMetricsHealthSource(before: unknown, after: unknown): boolean {
     return [before, after].some(data => {
         const metricIds = field(data, 'metricIds');
+
         return (Array.isArray(metricIds) && [HEALTH_METRIC_IDS.BodyWeight, HEALTH_METRIC_IDS.HeartRateVariability,
             HEALTH_METRIC_IDS.Vo2Max].some(id => metricIds.includes(id))) || hasGarminSleepHeartRateSource(data);
     });
@@ -40,9 +41,11 @@ export function hasDerivedMetricsHealthSource(before: unknown, after: unknown): 
 export function hasDerivedMetricSourceChange(source: DerivedMetricSource, before: unknown, after: unknown): boolean {
     // Missing/unreadable snapshots must not suppress a create, delete or repair.
     if (!before || !after) return true;
+
     if (source === 'health' && (hasGarminSleepHeartRateSource(before) || hasGarminSleepHeartRateSource(after))
         && (!isDeepStrictEqual(field(before, 'source.revision.digest'), field(after, 'source.revision.digest'))
             || !isDeepStrictEqual(field(before, 'sampleChunkIds'), field(after, 'sampleChunkIds')))) return true;
+
     return fieldsBySource[source].some(path => !isDeepStrictEqual(field(before, path), field(after, path)));
 }
 

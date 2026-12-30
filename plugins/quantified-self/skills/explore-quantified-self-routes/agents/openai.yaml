@@ -1,7 +1,7 @@
 interface:
   display_name: "Explore Saved Routes"
   short_description: "Find and inspect saved routes and waypoints"
-  default_prompt: "Use $explore-quantified-self-routes to find my saved running routes near Ioannina."
+  default_prompt: "Use $explore-quantified-self-routes to find my saved running routes."
 dependencies:
   tools:
     - type: "mcp"

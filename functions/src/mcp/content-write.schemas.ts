@@ -31,36 +31,49 @@ export type McpContentWriteTool = typeof MCP_CONTENT_WRITE_TOOLS[number];
 
 const opaqueReference = z.string().min(1).max(512);
 const date = z.iso.date();
+
 const hasSupportedText = (value: string) => ![...value].some(character => {
   const code = character.charCodeAt(0);
+
   return (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127;
 });
+
 const tag = z.string().trim().min(1).max(EVENT_TAG_MAX_LENGTH)
   .refine(hasSupportedText, 'Tags contain unsupported characters.');
+
 const tags = z.array(tag).max(EVENT_TAG_LIMIT);
 export const MCP_EVENT_TITLE_MAX_LENGTH = 512;
+
 const storedEventTitle = z.string().max(MCP_EVENT_TITLE_MAX_LENGTH)
   .refine(value => Buffer.byteLength(value, 'utf8') <= 2_048);
+
 const eventTitle = storedEventTitle.refine(
   value => hasSupportedText(value) && !/[\r\n]/.test(value),
   'An event title must be one line without unsupported characters.',
 );
+
 const storedEventDescription = z.string().max(MCP_ACTIVITY_DESCRIPTION_MAX_LENGTH)
   .refine(value => Buffer.byteLength(value, 'utf8') <= MCP_ACTIVITY_DESCRIPTION_MAX_BYTES);
+
 const eventDescription = storedEventDescription.refine(
   hasSupportedText,
   'The event description contains unsupported characters.',
 );
+
 const revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 const mutationId = z.uuid();
+
 const title = z.string().max(TIMELINE_NOTE_LIMITS.title)
   .refine(value => Boolean(value.trim()), 'A note title is required.')
   .refine(hasSupportedText, 'The note title contains unsupported characters.');
+
 const details = z.string().max(TIMELINE_NOTE_LIMITS.details)
   .refine(hasSupportedText, 'The note details contain unsupported characters.');
+
 const timeZone = z.string().min(1).max(100).refine(value => {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0);
+
     return true;
   } catch {
     return false;

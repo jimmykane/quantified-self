@@ -68,14 +68,17 @@ function fakeDatabase() {
     const sets = vi.fn();
     const updates = vi.fn();
     const deletes = vi.fn();
+
     const document = (path: string): FakeDocumentReference => ({
         id: path.split('/').at(-1) || '',
         path,
         collection: (name: string) => collection(`${path}/${name}`),
     });
+
     const collection = (path: string): FakeCollectionReference => ({
         doc: (id: string) => document(`${path}/${id}`),
     });
+
     const transaction = {
         get: vi.fn(async (reference: FakeDocumentReference) => ({
             exists: stored.has(reference.path),
@@ -85,10 +88,12 @@ function fakeDatabase() {
         update: updates,
         delete: deletes,
     };
+
     const db = {
         collection,
         runTransaction: vi.fn(async (runner: (value: typeof transaction) => unknown) => runner(transaction)),
     };
+
     return { db, stored, sets, updates, deletes, transaction };
 }
 
@@ -102,6 +107,7 @@ function joiningHashId(parts: string[]): Promise<string> {
 
 function validInput(pointCount = 2): Record<string, unknown> {
     const offsets = Array.from({ length: pointCount }, (_, index) => index * 1000);
+
     return {
         provider: HEALTH_PROVIDERS.GarminAPI,
         providerAccountId: 'secret-provider-account',
@@ -151,6 +157,7 @@ function validInput(pointCount = 2): Record<string, unknown> {
 function multibyteSampleInput(sourceRecordKey: string, value: string, chunkCount = 1) {
     const input = validInput(HEALTH_MAX_SAMPLE_POINTS_PER_CHUNK);
     const [sample] = input.sampleSeries as Array<Record<string, unknown>>;
+
     return {
         ...input,
         sourceRecordKey,
@@ -187,10 +194,12 @@ function tokenCredential(accessToken: string, credentialGeneration: string | nul
 function deferred<T>() {
     let resolve!: (value: T) => void;
     let reject!: (reason: unknown) => void;
+
     const promise = new Promise<T>((onResolve, onReject) => {
         resolve = onResolve;
         reject = onReject;
     });
+
     return { promise, resolve, reject };
 }
 
@@ -283,6 +292,7 @@ describe('health writer', () => {
 
     it('atomically writes a source record and all of its chunks', async () => {
         const fake = fakeDatabase();
+
         const result = await replaceHealthSourceRecord('user-1', validInput(), 10_000, {
             db: fake.db as never,
             generateId: fakeId,
@@ -313,6 +323,7 @@ describe('health writer', () => {
             connectionState: 'connected',
         });
         fake.stored.set(queueRef.path, { queueRevision: 'revision-1' });
+
         const inputs = Array.from(
             { length: HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE },
             (_, index) => ({
@@ -350,6 +361,7 @@ describe('health writer', () => {
         function guardedWrite(fake: ReturnType<typeof fakeDatabase>) {
             const firstRef = fake.db.collection('guards').doc('first');
             const secondRef = fake.db.collection('guards').doc('second');
+
             const dependencies = {
                 db: fake.db as never,
                 generateId: fakeId,
@@ -361,6 +373,7 @@ describe('health writer', () => {
                     { documentRef: secondRef as never, expectedFields: { generation: 'current' } },
                 ],
             };
+
             return writeKind === 'source record'
                 ? replaceHealthSourceRecord('user-1', validInput(), 10_000, dependencies)
                 : updateHealthSyncState('user-1', HEALTH_PROVIDERS.SuuntoApp, {
@@ -370,6 +383,7 @@ describe('health writer', () => {
 
         function controlledReads(fake: ReturnType<typeof fakeDatabase>) {
             type Snapshot = Awaited<ReturnType<typeof fake.transaction.get>>;
+
             const first = deferred<Snapshot>();
             const second = deferred<Snapshot>();
             // Cleanup also settles a read that the sequential baseline never starts.
@@ -379,11 +393,15 @@ describe('health writer', () => {
             fake.transaction.get.mockImplementation(reference => {
                 if (reference.path === 'guards/first') {
                     started.resolve();
+
                     return first.promise;
                 }
+
                 if (reference.path === 'guards/second') return second.promise;
+
                 return originalGet(reference);
             });
+
             return { first, second, started,
                 current: { exists: true, data: () => ({ generation: 'current' }) },
                 stale: { exists: true, data: () => ({ generation: 'old' }) } };
@@ -394,6 +412,7 @@ describe('health writer', () => {
             const reads = controlledReads(fake);
             const write = guardedWrite(fake);
             await reads.started.promise;
+
             try {
                 expect(fake.transaction.get.mock.calls.map(([ref]) => ref.path))
                     .toEqual(['guards/first', 'guards/second']);
@@ -405,6 +424,7 @@ describe('health writer', () => {
                 reads.second.resolve(reads.current);
                 await write;
             }
+
             expect(fake.sets).toHaveBeenCalled();
         });
 
@@ -421,21 +441,27 @@ describe('health writer', () => {
             const fake = fakeDatabase();
             const reads = controlledReads(fake);
             const settled = vi.fn();
+
             const write = guardedWrite(fake).then(
                 value => ({ value, error: undefined }),
                 error => ({ value: undefined, error }),
             ).finally(settled);
+
             const settleFirst = () => first === 'failure'
                 ? reads.first.reject(new Error('private-first-provider-token-path'))
                 : reads.first.resolve(first === 'match' ? reads.current : reads.stale);
+
             const settleSecond = () => second === 'failure'
                 ? reads.second.reject(new Error('private-second-provider-token-path'))
                 : reads.second.resolve(reads.stale);
+
             await reads.started.promise;
             let result: Awaited<typeof write>;
+
             try {
                 expect(fake.transaction.get.mock.calls.map(([ref]) => ref.path))
                     .toEqual(['guards/first', 'guards/second']);
+
                 if (finishesFirst === 'first') settleFirst();
                 else settleSecond();
                 await new Promise<void>(resolve => setImmediate(resolve));
@@ -445,6 +471,7 @@ describe('health writer', () => {
                 settleSecond();
                 result = await write;
             }
+
             if (rejects) {
                 expect(result.error).toBeInstanceOf(HealthLifecycleGuardReadError);
                 expect(result.error.message).toBe('Health lifecycle guard could not be read.');
@@ -453,6 +480,7 @@ describe('health writer', () => {
                 expect(result.value).toEqual(writeKind === 'source record'
                     ? expect.objectContaining({ status: 'skipped_lifecycle_guard' }) : false);
             }
+
             expect(fake.sets).not.toHaveBeenCalled();
             expect(fake.updates).not.toHaveBeenCalled();
             expect(fake.deletes).not.toHaveBeenCalled();
@@ -461,6 +489,7 @@ describe('health writer', () => {
 
     it('rejects oversized record batches before starting a transaction', async () => {
         const fake = fakeDatabase();
+
         const inputs = Array.from(
             { length: HEALTH_SOURCE_RECORD_TRANSACTION_BATCH_SIZE + 1 },
             (_, index) => ({
@@ -501,13 +530,16 @@ describe('health writer', () => {
         const inputs = Array.from({ length: recordCount }, (_, index) => (
             multibyteSampleInput(`day-${index}`, '界'.repeat(114), chunksPerRecord)
         ));
+
         const totalWriteBytes = async () => {
             const built = await Promise.all(inputs.map(input => (
                 buildHealthSourceRecordWrite('user-1', input, 10_000, fakeId)
             )));
+
             return built.flatMap(({ sourceRecord, chunks }) => [sourceRecord, ...chunks])
                 .reduce((bytes, doc) => bytes + Buffer.byteLength(JSON.stringify(doc), 'utf8'), 0);
         };
+
         const paddingBytes = HEALTH_MAX_WRITE_BYTES - await totalWriteBytes();
         expect(paddingBytes).toBeGreaterThan(0);
         const [seriesToPad] = inputs[inputs.length - 1].sampleSeries;
@@ -519,10 +551,12 @@ describe('health writer', () => {
         expect(await totalWriteBytes()).toBe(HEALTH_MAX_WRITE_BYTES);
 
         const accepted = fakeDatabase();
+
         const results = await replaceHealthSourceRecords('user-1', inputs, 10_000, {
             db: accepted.db as never,
             generateId: fakeId,
         });
+
         expect(results.map(result => result.status)).toEqual(inputs.map(() => 'written'));
         expect(accepted.db.runTransaction).toHaveBeenCalledOnce();
         expect(accepted.sets).toHaveBeenCalledTimes(recordCount * (1 + chunksPerRecord));
@@ -631,11 +665,14 @@ describe('health writer', () => {
 
     it('bounds one revision below half the Firestore transaction request limit', () => {
         expect(HEALTH_MAX_WRITE_BYTES).toBe(4 * 1024 * 1024);
+
         const sourceRecord = {
             id: 'source-record-id',
             padding: 'x'.repeat(100 * 1024),
         } as unknown as HealthSourceRecord;
+
         const padding = 'x'.repeat(800 * 1024);
+
         const chunks = Array.from({ length: 5 }, (_, index) => ({
             id: `chunk-${index}`,
             padding,
@@ -653,7 +690,9 @@ describe('health writer', () => {
             id: 'source-record-id',
             padding: 'x'.repeat(HEALTH_MAX_SOURCE_RECORD_DOCUMENT_BYTES),
         } as unknown as HealthSourceRecord;
+
         const smallRecord = { id: 'source-record-id' } as unknown as HealthSourceRecord;
+
         const oversizedChunk = {
             id: 'sample-chunk-id',
             padding: 'x'.repeat(HEALTH_MAX_SAMPLE_CHUNK_DOCUMENT_BYTES),
@@ -670,7 +709,9 @@ describe('health writer', () => {
             id: 'source-record-id',
             padding: 'x'.repeat(100 * 1024),
         } as unknown as HealthSourceRecord;
+
         const padding = 'x'.repeat(800 * 1024);
+
         const chunks = new Proxy(Array.from({ length: 6 }, (_, index) => ({
             id: `chunk-${index}`,
             padding,
@@ -679,6 +720,7 @@ describe('health writer', () => {
                 if (property === '5') {
                     throw new Error('size validator read beyond the cumulative write budget');
                 }
+
                 return Reflect.get(target, property, receiver);
             },
         });
@@ -1045,10 +1087,12 @@ describe('health writer', () => {
 
     it('applies an authoritative guarded lifecycle state without regressing sync timestamps', async () => {
         const fake = fakeDatabase();
+
         const serviceMetaRef = fake.db.collection('users')
             .doc('user-1')
             .collection('meta')
             .doc('corosAPI');
+
         fake.stored.set(serviceMetaRef.path, {
             connectionState: 'connected',
             connectionStateGeneration: 'current-generation',
@@ -1117,6 +1161,7 @@ describe('health writer', () => {
 
     it('retains imported source records when a provider is disconnected', async () => {
         const fake = fakeDatabase();
+
         const written = await markHealthProviderDisconnected(
             'user-1',
             HEALTH_PROVIDERS.SuuntoApp,
@@ -1177,6 +1222,7 @@ describe('health writer', () => {
         const tokenRootRef = fake.db.collection('corosAPIAccessTokens').doc('user-1');
         const serviceMetaRef = fake.db.collection('users').doc('user-1').collection('meta').doc('corosAPI');
         fake.stored.set(serviceMetaRef.path, { connectionState: 'reconnect_required' });
+
         const dependencies = {
             db: fake.db as never,
             requiredMissingDocumentRef: tokenRootRef as never,
@@ -1213,6 +1259,7 @@ describe('health writer', () => {
 
     it('skips a source replacement after its provider token disappears', async () => {
         const fake = fakeDatabase();
+
         const tokenRef = fake.db.collection('corosAPIAccessTokens')
             .doc('user-1')
             .collection('tokens')
@@ -1231,10 +1278,12 @@ describe('health writer', () => {
 
     it('skips a source replacement after the provider token credential changes', async () => {
         const fake = fakeDatabase();
+
         const tokenRef = fake.db.collection('corosAPIAccessTokens')
             .doc('user-1')
             .collection('tokens')
             .doc('account-1');
+
         fake.stored.set(tokenRef.path, {
             openId: 'account-1',
             accessToken: 'replacement-token',
@@ -1254,14 +1303,17 @@ describe('health writer', () => {
 
     it('skips a source replacement after the COROS connection generation changes', async () => {
         const fake = fakeDatabase();
+
         const tokenRef = fake.db.collection('corosAPIAccessTokens')
             .doc('user-1')
             .collection('tokens')
             .doc('account-1');
+
         const serviceMetaRef = fake.db.collection('users')
             .doc('user-1')
             .collection('meta')
             .doc('corosAPI');
+
         fake.stored.set(tokenRef.path, { openId: 'account-1' });
         fake.stored.set(serviceMetaRef.path, {
             providerUserId: 'account-2',
@@ -1293,10 +1345,12 @@ describe('health writer', () => {
         const fake = fakeDatabase();
         const tokenRootRef = fake.db.collection('corosAPIAccessTokens').doc('user-1');
         const tokenRef = tokenRootRef.collection('tokens').doc('account-1');
+
         const serviceMetaRef = fake.db.collection('users')
             .doc('user-1')
             .collection('meta')
             .doc('corosAPI');
+
         fake.stored.set(tokenRef.path, {
             accessToken: 'captured-token',
             tokenCredentialGeneration: 'captured-generation',
@@ -1336,10 +1390,12 @@ describe('health writer', () => {
     it('redacts provider token paths when a lifecycle guard read fails', async () => {
         const fake = fakeDatabase();
         const privateAccountId = 'private-provider-account';
+
         const tokenRef = fake.db.collection('corosAPIAccessTokens')
             .doc('user-1')
             .collection('tokens')
             .doc(privateAccountId);
+
         fake.transaction.get.mockRejectedValueOnce(new Error(`Read failed for ${tokenRef.path}`));
 
         const write = replaceHealthSourceRecord('user-1', validInput(), 10_000, {
@@ -1356,6 +1412,7 @@ describe('health writer', () => {
 
     it('writes guarded ready state only while its provider token still exists', async () => {
         const fake = fakeDatabase();
+
         const tokenRef = fake.db.collection('corosAPIAccessTokens')
             .doc('user-1')
             .collection('tokens')
@@ -1427,10 +1484,12 @@ describe('health writer', () => {
 
     it('writes lifecycle state only for the exact current connection generation', async () => {
         const fake = fakeDatabase();
+
         const serviceMetaRef = fake.db.collection('users')
             .doc('user-1')
             .collection('meta')
             .doc('corosAPI');
+
         fake.stored.set(serviceMetaRef.path, {
             connectionState: 'connected',
             connectionStateGeneration: 'new-generation',
@@ -1446,6 +1505,7 @@ describe('health writer', () => {
                 },
             },
         };
+
         await expect(updateHealthSyncState('user-1', HEALTH_PROVIDERS.COROSAPI, {
             status: HEALTH_SYNC_STATUSES.Ready,
         }, 10_000, dependencies)).resolves.toBe(false);

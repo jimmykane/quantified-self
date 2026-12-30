@@ -106,7 +106,7 @@ const STACK_BAR_EMPHASIS = { focus: 'none' as const };
 @Component({
   selector: 'app-sleep-trend-chart',
   templateUrl: './charts.sleep-trend.component.html',
-  styleUrls: ['./charts.sleep-trend.component.css'],
+  styleUrls: ['./charts.sleep-trend.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   imports: [AppChartSharedModule, MatButtonModule, MatIconModule, MatTooltipModule],

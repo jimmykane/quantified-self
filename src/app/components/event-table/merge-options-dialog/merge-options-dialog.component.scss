@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 mat-dialog-content {
   display: flex;
   flex-direction: column;
@@ -55,9 +57,7 @@ mat-dialog-content {
 .merge-spinner,
 .merge-icon {
   flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 mat-dialog-actions {

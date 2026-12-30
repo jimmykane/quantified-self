@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppEventMergeService, EventMergeError } from '../../services/app.event-merge.service';
 import { AppUserService } from '../../services/app.user.service';
@@ -371,10 +372,16 @@ describe('EventTableComponent', () => {
         const selection = vi.spyOn(flow, 'openBenchmarkSelectionDialog').mockResolvedValue(undefined);
         const report = vi.spyOn(flow, 'openBenchmarkReport').mockResolvedValue(undefined);
         const event = { toJSON: () => ({}), getActivities: () => [], benchmarkResults: saved ? { pair: { referenceId: 'ref', testId: 'test' } } : {} } as any;
-        await component.openBenchmarkFlow({ stopPropagation: vi.fn(), preventDefault: vi.fn() } as any, event);
-        expect(saved ? report : selection).toHaveBeenCalledWith(expect.objectContaining({
-            event, hydrateStreamsForGeneration: true,
-        }));
+        const activation = vi.spyOn(BrowserCompatibilityService, 'hasTransientUserActivation').mockReturnValue(true);
+        // SAFETY: this test click only uses stopPropagation and preventDefault.
+        const work = component.openBenchmarkFlow({ stopPropagation: vi.fn(), preventDefault: vi.fn() } as any, event);
+        activation.mockReturnValue(false);
+        await work;
+
+        const config = expect.objectContaining({ event, hydrateStreamsForGeneration: true });
+
+        if (saved) expect(report).toHaveBeenCalledWith(config, true);
+        else expect(selection).toHaveBeenCalledWith(config);
     });
 
     it.each(['owner', 'account'])('abandons a summary benchmark read after its %s changes', async changed => {
@@ -474,6 +481,62 @@ describe('EventTableComponent', () => {
         event.name = event.startDate.toISOString();
         component.ngOnChanges({ hideGeneratedNames: new SimpleChange(true, false, false) });
         expect(component.data.data[0].Name).toBe(event.name);
+        expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
+    });
+
+    it('suppresses imported placeholder names in every table presentation and restores custom names after a rename', () => {
+        const event = component.events[0];
+        event.name = '  NEW EVENT  ';
+        component.hideGeneratedNames = true;
+        component.ngOnChanges({ hideGeneratedNames: new SimpleChange(false, true, false) });
+        let row = component.data.data[0];
+        expect(row.Name).toBe('');
+        expect(row['Library Activity Name']).toBe('');
+        expect(row['Library Activity Label']).toMatch(/^Run on /);
+        expect(row['Tag Action Label']).toMatch(/^Add activity tags for Run on /);
+        expect(row['sort.Name']).toBe('Run');
+        expect(component.data.filterPredicate(row, 'new event')).toBe(false);
+
+        component.hideGeneratedNames = false;
+        component.presentation = 'tag-library';
+        component.ngOnChanges({
+            hideGeneratedNames: new SimpleChange(true, false, false),
+            presentation: new SimpleChange('dashboard', 'tag-library', false),
+        });
+        row = component.data.data[0];
+        expect(row.Name).toBe('');
+        expect(row['Library Activity Name']).toBe('');
+        expect(row['sort.Name']).toBe('Run');
+        expect(component.data.filterPredicate(row, 'new event')).toBe(false);
+
+        component.presentation = 'browse';
+        component.ngOnChanges({ presentation: new SimpleChange('tag-library', 'browse', false) });
+        expect(component.data.data[0].Name).toBe('');
+        expect(event.name).toBe('  NEW EVENT  ');
+
+        event.name = 'New Event training ride';
+        component.hideGeneratedNames = true;
+        component.ngOnChanges({ events: new SimpleChange(component.events, [...component.events], false) });
+        expect(component.data.data[0].Name).toBe('New Event training ride');
+        expect(component.data.data[0]['Library Activity Name']).toBe('New Event training ride');
+        expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
+    });
+
+    it('preserves the description label and accessible name for an unnamed event in the tag library', () => {
+        const event = component.events[0];
+        event.name = '';
+        event.description = 'New event';
+        component.presentation = 'tag-library';
+        component.ngOnChanges({ presentation: new SimpleChange('dashboard', 'tag-library', false) });
+        const row = component.data.data[0];
+        expect(row['Library Activity Name']).toBe('New event');
+        expect(row['Library Activity Label']).toBe('New event');
+        expect(row['Tag Action Label']).toBe('Add activity tags for New event');
+        expect(row['Tags Accessible Label']).toContain('Activity tags for New event:');
+        expect(row['sort.Name']).toBe('New event');
+        expect(component.data.filterPredicate(row, 'new event')).toBe(true);
+        expect(event.name).toBe('');
+        expect(event.description).toBe('New event');
         expect(mockEventService.updateEventProperties).not.toHaveBeenCalled();
     });
 

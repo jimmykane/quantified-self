@@ -66,18 +66,22 @@ const POSITION_STREAM_TYPES = [
   DataLatitudeDegrees.type,
   DataLongitudeDegrees.type,
 ] as const;
+
 const DISTANCE_DEPENDENCY_STREAM_TYPES = [
   ...POSITION_STREAM_TYPES,
 ] as const;
+
 const SPEED_DEPENDENCY_STREAM_TYPES = [
   ...POSITION_STREAM_TYPES,
 ] as const;
+
 const GRADE_DEPENDENCY_STREAM_TYPES = [
   DataDistance.type,
   DataAltitudeSmooth.type,
   DataAltitude.type,
   ...DISTANCE_DEPENDENCY_STREAM_TYPES,
 ] as const;
+
 const GRADE_ADJUSTED_SPEED_DEPENDENCY_STREAM_TYPES = [
   DataSpeed.type,
   DataGradeSmooth.type,
@@ -273,6 +277,7 @@ export function resolveMetric(
   version: ActivityStreamCatalogVersion = 3,
 ): ChartMetricDefinition | null {
   const normalized = normalizeMetricName(value);
+
   return ACTIVITY_STREAM_CATALOGS[version].find(metric => (
     normalizeMetricName(metric.id) === normalized
     || metric.aliases.some(alias => normalizeMetricName(alias) === normalized)
@@ -286,26 +291,32 @@ function isChartMetricSupportedForActivityType(
   if (metric.streamType === DataCadence.type && ActivityTypesHelper.usesStrokeRate(activityType)) {
     return false;
   }
+
   if (metric.availability === 'stroke-rate') {
     return ActivityTypesHelper.usesStrokeRate(activityType);
   }
+
   if (metric.availability === 'always') {
     return true;
   }
+
   if (metric.availability === 'outdoor') {
     const activityGroup = ActivityTypesHelper.getActivityGroupForActivityType(
       activityType,
     );
+
     return !ActivityTypesHelper.isIndoorActivityType(activityType)
       && activityGroup !== ActivityTypeGroups.SwimmingGroup
       && activityGroup !== ActivityTypeGroups.WaterSportsGroup;
   }
+
   const supportedDerivedTypes = new Set([
     ...ActivityTypesHelper.speedDerivedDataTypesToUseForActivityType(activityType),
     ...ActivityTypesHelper.altiDistanceSpeedDerivedDataTypesToUseForActivityType(
       activityType,
     ),
   ]);
+
   return supportedDerivedTypes.has(metric.streamType);
 }
 
@@ -316,11 +327,14 @@ export function getUnsupportedActivityChartMetrics(
   const resolvedActivityType = ActivityTypesHelper.resolveActivityType(
     activityType,
   );
+
   if (!resolvedActivityType) {
     return [...requestedMetrics];
   }
+
   return requestedMetrics.filter((requestedMetric) => {
     const metric = resolveMetric(requestedMetric);
+
     return !metric
       || !isChartMetricSupportedForActivityType(metric, resolvedActivityType);
   });
@@ -330,6 +344,7 @@ export function listActivityChartMetrics(activityType?: string, version: Activit
   const resolvedType = activityType
     ? ActivityTypesHelper.resolveActivityType(activityType)
     : null;
+
   return {
     activityType: resolvedType ? String(resolvedType) : null,
     metrics: ACTIVITY_STREAM_CATALOGS[version]
@@ -388,13 +403,17 @@ export function assertRuntime(startedAtMs: number, now: () => number): void {
 
 function sourceExtension(path: string): string {
   const normalized = path.toLowerCase();
+
   const withoutGzip = normalized.endsWith('.gz')
     ? normalized.slice(0, -3)
     : normalized;
+
   const extension = withoutGzip.split('.').pop() || '';
+
   if (!['fit', 'gpx', 'tcx', 'json', 'sml'].includes(extension)) {
     throw new Error('The original activity format is not supported for charts.');
   }
+
   return extension;
 }
 
@@ -408,22 +427,27 @@ function prepareSource(
       'Activity chart sources exceed the decompressed size limit.',
     );
   }
+
   const gzip = sourceFile.path.toLowerCase().endsWith('.gz')
     || (raw[0] === 0x1f && raw[1] === 0x8b);
+
   try {
     const prepared = gzip
       ? gunzipSync(raw, { maxOutputLength: remainingDecompressedBytes })
       : raw;
+
     if (prepared.byteLength > remainingDecompressedBytes) {
       throw new ActivityChartBudgetError(
         'Activity chart sources exceed the decompressed size limit.',
       );
     }
+
     return prepared;
   } catch (error) {
     if (error instanceof ActivityChartBudgetError) {
       throw error;
     }
+
     throw new ActivityChartBudgetError(
       'Activity chart source decompression exceeded its limit.',
     );
@@ -465,19 +489,25 @@ export async function loadActivityStreamsFromSources(
   if (!Array.isArray(input.metrics) || input.metrics.length < 1 || input.metrics.length > 4) {
     throw new Error('Choose between one and four activity chart metrics.');
   }
+
   const metrics = [...new Map(input.metrics.map((value) => {
     if (typeof value !== 'string' || value.length > 120) {
       throw new Error('An activity chart metric is invalid.');
     }
+
     const metric = resolveMetric(value);
+
     if (!metric) {
       throw new Error(`Unsupported activity chart metric: ${value}`);
     }
+
     return [metric.id, metric] as const;
   })).values()];
+
   if (input.xAxis !== 'elapsed_time' && input.xAxis !== 'distance') {
     throw new Error('xAxis must be elapsed_time or distance.');
   }
+
   if (
     context.sourceFiles.length === 0
     || context.sourceFiles.length > MCP_ACTIVITY_CHART_MAX_SOURCE_FILES
@@ -491,6 +521,7 @@ export async function loadActivityStreamsFromSources(
   let rawBytes = 0;
   let decompressedBytes = 0;
   const events: EventInterface[] = [];
+
   const requestedStreams = [
     ...new Set([
       ...metrics.map(metric => metric.streamType),
@@ -500,7 +531,9 @@ export async function loadActivityStreamsFromSources(
         : []),
     ]),
   ];
+
   const selectedStreamTypes = new Set(requestedStreams);
+
   const parserStreams = [
     ...new Set([
       ...requestedStreams,
@@ -510,38 +543,49 @@ export async function loadActivityStreamsFromSources(
         : []),
     ]),
   ];
+
   const parserStreamTypes = new Set(parserStreams);
   let materializedSampleCount = 0;
+
   for (const sourceFile of context.sourceFiles) {
     assertRuntime(startedAtMs, now);
     sourceExtension(sourceFile.path);
     const remainingRawBytes = MCP_ACTIVITY_CHART_MAX_RAW_BYTES - rawBytes;
+
     if (remainingRawBytes <= 0) {
       throw new ActivityChartBudgetError('Activity chart sources exceed the raw size limit.');
     }
+
     const raw = await dependencies.loadSource(sourceFile, remainingRawBytes);
     rawBytes += raw.byteLength;
+
     if (rawBytes > MCP_ACTIVITY_CHART_MAX_RAW_BYTES) {
       throw new ActivityChartBudgetError('Activity chart sources exceed the raw size limit.');
     }
+
     const prepared = prepareSource(
       sourceFile,
       raw,
       MCP_ACTIVITY_CHART_MAX_DECOMPRESSED_BYTES - decompressedBytes,
     );
+
     decompressedBytes += prepared.byteLength;
     assertRuntime(startedAtMs, now);
+
     const parsedSource = await parseSource(
       prepared,
       sourceFile.path,
       createParsingOptions({}, parserStreams),
     );
+
     materializedSampleCount += countMaterializedSamples(parsedSource);
+
     if (materializedSampleCount > MCP_ACTIVITY_CHART_MAX_SELECTED_SAMPLES) {
       throw new ActivityChartBudgetError(
         'The requested activity streams exceed the selected-sample limit.',
       );
     }
+
     // Sports Lib prunes importer-only derivation dependencies to includeTypes
     // before returning. Keep the explicit dependency closure through merging so
     // every materialized chart/dependency sample remains budget-accounted.
@@ -551,25 +595,32 @@ export async function loadActivityStreamsFromSources(
   }
 
   const parsedEvent = events.length === 1 ? events[0] : EventUtilities.mergeEvents(events);
+
   if (countMaterializedSamples(parsedEvent) > MCP_ACTIVITY_CHART_MAX_SELECTED_SAMPLES) {
     throw new ActivityChartBudgetError(
       'The merged activity streams exceed the selected-sample limit.',
     );
   }
+
   pruneUnselectedStreams(parsedEvent, selectedStreamTypes);
   assertRuntime(startedAtMs, now);
   const parsedActivities = parsedEvent.getActivities();
+
   const assignments = resolveActivityIdentityAssignments(
     context.existingActivities,
     parsedActivities as unknown as ActivityIdentityLike[],
   );
+
   const parsedMatches = [...assignments.assignments.entries()]
     .filter(entry => entry[1] === context.targetExistingIndex)
     .map(([parsedIndex]) => parsedIndex);
+
   if (parsedMatches.length !== 1) {
     throw new Error('The source activity identity is missing or ambiguous.');
   }
+
   const activity = parsedActivities[parsedMatches[0]];
+
   if (!activity) {
     throw new Error('The source activity could not be matched.');
   }

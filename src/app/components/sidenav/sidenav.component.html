@@ -1,41 +1,19 @@
 <mat-nav-list aria-label="Main navigation">
-  @if (!user) {
-  <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-    [routerLinkActiveOptions]="{exact: true}" routerLink="/" (click)="sideNav.close()">
-    <mat-icon matListItemIcon aria-hidden="true">home</mat-icon>
-    <span matListItemTitle>Home</span>
-  </a>
-  }
-
-  @if (user) {
-  <div role="group" aria-labelledby="sidenav-overview-heading">
+  @let signedIn = !!user;
+  <div [attr.role]="signedIn ? 'group' : null" [attr.aria-labelledby]="signedIn ? 'sidenav-overview-heading' : null">
+    @if (signedIn) {
     <div id="sidenav-overview-heading" class="sidenav-section-header">Overview</div>
+    }
+    @for (link of signedIn ? overviewLinks : guestLinks; track link.path) {
     <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/dashboard" (click)="sideNav.close()">
-      <mat-icon matListItemIcon aria-hidden="true">dashboard</mat-icon>
-      <span matListItemTitle>Dashboard</span>
+      [routerLink]="link.path" [routerLinkActiveOptions]="{exact: link.path === '/'}" (click)="onNavigationClick(link.path)">
+      <mat-icon matListItemIcon aria-hidden="true">{{ link.icon }}</mat-icon>
+      <span matListItemTitle>{{ link.label }}</span>
     </a>
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/calendar" (click)="sideNav.close()">
-      <mat-icon matListItemIcon aria-hidden="true">calendar_month</mat-icon>
-      <span matListItemTitle>Calendar</span>
-    </a>
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/activities" (click)="sideNav.close()">
-      <mat-icon matListItemIcon aria-hidden="true">list_alt</mat-icon>
-      <span matListItemTitle>Activities</span>
-    </a>
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/tools/compare" (click)="openCompareFilesFromNav()">
-      <mat-icon matListItemIcon aria-hidden="true">compare_arrows</mat-icon>
-      <span matListItemTitle>Compare &amp; benchmark</span>
-    </a>
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/send-activities" (click)="sideNav.close()">
-      <mat-icon matListItemIcon aria-hidden="true">send</mat-icon>
-      <span matListItemTitle>Send activities</span>
-    </a>
+    }
   </div>
+
+  @if (signedIn) {
   <div role="group" aria-labelledby="sidenav-training-health-heading">
     <div id="sidenav-training-health-heading" class="sidenav-section-header">Training &amp; health</div>
     <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
@@ -88,16 +66,6 @@
     </a>
   </div>
   } @else {
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/tools/compare" (click)="openCompareFilesFromNav()">
-      <mat-icon matListItemIcon aria-hidden="true">compare_arrows</mat-icon>
-      <span matListItemTitle>Compare &amp; benchmark</span>
-    </a>
-    <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
-      routerLink="/pricing" (click)="sideNav.close()">
-      <mat-icon matListItemIcon aria-hidden="true">card_membership</mat-icon>
-      <span matListItemTitle>Membership</span>
-    </a>
     @if (androidBeta) {
       @if (userService.profileReadState().status === 'signed-out') {
       <a mat-list-item class="sidenav-route-link" routerLink="/login" (click)="sideNav.close()">
@@ -176,11 +144,24 @@
   </button>
   <mat-menu #accountMenu="matMenu" class="qs-menu-panel" routerLinkActive #accountActive="routerLinkActive" yPosition="above">
     @if (currentUser.email) { <div class="sidenav-menu-detail sidenav-user-email">{{ currentUser.email }}</div> }
-    <a mat-menu-item routerLink="/settings" routerLinkActive="active" #settingsActive="routerLinkActive" ariaCurrentWhenActive="page"
-      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
-      (click)="openAccountSettings(settingsActive.isActive)">
-      <mat-icon aria-hidden="true">settings</mat-icon>Account &amp; settings
-    </a>
+    <div class="sidenav-settings-row" role="presentation">
+      <a mat-menu-item routerLink="/settings" routerLinkActive #settingsActive="routerLinkActive"
+        [class.active]="settingsActive.isActive && !notificationsActive.isActive"
+        [ariaCurrentWhenActive]="notificationsActive.isActive ? undefined : 'page'"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+        (click)="openAccountSettings(settingsActive.isActive)">
+        <mat-icon aria-hidden="true">settings</mat-icon>Account &amp; settings
+      </a>
+      <mat-divider [vertical]="true" aria-hidden="true"></mat-divider>
+      <a mat-menu-item class="sidenav-notifications" matTooltip="Notification settings"
+        routerLink="/settings" [queryParams]="{ section: 'notifications' }"
+        routerLinkActive="active" #notificationsActive="routerLinkActive" ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"
+        (click)="openNotifications(settingsActive.isActive, notificationsActive.isActive)">
+        <mat-icon aria-hidden="true">notification_settings</mat-icon>
+        <span class="cdk-visually-hidden">Notification settings</span>
+      </a>
+    </div>
     <a mat-menu-item routerLink="/services" routerLinkActive="active" ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
       [queryParams]="isProUser ? null : { serviceName: 'mcp' }" (click)="sideNav.close()">

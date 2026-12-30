@@ -1,4 +1,5 @@
 import { currentHistoryExecution } from './connection-history/context';
+
 export class ResponseBodyTooLargeError extends Error {
     readonly name = 'ResponseBodyTooLargeError';
 
@@ -26,9 +27,11 @@ export interface ResponseMetadata {
 
 function normalizeMaxResponseBytes(value: unknown): number | null {
     if (value === undefined || value === null) return null;
+
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
         throw new TypeError('maxResponseBytes must be a positive safe integer.');
     }
+
     return value;
 }
 
@@ -45,9 +48,11 @@ async function readResponseBodyWithinLimit(
     maxResponseBytes: number,
 ): Promise<Buffer> {
     const contentLengthHeader = response.headers.get('content-length')?.trim() || '';
+
     const contentLength = /^\d+$/.test(contentLengthHeader)
         ? Number(contentLengthHeader)
         : null;
+
     if (contentLength !== null && contentLength > maxResponseBytes) {
         await cancelResponseBody(response);
         throw new ResponseBodyTooLargeError(maxResponseBytes, contentLength);
@@ -56,38 +61,48 @@ async function readResponseBodyWithinLimit(
     if (!response.body) return Buffer.alloc(0);
 
     const reader = response.body.getReader();
+
     let bodyBuffer = Buffer.allocUnsafe(Math.min(
         maxResponseBytes,
         Math.max(8 * 1024, contentLength || 0),
     ));
+
     let receivedBytes = 0;
+
     try {
         while (true) {
             const { done, value } = await reader.read();
+
             if (done) break;
             const nextReceivedBytes = receivedBytes + value.byteLength;
+
             if (nextReceivedBytes > maxResponseBytes) {
                 try {
                     await reader.cancel();
                 } catch {
                     // The byte limit has already been enforced; cancellation is best-effort.
                 }
+
                 throw new ResponseBodyTooLargeError(maxResponseBytes, nextReceivedBytes);
             }
+
             if (nextReceivedBytes > bodyBuffer.length) {
                 const expandedBuffer = Buffer.allocUnsafe(Math.min(
                     maxResponseBytes,
                     Math.max(nextReceivedBytes, bodyBuffer.length * 2),
                 ));
+
                 bodyBuffer.copy(expandedBuffer, 0, 0, receivedBytes);
                 bodyBuffer = expandedBuffer;
             }
+
             bodyBuffer.set(value, receivedBytes);
             receivedBytes = nextReceivedBytes;
         }
     } finally {
         reader.releaseLock();
     }
+
     return bodyBuffer.subarray(0, receivedBytes);
 }
 
@@ -129,6 +144,7 @@ async function request(urlOrOptions: string | any, options: any = {}) {
         opts = options;
     } else {
         url = urlOrOptions.url || urlOrOptions.uri;
+
         if (!url) throw new Error('Missing URL in options');
         opts = { ...urlOrOptions, ...options };
     }
@@ -137,16 +153,19 @@ async function request(urlOrOptions: string | any, options: any = {}) {
         method: opts.method || 'GET',
         headers: opts.headers || {},
     };
+
     if (opts.redirect !== undefined) {
         if (!['error', 'manual', 'follow'].includes(opts.redirect)) {
             throw new TypeError('Unsupported redirect policy.');
         }
+
         fetchOptions.redirect = opts.redirect;
     }
 
     if (opts.body) {
         if (typeof opts.body === 'object' && opts.json !== false) {
             fetchOptions.body = JSON.stringify(opts.body);
+
             if (!fetchOptions.headers['Content-Type']) {
                 fetchOptions.headers['Content-Type'] = 'application/json';
             }
@@ -155,9 +174,11 @@ async function request(urlOrOptions: string | any, options: any = {}) {
         }
     } else if (opts.form) {
         const params = new URLSearchParams();
+
         for (const key in opts.form) {
             params.append(key, opts.form[key]);
         }
+
         fetchOptions.body = params;
     }
 
@@ -168,6 +189,7 @@ async function request(urlOrOptions: string | any, options: any = {}) {
     const timeoutMs = Number(opts.timeout);
     const maxResponseBytes = normalizeMaxResponseBytes(opts.maxResponseBytes);
     let timeout: ReturnType<typeof setTimeout> | undefined;
+
     try {
         if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
             const timeoutController = new AbortController();
@@ -181,6 +203,7 @@ async function request(urlOrOptions: string | any, options: any = {}) {
 
         const response = await fetch(url, fetchOptions);
         let boundedResponseBody: Buffer | null = null;
+
         try {
             if (maxResponseBytes !== null) {
                 boundedResponseBody = await readResponseBodyWithinLimit(response, maxResponseBytes);
@@ -202,17 +225,21 @@ async function request(urlOrOptions: string | any, options: any = {}) {
             const err: any = new Error(`StatusCodeError: ${response.status} - ${response.statusText}`);
             err.statusCode = response.status;
             const retryAfter = response.headers?.get('retry-after');
+
             if (retryAfter) err.response = { headers: { 'retry-after': retryAfter } };
+
             try {
                 err.error = boundedResponseBody === null
                     ? await response.text()
                     : boundedResponseBody.toString('utf8');
+
                 try {
                     err.error = JSON.parse(err.error);
                 } catch { // ignore
                 }
             } catch { // ignore
             }
+
             throw err;
         }
 
@@ -220,8 +247,10 @@ async function request(urlOrOptions: string | any, options: any = {}) {
             const body = boundedResponseBody === null
                 ? Buffer.from(await response.arrayBuffer())
                 : boundedResponseBody;
+
             if (opts.includeBinaryResponseMetadata === true) {
                 const contentLengthHeader = response.headers.get('content-length')?.trim() || '';
+
                 return {
                     body,
                     statusCode: response.status,
@@ -231,6 +260,7 @@ async function request(urlOrOptions: string | any, options: any = {}) {
                         : null,
                 } satisfies BinaryResponse;
             }
+
             return body;
         }
 
@@ -250,10 +280,15 @@ async function request(urlOrOptions: string | any, options: any = {}) {
 }
 
 const requestFn = request as any;
+
 requestFn.get = get;
+
 requestFn.getBinaryResponse = getBinaryResponse;
+
 requestFn.post = post;
+
 requestFn.put = put;
+
 requestFn.delete = del;
 
 export { del as delete };

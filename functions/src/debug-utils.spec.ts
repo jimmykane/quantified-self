@@ -5,11 +5,14 @@ import debugLifecycle from '../../storage.debug-lifecycle.json';
 const { mockBucket, mockFile, mockSave, mockBucketFn } = vi.hoisted(() => {
     const mockSave = vi.fn();
     const mockFile = vi.fn().mockReturnValue({ save: mockSave });
+
     const mockBucket = {
         file: mockFile,
         name: 'test-bucket'
     };
+
     const mockBucketFn = vi.fn().mockReturnValue(mockBucket);
+
     return { mockBucket, mockFile, mockSave, mockBucketFn };
 });
 
@@ -20,6 +23,7 @@ vi.mock('firebase-admin', () => ({
 }));
 
 const mockLoggerError = vi.fn();
+
 vi.mock('firebase-functions/logger', () => ({
     info: vi.fn(),
     error: (...args: any[]) => mockLoggerError(...args),

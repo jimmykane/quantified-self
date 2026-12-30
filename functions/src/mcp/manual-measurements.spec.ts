@@ -3,9 +3,12 @@ import { MANUAL_HEALTH_METRIC_IDS } from '../../../shared/manual-health';
 import { MCP_MANUAL_MEASUREMENT_INPUTS, MCP_MANUAL_MEASUREMENT_OUTPUTS,
   MCP_MANUAL_MEASUREMENT_UNITS } from './manual-measurements.schemas';
 import { resolveManualMeasurementFields } from './manual-measurements.service';
+
 const now = Date.parse('2026-10-01T09:00:00Z');
+
 const base = { mutationId: '00000000-0000-4000-8000-000000000000',
   observedAt: '2026-10-01T11:30:12.123+03:00' };
+
 describe('manual measurement MCP contracts', () => {
   it('deliberately covers exactly the shared editable types', () => {
     expect(Object.keys(MCP_MANUAL_MEASUREMENT_UNITS).sort()).toEqual([...MANUAL_HEALTH_METRIC_IDS].sort());
@@ -27,8 +30,10 @@ describe('manual measurement MCP contracts', () => {
   it('preserves exact time and optional metadata on edits; null clears only paired pulse', () => {
     const existing = { metricId: 'blood_pressure_systolic' as const, canonicalValue: 120,
       diastolicValue: 80, pulseValue: 60, observedAtMs: now - 12345, timezoneOffsetSeconds: -12600 };
+
     const args = MCP_MANUAL_MEASUREMENT_INPUTS.update_manual_measurement.parse({
       measurementRef: 'ref', expectedRevision: 1, value: 125, unit: 'mmHg', pulseValue: null });
+
     expect(resolveManualMeasurementFields(args, now, existing)).toEqual({ ...existing, canonicalValue: 125, pulseValue: undefined });
   });
   it.each([
@@ -44,13 +49,17 @@ describe('manual measurement MCP contracts', () => {
   });
   it('rejects privileged input and private output neighbors', () => {
     const input = { ...base, metricId: 'body_weight', value: 80, unit: 'kg' };
+
     for (const key of ['uid', 'sourceRecordId', 'grantId', 'provider', 'canonicalValue']) {
       expect(MCP_MANUAL_MEASUREMENT_INPUTS.create_manual_measurement.safeParse({ ...input, [key]: 'private' }).success).toBe(false);
     }
+
     const output = { measurement: { measurementRef: 'ref', revision: 1, metricId: 'body_weight',
       canonicalValue: 80, canonicalUnit: 'kg', displayValue: '80', displayUnit: 'kg', observedAt: base.observedAt,
       timezoneOffsetSeconds: 10800, diastolic: null, pulse: null, vo2Context: null, vo2Method: null } };
+
     expect(MCP_MANUAL_MEASUREMENT_OUTPUTS.get_manual_measurement.safeParse(output).success).toBe(true);
+
     for (const key of ['sourceRecordId', 'source', 'userID', 'revisionDigest', 'device']) {
       expect(MCP_MANUAL_MEASUREMENT_OUTPUTS.get_manual_measurement.safeParse({ measurement: { ...output.measurement, [key]: 'private' } }).success).toBe(false);
     }
@@ -75,6 +84,7 @@ describe('manual measurement MCP contracts', () => {
       canonicalValue: 80, canonicalUnit: 'kg', displayValue: '80', displayUnit: 'kg', observedAt: base.observedAt,
       timezoneOffsetSeconds: 10800, diastolic: null, pulse: null, vo2Context: null, vo2Method: null,
       ...changes };
+
     expect(MCP_MANUAL_MEASUREMENT_OUTPUTS.get_manual_measurement.safeParse({ measurement }).success).toBe(false);
   });
 });

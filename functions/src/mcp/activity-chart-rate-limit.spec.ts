@@ -13,12 +13,14 @@ describe('MCP activity chart rate limit', () => {
       'connection-1',
       60_000,
     );
+
     const user = buildActivityChartRateLimitBucketId(
       'user',
       'user-1',
       'connection-1',
       60_000,
     );
+
     expect(connection).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(user).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(connection).not.toBe(user);
@@ -32,11 +34,14 @@ describe('MCP activity chart rate limit', () => {
 
   it('atomically enforces six per connection and twelve per user with TTL metadata', async () => {
     const references = ['connection-counter', 'user-counter'];
+
     const counts = new Map<string, number>([
       [references[0], 5],
       [references[1], 11],
     ]);
+
     const set = vi.fn();
+
     const dependencies = {
       now: () => 75_000,
       document: vi.fn()
@@ -89,6 +94,7 @@ describe('MCP activity chart rate limit', () => {
     'rejects an over-limit %s without writing either counter',
     async (_limitedCounter, connectionCount, userCount) => {
       const set = vi.fn();
+
       const dependencies = {
         now: () => 75_000,
         document: vi.fn()
@@ -117,6 +123,7 @@ describe('MCP activity chart rate limit', () => {
           assertUserAvailable: vi.fn().mockResolvedValue(undefined),
         }),
       };
+
       await expect(consumeActivityChartRateLimit(
         'user-1',
         'connection-1',

@@ -48,15 +48,19 @@ describe('request-helper', () => {
     it('refuses a real redirect before a second destination receives the bearer', async () => {
         vi.stubGlobal('fetch', nativeFetch);
         const received: string[] = [];
+
         const server = createServer((req, res) => {
             received.push(req.url || '');
+
             if (req.url === '/source') res.writeHead(302, { Location: '/sink' }).end();
             else res.end('file');
         });
+
         server.listen(0, '127.0.0.1');
         await once(server, 'listening');
         const address = server.address() as { port: number };
         const url = `http://127.0.0.1:${address.port}/source`;
+
         try {
             await expect(requestHelper.get({
                 url, redirect: 'error', timeout: 1000, maxResponseBytes: 16,
@@ -74,13 +78,16 @@ describe('request-helper', () => {
 
     it('keeps the deadline active while a real response body stalls', async () => {
         vi.stubGlobal('fetch', nativeFetch);
+
         const server = createServer((_req, res) => {
             res.writeHead(200);
             res.write('initial');
         });
+
         server.listen(0, '127.0.0.1');
         await once(server, 'listening');
         const address = server.address() as { port: number };
+
         try {
             await expect(requestHelper.get({
                 url: `http://127.0.0.1:${address.port}/stall`, timeout: 100, maxResponseBytes: 16,
@@ -131,6 +138,7 @@ describe('request-helper', () => {
         }));
         const onResponseMetadata = vi.fn();
         const operation = requestHelper.post('https://example.com', { json: true, onResponseMetadata });
+
         if (status === 200) await expect(operation).resolves.toEqual({ result: true });
         else await expect(operation).rejects.toMatchObject({ statusCode: 503, error: { result: true } });
         expect(onResponseMetadata).toHaveBeenCalledExactlyOnceWith({ statusCode: status, contentType: 'application/json' });
@@ -151,6 +159,7 @@ describe('request-helper', () => {
         }));
         const onResponseMetadata = vi.fn();
         const operation = requestHelper.get('https://example.com', { json: true, maxResponseBytes: 64, onResponseMetadata });
+
         if (status === 200) await expect(operation).resolves.toEqual({ private: '\u03b1' });
         else await expect(operation).rejects.toMatchObject({ statusCode: 503, error: { private: '\u03b1' } });
         expect(onResponseMetadata).toHaveBeenCalledExactlyOnceWith({

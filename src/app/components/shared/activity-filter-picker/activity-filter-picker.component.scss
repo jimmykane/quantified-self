@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 @use '../../../../styles/table-filters' as filters;
 
 :host { display: block; min-width: 0; }
@@ -27,5 +29,5 @@
   height: 30px;
   padding: 6px;
 }
-.activity-picker-compact-trigger mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.activity-picker-compact-trigger mat-icon { @include icons.size(var(--qs-icon-size-md)); }
 .activity-picker-compact-trigger.is-active { color: var(--mat-sys-primary); }

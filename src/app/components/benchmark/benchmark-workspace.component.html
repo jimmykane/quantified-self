@@ -1,6 +1,6 @@
 <main class="qs-workspace-page benchmark-workspace">
   <app-page-header [title]="analysisView() ? 'AI benchmark analysis' : 'Benchmark report'" titleId="benchmark-workspace-title" [subtitle]="eventTitle()">
-    <a pageHeaderContext mat-button [routerLink]="eventLink()" (click)="backFeedback()">
+    <a pageHeaderContext mat-button [href]="eventHref()" (click)="returnToEvent($event)">
       <mat-icon aria-hidden="true">arrow_back</mat-icon>Event details
     </a>
     @if (analysisView()) { <span pageHeaderTitleActions class="benchmark-beta-label">Beta</span> }

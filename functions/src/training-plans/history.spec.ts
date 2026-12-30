@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELETED_WORKOUT_RECOVERY_MS, type ScheduledWorkoutV1, type TrainingPlanV1 } from '../../../shared/training-plans';
 
 const guard = vi.hoisted(() => ({ getUserDeletionGuardState: vi.fn() }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
     getUserDeletionGuardState: guard.getUserDeletionGuardState,
 }));
@@ -106,6 +107,7 @@ class FakeDb {
     seed(path: string, value: unknown): void { this.docs.set(path, value); }
     query(ref: QueryRef): Snapshot[] {
         const prefix = `${ref.path}/`;
+
         let rows = [...this.docs.entries()]
             .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
             .filter(([, value]) => ref.filters.every((filter) => {
@@ -115,13 +117,16 @@ class FakeDb {
                 return false;
             }))
             .map(([path, value]) => new Snapshot(new DocRef(this, path), value));
+
         if (ref.direction) {
             rows = rows.sort((left, right) => {
                 const delta = Number((left.data() as Record<string, unknown>).revision)
                     - Number((right.data() as Record<string, unknown>).revision);
+
                 return ref.direction === 'asc' ? delta : -delta;
             });
         }
+
         return ref.max === null ? rows : rows.slice(0, ref.max);
     }
 }
@@ -136,6 +141,7 @@ function planRevision(
     } = {},
 ): Record<string, unknown> {
     const workoutDeltas = options.workoutDeltas ?? [];
+
     const value: Record<string, unknown> = {
         schemaVersion: 1,
         revision,
@@ -151,6 +157,7 @@ function planRevision(
             workoutEncoding: 'gzip-json-base64-v1',
         },
     };
+
     if (options.checkpointWorkouts) {
         value.checkpoint = {
             plan: planAfter,
@@ -159,6 +166,7 @@ function planRevision(
             workoutEncoding: 'gzip-json-base64-v1',
         };
     }
+
     return value;
 }
 
@@ -175,6 +183,7 @@ function seedPlanRevision(
     const revisionId = `${revision}`.padStart(10, '0');
     const revisionPath = `users/user-1/trainingPlans/plan-1/revisions/${revisionId}`;
     db.seed(revisionPath, planRevision(revision, planAfter, options));
+
     const seedChunk = (kind: 'delta-workouts' | 'checkpoint-workouts', value: unknown[]): void => {
         if (value.length === 0) return;
         db.seed(`${revisionPath}/chunks/${kind}-0000`, {
@@ -187,6 +196,7 @@ function seedPlanRevision(
             payloadBase64: gzipSync(Buffer.from(JSON.stringify(value), 'utf8')).toString('base64'),
         });
     };
+
     seedChunk('delta-workouts', options.workoutDeltas ?? []);
     seedChunk('checkpoint-workouts', options.checkpointWorkouts ?? []);
 }
@@ -226,11 +236,13 @@ describe('training schedule history reads', () => {
 
     it('returns only safe revision envelopes with pagination', async () => {
         const initialPlan = plan();
+
         for (let revision = 1; revision <= 3; revision += 1) {
             seedPlanRevision(db, revision, plan({ revision, name: `Plan ${revision}` }), {
                 ...(revision === 1 ? { checkpointWorkouts: [workout()] } : {}),
             });
         }
+
         const response = await getTrainingScheduleHistoryForUser('user-1', {
             scope: { kind: 'plan', id: 'plan-1' }, limit: 2,
         }, db as never);
@@ -268,6 +280,7 @@ describe('training schedule history reads', () => {
         const response = await getTrainingScheduleHistoryForUser('user-1', {
             scope: { kind: 'workout', id: 'workout-1' }, limit: 20,
         }, db as never);
+
         expect(response.entries.map(entry => entry.revision)).toEqual([1]);
     });
 
@@ -368,9 +381,11 @@ describe('training schedule history reads', () => {
         db.seed('users/user-1/scheduledWorkouts/workout-1', workout({
             lifecycle: 'deleted', deletedAtMs: nowMs - DELETED_WORKOUT_RECOVERY_MS,
         }));
+
         const preview = await previewTrainingScheduleRestoreForUser('user-1', {
             scope: { kind: 'plan', id: 'plan-1' }, targetRevision: 1,
         }, db as never, nowMs);
+
         expect(preview.changedWorkoutIds).toEqual([]);
         expect(preview.skippedWorkoutIds).toEqual(['workout-1']);
         expect(preview.warnings).toContain('1 workout past the 90-day recovery window will remain deleted.');
@@ -391,6 +406,7 @@ describe('training schedule history reads', () => {
         const preview = await previewTrainingScheduleRestoreForUser('user-1', {
             scope: { kind: 'workout', id: 'workout-1' }, targetRevision: 1,
         }, db as never);
+
         expect(preview).toMatchObject({
             changedWorkoutIds: [],
             skippedWorkoutIds: ['workout-1'],
@@ -407,9 +423,11 @@ describe('training schedule history reads', () => {
         db.seed('users/user-1/scheduledWorkouts/workout-1', workout({
             planId: null, lifecycle: 'deleted', deletedAtMs: nowMs - DELETED_WORKOUT_RECOVERY_MS,
         }));
+
         const preview = await previewTrainingScheduleRestoreForUser('user-1', {
             scope: { kind: 'workout', id: 'workout-1' }, targetRevision: 1,
         }, db as never, nowMs);
+
         expect(preview.changedWorkoutIds).toEqual([]);
         expect(preview.skippedWorkoutIds).toEqual(['workout-1']);
         expect(preview.warnings[0]).toContain('90-day recovery window');
@@ -430,6 +448,7 @@ describe('training schedule history reads', () => {
         const preview = await previewTrainingScheduleRestoreForUser('user-1', {
             scope: { kind: 'workout', id: 'workout-1' }, targetRevision: 2,
         }, db as never);
+
         expect(preview).toMatchObject({
             changedWorkoutIds: [],
             skippedWorkoutIds: ['workout-1'],

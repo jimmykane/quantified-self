@@ -5,6 +5,7 @@ import { ActivityDeliveryRouteId, ActivityDeliverySource } from '../../../shared
 import { RouteDeliverySyncRouteId } from '../../../shared/route-delivery-sync-routes';
 import { SleepProvider } from '../../../shared/sleep';
 import type { GarminSupportedSummaryType } from '../garmin/health-summary-types';
+
 import DocumentReference = admin.firestore.DocumentReference;
 
 export interface QueueItemInterface {
@@ -117,6 +118,10 @@ export interface ActivitySyncUploadContinuation {
 }
 
 export interface ActivitySyncQueueItemInterface extends QueueItemInterface {
+  /** Most recent reserved reconciliation dispatch; independent of provider claims and poll deadlines. */
+  activitySyncRecoveryAttemptAt?: number | null;
+  /** Identity of the executing delayed task, retained when provider retries clear the deadline. */
+  activitySyncActiveTaskTimestamp?: number | null;
   routeId: ActivityDeliveryRouteId;
   sourceServiceName: ActivityDeliverySource;
   destinationServiceName: ServiceNames;

@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 :host {
   display: block;
 }
@@ -38,10 +40,8 @@
 }
 
 .calendar-view-option mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
-  line-height: 18px;
+  @include icons.size(var(--qs-icon-size-md));
+  line-height: var(--qs-icon-size-md);
 }
 
 .calendar-view-label--compact {
@@ -115,11 +115,11 @@
 }
 
 .calendar-period-summary-label mat-icon {
-  width: 16px;
-  height: 16px;
+  width: var(--qs-icon-size-sm);
+  height: var(--qs-icon-size-sm);
   flex: 0 0 16px;
-  font-size: 16px;
-  line-height: 16px;
+  font-size: var(--qs-icon-size-sm);
+  line-height: var(--qs-icon-size-sm);
 }
 
 .calendar-period-summary-value {
@@ -127,7 +127,7 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--mat-sys-on-surface);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 23px;
   font-weight: 600;
   line-height: 1.15;
@@ -226,10 +226,8 @@
 }
 
 .calendar-family-volume-info-button mat-icon {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
-  line-height: 16px;
+  @include icons.size(var(--qs-icon-size-sm));
+  line-height: var(--qs-icon-size-sm);
 }
 
 .calendar-family-volume-heading > span {

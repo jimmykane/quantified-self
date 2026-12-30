@@ -10,6 +10,6 @@ header.reserve-actions { padding-inline-end: 80px; }
 .performance-context { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .performance-context button { max-width: 100%; height: auto; min-height: 40px; }
 .performance-context button span { white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.performance-value { font-family: 'Barlow Condensed', sans-serif; font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.performance-value { font-family: var(--qs-font-numeric); font-size: 1.5rem; font-weight: 700; line-height: 1; }
 .performance-empty { display: grid; place-content: center; min-height: 252px; margin: 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); text-align: center; }
 app-training-power-systems-trend-chart, app-training-durability-trajectory-chart { display: flex; flex-direction: column; flex: 1 0 auto; min-width: 0; }

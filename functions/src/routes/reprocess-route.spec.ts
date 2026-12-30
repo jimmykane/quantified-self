@@ -5,24 +5,30 @@ const hoisted = vi.hoisted(() => {
   const mockDocGet = vi.fn();
   const mockTransactionGet = vi.fn();
   const mockTransactionSet = vi.fn();
+
   const mockRunTransaction = vi.fn(async (handler: unknown) => (
     handler as (transaction: unknown) => Promise<unknown>
   )({
     get: mockTransactionGet,
     set: mockTransactionSet,
   }));
+
   const mockStorageDownload = vi.fn();
+
   const mockStorageFile = vi.fn((path: string) => ({
     path,
     download: mockStorageDownload,
   }));
+
   const mockStorageBucket = vi.fn(() => ({
     file: mockStorageFile,
   }));
+
   const mockSportsLib = {
     importRoutesFromFit: vi.fn(),
     importRoutesFromGPX: vi.fn(),
   } as Record<string, unknown>;
+
   const mockServerTimestamp = vi.fn(() => 'SERVER_TIMESTAMP');
   const mockSportsLibVersionToCode = vi.fn(() => 15000006);
   const mockGetUserDeletionGuardState = vi.fn();
@@ -218,6 +224,7 @@ function makeRouteDocument(overrides: Record<string, unknown> = {}) {
 
 function makeRouteFile() {
   let id: string | null = null;
+
   const routeSegment = {
     id: null as string | null,
     getID() {
@@ -278,11 +285,13 @@ function transactionSetCallForPath(path: string) {
 describe('reprocessRoute', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
     const activeDeletionGuard = {
       userExists: true,
       deletionInProgress: false,
       shouldSkip: false,
     };
+
     hoisted.mockGetUserDeletionGuardState.mockResolvedValue(activeDeletionGuard);
     hoisted.mockGetUserDeletionGuardStateInTransaction.mockResolvedValue(activeDeletionGuard);
     const routeDocument = makeRouteDocument();
@@ -481,6 +490,7 @@ describe('reprocessRoute', () => {
         OldComputedStat: 1,
       },
     });
+
     hoisted.mockDocGet.mockResolvedValueOnce(makeSnapshot(true, staleRouteDocument));
     hoisted.mockTransactionGet.mockResolvedValueOnce(makeSnapshot(true, staleRouteDocument));
 

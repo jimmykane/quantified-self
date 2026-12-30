@@ -28,6 +28,7 @@ describe('provider summary-only evidence', () => {
     const valid = syntheticProviderFit();
     const corrupt = Buffer.from(valid);
     corrupt[corrupt.length - 1] ^= 0xff;
+
     for (const bytes of [syntheticProviderFit({ sessions: 2 }), syntheticProviderFit({ sport: 18 }),
       syntheticProviderFit({ sport: 253 }), syntheticProviderFit({ subSport: 253 }), syntheticProviderFit({ unknownMessage: true }),
       valid.subarray(0, -2), Buffer.concat([valid, valid]), corrupt]) {
@@ -60,11 +61,13 @@ describe('provider summary-only evidence', () => {
     const time = new Date(SYNTHETIC_START).toISOString();
     const gps = `<Position><LatitudeDegrees>1</LatitudeDegrees><LongitudeDegrees>2</LongitudeDegrees></Position>`;
     const heartRate = '<HeartRateBpm><Value>140</Value></HeartRateBpm>';
+
     for (const sample of [gps, heartRate]) {
       const sampled = syntheticProviderTcx(`<Track><Trackpoint><Time>${time}</Time>${sample}</Trackpoint></Track>`);
       expect((await parse(sampled)).getActivities()).toHaveLength(1);
       expect(readProviderSummaryStart({ bytes: sampled, format: 'tcx' })).toBeUndefined();
     }
+
     for (const invalid of [syntheticProviderTcx('<Extensions><Unknown/></Extensions>'), bytes.subarray(0, -10),
       Buffer.from(bytes.toString().replace('<DistanceMeters>0', '<DistanceMeters>0x10'))]) {
       expect(readProviderSummaryStart({ bytes: invalid, format: 'tcx' })).toBeUndefined();

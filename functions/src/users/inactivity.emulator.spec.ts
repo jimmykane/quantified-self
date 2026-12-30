@@ -62,6 +62,20 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await refreshRun();
     }
 
+    async function legacyNotice(alreadyAccepted = false) {
+        expect(await process()).toBe('queued');
+
+        if (alreadyAccepted) await acceptWarning();
+
+        const episode = inactivityRef(db, uid);
+        const lastSignInTime = '2026-02-13T12:00:00Z';
+        authUser = { ...authUser, metadata: { ...authUser.metadata, lastSignInTime } };
+        await episode.update({ activityAt: Date.parse(lastSignInTime), inactivityMonths: admin.firestore.FieldValue.delete() });
+        await db.doc(`mail/${(await episode.get()).get('mailId')}`).update({
+            'template.data.inactivity_months': admin.firestore.FieldValue.delete(),
+        });
+    }
+
     function billingFingerprintFixture(grace: (Timestamp | number | null)[], customer?: admin.firestore.DocumentSnapshot) {
         return createHash('sha256').update(JSON.stringify({ grace, documents: [
             [`customers/${uid}`, customer?.updateTime?.seconds ?? null, customer?.updateTime?.nanoseconds ?? null],
@@ -112,11 +126,80 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         const episode = (await inactivityRef(db, uid).get()).data()!;
         const mail = await db.doc(`mail/${episode.mailId}`).get();
         expect(mail.get('uid')).toBe(uid); expect(mail.get('to')).toBe(authUser.email);
+        expect(episode.inactivityMonths).toBe(12);
+        expect(mail.get('template.data.inactivity_months')).toBe(12);
         expect(mail.get('expireAt').toMillis()).toBe(now + 90 * INACTIVITY_DAY_MS);
         expect(episode.expireAt.toMillis()).toBe(now + 90 * INACTIVITY_DAY_MS);
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).exists).toBe(false);
         expect((await db.collection('mail').where('uid', '==', uid).get()).size).toBe(1);
         expect(auth.deleteUser).not.toHaveBeenCalled();
+    });
+    it('excludes an account inactive for nine months from new warnings and dry-run discovery', async () => {
+        authUser = { ...authUser, metadata: { ...authUser.metadata, lastSignInTime: '2026-02-13T12:00:00Z' } };
+        expect(await process()).toBe('skipped');
+        await config().set({ mode: 'dry-run' });
+        await runInactivitySweep(ctx);
+        expect((await config().get()).get('lastCompletedDryRun')).toMatchObject({ eligibleCount: 0, inactivityMonths: 12 });
+        await config().set({ mode: 'enforce' });
+        expect((await runInactivitySweep(ctx)).counts.queued).toBeUndefined();
+        expect((await inactivityRef(db, uid).get()).exists).toBe(false);
+        expect((await db.collection('mail').where('uid', '==', uid).get()).empty).toBe(true);
+    });
+    it.each(['queued', 'warned'])('honors a legacy %s notice and its six-month threshold through reminder and deletion', async state => {
+        await legacyNotice(state === 'warned');
+        const episode = inactivityRef(db, uid);
+        const before = (await episode.get()).data()!;
+
+        if (state === 'queued') await acceptWarning();
+        else expect(await process()).toBe('waiting');
+
+        const accepted = (await episode.get()).data()!;
+        expect(accepted.deleteAfter.toMillis()).toBe(now + INACTIVITY_NOTICE_MS);
+        expect(accepted.generation).toBe(before.generation);
+
+        if (state === 'warned') expect(accepted.deleteAfter).toEqual(before.deleteAfter);
+
+        now += INACTIVITY_NOTICE_MS - INACTIVITY_REMINDER_MS;
+        await refreshRun();
+        expect(await process()).toBe('queued');
+        expect((await episode.get()).data()).toMatchObject({
+            generation: accepted.generation, mailId: accepted.mailId, acceptedAt: accepted.acceptedAt, deleteAfter: accepted.deleteAfter,
+        });
+        expect((await db.collection('mail').where('uid', '==', uid).get()).size).toBe(2);
+        now = accepted.deleteAfter.toMillis() - 1;
+        await refreshRun();
+        expect(await process()).toBe('waiting');
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+        now++;
+        expect(await process()).toBe('deletion_requested');
+        expect(auth.deleteUser).toHaveBeenCalledExactlyOnceWith(uid);
+    });
+    it('requires 12 months and a new notice after a legacy warning is cancelled', async () => {
+        await legacyNotice();
+        const episode = inactivityRef(db, uid);
+        const original = (await episode.get()).data()!;
+        await invalidateInactivityWarning(db, uid, now + 1);
+        expect(await process()).toBe('skipped');
+        expect((await episode.get()).get('state')).toBe('cancelled');
+        expect((await db.collection('mail').where('uid', '==', uid).get()).size).toBe(1);
+        now = Date.parse('2027-02-13T12:00:00Z') + 1;
+        await refreshRun();
+        expect(await process()).toBe('queued');
+        const replacement = (await episode.get()).data()!;
+        expect(replacement.generation).not.toBe(original.generation);
+        expect(replacement.inactivityMonths).toBe(12);
+        expect(replacement.deleteAfter).toBeUndefined();
+        await acceptWarning();
+        expect((await episode.get()).get('deleteAfter').toMillis()).toBe(now + INACTIVITY_NOTICE_MS);
+    });
+    it('cancels a notice with an invalid stored inactivity period', async () => {
+        await dueWarning();
+        const episode = inactivityRef(db, uid);
+        await episode.update({ inactivityMonths: null });
+        expect(await process()).toBe('cancelled');
+        expect((await episode.get()).get('state')).toBe('cancelled');
+        expect(auth.deleteUser).not.toHaveBeenCalled();
+        expect((await db.doc(`userDeletionTombstones/${uid}`).get()).exists).toBe(false);
     });
     it('uses actual acceptance time, persists evidence across mail expiry, and never deletes early', async () => {
         expect(await process()).toBe('queued'); now += 3 * INACTIVITY_DAY_MS; await refreshRun(); await acceptWarning();
@@ -457,13 +540,15 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(auth.deleteUser).not.toHaveBeenCalled();
         expect((await db.doc(`userDeletionTombstones/${uid}`).get()).exists).toBe(false);
     });
-    it('cancels a prepared deletion if the original queue time changes after the billing check', async () => {
+    it.each(['queuedAt', 'inactivityMonths'])('cancels a prepared deletion if %s changes after the billing check', async field => {
         await dueWarning();
         const ref = inactivityRef(db, uid);
         const marker = db.doc(`userDeletionTombstones/${uid}`);
         const queued = (await ref.get()).get('queuedAt').toMillis();
         auth.getUser.mockImplementation(async () => {
-            if ((await marker.get()).exists) await ref.update({ queuedAt: Timestamp.fromMillis(queued - 1) });
+            if ((await marker.get()).exists) {
+                await ref.update({ [field]: field === 'queuedAt' ? Timestamp.fromMillis(queued - 1) : 6 });
+            }
 
             return authUser;
         });
@@ -1119,7 +1204,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         await runInactivitySweep(ctx);
         expect(auth.listUsers).toHaveBeenCalledWith(100, undefined);
         const first = await review();
-        expect(first.lastCompletedDryRun).toMatchObject({ eligibleCount: 1, finishedAt: now });
+        expect(first.lastCompletedDryRun).toMatchObject({ eligibleCount: 1, finishedAt: now, inactivityMonths: 12 });
         expect(first.accounts.map(row => row.uid)).toEqual([uid]);
 
         const other = { ...authUser, uid: uid + '-second' }; owners.push(other.uid);
@@ -1151,7 +1236,7 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect((await db.collection('mail').where('uid', '==', uid).get()).empty).toBe(true);
         expect(auth.deleteUser).not.toHaveBeenCalled();
     });
-    it('retries unresolved discovery pages and discards interrupted drafts when settings change', async () => {
+    it.each(['settings', 'inactivity policy'])('retries unresolved discovery pages and discards interrupted drafts when %s changes', async change => {
         await config().set({ mode: 'dry-run' });
         auth.listUsers.mockResolvedValueOnce({ users: [authUser], pageToken: 'resume' });
         stripe.customers.list.mockResolvedValueOnce({ data: [], has_more: false }).mockRejectedValueOnce(new Error('retry'));
@@ -1160,13 +1245,55 @@ describe.skipIf(!host)('inactive account lifecycle (isolated loopback Firestore)
         expect(interrupted.scanCursor).toBe('resume');
         expect((await pendingBatch()).exists).toBe(false);
         expect(interrupted.lastCompletedDryRun).toBeUndefined();
-        await config().update({ settingsRevision: 1 });
+        await config().update(change === 'settings' ? { settingsRevision: 1 } : { 'dryRunDraft.inactivityMonths': admin.firestore.FieldValue.delete() });
         auth.listUsers.mockResolvedValue({ users: [] });
         await runInactivitySweep(ctx);
         expect(auth.listUsers).toHaveBeenLastCalledWith(100, undefined);
         const saved = (await config().get()).data()!;
         expect(saved.lastCompletedDryRun.id).not.toBe(interrupted.dryRunDraft.id);
         expect(saved.lastCompletedDryRun.eligibleCount).toBe(0);
+        expect(saved.lastCompletedDryRun.inactivityMonths).toBe(12);
+    });
+
+    it.each(['scheduler', 'continuation'])('drains a legacy dry-run draft during the paused cutover when the %s runs first', async first => {
+        const draftId = '00000000-0000-4000-8000-000000000001';
+        const reportId = '00000000-0000-4000-8000-000000000002';
+        const continuationId = 'old-cutover-ticket';
+        authUser = { ...authUser, metadata: { ...authUser.metadata, lastSignInTime: '2026-02-13T12:00:00Z' } };
+        auth.listUsers.mockResolvedValue({ users: [authUser] });
+        await config().set({
+            mode: 'dry-run', settingsRevision: 1, scanCursor: 'legacy-cursor',
+            dryRunDraft: { id: draftId, slot: 'b', settingsRevision: 1, eligibleCount: 1 },
+            lastCompletedDryRun: { id: reportId, slot: 'a', eligibleCount: 1, finishedAt: Timestamp.fromMillis(now - INACTIVITY_DAY_MS) },
+        });
+        await db.doc(`users/${uid}/inactivityDryRunMatches/a`).set({ scanId: reportId });
+        await db.doc(`users/${uid}/inactivityDryRunMatches/b`).set({ scanId: draftId });
+        await db.doc(INACTIVITY_CONTINUATION).set({ id: continuationId, mode: 'dry-run', revision: 1, due: null, authPageSize: 100 });
+        await config().update({ mode: 'off', settingsRevision: 2 });
+
+        if (first === 'continuation') {
+            expect((await runInactivitySweep(ctx, continuationId)).outcome).toBe('stale');
+        }
+
+        expect((await runInactivitySweep(ctx)).outcome).toBe('off');
+        expect((await runInactivitySweep(ctx, continuationId)).outcome).toBe('stale');
+        expect(auth.listUsers).not.toHaveBeenCalled();
+        expect(stripe.customers.list).not.toHaveBeenCalled();
+        expect((await pendingBatch()).exists).toBe(false);
+        expect((await config().get()).get('dryRunDraft.id')).toBe(draftId);
+        expect((await config().get()).get('lastCompletedDryRun.id')).toBe(reportId);
+        expect((await db.collection('mail').where('uid', '==', uid).get()).empty).toBe(true);
+
+        // Both workers have now been upgraded, so a new settings revision starts a clean inventory.
+        await config().update({ mode: 'dry-run', settingsRevision: 3 });
+        expect((await runInactivitySweep(ctx)).outcome).toBe('completed');
+        expect(auth.listUsers).toHaveBeenCalledExactlyOnceWith(100, undefined);
+        const report = await readInactivityAdmin(db, { getUsers: vi.fn().mockResolvedValue({ users: [] }) }, { view: 'eligible' }, now);
+        expect(report.lastCompletedDryRun).toMatchObject({ eligibleCount: 0, inactivityMonths: 12 });
+        expect(report.lastCompletedDryRun!.id).not.toBe(draftId);
+        expect(report.accounts).toEqual([]);
+        expect((await inactivityRef(db, uid).get()).exists).toBe(false);
+        expect(auth.deleteUser).not.toHaveBeenCalled();
     });
     it('rechecks an unfinished page before publishing and keeps the report through later live scans', async () => {
         await config().set({ mode: 'dry-run' });

@@ -139,6 +139,7 @@ function createSyntheticFitResponse() {
     fit.writeUInt8(0x20, 1);
     fit.writeUInt32LE(16, 4);
     fit.write('.FIT', 8, 'ascii');
+
     return {
         body: fit,
         statusCode: 200,

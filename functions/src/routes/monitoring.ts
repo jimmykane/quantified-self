@@ -5,8 +5,11 @@ import { ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME } from '../route-delivery-syn
 import { ROUTE_SYNC_QUEUE_COLLECTION_NAME } from './route-sync.constants';
 
 export type RouteQueueLane = 'import' | 'delivery';
+
 export type RouteQueueOutcome = 'success' | 'skipped' | 'dead_lettered' | 'manual_reconciliation' | 'retry' | 'expected_contention';
+
 export type RouteQueueAttempt = 'acknowledged' | 'already_processed' | 'already_failed' | 'cleanup_removed' | 'deferred' | 'manual_reconciliation' | 'dead_lettered' | 'retry' | 'failed' | 'expected_contention';
+
 const PROVIDERS = new Map<unknown, string>([[ServiceNames.SuuntoApp, 'suunto'], [ServiceNames.GarminAPI, 'garmin'], [ServiceNames.WahooAPI, 'wahoo'], [ServiceNames.COROSAPI, 'coros']]);
 
 function record(value: unknown): Record<string, unknown> {
@@ -15,6 +18,7 @@ function record(value: unknown): Record<string, unknown> {
 
 export function routeQueueLane(item: unknown): RouteQueueLane | null {
     const collection = record(record(record(item).ref).parent).id;
+
     return collection === ROUTE_SYNC_QUEUE_COLLECTION_NAME ? 'import'
         : collection === ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME ? 'delivery' : null;
 }
@@ -22,11 +26,14 @@ export function routeQueueLane(item: unknown): RouteQueueLane | null {
 /** Only fixed categories derived from the registered route; never copy queued strings. */
 export function routeQueueFields(lane: RouteQueueLane, value: unknown) {
     const item = record(value);
+
     const route = typeof item.routeId === 'string' && Object.prototype.hasOwnProperty.call(ROUTE_DELIVERY_SYNC_ROUTES, item.routeId)
         ? ROUTE_DELIVERY_SYNC_ROUTES[item.routeId as RouteDeliverySyncRouteId] : null;
+
     const valid = lane === 'import' ? item.sourceServiceName === ServiceNames.SuuntoApp
         : !!route && route.sourceServiceName === ServiceNames.SuuntoApp && route.sourceServiceName === item.sourceServiceName
             && route.destinationServiceName === item.destinationServiceName && PROVIDERS.has(route.destinationServiceName);
+
     return {
         lane,
         source: valid ? 'suunto' : 'unknown',
@@ -42,6 +49,7 @@ function emit(lane: RouteQueueLane, item: unknown, event: string, fields: Record
 
 export function recordRouteQueueCommit(item: unknown, outcome: RouteQueueOutcome): void {
     const lane = routeQueueLane(item);
+
     if (lane) emit(lane, item, 'committed', { outcome });
 }
 

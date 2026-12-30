@@ -5,7 +5,9 @@ import { standardWorkoutReferenceFitFixture } from '../delivery/test-support/suu
 
 const deletion = vi.hoisted(() => vi.fn());
 const authority = vi.hoisted(() => vi.fn());
+
 vi.mock('../../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: deletion }));
+
 vi.mock('../delivery/connection', () => ({ readTrainingDeliveryAuthority: authority }));
 
 import { readFITWorkoutReferenceEvidence, retainGarminFITWorkoutReferences } from './fit-workout-evidence';
@@ -25,15 +27,19 @@ describe('provider-neutral FIT workout-reference evidence', () => {
       connection: { state: 'connected', destinationKey: 'opaque' } });
     const writes = vi.fn();
     const ref = (path: string): any => ({ path, collection: (part: string) => ref(`${path}/${part}`), doc: (part: string) => ref(`${path}/${part}`) });
+
     const tx = { set: writes, get: vi.fn(async (target: { path: string }) => target.path.endsWith('/events/event')
       ? { exists: true, data: () => ({}) } : target.path.endsWith(`/metaData/${ServiceNames.GarminAPI}`)
         ? { exists: true, data: () => ({ serviceName: ServiceNames.GarminAPI, serviceUserID: 'garmin-account',
           serviceActivityFileID: 'source-file', serviceActivityFileType: 'FIT' }) }
         : { exists: false, data: () => undefined }) };
+
     const db = { collection: (path: string) => ref(path), runTransaction: (callback: (value: unknown) => unknown) => callback(tx) } as unknown as Firestore;
+
     const retained = await retainGarminFITWorkoutReferences(db, 'uid', 'event', 'garmin-account', 'generation',
       { activityFileID: 'source-file', activityFileType: 'FIT' },
       standardWorkoutReferenceFitFixture(), [], 123);
+
     expect(retained).toBe(true);
     expect(writes).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ path: 'users/uid/events/event/trainingCompletionEvidence/fit' }),

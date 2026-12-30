@@ -1,3 +1,7 @@
+@use '../../../styles/typography' as typography;
+
+@use '../../../styles/icon-primitives' as icons;
+
 :host {
   display: block;
 }
@@ -36,9 +40,7 @@
 }
 
 .health-detail-header p {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-  margin: 0;
+  @include typography.supporting-text;
 }
 
 .health-explorer {
@@ -68,10 +70,8 @@
 
 .health-metric-title-content mat-icon {
   flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
-  line-height: 24px;
+  @include icons.size(var(--qs-icon-size-xl));
+  line-height: var(--qs-icon-size-xl);
 }
 
 .health-detail {
@@ -124,10 +124,10 @@
 .health-sources-button-content mat-icon,
 .health-range-menu-content mat-icon {
   flex: 0 0 18px;
-  font-size: 18px;
-  height: 18px;
+  font-size: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   margin: 0;
-  width: 18px;
+  width: var(--qs-icon-size-md);
 }
 
 .health-sources-dot {
@@ -223,9 +223,9 @@
 }
 
 .health-range-save-status mat-icon {
-  font-size: 18px;
-  height: 18px;
-  width: 18px;
+  font-size: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
 }
 
 .health-range-save-status-error {
@@ -253,9 +253,9 @@
 
 .health-notice mat-icon {
   flex: 0 0 auto;
-  font-size: 18px;
-  height: 18px;
-  width: 18px;
+  font-size: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
 }
 
 .health-notice-warning,
@@ -275,10 +275,7 @@
 }
 
 .health-detail-state > mat-icon {
-  color: var(--mat-sys-primary);
-  font-size: 32px;
-  height: 32px;
-  width: 32px;
+  @include icons.status-glyph;
 }
 
 .health-detail-state > div {

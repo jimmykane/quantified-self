@@ -85,14 +85,17 @@ function routeRestoreDeferredContext(context: RouteRestoreDeferredContext): stri
 
 function parseRouteRestoreDeferredContext(value: unknown): RouteRestoreDeferredContext | null {
   if (typeof value !== 'string' || !value.trim()) return null;
+
   try {
     const parsed = JSON.parse(value) as Partial<RouteRestoreDeferredContext>;
+
     if (
       typeof parsed.serviceName !== 'string'
       || (parsed.settingsKind !== 'activitySyncRoutes' && parsed.settingsKind !== 'routeDeliverySyncRoutes')
       || typeof parsed.routeId !== 'string'
       || !parsed.routeId.trim()
     ) return null;
+
     return parsed as RouteRestoreDeferredContext;
   } catch {
     return null;
@@ -103,7 +106,9 @@ function getRouteServiceNames(context: RouteRestoreDeferredContext): ServiceName
   const route = context.settingsKind === 'activitySyncRoutes'
     ? ACTIVITY_SYNC_ROUTES[context.routeId as keyof typeof ACTIVITY_SYNC_ROUTES]
     : ROUTE_DELIVERY_SYNC_ROUTES[context.routeId as keyof typeof ROUTE_DELIVERY_SYNC_ROUTES];
+
   if (!route) return null;
+
   return Array.from(new Set([route.sourceServiceName, route.destinationServiceName]));
 }
 
@@ -113,7 +118,9 @@ function areServiceNamesEqual(left: unknown, right: unknown): boolean {
       ? value.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()
       : ''
   );
+
   const normalizedLeft = normalize(left);
+
   return normalizedLeft !== '' && normalizedLeft === normalize(right);
 }
 
@@ -128,6 +135,7 @@ export async function finalizeDisabledSyncRouteIfCurrent(
   params: FinalizeDisabledSyncRouteParams,
 ): Promise<DisabledSyncRouteTransition> {
   const queueItemRef = params.queueItem.ref;
+
   if (!queueItemRef) {
     throw new Error(`No document reference supplied for queue item ${params.queueItem.id}`);
   }
@@ -135,11 +143,13 @@ export async function finalizeDisabledSyncRouteIfCurrent(
   const db = admin.firestore();
   const settingsRef = db.collection('users').doc(params.userID).collection('config').doc('settings');
   const uniqueServiceNames = Array.from(new Set(params.serviceNames));
+
   const metaRefs = uniqueServiceNames
     .map(serviceName => db.collection('users').doc(params.userID).collection('meta').doc(`${serviceName}`));
 
   return db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, params.userID);
+
     if (deletionGuard.shouldSkip) {
       return { result: DisabledSyncRouteTransitionResult.SkippedDeletedUser };
     }
@@ -149,21 +159,25 @@ export async function finalizeDisabledSyncRouteIfCurrent(
       transaction.get(settingsRef),
       ...metaRefs.map(ref => transaction.get(ref)),
     ]);
+
     const currentQueueItem = queueSnapshot.exists
       ? queueSnapshot.data() as Record<string, unknown>
       : null;
+
     if (!currentQueueItem || !params.isCurrent(currentQueueItem)) {
       return { result: DisabledSyncRouteTransitionResult.NotCurrent };
     }
 
     for (let index = 0; index < metaSnapshots.length; index += 1) {
       const meta = metaSnapshots[index].data();
+
       if (isDisconnectPendingServiceConnection(meta)) {
         return {
           result: DisabledSyncRouteTransitionResult.DisconnectPending,
           serviceName: uniqueServiceNames[index],
         };
       }
+
       if (isReconnectRequiredServiceConnection(meta)) {
         return {
           result: DisabledSyncRouteTransitionResult.ReconnectRequired,
@@ -175,6 +189,7 @@ export async function finalizeDisabledSyncRouteIfCurrent(
     const settings = asRecord(settingsSnapshot.data());
     const serviceSyncSettings = asRecord(settings.serviceSyncSettings);
     const routeSettings = asRecord(asRecord(serviceSyncSettings[params.settingsKind])[params.routeId]);
+
     if (routeSettings.enabled === true) {
       return { result: DisabledSyncRouteTransitionResult.Enabled };
     }
@@ -182,9 +197,11 @@ export async function finalizeDisabledSyncRouteIfCurrent(
     const routeRestoreServiceIndex = metaSnapshots.findIndex(
       snapshot => {
         const meta = asRecord(snapshot.data());
+
         return meta.routeRestorePending === true && meta.routeRestoreParkingClosed !== true;
       },
     );
+
     if (routeRestoreServiceIndex >= 0) {
       const routeRestoreServiceName = uniqueServiceNames[routeRestoreServiceIndex];
       transaction.update(queueItemRef, {
@@ -206,6 +223,7 @@ export async function finalizeDisabledSyncRouteIfCurrent(
         providerOperationStartedAt: null,
         ...clearRevisionProcessingLeaseUpdate(),
       });
+
       return { result: DisabledSyncRouteTransitionResult.DeferredForRestore };
     }
 
@@ -222,6 +240,7 @@ export async function finalizeDisabledSyncRouteIfCurrent(
         : {}),
       ...clearRevisionProcessingLeaseUpdate(),
     });
+
     return { result: DisabledSyncRouteTransitionResult.ProcessedAsDisabled };
   });
 }
@@ -236,9 +255,12 @@ export async function releaseQueueItemsDeferredForRouteRestore(
   const db = admin.firestore();
   const metaRef = db.collection('users').doc(userID).collection('meta').doc(`${serviceName}`);
   const settingsRef = db.collection('users').doc(userID).collection('config').doc('settings');
+
   const releaseQueueDocument = async (doc: admin.firestore.QueryDocumentSnapshot): Promise<boolean> => db.runTransaction(async transaction => {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
+
     if (deletionGuard.shouldSkip) return false;
+
     const [metaSnapshot, settingsSnapshot, queueSnapshot, tokenRootSnapshot] = await Promise.all([
       transaction.get(metaRef),
       transaction.get(settingsRef),
@@ -247,11 +269,14 @@ export async function releaseQueueItemsDeferredForRouteRestore(
         ? transaction.get(getServiceTokenRootDocumentRef(userID, serviceName))
         : Promise.resolve(null),
     ]);
+
     const meta = asRecord(metaSnapshot.data());
     const queueData = asRecord(queueSnapshot.data());
     const context = parseRouteRestoreDeferredContext(queueData.deferredContext);
     const routeServiceNames = context ? getRouteServiceNames(context) : null;
+
     if (!context || !routeServiceNames) return false;
+
     if (
       meta.connectionStateGeneration !== expectedConnectionStateGeneration
       || meta.routeRestorePending !== true
@@ -274,9 +299,11 @@ export async function releaseQueueItemsDeferredForRouteRestore(
     const peerServiceNames = routeServiceNames.filter(
       routeServiceName => !areServiceNamesEqual(routeServiceName, serviceName),
     );
+
     const peerMetaSnapshots = await Promise.all(peerServiceNames.map(routeServiceName => transaction.get(
       db.collection('users').doc(userID).collection('meta').doc(`${routeServiceName}`),
     )));
+
     const unavailablePeerServiceName = peerMetaSnapshots
       .map((snapshot, index) => ({
         serviceName: peerServiceNames[index],
@@ -284,6 +311,7 @@ export async function releaseQueueItemsDeferredForRouteRestore(
       }))
       .find(({ meta: peerMeta }) => isServiceUnavailableForSyncConnection(peerMeta))
       ?.serviceName;
+
     if (unavailablePeerServiceName) {
       // Hand the row to the unavailable endpoint's lifecycle. Its later
       // reconnect or pending-disconnect clear will restore the route and
@@ -298,12 +326,14 @@ export async function releaseQueueItemsDeferredForRouteRestore(
         providerOperationStartedAt: null,
         ...clearRevisionProcessingLeaseUpdate(),
       });
+
       return false;
     }
 
     const settings = asRecord(settingsSnapshot.data());
     const serviceSyncSettings = asRecord(settings.serviceSyncSettings);
     const routeSettings = asRecord(asRecord(serviceSyncSettings[context.settingsKind])[context.routeId]);
+
     if (routeSettings.enabled === true) {
       transaction.update(doc.ref, {
         processed: false,
@@ -328,6 +358,7 @@ export async function releaseQueueItemsDeferredForRouteRestore(
           : {}),
       });
     }
+
     return true;
   });
 
@@ -336,6 +367,7 @@ export async function releaseQueueItemsDeferredForRouteRestore(
       .where('userID', '==', userID)
       .where('deferredReason', '==', QUEUE_DEFERRED_REASONS.RouteRestorePending)
       .where('deferredServiceName', '==', serviceName);
+
     let cursor: admin.firestore.QueryDocumentSnapshot | null = null;
     let releasedCount = 0;
 
@@ -343,10 +375,13 @@ export async function releaseQueueItemsDeferredForRouteRestore(
       let pageQuery = deferredQuery
         .orderBy(FieldPath.documentId())
         .limit(ROUTE_RESTORE_RELEASE_PAGE_SIZE);
+
       if (cursor) {
         pageQuery = pageQuery.startAfter(cursor);
       }
+
       const snapshot = await pageQuery.get();
+
       if (snapshot.empty) return releasedCount;
 
       const results = await mapWithConcurrency(
@@ -354,7 +389,9 @@ export async function releaseQueueItemsDeferredForRouteRestore(
         ROUTE_RESTORE_RELEASE_CONCURRENCY,
         releaseQueueDocument,
       );
+
       releasedCount += results.filter(Boolean).length;
+
       if (snapshot.docs.length < ROUTE_RESTORE_RELEASE_PAGE_SIZE) return releasedCount;
       cursor = snapshot.docs[snapshot.docs.length - 1];
     }
@@ -366,12 +403,14 @@ export async function releaseQueueItemsDeferredForRouteRestore(
       .orderBy(FieldPath.documentId())
       .limit(1)
       .get();
+
     if (remainingSnapshot.empty) return releasedCount;
     throw new RouteRestoreQueueReleaseIncompleteError(serviceName);
   };
 
   const activitySyncCount = await releaseQueuePages(ACTIVITY_SYNC_QUEUE_COLLECTION_NAME);
   const routeDeliverySyncCount = await releaseQueuePages(ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME);
+
   return activitySyncCount + routeDeliverySyncCount;
 }
 
@@ -382,6 +421,7 @@ async function mapWithConcurrency<T, R>(
 ): Promise<R[]> {
   const results = new Array<R>(values.length);
   let nextIndex = 0;
+
   const workers = Array.from({ length: Math.min(concurrency, values.length) }, async () => {
     while (nextIndex < values.length) {
       const index = nextIndex;
@@ -389,6 +429,8 @@ async function mapWithConcurrency<T, R>(
       results[index] = await operation(values[index]);
     }
   });
+
   await Promise.all(workers);
+
   return results;
 }

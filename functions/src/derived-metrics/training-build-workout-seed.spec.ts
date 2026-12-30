@@ -5,18 +5,21 @@ import { createTrainingBuildWorkoutSeedMetadata, resolveTrainingBuildWorkoutSeed
 
 const nowMs = Date.parse('2026-09-14T10:00:00Z');
 const context = { nowMs, sourceVersion: 3, eventMutationVersion: 7, settingsKey: trainingBuildSettingsKey({}) };
+
 function fixture(futureStart?: number) {
     const payload = { intensityPolicyVersion: 1, dayBoundary: 'UTC', asOfDayMs: Date.parse('2026-09-14'), excludesMergedEvents: true,
         recoveryVersion: 4, recovery: {}, disciplines: TRAINING_DISCIPLINES.map(discipline => ({
             discipline, status: 'not-configured', selection: null, current: null, benchmark: null, recovery: null,
             durabilityComparisons: [], suggestedEvents: [], suggestedRaces: [],
         })) } as DerivedTrainingBuildComparisonMetricPayload;
+
     return { entryType: 'snapshot', metricKind: DERIVED_METRIC_KINDS.TrainingBuildComparison,
         status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, builtFromEventMutationVersion: 7,
         sourceEventCount: 200, payload,
         workoutInputsReuse: createTrainingBuildWorkoutSeedMetadata(payload, context, futureStart ? [futureStart] : [], 100, 200),
     };
 }
+
 describe('workout snapshot reuse', () => {
     it('reuses the completed projection and retains source counts', () => {
         expect(resolveTrainingBuildWorkoutSeed(fixture(), context)).toMatchObject({ sourceEventCount: 200,

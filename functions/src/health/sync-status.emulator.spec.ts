@@ -7,12 +7,14 @@ import { MAX_RETRY_COUNT, PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-confi
 import { updateHealthSyncState } from './writer';
 
 vi.unmock('firebase-admin');
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health status in the existing retry transaction', () => {
     if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
         throw new Error('Loopback emulator required.');
     }
+
     let db: admin.firestore.Firestore;
     let uid: string;
     let provider: HealthProvider;
@@ -30,12 +32,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health status in the exis
     afterAll(async () => { await admin.app().delete(); });
     const state = () => db.doc(`users/${uid}/healthSyncState/${provider}`);
     const queue = () => db.doc(`sleepSyncQueue/${uid}`);
+
     async function seed(retryCount = PROVIDER_MAX_RETRY_COUNT - 1) {
         await db.doc(`users/${uid}`).set({});
         await db.doc(`users/${uid}/meta/connection`).set({ generation: 'original' });
         await queue().set({ userID: uid, processed: false, retryCount, queueRevision: 'original', dateCreated: 1 });
         await state().set({ provider, status: 'failed', retryPending: true, lastSyncedAtMs: 8_000, updatedAtMs: 10_000 });
     }
+
     async function finalStatus(transaction: admin.firestore.Transaction) {
         await updateHealthSyncState(uid, provider, { status: 'failed', retryPending: false }, 20_000, {
             db, transaction, requiredDocumentFieldValues: {
@@ -43,11 +47,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health status in the exis
             },
         });
     }
+
     const retry = (finalize = finalStatus) => increaseRetryCountIfCurrentUserActive({
         queueItem: { id: uid, ref: queue(), dateCreated: 1, processed: false, retryCount: 0 },
         userID: uid, phase: 'health_status_test', logPrefix: 'HealthStatusTest', error: new Error('provider failed'),
         isCurrent: current => current.queueRevision === 'original', onRetryExhaustedInTransaction: finalize,
     });
+
     it.each([HEALTH_PROVIDERS.GarminAPI, HEALTH_PROVIDERS.SuuntoApp, HEALTH_PROVIDERS.COROSAPI])(
         'keeps %s pending beyond the default internal retry budget', async selected => {
             provider = selected;
@@ -83,6 +89,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health status in the exis
         const connection = db.doc(`users/${uid}/meta/connection`);
         const secondConnection = db.doc(`users/${uid}/meta/secondConnection`);
         await secondConnection.set({ generation });
+
         const written = await updateHealthSyncState(uid, provider, { status: 'ready' }, 20_000, {
             db,
             requiredDocumentFieldValues: { documentRef: connection, expectedFields: { generation: 'original' } },
@@ -92,6 +99,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health status in the exis
                 { documentRef: queue(), expectedFields: { queueRevision: 'original', processed: false } },
             ],
         });
+
         expect(written).toBe(generation === 'original');
         expect((await state().get()).data()).toMatchObject(generation === 'original'
             ? { status: 'ready', retryPending: false, updatedAtMs: 20_000 }
@@ -112,6 +120,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Health status in the exis
     it.each(['newer_success', 'replacement_connection'])('preserves %s without changing the queue outcome', async reason => {
         await seed();
         await state().set({ provider, status: 'ready', retryPending: false, updatedAtMs: reason === 'newer_success' ? 30_000 : 15_000 });
+
         if (reason === 'replacement_connection') await db.doc(`users/${uid}/meta/connection`).set({ generation: 'replacement' });
         expect(await retry()).toBe(QueueResult.MovedToDLQ);
         expect((await state().get()).data()).toMatchObject({ status: 'ready', retryPending: false });

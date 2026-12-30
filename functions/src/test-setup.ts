@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 
 // Set environment variables that Firebase expects FIRST
 process.env.GCLOUD_PROJECT = 'test-project';
+
 process.env.FIREBASE_CONFIG = JSON.stringify({
     projectId: 'test-project',
     databaseURL: 'https://test-project.firebaseio.com',
@@ -9,12 +10,19 @@ process.env.FIREBASE_CONFIG = JSON.stringify({
 
 // Set environment variables for config module
 process.env.SUUNTOAPP_CLIENT_ID = 'test-suunto-client-id';
+
 process.env.SUUNTOAPP_CLIENT_SECRET = 'test-suunto-client-secret';
+
 process.env.SUUNTOAPP_SUBSCRIPTION_KEY = 'test-suunto-subscription-key';
+
 process.env.SUUNTOAPP_NOTIFICATION_SECRET = 'test-suunto-notification-secret';
+
 process.env.COROSAPI_CLIENT_ID = 'test-coros-client-id';
+
 process.env.COROSAPI_CLIENT_SECRET = 'test-coros-client-secret';
+
 process.env.GARMINAPI_CLIENT_ID = 'test-garmin-client-id';
+
 process.env.GARMINAPI_CLIENT_SECRET = 'test-garmin-consumer-secret';
 
 process.env.GOOGLE_HEALTH_CLIENT_ID = 'synthetic-health-client';
@@ -22,7 +30,9 @@ process.env.GOOGLE_HEALTH_CLIENT_ID = 'synthetic-health-client';
 process.env.GOOGLE_HEALTH_CLIENT_SECRET = 'synthetic-health-secret';
 
 process.env.WAHOOAPI_CLIENT_ID = 'test-wahoo-client-id';
+
 process.env.WAHOOAPI_CLIENT_SECRET = 'test-wahoo-client-secret';
+
 process.env.WAHOOAPI_WEBHOOK_TOKEN = 'test-wahoo-webhook-token';
 
 // Mock firebase-functions - this will be hoisted

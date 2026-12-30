@@ -73,9 +73,14 @@ export const REFRESHED_EMAIL_TEMPLATE_CATALOG: readonly EmailTemplateCatalogEntr
         htmlFile: 'account_inactivity_warning.hbs',
         textFile: 'account_inactivity_warning.txt.hbs',
         partials: TRANSACTIONAL_PARTIALS,
-        previewCases: [{ name: 'inactive-free-account', data: {
-            login_url: 'https://quantified-self.io/login', support_email: 'support@quantified-self.io',
-        } }],
+        previewCases: [
+            { name: 'inactive-free-account', data: {
+                login_url: 'https://quantified-self.io/login', support_email: 'support@quantified-self.io', inactivity_months: 12,
+            } },
+            { name: 'legacy-inactive-free-account', data: {
+                login_url: 'https://quantified-self.io/login', support_email: 'support@quantified-self.io',
+            } },
+        ],
     },
     {
         id: 'account_inactivity_final_reminder',
@@ -327,14 +332,18 @@ export function selectRefreshedTemplates(requestedIds?: readonly string[]): read
     }
 
     const catalogById = new Map(REFRESHED_EMAIL_TEMPLATE_CATALOG.map(entry => [entry.id, entry]));
+
     const selected = requestedIds.map(id => {
         if (id === DEVELOPMENT_UPDATE_TEMPLATE_ID) {
             throw new Error(`${DEVELOPMENT_UPDATE_TEMPLATE_ID} is intentionally excluded from email lifecycle seeding.`);
         }
+
         const entry = catalogById.get(id);
+
         if (!entry) {
             throw new Error(`Unknown refreshed email template '${id}'.`);
         }
+
         return entry;
     });
 
@@ -347,14 +356,18 @@ export function selectSeedableTemplates(requestedIds?: readonly string[]): reado
     }
 
     const catalogById = new Map(LOCAL_EMAIL_TEMPLATE_CATALOG.map(entry => [entry.id, entry]));
+
     return requestedIds.map(id => {
         if (id === DEVELOPMENT_UPDATE_TEMPLATE_ID) {
             throw new Error(`${DEVELOPMENT_UPDATE_TEMPLATE_ID} is intentionally excluded from email lifecycle seeding.`);
         }
+
         const entry = catalogById.get(id);
+
         if (!entry) {
             throw new Error(`Unknown seedable email template '${id}'.`);
         }
+
         return entry;
     });
 }

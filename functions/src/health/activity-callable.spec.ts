@@ -1,3 +1,4 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -18,11 +19,15 @@ vi.mock('firebase-functions/v2/https', () => ({
         return handler;
     },
 }));
+
 vi.mock('firebase-functions/logger', () => ({ error: hoisted.loggerError }));
+
 vi.mock('../../../shared/functions-manifest', () => ({
     FUNCTIONS_MANIFEST: { queryActivityHealthRange: { region: 'europe-west2' } },
 }));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('./activity-query', () => ({
     ActivityHealthQueryValidationError: class MockValidationError extends Error {},
     readActivityHealthRange: hoisted.readActivityHealthRange,
@@ -36,6 +41,7 @@ const call = queryActivityHealthRange as never as (request: unknown) => Promise<
 describe('queryActivityHealthRange callable', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.spyOn(demoAccess, 'requireSourceAccess').mockResolvedValue();
         hoisted.readActivityHealthRange.mockResolvedValue({ observations: [], complete: true });
     });
 
@@ -65,6 +71,7 @@ describe('queryActivityHealthRange callable', () => {
     it('derives the query owner exclusively from authenticated context', async () => {
         const data = { metricId: 'body_weight', startTimeMs: START_MS, endTimeMs: END_MS };
         await call({ auth: { uid: 'owner' }, app: {}, data });
+        expect(demoAccess.requireSourceAccess).toHaveBeenCalledWith('owner');
         expect(hoisted.readActivityHealthRange).toHaveBeenCalledWith('owner', data);
     });
 

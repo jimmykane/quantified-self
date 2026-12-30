@@ -225,11 +225,13 @@ describe('service-disconnect-pending', () => {
       fieldName: 'activeOAuthCredentialGeneration',
       expectedGeneration: 'credential-generation',
     };
+
     const staleFlowGuard = {
       documentRef: hoisted.rootRef as unknown as admin.firestore.DocumentReference,
       fieldName: 'oauthFlowGeneration',
       expectedGeneration: 'claimed-flow',
     };
+
     hoisted.transactionGet.mockResolvedValue({
       exists: true,
       data: () => ({
@@ -259,6 +261,7 @@ describe('service-disconnect-pending', () => {
           data: () => ({ activeOAuthCredentialGeneration: 'winning-generation' }),
         };
       }
+
       if (target === hoisted.serviceMetaRef) {
         return {
           exists: true,
@@ -271,6 +274,7 @@ describe('service-disconnect-pending', () => {
           }),
         };
       }
+
       throw new Error('Unexpected transaction target');
     });
 
@@ -279,11 +283,13 @@ describe('service-disconnect-pending', () => {
       fieldName: 'activeOAuthCredentialGeneration',
       expectedGeneration: 'winning-generation',
     };
+
     const winningFlowGuard = {
       documentRef: hoisted.rootRef as unknown as admin.firestore.DocumentReference,
       fieldName: 'oauthFlowGeneration',
       expectedGeneration: 'winning-flow',
     };
+
     hoisted.transactionGet.mockImplementation(async (target: unknown) => {
       if (target === hoisted.rootRef) {
         return {
@@ -294,6 +300,7 @@ describe('service-disconnect-pending', () => {
           }),
         };
       }
+
       if (target === hoisted.serviceMetaRef) {
         return {
           exists: true,
@@ -306,6 +313,7 @@ describe('service-disconnect-pending', () => {
           }),
         };
       }
+
       throw new Error('Unexpected transaction target');
     });
     await clearServiceDisconnectPending(
@@ -475,6 +483,7 @@ describe('service-disconnect-pending', () => {
   it('clears stale user meta when the pending token root is already missing', async () => {
     hoisted.transactionGet.mockImplementation(async (target: unknown) => {
       if (target === hoisted.rootRef) return { exists: false, data: () => undefined };
+
       if (target === hoisted.serviceMetaRef) {
         return {
           exists: true,
@@ -487,6 +496,7 @@ describe('service-disconnect-pending', () => {
           }),
         };
       }
+
       throw new Error('Unexpected transaction target');
     });
 

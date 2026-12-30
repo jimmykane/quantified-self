@@ -2,6 +2,7 @@ import fetch, { Response } from 'node-fetch';
 
 const MAPBOX_FORWARD_GEOCODING_URL =
   'https://api.mapbox.com/search/geocode/v6/forward';
+
 const MAPBOX_FORWARD_GEOCODING_TYPES = [
   'country',
   'region',
@@ -11,6 +12,7 @@ const MAPBOX_FORWARD_GEOCODING_TYPES = [
   'postcode',
   'address',
 ].join(',');
+
 const MAPBOX_QUERY_MAX_CHARACTERS = 200;
 const MAPBOX_QUERY_MAX_WORDS = 20;
 const MAPBOX_RESPONSE_MAX_BYTES = 64 * 1024;
@@ -85,8 +87,10 @@ export async function forwardGeocodeMapbox(
     ...defaultDependencies,
     ...dependencies,
   };
+
   const query = normalizeMapboxQuery(rawQuery);
   const accessToken = resolvedDependencies.accessToken();
+
   if (!accessToken) {
     throw new MapboxGeocodingError(
       'not_configured',
@@ -102,30 +106,37 @@ export async function forwardGeocodeMapbox(
   endpoint.searchParams.set('types', MAPBOX_FORWARD_GEOCODING_TYPES);
 
   const abortController = resolvedDependencies.createAbortController();
+
   const timeout = resolvedDependencies.setTimeout(
     () => abortController.abort(),
     MAPBOX_TIMEOUT_MS,
   );
+
   try {
     const response = await resolvedDependencies.fetch(endpoint.toString(), {
       signal: abortController.signal,
       size: MAPBOX_RESPONSE_MAX_BYTES,
     });
+
     if (!response.ok) {
       throw mapMapboxStatusToError(response.status);
     }
+
     const rawPayload = await response.text();
+
     if (Buffer.byteLength(rawPayload, 'utf8') > MAPBOX_RESPONSE_MAX_BYTES) {
       throw new MapboxGeocodingError(
         'unavailable',
         'Mapbox geocoding returned an oversized response.',
       );
     }
+
     return parseMapboxForwardGeocodingResponse(rawPayload);
   } catch (error) {
     if (error instanceof MapboxGeocodingError) {
       throw error;
     }
+
     throw new MapboxGeocodingError(
       'unavailable',
       error instanceof Error && error.name === 'AbortError'
@@ -140,6 +151,7 @@ export async function forwardGeocodeMapbox(
 export function normalizeMapboxQuery(rawQuery: string): string {
   const query = normalizeSingleLineText(rawQuery);
   const wordCount = query.split(/\s+/).filter(Boolean).length;
+
   if (
     !query
     || query.length > MAPBOX_QUERY_MAX_CHARACTERS
@@ -150,6 +162,7 @@ export function normalizeMapboxQuery(rawQuery: string): string {
       'Location text must contain 1–20 words and at most 200 characters.',
     );
   }
+
   return query;
 }
 
@@ -157,6 +170,7 @@ function parseMapboxForwardGeocodingResponse(
   rawPayload: string,
 ): MapboxForwardGeocodingResult {
   let payload: unknown;
+
   try {
     payload = JSON.parse(rawPayload);
   } catch {
@@ -165,13 +179,16 @@ function parseMapboxForwardGeocodingResponse(
       'Mapbox geocoding returned an invalid response.',
     );
   }
+
   const features = payload
     && typeof payload === 'object'
     && !Array.isArray(payload)
     && Array.isArray((payload as Record<string, unknown>).features)
     ? (payload as { features: unknown[] }).features
     : [];
+
   const feature = features[0];
+
   if (!feature || typeof feature !== 'object' || Array.isArray(feature)) {
     throw new MapboxGeocodingError(
       'not_found',
@@ -181,11 +198,14 @@ function parseMapboxForwardGeocodingResponse(
 
   const featureRecord = feature as Record<string, unknown>;
   const geometry = asRecord(featureRecord.geometry);
+
   const coordinates = Array.isArray(geometry?.coordinates)
     ? geometry.coordinates
     : [];
+
   const longitudeDegrees = asFiniteNumber(coordinates[0]);
   const latitudeDegrees = asFiniteNumber(coordinates[1]);
+
   if (
     latitudeDegrees === null
     || longitudeDegrees === null
@@ -198,12 +218,14 @@ function parseMapboxForwardGeocodingResponse(
   }
 
   const properties = asRecord(featureRecord.properties) || {};
+
   const resolvedLabel = firstNonEmptyString([
     properties.full_address,
     joinMapboxLabel(properties.name_preferred || properties.name, properties.place_formatted),
     properties.name_preferred,
     properties.name,
   ]);
+
   if (!resolvedLabel) {
     throw new MapboxGeocodingError(
       'unavailable',
@@ -212,6 +234,7 @@ function parseMapboxForwardGeocodingResponse(
   }
 
   const bbox = parseBoundingBox(featureRecord.bbox || properties.bbox);
+
   return {
     resolvedLabel,
     center: {
@@ -230,12 +253,14 @@ function mapMapboxStatusToError(status: number): MapboxGeocodingError {
       'The configured Mapbox token was rejected.',
     );
   }
+
   if (status === 429) {
     return new MapboxGeocodingError(
       'rate_limited',
       'Mapbox geocoding is temporarily rate limited.',
     );
   }
+
   return new MapboxGeocodingError(
     'unavailable',
     'Mapbox geocoding is temporarily unavailable.',
@@ -252,11 +277,13 @@ function firstNonEmptyString(values: unknown[]): string | null {
   for (const value of values) {
     if (typeof value === 'string') {
       const normalized = normalizeSingleLineText(value);
+
       if (normalized) {
         return normalized.slice(0, 240);
       }
     }
   }
+
   return null;
 }
 
@@ -271,6 +298,7 @@ function normalizeSingleLineText(value: unknown): string {
 function joinMapboxLabel(name: unknown, place: unknown): string | null {
   const normalizedName = firstNonEmptyString([name]);
   const normalizedPlace = firstNonEmptyString([place]);
+
   return [normalizedName, normalizedPlace].filter(Boolean).join(', ') || null;
 }
 
@@ -278,7 +306,9 @@ function parseBoundingBox(value: unknown): MapboxForwardGeocodingResult['bbox'] 
   if (!Array.isArray(value) || value.length !== 4) {
     return undefined;
   }
+
   const [west, south, east, north] = value.map(asFiniteNumber);
+
   if (
     west === null
     || south === null
@@ -290,6 +320,7 @@ function parseBoundingBox(value: unknown): MapboxForwardGeocodingResult['bbox'] 
   ) {
     return undefined;
   }
+
   return { west, south, east, north };
 }
 

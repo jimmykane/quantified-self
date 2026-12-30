@@ -1,3 +1,4 @@
+import { compile } from 'sass';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -1676,7 +1677,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('keeps saved comparison bulk actions within the horizontal scroller and allows page scrolling', () => {
-    const styles = readFileSync('src/app/components/tools/tools-compare-page.component.scss', 'utf8');
+    const styles = compile('src/app/components/tools/tools-compare-page.component.scss').css;
     const tableShellStyles = styles.match(/\.comparison-table-shell\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
     const selectionToolbarStyles = styles.match(/\.comparison-selection-toolbar\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
 
@@ -1690,6 +1691,19 @@ describe('ToolsComparePageComponent', () => {
     expect(selectionToolbarStyles).toContain('width: 100%;');
     expect(selectionToolbarStyles).toContain('justify-content: flex-start;');
     expect(selectionToolbarStyles).not.toContain('min-width');
+  });
+
+  it('uses the comparison fallback for an imported placeholder name and keeps meaningful titles', () => {
+    userSubject.next(new User('user-1'));
+    const placeholder = makeComparisonEvent('comparison-1', { title: ' New Event ' });
+    const custom = makeComparisonEvent('comparison-2', { title: 'New Event training ride' });
+    component.comparisons.set([placeholder, custom]);
+    const rows = component.comparisonItems();
+    const row = rows.find(item => item.id === 'comparison-1');
+    expect(row?.title).toBe('Benchmark comparison');
+    expect(row?.filterText.toLowerCase()).not.toContain('new event');
+    expect(rows.find(item => item.id === 'comparison-2')?.title).toBe('New Event training ride');
+    expect(placeholder.name).toBe(' New Event ');
   });
 
   it('exposes the full previous comparison title when the table truncates it', () => {

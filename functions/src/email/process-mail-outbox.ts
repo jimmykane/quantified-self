@@ -12,8 +12,10 @@ const secretSchema = z.object({ url: z.string(), password: z.string().min(1) }).
 function createSender() {
     const { url, password } = secretSchema.parse(JSON.parse(smtp.value()));
     const connection = new URL(url);
+
     if (!['smtp:', 'smtps:'].includes(connection.protocol) || !connection.hostname || !connection.username
         || connection.password || connection.search || connection.hash) throw new Error('Invalid mail transport configuration.');
+
     const transport = createTransport({
         host: connection.hostname, port: connection.port ? Number(connection.port) : undefined,
         secure: connection.protocol === 'smtps:', requireTLS: true,
@@ -21,8 +23,10 @@ function createSender() {
         connectionTimeout: 15_000, greetingTimeout: 10_000, socketTimeout: 30_000,
         disableFileAccess: true, disableUrlAccess: true,
     });
+
     return async (message: Parameters<typeof transport.sendMail>[0]) => {
         const info = await transport.sendMail(message);
+
         return {
             accepted: info.accepted.map(String), rejected: info.rejected.map(String), pending: (info.pending ?? []).map(String),
             messageId: info.messageId, response: info.response,
@@ -35,6 +39,7 @@ export const processMailOutbox = onDocumentWritten({
     timeoutSeconds: MAIL_TIMEOUT_SECONDS, retry: false, secrets: [smtp],
 }, async event => {
     if (!event.data) return;
+
     try {
         await processOutboxWrite(getFirestore(), event.data.before, event.data.after, createSender);
     } catch {

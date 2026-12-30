@@ -13,6 +13,7 @@ export interface QueueRevisionComparison {
 export function normalizeQueueRevision(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const normalized = value.trim();
+
   return normalized || null;
 }
 
@@ -21,9 +22,11 @@ export function getQueueRevisionIdentity(
   legacyIdentity: string | null = null,
 ): string | null {
   const queueRevision = normalizeQueueRevision(queueItem.queueRevision);
+
   const normalizedLegacyIdentity = typeof legacyIdentity === 'string'
     ? legacyIdentity.trim()
     : '';
+
   return queueRevision
     ? `revision:${queueRevision}`
     : normalizedLegacyIdentity || null;
@@ -33,6 +36,7 @@ export function getQueueRevisionIdentity(
 export function hasMatchingQueueRevision(params: QueueRevisionComparison): boolean {
   const attemptedRevision = normalizeQueueRevision(params.attemptedQueueItem.queueRevision);
   const currentRevision = normalizeQueueRevision(params.currentQueueItem.queueRevision);
+
   return attemptedRevision
     ? currentRevision === attemptedRevision
     : currentRevision === null && params.legacyIdentityMatches;

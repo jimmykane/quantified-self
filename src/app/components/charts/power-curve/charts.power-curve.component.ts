@@ -73,7 +73,7 @@ function formatPowerCurveBenchmarkPowerLabel(power: number): string {
 @Component({
   selector: 'app-power-curve-chart',
   templateUrl: './charts.power-curve.component.html',
-  styleUrls: ['./charts.power-curve.component.css'],
+  styleUrls: ['./charts.power-curve.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

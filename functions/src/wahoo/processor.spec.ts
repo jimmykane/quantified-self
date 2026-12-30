@@ -224,6 +224,48 @@ describe('processWahooWorkoutQueueItem', () => {
     mocks.downloadFIT.mockResolvedValue(Buffer.from('valid-fit'));
   });
 
+  it.each([
+    { fitnessAppID: 3373, summaryID: queueItem.workoutSummaryID, file: { url: 'https://cdn.wahooligan.com/recovered.fit' } },
+    { fitnessAppID: '3373', summaryID: 'new-summary', file: null },
+  ])('skips a previously native workout whose current summary is attributed to a third-party app', async ({ fitnessAppID, summaryID, file }) => {
+    const item = { ...queueItem, fitnessAppID: 31, fromHistory: true, connectionHistoryRunId: 'run', queueRevision: 'revision' };
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data: {
+      id: item.workoutID, starts: item.starts,
+      workout_summary: { id: summaryID, updated_at: item.summaryUpdatedAt, fitness_app_id: fitnessAppID, file },
+    } });
+
+    await expect(processWahooWorkoutQueueItem(item)).resolves.toBe('processed');
+
+    expect(mocks.completeRevision).toHaveBeenCalledExactlyOnceWith(item, expect.any(String), {
+      resultStatus: 'skipped', skippedReason: 'wahoo_third_party_recording',
+    }, false, expect.any(Function));
+    await mocks.completeRevision.mock.calls[0][4]({});
+    expect(mocks.assertRecoveryCurrent).toHaveBeenCalledWith({}, item, expect.any(String));
+    expect(mocks.assertWahooActiveAccountGuardCurrentInTransaction).toHaveBeenCalled();
+    expect(mocks.downloadFIT).toHaveBeenCalledExactlyOnceWith(item.FITFileURI);
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.parseFIT).not.toHaveBeenCalled();
+    expect(mocks.setEvent).not.toHaveBeenCalled();
+    expect(mocks.failRevision).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { id: 'different-workout', workout_summary: { id: queueItem.workoutSummaryID, updated_at: queueItem.summaryUpdatedAt, fitness_app_id: 3373 } },
+    { id: queueItem.workoutID, workout_summary: { id: queueItem.workoutSummaryID, updated_at: '2020-01-01T00:00:00Z', fitness_app_id: 3373 } },
+    { id: queueItem.workoutID, workout_summary: { fitness_app_id: 3373 } },
+    { id: queueItem.workoutID, workout_summary: { id: queueItem.workoutSummaryID, updated_at: queueItem.summaryUpdatedAt, fitness_app_id: [3373] } },
+  ])('does not skip when a third-party classification is stale, incomplete or belongs to a different workout', async data => {
+    mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
+    mocks.requestWahooAPI.mockResolvedValueOnce({ data });
+
+    await expect(processWahooWorkoutQueueItem(queueItem)).resolves.toBe('retry');
+
+    expect(mocks.completeRevision).not.toHaveBeenCalled();
+    expect(mocks.upsertQueueItem).not.toHaveBeenCalled();
+    expect(mocks.downloadFIT).toHaveBeenCalledExactlyOnceWith(queueItem.FITFileURI);
+  });
+
   it('retries the first explicitly absent summary through the normal retry path', async () => {
     mocks.downloadFIT.mockRejectedValueOnce(rejectedDownload());
     mocks.requestWahooAPI.mockResolvedValueOnce({ data: { id: queueItem.workoutID, workout_summary: null } });

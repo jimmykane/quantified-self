@@ -1,3 +1,4 @@
+import { canReadDemoSources, demoConnectionLimit } from '../../../shared/admin-demo';
 import * as admin from 'firebase-admin';
 import {
   createHash,
@@ -15,6 +16,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import {
   getUserDeletionGuardStateInTransaction,
+  type UserDeletionGuardState,
 } from '../shared/user-deletion-guard';
 
 export const MCP_OAUTH_SCOPES = {
@@ -51,6 +53,7 @@ export function hasValidMcpScopeDependencies(
   scopes: readonly McpOAuthScope[],
 ): boolean {
   const selected = new Set(scopes);
+
   return !(
     selected.has(MCP_OAUTH_SCOPES.TrainingThresholdsWrite) && !selected.has(MCP_OAUTH_SCOPES.TrainingThresholdsRead)
   ) && !(
@@ -105,6 +108,7 @@ const CHATGPT_CLIENT_JWKS_URI = 'https://chatgpt.com/oauth/jwks.json';
 
 const PRIVATE_KEY_JWT_ASSERTION_TYPE =
   'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
+
 const NON_PUBLIC_IPV4_ADDRESSES = new BlockList();
 const NON_PUBLIC_IPV6_ADDRESSES = new BlockList();
 
@@ -493,6 +497,7 @@ export function isActiveMcpConnection(connection: McpConnection | null): connect
   if (!connection || connection.revokedAtMs !== null || connection.status === 'revoked') {
     return false;
   }
+
   return connection.status === 'active'
     || (
       (connection.status === undefined || connection.status === 'pending')
@@ -504,6 +509,7 @@ function isPendingMcpConnection(connection: McpConnection | null): connection is
   if (!connection || connection.revokedAtMs !== null) {
     return false;
   }
+
   return connection.lastUsedAtMs === null
     && (connection.status === 'pending' || connection.status === undefined);
 }
@@ -515,11 +521,13 @@ function isCurrentMcpGrant(
 ): boolean {
   const isLogicalConnection = connectionId
     === buildMcpLogicalConnectionId(connection.clientId);
+
   if (isLogicalConnection || connection.supersedesLegacy === true) {
     return typeof connection.grantId === 'string'
       && connection.grantId.length > 0
       && connection.grantId === grantId;
   }
+
   return connection.grantId === undefined || connection.grantId === grantId;
 }
 
@@ -528,14 +536,17 @@ function clientAuthBindingsMatch(
   presented: ClientTokenEndpointAuth,
 ): boolean {
   const storedAuth = readStoredClientTokenEndpointAuth(stored);
+
   if (storedAuth === null) {
     return false;
   }
+
   if (storedAuth === undefined) {
     // Records created before token-endpoint client authentication was bound
     // may upgrade to a verified private_key_jwt binding during rotation.
     return true;
   }
+
   return storedAuth.method === presented.method
     && (
       storedAuth.method === 'none'
@@ -616,14 +627,21 @@ function toMcpConnectionSummary(connection: McpConnection): McpConnectionSummary
   };
 }
 
+function demoDenied(guard: Pick<UserDeletionGuardState, 'demo'>, scopes: readonly string[], now: number) {
+  return !!guard.demo && (!canReadDemoSources(guard.demo, now)
+    || scopes.some(scope => scope !== 'metrics:read' && scope !== 'sleep:read'));
+}
+
 export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
   const db = admin.firestore();
   const collection = (name: string) => db.collection(name);
+
   const connectionRef = (uid: string, connectionId: string) => db
     .collection('users')
     .doc(uid)
     .collection(MCP_OAUTH_COLLECTIONS.userConnections)
     .doc(connectionId);
+
   const markConnectionRevoked = (
     transaction: admin.firestore.Transaction,
     ref: admin.firestore.DocumentReference,
@@ -652,6 +670,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
   return {
     async consumeAuthorizationStartRateLimit(input) {
       const windowStartMs = Math.floor(input.nowMs / 60000) * 60000;
+
       const clientRateLimitRef = collection(MCP_OAUTH_COLLECTIONS.rateLimits).doc(
         buildMcpAuthorizationStartRateLimitBucketId(
           'authorization_start_client',
@@ -659,6 +678,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           windowStartMs,
         ),
       );
+
       const requesterRateLimitRef = collection(MCP_OAUTH_COLLECTIONS.rateLimits).doc(
         buildMcpAuthorizationStartRateLimitBucketId(
           'authorization_start_requester',
@@ -671,11 +691,14 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         const clientRateLimit = documentData<{ count?: number }>(
           await transaction.get(clientRateLimitRef),
         );
+
         const requesterRateLimit = documentData<{ count?: number }>(
           await transaction.get(requesterRateLimitRef),
         );
+
         const nextClientCount = Number(clientRateLimit?.count || 0) + 1;
         const nextRequesterCount = Number(requesterRateLimit?.count || 0) + 1;
+
         if (
           nextClientCount > MCP_AUTHORIZATION_STARTS_PER_CLIENT_PER_MINUTE
           || nextRequesterCount > MCP_AUTHORIZATION_STARTS_PER_REQUESTER_PER_MINUTE
@@ -705,6 +728,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
 
     async consumeRevocationRateLimit(input) {
       const windowStartMs = Math.floor(input.nowMs / 60000) * 60000;
+
       const clientRateLimitRef = collection(MCP_OAUTH_COLLECTIONS.rateLimits).doc(
         buildMcpRevocationRateLimitBucketId(
           'revocation_client',
@@ -712,6 +736,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           windowStartMs,
         ),
       );
+
       const requesterRateLimitRef = collection(MCP_OAUTH_COLLECTIONS.rateLimits).doc(
         buildMcpRevocationRateLimitBucketId(
           'revocation_requester',
@@ -724,11 +749,14 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         const clientRateLimit = documentData<{ count?: number }>(
           await transaction.get(clientRateLimitRef),
         );
+
         const requesterRateLimit = documentData<{ count?: number }>(
           await transaction.get(requesterRateLimitRef),
         );
+
         const nextClientCount = Number(clientRateLimit?.count || 0) + 1;
         const nextRequesterCount = Number(requesterRateLimit?.count || 0) + 1;
+
         if (
           nextClientCount > MCP_REVOCATIONS_PER_CLIENT_PER_MINUTE
           || nextRequesterCount > MCP_REVOCATIONS_PER_REQUESTER_PER_MINUTE
@@ -760,6 +788,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
       const assertionRef = collection(MCP_OAUTH_COLLECTIONS.rateLimits).doc(
         input.assertionId,
       );
+
       await db.runTransaction(async (transaction) => {
         if ((await transaction.get(assertionRef)).exists) {
           throw new McpOAuthError(
@@ -767,6 +796,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'The client authentication is invalid.',
           );
         }
+
         transaction.create(assertionRef, {
           rateLimitType: 'client_assertion_replay',
           clientIdHash: input.clientIdHash,
@@ -792,22 +822,37 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
     async approveAuthorization(input) {
       const requestRef = collection(MCP_OAUTH_COLLECTIONS.authorizationRequests).doc(input.requestId);
       const codeRef = collection(MCP_OAUTH_COLLECTIONS.authorizationCodes).doc(input.codeHash);
+
       const pendingConnectionRef = connectionRef(
         input.uid,
         input.connection.connectionId,
       );
+
       return db.runTransaction(async (transaction) => {
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, input.uid, input.nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, input.connection.scopes, input.nowMs)) {
           throw new McpOAuthError('access_denied', 'This account is no longer available.', 403);
         }
+
         const request = documentData<AuthorizationRequestRecord>(await transaction.get(requestRef));
+
         if (!request || request.status !== 'pending' || request.expiresAtMs <= input.nowMs) {
           throw new McpOAuthError('invalid_request', 'The authorization request is no longer valid.');
         }
+
         const existingConnection = documentData<McpConnection>(
           await transaction.get(pendingConnectionRef),
         );
+
+        if (guard.demo && !existingConnection) {
+          const grants = await transaction.get(pendingConnectionRef.parent.select().limit(demoConnectionLimit));
+
+          if (grants.size >= demoConnectionLimit) {
+            throw new McpOAuthError('access_denied', 'This demo cannot connect another client.', 403);
+          }
+        }
+
         if (
           existingConnection
           && existingConnection.clientId !== input.connection.clientId
@@ -817,6 +862,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'The MCP connection identity is no longer valid.',
           );
         }
+
         transaction.update(requestRef, {
           status: 'approved',
           approvedAtMs: input.nowMs,
@@ -827,6 +873,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           ...input.codeRecord,
           expireAt: timestamp(input.codeRecord.expiresAtMs),
         });
+
         if (!existingConnection || isPendingMcpConnection(existingConnection)) {
           const pendingConnection = {
             ...input.connection,
@@ -836,6 +883,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             pendingAuthorizationExpiresAtMs: input.codeRecord.expiresAtMs,
             expireAt: timestamp(input.codeRecord.expiresAtMs),
           };
+
           if (existingConnection) {
             transaction.set(pendingConnectionRef, pendingConnection);
           } else {
@@ -852,21 +900,26 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             pendingAuthorizationExpiresAtMs: input.codeRecord.expiresAtMs,
           }, { merge: true });
         }
+
         return request;
       });
     },
 
     async denyAuthorization(requestId, nowMs) {
       const requestRef = collection(MCP_OAUTH_COLLECTIONS.authorizationRequests).doc(requestId);
+
       return db.runTransaction(async (transaction) => {
         const request = documentData<AuthorizationRequestRecord>(await transaction.get(requestRef));
+
         if (!request || request.status !== 'pending' || request.expiresAtMs <= nowMs) {
           throw new McpOAuthError('invalid_request', 'The authorization request is no longer valid.');
         }
+
         transaction.update(requestRef, {
           status: 'denied',
           deniedAtMs: nowMs,
         });
+
         return request;
       });
     },
@@ -885,8 +938,10 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
 
     async exchangeAuthorizationCode(input) {
       const codeRef = collection(MCP_OAUTH_COLLECTIONS.authorizationCodes).doc(input.codeHash);
+
       return db.runTransaction(async (transaction) => {
         const code = documentData<AuthorizationCodeRecord>(await transaction.get(codeRef));
+
         if (
           !code
           || code.expiresAtMs <= input.nowMs
@@ -898,22 +953,29 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         ) {
           throw new McpOAuthError('invalid_grant', 'The authorization code is invalid or expired.', 400, 'invalid_or_expired_authorization_code');
         }
+
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, code.uid, input.nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, code.scopes, input.nowMs)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant is no longer valid.', 400, 'unavailable_grant');
         }
+
         const activeConnectionRef = connectionRef(code.uid, code.connectionId);
+
         const connection = documentData<McpConnection>(
           await transaction.get(activeConnectionRef),
         );
+
         const logicalConnectionId = buildMcpLogicalConnectionId(code.clientId);
         const isLogicalConnection = code.connectionId === logicalConnectionId;
+
         const validConnectionState = isLogicalConnection
           ? (
             connection?.pendingAuthorizationCodeHash === input.codeHash
             && Number(connection.pendingAuthorizationExpiresAtMs || 0) > input.nowMs
           )
           : isPendingMcpConnection(connection);
+
         if (
           !connection
           || connection.clientId !== code.clientId
@@ -922,11 +984,14 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         ) {
           throw new McpOAuthError('invalid_grant', 'The MCP connection is no longer available.', 400, 'unavailable_connection');
         }
+
         const clientName = code.clientName || connection.clientName;
         const redirectHost = code.redirectHost || connection.redirectHost;
+
         if (!clientName || !redirectHost) {
           throw new McpOAuthError('invalid_grant', 'The MCP connection metadata is incomplete.', 400, 'incomplete_connection_metadata');
         }
+
         const grantId = input.refreshTokenRecord.familyId;
         transaction.delete(codeRef);
         transaction.create(
@@ -971,15 +1036,18 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           pendingAuthorizationApprovedAtMs: FieldValue.delete(),
           pendingAuthorizationExpiresAtMs: FieldValue.delete(),
         }, { merge: true });
+
         return code;
       });
     },
 
     async exchangeRefreshToken(input) {
       const refreshRef = collection(MCP_OAUTH_COLLECTIONS.refreshTokens).doc(input.refreshTokenHash);
+
       const outcome = await db.runTransaction(async (transaction) => {
         const snapshot = await transaction.get(refreshRef);
         const refresh = documentData<RefreshTokenRecord & { active?: boolean }>(snapshot);
+
         if (
           !refresh
           || refresh.expiresAtMs <= input.nowMs
@@ -989,20 +1057,27 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         ) {
           throw new McpOAuthError('invalid_grant', 'The refresh token is invalid or expired.', 400, 'invalid_or_expired_refresh_token');
         }
+
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, refresh.uid, input.nowMs);
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, refresh.scopes, input.nowMs)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant is no longer valid.', 400, 'unavailable_grant');
         }
+
         const activeConnectionRef = connectionRef(refresh.uid, refresh.connectionId);
+
         const connection = documentData<McpConnection>(
           await transaction.get(activeConnectionRef),
         );
+
         const logicalConnectionId = buildMcpLogicalConnectionId(refresh.clientId);
+
         const logicalConnection = refresh.connectionId === logicalConnectionId
           ? connection
           : documentData<McpConnection>(
             await transaction.get(connectionRef(refresh.uid, logicalConnectionId)),
           );
+
         if (
           connection?.clientId !== refresh.clientId
           || !clientAuthBindingsMatch(connection?.clientAuth, input.clientAuth)
@@ -1013,22 +1088,28 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         ) {
           throw new McpOAuthError('invalid_grant', 'The MCP client binding is invalid.', 400, 'invalid_client_binding');
         }
+
         if (isSupersededLegacyConnection(refresh.connectionId, logicalConnection)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant was superseded.', 400, 'superseded_grant');
         }
+
         if (!isActiveMcpConnection(connection)) {
           throw new McpOAuthError('invalid_grant', 'The MCP connection is no longer active.', 400, 'inactive_connection');
         }
+
         if (!isCurrentMcpGrant(refresh.connectionId, connection, refresh.familyId)) {
           throw new McpOAuthError('invalid_grant', 'The authorization grant was superseded.', 400, 'superseded_grant');
         }
+
         if (refresh.active !== true) {
           markConnectionRevoked(transaction, activeConnectionRef, input.nowMs, {
             clearPendingAuthorization: false,
             revokedAtMs: connection.revokedAtMs,
           });
+
           return { refresh, replayed: true as const };
         }
+
         if (
           input.requestedScopes
           && input.requestedScopes.some(scope => !refresh.scopes.includes(scope))
@@ -1054,6 +1135,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'invalid_scope_dependencies',
           );
         }
+
         transaction.update(refreshRef, {
           active: false,
           rotatedAtMs: input.nowMs,
@@ -1089,8 +1171,10 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           lastUsedAtMs: input.nowMs,
           expireAt: FieldValue.delete(),
         });
+
         return { refresh, replayed: false as const };
       });
+
       if (outcome.replayed) {
         throw new McpOAuthError(
           'invalid_grant',
@@ -1099,6 +1183,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           'refresh_token_reuse',
         );
       }
+
       return outcome.refresh;
     },
 
@@ -1124,22 +1209,28 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           token.uid,
           nowMs,
         );
-        if (guard.shouldSkip) {
+
+        if (guard.shouldSkip || demoDenied(guard, token.scopes, nowMs)) {
           throw new McpBearerAuthenticationError(
             'user_deleted',
             'The MCP account is no longer available.',
           );
         }
+
         const rateLimit = documentData<{ count?: number }>(await transaction.get(rateLimitRef));
+
         const connection = documentData<McpConnection>(
           await transaction.get(activeConnectionRef),
         );
+
         const logicalConnectionId = buildMcpLogicalConnectionId(token.clientId);
+
         const logicalConnection = token.connectionId === logicalConnectionId
           ? connection
           : documentData<McpConnection>(
             await transaction.get(connectionRef(token.uid, logicalConnectionId)),
           );
+
         if (
           connection?.clientId !== token.clientId
           || (
@@ -1152,18 +1243,21 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'The MCP client binding is invalid.',
           );
         }
+
         if (isSupersededLegacyConnection(token.connectionId, logicalConnection)) {
           throw new McpBearerAuthenticationError(
             'superseded_connection',
             'The MCP connection was superseded.',
           );
         }
+
         if (!isActiveMcpConnection(connection)) {
           throw new McpBearerAuthenticationError(
             'inactive_connection',
             'The MCP connection is no longer active.',
           );
         }
+
         if (!isCurrentMcpGrant(token.connectionId, connection, token.grantId)) {
           throw new McpBearerAuthenticationError(
             'superseded_grant',
@@ -1177,10 +1271,13 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'The MCP connection no longer authorizes this access token.',
           );
         }
+
         const nextCount = Number(rateLimit?.count || 0) + 1;
+
         if (nextCount > MCP_REQUESTS_PER_MINUTE) {
           throw new McpOAuthError('temporarily_unavailable', 'The MCP request rate limit was exceeded.', 429);
         }
+
         transaction.set(rateLimitRef, {
           uid: token.uid,
           connectionId: token.connectionId,
@@ -1202,6 +1299,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
         .collection(MCP_OAUTH_COLLECTIONS.userConnections)
         .orderBy('createdAtMs', 'desc')
         .get();
+
       return snapshot.docs.map(doc => ({
         ...doc.data(),
         connectionId: doc.id,
@@ -1228,12 +1326,14 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
               MCP_OAUTH_COLLECTIONS.accessTokens,
               MCP_OAUTH_COLLECTIONS.refreshTokens,
             ];
+
           for (const collectionName of collectionOrder) {
             const candidate = documentData<AccessTokenRecord | RefreshTokenRecord>(
               await transaction.get(
                 collection(collectionName).doc(target.tokenHash),
               ),
             );
+
             if (
               !matchedToken
               && candidate
@@ -1247,6 +1347,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           if (!matchedToken) {
             return;
           }
+
           uid = matchedToken.uid;
           connectionId = matchedToken.connectionId;
           expectedClientId = target.clientId;
@@ -1261,49 +1362,63 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
           uid,
           nowMs,
         );
+
         if (guard.shouldSkip) {
           return;
         }
+
         const ref = connectionRef(uid, connectionId);
         const connection = await transaction.get(ref);
+
         if (!connection.exists) {
           return;
         }
+
         const current = documentData<McpConnection>(connection);
+
         if (!current || (expectedClientId !== null && current.clientId !== expectedClientId)) {
           return;
         }
+
         if (target.kind === 'token') {
           if (current.status === 'revoked' || current.revokedAtMs !== null) {
             return;
           }
+
           const tokenGrantId = matchedToken && 'familyId' in matchedToken
             ? matchedToken.familyId
             : matchedToken?.grantId;
+
           if (!isCurrentMcpGrant(connectionId, current, tokenGrantId)) {
             return;
           }
+
           markConnectionRevoked(transaction, ref, nowMs, {
             clearPendingAuthorization: false,
             revokedAtMs: current.revokedAtMs,
           });
+
           return;
         }
 
         const logicalConnectionId = buildMcpLogicalConnectionId(current.clientId);
+
         if (connectionId === logicalConnectionId) {
           markConnectionRevoked(transaction, ref, nowMs, {
             clearPendingAuthorization: true,
             revokedAtMs: current.revokedAtMs,
             supersedesLegacy: true,
           });
+
           return;
         }
 
         const logicalRef = connectionRef(uid, logicalConnectionId);
+
         const logicalConnection = documentData<McpConnection>(
           await transaction.get(logicalRef),
         );
+
         if (
           logicalConnection
           && logicalConnection.clientId !== current.clientId
@@ -1313,6 +1428,7 @@ export function buildFirestoreMcpOAuthStore(): McpOAuthStore {
             'The MCP connection identity is no longer valid.',
           );
         }
+
         markConnectionRevoked(transaction, ref, nowMs, {
           clearPendingAuthorization: true,
           revokedAtMs: current.revokedAtMs,
@@ -1393,17 +1509,21 @@ export function createPkceChallenge(verifier: string): string {
 
 function requireString(value: unknown, name: string, maxLength = 2048): string {
   const exact = typeof value === 'string' ? value : '';
+
   if (!exact || !exact.trim() || exact.length > maxLength) {
     throw new McpOAuthError('invalid_request', `${name} is required.`, 400, 'invalid_parameters');
   }
+
   return exact;
 }
 
 function requireOpaqueDocumentId(value: unknown, name: string): string {
   const exact = requireString(value, name, 256);
+
   if (!/^[A-Za-z0-9_-]+$/.test(exact)) {
     throw new McpOAuthError('invalid_request', `${name} is invalid.`);
   }
+
   return exact;
 }
 
@@ -1418,13 +1538,17 @@ function parsePublicHttpsDocumentUrl(
       errorMessage,
     );
   }
+
   let documentUrl: URL;
+
   try {
     documentUrl = new URL(value);
   } catch {
     throw new McpOAuthError('invalid_client', errorMessage);
   }
+
   const literalHostname = documentUrl.hostname.replace(/^\[|\]$/g, '');
+
   if (
     documentUrl.protocol !== 'https:'
     || (requirePath && documentUrl.pathname === '/')
@@ -1436,6 +1560,7 @@ function parsePublicHttpsDocumentUrl(
   ) {
     throw new McpOAuthError('invalid_client', errorMessage);
   }
+
   return documentUrl;
 }
 
@@ -1458,6 +1583,7 @@ function parseClientJwksUrl(jwksUri: string): URL {
 function requirePublicClientId(value: unknown): string {
   const clientId = requireString(value, 'client_id');
   parseClientMetadataDocumentUrl(clientId);
+
   return clientId;
 }
 
@@ -1483,12 +1609,14 @@ export function normalizeOAuthScopes(value: unknown): McpOAuthScope[] {
       `Only ${Object.values(MCP_OAUTH_SCOPES).join(', ')} can be requested.`,
     );
   }
+
   if (!hasValidMcpScopeDependencies(unique as McpOAuthScope[])) {
     throw new McpOAuthError(
       'invalid_scope',
       'Dependent permissions require their matching parent read permission.',
     );
   }
+
   return unique as McpOAuthScope[];
 }
 
@@ -1525,17 +1653,21 @@ function normalizeOAuthScopeParameter(value: unknown): McpOAuthScope[] {
   if (typeof value !== 'string') {
     throw new McpOAuthError('invalid_scope', 'OAuth scope must be a single space-delimited string.');
   }
+
   return normalizeOAuthScopes(value);
 }
 
 export function isPrivateAddress(address: string): boolean {
   const family = isIP(address);
+
   if (family === 4) {
     return NON_PUBLIC_IPV4_ADDRESSES.check(address, 'ipv4');
   }
+
   if (family === 6) {
     return NON_PUBLIC_IPV6_ADDRESSES.check(address, 'ipv6');
   }
+
   return true;
 }
 
@@ -1548,26 +1680,34 @@ export function createPinnedAddressLookup(
       { ...address },
     ])).values(),
   ];
+
   return (_hostname, options, callback) => {
     const requestedFamily = options.family === 'IPv4'
       ? 4
       : options.family === 'IPv6'
         ? 6
         : Number(options.family) || 0;
+
     const matchingAddresses = pinnedAddresses.filter(candidate => (
       requestedFamily === 0 || candidate.family === requestedFamily
     ));
+
     const address = matchingAddresses[0];
+
     if (!address) {
       const error = new Error('No pinned client metadata address is available.') as NodeJS.ErrnoException;
       error.code = 'ENOTFOUND';
       callback(error, '');
+
       return;
     }
+
     if (options.all) {
       callback(null, matchingAddresses);
+
       return;
     }
+
     callback(null, address.address, address.family);
   };
 }
@@ -1576,21 +1716,27 @@ function validateRedirectUri(value: string): URL {
   if (value !== value.trim()) {
     throw new McpOAuthError('invalid_client', 'Client metadata contains an invalid redirect URI.');
   }
+
   let uri: URL;
+
   try {
     uri = new URL(value);
   } catch {
     throw new McpOAuthError('invalid_client', 'Client metadata contains an invalid redirect URI.');
   }
+
   const isLoopback = uri.hostname === 'localhost'
     || uri.hostname === '127.0.0.1'
     || uri.hostname === '[::1]';
+
   if (uri.protocol !== 'https:' && !(isLoopback && uri.protocol === 'http:')) {
     throw new McpOAuthError('invalid_client', 'Redirect URIs must use HTTPS or an HTTP loopback address.');
   }
+
   if (uri.username || uri.password || uri.hash) {
     throw new McpOAuthError('invalid_client', 'Client redirect URIs cannot contain credentials or fragments.');
   }
+
   return uri;
 }
 
@@ -1608,6 +1754,7 @@ export function validateClientMetadataDocument(
   const metadata = value && typeof value === 'object'
     ? value as Partial<ClientMetadata>
     : null;
+
   if (
     !metadata
     || metadata.client_id !== clientId
@@ -1644,16 +1791,20 @@ export function validateClientMetadataDocument(
   }
 
   metadata.redirect_uris.forEach(validateRedirectUri);
+
   if (
     metadata.grant_types
     && !metadata.grant_types.includes('authorization_code')
   ) {
     throw new McpOAuthError('invalid_client', 'The client does not support the authorization code grant.');
   }
+
   if (metadata.response_types && !metadata.response_types.includes('code')) {
     throw new McpOAuthError('invalid_client', 'The client does not support authorization codes.');
   }
+
   const authMethod = metadata.token_endpoint_auth_method ?? 'none';
+
   if (authMethod !== 'none' && authMethod !== 'private_key_jwt') {
     throw new McpOAuthError(
       'invalid_client',
@@ -1679,6 +1830,7 @@ export function validateClientMetadataDocument(
         'private_key_jwt clients must publish an RS256 signing algorithm and JWKS URI.',
       );
     }
+
     parseClientJwksUrl(metadata.jwks_uri);
   }
 
@@ -1710,14 +1862,17 @@ async function fetchBoundedPublicJsonDocument(
   failureMessage: string,
 ): Promise<unknown> {
   const addresses = await lookup(documentUrl.hostname, { all: true, verbatim: true }).catch(() => []);
+
   if (!addresses.length || addresses.some(result => isPrivateAddress(result.address))) {
     throw new McpOAuthError('invalid_client', failureMessage);
   }
+
   const agent = new Agent({
     lookup: createPinnedAddressLookup(addresses),
   });
 
   let response;
+
   try {
     response = await fetch(documentUrl.toString(), {
       method: 'GET',
@@ -1733,9 +1888,11 @@ async function fetchBoundedPublicJsonDocument(
   } catch {
     throw new McpOAuthError('invalid_client', failureMessage);
   }
+
   if (!response.ok) {
     throw new McpOAuthError('invalid_client', failureMessage);
   }
+
   return response.json().catch(() => null);
 }
 
@@ -1756,6 +1913,7 @@ export function validateClientJwksDocument(value: unknown): ClientJwks {
   const candidate = value && typeof value === 'object'
     ? value as { keys?: unknown }
     : null;
+
   if (
     !candidate
     || !Array.isArray(candidate.keys)
@@ -1765,11 +1923,13 @@ export function validateClientJwksDocument(value: unknown): ClientJwks {
   ) {
     throw new McpOAuthError('invalid_client', 'The client authentication is invalid.');
   }
+
   return { keys: candidate.keys as ClientJwk[] };
 }
 
 export async function fetchClientJwksDocument(jwksUri: string): Promise<ClientJwks> {
   const jwksUrl = parseClientJwksUrl(jwksUri);
+
   return validateClientJwksDocument(await fetchBoundedPublicJsonDocument(
     jwksUrl,
     CLIENT_JWKS_MAX_BYTES,
@@ -1783,12 +1943,14 @@ function clientTokenEndpointAuthFromMetadata(
   if (metadata.token_endpoint_auth_method !== 'private_key_jwt') {
     return { method: 'none' };
   }
+
   if (
     metadata.token_endpoint_auth_signing_alg !== 'RS256'
     || typeof metadata.jwks_uri !== 'string'
   ) {
     throw new McpOAuthError('invalid_client', 'The client metadata document is invalid.');
   }
+
   return {
     method: 'private_key_jwt',
     jwksUri: metadata.jwks_uri,
@@ -1802,13 +1964,17 @@ function readStoredClientTokenEndpointAuth(
   if (value === undefined) {
     return undefined;
   }
+
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const candidate = value as Partial<ClientTokenEndpointAuth>;
+
   if (candidate.method === 'none') {
     return { method: 'none' };
   }
+
   if (
     candidate.method !== 'private_key_jwt'
     || candidate.signingAlg !== 'RS256'
@@ -1816,11 +1982,13 @@ function readStoredClientTokenEndpointAuth(
   ) {
     return null;
   }
+
   try {
     parseClientJwksUrl(candidate.jwksUri);
   } catch {
     return null;
   }
+
   return {
     method: 'private_key_jwt',
     jwksUri: candidate.jwksUri,
@@ -1832,9 +2000,11 @@ function requireStoredClientTokenEndpointAuth(
   value: unknown,
 ): ClientTokenEndpointAuth | undefined {
   const clientAuth = readStoredClientTokenEndpointAuth(value);
+
   if (clientAuth === null) {
     throw new McpOAuthError('invalid_grant', 'The authorization grant is invalid.');
   }
+
   return clientAuth;
 }
 
@@ -1855,15 +2025,19 @@ function decodeJwtObject(
   if (!/^[A-Za-z0-9_-]+$/.test(segment) || segment.length > CLIENT_ASSERTION_MAX_LENGTH) {
     throw rejectClientAuthentication(stage);
   }
+
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
   } catch {
     throw rejectClientAuthentication(stage);
   }
+
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw rejectClientAuthentication(stage);
   }
+
   return parsed as Record<string, unknown>;
 }
 
@@ -1890,6 +2064,7 @@ function isValidRsaSigningJwk(
   ) {
     return false;
   }
+
   return kid === null || key.kid === kid;
 }
 
@@ -1897,6 +2072,7 @@ function createRsaVerificationKey(key: ClientJwk) {
   try {
     const publicKey = createPublicKey({ key, format: 'jwk' });
     const modulusLength = publicKey.asymmetricKeyDetails?.modulusLength;
+
     if (
       publicKey.asymmetricKeyType !== 'rsa'
       || typeof modulusLength !== 'number'
@@ -1906,6 +2082,7 @@ function createRsaVerificationKey(key: ClientJwk) {
     ) {
       return null;
     }
+
     return publicKey;
   } catch {
     return null;
@@ -1919,6 +2096,7 @@ function validateClientAssertionClaims(
   nowMs: number,
 ): ClientAssertionClaims {
   const audience = value.aud;
+
   const validAudience = (
     typeof audience === 'string'
     && acceptedAudiences.includes(audience)
@@ -1930,6 +2108,7 @@ function validateClientAssertionClaims(
       && audience.every(item => typeof item === 'string')
       && audience.some(item => acceptedAudiences.includes(item))
     );
+
   if (
     value.iss !== clientId
     || value.sub !== clientId
@@ -1957,6 +2136,7 @@ function validateClientAssertionClaims(
   const expMs = (value.exp as number) * 1000;
   const iatMs = value.iat === undefined ? null : (value.iat as number) * 1000;
   const nbfMs = value.nbf === undefined ? null : (value.nbf as number) * 1000;
+
   if (
     expMs <= nowMs - CLIENT_ASSERTION_CLOCK_SKEW_MS
     || expMs > nowMs + CLIENT_ASSERTION_MAX_LIFETIME_MS
@@ -1973,6 +2153,7 @@ function validateClientAssertionClaims(
   ) {
     throw rejectClientAuthentication('claims');
   }
+
   return value as unknown as ClientAssertionClaims;
 }
 
@@ -1987,12 +2168,15 @@ async function authenticateTokenEndpointClient(
 ): Promise<void> {
   const assertion = params.client_assertion;
   const assertionType = params.client_assertion_type;
+
   if (clientAuth.method === 'none') {
     if (assertion !== undefined || assertionType !== undefined) {
       throw new McpOAuthError('invalid_client', 'The client authentication is invalid.');
     }
+
     return;
   }
+
   if (
     assertionType !== PRIVATE_KEY_JWT_ASSERTION_TYPE
     || typeof assertion !== 'string'
@@ -2013,14 +2197,19 @@ async function authenticateTokenEndpointClient(
   }
 
   const segments = assertion.split('.');
+
   if (segments.length !== 3 || segments.some(segment => !segment)) {
     throw rejectClientAuthentication('encoding');
   }
+
   const [encodedHeader, encodedPayload, encodedSignature] = segments;
+
   if (!/^[A-Za-z0-9_-]+$/.test(encodedSignature)) {
     throw rejectClientAuthentication('encoding');
   }
+
   const header = decodeJwtObject(encodedHeader, 'header');
+
   if (
     header.alg !== clientAuth.signingAlg
     || (header.typ !== undefined && header.typ !== 'JWT')
@@ -2029,31 +2218,40 @@ async function authenticateTokenEndpointClient(
   ) {
     throw rejectClientAuthentication('header');
   }
+
   const kid = typeof header.kid === 'string' && header.kid ? header.kid : null;
   let jwks: ClientJwks;
+
   try {
     jwks = await fetchClientJwks(clientAuth.jwksUri);
   } catch (error) {
     if (error instanceof McpOAuthError) {
       throw rejectClientAuthentication('jwks');
     }
+
     throw error;
   }
+
   const matchingKeys = jwks.keys.filter(key => isValidRsaSigningJwk(key, kid));
+
   if (matchingKeys.length !== 1) {
     throw rejectClientAuthentication('jwks');
   }
+
   const verificationKey = createRsaVerificationKey(matchingKeys[0]);
+
   if (!verificationKey) {
     throw rejectClientAuthentication('jwks');
   }
 
   let signature: Buffer;
+
   try {
     signature = Buffer.from(encodedSignature, 'base64url');
   } catch {
     throw rejectClientAuthentication('encoding');
   }
+
   const verified = (() => {
     try {
       return verifySignature(
@@ -2066,6 +2264,7 @@ async function authenticateTokenEndpointClient(
       return false;
     }
   })();
+
   if (!verified) {
     throw rejectClientAuthentication('signature');
   }
@@ -2076,6 +2275,7 @@ async function authenticateTokenEndpointClient(
     acceptedAudiences,
     nowMs,
   );
+
   try {
     await store.consumeClientAssertion({
       assertionId: hashOpaqueValue(
@@ -2091,6 +2291,7 @@ async function authenticateTokenEndpointClient(
     if (error instanceof McpOAuthError && error.code === 'invalid_client') {
       throw rejectClientAuthentication('replay');
     }
+
     throw error;
   }
 }
@@ -2126,16 +2327,20 @@ export function createMcpOAuthService(
     now: () => Date.now(),
     randomToken: randomOpaqueValue,
   };
+
   const { store } = resolvedDependencies;
   const fetchClientJwks = dependencies?.fetchClientJwks || fetchClientJwksDocument;
+
   const resolveStoredClientAuth = async (
     stored: unknown,
     clientId: string,
   ): Promise<ClientTokenEndpointAuth> => {
     const storedClientAuth = requireStoredClientTokenEndpointAuth(stored);
+
     if (storedClientAuth !== undefined) {
       return storedClientAuth;
     }
+
     // One-time migration for grants created before client authentication was
     // persisted: resolve their authoritative current CIMD method before the
     // token exchange. This preserves public clients while preventing legacy
@@ -2160,9 +2365,11 @@ export function createMcpOAuthService(
         nowMs,
       });
       const metadata = await resolvedDependencies.fetchClientMetadata(clientId);
+
       if (!metadata.redirect_uris.includes(redirectUri)) {
         throw new McpOAuthError('invalid_client', 'redirect_uri is not registered by the client metadata document.');
       }
+
       const redirectHost = validateRedirectUri(redirectUri).host;
       const verifiedChatGptClient = isVerifiedChatGptClient(clientId, redirectUri, metadata);
       const useDefaultScopes = params.scope === undefined && verifiedChatGptClient;
@@ -2175,6 +2382,7 @@ export function createMcpOAuthService(
       let codeChallenge: string;
       let audience: string;
       let scopes: McpOAuthScope[];
+
       try {
         rejectRepeatedOAuthParameters(params);
 
@@ -2193,20 +2401,25 @@ export function createMcpOAuthService(
         if (params.response_type === undefined || params.response_type === null || params.response_type === '') {
           throw new McpOAuthError('invalid_request', 'response_type is required.');
         }
+
         if (params.response_type !== 'code') {
           throw new McpOAuthError(
             'unsupported_response_type',
             'Only response_type=code is supported.',
           );
         }
+
         if (params.code_challenge_method !== 'S256') {
           throw new McpOAuthError('invalid_request', 'PKCE with code_challenge_method=S256 is required.');
         }
+
         codeChallenge = requireString(params.code_challenge, 'code_challenge', 128);
         audience = requireString(params.resource, 'resource');
+
         if (audience !== `${baseUrl}/mcp`) {
           throw new McpOAuthError('invalid_request', 'The resource does not identify this MCP server.');
         }
+
         if (!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
           throw new McpOAuthError('invalid_request', 'The PKCE code challenge is invalid.');
         }
@@ -2218,18 +2431,23 @@ export function createMcpOAuthService(
         if (!(error instanceof McpOAuthError)) {
           throw error;
         }
+
         const redirect = new URL(redirectUri);
         redirect.searchParams.set('error', error.code);
+
         if (state !== null) {
           redirect.searchParams.set('state', state);
         }
+
         throw new McpOAuthAuthorizationRedirectError(
           error.code,
           error.message,
           redirect.toString(),
         );
       }
+
       const requestId = resolvedDependencies.randomToken(24);
+
       const record: AuthorizationRequestRecord = {
         requestId,
         clientId,
@@ -2255,6 +2473,7 @@ export function createMcpOAuthService(
       }
 
       await store.saveAuthorizationRequest(record);
+
       return {
         requestId,
         consentUrl: `${baseUrl}/mcp/authorize?request_id=${encodeURIComponent(requestId)}`,
@@ -2265,6 +2484,7 @@ export function createMcpOAuthService(
       const request = await store.getAuthorizationRequest(
         requireOpaqueDocumentId(requestId, 'request_id'),
       );
+
       if (
         !request
         || request.status !== 'pending'
@@ -2272,6 +2492,7 @@ export function createMcpOAuthService(
       ) {
         throw new McpOAuthError('invalid_request', 'The authorization request is invalid or expired.');
       }
+
       return {
         requestId: request.requestId,
         clientName: request.clientName,
@@ -2294,17 +2515,21 @@ export function createMcpOAuthService(
     }) {
       const requestId = requireOpaqueDocumentId(input.requestId, 'request_id');
       const nowMs = resolvedDependencies.now();
+
       if (!input.approved) {
         const request = await store.denyAuthorization(requestId, nowMs);
         const redirect = new URL(request.redirectUri);
         redirect.searchParams.set('error', 'access_denied');
+
         if (request.state !== null) {
           redirect.searchParams.set('state', request.state);
         }
+
         return { redirectUri: redirect.toString() };
       }
 
       const request = await store.getAuthorizationRequest(requestId);
+
       if (!request || request.status !== 'pending' || request.expiresAtMs <= nowMs) {
         throw new McpOAuthError('invalid_request', 'The authorization request is invalid or expired.');
       }
@@ -2312,6 +2537,7 @@ export function createMcpOAuthService(
       if (request.requiresExplicitScopeSelection && !Array.isArray(input.grantedScopes)) {
         throw new McpOAuthError('invalid_scope', 'Explicit permission selection is required for this authorization request.');
       }
+
       // Legacy consent requests may omit the selection. Preserve their existing
       // permissions, but never implicitly opt them into authored notes, descriptions or planning data.
       const grantedScopes = normalizeOAuthScopes(input.grantedScopes
@@ -2326,11 +2552,14 @@ export function createMcpOAuthService(
           && scope !== MCP_OAUTH_SCOPES.TrainingDeliveryWrite
           && scope !== MCP_OAUTH_SCOPES.ActivityDescriptionsRead
           && scope !== MCP_OAUTH_SCOPES.EventsWrite));
+
       if (grantedScopes.some(scope => !request.scopes.includes(scope))) {
         throw new McpOAuthError('invalid_scope', 'A scope was not included in the original request.');
       }
+
       const rawCode = resolvedDependencies.randomToken();
       const connectionId = buildMcpLogicalConnectionId(request.clientId);
+
       const codeRecord: AuthorizationCodeRecord = {
         uid: input.uid,
         connectionId,
@@ -2373,9 +2602,11 @@ export function createMcpOAuthService(
       });
       const redirect = new URL(request.redirectUri);
       redirect.searchParams.set('code', rawCode);
+
       if (request.state !== null) {
         redirect.searchParams.set('state', request.state);
       }
+
       return { redirectUri: redirect.toString() };
     },
 
@@ -2386,16 +2617,20 @@ export function createMcpOAuthService(
       const redirectUri = requireString(params.redirect_uri, 'redirect_uri');
       const verifier = requireString(params.code_verifier, 'code_verifier', 128);
       const audience = requireString(params.resource, 'resource');
+
       if (audience !== `${baseUrl}/mcp`) {
         throw new McpOAuthError('invalid_grant', 'The token audience is invalid.', 400, 'invalid_audience');
       }
+
       if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) {
         throw new McpOAuthError('invalid_grant', 'The PKCE verifier is invalid.', 400, 'invalid_pkce_verifier');
       }
+
       const nowMs = resolvedDependencies.now();
       const codeHash = hashOpaqueValue(code);
       const codeChallenge = createPkceChallenge(verifier);
       const storedCode = await store.getAuthorizationCode(codeHash);
+
       if (
         !storedCode
         || storedCode.expiresAtMs <= nowMs
@@ -2432,6 +2667,7 @@ export function createMcpOAuthService(
       const rawRefreshToken = resolvedDependencies.randomToken();
       const familyId = resolvedDependencies.randomToken(18);
       const placeholderScopes: McpOAuthScope[] = [];
+
       const codeRecord = await store.exchangeAuthorizationCode({
         codeHash,
         clientId,
@@ -2464,6 +2700,7 @@ export function createMcpOAuthService(
         },
         nowMs,
       });
+
       // The Firestore store fills token ownership from the code transactionally.
       // In-memory/custom stores return the authoritative code record used here.
       return {
@@ -2480,15 +2717,19 @@ export function createMcpOAuthService(
       const rawRefreshToken = requireString(params.refresh_token, 'refresh_token');
       const clientId = requireString(params.client_id, 'client_id');
       const audience = requireString(params.resource, 'resource');
+
       if (audience !== `${baseUrl}/mcp`) {
         throw new McpOAuthError('invalid_grant', 'The token audience is invalid.', 400, 'invalid_audience');
       }
+
       const requestedScopes = params.scope === undefined || params.scope === null || params.scope === ''
         ? null
         : normalizeOAuthScopeParameter(params.scope);
+
       const nowMs = resolvedDependencies.now();
       const refreshTokenHash = hashOpaqueValue(rawRefreshToken);
       const storedRefresh = await store.getRefreshToken(refreshTokenHash);
+
       if (
         !storedRefresh
         || storedRefresh.expiresAtMs <= nowMs
@@ -2497,10 +2738,12 @@ export function createMcpOAuthService(
       ) {
         throw new McpOAuthError('invalid_grant', 'The refresh token is invalid or expired.', 400, 'invalid_or_expired_refresh_token');
       }
+
       const clientAuth = await resolveStoredClientAuth(
         storedRefresh.clientAuth,
         clientId,
       );
+
       await authenticateTokenEndpointClient(
         params,
         clientId,
@@ -2513,6 +2756,7 @@ export function createMcpOAuthService(
       const nextRawAccessToken = resolvedDependencies.randomToken();
       const nextRawRefreshToken = resolvedDependencies.randomToken();
       const placeholderScopes = requestedScopes || [];
+
       const refresh = await store.exchangeRefreshToken({
         refreshTokenHash,
         clientId,
@@ -2581,37 +2825,45 @@ export function createMcpOAuthService(
       const tokenHash = hashOpaqueValue(requireString(rawToken, 'access_token'));
       const token = await store.getAccessToken(tokenHash);
       const nowMs = resolvedDependencies.now();
+
       if (!token || token.expiresAtMs <= nowMs || token.audience !== audience) {
         throw new McpBearerAuthenticationError(
           'invalid_or_expired_access_token',
           'The access token is invalid or expired.',
         );
       }
+
       if (!hasValidMcpScopeDependencies(token.scopes)) {
         throw new McpBearerAuthenticationError(
           'invalid_scope_dependencies',
           'The access token contains an invalid dependent scope.',
         );
       }
+
       const connection = await store.getConnection(token.uid, token.connectionId);
+
       if (!isActiveMcpConnection(connection)) {
         throw new McpBearerAuthenticationError(
           'inactive_connection',
           'The MCP connection is no longer active.',
         );
       }
+
       if (connection.clientId !== token.clientId) {
         throw new McpBearerAuthenticationError(
           'invalid_client_binding',
           'The MCP client binding is invalid.',
         );
       }
+
       const logicalConnectionId = buildMcpLogicalConnectionId(token.clientId);
+
       if (token.connectionId !== logicalConnectionId) {
         const logicalConnection = await store.getConnection(
           token.uid,
           logicalConnectionId,
         );
+
         if (
           logicalConnection
           && logicalConnection.clientId !== token.clientId
@@ -2621,6 +2873,7 @@ export function createMcpOAuthService(
             'The MCP client binding is invalid.',
           );
         }
+
         if (isSupersededLegacyConnection(token.connectionId, logicalConnection)) {
           throw new McpBearerAuthenticationError(
             'superseded_connection',
@@ -2628,6 +2881,7 @@ export function createMcpOAuthService(
           );
         }
       }
+
       if (!isCurrentMcpGrant(token.connectionId, connection, token.grantId)) {
         throw new McpBearerAuthenticationError(
           'superseded_grant',
@@ -2641,7 +2895,9 @@ export function createMcpOAuthService(
           'The MCP connection no longer authorizes this access token.',
         );
       }
+
       await store.recordAuthorizedRequest(token, nowMs);
+
       return {
         uid: token.uid,
         clientId: token.clientId,
@@ -2653,6 +2909,7 @@ export function createMcpOAuthService(
 
     async listConnections(uid: string) {
       const connections = await store.listConnections(uid);
+
       const supersedingClientIds = new Set(
         connections
           .filter(connection => (
@@ -2661,6 +2918,7 @@ export function createMcpOAuthService(
           ))
           .map(connection => connection.clientId),
       );
+
       return connections.filter(connection => (
         isActiveMcpConnection(connection)
         && (
@@ -2709,12 +2967,15 @@ async function cleanupMcpOAuthQuery(
       MCP_OAUTH_CLEANUP_PAGE_SIZE,
       maxDocuments - deletedCount,
     );
+
     const snapshot = await baseQuery.limit(pageSize + 1).get();
+
     if (snapshot.empty) {
       return { deletedCount, hasMore: false };
     }
 
     const docsToDelete = snapshot.docs.slice(0, pageSize);
+
     for (
       let index = 0;
       index < docsToDelete.length;
@@ -2725,13 +2986,16 @@ async function cleanupMcpOAuthQuery(
           .slice(index, index + MCP_OAUTH_CLEANUP_DELETE_CONCURRENCY)
           .map(doc => deleteDocument(doc.ref)),
       );
+
       const failedDelete = results.find(
         (result): result is PromiseRejectedResult => result.status === 'rejected',
       );
+
       if (failedDelete) {
         throw failedDelete.reason;
       }
     }
+
     deletedCount += docsToDelete.length;
 
     if (snapshot.docs.length <= pageSize) {
@@ -2747,6 +3011,7 @@ export async function cleanupMcpOAuthStateForUser(
   deleteDocument?: (ref: admin.firestore.DocumentReference) => Promise<unknown>,
 ): Promise<void> {
   const db = admin.firestore();
+
   const queries: admin.firestore.Query[] = [
     db.collection(MCP_OAUTH_COLLECTIONS.authorizationRequests).where('uid', '==', uid),
     db.collection(MCP_OAUTH_COLLECTIONS.authorizationCodes).where('uid', '==', uid),
@@ -2755,19 +3020,25 @@ export async function cleanupMcpOAuthStateForUser(
     db.collection(MCP_OAUTH_COLLECTIONS.rateLimits).where('uid', '==', uid),
     db.collection('users').doc(uid).collection(MCP_OAUTH_COLLECTIONS.userConnections),
   ];
+
   let deletedCount = 0;
 
   for (let index = 0; index < queries.length; index += 1) {
     const remainingBudget = MCP_OAUTH_CLEANUP_MAX_DOCUMENTS - deletedCount;
+
     if (remainingBudget === 0) {
       const remainingSnapshot = await queries[index].limit(1).get();
+
       if (!remainingSnapshot.empty) {
         throw new McpOAuthCleanupIncompleteError(deletedCount);
       }
+
       continue;
     }
+
     const result = await cleanupMcpOAuthQuery(queries[index], remainingBudget, deleteDocument ?? (ref => db.recursiveDelete(ref)));
     deletedCount += result.deletedCount;
+
     if (result.hasMore) {
       throw new McpOAuthCleanupIncompleteError(deletedCount);
     }

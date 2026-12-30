@@ -1,24 +1,33 @@
 name: Testing
 
-# Internal PR commits are tested on push, and the resulting check is attached to
-# the same commit shown by the PR. Develop is tested by the beta workflow so its
-# successful result can gate deployment without a duplicate pull-request run.
-# Fork pushes do not reach this repository, so their PRs need a separate path.
+# Ordinary internal PR commits retain push coverage. Potential version bumps
+# defer testing to the PR so its complete diff can be verified against its base.
+# Deployments on protected branches always use the full reusable test gate.
 on:
   push:
     branches-ignore:
       - develop
       - main
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
   pull-requests: read
 
 jobs:
+  classify:
+    uses: ./.github/workflows/_classify-version-change.yml
+
   run-tests:
-    # A skipped internal PR must not publish the required push check's name.
-    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 'Internal PR - covered by push' || 'run-tests' }}
-    if: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
+    needs: classify
+    # Skipped callers never publish the protected check's name.
+    name: ${{ needs.classify.result == 'success' && (needs.classify.outputs.route == 'covered' || needs.classify.outputs.route == 'version') && 'Full tests - covered by another route' || 'run-tests' }}
+    if: ${{ always() && (needs.classify.result != 'success' || (needs.classify.outputs.route != 'covered' && needs.classify.outputs.route != 'version')) }}
     uses: ./.github/workflows/_run-tests.yml
+
+  validate-version:
+    needs: classify
+    name: ${{ needs.classify.result == 'success' && needs.classify.outputs.route == 'version' && 'run-tests' || 'Version-only validation - not applicable' }}
+    if: ${{ needs.classify.result == 'success' && needs.classify.outputs.route == 'version' }}
+    uses: ./.github/workflows/_validate-version-only.yml

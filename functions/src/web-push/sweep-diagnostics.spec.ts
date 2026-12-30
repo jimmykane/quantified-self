@@ -42,6 +42,7 @@ describe('notification sweep error-code privacy', () => {
     const error = { code: 14, message: 'private-message-canary', stack: 'private-stack-canary',
       endpoint: 'https://web.push.apple.com/private-endpoint-canary', payload: 'private-payload-canary',
       toJSON: () => { throw new Error('private-json-canary'); } };
+
     expect(notificationSweepErrorCode(error)).toBe('unavailable');
     expect(notificationSweepErrorCode({ get code() { throw new Error('private-getter-canary'); } })).toBe('unknown');
   });

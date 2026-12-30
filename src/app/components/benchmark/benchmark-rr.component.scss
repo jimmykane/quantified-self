@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 @use '@angular/material' as mat;
 
 :host { display: block; min-width: 0; }
@@ -21,7 +23,7 @@
 .rr-metrics-legend dt, .rr-metrics-legend dd { white-space: nowrap; }
 .rr-metrics-legend dt { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .rr-metrics-legend dd { margin: 0; }
-.rr-value { display: block; font: 600 .875rem 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.rr-value { display: block; font: 600 .875rem var(--qs-font-numeric); font-variant-numeric: tabular-nums; }
 .rr-table-scroll { overflow-x: auto; max-width: 100%; }
 .rr-table-scroll:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: -2px; }
 .rr-table-hint { display: none; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
@@ -36,7 +38,7 @@
 .rr-chart { width: 100%; height: var(--event-chart-panel-height, 300px); min-width: 0; touch-action: pan-y pinch-zoom; }
 .rr-dfa-chart { height: 220px; }
 .rr-plot-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 var(--space-1); }
-.rr-plot-heading h3 { margin: 0; font: 600 1.1rem 'Barlow Condensed', sans-serif; }
+.rr-plot-heading h3 { margin: 0; font: 600 1.1rem var(--qs-font-numeric); }
 .rr-marker-legend { display: flex; flex-wrap: wrap; gap: 6px var(--space-3); color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .rr-marker-legend > span { display: flex; align-items: center; gap: 5px; }
 .rr-marker-legend i { display: inline-block; width: 6px; height: 6px; border-radius: var(--radius-circle); }
@@ -74,7 +76,7 @@
 .rr-poincare-fullscreen .rr-poincare-chart { flex: 1 0 240px; max-width: none; height: 0; aspect-ratio: auto; }
 .rr-poincare-fullscreen .rr-poincare-legend { flex: 0 0 auto; }
 .rr-poincare-legend { justify-content: center; margin-bottom: var(--space-2); }
-.rr-poincare-legend mat-icon { width: 14px; height: 14px; font-size: 14px; }
+.rr-poincare-legend mat-icon { @include icons.size(var(--qs-icon-size-xs)); }
 .rr-unflagged-key { background: var(--mat-sys-on-surface-variant); }
 .rr-poincare-legend .rr-equal-key { width: 16px; height: 0; border-top: 1px dashed var(--mat-sys-on-surface-variant); border-radius: 0; }
 .rr-poincare-inspector { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); border-top: 1px solid var(--mat-sys-outline-variant); }

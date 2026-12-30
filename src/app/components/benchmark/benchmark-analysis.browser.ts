@@ -1,13 +1,14 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { ActivityTypes, AppThemes, EventImporterJSON, FileType, Privacy, Stream, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, of } from 'rxjs';
 import { MaterialModule } from '../../modules/material.module';
-import { provideRouter, RouterOutlet, RouteReuseStrategy } from '@angular/router';
+import { provideRouter, RouterLink, RouterOutlet, RouteReuseStrategy } from '@angular/router';
 import { ComparisonRouteReuseStrategy } from '../../resolvers/comparison-route-reuse.strategy';
 import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from '../../helpers/benchmark-report-route.helper';
+import { handleAndroidBackOverlay } from '../../helpers/android-webview.helper';
 import { BenchmarkWorkspaceComponent } from './benchmark-workspace.component';
 import { AppEventSummaryTabsLocalStorageService } from '../../services/storage/app.event-summary-tabs.local.storage.service';
 import { AppEventReprocessService } from '../../services/app.event-reprocess.service';
@@ -28,6 +29,7 @@ import { AppThemeService } from '../../services/app.theme.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppEventService } from '../../services/app.event.service';
+import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppActivityCursorService } from '../../services/activity-cursor/app-activity-cursor.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
 import { LoggerService } from '../../services/logger.service';
@@ -57,8 +59,8 @@ const recordings = names.map((_, device) => {
 // SAFETY: Sports Lib imports the synthetic JSON into complete event and activity models.
 
 const event: AppEventInterface = EventImporterJSON.getEventFromJSON({
-  name: 'Synthetic four-device run', startDate: startMs, endDate: startMs + duration * 1000, srcFileType: FileType.FIT,
-  description: null, privacy: Privacy.Private, isMerge: true, stats: { Distance: 1080, Duration: duration }, activities: names.map((name, index) => ({ name, startDate: startMs,
+  name: 'New Event', startDate: startMs, endDate: startMs + duration * 1000, srcFileType: FileType.FIT,
+  description: null, privacy: Privacy.Private, isMerge: true, stats: { Distance: 1080, Duration: duration }, activities: names.map((name, index) => ({ name: index === 0 ? 'New Event' : name, startDate: startMs,
     endDate: startMs + duration * 1000, type: ActivityTypes.Running, powerMeter: true, trainer: false, creator: { name, devices: [] }, stats: { Distance: 1080 + index * 10, Duration: duration }, laps: [], events: [], intensityZones: [], streams: Object.entries(recordings[index].streams).map(([type, data]) => ({ type, data })) })),
 } as Parameters<typeof EventImporterJSON.getEventFromJSON>[0]).setID('synthetic-comparison');
 
@@ -85,7 +87,8 @@ for (const result of Object.values(previousPairs)) result.timestamp = new Date(r
 event.benchmarkResults = previousPairs;
 
 let generated = Number(sessionStorage.getItem('benchmark-fixture-requests') || '0');
-let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
+let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-model-generations') || '0');
+let successfulGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
 
 const terminalReceipts = new Set<string>();
 let saved: BenchmarkSavedAnalysis | null = benchmarkSavedAnalysisSchema.safeParse(JSON.parse(sessionStorage.getItem('benchmark-fixture-analysis') || 'null')).data ?? null;
@@ -154,7 +157,7 @@ const service = {
 
     modelGenerations++;
     document.body.dataset['modelGenerations'] = String(modelGenerations);
-    sessionStorage.setItem('benchmark-fixture-credits', String(modelGenerations));
+    sessionStorage.setItem('benchmark-fixture-model-generations', String(modelGenerations));
 
     if (outcome === 'terminal') {
       terminalReceipts.add(request.requestId);
@@ -171,6 +174,8 @@ const service = {
         metrics: request.evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [request.evidence.findings.find(item => item.type === metric.type)!.id], interpretation: 'Compare the recorded values and available evidence.' })),
         findings: ordered.map(item => ({ id: item.id, interpretation: 'Inspect the measured differences and relevant coverage.' })),
       }) };
+    successfulGenerations++;
+    sessionStorage.setItem('benchmark-fixture-credits', String(successfulGenerations));
     savedStatus$.next(true);
     sessionStorage.setItem('benchmark-fixture-analysis', JSON.stringify(saved));
     document.body.dataset['savedRequestId'] = saved.requestId;
@@ -191,14 +196,40 @@ class BenchmarkBrowserEventComponent {
   readonly units = getDefaultUserUnitSettings();
 }
 
-@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
-class BenchmarkBrowserComponent {}
+@Component({ selector: 'app-benchmark-browser-list', standalone: true, imports: [RouterLink],
+  template: `<a id="open-event" [routerLink]="eventLink">Open comparison</a>
+    <button id="open-analysis" (click)="openAnalysis()">Open AI analysis</button>` })
+class BenchmarkBrowserListComponent {
+  private readonly flow = inject(AppBenchmarkFlowService);
+  readonly eventLink = ['/user', user.uid, 'event', event.getID()];
+
+  openAnalysis(): void { void this.flow.openAnalysis({ event, user, analysisOwnerUid: user.uid }); }
+}
+
+@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />',
+  host: { '(window:qs-android-back)': 'onAndroidBack($event)' } })
+class BenchmarkBrowserComponent {
+  onAndroidBack(event: Event): void { handleAndroidBackOverlay(document, event); }
+}
 
 document.querySelector('app-benchmark-browser')?.parentElement?.classList.remove('qs-workspace-page');
 
+async function waitForShortcutActivationToExpire(): Promise<boolean> {
+  if (document.body.dataset['delayReportNavigation'] !== 'true') return true;
+  delete document.body.dataset['delayReportNavigation'];
+  document.body.dataset['reportActivationStarted'] = String(navigator.userActivation.isActive);
+  const deadline = performance.now() + 15000;
+
+  while (navigator.userActivation.isActive && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
+  document.body.dataset['reportActivationFinished'] = String(navigator.userActivation.isActive);
+
+  return true;
+}
+
 bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(), provideRouter([
   { path: '', pathMatch: 'full', redirectTo: 'user/synthetic-owner/event/synthetic-comparison' },
-  { path: BENCHMARK_ANALYSIS_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'analysis' } },
+  { path: 'activities', component: BenchmarkBrowserListComponent },
+  { path: BENCHMARK_ANALYSIS_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'analysis' }, canActivate: [waitForShortcutActivationToExpire] },
   { path: BENCHMARK_REPORT_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'report' } },
   { path: 'user/:userID/event/:eventID', component: BenchmarkBrowserEventComponent },
 ]), { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
@@ -256,7 +287,7 @@ bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(
   { provide: AppDeviceColorPreferenceService, useValue: { deviceColorByName: signal({}) } },
   { provide: AppEventColorService, useValue: { getActivityColor: (_activities: unknown[], activity: { getID(): string }) => colors[Number(activity.getID().split('-')[1]) - 1], getColorForActivityTypeByActivityTypeGroup: () => colors[0], getDifferenceColor: () => colors[0] } },
   { provide: BenchmarkAnalysisService, useValue: service },
-  { provide: AssistantQuotaService, useValue: { loadQuotaStatus: async () => ({ remainingCount: 20 - modelGenerations }) } },
+  { provide: AssistantQuotaService, useValue: { loadQuotaStatus: async () => ({ remainingCount: 20 - successfulGenerations }) } },
   { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
   { provide: AppHapticsService, useValue: { selection() {}, success() {}, error() {} } },
 

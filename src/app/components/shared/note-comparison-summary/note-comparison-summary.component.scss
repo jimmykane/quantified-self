@@ -5,7 +5,7 @@
 .comparison-change dt { min-width: 0; }
 .comparison-change dt > strong { display: block; font: var(--mat-sys-label-large); }
 .comparison-change dd { margin: 0; text-align: end; }
-.comparison-number { display: block; font: 600 24px / 1.2 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.comparison-number { display: block; font: 600 24px / 1.2 var(--qs-font-numeric); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; margin-block: 12px; }
 .comparison-table th, .comparison-table td { text-align: start; }
 .comparison-table thead th { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); padding: 8px 8px 12px 0; }

@@ -36,6 +36,7 @@ export class ProviderWorkoutMappingError extends Error {
         const reason = code === 'unsupported'
             ? 'cannot be represented'
             : 'requires explicit degradation approval';
+
         super(`${provider} workout ${reason}: ${issues.map(issue => `${issue.path}: ${issue.message}`).join('; ')}`);
         this.name = 'ProviderWorkoutMappingError';
         this.code = code;
@@ -51,9 +52,11 @@ export function createStableProviderExternalId(
     if (sourceWorkoutId.trim().length === 0) {
         throw new Error('A non-empty source workout ID is required.');
     }
+
     const digest = createHash('sha256')
         .update(`${provider}\u0000${sourceWorkoutId}`, 'utf8')
         .digest('base64url');
+
     return `qs-${provider}-${digest}`;
 }
 
@@ -69,10 +72,13 @@ export function createStableProviderIntegerId(
     if (sourceId.trim().length === 0) {
         throw new Error('A non-empty source ID is required.');
     }
+
     const digest = createHash('sha256')
         .update(`${provider}\u0000integer\u0000${sourceId}`, 'utf8')
         .digest();
+
     const value = digest.readUInt32BE(0) & 0x7fffffff;
+
     return value === 0 ? 1 : value;
 }
 
@@ -106,10 +112,12 @@ export function resolveProviderSerializationIssuesV1(params: {
     strength?: StrengthWorkoutDetailsV1;
 }): Pick<ProviderSerializationResultV1<never>, 'provider' | 'level' | 'issues'> {
     const assessment = assessPlannedWorkoutProviderMappingV1(params.provider, params.structure, params.strength);
+
     const issues: ProviderSerializationIssueV1[] = [
         ...assessment.issues.map((issue: PlannedWorkoutProviderMappingIssueV1) => ({ ...issue })),
         ...(params.additionalIssues ?? []),
     ];
+
     const level: PlannedWorkoutProviderMappingLevel = issues.some(issue => issue.severity === 'unsupported')
         ? 'unsupported'
         : issues.some(issue => issue.severity === 'degraded')
@@ -119,6 +127,7 @@ export function resolveProviderSerializationIssuesV1(params: {
     if (level === 'unsupported') {
         throw new ProviderWorkoutMappingError(params.provider, 'unsupported', issues);
     }
+
     if (level === 'degraded' && !params.allowDegraded) {
         throw new ProviderWorkoutMappingError(params.provider, 'degradation-confirmation-required', issues);
     }

@@ -86,6 +86,7 @@ export const cleanupStripeCustomer = onCall({
     try {
         // 2. Get current Stripe ID
         const docSnap = await userRef.get();
+
         if (!docSnap.exists) {
             return { success: false, message: 'No customer record found.' };
         }
@@ -103,6 +104,7 @@ export const cleanupStripeCustomer = onCall({
 
         try {
             const customer = await stripe.customers.retrieve(stripeId);
+
             if (customer.deleted) {
                 customerDeleted = true;
                 logger.info(`Stripe customer ${stripeId} for user ${uid} is marked as deleted.`);
@@ -125,6 +127,7 @@ export const cleanupStripeCustomer = onCall({
                 stripeLink: FieldValue.delete()
             });
             logger.info(`Successfully cleaned up stale Stripe ID for user ${uid}.`);
+
             return { success: true, cleaned: true };
         }
 
@@ -132,6 +135,7 @@ export const cleanupStripeCustomer = onCall({
 
     } catch (error) {
         logger.error('cleanupStripeCustomer error:', error);
+
         if (error instanceof HttpsError) throw error;
         throw new HttpsError('internal', 'Cleanup process failed.');
     }

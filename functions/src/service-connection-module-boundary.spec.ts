@@ -9,6 +9,7 @@ function moduleSurface(relativePath: string): { dependencies: string[]; identifi
   const dependencies: string[] = [];
   const identifiers: string[] = [];
   const exports: string[] = [];
+
   for (const node of source.statements) {
     if (ts.isExportDeclaration(node)) {
       if (node.exportClause && ts.isNamedExports(node.exportClause)) {
@@ -29,15 +30,19 @@ function moduleSurface(relativePath: string): { dependencies: string[]; identifi
       }
     }
   }
+
   function visit(node: ts.Node): void {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
       && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       dependencies.push(node.moduleSpecifier.text);
     }
+
     if (ts.isIdentifier(node)) identifiers.push(node.text);
     ts.forEachChild(node, visit);
   }
+
   visit(source);
+
   return { dependencies, identifiers, exports };
 }
 

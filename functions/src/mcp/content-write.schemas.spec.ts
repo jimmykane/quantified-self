@@ -53,7 +53,9 @@ describe('MCP focused content-write inputs', () => {
       noteRef: 'opaque-note',
       expectedRevision: 2,
     };
+
     expect(MCP_CONTENT_WRITE_INPUTS.update_timeline_note.safeParse(complete).success).toBe(true);
+
     for (const field of ['details', 'showOnCharts', 'color'] as const) {
       const incomplete = { ...complete };
       delete incomplete[field];

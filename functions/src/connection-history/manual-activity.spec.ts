@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const pushMock = vi.hoisted(() => ({ template: vi.fn() }));
+
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: pushMock.template }) }));
+
 const mocks = vi.hoisted(() => ({ rows: new Map<string, Record<string, any>>(), rejectCommit: false, retryTransaction: false,
   onRetry: undefined as (() => void) | undefined }));
+
 vi.mock('../token-refresh-coordinator', () => ({ ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD: 'activeOAuthCredentialGeneration' }));
+
 vi.mock('firebase-admin', () => {
   const doc = (path: string): any => ({ path, collection: (name: string) => collection(`${path}/${name}`) });
   const collection = (path: string) => ({ doc: (id: string) => doc(`${path}/${id}`),
@@ -41,6 +47,7 @@ vi.mock('firebase-admin', () => {
     }
   } }) };
 });
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { startManualActivityHistory } from './manual-activity';
 import type { ConnectionHistoryRun } from './model';
@@ -50,8 +57,10 @@ import * as admin from 'firebase-admin';
 const now = Date.parse('2026-10-21T12:00:00Z');
 const start = new Date('2026-09-01T21:00:00.000Z'), end = new Date('2026-10-20T20:59:59.999Z');
 const metaPath = (service: ServiceNames) => `users/owner/meta/${service}`;
+
 const providerFields = { [ServiceNames.GarminAPI]: 'userID', [ServiceNames.SuuntoApp]: 'userName',
   [ServiceNames.COROSAPI]: 'openId', [ServiceNames.WahooAPI]: 'wahooUserID' };
+
 function seed(service: ServiceNames) {
   const roots = { [ServiceNames.GarminAPI]: 'garminAPITokens', [ServiceNames.SuuntoApp]: 'suuntoAppAccessTokens', [ServiceNames.COROSAPI]: 'COROSAPIAccessTokens', [ServiceNames.WahooAPI]: 'wahooAPIAccessTokens' };
   const rootPath = `${roots[service as keyof typeof roots]}/owner`;
@@ -60,9 +69,12 @@ function seed(service: ServiceNames) {
   mocks.rows.set(`${rootPath}/tokens/account`, { tokenCredentialGeneration: 'credential', accessToken: 'PRIVATE_TOKEN',
     [providerFields[service as keyof typeof providerFields]]: 'account' });
   mocks.rows.set(metaPath(service), { connectionState: 'connected', connectionStateGeneration: 'connection', providerUserId: 'account' });
+
   return rootPath;
 }
+
 const runs = () => [...mocks.rows.entries()].filter(([path]) => path.startsWith('connectionHistoryImports/'));
+
 beforeEach(() => {
   vi.restoreAllMocks(); vi.spyOn(Date, 'now').mockReturnValue(now);
   mocks.rows.clear(); mocks.rejectCommit = false; mocks.retryTransaction = false; mocks.onRetry = undefined;
@@ -88,14 +100,23 @@ describe.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.CORO
   });
   it.each(['automatic', 'manual lease', 'reservation', 'cooldown', 'deleted', 'missing user', 'disconnect', 'token replaced', 'token missing'])('rejects %s before writing a run', async reason => {
     const root = seed(service), meta = mocks.rows.get(metaPath(service))!;
+
     if (reason === 'automatic') meta.connectionHistoryImport = { active: true, runId: 'existing-run' };
+
     if (reason === 'manual lease') meta.historyImportLeaseExpiresAt = now + 60000;
+
     if (reason === 'reservation') Object.assign(meta, { connectionHistoryReservation: 'another', connectionHistoryReservationExpiresAt: now + 60000 });
+
     if (reason === 'cooldown') Object.assign(meta, { didLastHistoryImport: now - 1000, processedActivitiesFromLastHistoryImportCount: 500 });
+
     if (reason === 'deleted') mocks.rows.set('userDeletionTombstones/owner', {});
+
     if (reason === 'missing user') mocks.rows.delete('users/owner');
+
     if (reason === 'disconnect') mocks.rows.get(root)!.disconnectOperationGeneration = 'disconnect';
+
     if (reason === 'token replaced') mocks.rows.get(`${root}/tokens/account`)!.tokenCredentialGeneration = 'replacement';
+
     if (reason === 'token missing') mocks.rows.delete(`${root}/tokens/account`);
     await expect(startManualActivityHistory('owner', service, start, end)).rejects.toThrow();
     expect(runs()).toHaveLength(0);
@@ -103,6 +124,7 @@ describe.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.CORO
   });
   it.each(['credential', 'connection'])('requires reconnect when the %s generation cannot be verified', async missing => {
     const root = seed(service);
+
     if (missing === 'credential') delete mocks.rows.get(root)!.activeOAuthCredentialGeneration;
     else delete mocks.rows.get(metaPath(service))!.connectionStateGeneration;
     await expect(startManualActivityHistory('owner', service, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
@@ -131,18 +153,27 @@ describe.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.CORO
       const root = seed(service), meta = mocks.rows.get(metaPath(service))!;
       delete meta.providerUserId;
       const token = mocks.rows.get(`${root}/tokens/account`)!;
+
       if (reason === 'multiple') mocks.rows.set(`${root}/tokens/other`, { ...token,
         [providerFields[service as keyof typeof providerFields]]: 'other' });
+
       if (reason === 'stale') token.tokenCredentialGeneration = 'old';
+
       if (reason === 'missing') mocks.rows.delete(`${root}/tokens/account`);
+
       if (reason === 'identity mismatch') token[providerFields[service as keyof typeof providerFields]] = 'other';
+
       if (reason === 'identity absent') delete token[providerFields[service as keyof typeof providerFields]];
+
       if (reason === 'malformed metadata') meta.providerUserId = 42;
+
       if (reason === 'other owner') {
         mocks.rows.delete(`${root}/tokens/account`);
         mocks.rows.set(root.replace('/owner', '/other-owner') + '/tokens/account', token);
       }
+
       if (reason === 'disconnected') meta.connectionState = null;
+
       if (reason === 'deleted') mocks.rows.set('userDeletionTombstones/owner', {});
       await expect(startManualActivityHistory('owner', service, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(mocks.rows.get(metaPath(service))?.providerUserId).toBe(reason === 'malformed metadata' ? 42 : undefined);
@@ -166,10 +197,12 @@ describe.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.CORO
       });
       else mocks.rows.get(metaPath(service))!.providerUserId = 'account';
     };
+
     const result = await startManualActivityHistory('owner', service, start, end);
     expect(runs()).toHaveLength(1);
     expect(runs()[0][1]).toMatchObject({ providerUserId: 'account', credentialGeneration: 'credential', connectionGeneration: 'connection' });
     expect(mocks.rows.get(metaPath(service))).toMatchObject({ providerUserId: 'account', connectionHistoryImport: result });
+
     if (change === 'token refresh') expect(mocks.rows.get(`${root}/tokens/account`)?.accessToken).toBe('REFRESHED_PRIVATE_TOKEN');
     expect(JSON.stringify(result)).not.toContain('REFRESHED_PRIVATE_TOKEN');
   });
@@ -179,18 +212,24 @@ describe.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.CORO
       mocks.retryTransaction = true;
       mocks.onRetry = () => {
         const meta = mocks.rows.get(metaPath(service))!;
+
         if (change === 'disconnect') mocks.rows.get(root)!.disconnectOperationGeneration = 'disconnect';
+
         if (change === 'reconnect') meta.connectionStateGeneration = 'new-connection';
+
         if (change === 'lost generation') delete mocks.rows.get(root)!.activeOAuthCredentialGeneration;
+
         if (change === 'replacement credential') {
           mocks.rows.get(root)!.activeOAuthCredentialGeneration = 'new-credential';
           mocks.rows.get(`${root}/tokens/account`)!.tokenCredentialGeneration = 'new-credential';
         }
+
         if (change === 'replacement account') {
           meta.providerUserId = 'replacement';
           mocks.rows.set(`${root}/tokens/replacement`, { tokenCredentialGeneration: 'credential' });
         }
       };
+
       await expect(startManualActivityHistory('owner', service, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(runs()).toHaveLength(0);
       expect(mocks.rows.get(metaPath(service))).not.toHaveProperty('connectionHistoryImport');
@@ -209,13 +248,17 @@ describe.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.CORO
 describe('migrated Suunto history admission', () => {
   const service = ServiceNames.SuuntoApp;
   const bindingPath = () => getSuuntoHealthWebhookAccountBindingRef(admin.firestore(), 'account', 'owner').path;
+
   function migrated(missingProviderId = true) {
     const root = seed(service);
     mocks.rows.get(root)!.activeOAuthCredentialGeneration = 'root-generation';
+
     if (missingProviderId) delete mocks.rows.get(metaPath(service))!.providerUserId;
     mocks.rows.set(bindingPath(), buildSuuntoHealthWebhookAccountBinding('owner', 'account', 'credential', 'provider_refresh'));
+
     return root;
   }
+
   it.each([true, false])('admits a provider-verified retained account (missing scalar identity: %s) without replacing credentials', async missing => {
     const root = migrated(missing);
     const before = [root, `${root}/tokens/account`, bindingPath()].map(path => structuredClone(mocks.rows.get(path)));
@@ -231,11 +274,17 @@ describe('migrated Suunto history admission', () => {
     'rejects an independent generation with a %s binding', async reason => {
       migrated();
       const binding = mocks.rows.get(bindingPath())!;
+
       if (reason === 'missing') mocks.rows.delete(bindingPath());
+
       if (reason === 'old schema') binding.schemaVersion = 2;
+
       if (reason === 'unverified') delete binding.authorizationSource;
+
       if (reason === 'wrong owner') binding.userID = 'another-owner';
+
       if (reason === 'wrong account') binding.providerAccountDigest = '0'.repeat(64);
+
       if (reason === 'wrong generation') binding.tokenCredentialGeneration = 'replaced';
       await expect(startManualActivityHistory('owner', service, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(runs()).toHaveLength(0);
@@ -251,10 +300,14 @@ describe('migrated Suunto history admission', () => {
   describe.each(['root', 'token', 'connection'])('malformed %s generation', field => {
     it.each(['whitespace', 'oversized'])('rejects %s before admitting a migrated account', async format => {
       const root = migrated();
+
       const value = format === 'oversized' ? 'x'.repeat(129)
         : field === 'root' ? ' root-generation ' : field === 'token' ? ' credential ' : ' connection ';
+
       if (field === 'root') mocks.rows.get(root)!.activeOAuthCredentialGeneration = value;
+
       if (field === 'token') mocks.rows.get(`${root}/tokens/account`)!.tokenCredentialGeneration = value;
+
       if (field === 'connection') mocks.rows.get(metaPath(service))!.connectionStateGeneration = value;
       await expect(startManualActivityHistory('owner', service, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(runs()).toHaveLength(0);
@@ -277,14 +330,19 @@ describe('migrated Suunto history admission', () => {
     mocks.retryTransaction = true;
     mocks.onRetry = () => {
       if (change === 'root') mocks.rows.get(root)!.activeOAuthCredentialGeneration = 'new-root';
+
       if (change === 'token') {
         mocks.rows.get(`${root}/tokens/account`)!.tokenCredentialGeneration = 'new-token';
         mocks.rows.set(bindingPath(), buildSuuntoHealthWebhookAccountBinding('owner', 'account', 'new-token', 'oauth_callback'));
       }
+
       if (change === 'connection') mocks.rows.get(metaPath(service))!.connectionStateGeneration = 'new-connection';
+
       if (change === 'disconnect') mocks.rows.get(root)!.disconnectOperationGeneration = 'disconnect';
+
       if (change === 'binding') mocks.rows.delete(bindingPath());
     };
+
     await expect(startManualActivityHistory('owner', service, start, end)).rejects.toMatchObject({ code: 'failed-precondition' });
     expect(runs()).toHaveLength(0);
     expect(mocks.rows.get(metaPath(service))).not.toHaveProperty('connectionHistoryReservation');
@@ -293,6 +351,7 @@ describe('migrated Suunto history admission', () => {
     const root = migrated();
     mocks.retryTransaction = true;
     mocks.onRetry = () => { mocks.rows.get(`${root}/tokens/account`)!.accessToken = 'REFRESHED_PRIVATE_TOKEN'; };
+
     await startManualActivityHistory('owner', service, start, end);
     expect(runs()[0][1]).toMatchObject({ credentialGeneration: 'credential', rootOAuthCredentialGeneration: 'root-generation' });
   });
@@ -313,13 +372,19 @@ it.each([undefined, 0, 500, 100000])('keeps Garmin admission on its fixed 30-day
 describe('manual history notification admission', () => {
   const publicKey = 'B' + 'A'.repeat(86);
   const notification = { installationId: '00000000-0000-4000-8000-000000000001', generation: '00000000-0000-4000-8000-000000000002', origin: 'https://quantified-self.io' };
+
   function notificationDevice() {
     pushMock.template.mockResolvedValue({ parameters: { web_push_enabled: { defaultValue: { value: 'true' } },
       web_push_history_import_enabled: { defaultValue: { value: 'true' } }, web_push_vapid_public_key: { defaultValue: { value: publicKey } } } });
+
     const registration = { schemaVersion: 1, ...notification, vapidPublicKey: publicKey, endpoint: 'https://web.push.apple.com/private-endpoint',
       keys: { p256dh: publicKey, auth: 'A'.repeat(22) } };
-    mocks.rows.set(`users/owner/pushSubscriptions/${notification.installationId}`, registration); return registration;
+
+    mocks.rows.set(`users/owner/pushSubscriptions/${notification.installationId}`, registration);
+
+    return registration;
   }
+
   it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])('stores consent atomically and privately for %s', async service => {
     seed(service); notificationDevice();
     const result = await startManualActivityHistory('owner', service, start, end, notification);
@@ -336,13 +401,21 @@ describe('manual history notification admission', () => {
   it.each(['missing', 'rotated', 'beta', 'key', 'disabled', 'Garmin', 'category off', 'malformed category', 'rejected commit'])('does not admit an opted-in run for %s', async reason => {
     const service = reason === 'Garmin' ? ServiceNames.GarminAPI : ServiceNames.SuuntoApp;
     seed(service); const registration = notificationDevice();
+
     if (reason === 'missing') mocks.rows.delete(`users/owner/pushSubscriptions/${notification.installationId}`);
+
     if (reason === 'rotated') registration.generation = notification.installationId;
+
     if (reason === 'beta') registration.origin = 'https://beta.quantified-self.io';
+
     if (reason === 'key') registration.vapidPublicKey = 'B' + 'Z'.repeat(86);
+
     if (reason === 'disabled') pushMock.template.mockResolvedValue({ parameters: {} });
+
     if (reason === 'category off') mocks.rows.set('users/owner/notificationPreferences/history_import', { schemaVersion: 1, enabled: false, revision: 1 });
+
     if (reason === 'malformed category') mocks.rows.set('users/owner/notificationPreferences/history_import', {});
+
     if (reason === 'rejected commit') mocks.rejectCommit = true;
     await expect(startManualActivityHistory('owner', service, start, end, notification)).rejects.toThrow();
     expect(runs()).toHaveLength(0);

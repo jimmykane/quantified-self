@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 const lazy = vi.hoisted(() => ({ loaded: vi.fn(), metadata: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({ doc: () => ({ get: lazy.metadata }) }) }));
 vi.mock('../../../shared/derived-metrics', () => { lazy.loaded(); return {}; });
 vi.mock('../training-load/training-load-cache', () => { lazy.loaded(); return {}; });
 vi.mock('../shared/cloud-tasks', () => { lazy.loaded(); return {}; });
 import { handleDerivedMetricsSourceWrite } from './derived-metrics-source-handler';
+
 type SourceEvent = Parameters<typeof handleDerivedMetricsSourceWrite>[0];
 
 const write = (data: unknown): SourceEvent => ({ params: { uid: 'owner', eventId: 'workout', activityId: 'leg' }, data: {

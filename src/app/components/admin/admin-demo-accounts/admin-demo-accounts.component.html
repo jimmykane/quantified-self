@@ -1,0 +1,99 @@
+<section aria-labelledby="demos-heading">
+  <header>
+    <div>
+      <h2 id="demos-heading"><mat-icon>science</mat-icon>Demo accounts</h2>
+      <p>Use a dedicated Starter account for each tester. All athlete data is synthetic.</p>
+    </div>
+    <button mat-flat-button (click)="findUser.emit()"><mat-icon>person_search</mat-icon>Find a user</button>
+  </header>
+  <div class="summary">
+    @for (stat of totals(); track stat.label) {
+      <mat-card appearance="outlined">
+        <mat-icon>{{ stat.icon }}</mat-icon>
+        <div><strong>{{ stat.count }}</strong><span>{{ stat.label }}</span></div>
+      </mat-card>
+    }
+  </div>
+  <mat-card class="accounts" appearance="outlined">
+    <div class="tools">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Search demo accounts</mat-label>
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [value]="search()" #query (input)="search.set(query.value)" placeholder="Email, UID, athlete or status">
+        @if (search()) {
+          <button mat-icon-button matSuffix aria-label="Clear search" (click)="search.set(''); haptics.selection()">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+      <button mat-icon-button [disabled]="loading()" aria-label="Reload demo accounts" matTooltip="Reload demo accounts"
+        (click)="load(true)"><mat-icon>refresh</mat-icon></button>
+    </div>
+    @if (failed()) {
+      <p role="alert">Couldn’t load the latest accounts. <button mat-button (click)="load(true)">Retry</button></p>
+    } @else if (loading() && !rows().length) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading demo accounts" />
+    } @else if (filtered().length) {
+      <table>
+        <thead>
+          <tr><th>Account</th><th>Athlete</th><th>Status</th><th>Access ends · UTC</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          @for (row of filtered(); track row.uid) {
+            <tr>
+              <td><strong>{{ row.email || 'Unavailable' }}</strong><small>{{ row.uid }}</small></td>
+              <td>{{ row.profile }}
+                <small>{{ row.demo.counts.events }} activities · {{ row.demo.counts.nights }} nights</small>
+                <small>{{ row.demo.counts.routes }} routes · {{ row.demo.counts.workouts }} planned workouts</small>
+              </td>
+              <td>
+                <span class="state" [attr.data-state]="row.state">{{ row.state | titlecase }}</span>
+                @if (row.pending) {
+                  <small>{{ row.demo.phase }}</small>
+                  @if (row.files && row.demo.completedFiles < row.files) {
+                    <mat-progress-bar mode="determinate" [value]="row.demo.completedFiles * 100 / row.files" aria-label="Original files saved" />
+                    <small>{{ row.demo.completedFiles }} of {{ row.files }} files</small>
+                  } @else {
+                    <mat-progress-bar mode="indeterminate" [attr.aria-label]="row.demo.phase" />
+                  }
+                } @else if (row.state === 'failed') {
+                  <small role="alert">{{ row.demo.phase }}</small>
+                  <button mat-button (click)="open(row, 'retry')">Retry</button>
+                } @else if (row.demo.verified) {
+                  <small>Verified {{ row.demo.verified | date:'MMM d, HH:mm':'UTC' }} UTC</small>
+                }
+              </td>
+              <td><span class="mobile-label">Access ends · UTC</span>
+                {{ row.demo.expires | date:'mediumDate':'UTC' }}<small>{{ row.demo.expires | date:'HH:mm':'UTC' }}</small>
+              </td>
+              <td class="actions">
+                <button mat-icon-button [matMenuTriggerFor]="menu" [disabled]="!row.actions.length"
+                  [attr.aria-label]="'Manage ' + row.email" (menuOpened)="haptics.selection()">
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+                <mat-menu #menu="matMenu">
+                  @for (action of row.actions; track action) {
+                    <button mat-menu-item (click)="open(row, action)">
+                      <mat-icon>{{ icons[action] }}</mat-icon>{{ labels[action] }}
+                    </button>
+                  }
+                </mat-menu>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <div class="empty">
+        <mat-icon>person_search</mat-icon>
+        @if (search()) {
+          <h3>No matching demo accounts</h3>
+          <button mat-button (click)="search.set(''); haptics.selection()">Show all</button>
+        } @else {
+          <h3>Set up your first demo</h3>
+          <p>Find an empty, verified account in Users and choose <strong>Mark as demo</strong>.</p>
+        }
+      </div>
+    }
+  </mat-card>
+</section>

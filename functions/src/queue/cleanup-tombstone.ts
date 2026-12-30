@@ -53,14 +53,17 @@ export async function markQueueItemDeletedForUserCleanup(
         const db = admin.firestore();
         const ref = getQueueCleanupTombstoneDocumentRef(db, collectionName, queueItemId);
         const data = buildQueueCleanupTombstoneData(collectionName, queueItemId, reason);
+
         if (transaction) transaction.set(ref, data, { merge: true });
         else await ref.set(data, { merge: true });
+
         return true;
     } catch (error) {
         logger.error(
             `[QueueCleanup] Failed to write cleanup tombstone for ${collectionName}/${queueItemId}. Queue document must be preserved to avoid missing-doc task retries.`,
             error,
         );
+
         return false;
     }
 }
@@ -72,17 +75,20 @@ export async function isQueueItemDeletedForUserCleanup(
     try {
         const db = admin.firestore();
         const snapshot = await getQueueCleanupTombstoneDocumentRef(db, collectionName, queueItemId).get();
+
         if (!snapshot.exists) {
             return false;
         }
 
         const data = snapshot.data() as { originalCollection?: unknown } | undefined;
+
         return data?.originalCollection === collectionName;
     } catch (error) {
         logger.error(
             `[QueueCleanup] Failed to read cleanup tombstone for ${collectionName}/${queueItemId}. Keeping normal retry behavior.`,
             error,
         );
+
         return false;
     }
 }

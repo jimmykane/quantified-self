@@ -5,6 +5,12 @@ export const HOME_PRERENDER_METADATA = {
   h1: 'All your training data. Across your devices. Under your control.',
 };
 
+export const PRESS_PRERENDER_METADATA = {
+  title: 'Press & Recognition',
+  description: 'Explore independent media coverage of Quantified Self, official provider listings, and real-world uses by athletes and device reviewers.',
+  h1: 'Quantified Self in the wild',
+};
+
 export const GUIDE_PRERENDER_METADATA = {
   '/guides/strava-to-garmin': {
     title: 'Strava to Garmin Connect: Import FIT, TCX or GPX Files',

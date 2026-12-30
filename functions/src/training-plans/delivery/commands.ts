@@ -36,7 +36,9 @@ export async function trainingDeliveryCommand(runtime: DeliveryRuntime, uid: str
   const notificationConfig = !previewOnly && ['send', 'configure', 'retry'].includes(command.action)
     ? await runtime.notificationConfiguration?.() : undefined;
   return runtime.db.runTransaction(async tx => {
-    if ((await getUserDeletionGuardStateInTransaction(runtime.db, tx, uid)).shouldSkip) {
+    const guard = await getUserDeletionGuardStateInTransaction(runtime.db, tx, uid);
+
+    if (guard.shouldSkip || guard.demo) {
       throw new HttpsError('failed-precondition', 'This account is unavailable or being deleted.');
     }
     // Keep any caller-specific authority check in the same transaction as the

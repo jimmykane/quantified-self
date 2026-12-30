@@ -64,7 +64,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); overflow-w
 .finding-text { display: grid; gap: var(--space-1); flex: 1; min-width: 0; overflow-wrap: anywhere; font: var(--mat-sys-body-medium); }
 .finding-text strong { font-weight: 500; }
 .finding-link-content mat-icon { flex: none; color: var(--mat-sys-on-surface-variant); }
-.finding-link-content .finding-icon { font-size: 20px; width: 20px; height: 20px; }
+.finding-link-content .finding-icon { font-size: var(--qs-icon-size-lg); width: var(--qs-icon-size-lg); height: var(--qs-icon-size-lg); }
 .all-findings { justify-self: start; }
 .matrix-scroll { overflow-x: auto; }
 .matrix, .device-table { width: 100%; border-collapse: collapse; text-align: start; font: var(--mat-sys-body-small); }

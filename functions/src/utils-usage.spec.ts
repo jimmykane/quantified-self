@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
 // EventWriter is stubbed in this orchestration suite. The real reservation guard is covered by
 // training-load-source-write.spec.ts and the real-writer Firestore lifecycle regressions.
 const sourceWriteGuard = vi.hoisted(() => ({ assertCurrent: vi.fn().mockResolvedValue(undefined) }));
 const prepareImportWrite = vi.hoisted(() => vi.fn());
+
 vi.mock('./shared/import-preservation', async importOriginal => ({
     ...await importOriginal<typeof import('./shared/import-preservation')>(),
     prepareImportedEventWrite: prepareImportWrite,
 }));
+
 vi.mock('./training-load/training-load-source-write', async importOriginal => ({
   ...await importOriginal<typeof import('./training-load/training-load-source-write')>(),
     TrainingLoadSourceWrite: class {
@@ -14,6 +17,7 @@ vi.mock('./training-load/training-load-source-write', async importOriginal => ({
         constructor(_uid: string, readonly prepareTrainingLoad: (event: import('@sports-alliance/sports-lib').EventInterface) => Promise<unknown>) {}
     },
 }));
+
 import * as logger from 'firebase-functions/logger';
 import { UsageLimitExceededError, checkEventUsageLimit, hasProAccess, getUserRoleAndGracePeriod, setEvent, setEventDocumentIfUserActive, determineRedirectURI, isCorsAllowed, setAccessControlHeadersOnResponse, EventWriteSkippedForDeletedUserError } from './utils';
 import { SPORTS_LIB_VERSION } from './shared/sports-lib-version.node';
@@ -44,8 +48,10 @@ vi.mock('firebase-functions/logger', () => ({
 const mockSavedOriginalFiles = [
     { path: 'users/user-1/events/event-1/original.fit' },
 ];
+
 const writeAllEventDataMock = vi.fn().mockResolvedValue(mockSavedOriginalFiles);
 const eventWriterConstructorMock = vi.fn();
+
 vi.mock('./shared/event-writer', () => ({
     EventWriter: vi.fn().mockImplementation((...constructorArgs: unknown[]) => {
         eventWriterConstructorMock(...constructorArgs);
@@ -77,6 +83,7 @@ const hoisted = vi.hoisted(() => {
     const transactionSet = vi.fn();
     const transactionCreate = vi.fn();
     const transactionGet = vi.fn();
+
     const runTransaction = vi.fn(async (callback: any) => callback({
         get: transactionGet,
         set: transactionSet,
@@ -106,10 +113,12 @@ const hoisted = vi.hoisted(() => {
         batch: vi.fn(),
         runTransaction,
     });
+
     const bucketSave = vi.fn();
     const bucketCopy = vi.fn();
     const bucketDelete = vi.fn();
     const bucketGetMetadata = vi.fn().mockResolvedValue([{ generation: '1' }]);
+
     const bucketFile = vi.fn((path: string) => ({
         path,
         save: (data: unknown, options: unknown) => bucketSave(path, data, options),
@@ -117,6 +126,7 @@ const hoisted = vi.hoisted(() => {
         delete: (options: unknown) => bucketDelete(path, options),
         getMetadata: bucketGetMetadata,
     }));
+
     const storage = () => ({
         bucket: () => ({
             name: 'mock-bucket',
@@ -126,6 +136,7 @@ const hoisted = vi.hoisted(() => {
 
     const getUser = vi.fn();
     const createCustomToken = vi.fn(async () => 'custom-token');
+
     const auth = () => ({
         getUser,
         updateUser: vi.fn(),
@@ -328,9 +339,11 @@ describe('utils higher-level helpers', () => {
     describe('setEventDocumentIfUserActive', () => {
         it.each([true, false])('reports canonical creation only when the existing parent is absent (%s)', async exists => {
             hoisted.transactionGet.mockResolvedValueOnce({ exists, data: () => exists ? { name: 'Saved' } : undefined });
+
             const created = await setEventDocumentIfUserActive('user-1', 'event',
                 hoisted.firestore().doc('users/user-1/events/event-1') as any, { name: 'Imported' },
                 undefined, incoming => incoming);
+
             expect(created).toBe(!exists);
             expect(hoisted.transactionSet).toHaveBeenCalledOnce();
         });
@@ -420,8 +433,10 @@ describe('utils higher-level helpers', () => {
             const finish = Object.assign(vi.fn(), { sourceWriteId: 'attempt' });
             const prepare = vi.spyOn(trainingLoadMetadata, 'prepareTrainingLoadMetadata').mockResolvedValueOnce(finish);
             const saved = { name: 'Edited title', description: 'Edited description', notes: 'Notes', tags: ['Race'], rpe: 7, feeling: 4, privacy: 'private' };
+
             const providerMetadata = { serviceName: 'GARMINAPI', serviceUserID: 'synthetic-account',
                 serviceActivityFileID: 'synthetic-file', serviceActivityFileType: 'FIT' };
+
             try {
                 writeAllEventDataMock.mockImplementationOnce(async () => {
                     const [adapter] = eventWriterConstructorMock.mock.calls.at(-1)!;
@@ -433,6 +448,7 @@ describe('utils higher-level helpers', () => {
                     hoisted.transactionGet.mockResolvedValueOnce({ exists: true, data: () => ({ creator: { name: 'Latest watch name' }, sourceActivityKey: 'saved-key' }) });
                     await adapter.setDoc(['users', 'user-1', 'activities', 'saved-id'], { creator: { name: 'Parsed name' } });
                     expect(hoisted.transactionSet).toHaveBeenCalledWith(expect.anything(), { creator: { name: 'Latest watch name' }, sourceActivityKey: 'saved-key' });
+
                     return mockSavedOriginalFiles;
                 });
                 await setEvent('user-1', 'event-1', event as unknown as SetEventParameters[2],
@@ -451,27 +467,33 @@ describe('utils higher-level helpers', () => {
             const prepareTransaction = {} as firestore.Transaction;
             const finalizeTransaction = {} as firestore.Transaction;
             const committedMetadata = vi.fn();
+
             const execution: HistoryExecution = {
                 runId: 'history-run', cooldownStartedAtMs: 0, requiredDocumentFieldValues: [],
                 tokenPath: 'tokens/test', providerUserId: 'provider-test',
                 beforeRequest: async () => undefined, onQueued: () => undefined, inTransaction,
             };
+
             const prepare = vi.spyOn(trainingLoadMetadata, 'prepareTrainingLoadMetadata')
                 .mockImplementationOnce(async (_uid, _event, authorize) => {
                     if (phase === 'prepare') inTransaction.mockRejectedValueOnce(failure);
                     await authorize?.(db, prepareTransaction);
+
                     return async () => {
                         if (phase === 'finalize') inTransaction.mockRejectedValueOnce(failure);
                         await authorize?.(db, finalizeTransaction);
                         committedMetadata();
                     };
                 });
+
             writeAllEventDataMock.mockImplementationOnce(async () => {
                 const [adapter] = eventWriterConstructorMock.mock.calls.at(-1)!;
                 const finalize = await adapter.prepareTrainingLoad(event);
                 await finalize();
+
                 return mockSavedOriginalFiles;
             });
+
             try {
                 await expect(withHistoryExecution(execution, () => setEvent(
                     'user-1', 'event-1', event as unknown as SetEventParameters[2], metaData,
@@ -481,6 +503,7 @@ describe('utils higher-level helpers', () => {
                 expect(inTransaction.mock.calls.at(-1)?.[0]).toBe(phase === 'prepare' ? prepareTransaction : finalizeTransaction);
                 expect(committedMetadata).not.toHaveBeenCalled();
                 expect(hoisted.transactionSet).not.toHaveBeenCalled();
+
                 if (phase === 'finalize') {
                     expect(additionalAuthorization.mock.calls.some(([database, transaction]) => database === db && transaction === prepareTransaction)).toBe(true);
                     expect(additionalAuthorization.mock.calls.some(([, transaction]) => transaction === finalizeTransaction)).toBe(false);
@@ -510,6 +533,7 @@ describe('utils higher-level helpers', () => {
             hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
             const bulkWriter = { set: vi.fn() };
             let assignedEventID: string | null = null;
+
             const event = {
                 getID: () => assignedEventID,
                 setID: vi.fn((id: string) => {
@@ -522,10 +546,12 @@ describe('utils higher-level helpers', () => {
                     getAllExportableStreams: () => [],
                 }],
             };
+
             const metaData = {
                 serviceName: 'GARMINAPI',
                 toJSON: () => ({ meta: true }),
             } as any;
+
             const originalFile = {
                 data: Buffer.from('file'),
                 extension: 'fit',
@@ -537,9 +563,11 @@ describe('utils higher-level helpers', () => {
                 writeAllEventDataMock.mockImplementationOnce(async () => {
                     const [adapter] = eventWriterConstructorMock.mock.calls.at(-1)!;
                     await adapter.setDoc(['users', 'user-1', 'events', 'event-1'], { name: 'Imported' });
+
                     return mockSavedOriginalFiles;
                 });
             }
+
             const result = await setEvent('user-1', 'event-1', event as any, metaData, originalFile as any, bulkWriter as any);
 
             expect(writeAllEventDataMock).toHaveBeenCalled();
@@ -568,11 +596,13 @@ describe('utils higher-level helpers', () => {
             });
             hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
             const bulkWriter = { set: vi.fn() };
+
             const event = {
                 getID: () => 'event-1',
                 setID: vi.fn(),
                 getActivities: () => [],
             };
+
             const metaData = {
                 serviceName: 'GARMINAPI',
                 toJSON: () => ({ meta: true }),
@@ -587,26 +617,31 @@ describe('utils higher-level helpers', () => {
 
         it('checksums a direct original-file upload and preserves its generation', async () => {
             hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
+
             const event = {
                 getID: () => 'event-1',
                 setID: vi.fn(),
                 getActivities: () => [],
             };
+
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
             } as unknown as SetEventParameters[3];
+
             const originalFile = {
                 data: Buffer.from('123456789'),
                 extension: 'fit',
                 startDate: new Date(),
             };
+
             const path = 'users/user-1/events/event-1/original.fit';
             const retainedPath = getContentAddressedOriginalPath(path, originalFile.data);
             writeAllEventDataMock.mockImplementationOnce(async () => {
                 const [, storageAdapter] = eventWriterConstructorMock.mock.calls.at(-1);
                 await expect(storageAdapter.uploadFile(path, originalFile.data))
                     .resolves.toEqual({ path: retainedPath, generation: '1' });
+
                 return mockSavedOriginalFiles;
             });
 
@@ -628,10 +663,13 @@ describe('utils higher-level helpers', () => {
             let olderStarted!: () => void;
             const started = new Promise<void>(resolve => { olderStarted = resolve; });
             const blocked = new Promise<void>(resolve => { releaseOlder = resolve; });
+
             const finishUpload = async (path: string, bytes: Buffer) => {
                 if (bytes.toString() === 'older source') { olderStarted(); await blocked; }
+
                 objects.set(path, bytes);
             };
+
             hoisted.bucketSave.mockImplementation(async (path: string, bytes: Buffer) => {
                 if (staged) objects.set(path, bytes);
                 else await finishUpload(path, bytes);
@@ -643,13 +681,17 @@ describe('utils higher-level helpers', () => {
             writeAllEventDataMock.mockImplementation(async (_user, _event, original) => {
                 const [, storage] = eventWriterConstructorMock.mock.calls.at(-1)!;
                 const result = await storage.uploadFile(path, original.data);
+
                 return [{ path: result.path ?? path }];
             });
+
             const upload = (source: string) => setEvent('user-1', 'event-1', event as unknown as SetEventParameters[2], metaData,
                 { data: Buffer.from(source), extension: 'fit', startDate: new Date() }, undefined, undefined, undefined,
                 { stageOriginalFilesUntilEventWrite: staged });
+
             const older = upload('older source');
             await started;
+
             try {
                 const newer = await upload('newer source');
                 releaseOlder();
@@ -667,15 +709,18 @@ describe('utils higher-level helpers', () => {
         it('promotes a staged original file only after all guarded writes succeed', async () => {
             hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
             hoisted.transactionGet.mockResolvedValue({ exists: false, data: () => undefined });
+
             const event = {
                 getID: () => 'event-1',
                 setID: vi.fn(),
                 getActivities: () => [],
             };
+
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
             } as unknown as SetEventParameters[3];
+
             const originalFile = {
                 data: Buffer.from('file'),
                 extension: 'fit',
@@ -686,6 +731,7 @@ describe('utils higher-level helpers', () => {
                 const [adapter, storageAdapter] = eventWriterConstructorMock.mock.calls.at(-1);
                 await storageAdapter.uploadFile('users/user-1/events/event-1/original.fit', originalFile.data);
                 await adapter.setDoc(['users', 'user-1', 'events', 'event-1'], { id: 'event-1' });
+
                 return mockSavedOriginalFiles;
             });
 
@@ -704,6 +750,7 @@ describe('utils higher-level helpers', () => {
             const stagingPath = hoisted.bucketFile.mock.calls
                 .map(([path]: [string]) => path)
                 .find((path: string) => path.startsWith('event-write-staging/'));
+
             expect(stagingPath).toBeDefined();
             expect(hoisted.bucketSave).toHaveBeenCalledWith(stagingPath, originalFile.data, {
                 validation: 'crc32c',
@@ -719,11 +766,13 @@ describe('utils higher-level helpers', () => {
         it('removes the staged original file when account deletion starts before promotion', async () => {
             hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
             hoisted.transactionGet.mockResolvedValue({ exists: false, data: () => undefined });
+
             const activeDeletionGuard = {
                 userExists: true,
                 deletionInProgress: false,
                 shouldSkip: false,
             };
+
             hoisted.getUserDeletionGuardStateInTransaction
                 .mockResolvedValueOnce(activeDeletionGuard)
                 .mockResolvedValueOnce(activeDeletionGuard)
@@ -733,15 +782,18 @@ describe('utils higher-level helpers', () => {
                     deletionInProgress: true,
                     shouldSkip: true,
                 });
+
             const event = {
                 getID: () => 'event-1',
                 setID: vi.fn(),
                 getActivities: () => [],
             };
+
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
             } as unknown as SetEventParameters[3];
+
             const originalFile = {
                 data: Buffer.from('file'),
                 extension: 'fit',
@@ -752,6 +804,7 @@ describe('utils higher-level helpers', () => {
                 const [adapter, storageAdapter] = eventWriterConstructorMock.mock.calls.at(-1);
                 await storageAdapter.uploadFile('users/user-1/events/event-1/original.fit', originalFile.data);
                 await adapter.setDoc(['users', 'user-1', 'events', 'event-1'], { id: 'event-1' });
+
                 return mockSavedOriginalFiles;
             });
 
@@ -770,6 +823,7 @@ describe('utils higher-level helpers', () => {
             const stagingPath = hoisted.bucketFile.mock.calls
                 .map(([path]: [string]) => path)
                 .find((path: string) => path.startsWith('event-write-staging/'));
+
             expect(stagingPath).toBeDefined();
             expect(hoisted.bucketCopy).not.toHaveBeenCalled();
             expect(hoisted.bucketDelete).toHaveBeenCalledWith(stagingPath, { ignoreNotFound: true });
@@ -778,15 +832,18 @@ describe('utils higher-level helpers', () => {
         it.each(['storage unavailable', 'CRC32C mismatch'])('removes a staging object on upload failure: %s', async message => {
             hoisted.getUser.mockResolvedValue({ customClaims: { stripeRole: 'pro' } });
             hoisted.bucketSave.mockRejectedValueOnce(new Error(message));
+
             const event = {
                 getID: () => 'event-1',
                 setID: vi.fn(),
                 getActivities: () => [],
             };
+
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
             } as unknown as SetEventParameters[3];
+
             const originalFile = {
                 data: Buffer.from('file'),
                 extension: 'fit',
@@ -796,6 +853,7 @@ describe('utils higher-level helpers', () => {
             writeAllEventDataMock.mockImplementationOnce(async () => {
                 const [, storageAdapter] = eventWriterConstructorMock.mock.calls.at(-1);
                 await storageAdapter.uploadFile('users/user-1/events/event-1/original.fit', originalFile.data);
+
                 return mockSavedOriginalFiles;
             });
 
@@ -814,6 +872,7 @@ describe('utils higher-level helpers', () => {
             const stagingPath = hoisted.bucketFile.mock.calls
                 .map(([path]: [string]) => path)
                 .find((path: string) => path.startsWith('event-write-staging/'));
+
             expect(stagingPath).toBeDefined();
             expect(hoisted.bucketCopy).not.toHaveBeenCalled();
             expect(hoisted.bucketDelete).toHaveBeenCalledWith(stagingPath, { ignoreNotFound: true });

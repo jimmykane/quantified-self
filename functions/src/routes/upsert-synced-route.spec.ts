@@ -15,19 +15,23 @@ const hoisted = vi.hoisted(() => {
   const mockReleaseRejectedRouteOriginalCleanup = vi.fn();
   const mockTransactionGet = vi.fn();
   const mockTransactionSet = vi.fn();
+
   const mockRunTransaction = vi.fn(async (handler: unknown) => (
     handler as (transaction: unknown) => Promise<unknown>
   )({
     get: mockTransactionGet,
     set: mockTransactionSet,
   }));
+
   const mockStorageSave = vi.fn();
   const mockStorageDelete = vi.fn();
+
   const mockStorageFile = vi.fn((path: string) => ({
     path,
     save: (data: Buffer, options: unknown) => mockStorageSave(path, data, options),
     delete: (options: unknown) => mockStorageDelete(path, options),
   }));
+
   const mockStorageBucket = vi.fn((name?: string) => ({
     name: name ?? 'test-bucket',
     file: mockStorageFile,
@@ -167,6 +171,7 @@ function transactionSetPayloadForPath(path: string): Record<string, unknown> | u
   const call = hoisted.mockTransactionSet.mock.calls.find(([ref]) => (
     ref as { path?: string } | undefined
   )?.path === path);
+
   return call?.[1] as Record<string, unknown> | undefined;
 }
 
@@ -201,12 +206,14 @@ describe('upsertSyncedRoute', () => {
       if (ref.path === 'users/user-1/routes/route-1') {
         return makeSnapshot(true, makeExistingRouteDocument());
       }
+
       return makeSnapshot(false, {});
     });
   });
 
   it.each(['original', 'route'])('blocks the %s history write after connection authority changes', async phase => {
     const guard = vi.fn();
+
     if (phase === 'route') guard.mockResolvedValueOnce(undefined);
     guard.mockRejectedValue(new Error('history connection changed'));
     const execution = { inTransaction: guard } as unknown as HistoryExecution;
@@ -216,6 +223,7 @@ describe('upsertSyncedRoute', () => {
       originalFile: { data: Buffer.from('<gpx />'), extension: 'gpx', originalFilename: 'Updated Route.gpx' },
     }))).rejects.toThrow('history connection changed');
     expect(transactionSetPayloadForPath('users/user-1/routes/route-1')).toBeUndefined();
+
     if (phase === 'original') expect(hoisted.mockStorageSave).not.toHaveBeenCalled();
     else expect(hoisted.mockStorageSave).toHaveBeenCalledTimes(1);
   });
@@ -307,13 +315,16 @@ describe('upsertSyncedRoute', () => {
   it('retains the reservation when a rejected upload becomes visible after immediate deletion', async () => {
     const uploadError = new Error('upload response timed out');
     let uploadedObjectVisible = false;
+
     let completeDelayedUpload = () => {
       uploadedObjectVisible = true;
     };
+
     hoisted.mockStorageSave.mockImplementationOnce(async () => {
       completeDelayedUpload = () => {
         uploadedObjectVisible = true;
       };
+
       throw uploadError;
     });
     hoisted.mockStorageDelete.mockImplementationOnce(async () => {
@@ -421,6 +432,7 @@ describe('upsertSyncedRoute', () => {
   it('accelerates the pre-upload reservation when deleting a lifecycle-rejected original fails', async () => {
     const sourceLifecycleError = new Error('Suunto source lifecycle changed.');
     hoisted.mockStorageDelete.mockRejectedValue(new Error('Storage unavailable.'));
+
     const assertSourceAuthorizedInTransaction = vi.fn()
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(sourceLifecycleError);

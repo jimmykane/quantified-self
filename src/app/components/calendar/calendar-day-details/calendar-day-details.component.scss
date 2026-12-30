@@ -95,12 +95,12 @@ app-calendar-day-context {
 
 .calendar-day-number,
 .calendar-day-event-metric {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
 .calendar-day-total strong {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 22px;
   font-weight: 600;
   line-height: 1.1;

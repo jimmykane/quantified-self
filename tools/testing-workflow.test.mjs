@@ -11,11 +11,21 @@ import { androidArtifactDirectory, androidBuildDirectory } from './android/andro
 import { fixtureVersion } from './model-eval/cases.cjs';
 import { evaluationDigest, fixtureDigest } from './model-eval/report.cjs';
 import { stageRulesConfig, rulesTestArgs } from './test-rules.mjs';
+import { classify, isVersionOnly } from './version-only-ci.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflow = file => load(readFileSync(resolve(root, '.github/workflows', file), 'utf8'));
 const testing = workflow('testing.yaml');
 const shared = workflow('_run-tests.yml');
+
+test('checks demo monitoring and runs the isolated Admin lifecycle once', () => {
+  const tests = Object.values(shared.jobs).flatMap(job => job.steps.filter(step => step.run?.includes('test:demo-account')));
+  assert.equal(tests.length, 1);
+  assert.ok(shared.jobs.rules_tests.steps.includes(tests[0]));
+  assert.ok(shared.jobs.rules_tests.steps.some(step => step.run === 'npm --prefix functions ci'));
+  assert.equal(tests[0].run, 'npm run test:demo-account -- --admin --core');
+  assert.ok(shared.jobs.unit_tests.steps.some(step => step.run === 'node --test tools/demo-account-monitoring/monitoring.test.mjs'));
+});
 
 test('paid model evaluation is manual and only exposes the evaluation key to the paid step', () => {
   const modelEvaluation = workflow('model-evaluation.yml');
@@ -370,7 +380,8 @@ test('PR Android artifacts use the demo profile and least-privilege checkout', (
   const android = workflow('android-demo-apk.yml');
   assert.deepEqual(Object.keys(android.on), ['pull_request']);
   assert.deepEqual(android.permissions, { contents: 'read' });
-  for (const job of Object.values(android.jobs)) {
+
+  for (const job of [android.jobs.apk, android.jobs['firebase-smoke']]) {
     const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
     assert.equal(checkout.with['persist-credentials'], false);
     assert.equal(checkout.with.ref, '${{ github.event.pull_request.head.sha }}');
@@ -752,27 +763,174 @@ function context(event, fork = false, branch = 'codex/change') {
   };
 }
 
-test('fork PRs have a trigger and internal feature branches retain push coverage', () => {
-  assert.deepEqual(testing.on.pull_request.types, ['opened', 'synchronize', 'reopened']);
+test('Testing retains push coverage and routes potential version bumps to the PR', () => {
+  assert.deepEqual(testing.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'edited']);
   assert.equal(testing.on.pull_request.branches, undefined);
   assert.deepEqual(testing.on.push['branches-ignore'], ['develop', 'main']);
   assert.equal(testing.on.pull_request_target, undefined);
+  assert.equal(testing.jobs.classify.uses, './.github/workflows/_classify-version-change.yml');
   assert.equal(testing.jobs['run-tests'].uses, './.github/workflows/_run-tests.yml');
-  assert.deepEqual(Object.keys(testing.jobs), ['run-tests']);
+  assert.equal(testing.jobs['validate-version'].uses, './.github/workflows/_validate-version-only.yml');
+  assert.deepEqual(Object.keys(testing.jobs), ['classify', 'run-tests', 'validate-version']);
 });
 
-test('one actual test run for internal branches and a required test run for forks', () => {
-  const job = testing.jobs['run-tests'];
-  const push = context('push');
-  const internalPR = context('pull_request');
-  const forkPR = context('pull_request', true);
-  assert.equal(evaluate(job.if, push), true);
-  assert.equal(evaluate(job.if, internalPR), false);
-  assert.equal(evaluate(job.if, forkPR), true);
-  assert.equal(evaluate(job.if, context('workflow_dispatch')), false);
-  assert.equal(evaluate(job.name, push), 'run-tests');
-  assert.equal(evaluate(job.name, forkPR), 'run-tests');
-  assert.notEqual(evaluate(job.name, internalPR), 'run-tests');
+test('only the selected test gate can publish the protected check name', () => {
+  const jobs = [testing.jobs['run-tests'], testing.jobs['validate-version']];
+  const github = context('pull_request');
+
+  function check(route, result, expected) {
+    const extra = { always: () => true, needs: { classify: { result, outputs: { route } } } };
+
+    for (const [index, job] of jobs.entries()) {
+      assert.deepEqual(job.needs, 'classify');
+      assert.equal(evaluate(job.if, github, extra), index === expected);
+      assert.equal(evaluate(job.name, github, extra) === 'run-tests', index === expected);
+    }
+  }
+
+  check('full', 'success', 0);
+  check('version', 'success', 1);
+  check('covered', 'success', -1);
+  check('', 'success', 0);
+
+  for (const result of ['failure', 'cancelled', 'skipped']) check('version', result, 0);
+  const validator = workflow('_validate-version-only.yml');
+  assert.deepEqual(Object.keys(validator.jobs), ['run_tests']);
+  assert.ok(validator.jobs.run_tests.steps.some(step => step.run === 'node tools/version-only-ci.mjs --require-version-only'));
+  const credentials = step => step.uses?.startsWith('gitleaks/gitleaks-action@');
+  assert.deepEqual(validator.jobs.run_tests.steps.find(credentials), shared.jobs.unit_tests.steps.find(credentials));
+  assert.ok(validator.jobs.run_tests.steps.every(step => !step['continue-on-error'] && !step.if));
+});
+
+test('the actual Git diff permits only consistent root release versions and routes mixed PRs to full tests', t => {
+  const directory = mkdtempSync(resolve(tmpdir(), 'qs-version-only-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'user.name', 'Synthetic fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  git('config', 'commit.gpgsign', 'false');
+
+  function manifests(version, dependency = '1.0.0', lockVersion = version) {
+    writeFileSync(resolve(directory, 'package.json'), JSON.stringify({ name: 'fixture', version, dependencies: { dependency } }, null, 2) + '\n');
+    writeFileSync(resolve(directory, 'package-lock.json'), JSON.stringify({ name: 'fixture', version: lockVersion,
+      packages: { '': { name: 'fixture', version: lockVersion, dependencies: { dependency } }, 'node_modules/dependency': { version: dependency } } }, null, 2) + '\n');
+  }
+
+  function commit(message) {
+    git('add', '.');
+    git('commit', '-qm', message);
+
+    return git('rev-parse', 'HEAD');
+  }
+
+  manifests('10.28.1');
+  writeFileSync(resolve(directory, 'code.js'), 'export const value = 1;\n');
+  const base = commit('base');
+
+  function candidate(version, dependency, lockVersion, extra) {
+    git('checkout', '-q', '--detach', base);
+    manifests(version, dependency, lockVersion);
+    extra?.();
+
+    return commit('candidate');
+  }
+
+  function prResult(head, prBase = base, fork = false, action = 'opened', changes) {
+    const merge = git('commit-tree', git('rev-parse', `${head}^{tree}`), '-p', prBase, '-p', head, '-m', 'Synthetic merge ref');
+
+    const event = { action, changes, pull_request: { head: { sha: head, repo: { full_name: fork ? 'fork/project' : 'owner/project' } },
+      base: { sha: prBase, repo: { full_name: 'owner/project' } } } };
+
+    return classify(directory, 'pull_request', event, merge);
+  }
+
+  const bump = candidate('10.29.0');
+  assert.equal(isVersionOnly(directory, base, bump), true);
+  assert.deepEqual(classify(directory, 'push', {}, bump), { candidate: true, version_only: false, route: 'covered' });
+  const expected = { candidate: true, version_only: true, route: 'version' };
+  assert.deepEqual(prResult(bump), expected);
+  assert.deepEqual(prResult(bump, base, true), expected);
+  assert.deepEqual(prResult(bump, base, false, 'edited', { base: { ref: { from: 'main' } } }), expected);
+  assert.deepEqual(prResult(bump, base, false, 'edited', {}), { ...expected, route: 'covered' });
+  const dependency = candidate('10.29.0', '2.0.0');
+  const mismatch = candidate('10.29.0', undefined, '10.29.1');
+  const downgrade = candidate('10.27.0');
+  const invalid = candidate('10.029.0');
+  const extra = candidate('10.29.0', undefined, undefined, () => writeFileSync(resolve(directory, 'code.js'), 'export const value = 2;\n'));
+
+  const formatting = candidate('10.29.0', undefined, undefined, () => {
+    const file = resolve(directory, 'package.json');
+    writeFileSync(file, readFileSync(file, 'utf8') + '\n');
+  });
+
+  for (const head of [dependency, mismatch, downgrade, invalid, extra, formatting]) {
+    assert.equal(isVersionOnly(directory, base, head), false);
+    assert.deepEqual(classify(directory, 'push', {}, head), { candidate: false, version_only: false, route: 'full' });
+    assert.equal(prResult(head).route, 'covered');
+    assert.deepEqual(prResult(head, base, true), { candidate: false, version_only: false, route: 'full' });
+  }
+
+  git('checkout', '-q', '--detach', base);
+  writeFileSync(resolve(directory, 'code.js'), 'export const value = 3;\n');
+  const code = commit('code');
+  manifests('10.29.0');
+  const mixed = commit('bump after code');
+  assert.equal(isVersionOnly(directory, code, mixed), true);
+  assert.deepEqual(classify(directory, 'push', {}, mixed), { candidate: true, version_only: false, route: 'covered' });
+  assert.deepEqual(prResult(mixed), { candidate: true, version_only: false, route: 'full' });
+  const beforeRetarget = prResult(mixed, code);
+  assert.deepEqual(beforeRetarget, expected);
+  const changes = { base: { ref: { from: 'main' } } };
+  const afterRetarget = prResult(mixed, base, false, 'edited', changes);
+  assert.deepEqual(afterRetarget, { candidate: true, version_only: false, route: 'full' });
+
+  for (const [file, ids] of [['hosting-build-check.yml', ['build']], ['android-demo-apk.yml', ['apk', 'firebase-smoke']]]) {
+    const config = workflow(file);
+    const priorGithub = context('pull_request');
+    const editedGithub = context('pull_request');
+    editedGithub.event.action = 'edited';
+    editedGithub.event.changes = changes;
+    assert.ok(config.on.pull_request.types.includes('edited'));
+    assert.ok(evaluate(config.jobs.classify.if, editedGithub));
+
+    for (const id of ids) {
+      const job = config.jobs[id];
+      const before = { always: () => true, needs: { classify: { result: 'success', outputs: { version_only: String(beforeRetarget.version_only) } } } };
+      const after = { always: () => true, needs: { classify: { result: 'success', outputs: { version_only: String(afterRetarget.version_only) } } } };
+      assert.equal(evaluate(job.if, priorGithub, before), false);
+      assert.equal(evaluate(job.if, editedGithub, after), true);
+    }
+  }
+
+  assert.throws(() => isVersionOnly(directory, 'a'.repeat(40), bump));
+});
+
+test('ancillary PR workloads only skip after a successful exact diff classification', () => {
+  for (const [file, ids] of [['hosting-build-check.yml', ['build']], ['android-demo-apk.yml', ['apk', 'firebase-smoke']]]) {
+    const config = workflow(file);
+    assert.equal(config.jobs.classify.uses, './.github/workflows/_classify-version-change.yml');
+    assert.deepEqual(config.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'edited']);
+    const metadata = context('pull_request');
+    metadata.event.action = 'edited';
+    metadata.event.changes = { title: { from: 'Previous title' } };
+    assert.ok(!evaluate(config.jobs.classify.if, metadata));
+    const suffix = config.concurrency.group.match(/\$\{\{ github\.event\.action.*?\}\}/)?.[0];
+    assert.ok(suffix, 'Metadata edits must use an independent concurrency group');
+    assert.equal(evaluate(suffix, metadata), '-metadata');
+    assert.equal(evaluate(suffix, context('pull_request')), '');
+
+    for (const id of ids) {
+      const job = config.jobs[id];
+      assert.equal(job.needs, 'classify');
+
+      for (const [result, versionOnly, run] of [['success', 'true', false], ['success', 'false', true], ['failure', 'true', true], ['cancelled', '', true]]) {
+        const extra = { always: () => true, needs: { classify: { result, outputs: { version_only: versionOnly } } } };
+        assert.equal(evaluate(job.if, context('pull_request'), extra), run);
+        assert.ok(!evaluate(job.if, metadata, extra));
+      }
+    }
+  }
 });
 
 test('fork tests are read-only, use the PR merge ref and do not inherit deployment secrets', () => {
@@ -954,10 +1112,23 @@ test('CodeQL keeps branch baselines, fork/feature PR coverage and its scheduled 
   const codeql = workflow('codeql-analysis.yml');
   assert.deepEqual(codeql.on.push.branches, ['main', 'develop', 'feature/**']);
   assert.deepEqual(codeql.on.pull_request.branches, ['main', 'develop']);
-  assert.deepEqual(codeql.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'ready_for_review']);
+  assert.deepEqual(codeql.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'ready_for_review', 'edited']);
   assert.deepEqual(codeql.on.schedule, [{ cron: '0 23 * * 6' }]);
   assert.equal(codeql.on.pull_request_target, undefined);
-  assert.deepEqual(Object.keys(codeql.jobs), ['scan_route', 'analyze']);
+  assert.deepEqual(Object.keys(codeql.jobs), ['classify', 'scan_route', 'analyze']);
+  assert.equal(codeql.jobs.classify.uses, './.github/workflows/_classify-version-change.yml');
+  assert.equal(codeql.jobs.scan_route.needs, 'classify');
+  const metadata = context('pull_request');
+  metadata.event.action = 'edited';
+  metadata.event.changes = { body: { from: 'Previous description' } };
+  const retarget = context('pull_request');
+  retarget.event.action = 'edited';
+  retarget.event.changes = { base: { ref: { from: 'develop' } } };
+  const extra = { always: () => true };
+  assert.ok(!evaluate(codeql.jobs.classify.if, metadata));
+  assert.ok(!evaluate(codeql.jobs.scan_route.if, metadata, extra));
+  assert.ok(evaluate(codeql.jobs.classify.if, retarget));
+  assert.ok(evaluate(codeql.jobs.scan_route.if, retarget, extra));
   const route = codeql.jobs.scan_route;
   assert.deepEqual(route.permissions, {});
   assert.deepEqual(route.outputs, { scan: '${{ steps.route.outputs.scan }}' });
@@ -968,6 +1139,9 @@ test('CodeQL keeps branch baselines, fork/feature PR coverage and its scheduled 
     HEAD_REPOSITORY: '${{ github.event.pull_request.head.repo.full_name }}',
     REPOSITORY: '${{ github.repository }}',
     HEAD_BRANCH: '${{ github.event.pull_request.head.ref }}',
+    CLASSIFICATION_RESULT: '${{ needs.classify.result }}',
+    VERSION_ONLY: '${{ needs.classify.outputs.version_only }}',
+    VERSION_CANDIDATE: '${{ needs.classify.outputs.candidate }}',
   });
   const job = codeql.jobs.analyze;
   assert.equal(job.needs, 'scan_route');
@@ -988,14 +1162,16 @@ test('CodeQL skips only PR duplicates whose own repository branch is push-scanne
   const outputDirectory = mkdtempSync(resolve(tmpdir(), 'qs-codeql-routing-'));
   t.after(() => rmSync(outputDirectory, { recursive: true, force: true }));
   let outputNumber = 0;
-  function decision(event, fork = false, branch) {
+
+  function decision(event, fork = false, branch, versionOnly = 'false', candidate = 'false', classification = 'success') {
     const github = context(event, fork, branch);
     const head = github.event?.pull_request.head;
     const outputFile = resolve(outputDirectory, `output-${outputNumber++}`);
     const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', codeql.jobs.scan_route.steps[0].run], {
       encoding: 'utf8', env: { PATH: process.env.PATH, EVENT_NAME: github.event_name,
         HEAD_REPOSITORY: head?.repo.full_name || '', REPOSITORY: github.repository,
-        HEAD_BRANCH: head?.ref || '', GITHUB_OUTPUT: outputFile },
+        HEAD_BRANCH: head?.ref || '', GITHUB_OUTPUT: outputFile, CLASSIFICATION_RESULT: classification,
+        VERSION_ONLY: versionOnly, VERSION_CANDIDATE: candidate },
     });
     assert.equal(result.status, 0, result.stderr);
     const scan = readFileSync(outputFile, 'utf8').match(/^scan=(true|false)\n$/)?.[1];
@@ -1015,4 +1191,9 @@ test('CodeQL skips only PR duplicates whose own repository branch is push-scanne
     }
   }
   assert.equal(decision('schedule'), true);
+  assert.equal(decision('push', false, 'feature/bump', 'false', 'true'), false);
+  assert.equal(decision('pull_request', false, 'feature/bump', 'false', 'true'), true);
+  assert.equal(decision('pull_request', false, 'codex/bump', 'true', 'true'), false);
+  assert.equal(decision('pull_request', true, 'codex/bump', 'true', 'true'), false);
+  assert.equal(decision('pull_request', false, 'feature/bump', 'true', 'true', 'failure'), true);
 });

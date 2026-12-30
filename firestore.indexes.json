@@ -1950,6 +1950,11 @@
     }
   ],
   "fieldOverrides": [
+    {
+      "collectionGroup": "demoManifests",
+      "fieldPath": "ledger",
+      "indexes": []
+    },
     { "collectionGroup": "pushState", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "issues", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "inactivityDryRunMatches", "fieldPath": "scanId", "indexes": [
@@ -2849,6 +2854,42 @@
     {
       "collectionGroup": "sleepSessions",
       "fieldPath": "sportsLibData",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "stages",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "respirationSamples",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "spo2Samples",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "hrvSamples",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "providerFields",
+      "ttl": false,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "sleepSessions",
+      "fieldPath": "score",
       "ttl": false,
       "indexes": []
     },

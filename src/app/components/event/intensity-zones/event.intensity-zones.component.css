@@ -21,14 +21,14 @@
 }
 
 .chart-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.1;
 }
 
 .chart-description {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 10px;
   line-height: 1.1;
   opacity: 0.82;

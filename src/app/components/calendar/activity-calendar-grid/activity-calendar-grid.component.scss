@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 :host {
   display: block;
   width: 100%;
@@ -721,9 +723,7 @@
     border-inline-start: 3px dotted var(--mat-sys-outline);
   }
   .activity-calendar-calm-legend-goal mat-icon {
-    width: 14px;
-    height: 14px;
-    font-size: 14px;
+    @include icons.size(var(--qs-icon-size-xs));
     color: var(--mat-sys-primary);
   }
 }
@@ -935,7 +935,7 @@
   max-width: 100%;
   color: var(--mat-sys-primary);
   font: var(--mat-sys-label-small);
-  mat-icon { width: 14px; height: 14px; font-size: 14px; flex-shrink: 0; }
+  mat-icon { @include icons.size(var(--qs-icon-size-xs)); flex-shrink: 0; }
   span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 }
 

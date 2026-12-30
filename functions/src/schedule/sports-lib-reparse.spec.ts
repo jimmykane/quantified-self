@@ -2,6 +2,7 @@ import { sourceReferenceFingerprint } from '../reparse/non-activity-sources';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SPORTS_LIB_REPARSE_TARGET_VERSION } from '../reparse/sports-lib-reparse.config';
 import { observeReparseQueue } from '../reparse/monitoring-probe';
+
 // Processing tests keep discovery assertions separate from the independently
 // emulator-tested, hourly read-only observation.
 vi.mock('../reparse/monitoring-probe', async importOriginal => ({
@@ -22,42 +23,55 @@ const hoisted = vi.hoisted(() => {
     const resolveSportsLibReparseRoutingDecision = vi.fn();
     const buildSportsLibReparseJobId = vi.fn();
     const writeReparseStatus = vi.fn();
+
     const isReparsePersistenceSkippedForUserDeletionError = vi.fn((error: unknown) =>
         error instanceof Error && ['EventWriteSkippedForDeletedUserError', 'EventWriteSkippedForDeletedEventError'].includes(error.name));
+
     const isSportsLibReparseTerminalFailureMessage = vi.fn((errorMessage: string) =>
         errorMessage.startsWith('[sports-lib-reparse] Reparse target sports-lib version ')
         || /^Event .* was not found for user .*$/.test(errorMessage));
+
     const resolveTargetSportsLibVersion = vi.fn();
     const resolveTargetSportsLibVersionCode = vi.fn();
     const sportsLibVersionToCode = vi.fn();
+
     const parseUidAndEventIdFromEventPath = vi.fn((path: string) => {
         const parts = path.split('/');
+
         if (parts.length !== 4 || parts[0] !== 'users' || parts[2] !== 'events') {
             return null;
         }
+
         return { uid: parts[1], eventId: parts[3] };
     });
+
     const runtimeDefaults = {
         enabled: false,
         scanLimit: 200,
         enqueueLimit: 100,
         uidAllowlist: null as string[] | null,
     };
+
     const resolveSportsLibReparseRuntimeSettings = vi.fn((checkpointData: Record<string, unknown> | undefined) => {
         if (checkpointData && Object.prototype.hasOwnProperty.call(checkpointData, 'runtimeSettings')) {
             const rawSettings = checkpointData.runtimeSettings;
+
             const storedSettings = rawSettings && typeof rawSettings === 'object' && !Array.isArray(rawSettings)
                 ? rawSettings as Record<string, unknown>
                 : null;
+
             const rawTargetUid = storedSettings?.targetUid;
+
             const targetUid = typeof rawTargetUid === 'string' && rawTargetUid.trim()
                 ? rawTargetUid.trim()
                 : null;
+
             const configurationValid = storedSettings !== null
                 && typeof storedSettings.enabled === 'boolean'
                 && Object.prototype.hasOwnProperty.call(storedSettings, 'targetUid')
                 && (rawTargetUid === undefined || rawTargetUid === null || typeof rawTargetUid === 'string')
                 && !targetUid?.includes('/');
+
             return {
                 enabled: configurationValid && storedSettings?.enabled === true,
                 scanLimit: runtimeDefaults.scanLimit,
@@ -74,6 +88,7 @@ const hoisted = vi.hoisted(() => {
         const uidAllowlist = runtimeDefaults.uidAllowlist?.length
             ? new Set(runtimeDefaults.uidAllowlist)
             : null;
+
         return {
             enabled: runtimeDefaults.enabled,
             scanLimit: runtimeDefaults.scanLimit,
@@ -90,6 +105,7 @@ const hoisted = vi.hoisted(() => {
     const enqueueSportsLibReparseTask = vi.fn();
     const enqueueSportsLibReparseHeavyTask = vi.fn();
     const getExpireAtTimestamp = vi.fn(() => 'EXPIRE_TS');
+
     const getUserDeletionGuardState = vi.fn().mockResolvedValue({
         userExists: true,
         deletionInProgress: false,
@@ -116,6 +132,7 @@ const hoisted = vi.hoisted(() => {
     let processingCursorDocPath: string | null = null;
     let processingEntityFilter: string | null = null;
     let processingTargetCode: number | null = null;
+
     const resetProcessingQueryState = () => {
         processingLimitValue = 100;
         processingCursorCode = null;
@@ -128,26 +145,33 @@ const hoisted = vi.hoisted(() => {
         if (path !== 'metaData') {
             throw new Error(`Unexpected collectionGroup path: ${path}`);
         }
+
         const q = {
             where: vi.fn((field: string, op: string, value: string | number) => {
                 if (field === 'processingEntity' && op === '==') {
                     processingEntityFilter = `${value}`;
+
                     return q;
                 }
+
                 if (field === 'sportsLibVersionCode' && op === '<' && typeof value === 'number') {
                     processingTargetCode = value;
+
                     return q;
                 }
+
                 throw new Error(`Unexpected collectionGroup where: ${field} ${op} ${value}`);
             }),
             orderBy: vi.fn().mockReturnThis(),
             limit: vi.fn((value: number) => {
                 processingLimitValue = value;
+
                 return q;
             }),
             startAfter: vi.fn((code: number, docRef: { path?: string }) => {
                 processingCursorCode = code;
                 processingCursorDocPath = docRef?.path || null;
+
                 return q;
             }),
             get: vi.fn(async () => {
@@ -156,34 +180,43 @@ const hoisted = vi.hoisted(() => {
                         if (processingEntityFilter === null) {
                             return true;
                         }
+
                         return doc.data()?.processingEntity === processingEntityFilter;
                     })
                     .filter((doc) => {
                         if (processingTargetCode === null) {
                             return true;
                         }
+
                         const code = doc.data()?.sportsLibVersionCode;
+
                         return typeof code === 'number' && code < processingTargetCode;
                     })
                     .sort((a, b) => {
                         const codeA = a.data()?.sportsLibVersionCode ?? 0;
                         const codeB = b.data()?.sportsLibVersionCode ?? 0;
+
                         if (codeA !== codeB) {
                             return codeA - codeB;
                         }
+
                         return a.ref.path.localeCompare(b.ref.path);
                     })
                     .filter((doc) => {
                         if (processingCursorCode === null || !processingCursorDocPath) {
                             return true;
                         }
+
                         const code = doc.data()?.sportsLibVersionCode;
+
                         if (code > processingCursorCode) {
                             return true;
                         }
+
                         if (code < processingCursorCode) {
                             return false;
                         }
+
                         return doc.ref.path > processingCursorDocPath;
                     })
                     .slice(0, processingLimitValue);
@@ -195,6 +228,7 @@ const hoisted = vi.hoisted(() => {
                 };
             }),
         };
+
         return q;
     });
 
@@ -205,6 +239,7 @@ const hoisted = vi.hoisted(() => {
                     path: `${path}/${jobId}`,
                     get: vi.fn(async () => {
                         const existing = existingJobsById.get(jobId);
+
                         return {
                             exists: !!existing,
                             data: () => existing || {},
@@ -218,24 +253,29 @@ const hoisted = vi.hoisted(() => {
         }
 
         const userEventsMatch = path.match(/^users\/([^/]+)\/events$/);
+
         if (userEventsMatch) {
             const uid = userEventsMatch[1];
             let cursorId: string | null = null;
             let limitValue = 100;
+
             const q = {
                 orderBy: vi.fn().mockReturnThis(),
                 limit: vi.fn((value: number) => {
                     limitValue = value;
+
                     return q;
                 }),
                 startAfter: vi.fn((value: string) => {
                     cursorId = value;
+
                     return q;
                 }),
                 get: vi.fn(async () => {
                     const allDocs = userEventsByUID.get(uid) || [];
                     const cursorIndex = cursorId ? allDocs.findIndex(doc => doc.id === cursorId) + 1 : 0;
                     const docs = allDocs.slice(cursorIndex, cursorIndex + limitValue);
+
                     return {
                         empty: docs.length === 0,
                         size: docs.length,
@@ -243,6 +283,7 @@ const hoisted = vi.hoisted(() => {
                     };
                 }),
             };
+
             return q;
         }
 
@@ -253,6 +294,7 @@ const hoisted = vi.hoisted(() => {
         if (path === 'systemJobs/sportsLibReparse') {
             return { get: checkpointGet, set: checkpointSet };
         }
+
         return eventRefsByPath.get(path) || { path };
     });
 
@@ -375,6 +417,7 @@ function createEventRef(
     reparseStatusData?: Record<string, unknown>,
 ): any {
     const path = `users/${uid}/events/${eventId}`;
+
     const ref = {
         path,
         get: vi.fn(async () => ({
@@ -385,6 +428,7 @@ function createEventRef(
             if (collectionName !== 'metaData') {
                 return { doc: vi.fn(() => ({ get: vi.fn() })) };
             }
+
             return {
                 doc: vi.fn((docId: string) => {
                     if (docId === 'reparseStatus') {
@@ -392,6 +436,7 @@ function createEventRef(
                             get: vi.fn(async () => ({ data: () => reparseStatusData || {} })),
                         };
                     }
+
                     return {
                         get: vi.fn(async () => ({ exists: false, data: () => ({}) })),
                     };
@@ -399,7 +444,9 @@ function createEventRef(
             };
         }),
     };
+
     hoisted.eventRefsByPath.set(path, ref);
+
     return ref;
 }
 
@@ -410,6 +457,7 @@ function createEventDoc(
     reparseStatusData?: Record<string, unknown>,
 ): any {
     const ref = createEventRef(uid, eventId, eventData, reparseStatusData);
+
     return {
         id: eventId,
         ref,
@@ -453,7 +501,9 @@ describe('scheduleSportsLibReparseScan', () => {
             || /^Event .* was not found for user .*$/.test(errorMessage));
         hoisted.sportsLibVersionToCode.mockImplementation((version: string) => {
             if (version === '9.0.0') return 9_000_000;
+
             if (version === '9.0.1') return 9_000_001;
+
             if (version === TARGET_SPORTS_LIB_VERSION) return TARGET_SPORTS_LIB_VERSION_CODE;
             throw new Error(`Invalid sports-lib version "${version}"`);
         });
@@ -484,9 +534,11 @@ describe('scheduleSportsLibReparseScan', () => {
     it('passes scheduled time through and observes hourly even with discovery disabled', async () => {
         hoisted.runtimeDefaults.enabled = false;
         const handler = scheduleSportsLibReparseScan as unknown as (event: { scheduleTime: string }) => Promise<void>;
+
         for (let minute = 0; minute < 60; minute += 10) {
             await handler({ scheduleTime: `2026-10-19T09:${String(minute).padStart(2, '0')}:00Z` });
         }
+
         expect(hoisted.checkpointGet).toHaveBeenCalledTimes(6);
         expect(hoisted.collectionGroup).not.toHaveBeenCalled();
         expect(observeReparseQueue).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({
@@ -849,9 +901,11 @@ describe('scheduleSportsLibReparseScan', () => {
 
     it.each([false, true])('checks non-activity sources across releases and retries replaced files (changed=%s)', async changed => {
         const sources = [{ path: 'users/u1/events/e1/original.fit' }];
+
         const assessment = { schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources), sources: [
             { path: sources[0].path, bucket: 'quantified-self-io', generation: '1', md5: 'checksum', sha256: 'hash', kind: 'route' },
         ] };
+
         hoisted.sourceMetadata.mockResolvedValue([{ generation: changed ? '2' : '1', md5Hash: 'checksum' }]);
         hoisted.runtimeDefaults.uidAllowlist = ['u1'];
         hoisted.existingJobsById.set('job-1', { status: 'completed', skipReason: 'ROUTE_SOURCE', attemptCount: 1 });
@@ -860,6 +914,7 @@ describe('scheduleSportsLibReparseScan', () => {
         })]);
         await (scheduleSportsLibReparseScan as any)({});
         expect(hoisted.sourceMetadata).toHaveBeenCalledTimes(1);
+
         if (changed) {
             expect(hoisted.enqueueSportsLibReparseTask).toHaveBeenCalledWith('job-1', { taskNameSuffix: 'source-1' });
             expect(hoisted.jobSet).toHaveBeenCalledWith('job-1', expect.objectContaining({ sourceRetryGeneration: 1 }), { merge: true });
@@ -1102,17 +1157,17 @@ describe('scheduleSportsLibReparseScan', () => {
         expect(hoisted.enqueueSportsLibReparseTask).not.toHaveBeenCalled();
     });
 
-    it('should skip missing-source status writes when account deletion is active', async () => {
-        const eventRef = createEventRef('u1', 'e1', {});
+    it.each([false, true])('skips missing-source status during deletion or for sealed events (demo %s)', async syntheticDemo => {
+        const eventRef = createEventRef('u1', 'e1', { syntheticDemo });
         hoisted.processingDocs.push(createProcessingDoc(eventRef, {
             sportsLibVersion: '9.0.0',
             sportsLibVersionCode: 9_000_000,
         }));
         hoisted.extractSourceFiles.mockReturnValue([]);
-        hoisted.getUserDeletionGuardState.mockResolvedValueOnce({
+        hoisted.getUserDeletionGuardState.mockResolvedValue({
             userExists: true,
-            deletionInProgress: true,
-            shouldSkip: true,
+            deletionInProgress: !syntheticDemo,
+            shouldSkip: !syntheticDemo,
         });
 
         await (scheduleSportsLibReparseScan as any)({});
@@ -1214,6 +1269,7 @@ describe('scheduleSportsLibReparseScan', () => {
 
     it('should skip defensively when returned processing doc has version code at-or-above target', async () => {
         const eventRef = createEventRef('u1', 'e1', { originalFile: { path: 'x.fit' } });
+
         const processingDoc = createProcessingDoc(eventRef, {
             sportsLibVersion: TARGET_SPORTS_LIB_VERSION,
             sportsLibVersionCode: TARGET_SPORTS_LIB_VERSION_CODE,
@@ -1223,6 +1279,7 @@ describe('scheduleSportsLibReparseScan', () => {
             if (path !== 'metaData') {
                 throw new Error(`Unexpected collectionGroup path: ${path}`);
             }
+
             const q: any = {
                 where: vi.fn().mockReturnThis(),
                 orderBy: vi.fn().mockReturnThis(),
@@ -1234,6 +1291,7 @@ describe('scheduleSportsLibReparseScan', () => {
                     docs: [processingDoc],
                 })),
             };
+
             return q;
         });
 
@@ -1617,6 +1675,7 @@ describe('scheduleSportsLibReparseScan', () => {
                 data: () => ({ originalFile: { path: 'invalid.fit' } }),
             })),
         };
+
         const validEventRef = createEventRef('u1', 'e1', { originalFile: { path: 'valid.fit' } });
 
         hoisted.processingDocs.push(
@@ -1649,6 +1708,7 @@ describe('scheduleSportsLibReparseScan', () => {
                 data: () => ({ originalFile: { path: 'invalid.fit' } }),
             })),
         };
+
         const validEventRefOne = createEventRef('u1', 'e1', { originalFile: { path: 'valid-1.fit' } });
         const validEventRefTwo = createEventRef('u1', 'e2', { originalFile: { path: 'valid-2.fit' } });
 

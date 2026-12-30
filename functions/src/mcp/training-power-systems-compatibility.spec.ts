@@ -9,6 +9,7 @@ import { createMcpOutputSchemaRegistry } from './tool-output-schemas';
 
 function powerEntry(activityType: string, watts: number) {
   const component = (value: number) => ({ status: 'ready', reason: null, value });
+
   return { activityType, current: {
     effectiveDayMs: 86_400_000, activityType, status: 'ready', reason: null,
     criticalPower: component(watts), wPrime: component(10_000), maximumPower: component(1_000),
@@ -26,11 +27,13 @@ function powerEntry(activityType: string, watts: number) {
     criticalPowerWatts: watts, wPrimeStatus: 'ready', wPrimeJoules: 10_000, maximumPowerStatus: 'ready', maximumPowerWatts: 1_000 }],
   evidenceCounts: { candidateActivityCount: 3, usableCurveActivityCount: 3, excludedActivityCount: 0 } };
 }
+
 const payload = (policyVersion: number, types = ['Cycling', 'Road Cycling', 'Running', 'Road Running']) => ({
   dayBoundary: 'UTC', asOfDayMs: 86_400_000, policyVersion, windowDays: 42, historyDays: 84,
   cadence: 'workout-date', excludesEffectiveDay: true, excludesMergedEvents: true,
   activityTypes: types.map((type, index) => powerEntry(type, (policyVersion === 1 ? 200 : 400) + index)),
 });
+
 const project = (current: unknown, legacy: unknown) => projectTrainingPowerSystemsPolicy1(current, legacy, redactDerivedPayload);
 
 describe('truthful registered power-policy compatibility', () => {
@@ -59,6 +62,7 @@ describe('truthful registered power-policy compatibility', () => {
   it('returns no pooled result when its independent sidecar is missing, stale, ambiguous, incomplete or private', () => {
     const current = payload(2);
     const legacy = payload(1);
+
     const invalidSidecars = [undefined, null, { ...legacy, policyVersion: 2 }, { ...legacy, asOfDayMs: 0 },
       { ...legacy, windowDays: 43 }, { ...legacy, historyDays: 83 }, { ...legacy, dayBoundary: 'local' },
       { ...legacy, activityTypes: legacy.activityTypes.slice(1) },
@@ -72,10 +76,12 @@ describe('truthful registered power-policy compatibility', () => {
       { ...legacy, credentials: 'PRIVATE' },
       { ...legacy, privatePadding: 'x'.repeat(DERIVED_TRAINING_POWER_SYSTEMS_LEGACY_POLICY1_MAX_BYTES) },
     ];
+
     for (const sidecar of invalidSidecars) {
       expect(project(current, sidecar)).toBeNull();
       expect(isMcpTrainingMetricPayloadReadable(DERIVED_METRIC_KINDS.TrainingPowerSystems, current, sidecar)).toBe(false);
     }
+
     for (const invalidCurrent of [{ ...current, policyVersion: 3 },
       { ...current, activityTypes: [...current.activityTypes, current.activityTypes[0]] },
       { ...current, activityTypes: [{ ...current.activityTypes[0], current: { ...current.activityTypes[0].current,
@@ -86,6 +92,7 @@ describe('truthful registered power-policy compatibility', () => {
     const snapshot = { status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, updatedAtMs: 100,
       sourceEventCount: 3, payload: payload(2), legacyPowerSystemsPolicy1: payload(1),
       providerCredentials: 'PRIVATE', builtFromEventMutationVersion: 5 };
+
     const dependencies = { fetchDerivedSnapshot: vi.fn(async () => snapshot) } as unknown as McpDataServiceDependencies;
     const result = await createMcpDataService(dependencies).getTrainingMetric('synthetic-user', DERIVED_METRIC_KINDS.TrainingPowerSystems);
     expect(result).toMatchObject({ schemaVersion: MCP_TRAINING_METRIC_SCHEMA_VERSION,

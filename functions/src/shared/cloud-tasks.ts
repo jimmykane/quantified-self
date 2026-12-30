@@ -81,11 +81,13 @@ function getCloudTasksClient(): v2beta3.CloudTasksClient {
     if (!_cloudTasksClient) {
         _cloudTasksClient = new v2beta3.CloudTasksClient();
     }
+
     return _cloudTasksClient;
 }
 
 function getCloudTasksEmulatorHost(): string | null {
     const host = process.env.CLOUD_TASKS_EMULATOR_HOST?.trim();
+
     return host || null;
 }
 
@@ -104,6 +106,7 @@ function sanitizeTaskNamePart(value: string): string {
 function isCloudTaskNotFoundError(error: unknown): boolean {
     const code = (error as { code?: unknown })?.code;
     const message = `${(error as { message?: unknown })?.message || ''}`;
+
     return code === 5
         || code === 'not-found'
         || code === 'NOT_FOUND'
@@ -121,17 +124,20 @@ async function cloudTaskExists(taskName: string): Promise<boolean> {
 
     try {
         await getCloudTasksClient().getTask({ name: taskName });
+
         return true;
     } catch (error) {
         if (isCloudTaskNotFoundError(error)) {
             return false;
         }
+
         throw error;
     }
 }
 
 // Cache for queue depth to reduce API calls
 const CACHE_TTL_MS = 60 * 1000; // 1 minute
+
 export type CloudTaskQueueState = 'RUNNING' | 'PAUSED' | 'DISABLED' | 'UNKNOWN';
 
 export interface CloudTaskQueueRuntimeStats {
@@ -146,15 +152,19 @@ function normalizeCloudTaskQueueState(state: unknown): CloudTaskQueueState {
     if (state === 'RUNNING' || state === 'PAUSED' || state === 'DISABLED') {
         return state;
     }
+
     if (state === 1) {
         return 'RUNNING';
     }
+
     if (state === 2) {
         return 'PAUSED';
     }
+
     if (state === 3) {
         return 'DISABLED';
     }
+
     return 'UNKNOWN';
 }
 
@@ -162,9 +172,11 @@ function isCloudTaskQueueEnabled(state: CloudTaskQueueState): boolean | null {
     if (state === 'RUNNING') {
         return true;
     }
+
     if (state === 'PAUSED' || state === 'DISABLED') {
         return false;
     }
+
     return null;
 }
 
@@ -190,6 +202,7 @@ export function resetCloudTasksClient(): void {
  */
 export async function getCloudTaskQueueStatsForQueue(queueId: string, forceRefresh = false): Promise<CloudTaskQueueRuntimeStats> {
     const cached = cachedQueueStatsByQueue.get(queueId);
+
     if (!forceRefresh && cached && (Date.now() - cached.timestamp < CACHE_TTL_MS)) {
         return cached.stats;
     }
@@ -201,8 +214,10 @@ export async function getCloudTaskQueueStatsForQueue(queueId: string, forceRefre
     }
 
     const emulatorHost = getCloudTasksEmulatorHost();
+
     if (emulatorHost) {
         const response = await fetch(`http://${emulatorHost}/queueStats`);
+
         if (!response.ok) {
             throw new Error(`Cloud Tasks emulator queue stats request failed: ${response.status}`);
         }
@@ -210,12 +225,15 @@ export async function getCloudTaskQueueStatsForQueue(queueId: string, forceRefre
         const queueStats = await response.json() as Record<string, { numberOfTasks?: unknown }>;
         const statsKey = `queue:${projectId}-${location}-${queueId}`;
         const reportedPending = Number(queueStats[statsKey]?.numberOfTasks || 0);
+
         const stats = {
             pending: Number.isFinite(reportedPending) ? Math.max(0, reportedPending) : 0,
             state: 'RUNNING' as const,
             enabled: true,
         };
+
         cachedQueueStatsByQueue.set(queueId, { stats, timestamp: Date.now() });
+
         return stats;
     }
 
@@ -231,12 +249,15 @@ export async function getCloudTaskQueueStatsForQueue(queueId: string, forceRefre
 
     const tasksCount = Number(response.stats?.tasksCount || 0);
     const state = normalizeCloudTaskQueueState(response.state);
+
     const stats = {
         pending: tasksCount,
         state,
         enabled: isCloudTaskQueueEnabled(state),
     };
+
     cachedQueueStatsByQueue.set(queueId, { stats, timestamp: Date.now() });
+
     return stats;
 }
 
@@ -277,6 +298,7 @@ export async function enqueueWorkoutTask(
     const safeQueueItemId = sanitizeTaskNamePart(`${queueItemId}`);
     const safeDateCreated = Number.isFinite(dateCreated) ? Math.max(0, Math.floor(dateCreated)) : 0;
     const queueRevision = normalizeQueueRevision(options.queueRevision) || '';
+
     const safeQueueRevision = queueRevision
         ? sanitizeTaskNamePart(queueRevision).slice(0, 80)
         : '';
@@ -311,10 +333,12 @@ export async function enqueueWorkoutTask(
             alreadyExistsLogMessage: `[Dispatcher] Task already exists for ${serviceName}:${queueItemId}, skipping`,
             failedLogPrefix: `[Dispatcher] Failed to enqueue task for ${serviceName}:${queueItemId}:`,
         });
+
         if (taskCreated) return true;
 
         if (await cloudTaskExists(taskName)) {
             logger.info(`[Dispatcher] Existing task is still live for ${serviceName}:${queueItemId}; treating workout queue item as dispatched.`);
+
             return true;
         }
     }
@@ -322,9 +346,11 @@ export async function enqueueWorkoutTask(
     const recoveryTaskKey = sanitizeTaskNamePart(`${options.recoveryTaskKey ?? 0}`);
     const recoveryTaskId = `${taskId}-dedupe-recovery-${recoveryTaskKey}`;
     const recoveryTaskName = getCloudTaskName(projectId, location, workoutQueue, recoveryTaskId);
+
     if (!options.recoveryTaskOnly) {
         logger.warn(`[Dispatcher] Task name for ${serviceName}:${queueItemId} is reserved but no live task was found; enqueueing recovery task.`);
     }
+
     const recoveryTaskCreated = await enqueueTaskWithRetry({
         projectId,
         location,
@@ -335,16 +361,19 @@ export async function enqueueWorkoutTask(
         alreadyExistsLogMessage: `[Dispatcher] Recovery task already exists for ${serviceName}:${queueItemId}, skipping`,
         failedLogPrefix: `[Dispatcher] Failed to enqueue recovery task for ${serviceName}:${queueItemId}:`,
     });
+
     if (recoveryTaskCreated) {
         return true;
     }
 
     if (await cloudTaskExists(recoveryTaskName)) {
         logger.info(`[Dispatcher] Existing recovery task is still live for ${serviceName}:${queueItemId}; treating workout queue item as dispatched.`);
+
         return true;
     }
 
     logger.warn(`[Dispatcher] Recovery task name for ${serviceName}:${queueItemId} is reserved but no live recovery task was found; leaving dispatch marker unchanged.`);
+
     return false;
 }
 
@@ -352,9 +381,11 @@ function workoutTaskRetryGeneration(queueItem: Pick<WorkoutTaskDispatchItem, 'to
     if (typeof queueItem.totalRetryCount === 'number' && Number.isFinite(queueItem.totalRetryCount)) {
         return Math.max(0, Math.floor(queueItem.totalRetryCount));
     }
+
     if (typeof queueItem.retryCount === 'number' && Number.isFinite(queueItem.retryCount)) {
         return Math.max(0, Math.floor(queueItem.retryCount));
     }
+
     return 0;
 }
 
@@ -367,12 +398,14 @@ function workoutTaskDispatchRecoveryGeneration(queueItem: Pick<WorkoutTaskDispat
 function workoutTaskRecoveryKey(queueItem: WorkoutTaskDispatchItem): number | string {
     const retryGeneration = workoutTaskRetryGeneration(queueItem);
     const dispatchGeneration = workoutTaskDispatchRecoveryGeneration(queueItem);
+
     return dispatchGeneration > 0 ? `${retryGeneration}-${dispatchGeneration}` : retryGeneration;
 }
 
 function workoutTaskEnqueueOptions(queueItem: WorkoutTaskDispatchItem): EnqueueWorkoutTaskOptions {
     const queueRevision = normalizeQueueRevision(queueItem.queueRevision) || '';
     const dispatchRecoveryGeneration = workoutTaskDispatchRecoveryGeneration(queueItem);
+
     return {
         recoveryTaskKey: workoutTaskRecoveryKey(queueItem),
         ...(dispatchRecoveryGeneration > 0 ? { dispatchRecoveryGeneration } : {}),
@@ -389,6 +422,7 @@ export async function enqueueWorkoutTaskWithDispatchRecovery<T extends WorkoutTa
     params: EnqueueWorkoutTaskWithDispatchRecoveryParams<T>,
 ): Promise<boolean> {
     const enqueueTask = params.enqueueTask || enqueueWorkoutTask;
+
     const taskCreated = await enqueueTask(
         params.serviceName,
         params.queueItem.id,
@@ -396,15 +430,19 @@ export async function enqueueWorkoutTaskWithDispatchRecovery<T extends WorkoutTa
         params.scheduleDelaySeconds,
         workoutTaskEnqueueOptions(params.queueItem),
     );
+
     if (taskCreated) return true;
 
     const nextQueueItem = await params.advanceDispatchRecoveryGeneration(params.queueItem);
+
     if (!nextQueueItem) {
         logger.info(`[Dispatcher] Could not advance dispatch recovery generation for ${params.serviceName}:${params.queueItem.id}; leaving dispatch marker unchanged.`);
+
         return false;
     }
 
     logger.warn(`[Dispatcher] Advanced dispatch recovery generation for ${params.serviceName}:${params.queueItem.id} to ${nextQueueItem.dispatchRecoveryGeneration}; retrying deterministic Cloud Task enqueue.`);
+
     return enqueueTask(
         params.serviceName,
         nextQueueItem.id,
@@ -418,6 +456,7 @@ function getRetryableDispatchMarkerCause(error: unknown): unknown {
     if (error instanceof Error && error.name === 'UserDeletionGuardReadError' && 'originalError' in error) {
         return (error as Error & { originalError: unknown }).originalError;
     }
+
     return error;
 }
 
@@ -441,6 +480,7 @@ function isRetryableFirestoreDispatchMarkerError(error: unknown): boolean {
 function waitForDispatchMarkerRetry(attempt: number): Promise<void> {
     const delayMs = (POST_ENQUEUE_DISPATCH_MARKER_RETRY_BASE_DELAY_MS * attempt)
         + Math.floor(Math.random() * POST_ENQUEUE_DISPATCH_MARKER_RETRY_BASE_DELAY_MS);
+
     return new Promise((resolve) => setTimeout(resolve, delayMs));
 }
 
@@ -465,6 +505,7 @@ export async function markWorkoutTaskDispatchedWithRetry(
             }
 
             logger.warn(`[Dispatcher] Retryable dispatch marker write failure after Cloud Task enqueue for ${params.serviceName}:${params.queueItemId}; leaving marker untouched because the task was already accepted.`, error);
+
             return true;
         }
     }
@@ -473,17 +514,39 @@ export async function markWorkoutTaskDispatchedWithRetry(
 }
 
 /** Shared identity for enqueue deduplication and activity-worker handoffs. */
-export function getActivitySyncTaskId(queueItemId: string, dateCreated: number): string {
+export function getActivitySyncTaskId(queueItemId: string, dateCreated: number, recoveryGeneration = 0): string {
     const safeQueueItemId = `${queueItemId}`.replace(/[^a-zA-Z0-9-_]/g, '-');
     const safeDateCreated = Number.isFinite(dateCreated) ? Math.max(0, Math.floor(dateCreated)) : 0;
-    return `activity-sync-${safeQueueItemId}-${safeDateCreated}`;
+    const recoverySuffix = recoveryGeneration > 0 ? `-recovery-${recoveryGeneration}` : '';
+
+    return `activity-sync-${safeQueueItemId}-${safeDateCreated}${recoverySuffix}`;
 }
 
-/** Enqueue an activity sync processing task with its existing deterministic identity. */
+export interface ActivitySyncTaskRecovery {
+    queueDateCreated: number;
+    dispatchRecoveryGeneration: number;
+}
+
+/** A lookup is needed only for reconciliation of pending/overdue activity jobs. */
+export async function activitySyncTaskExists(queueItemId: string, taskTimestamp: number, recoveryGeneration = 0): Promise<boolean> {
+    const { projectId, location, activitySyncQueue } = config.cloudtasks;
+
+    if (!projectId) throw new Error('Project ID is not defined in config');
+
+    // Unlike duplicate enqueue handling, there is no evidence of an existing task
+    // when the emulator cannot perform a lookup. The queue generation still guards recovery.
+    if (getCloudTasksEmulatorHost()) return false;
+
+    return cloudTaskExists(getCloudTaskName(projectId, location, activitySyncQueue,
+        getActivitySyncTaskId(queueItemId, taskTimestamp, recoveryGeneration)));
+}
+
+/** Enqueue an activity sync task, preserving the legacy identity before recovery. */
 export async function enqueueActivitySyncTask(
     queueItemId: string,
     dateCreated: number,
     scheduleDelaySeconds?: number,
+    recovery?: ActivitySyncTaskRecovery,
 ): Promise<boolean> {
     const { projectId, location, activitySyncQueue } = config.cloudtasks;
 
@@ -491,8 +554,8 @@ export async function enqueueActivitySyncTask(
         throw new Error('Project ID is not defined in config');
     }
 
-    const taskId = getActivitySyncTaskId(queueItemId, dateCreated);
-    const payload = { queueItemId };
+    const taskId = getActivitySyncTaskId(queueItemId, dateCreated, recovery?.dispatchRecoveryGeneration);
+    const payload = { queueItemId, ...recovery };
 
     return enqueueTaskWithRetry({
         projectId,
@@ -520,6 +583,7 @@ export async function enqueueRouteSyncTask(
         return enqueueRevisionBoundQueueTask(queueItemId, dateCreated, config.cloudtasks.routeSyncQueue,
             'route-sync', 'RouteSyncDispatcher', scheduleDelaySeconds, identity);
     }
+
     const { projectId, location, routeSyncQueue } = config.cloudtasks;
 
     if (!projectId) {
@@ -580,7 +644,9 @@ export async function enqueueRouteDeliverySyncTask(
 export async function enqueueTrainingDeliveryTask(queueItemId: string, reservation: string,
     dispatchId = reservation): Promise<boolean> {
     const { projectId, location, trainingDeliveryQueue } = config.cloudtasks;
+
     if (!projectId) throw new Error('Project ID is not defined in config');
+
     return enqueueTaskWithRetry({
         projectId, location, functionName: trainingDeliveryQueue,
         taskId: `training-${sanitizeTaskNamePart(queueItemId)}-${sanitizeTaskNamePart(dispatchId)}`,
@@ -620,12 +686,15 @@ async function enqueueRevisionBoundQueueTask(
     const safeQueueItemId = `${queueItemId}`.replace(/[^a-zA-Z0-9-_]/g, '-');
     const safeDateCreated = Number.isFinite(dateCreated) ? Math.max(0, Math.floor(dateCreated)) : 0;
     const queueRevision = normalizeQueueRevision(identity?.queueRevision);
+
     const safeQueueRevision = queueRevision
         ? sanitizeTaskNamePart(queueRevision).slice(0, 80)
         : '';
+
     const taskId = `${taskPrefix}-${safeQueueItemId}-${safeDateCreated}${safeQueueRevision ? `-revision-${safeQueueRevision}` : ''}`;
     const taskName = getCloudTaskName(projectId, location, functionName, taskId);
     const queueDateCreated = Number(identity?.queueDateCreated);
+
     const payload = {
         queueItemId,
         ...(queueRevision ? { queueRevision } : {}),
@@ -643,10 +712,12 @@ async function enqueueRevisionBoundQueueTask(
         alreadyExistsLogMessage: `[${logPrefix}] Task already exists for queue item ${queueItemId}, skipping`,
         failedLogPrefix: `[${logPrefix}] Failed to enqueue task for ${queueItemId}:`,
     });
+
     if (taskCreated) return true;
 
     if (await cloudTaskExists(taskName)) {
         logger.info(`[${logPrefix}] Existing task is still live for queue item ${queueItemId}; treating its revision as dispatched.`);
+
         return true;
     }
 
@@ -654,6 +725,7 @@ async function enqueueRevisionBoundQueueTask(
     const recoveryTaskId = `${taskId}-dedupe-recovery-${recoveryTaskKey}`;
     const recoveryTaskName = getCloudTaskName(projectId, location, functionName, recoveryTaskId);
     logger.warn(`[${logPrefix}] Task name for queue item ${queueItemId} is reserved but no live task was found; enqueueing a revision-bound recovery task.`);
+
     const recoveryTaskCreated = await enqueueTaskWithRetry({
         projectId,
         location,
@@ -665,14 +737,17 @@ async function enqueueRevisionBoundQueueTask(
         alreadyExistsLogMessage: `[${logPrefix}] Recovery task already exists for queue item ${queueItemId}, skipping`,
         failedLogPrefix: `[${logPrefix}] Failed to enqueue recovery task for ${queueItemId}:`,
     });
+
     if (recoveryTaskCreated) return true;
 
     if (await cloudTaskExists(recoveryTaskName)) {
         logger.info(`[${logPrefix}] Existing recovery task is still live for queue item ${queueItemId}; treating its revision as dispatched.`);
+
         return true;
     }
 
     logger.warn(`[${logPrefix}] Recovery task name for queue item ${queueItemId} is reserved but no live task was found; leaving its dispatch marker unchanged.`);
+
     return false;
 }
 
@@ -719,6 +794,7 @@ export async function enqueueSportsLibReparseTask(
     optionsOrScheduleDelaySeconds?: EnqueueSportsLibReparseTaskOptions | number,
 ): Promise<boolean> {
     const { projectId, location, sportsLibReparseQueue } = config.cloudtasks;
+
     if (!projectId) {
         throw new Error('Project ID is not defined in config');
     }
@@ -726,6 +802,7 @@ export async function enqueueSportsLibReparseTask(
     const options = typeof optionsOrScheduleDelaySeconds === 'number'
         ? { scheduleDelaySeconds: optionsOrScheduleDelaySeconds }
         : (optionsOrScheduleDelaySeconds || {});
+
     const safeJobId = jobId.replace(/[^a-zA-Z0-9-_]/g, '-');
     const safeTaskNameSuffix = options.taskNameSuffix ? `-${sanitizeTaskNamePart(options.taskNameSuffix)}` : '';
     const taskId = `reparse-${safeJobId}${safeTaskNameSuffix}`;
@@ -752,6 +829,7 @@ export async function enqueueSportsLibReparseHeavyTask(
     optionsOrScheduleDelaySeconds?: EnqueueSportsLibReparseTaskOptions | number,
 ): Promise<boolean> {
     const { projectId, location, sportsLibReparseHeavyQueue } = config.cloudtasks;
+
     if (!projectId) {
         throw new Error('Project ID is not defined in config');
     }
@@ -759,10 +837,13 @@ export async function enqueueSportsLibReparseHeavyTask(
     const options = typeof optionsOrScheduleDelaySeconds === 'number'
         ? { scheduleDelaySeconds: optionsOrScheduleDelaySeconds }
         : (optionsOrScheduleDelaySeconds || {});
+
     const safeJobId = jobId.replace(/[^a-zA-Z0-9-_]/g, '-');
+
     const safeTaskNameSuffix = options.taskNameSuffix
         ? `-${options.taskNameSuffix.replace(/[^a-zA-Z0-9-_]/g, '-')}`
         : '';
+
     const taskId = `reparse-heavy-${safeJobId}${safeTaskNameSuffix}`;
     const payload = { jobId };
 
@@ -787,6 +868,7 @@ export async function enqueueSportsLibRouteReparseTask(
     scheduleDelaySeconds?: number,
 ): Promise<boolean> {
     const { projectId, location, sportsLibRouteReparseQueue } = config.cloudtasks;
+
     if (!projectId) {
         throw new Error('Project ID is not defined in config');
     }
@@ -818,6 +900,7 @@ export async function enqueueDerivedMetricsTask(
     scheduleDelaySeconds?: number,
 ): Promise<boolean> {
     const { projectId, location, derivedMetricsQueue } = config.cloudtasks;
+
     if (!projectId) {
         throw new Error('Project ID is not defined in config');
     }
@@ -826,6 +909,7 @@ export async function enqueueDerivedMetricsTask(
     const safeGeneration = Number.isFinite(generation) ? Math.max(0, Math.floor(generation)) : 0;
     const taskId = `derived-metrics-${safeUid}-${safeGeneration}`;
     const payload = { uid, generation: safeGeneration };
+
     // The Admin SDK resolves relative delays on each enqueue attempt. Anchor a
     // batched build once so transient failures cannot restart its waiting period.
     const scheduleAtEpochSeconds = Number.isFinite(scheduleDelaySeconds)
@@ -866,41 +950,53 @@ export async function enqueueDerivedMetricsIngressTask(
         derivedMetricsIngressQueue,
         derivedMetricsIngressBucketSeconds,
     } = config.cloudtasks;
+
     if (!projectId) {
         throw new Error('Project ID is not defined in config');
     }
 
     const safeUid = `${uid}`.replace(/[^a-zA-Z0-9-_]/g, '-');
     const taskScope = `${options?.taskScope || ''}`.trim();
+
     if (taskScope && !/^[a-zA-Z0-9-_]+$/.test(taskScope)) {
         throw new Error('Derived metrics ingress task scope is invalid');
     }
+
     const hasTargetedMetricKinds = options?.metricKinds !== undefined;
+
     const metricKinds = hasTargetedMetricKinds
         ? normalizeDerivedMetricKindsStrict(options.metricKinds)
         : [];
+
     if (hasTargetedMetricKinds && !metricKinds.length) {
         throw new Error('Derived metrics ingress metric kinds are invalid');
     }
+
     if (hasTargetedMetricKinds && !taskScope) {
         throw new Error('Targeted derived metrics ingress requires a task scope');
     }
+
     const bucketSeconds = Math.max(1, Math.floor(Number(derivedMetricsIngressBucketSeconds) || 30));
     const currentEpochSeconds = Math.max(0, Math.floor(((Number.isFinite(nowMs) ? nowMs : Date.now()) as number) / 1000));
     const bucketStartEpochSec = currentEpochSeconds - (currentEpochSeconds % bucketSeconds);
     const ingressBufferSeconds = 2;
     const bucketCloseEpochSec = bucketStartEpochSec + bucketSeconds;
     const computedScheduleEpochSec = Math.max(currentEpochSeconds + 1, bucketCloseEpochSec + ingressBufferSeconds);
+
     const overrideScheduleDelaySeconds = Number.isFinite(scheduleDelaySeconds)
         ? Math.max(1, Math.floor(scheduleDelaySeconds as number))
         : null;
+
     const effectiveScheduleDelaySeconds = overrideScheduleDelaySeconds ?? (computedScheduleEpochSec - currentEpochSeconds);
+
     const effectiveScheduleEpochSeconds = overrideScheduleDelaySeconds === null
         ? computedScheduleEpochSec
         : (currentEpochSeconds + effectiveScheduleDelaySeconds);
+
     // Priority cannot share a task name with background ingress: an earlier task
     // would otherwise discard the later priority payload as an already-existing ID.
     const taskId = `derived-metrics-ingress-${safeUid}-${bucketStartEpochSec}${taskScope ? `-${taskScope}` : ''}${options?.immediate === true ? '-immediate' : ''}`;
+
     const payload = {
         uid,
         bucketStartEpochSec,
@@ -950,6 +1046,7 @@ async function enqueueTaskWithRetry(params: EnqueueTaskParams): Promise<boolean>
     } = params;
 
     const taskOptions: TaskOptions = { id: taskId };
+
     if (Number.isFinite(dispatchDeadlineSeconds)) {
         taskOptions.dispatchDeadlineSeconds = Math.max(1, Math.floor(dispatchDeadlineSeconds as number));
     }
@@ -961,6 +1058,7 @@ async function enqueueTaskWithRetry(params: EnqueueTaskParams): Promise<boolean>
     }
 
     const taskName = getCloudTaskName(projectId, location, functionName, taskId);
+
     const taskQueue = getFunctions().taskQueue<Record<string, unknown>>(
         getTaskFunctionResource(projectId, location, functionName),
     );
@@ -972,6 +1070,7 @@ async function enqueueTaskWithRetry(params: EnqueueTaskParams): Promise<boolean>
         try {
             await taskQueue.enqueue(payload, taskOptions);
             logger.info(`[Dispatcher] Enqueued task: ${taskName}`);
+
             return true;
         } catch (error) {
             const cloudTaskError = error as { code?: unknown; message?: unknown };
@@ -979,6 +1078,7 @@ async function enqueueTaskWithRetry(params: EnqueueTaskParams): Promise<boolean>
 
             if (cloudTaskError.code === 6 || cloudTaskError.code === 'functions/task-already-exists') {
                 logger.info(alreadyExistsLogMessage);
+
                 return false;
             }
 

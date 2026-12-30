@@ -303,7 +303,7 @@ async function validateTargetIdentity(
         }),
     ]);
 
-    if (guard.shouldSkip) {
+    if (guard.shouldSkip || guard.demo) {
         throw new HttpsError(
             'failed-precondition',
             guard.deletionInProgress
@@ -572,7 +572,7 @@ async function markExistingOperationNeedsReview(
             transaction.get(giftLockRef),
         ]);
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || guard.demo) {
             return { outcome: 'target-unavailable' } as const;
         }
 
@@ -701,7 +701,7 @@ async function acquireGiftOperation(
             transaction.get(giftLockRef),
         ]);
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || guard.demo) {
             throw new HttpsError('failed-precondition', 'The target account is missing or pending deletion.');
         }
 
@@ -887,7 +887,7 @@ async function finalizeGiftOperation(
             transaction.get(giftLockRef),
         ]);
 
-        if (guard.shouldSkip) {
+        if (guard.shouldSkip || guard.demo) {
             return false;
         }
 

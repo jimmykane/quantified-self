@@ -61,6 +61,7 @@ describe('ProviderOperationError', () => {
       code: 'provider_unavailable',
       message: 'Unavailable',
     });
+
     const permanent = new ProviderOperationError({
       serviceName: ServiceNames.GarminAPI,
       operation: 'route_create',
@@ -82,6 +83,7 @@ describe('ProviderOperationError', () => {
       code: 'unavailable',
       message: 'Temporary failure',
     });
+
     const permanent = new ProviderOperationError({
       serviceName: ServiceNames.GarminAPI,
       operation: 'route_create',

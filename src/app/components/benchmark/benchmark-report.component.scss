@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 @use '../../../styles/breakpoints' as bp;
 
 .benchmark-container {
@@ -61,9 +65,9 @@
 }
 
 .verdict-card .grade-avatar mat-icon {
-  font-size: 24px;
-  width: 24px;
-  height: 24px;
+  font-size: var(--qs-icon-size-xl);
+  width: var(--qs-icon-size-xl);
+  height: var(--qs-icon-size-xl);
 }
 
 .verdict-list {
@@ -74,7 +78,7 @@
 
 .reviewer-summary-card {
   margin-bottom: 1rem;
-  border: 1px solid var(--mat-sys-outline-variant);
+  @include surfaces.panel-outline();
 }
 
 .reviewer-summary-card .grade-avatar {
@@ -109,9 +113,7 @@
 }
 
 .reviewer-summary-card .grade-avatar mat-icon {
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
+  @include icons.size(var(--qs-icon-size-xl));
 }
 
 .at-a-glance-grid {
@@ -151,7 +153,7 @@
 }
 
 .at-a-glance-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 1.15rem;
   font-weight: 600;
   line-height: 1.35rem;
@@ -172,9 +174,9 @@
 }
 
 .verdict-list li mat-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
+  font-size: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   flex-shrink: 0;
 }
 
@@ -183,7 +185,7 @@
 }
 
 .insight-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-weight: 600;
 }
 
@@ -276,7 +278,7 @@ li {
 
 .diff-chip .chip-value,
 .diff-chip .chip-percent {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-weight: 600;
 }
 
@@ -308,9 +310,9 @@ li {
 
 .device-pill mat-icon {
   color: #ffffff;
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
+  font-size: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
 }
 
 .align-chip {
@@ -326,9 +328,9 @@ li {
 }
 
 .align-chip mat-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
+  font-size: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
 }
 
 .vs-badge {
@@ -401,9 +403,9 @@ li {
 }
 
 .metric-card .grade-avatar mat-icon {
-  font-size: 24px;
-  width: 24px;
-  height: 24px;
+  font-size: var(--qs-icon-size-xl);
+  width: var(--qs-icon-size-xl);
+  height: var(--qs-icon-size-xl);
 }
 
 .stats-grid {
@@ -426,7 +428,7 @@ li {
 .stat-item .value {
   font-size: 1.25rem;
   font-weight: 700;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
 }
 
 .stat-item .value.highlight {
@@ -463,7 +465,7 @@ li {
 
 .rr-value {
   display: block;
-  font: 600 1.125rem 'Barlow Condensed', sans-serif;
+  font: 600 1.125rem var(--qs-font-numeric);
   white-space: nowrap;
 }
 
@@ -512,7 +514,7 @@ li {
 .correlation-meter .corr-value {
   font-size: 0.875rem;
   font-weight: 600;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
 }
 
 .mini-stats {
@@ -523,7 +525,7 @@ li {
 }
 
 .mini-stats .stat-val {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 1.1em;
   font-weight: 600;
 }
@@ -598,9 +600,9 @@ li {
 }
 
 .info-icon {
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
 }
 
 .issues-title {
@@ -725,7 +727,7 @@ li {
 }
 
 .issue-device-pill mat-icon {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
+  font-size: var(--qs-icon-size-xs);
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
 }

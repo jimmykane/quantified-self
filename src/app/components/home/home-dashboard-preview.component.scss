@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
   margin-top: 1rem;
@@ -8,9 +12,7 @@
 .dashboard-preview {
   container-type: inline-size;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 18px;
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(18px, var(--mat-sys-surface-container-lowest));
 }
 
 .dashboard-preview__header,
@@ -44,9 +46,7 @@
   font-size: 0.72rem;
 
   mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
+    @include icons.size(var(--qs-icon-size-sm));
   }
 }
 
@@ -63,9 +63,7 @@
   align-items: center;
   height: 58px;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-lowest));
 }
 
 .dashboard-preview__handle {
@@ -88,9 +86,7 @@
   min-width: 0;
   height: 180px;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-lowest));
 }
 
 .dashboard-preview__tile-bar {
@@ -150,7 +146,7 @@
 
 .dashboard-preview__cluster {
   color: var(--cluster-text);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 0.68rem;
   font-weight: 700;
 }

@@ -1,7 +1,7 @@
+@use '../../../../styles/chart-chrome' as chrome;
+
 :host {
-  display: block;
-  width: 100%;
-  height: 100%;
+  @include chrome.dashboard-host;
 }
 
 .form-chart-layout {
@@ -60,25 +60,13 @@
 }
 
 .title-info-button {
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  min-height: 20px;
-  line-height: 20px;
+  @include chrome.info-button;
+  line-height: var(--qs-icon-size-lg);
   flex: 0 0 auto;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  --mdc-icon-button-state-layer-size: 20px;
 }
 
 .title-info-button mat-icon {
-  width: 16px;
-  height: 16px;
-  line-height: 16px;
-  font-size: 16px;
-  color: var(--mat-sys-on-surface-variant);
+  @include chrome.info-glyph;
 }
 
 .form-stats-row {
@@ -94,7 +82,7 @@
 }
 
 .form-stat-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: var(--qs-dashboard-chart-stat-font-size, 1.35rem);
   line-height: 1;
   font-weight: 700;

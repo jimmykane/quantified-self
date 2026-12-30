@@ -10,16 +10,19 @@ import { HistoryLifecycleChangedError, type HistoryExecution } from './connectio
 
 const mockGetAll = vi.hoisted(() => vi.fn());
 const mockEnqueueActivitySyncJobsForImportedEvent = vi.hoisted(() => vi.fn().mockResolvedValue({ queued: 1, skippedByReason: {} }));
+
 vi.mock('./activity-sync/enqueue-imported-event', () => ({
     enqueueActivitySyncJobsForImportedEvent: mockEnqueueActivitySyncJobsForImportedEvent,
 }));
 
 const mockGetServiceConnectionMeta = vi.hoisted(() => vi.fn());
 const mockRestoreCompletedGarminActivity = vi.hoisted(() => vi.fn().mockResolvedValue(false));
+
 vi.mock('./garmin/activity-history-restoration', async importOriginal => ({
     ...await importOriginal<typeof import('./garmin/activity-history-restoration')>(),
     restoreCompletedGarminActivity: mockRestoreCompletedGarminActivity,
 }));
+
 vi.mock('./service-connection-meta', async importOriginal => ({
     ...await importOriginal<typeof import('./service-connection-meta')>(),
     getServiceConnectionMeta: mockGetServiceConnectionMeta,
@@ -223,6 +226,7 @@ import { SUUNTO_FIT_MAX_RESPONSE_BYTES } from './suunto/constants';
 vi.mock('./queue/provider-event-id', () => ({
     resolveProviderImportEventID: vi.fn().mockResolvedValue('standardized-event-id'),
 }));
+
 import { resolveProviderImportEventID } from './queue/provider-event-id';
 
 vi.mock('./tokens', () => {
@@ -418,6 +422,7 @@ function createSyntheticFitPayload(dataBytes = Buffer.alloc(16)): Buffer {
     result.writeUInt32LE(dataBytes.length, 4);
     result.write('.FIT', 8, 'ascii');
     dataBytes.copy(result, headerSize);
+
     return result;
 }
 
@@ -515,7 +520,9 @@ describe('queue', () => {
                 uploadUrl: 'https://storage.suunto.com/upload?signed=secret',
                 uploadHeaders: { 'x-ms-blob-type': 'BlockBlob' },
             };
+
             const storedJob = { destinationUploadContinuation: continuation };
+
             const mockRef = {
                 update: vi.fn(async (patch: Partial<QueueItemInterface>) => {
                     Object.assign(storedJob, patch);
@@ -550,6 +557,7 @@ describe('queue', () => {
         it.each([9, 18])('keeps legacy provider work retryable after %i failures', async retryCount => {
             const admin = await import('firebase-admin');
             const ref = { update: vi.fn().mockResolvedValue(undefined), parent: { id: 'suuntoAppWorkoutQueue' } };
+
             const item = { id: 'legacy-provider-retry', ref, retryCount, totalRetryCount: retryCount,
                 processed: false, dateCreated: Date.now() } as unknown as QueueItemInterface;
 
@@ -600,10 +608,12 @@ describe('queue', () => {
         it('should preserve an explicit DLQ context when a typed retry budget is exhausted', async () => {
             const admin = await import('firebase-admin');
             const batch = admin.firestore().batch();
+
             const mockRef = {
                 update: vi.fn(() => Promise.resolve()),
                 parent: { id: 'activitySyncQueue' },
             };
+
             const queueItem: QueueItemInterface = {
                 id: 'provider-retry-exhausted',
                 ref: mockRef as any,
@@ -784,15 +794,19 @@ describe('queue', () => {
             tokenPath: 'token', cooldownStartedAtMs: 1, requiredDocumentFieldValues: [],
             beforeRequest: vi.fn().mockResolvedValue(undefined), inTransaction: vi.fn(), onQueued: vi.fn(),
         });
+
         function child(id: string, overrides: Record<string, unknown> = {}) {
             const data = {
                 dateCreated: Date.now(), queueRevision: `revision-${id}`, firebaseUserID: 'history-user',
                 userName: 'history-account', openId: 'history-account', connectionHistoryRunId: 'history-run',
                 processed: false, retryCount: 0, dispatchedToCloudTask: null, ...overrides,
             };
+
             const ref = { update: vi.fn(), get: vi.fn(async () => ({ exists: true, data: () => data })) };
+
             return { id, ref, exists: true, data: () => data };
         }
+
         beforeEach(() => vi.mocked(utils.getCloudTaskQueueDepth).mockResolvedValue(0));
 
         it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI])('dispatches only the selected %s children with a 60-second spread and revisions', async serviceName => {
@@ -836,6 +850,7 @@ describe('queue', () => {
 
         it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI])('preserves completed, dispatched, retrying, leased, parked, other-run/account/owner and missing %s rows', async serviceName => {
             const { dispatchConnectionHistoryWorkoutBatch } = await import('./queue');
+
             const docs = [
                 child('done', { processed: true }), child('issued', { dispatchedToCloudTask: Date.now() }),
                 child('retry', { retryCount: 1 }), child('leased', { processingLeaseExpiresAt: Date.now() + 60_000 }),
@@ -843,6 +858,7 @@ describe('queue', () => {
                 child('other-account', { userName: 'other', openId: 'other' }), child('other-owner', { firebaseUserID: 'other' }),
                 { id: 'missing', exists: false, data: () => undefined },
             ];
+
             mockGetAll.mockResolvedValue(docs);
 
             await dispatchConnectionHistoryWorkoutBatch(execution(serviceName), docs.map(doc => doc.id));
@@ -917,11 +933,14 @@ describe('queue', () => {
                 const { dispatchConnectionHistoryWorkoutBatch } = await import('./queue');
                 const doc = child('one');
                 mockGetAll.mockResolvedValue([doc]);
+
                 const changed = { ...doc.data(), ...(transition === 'completed'
                     ? { processed: true }
                     : { queueRevision: 'replacement', connectionHistoryRunId: 'replacement-run' }) };
+
                 vi.mocked(utils.enqueueWorkoutTask).mockImplementationOnce(async () => {
                     doc.ref.get.mockResolvedValue({ exists: true, data: () => changed });
+
                     return true;
                 });
 
@@ -939,6 +958,7 @@ describe('queue', () => {
             const replacement = { ...doc.data(), queueRevision: 'replacement', connectionHistoryRunId: 'replacement-run' };
             vi.mocked(utils.enqueueWorkoutTask).mockResolvedValueOnce(false).mockImplementationOnce(async () => {
                 doc.ref.get.mockResolvedValue({ exists: true, data: () => replacement });
+
                 return true;
             });
 
@@ -972,10 +992,13 @@ describe('queue', () => {
             vi.mocked(utils.enqueueWorkoutTask).mockRejectedValueOnce(new Error('PRIVATE_ENQUEUE_FAILURE'))
                 .mockImplementationOnce(() => new Promise(resolve => { completeEnqueue = resolve; }));
             const warning = vi.mocked(logger.warn);
+
             if (diagnosticThrows) warning.mockImplementationOnce(() => { throw new Error('PRIVATE_LOG_FAILURE'); });
             let outcome = 'pending';
+
             const pending = dispatchConnectionHistoryWorkoutBatch(execution(), docs.map(doc => doc.id))
                 .then(() => { outcome = 'completed'; }, () => { outcome = 'failed'; });
+
             try {
                 await vi.waitFor(() => expect(utils.enqueueWorkoutTask).toHaveBeenCalledTimes(2));
                 expect(outcome).toBe('pending');
@@ -1006,10 +1029,12 @@ describe('queue', () => {
             const observation = vi.spyOn(telemetry, 'observeImportQueue').mockRejectedValueOnce(new Error('PRIVATE_PROBE_FAILURE'));
             const unavailable = vi.spyOn(telemetry, 'recordImportQueueUnavailable');
             const recordDispatch = vi.spyOn(telemetry, 'recordImportDispatch');
+
             try {
                 if (outcome === 'failed') vi.mocked(utils.getCloudTaskQueueDepth).mockRejectedValueOnce(dispatchError);
                 else vi.mocked(utils.getCloudTaskQueueDepth).mockResolvedValueOnce(MAX_PENDING_TASKS);
                 const result = dispatchQueueItemTasks(ServiceNames.GarminAPI);
+
                 if (outcome === 'failed') await expect(result).rejects.toBe(dispatchError);
                 else await expect(result).resolves.toBeUndefined();
                 expect(observation).toHaveBeenCalledExactlyOnceWith(expect.anything(), ServiceNames.GarminAPI);
@@ -1027,6 +1052,7 @@ describe('queue', () => {
             const { dispatchQueueItemTasks } = await import('./queue');
             const client = vi.spyOn(admin, 'firestore').mockImplementationOnce(() => { throw new Error('PRIVATE_CLIENT_FAILURE'); });
             const unavailable = vi.spyOn(telemetry, 'recordImportQueueUnavailable');
+
             try {
                 vi.mocked(utils.getCloudTaskQueueDepth).mockResolvedValueOnce(MAX_PENDING_TASKS);
                 await expect(dispatchQueueItemTasks(ServiceNames.GarminAPI)).resolves.toBeUndefined();
@@ -1102,6 +1128,7 @@ describe('queue', () => {
                     dispatchedToCloudTask: null, userID: `garmin-${id}`, userName: `suunto-${id}`,
                     openId: `coros-${id}`, workoutSummaryID: `wahoo-${id}`, summaryUpdatedAt: 1234,
                 };
+
                 return { id, ref: { update: vi.fn(), get: vi.fn(async () => ({ exists: true, data: () => data })) }, data: () => data };
             });
 
@@ -1140,6 +1167,7 @@ describe('queue', () => {
 
             const updateDeleted = vi.fn().mockResolvedValue(undefined);
             const deletedRef = { update: updateDeleted, path: 'suuntoAppWorkoutQueue/deleted-doc' };
+
             const mockDoc = {
                 id: 'deleted-doc',
                 ref: deletedRef,
@@ -1174,6 +1202,7 @@ describe('queue', () => {
 
             const updateMalformed = vi.fn().mockResolvedValue(undefined);
             const malformedRef = { update: updateMalformed, path: 'suuntoAppWorkoutQueue/malformed-doc' };
+
             const mockDoc = {
                 id: 'malformed-doc',
                 ref: malformedRef,
@@ -1210,6 +1239,7 @@ describe('queue', () => {
 
             const updateDeleted = vi.fn().mockResolvedValue(undefined);
             const legacyRef = { update: updateDeleted, path: 'suuntoAppWorkoutQueue/legacy-provider-doc' };
+
             const legacyDoc = {
                 id: 'legacy-provider-doc',
                 ref: legacyRef,
@@ -1219,6 +1249,7 @@ describe('queue', () => {
                     dispatchedToCloudTask: null,
                 }),
             };
+
             const resolvedTokenDoc = {
                 id: 'token-1',
                 ref: {
@@ -1227,6 +1258,7 @@ describe('queue', () => {
                     },
                 },
             };
+
             mockCollection.get
                 .mockResolvedValueOnce({
                     docs: [legacyDoc] as any,
@@ -1256,6 +1288,7 @@ describe('queue', () => {
 
             const updateOrphan = vi.fn().mockResolvedValue(undefined);
             const orphanRef = { update: updateOrphan, path: 'suuntoAppWorkoutQueue/orphan-provider-doc' };
+
             const orphanDoc = {
                 id: 'orphan-provider-doc',
                 ref: orphanRef,
@@ -1265,6 +1298,7 @@ describe('queue', () => {
                     dispatchedToCloudTask: null,
                 }),
             };
+
             mockCollection.get
                 .mockResolvedValueOnce({
                     docs: [orphanDoc] as any,
@@ -1302,6 +1336,7 @@ describe('queue', () => {
 
             const updateGuardFailure = vi.fn().mockResolvedValue(undefined);
             const updateHealthy = vi.fn().mockResolvedValue(undefined);
+
             const mockDocs = [
                 {
                     id: 'guard-failure-doc',
@@ -1349,11 +1384,13 @@ describe('queue', () => {
             const admin = await import('firebase-admin');
 
             const updateContended = vi.fn().mockResolvedValue(undefined);
+
             const contendedRef = {
                 update: updateContended,
                 path: 'suuntoAppWorkoutQueue/contended-doc',
                 parent: { id: 'suuntoAppWorkoutQueue' },
             };
+
             vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
                 docs: [{
                     id: 'contended-doc',
@@ -1438,18 +1475,22 @@ describe('queue', () => {
                 retryCount: 0,
                 dispatchedToCloudTask: null,
             };
+
             const latestRevision = {
                 ...staleRevision,
                 workoutSummaryID: 'summary-2',
                 summaryUpdatedAt: '2026-07-18T11:00:00.000Z',
                 FITFileURI: 'https://cdn.wahooligan.com/summary-2.fit',
             };
+
             const update = vi.fn().mockResolvedValue(undefined);
+
             const wahooRef = {
                 get: vi.fn().mockResolvedValue({ exists: true, data: () => latestRevision }),
                 update,
                 parent: { id: 'wahooAPIWorkoutQueue' },
             };
+
             vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
                 docs: [{ id: 'wahoo-queue-1', ref: wahooRef, data: () => staleRevision }] as any,
                 size: 1,
@@ -1477,6 +1518,7 @@ describe('queue', () => {
 
             const notFoundError: any = new Error('No document to update');
             notFoundError.code = 5;
+
             const mockDoc = {
                 id: 'doc-moved-to-dlq',
                 ref: { update: vi.fn().mockRejectedValueOnce(notFoundError) },
@@ -1535,6 +1577,7 @@ describe('queue', () => {
             const dateCreated = 1_777_000_000_000;
             let persistedDispatchedAt: number | null = null;
             let persistedDispatchRecoveryGeneration = 0;
+
             const readQueueData = () => ({
                 dateCreated,
                 dispatchedToCloudTask: persistedDispatchedAt,
@@ -1553,6 +1596,7 @@ describe('queue', () => {
                         if (typeof data.dispatchRecoveryGeneration === 'number') {
                             persistedDispatchRecoveryGeneration = data.dispatchRecoveryGeneration;
                         }
+
                         if (typeof data.dispatchedToCloudTask === 'number') {
                             persistedDispatchedAt = data.dispatchedToCloudTask;
                         }
@@ -1608,6 +1652,7 @@ describe('queue', () => {
 
             const dateCreated = 1_777_000_000_001;
             const update = vi.fn();
+
             const mockDoc = {
                 id: 'stuck-doc',
                 ref: {
@@ -1669,6 +1714,7 @@ describe('queue', () => {
             const admin = await import('firebase-admin');
 
             const update = vi.fn();
+
             const mockDoc = {
                 id: 'already-dispatched-doc',
                 ref: {
@@ -1722,6 +1768,7 @@ describe('queue', () => {
             const admin = await import('firebase-admin');
 
             const update = vi.fn();
+
             const mockDoc = {
                 id: 'stable-coros-id',
                 ref: {
@@ -1782,6 +1829,7 @@ describe('queue', () => {
             const admin = await import('firebase-admin');
 
             const update = vi.fn();
+
             const mockDoc = {
                 id: 'stable-coros-recovery-id',
                 ref: {
@@ -1836,6 +1884,7 @@ describe('queue', () => {
             const admin = await import('firebase-admin');
 
             const update = vi.fn();
+
             const mockDoc = {
                 id: 'legacy-coros-id',
                 ref: {
@@ -2601,6 +2650,7 @@ describe('queue', () => {
                 processed: false,
                 dispatchedToCloudTask: null,
             };
+
             const result = await addToQueueForCOROS(queueItem);
             expect(result.id).toBe('mock-doc-id');
             const admin = await import('firebase-admin');
@@ -2625,6 +2675,7 @@ describe('queue', () => {
                 callbackURL: 'cb1',
                 suppressAutomaticActivitySync,
             };
+
             const result = await addToQueueForGarmin(queueItem);
             expect(result.id).toBe('mock-doc-id');
             const admin = await import('firebase-admin');
@@ -2641,6 +2692,7 @@ describe('queue', () => {
 
         it('addToQueueForGarmin should use supplied firebaseUserID without resolving provider identity again', async () => {
             mockCollection.where.mockClear();
+
             const queueItem = {
                 userID: 'u1',
                 startTimeInSeconds: 123,
@@ -2677,9 +2729,11 @@ describe('queue', () => {
             const permission = { id: '00000000-0000-4000-8000-000000000001', startMs: 100000, endMs: 200000,
                 providerUserId: 'u1', connectionGeneration: 'connection', credentialGeneration: 'credential',
                 ...(coordinator ? { runId: '00000000-0000-4000-8000-000000000001' } : {}) };
+
             mockDocRef.create.mockRejectedValueOnce(Object.assign(new Error('ALREADY_EXISTS'), { code: 6 }));
             mockRestoreCompletedGarminActivity.mockImplementationOnce(async (_ref, payload) => {
                 mockDocRef.get.mockResolvedValue({ exists: true, data: () => payload });
+
                 return true;
             });
             await addToQueueForGarmin({ userID: 'u1', firebaseUserID: 'mock-user-id', startTimeInSeconds: 150, manual: false,
@@ -2692,6 +2746,7 @@ describe('queue', () => {
             }), permission);
             const persisted = mockRestoreCompletedGarminActivity.mock.calls[0][1];
             expect(persisted).not.toHaveProperty('historyRestoration');
+
             if (!coordinator) expect(persisted).not.toHaveProperty('connectionHistoryRunId');
             expect(utils.enqueueWorkoutTask).toHaveBeenCalled();
         });
@@ -2700,6 +2755,7 @@ describe('queue', () => {
             const permission = { id: '00000000-0000-4000-8000-000000000001', startMs: 100000, endMs: 200000,
                 providerUserId: 'u1', connectionGeneration: 'connection', credentialGeneration: 'credential',
                 runId: '00000000-0000-4000-8000-000000000001' };
+
             mockDocRef.create.mockImplementationOnce(async payload => {
                 mockDocRef.get.mockResolvedValue({ exists: true, data: () => payload });
             });
@@ -2856,8 +2912,10 @@ describe('queue', () => {
 
         it('does not refresh an older Garmin callback over a restored queue revision', async () => {
             mockDocRef.create.mockRejectedValueOnce(Object.assign(new Error('ALREADY_EXISTS'), { code: 6 }));
+
             const pending = { firebaseUserID: 'mock-user-id', userID: 'u1', activityFileID: 'file123', processed: false,
                 dateCreated: 100, retryCount: 8, callbackURL: 'old-callback', dispatchedToCloudTask: null };
+
             mockDocRef.get.mockResolvedValueOnce({ exists: true, data: () => pending })
                 .mockResolvedValueOnce({ exists: true, data: () => ({ ...pending, dateCreated: 200, queueRevision: 'restored' }) });
             await addToQueueForGarmin({ userID: 'u1', firebaseUserID: 'mock-user-id', startTimeInSeconds: 150, manual: false,
@@ -3034,6 +3092,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: 123,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockRef.get.mockResolvedValue({
                 exists: true,
@@ -3045,6 +3104,7 @@ describe('queue', () => {
                     processingLeaseExpiresAt: Date.now() + 60_000,
                 }),
             });
+
             return corosItem;
         }
 
@@ -3081,6 +3141,7 @@ describe('queue', () => {
             'persists $serviceName imports and only forwards ordinary work (fromHistory=$fromHistory)', async ({ serviceName, fromHistory }) => {
                 const item = { ...suuntoQueueItem, fromHistory, retryCount: 3, openId: 'corosOpenId',
                     FITFileURI: 'https://oss.coros.com/run.fit' };
+
                 if (serviceName === ServiceNames.COROSAPI) {
                     mockRef.parent.id = 'COROSAPIWorkoutQueue';
                     let live: Record<string, unknown> = { ...item, ref: undefined };
@@ -3088,11 +3149,13 @@ describe('queue', () => {
                     mockRef.update.mockImplementation(async update => { live = { ...live, ...update }; });
                     vi.mocked(getTokenData).mockResolvedValue({ accessToken: 'token', openId: 'corosOpenId' } as Awaited<ReturnType<typeof getTokenData>>);
                 }
+
                 const saved = { eventID: 'canonical-event', savedOriginalFiles: [{ path: 'users/mock-user-id/events/canonical-event/original.fit' }] };
                 vi.mocked(utils.setEvent).mockResolvedValueOnce(saved);
                 await expect(parseWorkoutQueueItemForServiceName(serviceName, item)).resolves.toBe(QueueResult.Processed);
                 expect(utils.setEvent).toHaveBeenCalledOnce();
                 expect(mockRef.update).toHaveBeenCalledWith(expect.objectContaining({ processed: true }));
+
                 if (fromHistory) expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
                 else expect(mockEnqueueActivitySyncJobsForImportedEvent).toHaveBeenCalledExactlyOnceWith({
                     userID: 'mock-user-id', eventID: saved.eventID, sourceServiceName: serviceName,
@@ -3122,6 +3185,7 @@ describe('queue', () => {
                     ...suuntoQueueItem, openId: 'corosOpenId', workoutID: 'coros-workout',
                     firebaseUserID: 'mock-user-id', queueRevision: 'revision-1', FITFileURI: 'https://oss.coros.com/run.fit',
                 };
+
                 mockRef.parent.id = 'COROSAPIWorkoutQueue';
                 let live = { ...corosItem } as Record<string, unknown>;
                 mockRef.get.mockImplementation(async () => ({ exists: true, data: () => ({ ...live }) }));
@@ -3130,12 +3194,14 @@ describe('queue', () => {
                 vi.mocked(resolveProviderImportEventID).mockResolvedValueOnce('saved-event');
                 vi.mocked(utils.setEvent).mockImplementationOnce(async () => {
                     if (scenario === 'replaced') live.queueRevision = 'revision-2';
+
                     if (scenario === 'deleting') mockGetUserDeletionGuardStateInTransaction.mockResolvedValue({
                         userExists: true, deletionInProgress: true, shouldSkip: true,
                     });
                     throw new ProviderImportDuplicateError('saved-event');
                 });
                 await expect(parseWorkoutQueueItemForServiceName(ServiceNames.COROSAPI, corosItem)).resolves.toBe(QueueResult.Processed);
+
                 if (scenario === 'current') expect(live).toMatchObject({
                     processed: true, resultStatus: 'skipped', skippedReason: 'cross_provider_duplicate', duplicateEventID: 'saved-event',
                 });
@@ -3143,6 +3209,7 @@ describe('queue', () => {
                     expect(live.processed).toBe(false);
                     expect(live.resultStatus).toBeUndefined();
                 }
+
                 expect(mockRetainCOROSTrainingCompletion).not.toHaveBeenCalled();
                 expect(mockBatch.set).not.toHaveBeenCalled();
             });
@@ -3153,6 +3220,7 @@ describe('queue', () => {
             'preserves $outcome from $serviceName terminal transition $context', async ({ serviceName, context, outcome }) => {
                 const item = { ...suuntoQueueItem, openId: 'corosOpenId', FITFileURI: 'https://oss.coros.com/run.fit' };
                 vi.mocked(getBinaryResponse).mockResolvedValue(createBinaryResponse(createSyntheticFitPayload(Buffer.alloc(600))));
+
                 if (serviceName === ServiceNames.COROSAPI) {
                     mockRef.parent.id = 'COROSAPIWorkoutQueue';
                     let live: Record<string, unknown> = { ...item, ref: undefined };
@@ -3160,10 +3228,13 @@ describe('queue', () => {
                     mockRef.update.mockImplementation(async update => { live = { ...live, ...update }; });
                     vi.mocked(getTokenData).mockResolvedValue({ accessToken: 'token', openId: 'corosOpenId' } as Awaited<ReturnType<typeof getTokenData>>);
                 }
+
                 const error = context === 'USER_NOT_FOUND' ? new utils.UserNotFoundError('User not found')
                     : Object.assign(new Error('No activities found'), { code: 'EVENT_EMPTY_ERROR' });
+
                 vi.mocked(utils.setEvent).mockRejectedValueOnce(error);
                 const transition = vi.spyOn(queueUtils, 'moveToDeadLetterQueue').mockResolvedValueOnce(outcome);
+
                 try {
                     await expect(parseWorkoutQueueItemForServiceName(serviceName, item)).resolves.toBe(outcome);
                     expect(transition).toHaveBeenCalledExactlyOnceWith(item, error, undefined, context);
@@ -3182,9 +3253,12 @@ describe('queue', () => {
         it.each([ServiceNames.SuuntoApp, ServiceNames.COROSAPI])(
             'passes original FIT evidence and a current-owner review for %s', async service => {
                 const bytes = syntheticProviderFit();
+
                 const item = { ...suuntoQueueItem, firebaseUserID: 'mock-user-id', openId: 'corosOpenId',
                     FITFileURI: 'https://oss.coros.com/synthetic.fit', queueRevision: 'review-revision' };
+
                 let live = { ...item } as Record<string, unknown>;
+
                 if (service === ServiceNames.COROSAPI) {
                     mockRef.parent.id = 'COROSAPIWorkoutQueue';
                     mockRef.get.mockImplementation(async () => ({ exists: true, data: () => ({ ...live }) }));
@@ -3194,19 +3268,25 @@ describe('queue', () => {
                 } else {
                     vi.mocked(getBinaryResponse).mockResolvedValueOnce(createBinaryResponse(bytes));
                 }
+
                 const error = new ActivityIdentityConflictError(POSSIBLE_DUPLICATE_SUMMARY);
                 vi.mocked(utils.setEvent).mockRejectedValueOnce(error);
+
                 const transition = vi.spyOn(queueUtils, 'moveToDeadLetterQueue').mockImplementationOnce(async (_item, _error, _writer, _context, review, matches) => {
                     expect(matches?.(live)).toBe(true);
                     expect(matches?.({ ...live, workoutID: 'replacement-workout' })).toBe(false);
+
                     if (service === ServiceNames.COROSAPI) {
                         expect(matches?.({ ...live, processingOwner: 'different-worker' })).toBe(false);
                         expect(() => matches?.({ ...live, FITFileURI: 'https://example.invalid/replacement' }))
                             .toThrow('COROS queue payload changed during identity review.');
                     }
+
                     expect(review?.uid).toBe('mock-user-id');
+
                     return QueueResult.MovedToDLQ;
                 });
+
                 try {
                     await expect(parseWorkoutQueueItemForServiceName(service, item)).resolves.toBe(QueueResult.MovedToDLQ);
                     const expectedOptions = { identityConflictSource: { bytes, format: 'fit' } };
@@ -3224,6 +3304,7 @@ describe('queue', () => {
             mockCollection.get.mockResolvedValueOnce({ size: 2, docs: [tokenFor('owner-a'), tokenFor('owner-b')], empty: false });
             vi.mocked(utils.setEvent).mockImplementation(async (uid: string) => {
                 if (uid === 'owner-a') throw new ActivityIdentityConflictError();
+
                 return { eventID: 'standardized-event-id', savedOriginalFiles: [] };
             });
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
@@ -3286,6 +3367,7 @@ describe('queue', () => {
                 },
                 data: vi.fn(() => ({})),
             };
+
             const secondToken = {
                 id: 'second-token',
                 ref: {
@@ -3296,6 +3378,7 @@ describe('queue', () => {
                 },
                 data: vi.fn(() => ({})),
             };
+
             mockCollection.get.mockResolvedValueOnce({
                 size: 2,
                 docs: [firstToken, secondToken],
@@ -3339,6 +3422,7 @@ describe('queue', () => {
                 },
                 data: vi.fn(() => ({})),
             });
+
             const firstToken = tokenFor('shared-owner-1');
             const secondToken = tokenFor('shared-owner-2');
             mockCollection.get.mockReset();
@@ -3520,6 +3604,7 @@ describe('queue', () => {
                 connectionAccountsRevisionKey: 'empty-accounts-revision',
                 connectionAccounts: [],
             };
+
             const committedLogs = () => vi.mocked(logger.info).mock.calls.filter(([message, data]) =>
                 message === '[ActivityImport]' && data?.event === 'committed');
 
@@ -3582,6 +3667,7 @@ describe('queue', () => {
                     account: { userName: 'another-account' }, workout: { workoutID: 'another-workout' },
                     date: { dateCreated: 1 }, revision: { queueRevision: 'replacement-revision' }, removed: {},
                 };
+
                 mockRef.get.mockResolvedValue({ exists: state !== 'removed', data: () => ({ ...suuntoQueueItem, ...changes[state as keyof typeof changes] }) });
                 await expect(parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem)).resolves.toBe(QueueResult.Processed);
                 expect(mockRef.update).not.toHaveBeenCalled();
@@ -3599,6 +3685,7 @@ describe('queue', () => {
 
             it.each(['metadata', 'credentials', 'completion'])('leaves %s failures retryable without a false completion', async stage => {
                 const error = new Error('temporary Firestore failure');
+
                 if (stage === 'metadata') mockGetServiceConnectionMeta.mockRejectedValueOnce(error);
                 else if (stage === 'credentials') mockCollection.get.mockResolvedValueOnce({ size: 0, docs: [], empty: true }).mockRejectedValueOnce(error);
                 else mockRunTransaction.mockRejectedValueOnce(error);
@@ -3890,6 +3977,7 @@ describe('queue', () => {
 
         it('should handle COROSAPI item successfully', async () => {
             const dateCreated = Date.now();
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'test-coros-item',
                 ref: mockRef,
@@ -3903,6 +3991,7 @@ describe('queue', () => {
                 dateCreated,
                 dispatchedToCloudTask: null,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockRef.get.mockResolvedValue({
                 exists: true,
@@ -3970,6 +4059,7 @@ describe('queue', () => {
                     queueRevision: 'revision-2',
                 }),
             });
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'stale-coros-revision',
                 ref: mockRef,
@@ -3983,6 +4073,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
             };
+
             vi.mocked(getTokenData).mockResolvedValue({
                 accessToken: 'fresh-token',
                 openId: 'corosOpenId',
@@ -4001,6 +4092,7 @@ describe('queue', () => {
         it('keeps a revisioned COROS task retryable when its Firebase owner is missing', async () => {
             const admin = await import('firebase-admin');
             const tokenCollection = admin.firestore().collectionGroup('tokens');
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'ownerless-coros-revision',
                 ref: mockRef,
@@ -4013,6 +4105,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: 123,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
 
             await expect(parseWorkoutQueueItemForServiceName(ServiceNames.COROSAPI, corosItem))
@@ -4026,6 +4119,7 @@ describe('queue', () => {
         it('runs queue cleanup when an early COROS claim finds a deleting user', async () => {
             const admin = await import('firebase-admin');
             const tokenCollection = admin.firestore().collectionGroup('tokens');
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'deleting-user-coros-revision',
                 ref: mockRef,
@@ -4039,6 +4133,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: 123,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockGetUserDeletionGuardStateInTransaction.mockResolvedValue({
                 userExists: true,
@@ -4061,6 +4156,7 @@ describe('queue', () => {
 
         it('keeps a duplicate COROS task retryable while another event-write lease is active', async () => {
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'busy-coros-revision',
                 ref: mockRef,
@@ -4074,6 +4170,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: 123,
             };
+
             mockRef.get.mockResolvedValue({
                 exists: true,
                 data: () => ({
@@ -4144,6 +4241,7 @@ describe('queue', () => {
         it('serializes a COROS revision that advances after the claim but before setEvent begins', async () => {
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             const dateCreated = Date.now();
+
             const firstRevision: COROSAPIWorkoutQueueItemInterface = {
                 id: 'mid-flight-coros-revision',
                 ref: mockRef,
@@ -4157,12 +4255,14 @@ describe('queue', () => {
                 dateCreated,
                 dispatchedToCloudTask: 123,
             };
+
             const secondRevision: COROSAPIWorkoutQueueItemInterface = {
                 ...firstRevision,
                 queueRevision: 'revision-2',
                 FITFileURI: 'https://coros.com/newer.fit',
                 dispatchedToCloudTask: null,
             };
+
             let liveQueueState: Record<string, unknown> = { ...firstRevision };
             delete liveQueueState.ref;
             mockRef.get.mockImplementation(async () => ({
@@ -4187,6 +4287,7 @@ describe('queue', () => {
                                 continue;
                             }
                         }
+
                         liveQueueState[field] = value;
                     }
                 },
@@ -4206,6 +4307,7 @@ describe('queue', () => {
                     processingLeaseExpiresAt: liveQueueState.processingLeaseExpiresAt,
                 };
                 delete liveQueueState.ref;
+
                 return 'standardized-event-id';
             });
             let competingClaimResult: string | undefined;
@@ -4217,6 +4319,7 @@ describe('queue', () => {
                     'mock-user-id',
                     'worker-r2',
                 );
+
                 return undefined as any;
             });
 
@@ -4248,6 +4351,7 @@ describe('queue', () => {
                     componentKey: 'root',
                 }),
             });
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'missing-fit-url',
                 ref: mockRef,
@@ -4303,6 +4407,7 @@ describe('queue', () => {
             mockDownloadCOROSFITFile
                 .mockRejectedValueOnce(Object.assign(new Error('expired signed URL'), { statusCode: 403 }))
                 .mockResolvedValueOnce(Buffer.from('test-fit-data'));
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'expired-fit-url',
                 ref: mockRef,
@@ -4342,6 +4447,7 @@ describe('queue', () => {
             mockRecoverCOROSFITFileURL
                 .mockRejectedValueOnce(new COROSFITDetailAuthError('5006'))
                 .mockResolvedValueOnce('https://oss.coros.com/fit/after-refresh.fit');
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'detail-auth-fit-url',
                 ref: mockRef,
@@ -4384,6 +4490,7 @@ describe('queue', () => {
             vi.mocked(getTokenData)
                 .mockResolvedValueOnce({ accessToken: 'stale-token', openId: 'corosOpenId' } as any)
                 .mockRejectedValueOnce(new TokenRefreshInProgressError(ServiceNames.COROSAPI, 'token-1'));
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'detail-auth-contention',
                 ref: mockRef,
@@ -4416,6 +4523,7 @@ describe('queue', () => {
             mockRecoverCOROSFITFileURL.mockRejectedValueOnce(
                 new PermanentCOROSFITDetailError('workout_id_mismatch'),
             );
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'invalid-fit-detail',
                 ref: mockRef,
@@ -4451,6 +4559,7 @@ describe('queue', () => {
                     componentKey: 'component:1:9:1',
                 }),
             });
+
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'stale-fit-detail',
                 ref: mockRef,
@@ -4487,6 +4596,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockGetActiveCOROSTokenSnapshot.mockRejectedValueOnce(Object.assign(
                 new Error('The COROS account is no longer active.'),
@@ -4520,6 +4630,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockGetActiveCOROSTokenSnapshot
                 .mockResolvedValueOnce({ id: 'corosOpenId' })
@@ -4558,6 +4669,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockGetActiveCOROSTokenSnapshot
                 .mockResolvedValueOnce({ id: 'corosOpenId' })
@@ -4597,6 +4709,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockDownloadCOROSFITFile.mockRejectedValueOnce(
                 new PermanentCOROSFITDownloadError('COROS file is not a valid FIT payload.'),
@@ -4623,6 +4736,7 @@ describe('queue', () => {
                 dateCreated: Date.now(),
                 dispatchedToCloudTask: null,
             };
+
             mockRef.parent.id = 'COROSAPIWorkoutQueue';
             mockIsActivitySyncOutboundEcho.mockResolvedValueOnce(true);
             vi.mocked(getTokenData).mockResolvedValue({
@@ -4666,6 +4780,7 @@ describe('queue', () => {
             const error = Object.assign(new ResponseBodyTooLargeError(
                 SUUNTO_FIT_MAX_RESPONSE_BYTES, SUUNTO_FIT_MAX_RESPONSE_BYTES + 1,
             ), { message: 'private provider body and credential URL' });
+
             if (afterRefresh) vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode: 401 });
             vi.mocked(getBinaryResponse).mockRejectedValueOnce(error);
 
@@ -4905,9 +5020,11 @@ describe('queue', () => {
         it('redownloads a suspiciously small valid Suunto FIT when parsing reports no session', async () => {
             const smallFit = createSyntheticFitPayload(Buffer.alloc(20));
             vi.mocked(getBinaryResponse).mockResolvedValue(createBinaryResponse(smallFit));
+
             const emptyEventError = Object.assign(new Error('No activities found'), {
                 code: 'EVENT_EMPTY_ERROR',
             });
+
             vi.mocked(EventImporterFIT.getFromArrayBuffer).mockRejectedValueOnce(emptyEventError);
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
@@ -4925,9 +5042,11 @@ describe('queue', () => {
         it('keeps a full-sized structurally valid sessionless FIT terminal', async () => {
             const fullSizedFit = createSyntheticFitPayload(Buffer.alloc(600));
             vi.mocked(getBinaryResponse).mockResolvedValue(createBinaryResponse(fullSizedFit));
+
             const emptyEventError = Object.assign(new Error('No activities found'), {
                 code: 'EVENT_EMPTY_ERROR',
             });
+
             vi.mocked(EventImporterFIT.getFromArrayBuffer).mockRejectedValueOnce(emptyEventError);
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
@@ -4949,6 +5068,7 @@ describe('queue', () => {
             fitPayload.writeUInt8(0x03, 16);
 
             const boundary = '------WebKitFormBoundaryQueueSpec';
+
             const multipart = Buffer.concat([
                 Buffer.from(
                     `${boundary}\r\n` +

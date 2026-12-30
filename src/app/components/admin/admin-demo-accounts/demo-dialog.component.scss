@@ -1,0 +1,55 @@
+.identity, .choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.identity, .counts {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+}
+
+.identity div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity mat-icon, .counts strong {
+  color: var(--mat-sys-on-surface);
+}
+
+small, .counts strong {
+  display: block;
+}
+
+small, .notice {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.choices, .notice {
+  margin-top: var(--space-4);
+}
+
+.sources, .counts {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.counts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  margin-bottom: var(--space-4);
+  font: var(--mat-sys-body-small);
+}
+
+.counts strong {
+  font: var(--mat-sys-headline-small);
+}
+
+[role=alert] {
+  color: var(--mat-sys-error);
+}

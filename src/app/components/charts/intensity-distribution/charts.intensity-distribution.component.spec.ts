@@ -404,7 +404,7 @@ describe('ChartsIntensityDistributionComponent', () => {
 
   it('allows the chart to fill a constrained parent card', () => {
     const styles = readFileSync(
-      resolve(process.cwd(), 'src/app/components/charts/intensity-distribution/charts.intensity-distribution.component.css'),
+      resolve(process.cwd(), 'src/app/components/charts/intensity-distribution/charts.intensity-distribution.component.scss'),
       'utf8',
     );
 

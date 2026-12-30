@@ -54,6 +54,7 @@ describe('checkSubscriptionNotifications', () => {
             id,
             data: () => currentData || {},
         };
+
         if (currentData && ['active', 'trialing'].includes(`${currentData.status || ''}`)) {
             activeSubscriptionDocs.push(currentSnapshot);
         }
@@ -64,6 +65,7 @@ describe('checkSubscriptionNotifications', () => {
                 docs: activeSubscriptionDocs,
             })),
         };
+
         return {
             id,
             data: () => data,
@@ -122,6 +124,7 @@ describe('checkSubscriptionNotifications', () => {
                     })
                 };
             }
+
             // Fallback for other collection groups (like system)
             return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ size: 0, docs: [] }) };
         });
@@ -131,9 +134,11 @@ describe('checkSubscriptionNotifications', () => {
             get: vi.fn().mockResolvedValue({ exists: false }),
             set: vi.fn().mockResolvedValue({})
         };
+
         const systemStatusRef = {
             set: vi.fn().mockResolvedValue({})
         };
+
         docSpy.mockReturnValue(systemStatusRef);
         collectionSpy.mockReturnValue({ // Default for 'mail' or 'users'
             doc: vi.fn(() => mailDocRef),
@@ -180,15 +185,18 @@ describe('checkSubscriptionNotifications', () => {
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 1234567890 },
         });
+
         const whereSpy = vi.fn().mockReturnThis();
         collectionGroupSpy.mockReturnValue({
             where: whereSpy,
             get: vi.fn().mockResolvedValue({ size: 1, docs: [trialSubscription] }),
         });
+
         const mailDocRef = {
             get: vi.fn().mockResolvedValue({ exists: false }),
             set: vi.fn().mockResolvedValue({}),
         };
+
         const systemStatusRef = { set: vi.fn().mockResolvedValue({}) };
         collectionSpy.mockReturnValue({ doc: vi.fn(() => mailDocRef) });
         docSpy.mockReturnValue(systemStatusRef);
@@ -210,6 +218,7 @@ describe('checkSubscriptionNotifications', () => {
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 1234567890 },
         });
+
         createSubscriptionDoc({
             status: 'active',
             role: 'pro',
@@ -238,6 +247,7 @@ describe('checkSubscriptionNotifications', () => {
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 1234567890 },
         });
+
         createSubscriptionDoc({
             status: 'active',
             role: 'pro',
@@ -264,9 +274,11 @@ describe('checkSubscriptionNotifications', () => {
             if (collectionName === 'subscriptions') {
                 return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ size: 0, docs: [] }) };
             }
+
             if (collectionName === 'system') {
                 throw new Error('Grace period notifications should not query system docs');
             }
+
             return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ size: 0, docs: [] }) };
         });
 
@@ -281,6 +293,7 @@ describe('checkSubscriptionNotifications', () => {
                     doc: vi.fn(() => mailDocRef)
                 };
             }
+
             return { where: vi.fn().mockReturnThis(), get: vi.fn() };
         });
 
@@ -300,6 +313,7 @@ describe('checkSubscriptionNotifications', () => {
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 12345 },
         })];
+
         collectionGroupSpy.mockImplementation((collectionName) => {
             if (collectionName === 'subscriptions') {
                 return {
@@ -307,6 +321,7 @@ describe('checkSubscriptionNotifications', () => {
                     get: vi.fn().mockResolvedValue({ size: 1, docs: mockSubs })
                 };
             }
+
             return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ size: 0, docs: [] }) };
         });
 
@@ -315,12 +330,15 @@ describe('checkSubscriptionNotifications', () => {
             get: vi.fn().mockResolvedValue({ exists: true }), // Exists!
             set: vi.fn()
         };
+
         const systemStatusRef = {
             set: vi.fn().mockResolvedValue({})
         };
+
         docSpy.mockReturnValue(systemStatusRef);
         collectionSpy.mockImplementation((name) => {
             if (name === 'mail') return { doc: vi.fn(() => mailDocRef) };
+
             return {};
         });
 
@@ -339,6 +357,7 @@ describe('checkSubscriptionNotifications', () => {
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 12345 },
         })];
+
         collectionGroupSpy.mockReturnValue({
             where: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({ size: 1, docs: mockSubs })
@@ -366,19 +385,23 @@ describe('checkSubscriptionNotifications', () => {
             cancel_at_period_end: true,
             current_period_end: { toDate: () => new Date('2025-12-25'), seconds: 12345 },
         };
+
         const currentData = {
             ...queriedData,
             cancel_at_period_end: false,
         };
+
         const mockSubs = [createSubscriptionDoc(queriedData, currentData)];
         collectionGroupSpy.mockReturnValue({
             where: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({ size: 1, docs: mockSubs }),
         });
+
         const mailDocRef = {
             get: vi.fn().mockResolvedValue({ exists: false }),
             set: vi.fn(),
         };
+
         const systemStatusRef = { set: vi.fn() };
         collectionSpy.mockReturnValue({ doc: vi.fn(() => mailDocRef) });
         docSpy.mockReturnValue(systemStatusRef);

@@ -1,12 +1,14 @@
+@use '../../../../styles/icon-primitives' as icons;
+
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host { display: block; min-width: 0; }
 
 .assistant-example {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-lowest));
 }
 
 .assistant-example__prompt,
@@ -69,7 +71,7 @@
     font-weight: 650;
   }
 
-  mat-icon { width: 14px; height: 14px; font-size: 14px; }
+  mat-icon { @include icons.size(var(--qs-icon-size-xs)); }
 }
 
 @media (max-width: 620px) {

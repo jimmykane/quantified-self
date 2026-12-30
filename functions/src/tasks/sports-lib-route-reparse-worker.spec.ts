@@ -134,13 +134,19 @@ describe('processSportsLibRouteReparseTask', () => {
         );
     });
 
-    it('skips missing jobs', async () => {
-        hoisted.mockJobGet.mockResolvedValueOnce({ exists: false });
+    it.each(['missing', 'demo'])('skips %s jobs', async kind => {
+        if (kind === 'missing') hoisted.mockJobGet.mockResolvedValueOnce({ exists: false });
+        else hoisted.mockGetUserDeletionGuardState.mockResolvedValueOnce({ shouldSkip: false, demo: { state: 'ready' } });
 
         await expect((processSportsLibRouteReparseTask as any)({ data: { jobId: 'missing-job' } })).resolves.toBeUndefined();
 
         expect(hoisted.mockReprocessRouteFromOriginalFile).not.toHaveBeenCalled();
         expect(hoisted.mockJobSet).not.toHaveBeenCalled();
+        expect(hoisted.mockWriteRouteReparseStatus).not.toHaveBeenCalled();
+
+        if (kind === 'demo') {
+            expect(hoisted.mockRecursiveDelete).toHaveBeenCalledWith(expect.objectContaining({ path: 'sportsLibRouteReparseJobs/missing-job' }));
+        }
     });
 
     it('reprocesses a route job and writes completed job/status state', async () => {

@@ -123,6 +123,7 @@ describe('Mapbox forward geocoder', () => {
         properties: { name: 'Malformed place' },
       }],
     });
+
     await expect(forwardGeocodeMapbox(
       'Malformed place',
       dependencies({ body: malformedCenter }),
@@ -135,6 +136,7 @@ describe('Mapbox forward geocoder', () => {
         properties: { name: 'Ioannina' },
       }],
     });
+
     await expect(forwardGeocodeMapbox(
       'Ioannina',
       dependencies({ body: malformedBounds }),

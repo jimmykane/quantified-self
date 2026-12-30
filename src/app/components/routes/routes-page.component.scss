@@ -1,3 +1,7 @@
+@use '../../../styles/typography' as typography;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 @use '../../../styles/breakpoints' as bp;
 @use '../../../styles/table-controls' as tableControls;
 
@@ -30,8 +34,7 @@
 .routes-summary {
   align-items: stretch;
   background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  @include surfaces.panel-frame(var(--radius-sm));
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -102,8 +105,7 @@
 
 .routes-map-stage {
   background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  @include surfaces.panel-frame(var(--radius-sm));
   height: clamp(22rem, 46vh, 32rem);
   min-height: 20rem;
   min-width: 0;
@@ -117,12 +119,7 @@
 }
 
 .route-table-shell {
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
-  max-width: 100%;
-  min-width: 0;
-  overflow: auto;
+  @include tableControls.scroll-shell;
 }
 
 @include tableControls.comparisonTableControlsLayout();
@@ -133,19 +130,7 @@
 }
 
 .route-selection-toolbar {
-  align-items: center;
-  background: var(--mat-sys-surface-container);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  justify-content: flex-start;
-  left: 0;
-  padding: 0.6rem 0.75rem;
-  position: sticky;
-  width: 100%;
-  z-index: 2;
+  @include tableControls.selection-toolbar;
 }
 
 .route-selection-summary,
@@ -156,11 +141,7 @@
 }
 
 .route-selection-summary {
-  color: var(--mat-sys-primary);
-  font-size: 0.9rem;
-  font-weight: 600;
-  gap: 0.45rem;
-  min-width: 0;
+  @include tableControls.selection-summary;
 }
 
 .route-selection-summary mat-icon {
@@ -202,7 +183,7 @@
 }
 
 .route-table td {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 0.95rem;
   line-height: 1.25rem;
   padding-bottom: 10px;
@@ -242,10 +223,10 @@
 }
 
 .route-header-label mat-icon {
-  font-size: 18px;
-  height: 18px;
-  line-height: 18px;
-  width: 18px;
+  font-size: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
 }
 
 .route-header-label--actions {
@@ -440,9 +421,7 @@
   align-items: start;
   gap: var(--space-1) var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-low));
   overflow-wrap: anywhere;
 }
 
@@ -458,9 +437,7 @@
 }
 
 .empty-routes p {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-  margin: 0;
+  @include typography.supporting-text;
 }
 
 @include bp.max-768 {

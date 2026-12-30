@@ -63,6 +63,7 @@ function getErrorMessage(error: unknown): string {
     if (error instanceof Error) {
         return error.message;
     }
+
     return `${error}`;
 }
 
@@ -119,7 +120,7 @@ async function deleteJobForUserDeletion(
     phase: string,
 ): Promise<void> {
     await admin.firestore().recursiveDelete(jobRef);
-    logger.info('[sports-lib-reparse-worker] Deleted reparse job because user is missing or deletion is in progress.', {
+    logger.info('[sports-lib-reparse-worker] Deleted reparse job because the account is unavailable for reprocessing.', {
         jobId,
         uid: job.uid,
         eventId: job.eventId,
@@ -134,6 +135,7 @@ async function writeWorkerReparseStatus(
 ): Promise<boolean> {
     try {
         await writeReparseStatus(job.uid, job.eventId, payload);
+
         return true;
     } catch (error) {
         if (isReparsePersistenceSkippedForUserDeletionError(error)) {
@@ -142,8 +144,10 @@ async function writeWorkerReparseStatus(
                 uid: job.uid,
                 eventId: job.eventId,
             });
+
             return false;
         }
+
         throw error;
     }
 }
@@ -155,6 +159,7 @@ async function resolveJobEventDurationMs(job: SportsLibReparseJob): Promise<numb
 
     const eventPath = job.eventPath || `users/${job.uid}/events/${job.eventId}`;
     const eventSnapshot = await admin.firestore().doc(eventPath).get();
+
     if (!eventSnapshot.exists) {
         return null;
     }
@@ -172,6 +177,7 @@ function getDurationTooHeavyForAutomaticReparseErrorMessage(eventDurationMs: num
     const limitText = SPORTS_LIB_REPARSE_AUTO_TOO_HEAVY_DURATION_MS === null
         ? 'disabled'
         : `${SPORTS_LIB_REPARSE_AUTO_TOO_HEAVY_DURATION_MS}ms`;
+
     return '[sports-lib-reparse] Event duration '
         + `${eventDurationMs}ms is too heavy for automatic reparse; `
         + `limit is ${limitText}.`;
@@ -181,6 +187,7 @@ function getPreviousHeavyAttemptTooHeavyErrorMessage(eventDurationMs: number | n
     const eventDurationText = typeof eventDurationMs === 'number' && Number.isFinite(eventDurationMs)
         ? `${eventDurationMs}ms`
         : 'unknown duration';
+
     return '[sports-lib-reparse] Previous heavy reparse attempt did not complete before retry '
         + `for event duration ${eventDurationText}; marking as too heavy for automatic reparse.`;
 }
@@ -188,11 +195,12 @@ function getPreviousHeavyAttemptTooHeavyErrorMessage(eventDurationMs: number | n
 async function assertUserDeletionAllowed(job: SportsLibReparseJob, jobId: string, phase: string): Promise<void> {
     try {
         const deletionGuard = await getUserDeletionGuardState(admin.firestore(), job.uid);
-        if (!deletionGuard.shouldSkip) {
+
+        if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
             return;
         }
 
-        logger.info('[sports-lib-reparse-worker] Skipping job because user is missing or deletion is in progress.', {
+        logger.info('[sports-lib-reparse-worker] Skipping job because the account is unavailable for reprocessing.', {
             jobId,
             uid: job.uid,
             eventId: job.eventId,
@@ -205,6 +213,7 @@ async function assertUserDeletionAllowed(job: SportsLibReparseJob, jobId: string
         if (error instanceof SportsLibReparseSkippedForUserDeletionError) {
             throw error;
         }
+
         throw new UserDeletionGuardReadError(job.uid, 'sports_lib_reparse_worker', error);
     }
 }
@@ -212,11 +221,13 @@ async function assertUserDeletionAllowed(job: SportsLibReparseJob, jobId: string
 async function shouldSkipForUserDeletion(job: SportsLibReparseJob, jobId: string, phase: string): Promise<boolean> {
     try {
         await assertUserDeletionAllowed(job, jobId, phase);
+
         return false;
     } catch (error) {
         if (error instanceof SportsLibReparseSkippedForUserDeletionError) {
             return true;
         }
+
         throw error;
     }
 }
@@ -232,12 +243,14 @@ async function requeueHeavyFromNormalWorker(
     try {
         if (await shouldSkipForUserDeletion(job, jobId, 'before_heavy_requeue')) {
             await deleteForUserDeletion('before_heavy_requeue');
+
             return;
         }
     } catch (error) {
         if (isUserDeletionGuardReadError(error)) {
             await markJobFailed(jobRef, getErrorMessage(error));
         }
+
         throw error;
     }
 
@@ -256,11 +269,14 @@ async function requeueHeavyFromNormalWorker(
     }, { merge: true });
 
     let taskCreated = false;
+
     try {
         if (await shouldSkipForUserDeletion(job, jobId, 'before_heavy_task_enqueue')) {
             await deleteForUserDeletion('before_heavy_task_enqueue');
+
             return;
         }
+
         taskCreated = await monitorReparseEnqueue('heavy', () => job.sourceRetryGeneration
             ? enqueueSportsLibReparseHeavyTask(jobId, { taskNameSuffix: `source-${job.sourceRetryGeneration}` })
             : enqueueSportsLibReparseHeavyTask(jobId));
@@ -272,17 +288,21 @@ async function requeueHeavyFromNormalWorker(
 
     if (!taskCreated) {
         const errorMessage = `Heavy reparse task was not created because a task name already exists for job ${jobId}.`;
+
         try {
             if (await shouldSkipForUserDeletion(job, jobId, 'before_heavy_task_not_created_write')) {
                 await deleteForUserDeletion('before_heavy_task_not_created_write');
+
                 return;
             }
         } catch (error) {
             if (isUserDeletionGuardReadError(error)) {
                 await markJobFailed(jobRef, getErrorMessage(error), { clearEnqueuedAt: true });
             }
+
             throw error;
         }
+
         await markJobFailed(jobRef, errorMessage, { clearEnqueuedAt: true });
         logger.warn('[sports-lib-reparse-worker] Marked heavy-routed job failed because task creation returned false.', {
             jobId,
@@ -291,6 +311,7 @@ async function requeueHeavyFromNormalWorker(
             eventDurationMs,
             error: errorMessage,
         });
+
         return;
     }
 
@@ -312,6 +333,7 @@ async function markJobTooHeavyForAutomaticReparse(
     errorMessage: string,
 ): Promise<void> {
     const failureReason = SPORTS_LIB_REPARSE_FAILURE_REASONS.TooHeavyForAutoReparse;
+
     const statusWritten = await writeWorkerReparseStatus(job, jobId, {
         status: 'failed',
         reason: failureReason,
@@ -321,8 +343,10 @@ async function markJobTooHeavyForAutomaticReparse(
         terminalFailure: true,
         terminalFailureAt: FieldValue.serverTimestamp(),
     });
+
     if (!statusWritten) {
         await deleteJobForUserDeletion(jobRef, jobId, job, 'too_heavy_status_write_skipped');
+
         return;
     }
 
@@ -354,17 +378,22 @@ async function processSportsLibReparseTaskRequest(
 
     const jobRef = getJobRef(jobId);
     const snapshot = await jobRef.get();
+
     if (!snapshot.exists) {
         logger.warn(`[sports-lib-reparse-worker] Job ${jobId} not found. Skipping.`);
+
         return;
     }
 
     const job = snapshot.data() as SportsLibReparseJob;
     const deleteForUserDeletion = (phase: string) => deleteJobForUserDeletion(jobRef, jobId, job, phase);
+
     if (job.status === 'completed' || job.status === 'superseded') {
         logger.info(`[sports-lib-reparse-worker] Job ${jobId} already ${job.status}. Skipping.`);
+
         return;
     }
+
     if (job.status === 'failed'
         && (job.terminalFailure === true || isSportsLibReparseTerminalFailureMessage(getJobLastError(job)))) {
         logger.info('[sports-lib-reparse-worker] Job already has a terminal failure. Skipping.', {
@@ -373,24 +402,28 @@ async function processSportsLibReparseTaskRequest(
             eventId: job.eventId,
             lastError: getJobLastError(job),
         });
+
         return;
     }
 
     try {
         if (await shouldSkipForUserDeletion(job, jobId, 'start')) {
             await deleteForUserDeletion('start');
+
             return;
         }
     } catch (error) {
         if (isUserDeletionGuardReadError(error)) {
             await markJobFailed(jobRef, getErrorMessage(error));
         }
+
         throw error;
     }
 
     const runtimeSportsLibVersion = resolveRuntimeSportsLibVersion();
     const targetSportsLibVersion = job.targetSportsLibVersion || resolveTargetSportsLibVersion();
     let versionDisposition: ReturnType<typeof classifySportsLibReparseVersionDisposition>;
+
     try {
         versionDisposition = classifySportsLibReparseVersionDisposition(
             targetSportsLibVersion,
@@ -407,6 +440,7 @@ async function processSportsLibReparseTaskRequest(
             runtimeSportsLibVersion,
             error: errorMessage,
         });
+
         return;
     }
 
@@ -420,12 +454,14 @@ async function processSportsLibReparseTaskRequest(
             targetSportsLibVersion,
             supersededBySportsLibVersion: runtimeSportsLibVersion,
         });
+
         return;
     }
 
     if (versionDisposition === 'runtime_behind') {
         const errorMessage = `[sports-lib-reparse-worker] Runtime sports-lib version "${runtimeSportsLibVersion}" `
             + `is behind job target "${targetSportsLibVersion}". Retrying after rollout.`;
+
         logger.warn(errorMessage, {
             jobId,
             uid: job.uid,
@@ -443,8 +479,10 @@ async function processSportsLibReparseTaskRequest(
             admin.firestore().doc(`users/${job.uid}/events/${job.eventId}`).get(),
             admin.firestore().doc(`users/${job.uid}/events/${job.eventId}/metaData/reparseStatus`).get(),
         ]);
+
         const savedStatus = status.data();
         const checkedAt = savedStatus?.checkedAt;
+
         // The guarded status commit completes this attempt even if its sources
         // subsequently change. Finish the old skip; the scheduler will invalidate
         // its assessment and dispatch the replacement with a fresh task generation.
@@ -457,12 +495,15 @@ async function processSportsLibReparseTaskRequest(
             && checkedAt instanceof Timestamp && job.updatedAt instanceof Timestamp
             && (checkedAt.seconds > job.updatedAt.seconds
                 || (checkedAt.seconds === job.updatedAt.seconds && checkedAt.nanoseconds >= job.updatedAt.nanoseconds));
+
         if (event.exists && (skipCommittedDuringAttempt
             || await hasUnchangedNonActivitySources(savedStatus, extractSourceFiles(event.data() || {})))) {
             if (await shouldSkipForUserDeletion(job, jobId, 'before_recovered_skip')) {
                 await deleteForUserDeletion('before_recovered_skip');
+
                 return;
             }
+
             await jobRef.set({ status: 'completed', skipReason: savedStatus?.reason,
                 processedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
                 lastError: FieldValue.delete(), failureReason: FieldValue.delete(),
@@ -470,6 +511,7 @@ async function processSportsLibReparseTaskRequest(
             }, { merge: true });
             emitReparseMonitoring({ tier: workerTier, event: 'job_commit', outcome: 'skipped' });
             logger.info('[sports-lib-reparse-worker] Recovered committed non-activity skip.', { jobId, reason: savedStatus?.reason });
+
             return;
         }
     }
@@ -482,30 +524,37 @@ async function processSportsLibReparseTaskRequest(
                 eventId: job.eventId,
                 heavyReason: job.heavyReason || null,
             });
+
             return;
         }
 
         const eventDurationMs = await resolveJobEventDurationMs(job);
+
         if (isSportsLibReparseDurationHeavy(eventDurationMs)) {
             await requeueHeavyFromNormalWorker(jobRef, jobId, job, eventDurationMs as number);
+
             return;
         }
     } else {
         const eventDurationMs = await resolveJobEventDurationMs(job);
         const previousHeavyAttemptDidNotComplete = job.status === 'processing' && (job.attemptCount || 0) > 0;
         const durationIsTooHeavy = isSportsLibReparseTooHeavyForAutomaticReparse(eventDurationMs);
+
         if (durationIsTooHeavy || previousHeavyAttemptDidNotComplete) {
             try {
                 if (await shouldSkipForUserDeletion(job, jobId, 'before_too_heavy_status_write')) {
                     await deleteForUserDeletion('before_too_heavy_status_write');
+
                     return;
                 }
             } catch (error) {
                 if (isUserDeletionGuardReadError(error)) {
                     await markJobFailed(jobRef, getErrorMessage(error));
                 }
+
                 throw error;
             }
+
             try {
                 await markJobTooHeavyForAutomaticReparse(
                     jobRef,
@@ -521,8 +570,10 @@ async function processSportsLibReparseTaskRequest(
                 if (isUserDeletionGuardReadError(error)) {
                     await markJobFailed(jobRef, getErrorMessage(error));
                 }
+
                 throw error;
             }
+
             return;
         }
     }
@@ -563,6 +614,7 @@ async function processSportsLibReparseTaskRequest(
 
         if (await shouldSkipForUserDeletion(job, jobId, 'before_status_write')) {
             await deleteForUserDeletion('before_status_write');
+
             return;
         }
 
@@ -577,8 +629,10 @@ async function processSportsLibReparseTaskRequest(
                 terminalFailure: FieldValue.delete(),
                 terminalFailureAt: FieldValue.delete(),
             });
+
             if (!statusWritten) {
                 await deleteForUserDeletion('status_write_skipped');
+
                 return;
             }
         } else {
@@ -593,8 +647,10 @@ async function processSportsLibReparseTaskRequest(
                 terminalFailure: FieldValue.delete(),
                 terminalFailureAt: FieldValue.delete(),
             });
+
             if (!statusWritten) {
                 await deleteForUserDeletion('status_write_skipped');
+
                 return;
             }
         }
@@ -626,29 +682,36 @@ async function processSportsLibReparseTaskRequest(
     } catch (error) {
         if (error instanceof SportsLibReparseSkippedForUserDeletionError) {
             await deleteForUserDeletion(error.phase);
+
             return;
         }
+
         if (isUserDeletionGuardReadError(error)) {
             await markJobFailed(jobRef, getErrorMessage(error));
             throw error;
         }
+
         try {
             if (await shouldSkipForUserDeletion(job, jobId, 'before_failure_status_write')) {
                 await deleteForUserDeletion('before_failure_status_write');
+
                 return;
             }
         } catch (guardError) {
             if (isUserDeletionGuardReadError(guardError)) {
                 await markJobFailed(jobRef, getErrorMessage(guardError));
             }
+
             throw guardError;
         }
 
         const errorMessage = getErrorMessage(error);
         const terminalFailure = isSportsLibReparseTerminalFailureMessage(errorMessage);
+
         const failureReason = terminalFailure
             ? getSportsLibReparseFailureReason(errorMessage)
             : SPORTS_LIB_REPARSE_FAILURE_REASONS.ReparseFailed;
+
         try {
             const statusWritten = await writeWorkerReparseStatus(job, jobId, {
                 status: 'failed',
@@ -661,14 +724,17 @@ async function processSportsLibReparseTaskRequest(
                     ? FieldValue.serverTimestamp()
                     : FieldValue.delete(),
             });
+
             if (!statusWritten) {
                 await deleteForUserDeletion('failure_status_write_skipped');
+
                 return;
             }
         } catch (statusWriteError) {
             if (isUserDeletionGuardReadError(statusWriteError)) {
                 await markJobFailed(jobRef, getErrorMessage(statusWriteError));
             }
+
             throw statusWriteError;
         }
 
@@ -694,6 +760,7 @@ async function processSportsLibReparseTaskRequest(
                 eventId: job.eventId,
                 error: errorMessage,
             });
+
             return;
         }
 

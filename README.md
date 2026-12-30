@@ -215,6 +215,7 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Local plugin tooling | `npm run plugin:tools` | Installs the isolated pinned Codex CLI dependency |
 | Local plugin setup | `npm run plugin:setup` | Explicitly builds, validates, registers, and installs the configured plugin |
 | Local plugin validation | `npm run plugin:validate` | Uses an isolated temporary Codex profile |
+| Public plugin submission ZIP | `npm run plugin:submission` | Validates and packages a portable, versioned ZIP for [the public submission workflow](docs/mcp-server.md#public-submission-releases) |
 | Local plugin refresh | `npm run plugin:sync` | Explicitly rebuilds and reinstalls; normal app builds never do this |
 
 The repository-local Quantified Self plugin bundles the registered permission-scoped MCP app with seven discoverable workflows
@@ -297,6 +298,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 - [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
 - [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Admin dashboard aggregate user history](docs/admin-dashboard-history.md)
+- [Admin demo accounts, synthetic athlete provisioning and local MCP rehearsal](docs/demo-accounts.md)
 - [Unified health data foundation](docs/unified-health-data.md)
 - [Private Timeline notes](docs/timeline-notes.md)
 - [Training workspace architecture and maintenance](docs/training-workspace.md)

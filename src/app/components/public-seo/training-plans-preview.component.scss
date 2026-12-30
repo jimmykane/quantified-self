@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
   min-width: 0;
@@ -6,9 +10,7 @@
 .training-plans-preview {
   min-width: 0;
   padding: clamp(0.75rem, 2vw, 1.25rem);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-lg);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-low));
 }
 
 .preview-header,
@@ -90,9 +92,7 @@
 }
 
 .empty-day mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 .selected-day {

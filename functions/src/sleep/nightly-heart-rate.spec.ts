@@ -13,28 +13,35 @@ import { buildReadinessEvaluation } from '../../../shared/readiness';
 
 const uid = 'fixture-owner', account = 'fixture-account';
 const start = Date.parse('2026-10-14T22:00:00Z'), end = start + 8 * 3_600_000;
+
 function sleep(): SleepSession {
   return { userID: uid, id: 'night', source: { provider: 'GarminAPI', providerUserId: account, sourceSessionKey: 'night' },
     sleepDate: '2026-10-15', startTimeMs: start, endTimeMs: end, durationSeconds: 28800, isNap: false,
     stages: [], stageDurationsSeconds: {}, createdAtMs: end, updatedAtMs: end };
 }
+
 async function fixture(): Promise<{ range: HealthRangeResult; chunks: HealthSampleChunk[] }> {
   const summaries = ['2026-10-14', '2026-10-15'].map(calendarDate => {
     const day = Date.parse(calendarDate), samples: Record<string, number> = {};
+
     for (let t = start + 15_000; t <= end; t += 15_000) {
       if (t >= day && t < day + 86_400_000) samples[String((t - day) / 1000)] = t === start + 15_000 ? 50 : 60;
     }
+
     return { summaryId: calendarDate, calendarDate, startTimeInSeconds: day / 1000,
       durationInSeconds: 86400, timeOffsetHeartRateSamples: samples };
   });
+
   const mapped = mapGarminHealthSummaries('dailies', summaries, account, end, end);
   const built = await Promise.all(mapped.map(m => buildHealthSourceRecordWrite(uid, m.input, end)));
   const chunks = built.flatMap(b => b.chunks);
+
   return { chunks, range: projectHealthRange(built.map(b => b.sourceRecord), chunks, {
     startDate: '2026-10-14', endDate: '2026-10-15', metricIds: ['heart_rate'], includeSamples: true,
     sourceRecordLimit: 32, chunkLimit: 8, samplePointLimit: 11_520,
   }, end) };
 }
+
 describe('QS-calculated Garmin sleep heart rate', () => {
   afterEach(() => vi.restoreAllMocks());
   it('joins real Garmin mapper/writer output across midnight without changing stored records', async () => {
@@ -78,15 +85,18 @@ describe('QS-calculated Garmin sleep heart rate', () => {
       startTimeMs: start - i * 86400000, endTimeMs: end - i * 86400000,
       qsCalculatedHeartRate: { average: true, minimum: true },
       vitals: { averageHeartRateBpm: i ? 60 : 54, minimumHeartRateBpm: i ? 50 : 45 } }));
+
     const result = buildTrainingReadinessMetricPayload([], 0, sessions.map(s => ({ id: s.id, data: () => s })), end + 3600000);
     expect(result.payload.points.at(-1)?.overnightHeartRateRatio).toBeCloseTo(0.9);
     expect(result.payload.legacyPoints?.at(-1)?.overnightHeartRateRatio).toBeNull();
     expect(JSON.stringify(result.payload)).not.toMatch(/qsCalculatedHeartRate|SourceKey|fixture-account/);
+
     const points = sessions.map(s => ({ id: s.id, sleepDate: s.sleepDate, provider: s.source.provider, startTimeMs: s.startTimeMs,
       endTimeMs: s.endTimeMs, totalSeconds: s.durationSeconds, score: null, averageHrvMs: null,
       averageHeartRateBpm: s.vitals.averageHeartRateBpm, minimumHeartRateBpm: s.vitals.minimumHeartRateBpm,
       averageHeartRateSourceKey: s.id === 'night-0' ? 'qs_garmin_sleep_15_second' : undefined,
       minimumHeartRateSourceKey: s.id === 'night-0' ? 'qs_garmin_sleep_15_second' : undefined }));
+
     expect(buildReadinessEvaluation({ sleepPoints: points, nowMs: end + 3600000 })?.signals.overnightHeartRateRatio).toBeNull();
   });
   it('joins through the backend supplement and refuses a result after account deletion begins', async () => {
@@ -107,28 +117,40 @@ describe('QS-calculated Garmin sleep heart rate', () => {
   it.each(['nap', 'provider', 'owner', 'account', 'identity'])('does not supplement an ineligible %s', async reason => {
     const { range } = await fixture();
     const s = sleep();
+
     if (reason === 'nap') s.isNap = true;
+
     if (reason === 'provider') s.source.provider = 'SuuntoApp';
+
     if (reason === 'owner') s.userID = 'another-owner';
+
     if (reason === 'account') s.source.providerUserId = 'another-account';
+
     if (reason === 'identity') s.source.providerUserId = '';
     expect((await enrichSleepWithNightlyHeartRate(uid, [s], [range]))[0]).toEqual(s);
   });
   it.each(['samples', 'sources', 'revision'])('withholds incomplete %s evidence', async reason => {
     const { range } = await fixture();
+
     if (reason === 'samples') range.pageInfo.sampleAggregateComplete = false;
+
     if (reason === 'sources') range.pageInfo.sourceRecordAggregateComplete = false;
+
     if (reason === 'revision') range.pageInfo.sampleRevisionMismatchCount = 1;
     expect((await enrichSleepWithNightlyHeartRate(uid, [sleep()], [range]))[0].vitals).toBeUndefined();
   });
   it.each(['foreign_owner', 'wrong_semantic', 'wrong_unit', 'wrong_method', 'conflicting'])('rejects %s samples', async reason => {
     const { range } = await fixture();
+
     if (reason === 'conflicting') range.sampleChunks.push({ ...range.sampleChunks[0],
       canonicalValues: range.sampleChunks[0].canonicalValues!.map(() => 90) });
     else range.sampleChunks.forEach(c => {
       if (reason === 'foreign_owner') c.userID = 'another-owner';
+
       if (reason === 'wrong_semantic') c.semanticVariant = 'health_snapshot';
+
       if (reason === 'wrong_unit') c.canonicalUnit = 'ms';
+
       if (reason === 'wrong_method') c.recordingMethod = 'manual';
     });
     expect((await enrichSleepWithNightlyHeartRate(uid, [sleep()], [range]))[0].vitals).toBeUndefined();
@@ -137,6 +159,7 @@ describe('QS-calculated Garmin sleep heart rate', () => {
     const { range } = await fixture();
     range.sampleChunks.forEach(c => c.canonicalValues = c.canonicalValues!.map((v, i) => {
       const t = c.startTimeMs + c.offsetMs[i];
+
       return reason === 'invalid' ? 0 : reason === 'gap' && t >= start + 3600000 && t < start + 3960000 ? null
         : reason === 'coverage' && i % 5 === 0 ? null : v;
     }));
@@ -158,8 +181,10 @@ describe('QS-calculated Garmin sleep heart rate', () => {
   });
   it('selects each night independently from one sorted account history', async () => {
     const { range } = await fixture();
+
     const previous = { ...range, sampleChunks: range.sampleChunks.map(c => ({ ...c, startTimeMs: c.startTimeMs - 86400000,
       endTimeMs: c.endTimeMs - 86400000, canonicalValues: c.canonicalValues!.map(() => 70) })) };
+
     const priorSleep = { ...sleep(), id: 'previous', startTimeMs: start - 86400000, endTimeMs: end - 86400000 };
     const result = await enrichSleepWithNightlyHeartRate(uid, [priorSleep, sleep()], [range, previous]);
     expect(result[0].vitals?.averageHeartRateBpm).toBe(70);

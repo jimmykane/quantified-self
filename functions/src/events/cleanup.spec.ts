@@ -24,6 +24,7 @@ const {
     const documentMock = vi.fn(() => ({ onDelete: onDeleteMock }));
 
     const recursiveDeleteMock = vi.fn().mockResolvedValue(undefined); // Keep for potential other use or safety
+
     const collectionMock = vi.fn((path) => ({
         path: path || 'mock/path',
         limit: vi.fn((maximum: number) => ({ path, maximum })),
@@ -33,7 +34,9 @@ const {
             filters: [{ field, operator, value }],
         })),
     }));
+
     const docGetMock = vi.fn().mockResolvedValue({ exists: false });
+
     const docMock = vi.fn((path) => ({
         path: path || 'mock/doc',
         get: docGetMock,
@@ -42,6 +45,7 @@ const {
     const transactionGetMock = vi.fn();
     const transactionDeleteMock = vi.fn();
     const transactionSetMock = vi.fn();
+
     const runTransactionMock = vi.fn(async (handler: unknown) => (
         handler as (transaction: unknown) => Promise<unknown>
     )({
@@ -60,15 +64,19 @@ const {
 
     const deleteFilesMock = vi.fn().mockResolvedValue(undefined);
     const fileDeleteMock = vi.fn().mockResolvedValue(undefined);
+
     const fileGetMetadataMock = vi.fn().mockResolvedValue([{
         generation: 'resolved-generation',
         timeCreated: '2025-01-01T00:00:00.000Z',
     }]);
+
     const fileMock = vi.fn().mockReturnValue({
         delete: fileDeleteMock,
         getMetadata: fileGetMetadataMock,
     });
+
     const getFilesMock = vi.fn().mockResolvedValue([[]]);
+
     const storageMock = {
         bucket: vi.fn((name?: string) => ({
             name: name || 'quantified-self-io',
@@ -78,6 +86,7 @@ const {
         })),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
+
     const loggerErrorMock = vi.fn();
     const loggerWarnMock = vi.fn();
 
@@ -152,7 +161,9 @@ describe('cleanupEventFile', () => {
     it('deletes private reflection leaves under the event-existence transaction fence', async () => {
         mocks.transactionGet.mockImplementation(async (ref: { path: string }) => {
             if (ref.path.endsWith('/workoutReflections')) return { docs: [{ ref: { path: ref.path + '/recording' } }] };
+
             if (ref.path.endsWith('/activities')) return { empty: true, size: 0, docs: [] };
+
             return { exists: false, docs: [] };
         });
         await (cleanupEventFile as unknown as (value: unknown) => Promise<void>)({
@@ -166,11 +177,15 @@ describe('cleanupEventFile', () => {
         let page = 0;
         mocks.transactionGet.mockImplementation(async (ref: { path: string; maximum?: number }) => {
             if (ref.path === 'users/testUser/events/testEvent') return { exists: page === 1 };
+
             if (ref.path.endsWith('/workoutReflections')) {
                 expect(ref.maximum).toBe(200); page++;
+
                 return { docs: Array.from({ length: 200 }, (_, index) => ({ ref: { path: `${ref.path}/activity_${index}` } })) };
             }
+
             if (ref.path.endsWith('/activities')) return { empty: true, size: 0, docs: [] };
+
             return { exists: false, docs: [] };
         });
         await (cleanupEventFile as unknown as (value: unknown) => Promise<void>)({
@@ -201,12 +216,15 @@ describe('cleanupEventFile', () => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') {
                 return { exists: false };
             }
+
             if (refOrQuery.path === 'users/testUser/activities') {
                 return { empty: true, size: 0, docs: [] };
             }
+
             if (refOrQuery.path === 'users/testUser/events/testEvent/metaData') {
                 return { empty: true, size: 0, docs: [] };
             }
+
             return { exists: false };
         });
         mocks.runTransaction.mockImplementation(async (handler: unknown) => (
@@ -249,6 +267,7 @@ describe('cleanupEventFile', () => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') {
                 return { exists: false };
             }
+
             if (refOrQuery.path === 'users/testUser/activities') {
                 return {
                     empty: false,
@@ -256,9 +275,11 @@ describe('cleanupEventFile', () => {
                     docs: mockDocs.map(doc => ({ ref: doc.ref, updateTime: { toMillis: () => 0 } })) // Ensure docs have a ref property
                 };
             }
+
             if (refOrQuery.path === 'users/testUser/events/testEvent/metaData') {
                 return { empty: true, size: 0, docs: [] };
             }
+
             return { exists: false };
         });
 
@@ -334,6 +355,7 @@ describe('cleanupEventFile', () => {
                 generation: 'current-generation',
             }],
         }, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             time: '2025-01-02T00:00:00.000Z',
@@ -342,6 +364,7 @@ describe('cleanupEventFile', () => {
                 eventId: 'testEvent',
             },
         };
+
         mocks.getFiles.mockResolvedValueOnce([[
             {
                 name: `users/testUser/events/testEvent/sources/${'a'.repeat(64)}/original.fit`,
@@ -382,6 +405,7 @@ describe('cleanupEventFile', () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
 
         const snap = testEnv.firestore.makeDocumentSnapshot({}, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             time: '2025-01-02T00:00:00.000Z',
@@ -390,6 +414,7 @@ describe('cleanupEventFile', () => {
                 eventId: 'testEvent',
             },
         };
+
         mocks.getFiles.mockResolvedValueOnce([[
             {
                 name: 'users/testUser/events/testEvent/original.fit',
@@ -444,18 +469,22 @@ describe('cleanupEventFile', () => {
     it('should delete metaData leaf documents inside an event-absence transaction', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
         const snap = testEnv.firestore.makeDocumentSnapshot({}, 'users/testUser/events/testEvent');
+
         const event = {
             time: '2026-01-01T10:00:00.000Z',
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.transactionGet.mockImplementation(async (refOrQuery: { path?: string }) => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') {
                 return { exists: false };
             }
+
             if (refOrQuery.path === 'users/testUser/activities') {
                 return { empty: true, size: 0, docs: [] };
             }
+
             if (refOrQuery.path === 'users/testUser/events/testEvent/metaData') {
                 return {
                     empty: false,
@@ -464,6 +493,7 @@ describe('cleanupEventFile', () => {
                         { ref: 'metadataRef2', updateTime: { toMillis: () => 0 } }],
                 };
             }
+
             return { exists: false };
         });
 
@@ -478,12 +508,15 @@ describe('cleanupEventFile', () => {
     it.each(['activities', 'metaData'])('preserves a new import’s %s while its parent is still missing', async phase => {
         const deletedAt = Date.parse('2026-01-01T10:00:00.000Z');
         const old = { ref: { path: `users/testUser/${phase}/old` }, updateTime: { toMillis: () => deletedAt - 1000 } };
+
         const fresh = { ref: { path: `users/testUser/${phase}/new` }, updateTime: { toMillis: () => deletedAt + 1 },
             data: () => ({ sourceWritePending: true, sourceWriteId: 'new-import' }) };
+
         const records = new Map([[old.ref.path, old], [fresh.ref.path, fresh]]);
         mocks.transactionDelete.mockImplementation((ref: { path: string }) => records.delete(ref.path));
         mocks.transactionGet.mockImplementation(async (ref: { path: string }) => {
             if (ref.path.endsWith('/' + phase)) return { empty: false, size: 2, docs: [old, fresh] };
+
             return { exists: false, empty: true, size: 0, docs: [] };
         });
 
@@ -507,6 +540,7 @@ describe('cleanupEventFile', () => {
             if (ref.path.endsWith('/metaData')) return { size: 1, docs: [{ ref: 'old-pending-load',
                 updateTime: { toMillis: () => deletedAt - 1 },
                 data: () => ({ sourceWritePending: true, sourceWriteId: 'abandoned-import' }) }] };
+
             return { exists: false, empty: true, size: 0, docs: [] };
         });
         await (cleanupEventFile as unknown as (value: unknown) => Promise<void>)({
@@ -526,6 +560,7 @@ describe('cleanupEventFile', () => {
         mocks.transactionGet.mockImplementation(async (ref: { path: string }) => {
             if (ref.path.endsWith('/metaData')) return { size: 1, docs: [{ ref: 'trainingLoad',
                 ...(updatedAt === null ? {} : { updateTime: { toMillis: () => updatedAt } }) }] };
+
             return { exists: false, empty: true, size: 0, docs: [] };
         });
         await (cleanupEventFile as unknown as (value: unknown) => Promise<void>)({
@@ -546,16 +581,21 @@ describe('cleanupEventFile', () => {
         const event = { data: snap, params: { userId: 'testUser', eventId: 'testEvent' } };
         mocks.transactionGet.mockImplementation(async (refOrQuery: { path?: string }) => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') return { exists: false };
+
             if (refOrQuery.path === 'users/testUser/activities') return { empty: true, size: 0, docs: [] };
+
             if (refOrQuery.path === 'users/testUser/events/testEvent/metaData') return { empty: true, size: 0, docs: [] };
+
             if (refOrQuery.path === 'users/testUser/trainingWorkoutCompletions') {
                 return { empty: false, size: 1, docs: [{ ref: 'completionRef' }] };
             }
+
             if (refOrQuery.path === 'users/testUser/trainingActivityCompletionLinks') {
                 return { empty: false, size: 1, docs: [{ id: 'reverse-link', ref: 'reverseLinkRef', data: () => ({
                     schemaVersion: 1, deliveryId: 'delivery', eventId: 'testEvent', workoutId: 'workout',
                 }) }] };
             }
+
             if (refOrQuery.path === 'users/testUser/trainingDeliveryLedger/delivery') {
                 return { exists: true, ref: { path: refOrQuery.path }, data: () => ({
                     schemaVersion: 1, id: 'delivery', workoutId: 'workout', planId: 'plan', provider,
@@ -570,6 +610,7 @@ describe('cleanupEventFile', () => {
                     lastAcceptedAtMs: 1, updatedAtMs: 1, completionLinkId: 'reverse-link',
                 }) };
             }
+
             return { empty: true, size: 0, docs: [] };
         });
 
@@ -595,23 +636,30 @@ describe('cleanupEventFile', () => {
         const event = { data: snap, params: { userId: 'testUser', eventId: 'testEvent' } };
         mocks.transactionGet.mockImplementation(async (refOrQuery: { path?: string }) => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') return { exists: false };
+
             if (refOrQuery.path === 'users/testUser/activities') return { empty: true, size: 0, docs: [] };
+
             if (refOrQuery.path === 'users/testUser/events/testEvent/metaData') return { empty: true, size: 0, docs: [] };
+
             if (refOrQuery.path === 'userDeletionTombstones/testUser') return { exists: true };
+
             if (refOrQuery.path === 'users/testUser/trainingWorkoutCompletions') {
                 return { empty: false, size: 1, docs: [{ ref: 'completionRef' }] };
             }
+
             if (refOrQuery.path === 'users/testUser/trainingActivityCompletionLinks') {
                 return { empty: false, size: 1, docs: [{ id: 'reverse-link', ref: 'reverseLinkRef', data: () => ({
                     schemaVersion: 1, deliveryId: 'delivery', eventId: 'testEvent', workoutId: 'workout',
                 }) }] };
             }
+
             if (refOrQuery.path === 'users/testUser/trainingDeliveryLedger/delivery') {
                 return { exists: true, ref: { path: refOrQuery.path }, data: () => ({
                     schemaVersion: 1, id: 'delivery', provider: 'suunto', workoutId: 'workout', completionLinkId: 'reverse-link',
                     desiredGeneration: 1, actual: { ids: {}, localDate: '2026-09-17', completed: true },
                 }) };
             }
+
             return { empty: true, size: 0, docs: [] };
         });
 
@@ -628,14 +676,17 @@ describe('cleanupEventFile', () => {
     it('should skip destructive cleanup when a deleted event has been recreated inside the activity transaction', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
         const snap = testEnv.firestore.makeDocumentSnapshot({}, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.transactionGet.mockImplementation(async (refOrQuery: { path?: string }) => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') {
                 return { exists: true };
             }
+
             return { empty: true, size: 0, docs: [] };
         });
 
@@ -659,16 +710,19 @@ describe('cleanupEventFile', () => {
 
     it('should skip metadata and storage cleanup when an event is recreated inside the metadata transaction', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
                 generation: '12345',
             },
         }, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.transactionGet
             .mockResolvedValueOnce({ exists: false })
             .mockResolvedValueOnce({ empty: true, size: 0, docs: [] })
@@ -693,10 +747,12 @@ describe('cleanupEventFile', () => {
     it('should skip storage cleanup when a deleted event is recreated after metadata cleanup', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
         const snap = testEnv.firestore.makeDocumentSnapshot({}, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.docGet.mockResolvedValueOnce({ exists: true });
 
         await wrapped(event);
@@ -720,6 +776,7 @@ describe('cleanupEventFile', () => {
 
     it('should fail the invocation when the storage cleanup guard cannot verify event absence', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
@@ -727,10 +784,12 @@ describe('cleanupEventFile', () => {
                 generation: '12345',
             },
         }, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         const guardError = new Error('firestore unavailable before storage cleanup');
         mocks.docGet.mockRejectedValueOnce(guardError);
 
@@ -751,10 +810,12 @@ describe('cleanupEventFile', () => {
     it('should fail the invocation when the activity cleanup transaction cannot verify event absence', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
         const snap = testEnv.firestore.makeDocumentSnapshot({}, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         const readError = new Error('firestore unavailable');
         mocks.transactionGet.mockRejectedValue(readError);
 
@@ -773,6 +834,7 @@ describe('cleanupEventFile', () => {
 
     it('should continue source file cleanup and fail the invocation when activity cleanup fails', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
@@ -780,21 +842,26 @@ describe('cleanupEventFile', () => {
                 generation: '12345',
             },
         }, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         const activityCleanupError = new Error('activity query unavailable');
         mocks.transactionGet.mockImplementation(async (refOrQuery: { path?: string }) => {
             if (refOrQuery.path === 'users/testUser/events/testEvent') {
                 return { exists: false };
             }
+
             if (refOrQuery.path === 'users/testUser/activities') {
                 throw activityCleanupError;
             }
+
             if (refOrQuery.path === 'users/testUser/events/testEvent/metaData') {
                 return { empty: true, size: 0, docs: [] };
             }
+
             return { exists: false };
         });
 
@@ -813,16 +880,19 @@ describe('cleanupEventFile', () => {
 
     it('should delete legacy source files by resolving the current storage generation', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
                 bucket: 'quantified-self-io',
             },
         }, 'users/testUser/events/testEvent');
+
         Object.defineProperty(snap, 'updateTime', {
             value: { toMillis: () => Date.parse('2025-01-02T00:00:00.000Z') },
             configurable: true,
         });
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
@@ -841,12 +911,14 @@ describe('cleanupEventFile', () => {
 
     it('should use the delete event timestamp when resolving legacy source file generation', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
                 bucket: 'quantified-self-io',
             },
         }, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             time: '2025-01-02T00:00:00.000Z',
@@ -864,20 +936,24 @@ describe('cleanupEventFile', () => {
 
     it('should skip legacy source file delete when the event is recreated after generation resolution', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
                 bucket: 'quantified-self-io',
             },
         }, 'users/testUser/events/testEvent');
+
         Object.defineProperty(snap, 'updateTime', {
             value: { toMillis: () => Date.parse('2025-01-02T00:00:00.000Z') },
             configurable: true,
         });
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.docGet
             .mockResolvedValueOnce({ exists: false })
             .mockResolvedValueOnce({ exists: true });
@@ -898,20 +974,24 @@ describe('cleanupEventFile', () => {
 
     it('should skip legacy source files when the current object was created after the delete boundary', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
                 bucket: 'quantified-self-io',
             },
         }, 'users/testUser/events/testEvent');
+
         Object.defineProperty(snap, 'updateTime', {
             value: { toMillis: () => Date.parse('2025-01-02T00:00:00.000Z') },
             configurable: true,
         });
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.fileGetMetadata.mockResolvedValueOnce([{
             generation: 'new-generation',
             timeCreated: '2025-01-03T00:00:00.000Z',
@@ -933,20 +1013,24 @@ describe('cleanupEventFile', () => {
 
     it('should skip legacy source files when current storage metadata has no creation time', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
                 bucket: 'quantified-self-io',
             },
         }, 'users/testUser/events/testEvent');
+
         Object.defineProperty(snap, 'updateTime', {
             value: { toMillis: () => Date.parse('2025-01-02T00:00:00.000Z') },
             configurable: true,
         });
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.fileGetMetadata.mockResolvedValueOnce([{ generation: 'resolved-generation' }]);
 
         await wrapped(event);
@@ -965,6 +1049,7 @@ describe('cleanupEventFile', () => {
 
     it('should not fail cleanup when a source file generation precondition no longer matches', async () => {
         const wrapped = cleanupEventFile as unknown as (event: unknown) => Promise<void>;
+
         const snap = testEnv.firestore.makeDocumentSnapshot({
             originalFile: {
                 path: 'users/testUser/events/testEvent/original.fit',
@@ -972,10 +1057,12 @@ describe('cleanupEventFile', () => {
                 generation: '12345',
             },
         }, 'users/testUser/events/testEvent');
+
         const event = {
             data: snap,
             params: { userId: 'testUser', eventId: 'testEvent' },
         };
+
         mocks.fileDelete.mockRejectedValueOnce(Object.assign(new Error('precondition failed'), { code: 412 }));
 
         await wrapped(event);

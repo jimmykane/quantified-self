@@ -350,6 +350,20 @@ describe('AppRoutingModule routes', () => {
     expect(pricingRoute?.resolve).toEqual({ jsonLd: lazyPublicPricingJsonLdResolver });
   });
 
+  it('provides an indexable public press page without authentication guards', async () => {
+    const pressRoute = routes.find(route => route.path === 'press');
+    expect(publicLayoutRoute?.children).toContain(pressRoute);
+    expect(pressRoute?.canMatch).toBeUndefined();
+    expect(pressRoute?.canActivate).toBeUndefined();
+    expect(pressRoute?.data?.['shellHeader']).toEqual(['Press']);
+    expect(pressRoute?.data?.['title']).toBe('Press & Recognition');
+    expect(pressRoute?.data?.['jsonLd']).toMatchObject({
+      '@type': 'CollectionPage', url: 'https://quantified-self.io/press',
+    });
+    const { PressPageComponent } = await import('./components/press/press-page.component');
+    expect(await pressRoute?.loadComponent?.()).toBe(PressPageComponent);
+  });
+
   it('makes published release notes public and indexable with collection metadata', () => {
     const releaseRoute = routes.find(route => route.path === 'releases');
     expect(releaseRoute?.canMatch).toBeUndefined();

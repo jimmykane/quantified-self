@@ -1,3 +1,5 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 .activity-send-page { display: grid; gap: 24px; }
 .page-intro { margin: 0; color: var(--mat-sys-on-surface-variant); }
 h2 { margin: 0 0 8px; font: var(--mat-sys-title-large); }
@@ -39,7 +41,7 @@ h2 { margin: 0 0 8px; font: var(--mat-sys-title-large); }
 .delivery-notification-content h3 { margin: 0 0 8px; font: var(--mat-sys-title-medium); }
 .delivery-notification-content p { margin: 8px 0; }
 .notification-button-content { display: flex; align-items: center; justify-content: center; gap: 8px; white-space: normal; }
-.notification-button-content mat-icon, .notification-button-content mat-spinner { width: 20px; height: 20px; flex: 0 0 20px; font-size: 20px; }
+.notification-button-content mat-icon, .notification-button-content mat-spinner { width: var(--qs-icon-size-lg); height: var(--qs-icon-size-lg); flex: 0 0 20px; font-size: var(--qs-icon-size-lg); }
 .delivery-notification-content button { height: auto; min-height: 40px; padding-block: 8px; }
 
 .destination-choice { display: grid; gap: 8px; min-width: 0; }
@@ -52,7 +54,7 @@ h2 { margin: 0 0 8px; font: var(--mat-sys-title-large); }
 .selected-activities > div { flex: 1; min-width: 0; }
 .selected-activities p { margin: 4px 0 0; font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); }
 .selected-activities button { flex-shrink: 0; }
-.send-review { min-width: 0; border: 1px solid var(--mat-sys-outline-variant); border-radius: 16px; padding: 20px; }
+.send-review { min-width: 0; @include surfaces.panel-frame(var(--radius-lg)); padding: 20px; }
 .row-status > strong { font: var(--mat-sys-label-large); }
 .row-status[data-status='ready'] > strong, .row-status[data-status='delivered'] > strong { color: var(--mat-sys-primary); }
 @media (max-width: 1024px) {

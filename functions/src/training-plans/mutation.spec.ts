@@ -16,6 +16,7 @@ import {
 } from './mutation';
 
 const NOW_MS = Date.UTC(2026, 8, 2, 10);
+
 const STRUCTURE = {
     version: 1 as const,
     sport: ActivityTypes.Running,
@@ -95,15 +96,19 @@ function request(
 describe('applyTrainingScheduleMutation', () => {
     it('adds and removes rest days without creating workouts or changing their counts', () => {
         const selected = plan();
+
         const added = applyTrainingScheduleMutation(snapshot([selected]), request({ kind: 'set-plan-rest-days',
             planId: selected.id, restDays: ['2026-09-03', '2026-09-02'] },
         [{ scope: 'plan', id: selected.id, revision: selected.revision }]), NOW_MS);
+
         expect(added.response.plans[0]).toMatchObject({ restDays: ['2026-09-02', '2026-09-03'], workoutCount: 0 });
         expect(added.changedWorkoutIds).toEqual([]);
         expect(added.after.state.currentWorkoutCount).toBe(0);
+
         const removed = applyTrainingScheduleMutation(added.after, { mutationId: 'clear-rest',
             expectedRevisions: [{ scope: 'state', id: 'current', revision: 8 }, { scope: 'plan', id: selected.id, revision: 4 }],
             operation: { kind: 'set-plan-rest-days', planId: selected.id, restDays: [] } }, NOW_MS + 1);
+
         expect(removed.response.plans[0]).not.toHaveProperty('restDays');
     });
     it('rejects planned-workout conflicts and out-of-range rest dates but permits skipped sessions', () => {
@@ -128,19 +133,24 @@ describe('applyTrainingScheduleMutation', () => {
         const selected = plan({ workoutCount: 1 });
         const scheduled = workout({ planId: selected.id });
         const source = snapshot([selected], [scheduled], selected.id);
+
         const operation = { kind: 'set-plan-phases' as const, planId: selected.id,
             startLocalDate: selected.startLocalDate, endLocalDate: selected.endLocalDate,
             confirmPlanRangeExtension: false,
             phases: { version: 1 as const, items: [{ id: 'base', name: 'Base',
                 startLocalDate: '2026-09-01', endLocalDate: '2026-09-10' }] } };
+
         const result = applyTrainingScheduleMutation(source, request(operation,
             [{ scope: 'plan', id: selected.id, revision: selected.revision }]), NOW_MS);
+
         expect(result.after.plans.get(selected.id)).toMatchObject({ phases: operation.phases, revision: 4 });
         expect(result.changedWorkoutIds).toEqual([]);
         expect(result.after.workouts).toEqual(source.workouts);
+
         const removed = applyTrainingScheduleMutation(result.after, { mutationId: 'remove-phases',
             expectedRevisions: [{ scope: 'state', id: 'current', revision: 8 }, { scope: 'plan', id: selected.id, revision: 4 }],
             operation: { ...operation, phases: { version: 1, items: [] } } }, NOW_MS + 1);
+
         expect(removed.after.plans.get(selected.id)).not.toHaveProperty('phases');
         expect(() => applyTrainingScheduleMutation(result.after, request(operation,
             [{ scope: 'plan', id: selected.id, revision: selected.revision }]), NOW_MS)).toThrow('changed from revision');
@@ -149,9 +159,11 @@ describe('applyTrainingScheduleMutation', () => {
     it('requires explicit phase range extension and refuses shrinking past current workouts', () => {
         const selected = plan({ workoutCount: 1 });
         const source = snapshot([selected], [workout({ planId: selected.id })], selected.id);
+
         const operation = { kind: 'set-plan-phases' as const, planId: selected.id,
             startLocalDate: '2026-08-31', endLocalDate: selected.endLocalDate,
             confirmPlanRangeExtension: false, phases: { version: 1 as const, items: [] } };
+
         const expected = [{ scope: 'plan' as const, id: selected.id, revision: selected.revision }];
         expect(() => applyTrainingScheduleMutation(source, request(operation, expected), NOW_MS)).toThrow('requires extending');
         expect(applyTrainingScheduleMutation(source, request({ ...operation, confirmPlanRangeExtension: true }, expected), NOW_MS)
@@ -164,8 +176,10 @@ describe('applyTrainingScheduleMutation', () => {
         const selected = plan({ startLocalDate: '2026-10-20', endLocalDate: '2026-11-01', phases: { version: 1, items: [
             { id: 'taper', name: 'Taper', description: 'Keep easy', color: 'purple', startLocalDate: '2026-10-24', endLocalDate: '2026-10-26' },
         ] } });
+
         const result = applyTrainingScheduleMutation(snapshot([selected]), request({ kind: 'shift-plan', planId: selected.id, days: 7 },
             [{ scope: 'plan', id: selected.id, revision: selected.revision }]), NOW_MS);
+
         expect(result.after.plans.get(selected.id)?.phases?.items[0]).toEqual({ ...selected.phases!.items[0],
             startLocalDate: '2026-10-31', endLocalDate: '2026-11-02' });
     });
@@ -180,26 +194,33 @@ describe('applyTrainingScheduleMutation', () => {
         const strength: StrengthWorkoutDraftV1 = { version: 1, exercises: [{ id: 'squat', name: 'Squat', sets: [
             { id: 'set-a', ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: 80, restAfterSeconds: 90 },
         ] }] };
+
         const structure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'lift', revision: 1 }, sport);
+
         const created = applyTrainingScheduleMutation(initial, request({ kind: 'create-workout', workoutId: 'lift',
             planId: null, localDate: '2026-09-03', title: 'Lift', structure, strength,
             confirmPlanRangeExtension: false }), NOW_MS);
+
         expect(created.after.workouts.get('lift')?.structure.sport).toBe(sport);
         expect(created.after.strengthDetails?.get('lift')).toMatchObject({ workoutId: 'lift', revision: 1,
             exercises: [{ sets: [{ externalLoadKg: 80, restAfterSeconds: 90 }] }] });
+
         const moved = applyTrainingScheduleMutation(created.after, {
             mutationId: 'move-lift', expectedRevisions: [
                 { scope: 'state', id: 'current', revision: 8 }, { scope: 'workout', id: 'lift', revision: 1 },
             ], operation: { kind: 'move-workout', workoutId: 'lift', planId: null, localDate: '2026-09-04',
                 confirmPlanRangeExtension: false },
         }, NOW_MS + 1);
+
         expect(moved.after.strengthDetails?.get('lift')?.revision).toBe(1);
+
         const copied = applyTrainingScheduleMutation(moved.after, {
             mutationId: 'copy-lift', expectedRevisions: [
                 { scope: 'state', id: 'current', revision: 9 }, { scope: 'workout', id: 'lift', revision: 2 },
             ], operation: { kind: 'copy-workout', sourceWorkoutId: 'lift', workoutId: 'copy-lift', planId: null,
                 localDate: '2026-09-05', confirmPlanRangeExtension: false },
         }, NOW_MS + 2);
+
         expect(copied.after.strengthDetails?.get('copy-lift')).toMatchObject({ workoutId: 'copy-lift', revision: 1,
             exercises: [{ sets: [{ externalLoadKg: 80 }] }] });
         expect(() => applyTrainingScheduleMutation(copied.after, {
@@ -208,9 +229,11 @@ describe('applyTrainingScheduleMutation', () => {
             ], operation: { kind: 'update-workout', workoutId: 'lift', planId: null,
                 localDate: '2026-09-04', title: 'Unsafe', structure, confirmPlanRangeExtension: false },
         }, NOW_MS + 3)).toThrow('complete exercise prescription');
+
         const revisedStrength: StrengthWorkoutDraftV1 = { ...strength, exercises: [{ ...strength.exercises[0], sets: [
             { ...strength.exercises[0].sets[0], externalLoadKg: 85 },
         ] }] };
+
         const edited = applyTrainingScheduleMutation(copied.after, {
             mutationId: 'edit-lift', expectedRevisions: [
                 { scope: 'state', id: 'current', revision: 10 }, { scope: 'workout', id: 'lift', revision: 2 },
@@ -219,8 +242,10 @@ describe('applyTrainingScheduleMutation', () => {
                 structure: projectStrengthWorkoutToV1({ ...revisedStrength, workoutId: 'lift', revision: 2 }, sport),
                 strength: revisedStrength, confirmPlanRangeExtension: false },
         }, NOW_MS + 3);
+
         expect(edited.after.strengthDetails?.get('lift')?.revision).toBe(2);
         expect(edited.after.strengthDetails?.get('lift')?.exercises[0].sets[0].externalLoadKg).toBe(85);
+
         const renamed = applyTrainingScheduleMutation(edited.after, {
             mutationId: 'rename-lift', expectedRevisions: [
                 { scope: 'state', id: 'current', revision: 11 }, { scope: 'workout', id: 'lift', revision: 3 },
@@ -229,6 +254,7 @@ describe('applyTrainingScheduleMutation', () => {
                 structure: projectStrengthWorkoutToV1({ ...revisedStrength, workoutId: 'lift', revision: 2 }, sport),
                 strength: revisedStrength, confirmPlanRangeExtension: false },
         }, NOW_MS + 4);
+
         expect(renamed.after.strengthDetails?.get('lift')?.revision).toBe(2);
     });
 
@@ -236,9 +262,11 @@ describe('applyTrainingScheduleMutation', () => {
         const current = plan();
         const scheduled = workout({ planId: current.id });
         const source = snapshot([current, plan({ id: 'other' })], [scheduled], current.id);
+
         const change = request({ kind: 'set-plan-color', planId: current.id, color: 'purple' }, [
             { scope: 'plan', id: current.id, revision: current.revision },
         ]);
+
         const result = applyTrainingScheduleMutation(source, change, NOW_MS);
         expect(result.after.plans.get(current.id)).toMatchObject({ color: 'purple', revision: 4 });
         expect(result.after.plans.get('other')).toEqual(source.plans.get('other'));
@@ -274,15 +302,18 @@ describe('applyTrainingScheduleMutation', () => {
 
     it('places a long weekly pattern as independent snapshots in one plan revision', () => {
         const selectedPlan = plan({ endLocalDate: '2027-03-31' });
+
         const placements = Array.from({ length: 78 }, (_, index) => ({
             workoutId: `placed-${index}`,
             localDate: addDaysToTrainingLocalDate('2026-09-02', index * 2),
         }));
+
         const result = applyTrainingScheduleMutation(snapshot([selectedPlan]), request({
             kind: 'bulk-create-workouts', planId: selectedPlan.id, placements,
             title: 'Library run', structure: STRUCTURE, templateOrigin: { itemId: 'library-1', revision: 2 },
             confirmPlanRangeExtension: false,
         }, [{ scope: 'plan', id: selectedPlan.id, revision: selectedPlan.revision }]), NOW_MS);
+
         expect(result.after.state.currentWorkoutCount).toBe(78);
         expect(result.after.plans.get(selectedPlan.id)).toMatchObject({ revision: 4, workoutCount: 78,
             lastCheckpointRevision: 4 });
@@ -295,11 +326,13 @@ describe('applyTrainingScheduleMutation', () => {
 
     it('does not place anything when plan extension was not confirmed', () => {
         const selectedPlan = plan();
+
         const operation = { kind: 'bulk-create-workouts' as const, planId: selectedPlan.id,
             placements: [{ workoutId: 'inside', localDate: '2026-09-10' },
                 { workoutId: 'outside', localDate: '2026-10-10' }],
             title: 'Library run', structure: STRUCTURE, templateOrigin: { itemId: 'library-1', revision: 2 },
             confirmPlanRangeExtension: false };
+
         const source = snapshot([selectedPlan]);
         expect(() => applyTrainingScheduleMutation(source, request(operation, [
             { scope: 'plan', id: selectedPlan.id, revision: selectedPlan.revision },
@@ -314,12 +347,16 @@ describe('applyTrainingScheduleMutation', () => {
             poolLength: { meters: 25, presentation: 'meters' },
             nodes: [{ kind: 'step', id: 'length', purpose: 'work', ending: { kind: 'distance', meters: 25 }, targets: [] }],
         };
+
         const selectedPlan = plan();
+
         const created = applyTrainingScheduleMutation(snapshot([selectedPlan]), request({
             kind: 'create-workout', workoutId: 'pool-1', planId: null, localDate: '2026-09-03',
             title: 'Pool set', structure: poolStructure, confirmPlanRangeExtension: false,
         }), NOW_MS);
+
         expect(created.after.workouts.get('pool-1')?.structure).toEqual(poolStructure);
+
         const attached = applyTrainingScheduleMutation(created.after, {
             mutationId: 'attach-pool', expectedRevisions: [
                 { scope: 'state', id: 'current', revision: 8 },
@@ -329,6 +366,7 @@ describe('applyTrainingScheduleMutation', () => {
             operation: { kind: 'move-workout', workoutId: 'pool-1', planId: selectedPlan.id,
                 localDate: '2026-09-04', confirmPlanRangeExtension: false },
         }, NOW_MS + 1);
+
         expect(attached.after.workouts.get('pool-1')?.structure).toEqual(poolStructure);
     });
 
@@ -354,6 +392,7 @@ describe('applyTrainingScheduleMutation', () => {
     it('requires confirmation before atomically extending a plan range', () => {
         const targetPlan = plan();
         initial = snapshot([targetPlan]);
+
         const operation = {
             kind: 'create-workout' as const,
             workoutId: 'outside',
@@ -363,6 +402,7 @@ describe('applyTrainingScheduleMutation', () => {
             structure: STRUCTURE,
             confirmPlanRangeExtension: false,
         };
+
         const expected = [{ scope: 'plan' as const, id: targetPlan.id, revision: targetPlan.revision }];
 
         expect(() => applyTrainingScheduleMutation(initial, request(operation, expected), NOW_MS))
@@ -372,6 +412,7 @@ describe('applyTrainingScheduleMutation', () => {
             ...operation,
             confirmPlanRangeExtension: true,
         }, expected), NOW_MS);
+
         expect(result.after.plans.get(targetPlan.id)).toMatchObject({
             endLocalDate: '2026-10-02',
             workoutCount: 1,
@@ -383,6 +424,7 @@ describe('applyTrainingScheduleMutation', () => {
         const targetPlan = plan();
         const standalone = workout();
         initial = snapshot([targetPlan], [standalone]);
+
         const attached = applyTrainingScheduleMutation(initial, request({
             kind: 'move-workout',
             workoutId: standalone.id,
@@ -470,6 +512,7 @@ describe('applyTrainingScheduleMutation', () => {
 
     it('updates content, date, association, and plan range in one revisioned mutation', () => {
         const sourcePlan = plan({ workoutCount: 1 });
+
         const destinationPlan = plan({
             id: 'plan-2',
             name: 'Destination',
@@ -478,6 +521,7 @@ describe('applyTrainingScheduleMutation', () => {
             startLocalDate: '2026-09-01',
             endLocalDate: '2026-09-30',
         });
+
         const scheduled = workout({ planId: sourcePlan.id });
         initial = snapshot([sourcePlan, destinationPlan], [scheduled], sourcePlan.id);
 
@@ -490,6 +534,7 @@ describe('applyTrainingScheduleMutation', () => {
             structure: STRUCTURE,
             confirmPlanRangeExtension: false,
         };
+
         const expected = [
             { scope: 'workout' as const, id: scheduled.id, revision: scheduled.revision },
             { scope: 'plan' as const, id: sourcePlan.id, revision: sourcePlan.revision },
@@ -521,9 +566,11 @@ describe('applyTrainingScheduleMutation', () => {
     it('keeps skipped workouts current and makes deletion history-recoverable before permanent deletion', () => {
         const scheduled = workout();
         initial = snapshot([], [scheduled]);
+
         const skipped = applyTrainingScheduleMutation(initial, request({
             kind: 'set-workout-lifecycle', workoutId: scheduled.id, lifecycle: 'skipped',
         }, [{ scope: 'workout', id: scheduled.id, revision: scheduled.revision }]), NOW_MS);
+
         expect(skipped.after.workouts.get(scheduled.id)?.lifecycle).toBe('skipped');
         expect(skipped.after.state.currentWorkoutCount).toBe(1);
 
@@ -535,6 +582,7 @@ describe('applyTrainingScheduleMutation', () => {
             ],
             operation: { kind: 'delete-workout', workoutId: scheduled.id },
         }, NOW_MS + 1);
+
         expect(deleted.after.workouts.get(scheduled.id)).toMatchObject({
             lifecycle: 'deleted',
             deletedAtMs: NOW_MS + 1,
@@ -553,17 +601,20 @@ describe('applyTrainingScheduleMutation', () => {
                 confirmPermanentDeletion: true,
             },
         }, NOW_MS + 2);
+
         expect(permanentlyDeleted.after.workouts.has(scheduled.id)).toBe(false);
         expect(permanentlyDeleted.permanentlyDeletedWorkoutIds).toEqual([scheduled.id]);
     });
 
     it('records permanent deletion of a plan-bound workout in the plan revision stream', () => {
         const selectedPlan = plan({ workoutCount: 0 });
+
         const deletedWorkout = workout({
             planId: selectedPlan.id,
             lifecycle: 'deleted',
             deletedAtMs: NOW_MS - 1,
         });
+
         initial = snapshot([selectedPlan], [deletedWorkout], selectedPlan.id);
 
         const permanentlyDeleted = applyTrainingScheduleMutation(initial, request({
@@ -614,6 +665,7 @@ describe('applyTrainingScheduleMutation', () => {
         const workouts = Array.from({ length: TRAINING_PLAN_MAX_CURRENT_WORKOUTS }, (_, index) => workout({
             id: `workout-${index}`,
         }));
+
         initial = snapshot([], workouts);
 
         expect(() => applyTrainingScheduleMutation(initial, request({
@@ -630,6 +682,7 @@ describe('applyTrainingScheduleMutation', () => {
     it('checkpoints bulk shifts even when the next revision is not divisible by twenty', () => {
         const selectedPlan = plan({ revision: 8, lastCheckpointRevision: 1 });
         initial = snapshot([selectedPlan]);
+
         const result = applyTrainingScheduleMutation(initial, request({
             kind: 'shift-plan', planId: selectedPlan.id, days: 1,
         }, [{ scope: 'plan', id: selectedPlan.id, revision: selectedPlan.revision }]), NOW_MS);

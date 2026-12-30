@@ -13,7 +13,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 214;
+const EXPECTED_FULL_EXPORT_COUNT = 217;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 
 const ACCOUNT_CLEANUP_SECRETS = [
@@ -515,6 +515,13 @@ function probe(targetArgument: string): void {
     if (runtimeTarget === 'processMailOutbox' && (path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/') || path.includes('/lib/functions/src/admin/'))) return true;
 
+    if ((runtimeTarget === 'scheduleSuuntoSleepSync' || runtimeTarget === 'scheduleSuuntoHealthSync') && (
+      path.includes('/node_modules/@sports-alliance/sports-lib/')
+      || path.includes('/node_modules/@google-cloud/tasks/')
+      || path.endsWith('/lib/functions/src/sleep/queue.js')
+      || path.endsWith('/lib/functions/src/sleep/coros-polling.js')
+    )) return true;
+
     if (runtimeTarget === 'observeDerivedMetricsHealth' && (
       path.includes('/node_modules/@sports-alliance/sports-lib/')
       || path.includes('/node_modules/@google-cloud/tasks/')
@@ -715,6 +722,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
     ...PROVIDER_CONNECTION_AND_HEALTH_TARGETS,
     ...QUEUE_AND_CLEANUP_TARGETS,
     ...Object.keys(GEN1_DISPATCHER_METADATA),
+    'manageDemoAccounts', 'processDemoAccount', 'recoverDemoAccounts',
     'listUsers',
     'scheduleAdminDashboardSnapshot',
     'grantAdminSubscriptionGift',
@@ -821,7 +829,18 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
       .map(secret => secret.key || '')
       .sort();
 
-    if (billingSupport) {
+    if (target === 'manageDemoAccounts') {
+      assert(endpoint.callableTrigger && endpoint.availableMemoryMb === 1024 && endpoint.timeoutSeconds === 300
+        && endpoint.concurrency === 2 && !secretKeys.length, 'Demo admin boundary changed.');
+    } else if (target === 'processDemoAccount') {
+      assert(endpoint.taskQueueTrigger?.retryConfig?.maxAttempts === 10 && endpoint.availableMemoryMb === 2048
+        && endpoint.timeoutSeconds === 600 && endpoint.maxInstances === 2 && endpoint.concurrency === 1
+        && !secretKeys.length, 'Demo worker limits changed.');
+    } else if (target === 'recoverDemoAccounts') {
+      assert(endpoint.scheduleTrigger?.schedule === 'every 5 minutes' && endpoint.scheduleTrigger.timeZone === 'UTC'
+        && endpoint.maxInstances === 1 && endpoint.availableMemoryMb === 1024 && endpoint.timeoutSeconds === 240
+        && !secretKeys.length, 'Demo recovery schedule changed.');
+    } else if (billingSupport) {
       for (const [property, expected] of Object.entries({
         availableMemoryMb: billingSupport.memoryMb,
         timeoutSeconds: billingSupport.timeoutSeconds,

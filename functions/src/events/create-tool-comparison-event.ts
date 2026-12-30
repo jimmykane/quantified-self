@@ -139,9 +139,11 @@ function logComparisonConflict(reason: ComparisonConflictReason | 'unknown_confl
 
 function sha256Hex(parts: ReadonlyArray<string | Buffer>): string {
   const hash = createHash('sha256');
+
   for (const part of parts) {
     hash.update(part);
   }
+
   return hash.digest('hex');
 }
 
@@ -151,6 +153,7 @@ function hasGzipMagic(data: Buffer): boolean {
 
 function normalizeExtension(extension: string): string {
   const normalized = extension.trim().toLowerCase();
+
   return normalized.startsWith('.') ? normalized.slice(1) : normalized;
 }
 
@@ -160,19 +163,23 @@ function resolveExtensionFromFilename(filename?: string): string | null {
   }
 
   const name = sanitizeOriginalFilename(filename)?.toLowerCase().trim();
+
   if (!name || !name.includes('.')) {
     return null;
   }
 
   const parts = name.split('.').filter(Boolean);
+
   if (parts.length < 2) {
     return null;
   }
 
   const extension = parts[parts.length - 1];
+
   if (extension === 'gz' && parts.length >= 3) {
     return `${parts[parts.length - 2]}.gz`;
   }
+
   return extension;
 }
 
@@ -186,6 +193,7 @@ function resolveComparisonExtension(extensionHeader?: string, originalFilename?:
   }
 
   const baseExtension = getToolComparisonBaseExtension(resolved);
+
   if (!isSupportedActivityFileBaseExtension(baseExtension)) {
     throw new HttpStatusError(400, `Unsupported file extension: ${baseExtension}. Supported: fit, gpx, tcx, json, sml.`);
   }
@@ -193,11 +201,13 @@ function resolveComparisonExtension(extensionHeader?: string, originalFilename?:
   if (resolved.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
 function resolveStoredExtension(resolvedExtension: string, payload: Buffer): string {
   const baseExtension = getToolComparisonBaseExtension(resolvedExtension);
+
   if (resolvedExtension.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
@@ -205,6 +215,7 @@ function resolveStoredExtension(resolvedExtension: string, payload: Buffer): str
   if (hasGzipMagic(payload)) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
@@ -224,24 +235,28 @@ function maybeDecompressPayloadForParsing(payload: Buffer, resolvedExtension: st
       maxDecompressedBytes: MAX_ACTIVITY_DECOMPRESSED_BYTES,
       resolvedExtension,
     });
+
     if ((error as { code?: unknown } | undefined)?.code === 'ERR_BUFFER_TOO_LARGE') {
       throw new HttpStatusError(
         400,
         `File is too large after decompression. Maximum decompressed size is ${MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL}.`,
       );
     }
+
     throw new HttpStatusError(400, 'Could not decompress uploaded payload.');
   }
 }
 
 function sanitizeOriginalFilename(filename?: string): string | undefined {
   const trimmed = `${filename || ''}`.trim();
+
   if (!trimmed) {
     return undefined;
   }
 
   const normalizedSeparators = trimmed.replace(/\\/g, '/');
   const baseName = basename(normalizedSeparators).trim();
+
   if (!baseName) {
     return undefined;
   }
@@ -255,6 +270,7 @@ function stripComparisonFileExtension(filename: string): string {
 
 function decodeOptionalHeaderValue(encodedValue?: string): string | undefined {
   const trimmed = encodedValue?.trim();
+
   if (!trimmed) {
     return undefined;
   }
@@ -277,6 +293,7 @@ function getRequestHeader(request: { header: (name: string) => string | undefine
 
 function parseFileManifest(encodedManifest?: string): ToolComparisonManifestFile[] {
   const trimmedManifest = encodedManifest?.trim();
+
   if (!trimmedManifest) {
     throw new HttpStatusError(400, `${FILE_MANIFEST_HEADER} header is required.`);
   }
@@ -286,6 +303,7 @@ function parseFileManifest(encodedManifest?: string): ToolComparisonManifestFile
   }
 
   let decodedManifest: string;
+
   try {
     decodedManifest = decodeURIComponent(trimmedManifest);
   } catch (error) {
@@ -294,6 +312,7 @@ function parseFileManifest(encodedManifest?: string): ToolComparisonManifestFile
   }
 
   let parsedManifest: unknown;
+
   try {
     parsedManifest = JSON.parse(decodedManifest);
   } catch (error) {
@@ -321,11 +340,14 @@ function normalizeManifestFiles(
   rawBodyLength: number,
 ): NormalizedComparisonFile[] {
   let currentOffset = 0;
+
   const normalizedFiles = manifestFiles.map((file, index) => {
     const byteLength = file?.byteLength;
+
     if (typeof byteLength !== 'number' || !Number.isSafeInteger(byteLength) || byteLength <= 0) {
       throw new HttpStatusError(400, `File ${index + 1} has an invalid byte length.`);
     }
+
     if (byteLength > MAX_ACTIVITY_UPLOAD_BYTES) {
       throw new HttpStatusError(
         400,
@@ -336,10 +358,12 @@ function normalizeManifestFiles(
     const originalFilename = sanitizeOriginalFilename(
       typeof file?.originalFilename === 'string' ? file.originalFilename : undefined,
     );
+
     const extension = resolveComparisonExtension(
       typeof file?.extension === 'string' ? file.extension : undefined,
       originalFilename,
     );
+
     const startOffset = currentOffset;
     const endOffset = startOffset + byteLength;
     currentOffset = endOffset;
@@ -376,19 +400,23 @@ async function verifyFirebaseUserIDFromAuthorizationHeader(
   }
 
   const token = authorizationHeader.substring('Bearer '.length).trim();
+
   if (!token) {
     throw new HttpStatusError(401, 'Missing Firebase ID token.');
   }
 
   try {
     const decodedToken = await admin.auth().verifyIdToken(token, true);
+
     return decodedToken.uid;
   } catch (error) {
     logger.warn('[createToolComparisonEvent] Firebase ID token verification failed', error);
     const authErrorCode = (error as { code?: string } | undefined)?.code;
+
     if (authErrorCode === 'auth/id-token-revoked' || authErrorCode === 'auth/user-disabled') {
       throw new HttpStatusError(401, 'Session expired. Please sign in again.');
     }
+
     throw new HttpStatusError(401, 'Unauthenticated request.');
   }
 }
@@ -412,6 +440,7 @@ async function verifyAppCheckHeader(appCheckHeader?: string): Promise<void> {
 
 async function assertComparisonWriteAllowedForUser(userID: string): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -422,7 +451,7 @@ async function assertComparisonWriteAllowedForUser(userID: string): Promise<void
     throw new HttpStatusError(503, 'Could not verify account state. Please try again shortly.');
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
     return;
   }
 
@@ -439,6 +468,7 @@ async function resolveUploadLimitForUser(userID: string): Promise<number | null>
   if (await hasProAccess(userID)) {
     return null;
   }
+
   return USAGE_LIMITS.free;
 }
 
@@ -449,6 +479,7 @@ async function getEventCountForUser(userID: string): Promise<number> {
     .collection('events')
     .count()
     .get();
+
   return countSnapshot.data().count;
 }
 
@@ -486,6 +517,7 @@ function hasUsableOriginalFileStartDate(value: unknown): boolean {
   }
 
   const maybeTimestamp = value as { seconds?: unknown; toDate?: unknown };
+
   if (typeof maybeTimestamp.toDate === 'function') {
     return true;
   }
@@ -503,6 +535,7 @@ function hasUsableOriginalFileMetadata(value: unknown): boolean {
 
 function countUsableOriginalFileMetadata(data: Record<string, unknown> | undefined): number {
   const originalFiles = data?.originalFiles;
+
   if (Array.isArray(originalFiles)) {
     return originalFiles.filter(hasUsableOriginalFileMetadata).length;
   }
@@ -538,9 +571,11 @@ async function getExistingComparisonEventData(
   const processingMetadataSnapshot = await admin.firestore()
     .doc(`users/${userID}/events/${eventID}/metaData/processing`)
     .get();
+
   const data = snapshot.data() as Record<string, unknown> | undefined;
   const mergeType = getOptionalString(data?.mergeType);
   const isMerge = data?.isMerge === true;
+
   return {
     exists: true,
     // EventWriter persists isMerge before the metadata finalizer adds mergeType.
@@ -572,6 +607,7 @@ async function countActivitiesForEvent(userID: string, eventID: string): Promise
     .where('eventID', '==', eventID)
     .count()
     .get();
+
   return getNonNegativeInteger(countSnapshot.data().count) ?? 0;
 }
 
@@ -601,6 +637,7 @@ function getStorageAdapter(userID: string): StorageAdapter {
       const file = admin.storage().bucket().file(path);
       await saveChecksummedStorageFile(file, data as Buffer);
       const [metadata] = await file.getMetadata();
+
       return { generation: metadata.generation };
     },
     getBucketName: () => admin.storage().bucket().name,
@@ -632,6 +669,7 @@ function serializeError(error: unknown): Record<string, unknown> {
       stack: error.stack,
     };
   }
+
   return { value: `${error}` };
 }
 
@@ -646,17 +684,20 @@ function isUserDeletionGuardReadError(error: unknown): error is Error {
 function clearGeneratedMergeDescription(event: EventInterface): void {
   const eventAny = event as { description?: unknown; setDescription?: (description: string) => unknown };
   const description = eventAny.description;
+
   if (typeof description !== 'string') {
     return;
   }
 
   const normalized = description.trim().toLowerCase();
+
   if (!normalized.startsWith(GENERATED_MERGE_DESCRIPTION_PREFIX)) {
     return;
   }
 
   if (typeof eventAny.setDescription === 'function') {
     eventAny.setDescription('');
+
     return;
   }
 
@@ -668,6 +709,7 @@ function resolveComparisonTitle(
   files: NormalizedComparisonFile[],
 ): string {
   const requestedTitle = decodeOptionalHeaderValue(encodedTitle);
+
   if (requestedTitle) {
     return requestedTitle.slice(0, MAX_COMPARISON_TITLE_LENGTH);
   }
@@ -680,6 +722,7 @@ function resolveComparisonTitle(
 
   if (fileNames.length >= 2) {
     const suffix = fileNames.length > 2 ? ` +${fileNames.length - 2}` : '';
+
     return `Benchmark comparison: ${fileNames[0]} vs ${fileNames[1]}${suffix}`.slice(0, MAX_COMPARISON_TITLE_LENGTH);
   }
 
@@ -692,6 +735,7 @@ function normalizeBenchmarkDeviceName(name: unknown): string | null {
   }
 
   const normalized = name.trim().replace(/\s+/g, ' ').toLowerCase();
+
   return normalized || null;
 }
 
@@ -701,17 +745,21 @@ function getActivityCreatorName(activity: unknown): string | null {
   }
 
   const creator = (activity as { creator?: { name?: unknown } }).creator;
+
   return normalizeBenchmarkDeviceName(creator?.name);
 }
 
 function extractBenchmarkDevicesFromActivities(activities: unknown[]): string[] {
   const devices = new Set<string>();
+
   for (const activity of activities) {
     const deviceName = getActivityCreatorName(activity);
+
     if (deviceName) {
       devices.add(deviceName);
     }
   }
+
   return Array.from(devices);
 }
 
@@ -727,6 +775,7 @@ function prepareComparisonFilesForParsing(
     const rawBytes = rawBody.subarray(file.startOffset, file.endOffset);
     const payloadForParsing = maybeDecompressPayloadForParsing(rawBytes, file.extension);
     totalDecompressedBytes += payloadForParsing.length;
+
     if (totalDecompressedBytes > MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES) {
       throw new HttpStatusError(
         400,
@@ -736,10 +785,12 @@ function prepareComparisonFilesForParsing(
 
     const contentHash = sha256Hex(buildToolComparisonContentHashParts(file.baseExtension, payloadForParsing));
     const duplicateFilename = seenHashByFilename.get(contentHash);
+
     if (duplicateFilename) {
       const currentName = file.originalFilename || `file ${preparedFiles.length + 1}`;
       throw new HttpStatusError(409, `${DUPLICATE_FILE_CONTENT_MESSAGE} Conflicting files: ${duplicateFilename} and ${currentName}.`, 'duplicate_file_content');
     }
+
     seenHashByFilename.set(contentHash, file.originalFilename || `file ${preparedFiles.length + 1}`);
 
     preparedFiles.push({
@@ -768,22 +819,26 @@ async function parseComparisonFiles(
   for (const [fileIndex, preparedFile] of preparedFiles.entries()) {
     const { file, payloadForParsing, rawBytes } = preparedFile;
     let event: EventInterface;
+
     try {
       event = await parseActivityFilePayload(payloadForParsing, file.extension);
     } catch (error) {
       if (error instanceof HttpStatusError) {
         throw error;
       }
+
       try {
         logger.warn('[createToolComparisonEvent] Activity parsing failed', {
           ...getActivityParserDiagnostics(error, payloadForParsing, file.extension),
           fileIndex, fileCount: preparedFiles.length,
         });
       } catch { /* Diagnostics must preserve the existing parser rejection. */ }
+
       throw new HttpStatusError(400, `Could not parse uploaded file${file.originalFilename ? `: ${file.originalFilename}` : ''}.`);
     }
 
     const activities = event.getActivities?.() || [];
+
     if (activities.length === 0) {
       throw new HttpStatusError(400, `Uploaded file has no activities${file.originalFilename ? `: ${file.originalFilename}` : ''}.`);
     }
@@ -819,6 +874,7 @@ async function buildMergedComparisonWriteData(params: {
   clearGeneratedMergeDescription(mergedEvent);
 
   const activities = mergedEvent.getActivities();
+
   for (let i = 0; i < activities.length; i++) {
     activities[i].setID(await generateActivityID(params.mergedEventID, i));
   }
@@ -872,6 +928,7 @@ async function finalizeToolComparisonMetadata(params: {
   const controlFlowFailure = failures.find(({ result }) =>
     isEventWriteSkippedForDeletedUserError(result.reason) || isUserDeletionGuardReadError(result.reason)
   );
+
   if (controlFlowFailure) {
     throw controlFlowFailure.result.reason;
   }
@@ -918,20 +975,24 @@ async function repairExistingComparisonMetadata(params: {
   const repairedComparisonEvent: ExistingComparisonEventData = {
     ...params.existingComparisonEvent,
   };
+
   const repairPayload: Record<string, unknown> = {};
 
   if (!repairedComparisonEvent.isMerge) {
     repairPayload.isMerge = true;
     repairedComparisonEvent.isMerge = true;
   }
+
   if (repairedComparisonEvent.mergeType !== 'benchmark') {
     repairPayload.mergeType = 'benchmark';
     repairedComparisonEvent.mergeType = 'benchmark';
   }
+
   if (!repairedComparisonEvent.toolSource) {
     repairPayload.toolSource = 'tools/compare';
     repairedComparisonEvent.toolSource = 'tools/compare';
   }
+
   if (repairedComparisonEvent.sourceFilesCount !== params.sourceFilesCount) {
     repairPayload.sourceFilesCount = params.sourceFilesCount;
     repairedComparisonEvent.sourceFilesCount = params.sourceFilesCount;
@@ -945,12 +1006,14 @@ async function repairExistingComparisonMetadata(params: {
   }
 
   const activitiesCount = await countActivitiesForEvent(params.userID, params.eventID);
+
   if (params.expectedActivitiesCount !== undefined && activitiesCount !== params.expectedActivitiesCount) {
     return {
       comparisonEvent: repairedComparisonEvent,
       needsRewrite: true,
     };
   }
+
   if (
     params.expectedActivitiesCount === undefined
     && hasStoredExpectedActivityCountMarker(repairedComparisonEvent)
@@ -962,6 +1025,7 @@ async function repairExistingComparisonMetadata(params: {
       needsRewrite: true,
     };
   }
+
   if (params.expectedActivitiesCount === undefined && activitiesCount < params.sourceFilesCount) {
     return {
       comparisonEvent: repairedComparisonEvent,
@@ -970,18 +1034,22 @@ async function repairExistingComparisonMetadata(params: {
   }
 
   const resolvedActivitiesCount = params.expectedActivitiesCount ?? activitiesCount;
+
   if (repairedComparisonEvent.activitiesCount !== resolvedActivitiesCount) {
     repairPayload.activitiesCount = resolvedActivitiesCount;
     repairedComparisonEvent.activitiesCount = resolvedActivitiesCount;
   }
+
   if (!repairedComparisonEvent.comparisonTitle) {
     repairPayload.comparisonTitle = params.comparisonTitle;
     repairedComparisonEvent.comparisonTitle = params.comparisonTitle;
   }
+
   if (params.benchmarkDevices && params.benchmarkDevices.length > 0 && repairedComparisonEvent.benchmarkDevices.length === 0) {
     repairPayload.benchmarkDevices = params.benchmarkDevices;
     repairedComparisonEvent.benchmarkDevices = params.benchmarkDevices;
   }
+
   if (params.expectedActivitiesCount !== undefined && !hasStoredExpectedActivityCountMarker(repairedComparisonEvent)) {
     repairPayload.benchmarkStatus = 'draft';
     repairedComparisonEvent.benchmarkStatus = 'draft';
@@ -997,6 +1065,7 @@ async function repairExistingComparisonMetadata(params: {
 
     await persistProcessingMetadata(params.userID, params.eventID);
     repairedComparisonEvent.hasProcessingMetadata = true;
+
     return {
       comparisonEvent: repairedComparisonEvent,
       needsRewrite: false,
@@ -1023,6 +1092,7 @@ async function repairExistingComparisonMetadata(params: {
 
 async function deleteLinkedActivitiesBeforeComparisonRewrite(userID: string, eventID: string): Promise<void> {
   await assertEventWriteUserActive(userID, `tool_comparison_rewrite_activity_cleanup:${eventID}`);
+
   const activitySnapshot = await admin.firestore()
     .collection('users')
     .doc(userID)
@@ -1046,6 +1116,7 @@ export const createToolComparisonEvent = onRequest({
 }, async (request, response) => {
   if (request.method !== 'POST') {
     response.status(405).json({ error: 'Method Not Allowed. Use POST.' });
+
     return;
   }
 
@@ -1055,6 +1126,7 @@ export const createToolComparisonEvent = onRequest({
     await assertComparisonWriteAllowedForUser(userID);
 
     const rawBody = request.rawBody;
+
     if (!rawBody || rawBody.length === 0) {
       throw new HttpStatusError(400, 'File payload is empty.');
     }
@@ -1086,6 +1158,7 @@ export const createToolComparisonEvent = onRequest({
       }
 
       const resolvedEventID = generateComparisonEventID(userID, preparedFiles);
+
       if (resolvedEventID !== mergedEventID) {
         throw new HttpStatusError(409, 'Uploaded files do not match the existing comparison.', 'comparison_file_mismatch');
       }
@@ -1107,7 +1180,9 @@ export const createToolComparisonEvent = onRequest({
     if (isOverUploadLimit && !existingComparisonEvent.exists) {
       throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
     }
+
     let mergedComparisonWriteData: MergedComparisonWriteData | null = null;
+
     const getMergedComparisonWriteData = async (): Promise<MergedComparisonWriteData> => {
       if (!mergedComparisonWriteData) {
         const resolvedPreparedFiles = prepareFilesAndResolveEventID();
@@ -1117,6 +1192,7 @@ export const createToolComparisonEvent = onRequest({
           comparisonTitle,
         });
       }
+
       return mergedComparisonWriteData;
     };
 
@@ -1126,14 +1202,18 @@ export const createToolComparisonEvent = onRequest({
       }
 
       await assertComparisonWriteAllowedForUser(userID);
+
       const needsExpectedActivitiesCount = !canRepairWithoutExpectedActivityCount(
         existingComparisonEvent,
         normalizedFiles.length,
       );
+
       const expectedComparisonWriteData = needsExpectedActivitiesCount
         ? await getMergedComparisonWriteData()
         : null;
+
       const expectedActivitiesCount = expectedComparisonWriteData?.activitiesCount;
+
       const repairResult = await repairExistingComparisonMetadata({
         userID,
         eventID: mergedEventID,
@@ -1154,6 +1234,7 @@ export const createToolComparisonEvent = onRequest({
           uploadCountAfterWrite: currentCount,
           alreadyExists: true,
         });
+
         return;
       }
 
@@ -1198,12 +1279,14 @@ export const createToolComparisonEvent = onRequest({
       }
 
       response.status(error.status).json({ error: error.message });
+
       return;
     }
 
     if (isEventWriteSkippedForDeletedUserError(error)) {
       logComparisonConflict('account_unavailable_during_persistence');
       response.status(409).json({ error: 'Account deletion is in progress. Please sign in again.' });
+
       return;
     }
 
@@ -1212,6 +1295,7 @@ export const createToolComparisonEvent = onRequest({
         error: serializeError(error),
       });
       response.status(503).json({ error: 'Could not verify account state. Please try again shortly.' });
+
       return;
     }
 

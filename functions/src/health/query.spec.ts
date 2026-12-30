@@ -22,24 +22,30 @@ interface Operation {
 
 function fakeDatabase(sourceRecordDocs: HealthSourceRecord[]) {
     const operations = new Map<string, Operation[]>();
+
     const makeQuery = (collectionId: string) => {
         const queryOperations: Operation[] = [];
         operations.set(collectionId, queryOperations);
+
         const query = {
             where: vi.fn((...args: unknown[]) => {
                 queryOperations.push({ method: 'where', args });
+
                 return query;
             }),
             orderBy: vi.fn((...args: unknown[]) => {
                 queryOperations.push({ method: 'orderBy', args });
+
                 return query;
             }),
             startAfter: vi.fn((...args: unknown[]) => {
                 queryOperations.push({ method: 'startAfter', args });
+
                 return query;
             }),
             limit: vi.fn((...args: unknown[]) => {
                 queryOperations.push({ method: 'limit', args });
+
                 return query;
             }),
             get: vi.fn(async () => ({
@@ -51,8 +57,10 @@ function fakeDatabase(sourceRecordDocs: HealthSourceRecord[]) {
                     : [],
             })),
         };
+
         return query;
     };
+
     const db = {
         collection: vi.fn(() => ({
             doc: vi.fn(() => ({
@@ -63,11 +71,13 @@ function fakeDatabase(sourceRecordDocs: HealthSourceRecord[]) {
             get: (query: { get: () => unknown }) => query.get(),
         })),
     };
+
     return { db, operations };
 }
 
 function sourceRecord(): HealthSourceRecord {
     const startTimeMs = Date.parse('2026-01-01T00:00:00.000Z');
+
     return {
         schemaVersion: HEALTH_SCHEMA_VERSION,
         id: 'record-1',
@@ -108,6 +118,7 @@ function sourceRecord(): HealthSourceRecord {
 describe('server health range reader', () => {
     it('executes the shared bounded plan and projects stored source records', async () => {
         const fake = fakeDatabase([sourceRecord()]);
+
         const result = await readHealthRange('user-1', {
             startDate: '2026-01-01',
             endDate: '2026-01-07',

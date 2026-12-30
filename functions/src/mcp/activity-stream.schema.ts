@@ -12,6 +12,7 @@ export function activityStreamSeriesSchema<T extends z.ZodRawShape>(
     ...shape,
   }).superRefine((value, context) => {
     const pair = value as { metric?: unknown; canonicalUnit?: unknown };
+
     if (!metrics.some(metric => metric.id === pair.metric && metric.unit === pair.canonicalUnit)) {
       context.addIssue({ code: 'custom', path: ['canonicalUnit'], message: 'Unit must match the selected metric.' });
     }

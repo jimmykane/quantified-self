@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 :host {
   display: block;
   grid-column: 1 / -1;
@@ -59,9 +61,7 @@
 }
 
 .training-impact-recap-notice mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 .training-impact-recap-result {
@@ -83,7 +83,7 @@
 }
 
 .training-impact-recap-result-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 38px;
   line-height: 1;
   white-space: nowrap;
@@ -114,7 +114,7 @@
 
 .training-impact-recap-equation strong {
   margin-top: var(--space-1);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 22px;
   line-height: 1.1;
 }
@@ -156,7 +156,7 @@
 
 .training-impact-recap-facts dd {
   margin-top: var(--space-1);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 24px;
   font-weight: 700;
   line-height: 1;

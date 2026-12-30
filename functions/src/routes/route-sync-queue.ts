@@ -68,6 +68,7 @@ async function resolveFirebaseUserIDForRouteSync(
     queueItemId: string,
 ): Promise<string> {
     const explicitFirebaseUserID = normalizeNonEmptyString(params.firebaseUserID);
+
     if (explicitFirebaseUserID) {
         return explicitFirebaseUserID;
     }
@@ -92,11 +93,14 @@ async function deleteQueueDocAfterDeletionGuard(
             queueItemId,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
         );
+
         if (!tombstoneWritten) {
             recordRouteDispatchFailure('import', null, 'immediate', 'cleanup');
             logger.error(`[RouteSync] Failed to write cleanup tombstone for queue item ${queueItemId}; leaving item in place to avoid missing-doc Cloud Task retries.`);
+
             return;
         }
+
         await db.recursiveDelete(queueDocRef);
         logger.info(`[RouteSync] Deleted queue item ${queueItemId} for deleting user ${userID} before Cloud Task dispatch.`);
     } catch (error) {
@@ -113,6 +117,7 @@ async function canDispatchRouteSyncQueueItem(
     phase: string,
 ): Promise<boolean> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardState(db, userID);
     } catch (error) {
@@ -124,6 +129,7 @@ async function canDispatchRouteSyncQueueItem(
     }
 
     await deleteQueueDocAfterDeletionGuard(db, queueDocRef, queueItemId, userID);
+
     return false;
 }
 
@@ -147,6 +153,7 @@ async function markRouteSyncQueueItemDispatchedIfUserActive(
             && current.dateCreated === historyIdentity.dateCreated
             && Number(current.retryCount || 0) === historyIdentity.retryCount } : {}),
     });
+
     return result === QueueDispatchMarkerResult.Marked || result === QueueDispatchMarkerResult.NotCurrent;
 }
 
@@ -158,6 +165,7 @@ export async function buildRouteSyncQueueItemId(
     connectionHistoryRunId?: string,
 ): Promise<string> {
     const normalizedFirebaseUserID = normalizeNonEmptyString(firebaseUserID);
+
     return generateIDFromParts([
         'routeSync',
         sourceServiceName,
@@ -173,13 +181,16 @@ export async function enqueueRouteSyncQueueItem(
 ): Promise<EnqueueRouteSyncQueueItemResult> {
     const providerUserId = normalizeNonEmptyString(params.providerUserId);
     const providerRouteId = normalizeNonEmptyString(params.providerRouteId);
+
     if (!providerUserId || !providerRouteId) {
         throw new Error('providerUserId and providerRouteId are required for route sync queue items.');
     }
 
     const execution = currentHistoryExecution();
+
     if (execution && (execution.userID !== params.firebaseUserID || execution.serviceName !== params.sourceServiceName
         || execution.providerUserId !== providerUserId)) throw new HistoryLifecycleChangedError();
+
     const queueItemId = await buildRouteSyncQueueItemId(
         params.sourceServiceName,
         providerUserId,
@@ -187,13 +198,16 @@ export async function enqueueRouteSyncQueueItem(
         params.firebaseUserID,
         execution?.runId,
     );
+
     const firebaseUserID = await resolveFirebaseUserIDForRouteSync(params, queueItemId);
     const db = admin.firestore();
     const queueDocRef = db.collection(ROUTE_SYNC_QUEUE_COLLECTION_NAME).doc(queueItemId);
+
     const decision = await db.runTransaction(async (transaction): Promise<QueueInsertDecision> => {
         const existingSnapshot = await transaction.get(queueDocRef);
         await execution?.inTransaction(transaction);
         let deletionGuard;
+
         try {
             deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, firebaseUserID);
         } catch (error) {
@@ -211,6 +225,7 @@ export async function enqueueRouteSyncQueueItem(
 
         if (execution && existingSnapshot.exists) {
             const existingData = existingSnapshot.data() as Partial<RouteSyncQueueItemInterface>;
+
             // A checkpoint replay observes the same child, including its terminal result.
             return { enqueued: false, queueItemId, reason: 'already_pending',
                 dateCreated: Number(existingData.dateCreated) || Date.now(),
@@ -218,9 +233,11 @@ export async function enqueueRouteSyncQueueItem(
                 retryCount: Number(existingData.retryCount || 0),
                 shouldDispatchExisting: isRouteHistoryDispatchDue(existingData) };
         }
+
         if (existingSnapshot.exists) {
             const existingData = existingSnapshot.data() as Partial<RouteSyncQueueItemInterface>;
             const isDeferredForPendingDisconnect = isPendingDisconnectQueueItemDeferred(existingData);
+
             if (isDeferredForPendingDisconnect || !existingData.processed) {
                 transaction.set(queueDocRef, {
                     providerRouteName: params.providerRouteName || existingData.providerRouteName || null,
@@ -228,6 +245,7 @@ export async function enqueueRouteSyncQueueItem(
                     providerRouteModifiedAt: params.providerRouteModifiedAt ?? existingData.providerRouteModifiedAt ?? null,
                     manual: params.manual === true,
                 }, { merge: true });
+
                 return {
                     enqueued: false,
                     queueItemId,
@@ -240,6 +258,7 @@ export async function enqueueRouteSyncQueueItem(
         }
 
         const dateCreated = Date.now();
+
         const queueItem: RouteSyncQueueItemInterface = {
             id: queueItemId,
             ...(execution ? { connectionHistoryRunId: execution.runId, queueRevision: randomUUID() } : {}),
@@ -261,6 +280,7 @@ export async function enqueueRouteSyncQueueItem(
         };
 
         transaction.set(queueDocRef, queueItem);
+
         return {
             enqueued: true,
             queueItemId,
@@ -270,8 +290,10 @@ export async function enqueueRouteSyncQueueItem(
     });
 
     execution?.onQueued(queueDocRef.path);
+
     const historyIdentity = execution && decision.queueRevision ? { runId: execution.runId,
         queueRevision: decision.queueRevision, dateCreated: decision.dateCreated!, retryCount: decision.retryCount ?? 0 } : undefined;
+
     const enqueueTask = () => historyIdentity
         ? enqueueRouteSyncTask(queueItemId, historyIdentity.dateCreated, undefined, {
             queueRevision: historyIdentity.queueRevision, queueDateCreated: historyIdentity.dateCreated,
@@ -279,6 +301,7 @@ export async function enqueueRouteSyncQueueItem(
             recoveryScheduleDelaySeconds: getCloudTaskRetryBackoffSeconds(historyIdentity.retryCount),
         })
         : enqueueRouteSyncTask(queueItemId, decision.dateCreated || Date.now());
+
     if (decision.enqueued) {
         if (!(await observeRouteDispatch('import', params, 'guard', () => canDispatchRouteSyncQueueItem(db, queueDocRef, queueItemId, firebaseUserID, 'route_sync_queue_dispatch_new')))) {
             return {
@@ -287,7 +310,9 @@ export async function enqueueRouteSyncQueueItem(
                 reason: 'user_deleted_or_deleting',
             };
         }
+
         const wasTaskEnqueued = await observeRouteDispatch('import', params, 'enqueue', enqueueTask);
+
         if (wasTaskEnqueued) {
             if (!(await observeRouteDispatch('import', params, 'marker', () => markRouteSyncQueueItemDispatchedIfUserActive(queueDocRef, queueItemId, firebaseUserID, 'route_sync_queue_mark_new_dispatched', historyIdentity)))) {
                 return {
@@ -297,6 +322,7 @@ export async function enqueueRouteSyncQueueItem(
                 };
             }
         }
+
         return {
             enqueued: true,
             queueItemId,
@@ -304,6 +330,7 @@ export async function enqueueRouteSyncQueueItem(
     }
 
     let redispatched = false;
+
     if (decision.shouldDispatchExisting) {
         if (!(await observeRouteDispatch('import', params, 'guard', () => canDispatchRouteSyncQueueItem(db, queueDocRef, queueItemId, firebaseUserID, 'route_sync_queue_redispatch_existing')))) {
             return {
@@ -312,7 +339,9 @@ export async function enqueueRouteSyncQueueItem(
                 reason: 'user_deleted_or_deleting',
             };
         }
+
         const wasTaskEnqueued = await observeRouteDispatch('import', params, 'enqueue', enqueueTask);
+
         if (wasTaskEnqueued) {
             if (!(await observeRouteDispatch('import', params, 'marker', () => markRouteSyncQueueItemDispatchedIfUserActive(queueDocRef, queueItemId, firebaseUserID, 'route_sync_queue_mark_existing_dispatched', historyIdentity)))) {
                 return {
@@ -321,6 +350,7 @@ export async function enqueueRouteSyncQueueItem(
                     reason: 'user_deleted_or_deleting',
                 };
             }
+
             redispatched = true;
         }
     }

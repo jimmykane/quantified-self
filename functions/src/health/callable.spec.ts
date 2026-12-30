@@ -1,3 +1,4 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthQueryValidationError } from '../../../shared/health-query';
 
@@ -15,13 +16,17 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
     onCall: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('firebase-functions/logger', () => ({
     error: hoisted.loggerError,
 }));
+
 vi.mock('../../../shared/functions-manifest', () => ({
     FUNCTIONS_MANIFEST: { queryHealthRange: { region: 'europe-west2' } },
 }));
+
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('./query', () => ({ readHealthRange: hoisted.readHealthRange }));
 
 import { queryHealthRange } from './callable';
@@ -29,6 +34,7 @@ import { queryHealthRange } from './callable';
 describe('queryHealthRange callable', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.spyOn(demoAccess, 'requireSourceAccess').mockResolvedValue();
         hoisted.readHealthRange.mockResolvedValue({ observations: [] });
     });
 
@@ -58,6 +64,7 @@ describe('queryHealthRange callable', () => {
             data,
         });
 
+        expect(demoAccess.requireSourceAccess).toHaveBeenCalledWith('owner-user');
         expect(hoisted.readHealthRange).toHaveBeenCalledWith('owner-user', data);
     });
 

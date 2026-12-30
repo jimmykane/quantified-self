@@ -99,19 +99,25 @@ export interface ServiceOAuthRootAuditSummary extends ServiceOAuthRootReconcilia
 
 function nonEmptyString(value: unknown): string | null {
   const normalized = typeof value === 'string' ? value.trim() : '';
+
   return normalized || null;
 }
 
 function timestampMillis(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
+
   if (value instanceof Date) {
     const millis = value.getTime();
+
     return Number.isFinite(millis) ? millis : null;
   }
+
   if (value && typeof value === 'object' && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
     const millis = (value as { toMillis: () => number }).toMillis();
+
     return Number.isFinite(millis) ? millis : null;
   }
+
   return null;
 }
 
@@ -136,6 +142,7 @@ function hasOAuthFlowSecrets(data: Record<string, unknown>): boolean {
 
 function hasPendingDisconnectLifecycle(data: Record<string, unknown>): boolean {
   if (isServiceDisconnectPendingData(data)) return true;
+
   return [
     'disconnectGeneration',
     'disconnectState',
@@ -178,16 +185,21 @@ export function classifyServiceOAuthRootForReconciliation(
   const lifecycle = lifecycleSnapshot(data);
   const hasOAuthContext = hasOAuthFlowContext(data);
   const hasDisconnectFence = !!lifecycle.disconnectOperationGeneration;
+
   const activeOAuthFlow = hasOAuthContext
     && lifecycle.oauthFlowExpiresAt !== null
     && lifecycle.oauthFlowExpiresAt > nowMs;
+
   const expiredOAuthFlow = hasOAuthContext
     && lifecycle.oauthFlowExpiresAt !== null
     && lifecycle.oauthFlowExpiresAt <= nowMs;
+
   const expiredOAuthSecrets = expiredOAuthFlow && hasOAuthFlowSecrets(data);
+
   const activeDisconnectFence = hasDisconnectFence
     && lifecycle.disconnectOperationLeaseExpiresAt !== null
     && lifecycle.disconnectOperationLeaseExpiresAt > nowMs;
+
   const expiredDisconnectFence = hasDisconnectFence
     && lifecycle.disconnectOperationLeaseExpiresAt !== null
     && lifecycle.disconnectOperationLeaseExpiresAt <= nowMs;
@@ -195,15 +207,19 @@ export function classifyServiceOAuthRootForReconciliation(
   if (hasPendingDisconnectLifecycle(data)) {
     return { outcome: 'pending_disconnect', expiredOAuthFlow, expiredOAuthSecrets, expiredDisconnectFence, lifecycle };
   }
+
   if (activeDisconnectFence) {
     return { outcome: 'active_disconnect_fence', expiredOAuthFlow, expiredOAuthSecrets, expiredDisconnectFence, lifecycle };
   }
+
   if (activeOAuthFlow) {
     return { outcome: 'active_oauth_flow', expiredOAuthFlow, expiredOAuthSecrets, expiredDisconnectFence, lifecycle };
   }
+
   if (expiredOAuthFlow || expiredDisconnectFence) {
     return { outcome: 'would_clean', expiredOAuthFlow, expiredOAuthSecrets, expiredDisconnectFence, lifecycle };
   }
+
   if (hasDisconnectFence && lifecycle.disconnectOperationLeaseExpiresAt === null) {
     return {
       outcome: 'legacy_unbounded_disconnect_fence',
@@ -213,6 +229,7 @@ export function classifyServiceOAuthRootForReconciliation(
       lifecycle,
     };
   }
+
   if (hasOAuthContext && lifecycle.oauthFlowExpiresAt === null) {
     return {
       outcome: 'legacy_unbounded_oauth_context',
@@ -222,6 +239,7 @@ export function classifyServiceOAuthRootForReconciliation(
       lifecycle,
     };
   }
+
   return { outcome: 'no_action', expiredOAuthFlow, expiredOAuthSecrets, expiredDisconnectFence, lifecycle };
 }
 
@@ -233,10 +251,12 @@ async function reconcileServiceOAuthRootSnapshot(
 ): Promise<ServiceOAuthRootReconciliationOutcome> {
   const initialData = rootSnapshot.data() as Record<string, unknown>;
   const initialDecision = classifyServiceOAuthRootForReconciliation(initialData, nowMs);
+
   const isLegacyDryRunCandidate = dryRun && (
     initialDecision.outcome === 'legacy_unbounded_oauth_context'
     || initialDecision.outcome === 'legacy_unbounded_disconnect_fence'
   );
+
   if (
     initialDecision.outcome !== 'would_clean'
     && !initialDecision.expiredOAuthSecrets
@@ -250,9 +270,13 @@ async function reconcileServiceOAuthRootSnapshot(
       getUserDeletionGuardState(db, rootSnapshot.id, nowMs),
       rootSnapshot.ref.collection('tokens').limit(1).get(),
     ]);
+
     if (deletionGuard.shouldSkip) return 'missing_or_deleting_user';
+
     if (initialDecision.expiredOAuthSecrets) return 'would_clean';
+
     if (!tokenSnapshot.empty) return 'token_present';
+
     return initialDecision.outcome;
   }
 
@@ -263,28 +287,34 @@ async function reconcileServiceOAuthRootSnapshot(
       rootSnapshot.id,
       nowMs,
     );
+
     if (deletionGuard.shouldSkip) return 'missing_or_deleting_user';
 
     const [currentRootSnapshot, tokenSnapshot] = await Promise.all([
       transaction.get(rootSnapshot.ref),
       transaction.get(rootSnapshot.ref.collection('tokens').limit(1)),
     ]);
+
     if (!currentRootSnapshot.exists) return 'no_action';
 
     const currentData = currentRootSnapshot.data() as Record<string, unknown>;
     const currentDecision = classifyServiceOAuthRootForReconciliation(currentData, nowMs);
+
     if (!lifecyclesEqual(initialDecision.lifecycle, currentDecision.lifecycle)) {
       return 'lifecycle_changed';
     }
 
     const hasToken = !tokenSnapshot.empty;
     const shouldFullyCleanLifecycle = currentDecision.outcome === 'would_clean' && !hasToken;
+
     if (!currentDecision.expiredOAuthSecrets && !shouldFullyCleanLifecycle) {
       if (hasToken) return 'token_present';
+
       return currentDecision.outcome;
     }
 
     const cleanupUpdate: Record<string, FieldValue> = {};
+
     const markDeleted = (fieldName: string) => {
       cleanupUpdate[fieldName] = FieldValue.delete();
     };
@@ -292,6 +322,7 @@ async function reconcileServiceOAuthRootSnapshot(
     if (currentDecision.expiredOAuthSecrets) {
       markDeleted('state');
       markDeleted('codeVerifier');
+
       if (currentData[ANDROID_PROVIDER_HANDOFF_FIELD] != null) markDeleted(ANDROID_PROVIDER_HANDOFF_FIELD);
       markDeleted(OAUTH_HISTORY_FIELD);
       markDeleted(OAUTH_HISTORY_RANGE_FIELD);
@@ -307,6 +338,7 @@ async function reconcileServiceOAuthRootSnapshot(
     if (shouldFullyCleanLifecycle && currentDecision.expiredDisconnectFence) {
       markDeleted(SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD);
       markDeleted(SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD);
+
       // Explicit disconnect uses the OAuth generation as a lifecycle fence,
       // but clears OAuth expiry fields. Once its own lease expires and no
       // token or pending retry remains, that generation has no live owner.
@@ -321,6 +353,7 @@ async function reconcileServiceOAuthRootSnapshot(
     // generation-less token child without reading the root, and the non-null
     // sentinel keeps that delayed child fail-closed.
     transaction.update(rootSnapshot.ref, cleanupUpdate);
+
     return 'cleaned_fields';
   });
 }
@@ -348,13 +381,16 @@ function recordOutcome(
     failed: 0,
     byOutcome: {},
   };
+
   summary.byService[config.serviceName] = serviceSummary;
   summary.byOutcome[outcome] = (summary.byOutcome[outcome] || 0) + 1;
   serviceSummary.byOutcome[outcome] = (serviceSummary.byOutcome[outcome] || 0) + 1;
+
   if (outcome === 'cleaned_fields') {
     summary.cleaned += 1;
     serviceSummary.cleaned += 1;
   }
+
   if (outcome === 'would_clean') {
     summary.wouldClean += 1;
     serviceSummary.wouldClean += 1;
@@ -375,23 +411,29 @@ async function getScheduledRootPage(
 ): Promise<admin.firestore.QueryDocumentSnapshot[]> {
   const reconciliationCursorRef = cursorRef(db, config);
   const cursorSnapshot = await reconciliationCursorRef.get();
+
   const documentId = cursorSnapshot.exists
     ? nonEmptyString(cursorSnapshot.data()?.documentId)
     : null;
+
   const runQuery = async (startAfterDocumentId: string | null) => {
     let query: admin.firestore.Query = db.collection(config.collectionName)
       .orderBy(FieldPath.documentId())
       .limit(pageSize);
+
     if (startAfterDocumentId) query = query.startAfter(startAfterDocumentId);
+
     return query.get();
   };
 
   let page = await runQuery(documentId);
+
   if (page.empty && documentId) {
     // Cursor documents are flat scheduler checkpoints with no descendants.
     await reconciliationCursorRef.delete();
     page = await runQuery(null);
   }
+
   return page.docs;
 }
 
@@ -402,11 +444,14 @@ async function checkpointScheduledRootPage(
   pageSize: number,
 ): Promise<void> {
   const reconciliationCursorRef = cursorRef(db, config);
+
   if (docs.length < pageSize) {
     // Cursor documents are flat scheduler checkpoints with no descendants.
     await reconciliationCursorRef.delete();
+
     return;
   }
+
   await reconciliationCursorRef.set({ documentId: docs[docs.length - 1].id }, { merge: true });
 }
 
@@ -417,6 +462,7 @@ export async function reconcileExpiredServiceOAuthRoots(
   pageSize = SERVICE_OAUTH_ROOT_RECONCILIATION_BATCH_LIMIT,
 ): Promise<ServiceOAuthRootReconciliationSummary> {
   const summary = emptySummary();
+
   for (const config of SERVICE_OAUTH_ROOT_COLLECTIONS) {
     const serviceSummary = {
       rootsScanned: 0,
@@ -425,11 +471,14 @@ export async function reconcileExpiredServiceOAuthRoots(
       failed: 0,
       byOutcome: {},
     };
+
     summary.byService[config.serviceName] = serviceSummary;
     const roots = await getScheduledRootPage(db, config, pageSize);
+
     for (const root of roots) {
       summary.rootsScanned += 1;
       serviceSummary.rootsScanned += 1;
+
       try {
         const outcome = await reconcileServiceOAuthRootSnapshot(db, root, nowMs, false);
         recordOutcome(summary, config, outcome);
@@ -438,8 +487,10 @@ export async function reconcileExpiredServiceOAuthRoots(
         serviceSummary.failed += 1;
       }
     }
+
     await checkpointScheduledRootPage(db, config, roots, pageSize);
   }
+
   return summary;
 }
 
@@ -455,6 +506,7 @@ export async function auditServiceOAuthRoots(
 ): Promise<ServiceOAuthRootAuditSummary> {
   const summary = emptySummary();
   const truncatedServices: ServiceNames[] = [];
+
   for (const config of SERVICE_OAUTH_ROOT_COLLECTIONS) {
     const serviceSummary = {
       rootsScanned: 0,
@@ -463,21 +515,26 @@ export async function auditServiceOAuthRoots(
       failed: 0,
       byOutcome: {},
     };
+
     summary.byService[config.serviceName] = serviceSummary;
     let lastSnapshot: admin.firestore.QueryDocumentSnapshot | null = null;
 
     while (serviceSummary.rootsScanned < maxRootsPerService) {
       const remaining = maxRootsPerService - serviceSummary.rootsScanned;
+
       let query: admin.firestore.Query = db.collection(config.collectionName)
         .orderBy(FieldPath.documentId())
         .limit(Math.min(pageSize, remaining));
+
       if (lastSnapshot) query = query.startAfter(lastSnapshot);
       const page = await query.get();
+
       if (page.empty) break;
 
       for (const root of page.docs) {
         summary.rootsScanned += 1;
         serviceSummary.rootsScanned += 1;
+
         try {
           const outcome = await reconcileServiceOAuthRootSnapshot(db, root, nowMs, true);
           recordOutcome(summary, config, outcome);
@@ -486,7 +543,9 @@ export async function auditServiceOAuthRoots(
           serviceSummary.failed += 1;
         }
       }
+
       lastSnapshot = page.docs[page.docs.length - 1];
+
       if (page.size < Math.min(pageSize, remaining)) break;
     }
 
@@ -496,9 +555,11 @@ export async function auditServiceOAuthRoots(
         .startAfter(lastSnapshot)
         .limit(1)
         .get();
+
       if (!lookAhead.empty) truncatedServices.push(config.serviceName);
     }
   }
+
   return {
     ...summary,
     truncated: truncatedServices.length > 0,
