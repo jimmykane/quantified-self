@@ -31,16 +31,23 @@ export class NotificationDeviceControlsComponent {
   private readonly auth = inject(Auth);
   private readonly haptics = inject(AppHapticsService);
   private readonly destroy = inject(DestroyRef);
-  private readonly pending = signal<DeviceAction | null>(null);
-  readonly operation = computed(() => this.pending() || this.push.operation());
+  private readonly pending = signal<{ action: DeviceAction; switchState: boolean | null } | null>(null);
+  readonly operation = computed(() => this.pending()?.action || this.push.operation());
   readonly busy = computed(() => !!this.operation() || this.deviceListBusy());
   readonly canRefresh = computed(() => this.push.state() === 'unavailable' && !this.push.canEnable());
   readonly showDisable = computed(() => this.push.registered() || (this.android && this.push.canDisable())
     || this.operation() === 'disable');
   readonly changing = computed(() => this.operation() === 'enable' || this.operation() === 'disable');
-  // A retained subscription can still need removal even if permission has been reset.
-  readonly showSwitch = computed(() => this.changing() || this.push.state() === 'enabled'
-    || (this.push.state() === 'disabled' && !this.push.registered()));
+  // A retained registration may only have recovery buttons. Keep that mode through removal.
+  readonly switchState = computed<boolean | null>(() => {
+    const pending = this.pending();
+
+    if (pending && this.changing()) return pending.switchState;
+
+    if (this.push.state() === 'enabled') return true;
+
+    return this.push.state() === 'disabled' && !this.push.registered() ? false : null;
+  });
   readonly status = computed(() => {
     switch (this.push.state()) {
       case 'loading': return 'Checking notification support…';
@@ -60,7 +67,7 @@ export class NotificationDeviceControlsComponent {
   async act(action: DeviceAction): Promise<void> {
     if (this.busy() || !this.canAct(action)) return;
     const owner = this.auth.currentUser;
-    this.pending.set(action);
+    this.pending.set({ action, switchState: this.switchState() });
     this.haptics.selection();
     try {
       // Start the permission request in the original click, before asynchronous work.

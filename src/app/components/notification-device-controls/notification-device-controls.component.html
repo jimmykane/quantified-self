@@ -1,4 +1,4 @@
-@let enabled = push.state() === 'enabled';
+@let enabled = switchState();
 <div class="notification-device">
   @if (changing()) {
     <mat-spinner diameter="24" [attr.aria-label]="operation() === 'enable' ? 'Enabling notifications' : 'Disabling notifications'" />
@@ -10,7 +10,7 @@
     <div role="status" aria-live="polite" [class.notification-enabled]="enabled && !changing()">
       @if (changing()) {
         {{ operation() === 'enable' ? 'Enabling notifications…' : 'Disabling notifications…' }}
-      } @else if (showSwitch()) {
+      } @else if (enabled !== null) {
         <mat-icon aria-hidden="true">{{ enabled ? 'check_circle' : 'notifications_off' }}</mat-icon>
         {{ enabled ? 'Notifications on' : 'Notifications off' }}
       } @else {
@@ -18,8 +18,8 @@
       }
     </div>
   </div>
-  @if (showSwitch()) {
-    <mat-slide-toggle aria-label="Notifications on this device" [checked]="changing() ? operation() === 'disable' : enabled"
+  @if (enabled !== null) {
+    <mat-slide-toggle aria-label="Notifications on this device" [checked]="enabled"
       [disabled]="busy() || (enabled ? !push.canDisable() : !push.canEnable())"
       (toggleChange)="act(enabled ? 'disable' : 'enable')" />
   }
@@ -36,10 +36,10 @@
     </span>
   </button>
   <ng-content />
-  @if (!showSwitch() && push.canEnable()) {
+  @if (enabled === null && (push.canEnable() || operation() === 'enable')) {
     <button mat-button type="button" [disabled]="busy()" (click)="act('enable')">Enable on this device</button>
   }
-  @if (!showSwitch() && showDisable()) {
+  @if (enabled === null && showDisable()) {
     <button mat-button type="button" [disabled]="!push.canDisable() || busy()" (click)="act('disable')">Disable on this device</button>
   }
   @if ((canRefresh() && !changing()) || operation() === 'refresh') {

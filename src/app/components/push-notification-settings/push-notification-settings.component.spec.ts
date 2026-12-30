@@ -410,6 +410,39 @@ describe('notification Settings', () => {
     expect(fixture.nativeElement.querySelectorAll('.notification-device-row')).toHaveLength(0);
     expect(haptics.error).toHaveBeenCalledOnce(); expect(haptics.success).not.toHaveBeenCalled();
   });
+  it.each([
+    { state: 'denied', android: true, service: androidPush },
+    { state: 'unavailable', android: false, service: push },
+  ])('keeps a retained $state registration off while removal is pending', async ({ state, android, service }) => {
+    TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: android });
+    service.state.set(state);
+    service.registered.set(true);
+    service.canEnable.set(false);
+    service.canDisable.set(true);
+    let finish!: (removed: boolean) => void;
+    service.disable.mockReturnValueOnce(new Promise<boolean>(resolve => { finish = resolve; }));
+    const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
+    fixture.detectChanges();
+    const local: HTMLElement = fixture.nativeElement.querySelector('app-notification-device-controls');
+    const remove = Array.from(local.querySelectorAll('button')).find(button => button.textContent.includes('Disable on this device'))!;
+    expect(local.querySelector('[role="switch"]')).toBeNull();
+    remove.click();
+    fixture.detectChanges();
+    expect(service.disable).toHaveBeenCalledOnce();
+    expect(local.querySelector('[role="switch"]')).toBeNull();
+    expect(local.textContent).not.toContain('Notifications on');
+    expect(local.contains(remove)).toBe(true);
+    expect(remove.disabled).toBe(true);
+    expect(local.querySelector('mat-spinner')?.getAttribute('aria-label')).toBe('Disabling notifications');
+    expect(haptics.success).not.toHaveBeenCalled();
+    finish(false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(remove.disabled).toBe(false);
+    expect(local.querySelector('[role="switch"]')).toBeNull();
+    expect(haptics.error).toHaveBeenCalledOnce();
+  });
+
   it('renders pending and blocked states with accessible status', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     push.registered.set(true); push.state.set('denied'); push.canEnable.set(false); push.operation.set('disable'); fixture.detectChanges();
