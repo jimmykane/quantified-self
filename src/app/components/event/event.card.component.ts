@@ -904,7 +904,6 @@ export class EventCardComponent implements OnInit {
       event,
       user,
       hydrateStreamsForGeneration: true,
-      replaceReportNavigation: true,
       isCurrent: () => !this.destroyRef.destroyed && this.event()?.getID() === eventID && this.currentUser()?.uid === user.uid,
     };
 
@@ -919,7 +918,13 @@ export class EventCardComponent implements OnInit {
     }
 
     this.benchmarkAutoOpenAttemptedForEventID = eventID;
-    void this.benchmarkFlow.openBenchmarkEntry(benchmarkConfig);
+    // Consume the one-shot query in the event's existing history entry before opening the report.
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { benchmark: null },
+      queryParamsHandling: 'merge', preserveFragment: true, replaceUrl: true })
+      .then(opened => {
+        if (opened && benchmarkConfig.isCurrent?.() !== false) return this.benchmarkFlow.openBenchmarkEntry(benchmarkConfig);
+      })
+      .catch(error => this.logger.error('Could not open benchmark from event details.', error));
   }
 
   private async openExistingPublicBenchmarkReport(event: AppEventInterface): Promise<void> {

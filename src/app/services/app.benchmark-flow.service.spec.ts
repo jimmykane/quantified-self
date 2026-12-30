@@ -14,6 +14,7 @@ import { AppEventService } from './app.event.service';
 import { LoggerService } from './logger.service';
 import { AppAnalyticsService } from './app.analytics.service';
 import { AppHapticsService } from './app.haptics.service';
+import { BrowserCompatibilityService } from './browser.compatibility.service';
 
 describe('AppBenchmarkFlowService', () => {
   let service: AppBenchmarkFlowService;
@@ -116,10 +117,10 @@ describe('AppBenchmarkFlowService', () => {
     await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'other' });
     await service.openBenchmarkReport({ event, user, result: { ...createResult(), requiresRegeneration: true }, comparisonOwnerUid: 'owner' });
     expect(analyticsService.logOwnedResultView).not.toHaveBeenCalled();
-    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner', replaceReportNavigation: true });
+    await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner' });
     await service.openBenchmarkReport({ event, user, result: createResult(), comparisonOwnerUid: 'owner', isCurrent: () => false });
     expect(router.navigate).toHaveBeenCalledTimes(2);
-    expect(router.navigate).toHaveBeenLastCalledWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({ queryParams: { reference: 'a1', test: 'b1' }, replaceUrl: true, info: expect.objectContaining({ measureOwnedComparison: true }) }));
+    expect(router.navigate).toHaveBeenLastCalledWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({ queryParams: { reference: 'a1', test: 'b1' }, replaceUrl: false, info: expect.objectContaining({ measureOwnedComparison: true }) }));
     expect(bottomSheet.open).toHaveBeenCalledTimes(2);
     expect(analyticsService.logOwnedResultView).not.toHaveBeenCalled();
   });
@@ -131,8 +132,11 @@ describe('AppBenchmarkFlowService', () => {
     await service.openAnalysis({ event, user, analysisOwnerUid: 'other' });
     await service.openAnalysis({ event, user, analysisOwnerUid: user.uid }, () => false);
     expect(router.navigate).not.toHaveBeenCalled();
+    vi.spyOn(BrowserCompatibilityService, 'hasTransientUserActivation').mockReturnValue(true);
     await service.openAnalysis({ event, user, analysisOwnerUid: user.uid });
-    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/user', 'owner', 'event', 'event-1', 'benchmark', 'analysis'], expect.objectContaining({ replaceUrl: false }));
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/user', 'owner', 'event', 'event-1', 'benchmark', 'analysis'], expect.objectContaining({
+      replaceUrl: false, info: expect.objectContaining({ activatedShortcut: true }),
+    }));
     expect(dialog.open).not.toHaveBeenCalled();
   });
 
@@ -542,6 +546,24 @@ describe('AppBenchmarkFlowService', () => {
     expect(analyticsService.logEvent).toHaveBeenCalledWith('benchmark_generate_start');
     expect(analyticsService.logEvent).toHaveBeenCalledWith('benchmark_generate_success');
     expect(generationLifecycle).toEqual(['start', 'complete:success']);
+  });
+
+  it('retains the selection gesture when benchmark generation outlasts transient activation', async () => {
+    const event = createEvent();
+    // SAFETY: this fixture supplies the UID consumed by the owned report flow.
+    const user = { uid: 'owner' } as User;
+    const activation = vi.spyOn(BrowserCompatibilityService, 'hasTransientUserActivation').mockReturnValue(true);
+    benchmarkService.generateBenchmark.mockImplementationOnce(async () => {
+      activation.mockReturnValue(false);
+
+      return createResult();
+    });
+
+    await service.generateAndOpenReport({ event, user, analysisOwnerUid: user.uid, ref: activityA, test: activityB,
+      options: { autoAlignTime: false } });
+    expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/user', 'owner', 'event', 'event-1', 'benchmark'], expect.objectContaining({
+      info: expect.objectContaining({ activatedShortcut: true }),
+    }));
   });
 
   it('skips persistence when no user is provided', async () => {
