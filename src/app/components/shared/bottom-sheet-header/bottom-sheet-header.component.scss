@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 @use '../../../../styles/breakpoints' as bp;
 
 .bottom-sheet-header {
@@ -19,9 +21,7 @@
 }
 
 .bottom-sheet-title mat-icon {
-  width: 24px;
-  height: 24px;
-  font-size: 24px;
+  @include icons.size(var(--qs-icon-size-xl));
   flex: 0 0 auto;
   overflow: visible;
 }

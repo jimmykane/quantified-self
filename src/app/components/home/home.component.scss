@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 :host { display: block; min-width: 0; color: var(--mat-sys-on-surface); background: var(--mat-sys-surface); }
 // Match the bundled Inter faces while they load. Keep this local to the hero:
 // numeric fonts and Material Symbols have different metrics.
@@ -114,7 +116,7 @@
 .hero-content h1, .hero-content p { font-family: 'Inter', 'QS Home Inter Fallback', sans-serif; }
 .trust-indicators { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.75rem 1rem; margin: 0; padding: 0; list-style: none; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .trust-indicators li { display: flex; align-items: center; gap: 0.3rem; }
-.trust-indicators mat-icon { width: 16px; height: 16px; font-size: 16px; }
+.trust-indicators mat-icon { @include icons.size(var(--qs-icon-size-sm)); }
 .integrations-section { text-align: center; padding-block: 1.5rem 2rem; border-block: 1px solid var(--mat-sys-outline-variant); }
 .integrations-section p { margin: 0.5rem auto; max-width: 46rem; font: var(--mat-sys-body-small); }
 .logos-container { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.5rem 2.5rem; margin-block: 1.25rem; }

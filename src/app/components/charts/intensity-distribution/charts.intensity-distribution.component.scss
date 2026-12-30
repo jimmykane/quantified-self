@@ -1,3 +1,5 @@
+@use '../../../../styles/chart-chrome' as chrome;
+
 :host {
   display: flex;
   width: 100%;
@@ -36,42 +38,21 @@ app-loading-overlay {
 }
 
 .title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
+  @include chrome.title-row;
 }
 
 .intensity-title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  @include chrome.title-group;
 }
 
 .intensity-title {
-  color: var(--mat-sys-on-surface-variant);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include chrome.title-text;
 }
 
 .title-info-button {
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  min-height: 20px;
-  line-height: 20px;
-  padding: 0;
+  @include chrome.info-button;
+  line-height: var(--qs-icon-size-lg);
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  --mdc-icon-button-state-layer-size: 20px;
 }
 
 @media (max-width: 640px) {
@@ -81,11 +62,7 @@ app-loading-overlay {
 }
 
 .title-info-button mat-icon {
-  width: 16px;
-  height: 16px;
-  line-height: 16px;
-  font-size: 16px;
-  color: var(--mat-sys-on-surface-variant);
+  @include chrome.info-glyph;
 }
 
 .intensity-stats {
@@ -96,7 +73,7 @@ app-loading-overlay {
 }
 
 .intensity-stat-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: var(--qs-dashboard-chart-stat-font-size, 1.14rem);
   line-height: 1;
   font-weight: 700;

@@ -72,8 +72,8 @@ app-event-table {
 
 .dashboard-no-activity {
     --mdc-outlined-card-container-color: var(--qs-overlay-surface);
-    --mdc-outlined-card-outline-color: var(--qs-overlay-surface-border);
-    border-color: var(--qs-overlay-surface-border);
+    --mdc-outlined-card-outline-color: var(--qs-panel-outline-color, var(--qs-overlay-surface-border));
+    border-color: var(--qs-panel-outline-color, var(--qs-overlay-surface-border));
     border-radius: var(--radius-sm);
     background: var(--qs-overlay-surface);
 }

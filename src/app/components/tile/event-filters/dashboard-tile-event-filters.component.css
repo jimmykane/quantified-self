@@ -20,8 +20,8 @@
 }
 
 .tile-event-filter-button mat-icon {
-  width: 18px;
-  height: 18px;
-  line-height: 18px;
-  font-size: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
+  font-size: var(--qs-icon-size-md);
 }

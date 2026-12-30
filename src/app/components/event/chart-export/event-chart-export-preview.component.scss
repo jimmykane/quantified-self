@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 .export-content {
   max-height: 60dvh;
   overflow: auto;
@@ -8,7 +10,7 @@ img {
   max-width: 100%;
   height: auto;
   margin-inline: auto;
-  border: 1px solid var(--mat-sys-outline-variant);
+  @include surfaces.panel-outline();
 }
 
 .export-actions {

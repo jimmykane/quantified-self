@@ -1,3 +1,5 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host { display: block; color: var(--mat-sys-on-surface); }
 h2 { font: var(--mat-sys-title-large); margin: var(--space-2) 0; }
 h3 { font: var(--mat-sys-title-medium); }
@@ -36,9 +38,7 @@ mat-form-field { max-width: 100%; }
 
 [role="status"], [role="alert"] {
   padding: var(--space-3);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-sm);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
   font: var(--mat-sys-body-small);
   overflow-wrap: anywhere;
 }

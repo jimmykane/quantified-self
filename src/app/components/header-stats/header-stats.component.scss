@@ -1,3 +1,5 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 @use '../../../styles/breakpoints' as bp;
 
 :host {
@@ -24,8 +26,7 @@ section.grid {
   min-width: 0;
   box-sizing: border-box;
   align-self: stretch;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
+  @include surfaces.panel-frame(var(--radius-md));
   background-color: var(--mat-sys-surface-container-low);
   transition: all var(--motion-duration-medium) var(--motion-easing-standard);
   text-align: left;

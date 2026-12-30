@@ -140,7 +140,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 0.8rem;
   opacity: 0.82;
 }
@@ -196,7 +196,7 @@
   display: grid;
   gap: var(--space-1);
   padding: 0;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
 }
 
 .event-chart-panel__stats-header {
@@ -204,7 +204,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
 }
 
 .event-chart-panel__stats-title {
@@ -270,7 +270,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 0.86rem;
   font-weight: 600;
 }
@@ -292,13 +292,13 @@
 }
 
 .event-chart-panel__stats-chip-label {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: var(--qs-text-micro);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .event-chart-panel__stats-chip-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 0.86rem;
   font-weight: 600;
 }

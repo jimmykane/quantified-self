@@ -1,3 +1,4 @@
+import { compile } from 'sass';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -1314,15 +1315,12 @@ describe('RouteDetailComponent', () => {
   });
 
   it('keeps route child components out of parent card wrappers', () => {
-    const styles = readFileSync(
-      resolve(process.cwd(), 'src/app/components/routes/route-detail/route-detail.component.scss'),
-      'utf8',
-    );
+    const styles = compile('src/app/components/routes/route-detail/route-detail.component.scss').css;
 
     expect(styles).not.toContain('.route-detail-summary,\n.route-detail-section');
     expect(styles).not.toContain('.route-detail-section--map');
     expect(styles).toMatch(/\.route-detail-section\s*\{\s*display: grid;\s*gap: 16px;\s*\}/);
-    expect(styles).toMatch(/\.route-detail-summary\s*\{\s*border: 1px solid var\(--mat-sys-outline-variant\);/);
+    expect(styles).toMatch(/\.route-detail-summary\s*\{\s*border: 1px solid var\(--qs-panel-outline-color, var\(--mat-sys-outline-variant\)\);/);
   });
 
   it('bounds large segment and waypoint tables with internal scroll containers', () => {
@@ -1344,7 +1342,7 @@ describe('RouteDetailComponent', () => {
     expect(styles).toContain('min-width: 620px;');
     expect(styles).toContain('.route-data-table-wrap');
     expect(styles).toContain('.route-data-table th');
-    expect(styles).toContain("font-family: 'Barlow Condensed', 'Inter', sans-serif;");
+    expect(styles).toContain("font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;");
     expect(styles).toContain('--qs-route-table-header-bg: #ffffff;');
     expect(styles).toContain(':host-context(.dark-theme) .route-data-table-wrap');
     expect(styles).toContain('background: var(--qs-route-table-header-bg);');

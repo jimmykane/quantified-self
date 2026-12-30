@@ -1,3 +1,9 @@
+@use '../../../../styles/typography' as typography;
+
+@use '../../../../styles/icon-primitives' as icons;
+
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host {
     display: block;
     margin-bottom: 12px;
@@ -51,9 +57,7 @@
 }
 .membership-offer__benefits mat-icon {
     flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
+    @include icons.size(var(--qs-icon-size-lg));
     color: var(--mat-sys-primary);
 }
 .membership-offer__actions {
@@ -62,9 +66,7 @@
     gap: 8px;
 }
 .membership-offer__actions p, .membership-offer__starter {
-    margin: 0;
-    font: var(--mat-sys-body-small);
-    color: var(--mat-sys-on-surface-variant);
+  @include typography.supporting-text;
 }
 @media (max-width: 640px) {
     .membership-offer {
@@ -100,9 +102,7 @@
     min-width: 0;
     max-width: 100%;
     padding: 20px;
-    border: 1px solid var(--services-surface-border, var(--mat-sys-outline-variant));
-    border-radius: 12px;
-    background: var(--mat-sys-surface-container-lowest);
+    @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-lowest), $color: var(--services-surface-border, var(--mat-sys-outline-variant)));
 }
 
 .service-connection-status__summary {
@@ -144,9 +144,7 @@
 }
 
 .service-connection-status__state mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
+    @include icons.size(var(--qs-icon-size-md));
 }
 
 .service-connection-status--connected .service-connection-status__state {
@@ -178,9 +176,9 @@
 }
 
 .service-connection-status__chips mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
+    font-size: var(--qs-icon-size-sm);
+    width: var(--qs-icon-size-sm);
+    height: var(--qs-icon-size-sm);
 }
 
 .service-connection-status__actions {

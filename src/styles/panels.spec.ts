@@ -4,15 +4,16 @@ import { describe, expect, it } from 'vitest';
 
 describe('shared panel elevation styles', () => {
   const panelStyles = readFileSync(resolve(process.cwd(), 'src/styles/_panels.scss'), 'utf8');
-  const globalStyles = readFileSync(resolve(process.cwd(), 'src/styles.scss'), 'utf8');
+  const overlayStyles = readFileSync(resolve(process.cwd(), 'src/styles/_overlays.scss'), 'utf8');
+  const surfaceStyles = readFileSync(resolve(process.cwd(), 'src/styles/_surface-primitives.scss'), 'utf8');
 
   it('keeps glass panels and default Material cards flat', () => {
     expect(panelStyles).toContain('--qs-card-shadow: none;');
     expect(panelStyles).toContain('--qs-overlay-shadow:');
     expect(panelStyles).toMatch(/\.qs-glass-card-panel\s*\{[^}]*box-shadow:\s*var\(--qs-card-shadow\)/s);
-    expect(panelStyles).toMatch(/--mat-card-elevated-container-elevation:\s*var\(--qs-card-shadow\)/);
-    expect(panelStyles).toMatch(/--mat-card-filled-container-elevation:\s*var\(--qs-card-shadow\)/);
-    expect(panelStyles).toMatch(/--mat-card-outlined-container-elevation:\s*var\(--qs-card-shadow\)/);
+    expect(surfaceStyles).toMatch(/--mat-card-elevated-container-elevation:\s*var\(--qs-card-shadow\)/);
+    expect(surfaceStyles).toMatch(/--mat-card-filled-container-elevation:\s*var\(--qs-card-shadow\)/);
+    expect(surfaceStyles).toMatch(/--mat-card-outlined-container-elevation:\s*var\(--qs-card-shadow\)/);
     expect(panelStyles).not.toContain('--qs-glass-panel-shadow');
   });
 
@@ -25,15 +26,15 @@ describe('shared panel elevation styles', () => {
       '.mat-mdc-select-panel.qs-config-submenu',
     ]) {
       const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      expect(globalStyles).toMatch(
+      expect(overlayStyles).toMatch(
         new RegExp(`${escapedSelector}\\s*\\{[^}]*box-shadow:\\s*var\\(--qs-overlay-shadow\\)`, 's'),
       );
     }
   });
 
   it('keeps long menus inside the viewport with one scroll owner instead of clipping their controls', () => {
-    const panel = globalStyles.match(/\.mat-mdc-menu-panel\.qs-menu-panel\s*\{([^}]+)\}/s)![1];
-    const content = globalStyles.match(/\.mat-mdc-menu-panel\.qs-menu-panel \.mat-mdc-menu-content\s*\{([^}]+)\}/s)![1];
+    const panel = overlayStyles.match(/\.mat-mdc-menu-panel\.qs-menu-panel\s*\{([^}]+)\}/s)![1];
+    const content = overlayStyles.match(/\.mat-mdc-menu-panel\.qs-menu-panel \.mat-mdc-menu-content\s*\{([^}]+)\}/s)![1];
     expect(panel).toContain('max-height: calc(100dvh - 16px)');
     expect(panel).toContain('overflow-y: auto !important');
     expect(panel).toContain('overscroll-behavior-y: contain');

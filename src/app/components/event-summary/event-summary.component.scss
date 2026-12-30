@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 @use '@angular/material' as mat;
 @use '../../../styles/breakpoints' as bp;
 @use '../benchmark/benchmark-beta-label';
@@ -21,7 +23,7 @@ app-summary-primary-info {
   --summary-primary-info-metrics-order: 1;
   --qs-hero-metrics-padding: var(--space-3);
   --qs-hero-metrics-background: var(--mat-sys-surface-container-low);
-  --qs-hero-metrics-border: 1px solid var(--mat-sys-outline-variant);
+  --qs-hero-metrics-border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
 }
 
 app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
@@ -50,10 +52,10 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 }
 
 .privacy-mini-wrapper ::ng-deep mat-icon {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
-  line-height: 14px;
+  font-size: var(--qs-icon-size-xs);
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
+  line-height: var(--qs-icon-size-xs);
 }
 
 .feeling-chip {
@@ -66,10 +68,10 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 }
 
 .feeling-chip mat-icon {
-  width: 18px;
-  height: 18px;
-  line-height: 18px;
-  font-size: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
+  font-size: var(--qs-icon-size-md);
 }
 
 .rpe-chip {
@@ -132,10 +134,8 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 }
 
 .event-summary-actions ::ng-deep .mat-mdc-icon-button .mat-icon {
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
-  line-height: 20px;
+  @include icons.size(var(--qs-icon-size-lg));
+  line-height: var(--qs-icon-size-lg);
 }
 
 .summary-stats-area {
@@ -218,10 +218,8 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 
 .event-tags-button-content > mat-icon {
   flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
-  line-height: 18px;
+  @include icons.size(var(--qs-icon-size-md));
+  line-height: var(--qs-icon-size-md);
 }
 
 .event-tags-banner mat-chip-set {
@@ -246,10 +244,8 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 
 .device-info-banner-icon {
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
-  line-height: 16px;
+  @include icons.size(var(--qs-icon-size-sm));
+  line-height: var(--qs-icon-size-sm);
 }
 
 .device-info-banner-label {

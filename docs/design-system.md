@@ -177,6 +177,28 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
    Mock it up in the design-system artifact first.
 
+## Shared presentation recipes
+
+Component styles use the shared Sass modules in `src/styles/` for presentation that belongs to multiple features. The recipes emit styles within each component's existing Angular style scope. They preserve the current light and dark skins, spacing and responsive behavior.
+
+| Presentation | Shared entry point |
+| --- | --- |
+| Content panels, card outlines and Material card colors | `_surface-primitives.scss`, `_panels.scss` |
+| Dashboard chart layouts, headings and info controls | `_chart-chrome.scss`, `_dashboard-charts.scss` |
+| Activity performance chart containers and titles | `src/app/components/event/performance-charts/performance-chart-header.css` |
+| Table scrollers, comparison controls and selection bars | `_table-controls.scss` |
+| Public page shells, hero copy, headings and provider chips | `_public-layout.scss` |
+| Numeric type, supporting text and icon dimensions | `_tokens.scss`, `_typography.scss`, `_icon-primitives.scss` |
+| Authenticated workspace shells and navigation | `_layout.scss` |
+| Material menu, select, dialog and sheet presentation | `_overlays.scss` |
+| Shared header and statistic cards | `_cards.scss` |
+
+Use `panel-surface`, `panel-frame` or `panel-outline` for ordinary custom content panels according to the existing surface and radius. Material cards use the shared card styles automatically. A theme can set `--qs-panel-outline-color` to override ordinary panel outlines. It is intentionally undefined in the current theme so each panel resolves to its existing outline color. Interactive control borders, selection indicators, separators and overlay outlines have their own presentation roles.
+
+For CSS typography, use `--qs-font-numeric` for the standard Barlow Condensed stack or `--qs-font-numeric-face` when a component has an explicit fallback. The `--qs-icon-size-{xs,sm,md,lg,xl}` tokens represent 14, 16, 18, 20 and 24px glyph boxes. Use the `size` mixin for equal width, height and font size. Keep accessible button hit areas independent of glyph dimensions.
+
+Use the existing shared components for page headings, compact rows, loading overlays, deferred errors and status content. Component-specific geometry and semantic states stay close to the consuming feature. The global Sass entry point controls theme and stylesheet ordering, with shared modules defining presentation.
+
 ## Page layout: focused pages
 
 Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.

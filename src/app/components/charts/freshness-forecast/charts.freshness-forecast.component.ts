@@ -51,7 +51,7 @@ type AxisTooltipParam = {
 @Component({
   selector: 'app-freshness-forecast-chart',
   templateUrl: './charts.freshness-forecast.component.html',
-  styleUrls: ['./charts.freshness-forecast.component.css'],
+  styleUrls: ['./charts.freshness-forecast.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

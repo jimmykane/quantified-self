@@ -1,3 +1,5 @@
+@use '../../../styles/typography' as typography;
+
 :host {
   display: block;
   min-width: 0;
@@ -19,9 +21,7 @@
 }
 
 .health-section-heading > p {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-  margin: 0;
+  @include typography.supporting-text;
 }
 
 .health-eyebrow {

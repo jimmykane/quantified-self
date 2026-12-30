@@ -1,5 +1,9 @@
 # Frontend UI Composition
 
+## Shared styles
+
+Use the [shared presentation recipes](design-system.md#shared-presentation-recipes) for recurring panels, chart headers, table controls, icon dimensions, public layouts and supporting text. Reuse shared Angular components when they already provide the same interaction and accessibility contract. Keep layout and responsive differences in each feature's component stylesheet and theme values in the shared styles.
+
 ## App header navigation
 
 The app's location labels come from static `shellHeader` arrays on the activated routes. The last label is the current

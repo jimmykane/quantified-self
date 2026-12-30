@@ -73,10 +73,10 @@ button[mat-icon-button],
 button[mat-icon-button] mat-icon,
 .tile-actions-trigger mat-icon {
   display: block;
-  width: 18px;
-  height: 18px;
-  line-height: 18px;
-  font-size: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
+  font-size: var(--qs-icon-size-md);
 }
 
 button[mat-icon-button] .mat-mdc-button-touch-target,

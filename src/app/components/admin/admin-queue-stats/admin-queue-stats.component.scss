@@ -1,3 +1,7 @@
+@use '../../../../styles/icon-primitives' as icons;
+
+@use '../../../../styles/surface-primitives' as surfaces;
+
 @use '../../../../styles/breakpoints' as bp;
 
 .dashboard-section {
@@ -17,8 +21,7 @@
 
 .training-delivery-warning {
     padding: 0.75rem 1rem;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 0.75rem;
+    @include surfaces.panel-frame(0.75rem);
 }
 
 .training-delivery-breakdown,
@@ -77,7 +80,7 @@
     dd {
         margin: 0;
         color: var(--mat-sys-on-surface);
-        font-family: 'Barlow Condensed', sans-serif;
+        font-family: var(--qs-font-numeric);
         font-size: 1.5rem;
         font-weight: 600;
     }
@@ -170,9 +173,7 @@
 
     mat-icon {
         flex: 0 0 auto;
-        width: 20px;
-        height: 20px;
-        font-size: 20px;
+        @include icons.size(var(--qs-icon-size-lg));
     }
 }
 
@@ -289,9 +290,9 @@
     margin-bottom: 0.5rem;
 
     mat-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
+        font-size: var(--qs-icon-size-lg);
+        width: var(--qs-icon-size-lg);
+        height: var(--qs-icon-size-lg);
     }
 
     :host-context(.dark-theme) & {
@@ -556,9 +557,7 @@ td.mat-cell {
     mat-icon,
     mat-spinner {
         margin-right: 6px;
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
+        @include icons.size(var(--qs-icon-size-md));
     }
 }
 

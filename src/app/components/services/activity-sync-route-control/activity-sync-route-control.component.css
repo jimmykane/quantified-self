@@ -43,10 +43,10 @@
 }
 
 .activity-sync-route-control__provider-icons mat-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   color: var(--mat-sys-on-surface-variant);
-  font-size: 18px;
+  font-size: var(--qs-icon-size-md);
 }
 
 .activity-sync-route-control__toggle {
