@@ -69,6 +69,7 @@ describe('Admin inactive accounts route', () => {
     expect(service.read.mock.calls[0][0]).toEqual({ view: 'queued', accountUids: [] });
     expect(service.loadLoginOrder.mock.calls.map(([view]) => view)).toEqual(['eligible']);
     expect(fixture.nativeElement.querySelector('[aria-labelledby="retention-accounts"]').textContent).toContain('26 eligible');
+    expect(fixture.nativeElement.querySelector('.report-summary').textContent).toContain('6-month cutoff');
     expect(fixture.nativeElement.querySelector('.scan-summary [role=status]').textContent).toContain('Continuation pending');
     expect(fixture.nativeElement.querySelector('mat-expansion-panel-header').getAttribute('aria-expanded')).toBe('false');
     component.changeView('warned'); await vi.waitFor(() => expect(component.accountsLoading()).toBe(false));
@@ -248,9 +249,10 @@ describe('Admin inactive accounts route', () => {
     expect(fixture.nativeElement.textContent).toContain(waitingForReport);
     expect(fixture.nativeElement.textContent).not.toContain('No accounts in this view');
     service.loadLoginOrder.mockResolvedValue({ entries: [], dryRunId: 'empty', snapshot: { ...response(), accounts: [], nextUid: null,
-      lastCompletedDryRun: { id: 'empty', eligibleCount: 0, finishedAt: Date.UTC(2026, 10, 18) } } });
+      lastCompletedDryRun: { id: 'empty', eligibleCount: 0, finishedAt: Date.UTC(2026, 10, 18), inactivityMonths: 12 } } });
     component.refresh(); await vi.waitFor(() => expect(component.data()?.lastCompletedDryRun?.id).toBe('empty')); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No accounts qualified for a first warning');
+    expect(fixture.nativeElement.querySelector('.report-summary').textContent).toContain('12-month cutoff');
     expect(fixture.nativeElement.textContent).not.toContain(waitingForReport);
   });
   it('shows read failures without implying an empty queue and permits refresh', async () => {

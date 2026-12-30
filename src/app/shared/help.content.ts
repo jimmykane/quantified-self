@@ -2011,7 +2011,7 @@ This action cannot be undone in the app. Deleted uploaded files can remain in pr
 
 Some older email delivery records may remain after account deletion. Those with a 90-day expiry are removed automatically after that date.
 
-**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than six calendar months and your account is Free, we may email your current sign-in address with a deletion warning. This includes former paid members whose access and grace period have ended. Active paid memberships, including trials and gifts, and an active grace period protect your account.
+**Inactive Free accounts:** If you have not signed in or refreshed an app session for more than 12 calendar months and your account is Free, we may email your current sign-in address with a new deletion warning. Existing warnings issued under the earlier six-month policy keep their original deadlines. This includes former paid members whose access and grace period have ended. Active paid memberships, including trials and gifts, and an active grace period protect your account.
 
 Sign in within 30 days of the warning to keep your account; no purchase is required. An existing app session refreshing also counts as activity. Provider sync and MCP requests do not reset this period. If your sign-in email changes, a fresh warning period is required at the new address.
 
