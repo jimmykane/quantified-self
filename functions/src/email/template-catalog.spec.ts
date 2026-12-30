@@ -232,10 +232,19 @@ describe('refreshed email template catalog', () => {
         const text = createHandlebarsEnvironment('text').compile(readTemplate(entry.textFile), { strict: true })(data);
 
         for (const copy of [html, text]) {
+            expect(copy).toContain('more than 12 calendar months');
             expect(copy).toContain('after 30 days unless you sign in');
             expect(copy).toContain('You do not need to buy a subscription');
             expect(copy).toContain('https://quantified-self.io/login');
             expect(copy).toContain('cannot be undone in the app');
+        }
+
+        const legacyData = entry.previewCases[1].data;
+
+        for (const [environment, file] of [['html', entry.htmlFile], ['text', entry.textFile]] as const) {
+            const copy = createHandlebarsEnvironment(environment).compile(readTemplate(file), { strict: true })(legacyData);
+            expect(copy).toContain('more than six months');
+            expect(copy).toContain('after 30 days unless you sign in');
         }
     });
 

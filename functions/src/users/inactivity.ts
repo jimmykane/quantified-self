@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Auth } from 'firebase-admin/auth';
 import { FieldPath, FieldValue, Timestamp, type DocumentData, type DocumentSnapshot, type Firestore, type Transaction } from 'firebase-admin/firestore';
 import type Stripe from 'stripe';
-import { INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT, INACTIVITY_WARNING_LIMIT } from '../../../shared/admin-inactivity';
+import { INACTIVITY_DEFAULT_WARNING_LIMIT, INACTIVITY_DELETION_LIMIT, INACTIVITY_MONTHS, INACTIVITY_WARNING_LIMIT } from '../../../shared/admin-inactivity';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { acquireBillingLease, releaseBillingLease, type BillingLease } from '../stripe/billing/service';
 import { BillingContention } from '../stripe/billing/model';
@@ -14,7 +14,7 @@ import { dryRunDraft, recordDryRunPage } from './inactivity-dry-run';
 import { readInactivityBilling, stripeAllowsInactivity, type InactivityBilling } from './inactivity-billing';
 import { INACTIVITY_BUDGET_MS, INACTIVITY_COLLECTION, INACTIVITY_CONTINUATION, INACTIVITY_CONTROL, INACTIVITY_DAY_MS,
     INACTIVITY_NOTICE_MS, INACTIVITY_PAGE_SIZE, INACTIVITY_REMINDER_MS, INACTIVITY_TEMPLATE, INACTIVITY_REMINDER_TEMPLATE,
-    acceptedNoticeDeadline, finalReminderDue, inactiveIdentity, inactivityMode, timestampMillis, warningAcceptedAt,
+    acceptedNoticeDeadline, finalReminderDue, inactiveIdentity, inactivityMode, parseNoticeInactivityMonths, timestampMillis, warningAcceptedAt,
     type InactiveIdentity, type InactivityMode } from './inactivity-policy';
 
 export interface InactivityContext { db: Firestore; auth: Auth; stripe: () => Promise<Stripe>; now?: () => number }
@@ -183,6 +183,7 @@ async function prepareMutation(ctx: InactivityContext, uid: string, run: Inactiv
         else {
             tx.set(inactivityRef(ctx.db, uid), { uid, generation, state: 'queued', activityAt: identity.activityAt,
                 authCreatedAt: identity.createdAt, emailHash: identity.emailHash, billingRevision: billing.revision,
+                inactivityMonths: INACTIVITY_MONTHS,
                 mailId: mailRef.id, queuedAt: Timestamp.fromMillis(now), nextCheckAt: Timestamp.fromMillis(now + INACTIVITY_DAY_MS), expireAt: expiry(now) });
 
             // A partial Auth page can still make durable progress before hitting the daily cap.
@@ -193,7 +194,7 @@ async function prepareMutation(ctx: InactivityContext, uid: string, run: Inactiv
             from: TRANSACTIONAL_EMAIL_FROM, replyTo: TRANSACTIONAL_EMAIL_REPLY_TO,
             template: { name: reminding ? INACTIVITY_REMINDER_TEMPLATE : INACTIVITY_TEMPLATE,
                 data: { login_url: 'https://quantified-self.io/login', support_email: TRANSACTIONAL_EMAIL_REPLY_TO,
-                    ...(reminding ? { deletion_deadline: formatEmailDateTime(new Date(deadline!)) } : {}) } },
+                    ...(reminding ? { deletion_deadline: formatEmailDateTime(new Date(deadline!)) } : { inactivity_months: INACTIVITY_MONTHS }) } },
             inactivity: { generation }, expireAt: expiry(now) });
 
         return 'queued';
@@ -214,7 +215,8 @@ export async function processInactiveAccount(ctx: InactivityContext, uid: string
     // Existing notices belong to the due lane. Revisiting them during Auth discovery
     // could exhaust its time/budget and hide new candidates behind capped deletions.
     if (options.discoveryOnly && activeEpisode(episode)) return 'skipped';
-    const identity = inactiveIdentity(await ctx.auth.getUser(uid), clock(ctx));
+    const months = activeEpisode(episode) ? parseNoticeInactivityMonths(episode!) : INACTIVITY_MONTHS;
+    const identity = inactiveIdentity(await ctx.auth.getUser(uid), clock(ctx), months);
     const local = await readInactivityBilling(ctx.db, uid, clock(ctx));
     const deadline = episode?.state === 'warned' ? acceptedNoticeDeadline(episode, clock(ctx)) : null;
 
@@ -288,7 +290,7 @@ export async function processInactiveAccount(ctx: InactivityContext, uid: string
         }
 
         if (run.mode === 'dry-run') return 'eligible';
-        const fresh = inactiveIdentity(await ctx.auth.getUser(uid), clock(ctx));
+        const fresh = inactiveIdentity(await ctx.auth.getUser(uid), clock(ctx), months);
 
         if (!fresh || fresh.activityAt !== identity.activityAt || fresh.emailHash !== identity.emailHash || fresh.createdAt !== identity.createdAt) {
             if (activeEpisode(episode)) await updateEpisode(ctx, uid, episode!.generation, run, cancellation());
@@ -302,7 +304,7 @@ export async function processInactiveAccount(ctx: InactivityContext, uid: string
         if (result !== 'deletion_requested') return result;
         // Fence first, then one final Auth observation. A return before the RPC cancels
         // only our unattempted fence; an RPC error is ambiguous and needs operator review.
-        const last = inactiveIdentity(await ctx.auth.getUser(uid), clock(ctx));
+        const last = inactiveIdentity(await ctx.auth.getUser(uid), clock(ctx), months);
 
         const attempted = last && last.activityAt === identity.activityAt && last.emailHash === identity.emailHash && last.createdAt === identity.createdAt
             && await ctx.db.runTransaction(async tx => {
@@ -318,6 +320,7 @@ export async function processInactiveAccount(ctx: InactivityContext, uid: string
                     || acceptedNoticeDeadline(current.data() ?? {}, clock(ctx)) !== deadline
                     || timestampMillis(current.get('queuedAt')) !== timestampMillis(episode!.queuedAt)
                     || timestampMillis(current.get('acceptedAt')) !== timestampMillis(episode!.acceptedAt)
+                    || current.get('inactivityMonths') !== episode!.inactivityMonths
                     || current.get('generation') !== episode!.generation || current.get('state') !== 'deletion_requested') return false;
                 tx.update(marker.ref, { authDeleteStatus: 'attempted', authDeleteAttemptedAt: Timestamp.fromMillis(clock(ctx)) });
 
