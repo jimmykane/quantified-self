@@ -57,12 +57,12 @@
 }
 
 .performance-durability-notice mat-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   flex: 0 0 18px;
   color: var(--mat-sys-primary);
-  font-size: 18px;
-  line-height: 18px;
+  font-size: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
 }
 
 .performance-durability-notice div {
@@ -83,9 +83,9 @@
 }
 
 .performance-tab-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  font-size: var(--qs-icon-size-md);
 }
 
 @media (max-width: 359.98px) {

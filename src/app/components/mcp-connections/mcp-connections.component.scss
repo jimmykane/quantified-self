@@ -185,10 +185,10 @@
 
   mat-icon {
     flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
+    width: var(--qs-icon-size-lg);
+    height: var(--qs-icon-size-lg);
     color: var(--mat-sys-primary);
-    font-size: 20px;
+    font-size: var(--qs-icon-size-lg);
   }
 }
 

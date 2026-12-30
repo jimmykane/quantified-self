@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 mat-form-field {
     width: 100%;
 }
@@ -60,9 +64,9 @@ mat-icon {
 }
 
 .provider-tab-label mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
+    font-size: var(--qs-icon-size-md);
+    width: var(--qs-icon-size-md);
+    height: var(--qs-icon-size-md);
 }
 
 .connection-tools-divider {
@@ -114,9 +118,7 @@ mat-icon {
     grid-template-columns: 24px minmax(0, 1fr);
     gap: 12px;
     padding: 12px 14px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--mat-sys-error-container) 58%, transparent);
+    @include surfaces.panel-surface(var(--radius-lg), color-mix(in srgb, var(--mat-sys-error-container) 58%, transparent));
     color: var(--mat-sys-on-surface);
 }
 
@@ -184,10 +186,10 @@ mat-icon {
 }
 
 .connected-account-icon {
-    width: 24px;
-    height: 24px;
+    width: var(--qs-icon-size-xl);
+    height: var(--qs-icon-size-xl);
     color: var(--mat-sys-on-surface-variant);
-    font-size: 24px;
+    font-size: var(--qs-icon-size-xl);
 }
 
 .connected-account-copy {
@@ -242,11 +244,11 @@ mat-icon {
 .service-action-content mat-icon,
 .service-action-content mat-spinner {
     flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
+    width: var(--qs-icon-size-lg);
+    height: var(--qs-icon-size-lg);
     margin: 0;
-    font-size: 20px;
-    line-height: 20px;
+    font-size: var(--qs-icon-size-lg);
+    line-height: var(--qs-icon-size-lg);
 }
 
 .tool-actions .active-sync-usage {
@@ -284,9 +286,9 @@ mat-icon {
 
 .tool-subsection-title mat-icon {
     color: var(--mat-sys-on-surface-variant);
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
+    font-size: var(--qs-icon-size-lg);
+    width: var(--qs-icon-size-lg);
+    height: var(--qs-icon-size-lg);
 }
 
 .activity-sync-provider-icons {
@@ -297,9 +299,7 @@ mat-icon {
 }
 
 .activity-sync-provider-icons mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
+    @include icons.size(var(--qs-icon-size-sm));
 }
 
 .tool-subsection-meta {
@@ -320,9 +320,9 @@ mat-icon {
 
 .pro-required-inline mat-icon {
     color: var(--mat-sys-primary);
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
+    font-size: var(--qs-icon-size-md);
+    width: var(--qs-icon-size-md);
+    height: var(--qs-icon-size-md);
 }
 
 .active-sync-usage {
@@ -341,9 +341,9 @@ mat-icon {
 }
 
 .active-sync-usage mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
+    font-size: var(--qs-icon-size-sm);
+    width: var(--qs-icon-size-sm);
+    height: var(--qs-icon-size-sm);
 }
 
 .permissions-list,
@@ -418,9 +418,7 @@ mat-icon {
     }
 
     .provider-tab-label mat-icon {
-        width: 20px;
-        height: 20px;
-        font-size: 20px;
+        @include icons.size(var(--qs-icon-size-lg));
     }
 
     .provider-tab-label > span:last-child {

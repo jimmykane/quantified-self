@@ -51,7 +51,7 @@ describe('DashboardComponent', () => {
 
         expect(styles).toContain('.dashboard-no-activity {');
         expect(styles).toContain('--mdc-outlined-card-container-color: var(--qs-overlay-surface);');
-        expect(styles).toContain('--mdc-outlined-card-outline-color: var(--qs-overlay-surface-border);');
+        expect(styles).toContain('--mdc-outlined-card-outline-color: var(--qs-panel-outline-color, var(--qs-overlay-surface-border));');
         expect(styles).toContain('background: var(--qs-overlay-surface);');
     });
 });

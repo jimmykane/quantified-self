@@ -158,11 +158,11 @@
 }
 
 .provider-data-flow-matrix__route small mat-icon {
-  width: 14px;
-  height: 14px;
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
   margin-right: 2px;
   vertical-align: text-bottom;
-  font-size: 14px;
+  font-size: var(--qs-icon-size-xs);
 }
 
 .provider-data-flow-matrix--compact .provider-data-flow-matrix__scroll {

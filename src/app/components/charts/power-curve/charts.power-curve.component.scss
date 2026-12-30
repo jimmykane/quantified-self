@@ -1,26 +1,15 @@
+@use '../../../../styles/chart-chrome' as chrome;
+
 :host {
-  display: block;
-  width: 100%;
-  height: 100%;
+  @include chrome.dashboard-host;
 }
 
 .power-curve-layout {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 8px var(--qs-dashboard-chart-outer-inset, 10px) 8px;
-  overflow: hidden;
+  @include chrome.dashboard-layout;
 }
 
 .power-curve-header {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding-inline: var(--qs-dashboard-chart-content-inset, 0px);
+  @include chrome.dashboard-header;
 }
 
 .power-curve-header.power-curve-header-reserve-actions {
@@ -28,28 +17,15 @@
 }
 
 .title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
+  @include chrome.title-row;
 }
 
 .power-curve-title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
+  @include chrome.title-group;
 }
 
 .power-curve-title {
-  color: var(--mat-sys-on-surface-variant);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  @include chrome.title-text;
 }
 
 .power-curve-title-compact {
@@ -57,25 +33,13 @@
 }
 
 .title-info-button {
-  width: 20px;
-  min-width: 20px;
-  height: 20px;
-  min-height: 20px;
-  line-height: 20px;
-  padding: 0;
+  @include chrome.info-button;
+  line-height: var(--qs-icon-size-lg);
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  --mdc-icon-button-state-layer-size: 20px;
 }
 
 .title-info-button mat-icon {
-  width: 16px;
-  height: 16px;
-  line-height: 16px;
-  font-size: 16px;
-  color: var(--mat-sys-on-surface-variant);
+  @include chrome.info-glyph;
 }
 
 .power-curve-benchmark-summary {
@@ -89,7 +53,7 @@
 .power-curve-primary-benchmark,
 .power-curve-secondary-benchmarks,
 .power-curve-benchmark-empty {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   line-height: 1;
 }
 

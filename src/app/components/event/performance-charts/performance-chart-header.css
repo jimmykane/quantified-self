@@ -1,3 +1,18 @@
+.power-curve-container,
+.cadence-power-container,
+.durability-curve-container {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin: 0;
+  height: var(--performance-chart-height, 30vh);
+  min-height: var(--performance-chart-min-height, 128px);
+  background: transparent;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
 .chart-intro {
   text-align: var(--performance-chart-header-alignment, right);
   justify-content: var(--performance-chart-header-justify, flex-end);
@@ -30,10 +45,10 @@
 }
 
 .chart-title {
-  font: var(--performance-chart-title-font, 600 12px/1.1 'Barlow Condensed', sans-serif);
+  font: var(--performance-chart-title-font, 600 12px/1.1 var(--qs-font-numeric));
 }
 
 .chart-description {
-  font: var(--performance-chart-description-font, 10px/1.1 'Barlow Condensed', sans-serif);
+  font: var(--performance-chart-description-font, 10px/1.1 var(--qs-font-numeric));
   color: var(--performance-chart-description-color, inherit);
 }

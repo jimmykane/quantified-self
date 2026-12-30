@@ -407,10 +407,10 @@ describe('CalendarDayDetailsComponent', () => {
     );
 
     expect(detailsStyles).toMatch(
-      /\.calendar-day-number,\s*\.calendar-day-event-metric\s*\{[^}]*font-family:\s*'Barlow Condensed', sans-serif/s,
+      /\.calendar-day-number,\s*\.calendar-day-event-metric\s*\{[^}]*font-family:\s*var\(--qs-font-numeric\)/s,
     );
     expect(listStyles).toMatch(
-      /\.calendar-family-volume-count-value\s*\{[^}]*font-family:\s*'Barlow Condensed', sans-serif/s,
+      /\.calendar-family-volume-count-value\s*\{[^}]*font-family:\s*var\(--qs-font-numeric\)/s,
     );
     expect(template).toContain('<app-bottom-sheet-header [title]="compactTitle" icon="calendar_month">');
     expect(template).not.toContain('[titleSegments]');
@@ -563,7 +563,8 @@ describe('CalendarDayDetailsComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/calendar-day-details/calendar-day-details.component.scss'),
       'utf8',
     );
-    const globalStyles = readFileSync(resolve(process.cwd(), 'src/styles.scss'), 'utf8');
+
+    const globalStyles = readFileSync(resolve(process.cwd(), 'src/styles/_overlays.scss'), 'utf8');
 
     expect(componentStyles).toMatch(/:host\s*\{[^}]*display:\s*flex[^}]*min-height:\s*0/s);
     expect(componentStyles).toMatch(/:host\s*\{[^}]*width:\s*100%[^}]*min-width:\s*0[^}]*overflow-x:\s*hidden/s);

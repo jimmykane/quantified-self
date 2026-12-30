@@ -93,9 +93,9 @@ describe('MapActivityPopupComponent', () => {
     expect(styles).not.toMatch(/^\s*width:\s*100%;/m);
     expect(styles).toContain('grid-template-columns: 40px minmax(0, 1fr);');
     expect(styles).toContain('font: var(--mat-sys-title-small);');
-    expect(styles).toContain("font-family: 'Barlow Condensed', var(--mat-sys-body-large-font), sans-serif;");
+    expect(styles).toContain("font-family: var(--qs-font-numeric-face), var(--mat-sys-body-large-font), sans-serif;");
     expect(styles).toContain('font-weight: 500;');
-    expect(routePopupStyles).toContain("font-family: 'Barlow Condensed', var(--mat-sys-body-large-font), sans-serif;");
+    expect(routePopupStyles).toContain("font-family: var(--qs-font-numeric-face), var(--mat-sys-body-large-font), sans-serif;");
     expect(routePopupStyles).toContain('font-weight: 500;');
     expect(eventsMapStyles).not.toContain('::ng-deep .events-map-popup-anchor app-map-activity-popup .track-start-popup');
     expect(tracksStyles).not.toContain('::ng-deep .track-start-popup-anchor app-map-activity-popup .track-start-popup');

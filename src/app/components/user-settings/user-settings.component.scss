@@ -1,3 +1,5 @@
+@use '../../../styles/typography' as typography;
+
 @use '../../../styles/breakpoints' as bp;
 @use '@angular/material' as mat;
 
@@ -244,9 +246,7 @@
 
 .settings-section-loading,
 .settings-section-note {
-    margin: 0;
-    color: var(--mat-sys-on-surface-variant);
-    font: var(--mat-sys-body-small);
+  @include typography.supporting-text;
 }
 
 .settings-panel-section {

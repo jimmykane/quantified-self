@@ -21,14 +21,14 @@
 .calendar-day-context-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
 .calendar-day-context-totals > div { min-width: 0; padding-top: 7px; border-top: 1px solid var(--mat-sys-outline-variant); }
 .calendar-day-context-totals span { display: block; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
-.calendar-day-context-totals strong { display: block; margin-top: var(--space-0-5); overflow-wrap: anywhere; font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 600; line-height: 1.15; }
+.calendar-day-context-totals strong { display: block; margin-top: var(--space-0-5); overflow-wrap: anywhere; font-family: var(--qs-font-numeric); font-size: 18px; font-weight: 600; line-height: 1.15; }
 .calendar-day-context-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .calendar-day-context-health--full .calendar-day-context-metrics { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .calendar-day-context-health-heading { margin-bottom: var(--space-3); }
 .calendar-day-context-health-heading h3 { margin: 0; font: var(--mat-sys-title-medium); }
 .calendar-day-context-metric { min-width: 0; border-top: 1px solid var(--mat-sys-outline-variant); padding-top: var(--space-2); }
 .calendar-day-context-metric span, .calendar-day-context-metric small { @include day.supporting-text; }
-.calendar-day-context-metric strong { display: block; margin: var(--space-0-5) 0; font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 600; line-height: 1.1; }
+.calendar-day-context-metric strong { display: block; margin: var(--space-0-5) 0; font-family: var(--qs-font-numeric); font-size: 22px; font-weight: 600; line-height: 1.1; }
 .calendar-day-context-metric small { line-height: 1.25; overflow-wrap: anywhere; }
 :host(.calendar-day-context--compact), :host(.calendar-day-context--calm-month) {
   .calendar-day-context-metric span, .calendar-day-context-metric small { @include day.compact-metric-label; }

@@ -98,7 +98,7 @@
 }
 
 .upload-table-wrapper {
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
   border-radius: 8px;
   overflow-x: auto;
 }

@@ -1,16 +1,3 @@
-.cadence-power-container {
-  display: flex;
-  flex-direction: column;
-  padding-top: 0;
-  padding-bottom: 0;
-  margin: 0;
-  height: var(--performance-chart-height, 30vh);
-  min-height: var(--performance-chart-min-height, 128px);
-  background: transparent;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
 .chart-intro {
   flex: 0 0 auto;
   padding: 0 2px 2px 0;
@@ -18,14 +5,14 @@
 }
 
 .chart-title {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.1;
 }
 
 .chart-description {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 10px;
   line-height: 1.1;
   opacity: 0.82;

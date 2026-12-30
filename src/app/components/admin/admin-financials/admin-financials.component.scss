@@ -80,9 +80,9 @@
     margin-bottom: 0.5rem;
 
     mat-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
+        font-size: var(--qs-icon-size-lg);
+        width: var(--qs-icon-size-lg);
+        height: var(--qs-icon-size-lg);
     }
 
     :host-context(.dark-theme) & {

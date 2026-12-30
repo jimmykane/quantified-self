@@ -69,7 +69,7 @@ const FORM_FATIGUE_COLOR = AppColors.Red;
 @Component({
   selector: 'app-form-chart',
   templateUrl: './charts.form.component.html',
-  styleUrls: ['./charts.form.component.css'],
+  styleUrls: ['./charts.form.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

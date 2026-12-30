@@ -1,0 +1,241 @@
+@mixin header-cards {
+  .card-title {
+    font-size: 1.3rem;
+    font-weight: 400;
+    margin: 0;
+    line-height: 1.2;
+    color: var(--mat-sys-on-surface, inherit);
+  }
+
+  /* Global App Header Card Standard */
+  .app-header-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-6) 40px;
+    background: var(--mat-sys-surface);
+    border-radius: var(--radius-md);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--mat-sys-outline-variant);
+    gap: var(--space-6);
+    margin-bottom: var(--space-6);
+    position: relative;
+    overflow: hidden;
+
+    /* Inner Structural Classes */
+    .header-content {
+      display: flex;
+      align-items: center;
+      gap: var(--space-6);
+      flex: 1;
+    }
+
+    .header-avatar {
+      flex-shrink: 0;
+      width: 80px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-circle);
+    }
+
+    .header-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+
+      h1,
+      h2 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 400;
+        line-height: 1.2;
+      }
+
+      p {
+        margin: var(--space-1) 0 0 0;
+        font-size: 0.95rem;
+        color: var(--mat-sys-on-surface-variant);
+        opacity: 0.8;
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-left: auto;
+    }
+  }
+
+  /* Dark Theme specific overrides for header card */
+  .dark-theme .app-header-card {
+    background: var(--mat-sys-surface) !important;
+    /* Ensure it stays surface color */
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  /* Mobile Responsive */
+  @media (max-width: 599.98px) {
+    .app-header-card {
+      flex-direction: column;
+      align-items: flex-start;
+      padding: var(--space-5);
+      gap: var(--space-4);
+
+      .header-content {
+        width: 100%;
+        flex-direction: column;
+        gap: var(--space-4);
+        text-align: center;
+      }
+
+      .header-info {
+        align-items: center;
+      }
+
+      .header-actions {
+        width: 100%;
+        justify-content: center;
+        margin-left: 0;
+        margin-top: var(--space-2);
+      }
+    }
+  }
+}
+
+@mixin stat-cards {
+  /* ==========================================================================
+     Global App Card Components
+     Standardized widgets for dashboard stats and metrics.
+     ========================================================================== */
+
+  .app-stat-card {
+    padding: 1.25rem;
+    border-radius: var(--radius-md);
+    // Glass background handled by .qs-glass-card-panel if combined, or inherit transparency
+    background: transparent;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.25rem;
+    transition: transform 0.2s;
+    color: var(--mat-sys-on-surface, inherit);
+    min-height: 100px; // Ensure consistent height
+  }
+
+  .dark-theme .app-stat-card {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+  }
+
+  .app-stat-card:hover {
+    transform: translateY(-4px);
+  }
+
+  .app-stat-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+
+    mat-icon {
+      width: 24px;
+      height: 24px;
+      font-size: 24px;
+    }
+
+    span {
+      font-size: 0.9rem;
+      opacity: 0.7;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 400;
+    }
+  }
+
+  .app-stat-value {
+    margin: var(--space-1) 0 0;
+    font-size: 2rem;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  .app-spinner-mini {
+    height: 32px; // Matches 2rem font size
+    margin-top: var(--space-1);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  /* Status Variants (Global) */
+  .app-stat-card.status-pending {
+    border-bottom: 4px solid #f59e0b;
+
+    .app-stat-value,
+    mat-icon {
+      color: #f59e0b;
+    }
+  }
+
+  .app-stat-card.status-info {
+    border-bottom: 4px solid #3b82f6;
+
+    .app-stat-value,
+    mat-icon {
+      color: #3b82f6;
+    }
+  }
+
+  .dark-theme .app-stat-card.status-pending {
+    border-bottom: 4px solid #f59e0b;
+  }
+
+  .app-stat-card.status-success {
+    border-bottom: 4px solid var(--qs-theme-success);
+
+    .app-stat-value,
+    mat-icon {
+      color: var(--qs-theme-success);
+    }
+  }
+
+  .dark-theme .app-stat-card.status-success {
+    border-bottom: 4px solid var(--qs-theme-success);
+  }
+
+  .app-stat-card.status-error {
+    border-bottom: 4px solid #ef4444;
+
+    .app-stat-value,
+    mat-icon {
+      color: #ef4444;
+    }
+  }
+
+  .dark-theme .app-stat-card.status-error {
+    border-bottom: 4px solid #ef4444;
+  }
+
+  .dark-theme .app-stat-card.status-info {
+    border-bottom: 4px solid #60a5fa;
+
+    .app-stat-value,
+    mat-icon {
+      color: #60a5fa;
+    }
+  }
+
+  .app-stat-card.status-dlq {
+    border-bottom: 4px solid #d32f2f;
+    background: rgba(244, 67, 54, 0.05);
+
+    .app-stat-value,
+    mat-icon {
+      color: #d32f2f;
+    }
+  }
+}

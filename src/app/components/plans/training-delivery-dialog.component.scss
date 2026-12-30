@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 :host { display: block; min-width: 0; }
 p, li, span, a { overflow-wrap: anywhere; }
 .delivery-actions, .delivery-review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; }
@@ -18,7 +20,7 @@ p, li, span, a { overflow-wrap: anywhere; }
 .delivery-provider-overview-copy { display: grid; gap: 0.125rem; min-width: 0; }
 .delivery-provider-overview-copy p { margin: 0; }
 .delivery-provider-state { display: flex; align-items: center; gap: 0.35rem; color: var(--mat-sys-on-surface); font-weight: 500; }
-.delivery-provider-state mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.delivery-provider-state mat-icon { @include icons.size(var(--qs-icon-size-md)); }
 .delivery-provider-state--enabled { color: var(--mat-sys-primary); }
 .delivery-provider-back { margin-block-end: 0.25rem; }
 .delivery-provider-manage { min-width: 6rem; }

@@ -81,10 +81,10 @@
 }
 
 .summary-icon-badge .privacy-mini-wrapper ::ng-deep mat-icon {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
-  line-height: 14px;
+  font-size: var(--qs-icon-size-xs);
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
+  line-height: var(--qs-icon-size-xs);
 }
 
 .summary-icon-badge:empty {

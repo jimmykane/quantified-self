@@ -12,7 +12,7 @@
     "colours": 0
   },
   "src/app/components/activity-send/activity-send-page.component.scss": {
-    "tokens": 35,
+    "tokens": 34,
     "colours": 0
   },
   "src/app/components/admin/admin-billing-policy/admin-billing-policy.component.scss": {
@@ -44,7 +44,7 @@
     "colours": 0
   },
   "src/app/components/admin/admin-marketing/admin-marketing.component.scss": {
-    "tokens": 45,
+    "tokens": 43,
     "colours": 0
   },
   "src/app/components/admin/admin-marketing/marketing-rich-editor.component.scss": {
@@ -76,11 +76,11 @@
     "colours": 0
   },
   "src/app/components/assistant/assistant-page.component.scss": {
-    "tokens": 35,
+    "tokens": 33,
     "colours": 0
   },
   "src/app/components/assistant/assistant-visual-detail.component.scss": {
-    "tokens": 5,
+    "tokens": 4,
     "colours": 0
   },
   "src/app/components/assistant/assistant-visual-map.component.scss": {
@@ -99,40 +99,36 @@
     "tokens": 1,
     "colours": 0
   },
-  "src/app/components/charts/efficiency-trend/charts.efficiency-trend.component.css": {
-    "tokens": 5,
-    "colours": 0
-  },
-  "src/app/components/charts/form/charts.form.component.css": {
+  "src/app/components/charts/form/charts.form.component.scss": {
     "tokens": 14,
     "colours": 0
   },
-  "src/app/components/charts/freshness-forecast/charts.freshness-forecast.component.css": {
-    "tokens": 5,
+  "src/app/components/charts/freshness-forecast/charts.freshness-forecast.component.scss": {
+    "tokens": 2,
     "colours": 0
   },
   "src/app/components/charts/health/dashboard-health-chart.component.css": {
     "tokens": 16,
     "colours": 0
   },
-  "src/app/components/charts/hrv/charts.hrv.component.css": {
+  "src/app/components/charts/hrv/charts.hrv.component.scss": {
     "tokens": 9,
     "colours": 0
   },
-  "src/app/components/charts/intensity-distribution/charts.intensity-distribution.component.css": {
-    "tokens": 7,
+  "src/app/components/charts/intensity-distribution/charts.intensity-distribution.component.scss": {
+    "tokens": 5,
     "colours": 0
   },
-  "src/app/components/charts/kpi/charts.kpi.component.css": {
+  "src/app/components/charts/kpi/charts.kpi.component.scss": {
     "tokens": 16,
     "colours": 0
   },
-  "src/app/components/charts/power-curve/charts.power-curve.component.css": {
-    "tokens": 8,
+  "src/app/components/charts/power-curve/charts.power-curve.component.scss": {
+    "tokens": 3,
     "colours": 0
   },
-  "src/app/components/charts/sleep-trend/charts.sleep-trend.component.css": {
-    "tokens": 11,
+  "src/app/components/charts/sleep-trend/charts.sleep-trend.component.scss": {
+    "tokens": 9,
     "colours": 0
   },
   "src/app/components/confirmation-dialog/confirmation-dialog.component.scss": {
@@ -284,7 +280,7 @@
     "colours": 0
   },
   "src/app/components/integrations/provider-integration-page.component.scss": {
-    "tokens": 3,
+    "tokens": 1,
     "colours": 0
   },
   "src/app/components/loading/loading-overlay/loading-overlay.component.css": {
@@ -336,7 +332,7 @@
     "colours": 0
   },
   "src/app/components/plans/plan-phases-dialog.component.scss": {
-    "tokens": 5,
+    "tokens": 4,
     "colours": 0
   },
   "src/app/components/plans/plans-workspace.component.scss": {
@@ -388,19 +384,15 @@
     "colours": 0
   },
   "src/app/components/routes/route-detail/route-detail.component.scss": {
-    "tokens": 19,
+    "tokens": 17,
     "colours": 4
-  },
-  "src/app/components/routes/route-map/route-map.component.scss": {
-    "tokens": 1,
-    "colours": 0
   },
   "src/app/components/routes/route-preview-map/route-preview-map.component.css": {
     "tokens": 7,
     "colours": 0
   },
   "src/app/components/routes/routes-page.component.scss": {
-    "tokens": 15,
+    "tokens": 12,
     "colours": 0
   },
   "src/app/components/services/activity-sync-route-control/activity-sync-route-control.component.css": {
@@ -416,15 +408,15 @@
     "colours": 0
   },
   "src/app/components/services/service-connection-status/service-connection-status.component.scss": {
-    "tokens": 12,
+    "tokens": 11,
     "colours": 0
   },
   "src/app/components/services/services-abstract-component.directive.scss": {
-    "tokens": 25,
+    "tokens": 24,
     "colours": 0
   },
   "src/app/components/services/services.component.scss": {
-    "tokens": 49,
+    "tokens": 47,
     "colours": 0
   },
   "src/app/components/shared/activity-filter-picker/activity-filter-picker.component.scss": {
@@ -432,7 +424,7 @@
     "colours": 0
   },
   "src/app/components/shared/assistant-example-preview/assistant-example-preview.component.scss": {
-    "tokens": 2,
+    "tokens": 1,
     "colours": 0
   },
   "src/app/components/shared/chart-source-picker/chart-source-picker.component.scss": {
@@ -460,7 +452,7 @@
     "colours": 0
   },
   "src/app/components/shared/mcp-read-only-flow-preview/mcp-read-only-flow-preview.component.scss": {
-    "tokens": 3,
+    "tokens": 2,
     "colours": 0
   },
   "src/app/components/shared/menu-radio-list/menu-radio-list.component.scss": {
@@ -496,7 +488,7 @@
     "colours": 0
   },
   "src/app/components/shared/reviewer-benchmark-preview/reviewer-benchmark-preview.component.scss": {
-    "tokens": 6,
+    "tokens": 4,
     "colours": 2
   },
   "src/app/components/shared/summary-primary-info/summary-primary-info.component.scss": {
@@ -621,15 +613,27 @@
   },
   "src/styles.scss": {
     "tokens": 0,
-    "colours": 80
+    "colours": 54
   },
   "src/styles/_app-loader.scss": {
     "tokens": 1,
     "colours": 2
   },
+  "src/styles/_cards.scss": {
+    "tokens": 0,
+    "colours": 18
+  },
+  "src/styles/_chart-chrome.scss": {
+    "tokens": 4,
+    "colours": 0
+  },
   "src/styles/_forms.scss": {
     "tokens": 0,
     "colours": 2
+  },
+  "src/styles/_overlays.scss": {
+    "tokens": 0,
+    "colours": 3
   },
   "src/styles/_panels.scss": {
     "tokens": 0,
@@ -641,7 +645,7 @@
   },
   "src/styles/_table-controls.scss": {
     "tokens": 0,
-    "colours": 1
+    "colours": 4
   },
   "src/styles/_theme-colors-dark.scss": {
     "tokens": 0,
@@ -654,5 +658,9 @@
   "src/styles/_tokens.scss": {
     "tokens": 0,
     "colours": 1
+  },
+  "src/styles/_typography.scss": {
+    "tokens": 0,
+    "colours": 2
   }
 }

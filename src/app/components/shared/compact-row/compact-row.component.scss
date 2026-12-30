@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 :host {
   display: block;
   min-width: 0;
@@ -43,9 +45,7 @@
   border-radius: 16px;
 
   mat-icon {
-    width: 24px;
-    height: 24px;
-    font-size: 24px;
+    @include icons.size(var(--qs-icon-size-xl));
   }
 }
 
@@ -219,7 +219,7 @@
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    mat-icon { width: 18px; height: 18px; font-size: 18px; }
+    mat-icon { @include icons.size(var(--qs-icon-size-md)); }
   }
 
   .compact-row__title {
@@ -247,7 +247,7 @@
     width: 24px;
     height: 24px;
     border-radius: 8px;
-    mat-icon { width: 16px; height: 16px; font-size: 16px; }
+    mat-icon { @include icons.size(var(--qs-icon-size-sm)); }
   }
 
   .compact-row__title {

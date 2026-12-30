@@ -153,9 +153,9 @@
 }
 
 .chip-device-edit-button mat-icon {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
+  font-size: var(--qs-icon-size-xs);
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
 }
 
 /* Responsive: on handheld widths, let each chip stretch across the row */
