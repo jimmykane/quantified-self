@@ -29,7 +29,7 @@
     inset: 0;
     z-index: 20;
     overflow: hidden;
-    border-radius: var(--overlay-radius, 4px) var(--overlay-radius, 4px) 0 0;
+    border-radius: var(--overlay-radius, var(--radius-xs)) var(--overlay-radius, var(--radius-xs)) 0 0;
 }
 
 .overlay-progress-bar {

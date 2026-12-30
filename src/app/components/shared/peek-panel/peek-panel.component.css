@@ -283,7 +283,7 @@
 }
 
 .bottom-sheet-content {
-  padding: 16px 16px 16px 16px;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-4);
 }
 
 .peek-header:empty {

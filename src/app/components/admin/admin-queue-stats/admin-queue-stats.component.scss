@@ -202,12 +202,12 @@
 .pipeline-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-    gap: 24px;
-    margin-bottom: 24px;
+    gap: var(--space-6);
+    margin-bottom: var(--space-6);
 
     @include bp.xsmall {
         grid-template-columns: 1fr;
-        gap: 12px;
+        gap: var(--space-3);
     }
 }
 
@@ -223,7 +223,7 @@
         margin: 0;
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: var(--space-3);
 
         @include bp.xsmall {
             font-size: 1.25rem;
@@ -275,7 +275,7 @@
 .app-stat-header {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.9rem;
     font-weight: 500;
@@ -362,7 +362,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: var(--space-2);
         color: var(--mat-sys-on-surface-variant);
         font-size: 0.95rem;
         pointer-events: none;
@@ -391,8 +391,8 @@
 
 .failures-analysis-container {
     display: flex;
-    gap: 24px;
-    padding: 0 16px 16px;
+    gap: var(--space-6);
+    padding: 0 var(--space-4) var(--space-4);
 
     @include bp.medium {
         flex-wrap: wrap;
@@ -400,7 +400,7 @@
 
     @include bp.xsmall {
         flex-direction: column;
-        gap: 24px;
+        gap: var(--space-6);
     }
 }
 
@@ -410,7 +410,7 @@
 }
 
 .subsection-title {
-    margin-bottom: 12px;
+    margin-bottom: var(--space-3);
     font-size: 0.9rem;
     color: var(--mat-sys-on-surface-variant);
 
@@ -422,7 +422,7 @@
 .analysis-item {
     display: flex;
     justify-content: space-between;
-    padding: 8px 0;
+    padding: var(--space-2) 0;
     border-bottom: 1px solid var(--mat-sys-outline-variant);
 
     :host-context(.dark-theme) & {
@@ -452,8 +452,8 @@
 }
 
 .status-badge.disabled {
-    padding: 4px 12px;
-    border-radius: 16px;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-lg);
     font-size: 0.75rem;
     background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
     color: var(--mat-sys-error);
@@ -465,25 +465,22 @@
 }
 
 .empty-state {
-    color: #999;
+    color: var(--mat-sys-on-surface-variant);
     font-size: 0.9rem;
     font-style: italic;
 
-    :host-context(.dark-theme) & {
-        color: rgba(255, 255, 255, 0.4);
-    }
 }
 
 // Table Styles
 .table-container {
-    border-radius: 12px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    border-radius: var(--radius-md);
+    box-shadow: var(--qs-card-shadow);
     overflow: hidden;
     margin-bottom: 3rem;
 
     @include bp.xsmall {
         margin-bottom: 2rem;
-        border-radius: 8px;
+        border-radius: var(--radius-sm);
     }
 }
 
@@ -518,7 +515,7 @@ td.mat-cell {
 .status-dot {
     height: 8px;
     width: 8px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     background-color: var(--mat-sys-outline-variant);
     display: inline-block;
 
@@ -528,7 +525,7 @@ td.mat-cell {
     }
 
     :host-context(.dark-theme) & {
-        background-color: rgba(255, 255, 255, 0.2);
+        background-color: var(--mat-sys-outline-variant);
 
         &.active {
             background-color: var(--mat-sys-tertiary);
@@ -554,12 +551,9 @@ td.mat-cell {
 
 .empty-table-state {
     padding: 1rem 1.5rem 1.5rem;
-    color: #999;
+    color: var(--mat-sys-on-surface-variant);
     font-style: italic;
 
-    :host-context(.dark-theme) & {
-        color: rgba(255, 255, 255, 0.5);
-    }
 }
 
 @keyframes fadeIn {

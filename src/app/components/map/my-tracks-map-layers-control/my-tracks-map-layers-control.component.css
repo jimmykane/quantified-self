@@ -4,14 +4,14 @@
 
 :host button.my-tracks-map-layers-control__button {
   display: block;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 
 :host button.my-tracks-map-layers-control__button:hover:not(:disabled),
 :host button.my-tracks-map-layers-control__button:focus-visible,
 :host button.my-tracks-map-layers-control__button[aria-expanded='true'] {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .my-tracks-map-layers-control__icon {

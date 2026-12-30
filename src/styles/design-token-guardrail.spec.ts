@@ -94,4 +94,37 @@ describe('design token guardrail', () => {
     expect(regressions, 'Use the shared tokens (src/styles/_tokens.scss, --mat-sys-*, --qs-*) instead of new literals').toEqual([]);
     expect(improvements, 'Literals were removed: lower the baseline with UPDATE_DESIGN_TOKEN_BASELINE=1').toEqual([]);
   });
+
+  it('limits deep selectors to the remaining scoped integration requirements', () => {
+    const expected = {
+      // Rendered markdown is inserted outside Angular's component style scope.
+      'src/app/components/whats-new/whats-new-item.component.scss': 2,
+      // Material has no public token for the toggle label's horizontal inset.
+      'src/app/components/event-search/event-search.component.scss': 1,
+      // Sticky tab headers and scroll restoration depend on Material's inner elements.
+      'src/app/components/shared/material-pill-tabs/material-pill-tabs.component.scss': 2,
+      'src/app/components/event/stats-grid/event.card.stats-grid.component.scss': 2,
+    };
+
+    const actual: Record<string, number> = {};
+
+    for (const file of [...scannedFiles, ...scannedRoots.flatMap(dir => stylesheets(resolve(root, dir)))]) {
+      const count = (stripComments(readFileSync(resolve(root, file), 'utf8')).match(/::ng-deep\b/g) ?? []).length;
+
+      if (count) actual[file] = count;
+    }
+
+    expect(actual).toEqual(expected);
+  });
+
+  it('uses shared Sass variables for matching responsive widths', () => {
+    const matchingWidth = /@media[^{};]*?\((?:max-width:\s*(?:480|599\.98|640|768|900|959\.98|1024|1279\.98|1919\.98)|min-width:\s*(?:600|768|960|1280|1920))px\)/g;
+
+    const matches = [...scannedFiles, ...scannedRoots.flatMap(dir => stylesheets(resolve(root, dir)))]
+      .filter(file => file.endsWith('.scss'))
+      .flatMap(file => (stripComments(readFileSync(resolve(root, file), 'utf8')).match(matchingWidth) ?? [])
+        .map(width => `${file}: ${width}`));
+
+    expect(matches, 'Use variables or mixins from src/styles/_breakpoints.scss').toEqual([]);
+  });
 });

@@ -21,8 +21,8 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--tile-header-controls-height, 48px);
-  gap: 8px;
-  padding: 0 8px 0 10px;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 10px;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -60,7 +60,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: 100%;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -68,7 +68,7 @@
 @media (max-width: 640px) {
   .tile-map-header {
     gap: 6px;
-    padding-inline: 8px;
+    padding-inline: var(--space-2);
   }
 
   .tile-map-layout .tile-header-controls {

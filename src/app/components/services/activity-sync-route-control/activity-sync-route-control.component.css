@@ -12,7 +12,7 @@
 }
 
 .activity-sync-route-control--with-divider {
-  padding: 16px 0;
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -68,7 +68,7 @@
 .activity-sync-route-control__date-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -95,7 +95,7 @@
 }
 
 .activity-sync-route-control__summary-detail {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
 }
 

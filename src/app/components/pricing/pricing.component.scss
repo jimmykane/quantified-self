@@ -91,7 +91,6 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     border-radius: var(--radius-lg);
     overflow: hidden;
     position: relative;
@@ -101,33 +100,15 @@
     background: var(--mat-sys-surface, inherit);
     /* Ensure it's not transparent if we need card bg */
 
-    /* Hover effect */
-    &:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
-      z-index: 2;
-    }
-
     /* Free Card - Neutral */
     &.free-card {
-      border-top: 6px solid #9e9e9e;
+      border-top: 6px solid var(--mat-sys-outline);
       /* Grey for Free */
     }
 
     /* Pro Card - Primary Highlight */
     &.pro-card {
-      border-top: 6px solid #3f51b5;
-      /* Primary */
-      /* Primary color usually */
-      box-shadow: 0 8px 24px rgba(63, 81, 181, 0.15);
-
-      /* Make it pop slightly more */
-      transform: scale(1.01);
-
-      &:hover {
-        transform: scale(1.01) translateY(-5px);
-        box-shadow: 0 16px 28px rgba(63, 81, 181, 0.2);
-      }
+      border-top: 6px solid var(--mat-sys-primary);
     }
 
     mat-card-header {
@@ -334,7 +315,7 @@
 
   :host-context(.dark-theme) .manage-subscription-container .manage-header {
     border-bottom-color: var(--mat-sys-outline-variant);
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--mat-sys-surface-container-low);
   }
 
   /* Current plan highlight styling - theme aware */
@@ -347,8 +328,8 @@
     }
 
     &.free-card {
-      border-color: #9e9e9e;
-      border-top: 6px solid #9e9e9e;
+      border-color: var(--mat-sys-outline);
+      border-top: 6px solid var(--mat-sys-outline);
     }
   }
 

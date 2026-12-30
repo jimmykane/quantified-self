@@ -79,12 +79,12 @@ h2 {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-height: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
 .feature-callout-card {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 

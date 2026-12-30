@@ -151,7 +151,7 @@
 }
 
 .health-priority-range-status-dot {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex: 0 0 0.5rem;
   height: 0.5rem;
   width: 0.5rem;

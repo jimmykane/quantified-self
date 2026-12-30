@@ -552,10 +552,10 @@ describe('ChartsFormComponent styles', () => {
     const stylesPath = resolve(process.cwd(), 'src/app/components/charts/form/charts.form.component.scss');
     const styles = readFileSync(stylesPath, 'utf8');
 
-    expect(styles).toContain('@media (max-width: 640px)');
-    expect(styles).toContain('padding: 4px var(--qs-dashboard-chart-content-inset, 8px) 0;');
-    expect(styles).toContain('gap: 4px;');
-    expect(styles).toContain('margin-bottom: 4px;');
+    expect(styles).toContain('@media (max-width: bp.$bp-max-640)');
+    expect(styles).toContain('padding: var(--space-1) var(--qs-dashboard-chart-content-inset, var(--space-2)) 0;');
+    expect(styles).toContain('gap: var(--space-1);');
+    expect(styles).toContain('margin-bottom: var(--space-1);');
     expect(styles).toContain('font-size: 1.08rem;');
     expect(styles).toContain('font-size: 0.66rem;');
     expect(styles).toContain('line-height: 1.08;');

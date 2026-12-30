@@ -16,11 +16,11 @@
 
 .activity-picker-field input { cursor: pointer; }
 // Keep floating labels inside the scroll viewport, as in the lap column picker.
-.activity-picker-body { display: flex; flex-direction: column; gap: 8px; padding-block-start: 8px; min-width: 0; }
+.activity-picker-body { display: flex; flex-direction: column; gap: var(--space-2); padding-block-start: var(--space-2); min-width: 0; }
 .activity-picker-search { width: 100%; flex: 0 0 auto; }
-.activity-picker-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: var(--mat-sys-body-small); }
+.activity-picker-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font: var(--mat-sys-body-small); }
 .activity-picker-shortcuts { display: flex; flex-direction: column; }
-.activity-picker-body .activity-picker-option { height: auto; min-height: 48px; padding-block: 8px; }
+.activity-picker-body .activity-picker-option { height: auto; min-height: 48px; padding-block: var(--space-2); }
 .activity-picker-option .activity-picker-option-label { display: block; white-space: normal; overflow-wrap: anywhere; }
 
 .activity-picker-compact-trigger {

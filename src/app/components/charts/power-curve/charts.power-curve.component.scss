@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '../../../../styles/chart-chrome' as chrome;
 
 :host {
@@ -46,7 +48,7 @@
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 
@@ -61,7 +63,7 @@
   align-items: baseline;
   color: var(--mat-sys-on-surface);
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -107,7 +109,7 @@
   min-width: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   .power-curve-header.power-curve-header-reserve-actions {
     padding-right: var(--power-curve-mobile-header-reserve-right, 104px);
   }

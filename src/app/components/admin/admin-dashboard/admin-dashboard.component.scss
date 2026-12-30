@@ -98,7 +98,7 @@
 .overview-card,
 .mini-status-card,
 .queue-card {
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     border-inline-start: 4px solid transparent;
 }
 
@@ -208,7 +208,7 @@
     min-height: auto;
     padding: 1rem;
     color: var(--mat-sys-error);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 }
 
 .financial-error {
@@ -216,7 +216,7 @@
 }
 
 .table-container {
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
 }
 

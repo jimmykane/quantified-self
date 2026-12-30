@@ -14,12 +14,12 @@
   color: var(--mat-sys-on-surface);
   height: 42px;
   min-height: 42px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
 }
 
 .tile-action-menu-item mat-icon {
   color: var(--mat-sys-on-surface-variant);
-  margin-right: 12px;
+  margin-right: var(--space-3);
 }
 
 .tile-delete-menu-item,
@@ -37,7 +37,7 @@
   display: flex;
   justify-content: center;
   margin-bottom: 6px;
-  padding: 10px 12px;
+  padding: 10px var(--space-3);
 }
 
 .first button {
@@ -45,7 +45,7 @@
 }
 
 .first mat-icon {
-  margin-right: 8px;
+  margin-right: var(--space-2);
 }
 
 button[mat-icon-button],
@@ -62,7 +62,7 @@ button[mat-icon-button],
   padding: 0;
   line-height: 1;
   align-self: center;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   overflow: hidden;
   --mdc-icon-button-state-layer-size: 24px;
   --mat-icon-button-state-layer-size: 24px;

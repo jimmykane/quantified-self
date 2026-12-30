@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host { display: block; min-width: 0; }
 p { margin: 0; }
 .health-change-coverage, .health-change-scope { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); margin-top: 0.35rem; }
@@ -9,6 +11,6 @@ small { display: block; color: var(--mat-sys-on-surface-variant); font: var(--ma
 dt { font: var(--mat-sys-title-small); }
 dd { margin: 0; font: var(--mat-sys-body-medium); }
 .health-change-status { display: block; margin-bottom: 0.1rem; }
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .health-change-evidence > div { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 }

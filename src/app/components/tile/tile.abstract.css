@@ -24,7 +24,7 @@ section > :not(.tile-header-controls) {
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .tile-header-controls {
@@ -35,7 +35,7 @@ section > :not(.tile-header-controls) {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: calc(100% - 16px);
   min-width: 0;
 }
@@ -61,7 +61,7 @@ section > :not(.tile-header-controls) {
 .tile-header-controls .tile-local-range-navigation {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   flex: 0 0 auto;
   min-width: 0;
   border-radius: var(--radius-md);
@@ -109,7 +109,7 @@ section > :not(.tile-header-controls) {
   min-height: 24px;
   padding: 0;
   line-height: 1;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   overflow: hidden;
   --mdc-icon-button-state-layer-size: 24px;
   --mat-icon-button-state-layer-size: 24px;
@@ -149,7 +149,7 @@ section > :not(.tile-header-controls) {
     top: 8px;
     max-width: calc(100% - 16px);
     flex-wrap: nowrap;
-    gap: 2px 3px;
+    gap: var(--space-0-5) 3px;
     justify-content: flex-end;
   }
 

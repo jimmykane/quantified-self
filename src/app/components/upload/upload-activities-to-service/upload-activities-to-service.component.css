@@ -1,18 +1,18 @@
 .service-upload {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   width: 100%;
 }
 
 .upload-dropzone {
   box-sizing: border-box;
   margin: 0;
-  padding: 16px;
+  padding: var(--space-4);
   text-align: center;
   width: 100%;
   min-height: 104px;
   border: 1px dashed var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-lowest);
   display: flex;
   align-items: center;
@@ -50,13 +50,13 @@
 .upload-table-toolbar {
   align-items: center;
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: space-between;
 }
 
 .upload-table-heading {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -74,7 +74,7 @@
   align-items: center;
   display: flex;
   flex: 0 0 auto;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .upload-table-actions button {
@@ -83,7 +83,7 @@
 
 .upload-table-wrapper {
   border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow-x: auto;
 }
 
@@ -93,7 +93,7 @@
 
 .file-cell {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 180px;
 }
 
@@ -117,11 +117,11 @@
 .status-pill {
   align-items: center;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   gap: 6px;
   min-height: 28px;
-  padding: 2px 8px;
+  padding: var(--space-0-5) var(--space-2);
   white-space: nowrap;
 }
 

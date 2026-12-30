@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host { display: block; min-width: 0; }
 .durability-trajectory { min-width: 0; margin-top: 14px; padding: var(--training-durability-padding, 14px); border: var(--training-durability-border, 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant))); border-radius: var(--radius-md); }
 header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
@@ -15,8 +17,8 @@ header small { display: block; margin-top: var(--space-0-5); }
 .durability-trajectory-week-note strong { color: var(--mat-sys-on-surface); }
 footer { display: flex; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--mat-sys-outline-variant); }
 footer span:last-child { text-align: right; }
-@media (max-width: 640px) { .durability-trajectory { padding: var(--training-durability-padding, var(--space-3)); } header, footer { display: grid; } footer span:last-child { text-align: left; } }
-@media (max-width: 599.98px) { .durability-trajectory-week-note { display: block; } }
+@media (max-width: bp.$bp-max-640) { .durability-trajectory { padding: var(--training-durability-padding, var(--space-3)); } header, footer { display: grid; } footer span:last-child { text-align: left; } }
+@media (max-width: bp.$bp-xsmall-max) { .durability-trajectory-week-note { display: block; } }
 
 // Dashboard reuses the renderer inside its shared plot-height and alignment contract.
 .durability-dashboard { display: flex; flex-direction: column; flex: 1 0 auto; margin-top: 0; padding: 0; border: 0; }

@@ -11,7 +11,7 @@
   gap: 14px;
   width: min(820px, calc(100vw - 48px));
   max-height: min(86vh, 760px);
-  padding: 20px;
+  padding: var(--space-5);
   overflow: auto;
   box-sizing: border-box;
 }
@@ -20,7 +20,7 @@ header {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .visual-icon {
@@ -72,6 +72,6 @@ header p {
     width: 100%;
     min-height: min(88dvh, 760px);
     max-height: 88dvh;
-    padding: 16px 14px calc(16px + var(--qs-safe-bottom));
+    padding: var(--space-4) 14px calc(var(--space-4) + var(--qs-safe-bottom));
   }
 }

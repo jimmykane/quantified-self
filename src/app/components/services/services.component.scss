@@ -25,7 +25,7 @@
     --mat-expansion-container-background-color: var(--mat-sys-surface-container-lowest);
     --mat-expansion-container-elevation-shadow: none;
 
-    margin-bottom: 20px;
+    margin-bottom: var(--space-5);
     @include surfaces.panel-frame(var(--radius-md), $color: var(--services-surface-border));
     box-shadow: none;
 }
@@ -36,7 +36,7 @@
 
 .service-data-flow__panel-title {
     align-items: center;
-    gap: 12px;
+    gap: var(--space-3);
     min-width: 0;
 }
 
@@ -48,7 +48,7 @@
 .service-data-flow__panel-copy {
     display: grid;
     min-width: 0;
-    gap: 2px;
+    gap: var(--space-0-5);
 }
 
 .service-data-flow__panel-copy > span:first-child {
@@ -67,7 +67,7 @@
 }
 
 .service-data-flow__content {
-    padding: 4px 24px 20px;
+    padding: var(--space-1) var(--space-6) var(--space-5);
 }
 
 .service-data-flow__intro,
@@ -104,7 +104,7 @@
 }
 
 .service-data-flow__empty h2 {
-    margin: 0 0 4px;
+    margin: 0 0 var(--space-1);
     color: var(--mat-sys-on-surface);
     font-size: 0.9rem;
     font-weight: 650;
@@ -112,18 +112,18 @@
 }
 
 .service-data-flow__upgrade {
-    margin-top: 12px;
+    margin-top: var(--space-3);
 }
 
 .provider-selector {
     display: flex;
     width: 100%;
     max-width: 760px;
-    margin-bottom: 20px;
+    margin-bottom: var(--space-5);
 }
 
 .provider-selector a {
-    padding-inline: 16px;
+    padding-inline: var(--space-4);
 }
 
 .provider-selector__option {
@@ -131,7 +131,7 @@
     min-height: 48px;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     font-weight: 600;
 }
 .provider-selector__entitlement {
@@ -149,7 +149,7 @@
 .provider-selector__connection-dot {
     width: 8px;
     height: 8px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     background: currentColor;
 }
 
@@ -171,9 +171,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
     min-height: 64px;
-    padding: 12px 12px 12px 24px;
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
     border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -187,7 +187,7 @@
 }
 
 .service-overview-card p {
-    margin: 4px 0 0;
+    margin: var(--space-1) 0 0;
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.85rem;
     line-height: 1.4;
@@ -200,13 +200,13 @@
 .service-tools-dialog__content {
     max-height: calc(100dvh - 128px);
     min-width: 0;
-    padding: 20px 24px 24px;
+    padding: var(--space-5) var(--space-6) var(--space-6);
 }
 
 .service-overview {
     display: grid;
-    gap: 12px;
-    margin-top: 12px;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
 }
 
 .service-sync-summary {
@@ -214,7 +214,7 @@
     --mat-card-outlined-container-elevation: none;
     --mat-card-outlined-outline-color: var(--qs-panel-outline-color, var(--services-surface-border));
 
-    margin-top: 12px;
+    margin-top: var(--space-3);
 }
 
 .service-sync-summary mat-card-avatar {
@@ -230,13 +230,13 @@
 }
 
 .service-sync-summary mat-card-content {
-    padding-top: 12px;
+    padding-top: var(--space-3);
 }
 
 .service-sync-summary__groups {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--space-4);
 }
 
 .service-sync-summary__group h2 {
@@ -259,9 +259,9 @@
 
 .service-sync-summary__group ul {
     display: grid;
-    gap: 4px;
-    margin: 8px 0 0;
-    padding-left: 20px;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding-left: var(--space-5);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.85rem;
     line-height: 1.4;
@@ -278,8 +278,8 @@
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 16px;
-    padding: 16px 18px;
+    gap: var(--space-4);
+    padding: var(--space-4) 18px;
     @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-lowest), $color: var(--services-surface-border));
 }
 
@@ -318,7 +318,7 @@
 }
 
 .service-overview-card__copy .service-overview-card__status {
-    margin-top: 8px;
+    margin-top: var(--space-2);
     font: var(--mat-sys-body-small);
     color: var(--mat-sys-on-surface-variant);
 }
@@ -340,8 +340,8 @@
 .service-overview-status {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 14px 16px;
+    gap: var(--space-3);
+    padding: 14px var(--space-4);
     border-radius: 10px;
     background: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
@@ -358,20 +358,20 @@
 
 @include bp.max-768 {
     .settings-content {
-        padding: 24px 16px;
+        padding: var(--space-6) var(--space-4);
     }
 
     .services-page-header {
-        margin-bottom: 16px;
+        margin-bottom: var(--space-4);
     }
 
     .service-data-flow {
-        margin-bottom: 16px;
+        margin-bottom: var(--space-4);
     }
 
 
     .provider-selector {
-        margin-bottom: 16px;
+        margin-bottom: var(--space-4);
     }
     .provider-selector__option {
         min-height: 48px;
@@ -379,22 +379,22 @@
 
     .service-tools-dialog__content {
         max-height: calc(100dvh - 112px);
-        padding-inline: 16px;
+        padding-inline: var(--space-4);
     }
 
     .service-tools-dialog__header {
         min-height: 56px;
-        padding: 8px 8px 8px 16px;
+        padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     }
 
     .service-overview-card {
         grid-template-columns: 36px minmax(0, 1fr);
-        padding: 16px;
+        padding: var(--space-4);
     }
 
     .service-sync-summary__groups {
         grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
+        gap: var(--space-3);
     }
 
     .service-overview-card__icon {
@@ -407,7 +407,7 @@
         width: 100%;
         height: auto;
         min-height: 40px;
-        padding-block: 8px;
+        padding-block: var(--space-2);
         justify-content: space-between;
     }
 

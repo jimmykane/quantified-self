@@ -15,7 +15,7 @@
   display: grid;
   gap: 0.55rem;
   padding: 0.85rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -55,7 +55,7 @@
 .mcp-flow__scopes span {
   min-height: 1.7rem;
   padding: 0 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font-size: 0.7rem;

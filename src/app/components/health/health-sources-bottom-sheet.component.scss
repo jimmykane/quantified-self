@@ -46,7 +46,7 @@
 
 .health-source-dot {
   background: var(--mat-sys-outline);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex: none;
   height: 7px;
   width: 7px;

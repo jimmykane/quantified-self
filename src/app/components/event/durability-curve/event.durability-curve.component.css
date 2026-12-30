@@ -2,9 +2,9 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--space-0-5);
   flex: 0 0 auto;
-  padding: 0 2px 2px 0;
+  padding: 0 var(--space-0-5) var(--space-0-5) 0;
 }
 
 .chart-intro-copy {
@@ -42,7 +42,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 6px;
-  padding: 4px 2px 6px;
+  padding: var(--space-1) var(--space-0-5) 6px;
 }
 
 .durability-summary-toggle {
@@ -53,14 +53,14 @@
   min-width: 0;
   padding: 7px 9px;
   border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
 .durability-summary > div {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: 11px;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .durability-summary p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--mat-sys-on-surface);
   font-size: 10px;
 }

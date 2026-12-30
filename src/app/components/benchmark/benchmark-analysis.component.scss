@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '@angular/material' as mat;
 
 :host { display: block; }
@@ -73,7 +75,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); overflow-w
 .device-table th { text-align: start; overflow-wrap: anywhere; }
 .device-table td, .device-table thead th:not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
 .matrix thead, .device-table thead { color: var(--mat-sys-on-surface-variant); }
-@media (max-width: 768px) {
+@media (max-width: bp.$bp-max-768) {
   .configuration-summary { align-items: flex-start; flex-direction: column; gap: var(--space-1); }
   .configuration-summary button { align-self: flex-start; }
   .analysis-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

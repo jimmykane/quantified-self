@@ -158,7 +158,7 @@ describe('CompactRowComponent', () => {
     expect(denseColumns).toContain('grid-template-columns: 24px minmax(140px, 180px) minmax(0, 1fr) auto');
     expect(denseColumns).toContain('align-items: center');
     expect(denseColumns).toContain('align-self: center');
-    expect(denseColumns).toContain('@media (max-width: 900px)');
+    expect(denseColumns).toContain('@media (max-width: bp.$bp-max-900)');
     expect(denseColumns).toContain('grid-column: 3;\n      grid-row: 1;');
     expect(denseColumns).toContain('.compact-row__body { grid-column: 2 / -1; grid-row: 2; }');
     expect(denseColumns).toContain('&.compact-row--without-icon');

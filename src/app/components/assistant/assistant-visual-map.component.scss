@@ -23,7 +23,7 @@
   place-content: center;
   justify-items: center;
   gap: 9px;
-  padding: 20px;
+  padding: var(--space-5);
   color: var(--mat-sys-on-surface-variant);
   background: var(--mat-sys-surface-container);
   text-align: center;

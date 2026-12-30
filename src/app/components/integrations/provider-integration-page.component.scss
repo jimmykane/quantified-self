@@ -93,7 +93,7 @@ h3 {
 
 .integration-card {
   height: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 

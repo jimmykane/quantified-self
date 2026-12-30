@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 .dialog-header {
   display: flex;
   align-items: center;
@@ -74,7 +76,7 @@
   }
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: bp.$bp-xsmall-max) {
   .dialog-body {
     padding: var(--space-4);
   }

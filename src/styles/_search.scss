@@ -17,12 +17,6 @@
     transition: all 0.3s ease-in-out;
 
     .mat-mdc-text-field-wrapper {
-        background-color: rgba(255, 255, 255, 0.5);
-    }
-}
-
-.dark-theme {
-    .qs-search-field .mat-mdc-text-field-wrapper {
-        background-color: rgba(0, 0, 0, 0.2) !important;
+        background-color: var(--mat-sys-surface-container-lowest);
     }
 }

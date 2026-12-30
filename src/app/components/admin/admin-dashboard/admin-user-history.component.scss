@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '../../../../styles/icon-primitives' as icons;
 
 :host {
@@ -197,7 +199,7 @@
 .series-marker {
     flex: 0 0 0.5rem;
     height: 0.5rem;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
 }
 
 .history-display-controls > .history-scale-control + .history-scale-control,
@@ -205,7 +207,7 @@
     margin-top: 0.75rem;
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
     .plan-basis-control mat-button-toggle-group {
         display: flex;
         flex-direction: column;

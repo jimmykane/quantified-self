@@ -40,7 +40,7 @@ app-compact-row p.delivery-caption { margin: 0; }
 .delivery-status + .delivery-status { border-top: 1px solid var(--mat-sys-outline-variant); }
 .delivery-status p { margin-block: 0.125rem; }
 .delivery-status--summary { padding-block: 0; }
-.delivery-workout-button { width: 100%; height: auto; min-height: 56px; justify-content: space-between; padding: 8px; text-align: start; }
+.delivery-workout-button { width: 100%; height: auto; min-height: 56px; justify-content: space-between; padding: var(--space-2); text-align: start; }
 .delivery-status-summary { display: flex; flex-direction: column; min-width: 0; font: var(--mat-sys-body-medium); }
 .delivery-workout-meta { display: flex; flex-direction: column; }
 .delivery-workout-title { color: var(--mat-sys-on-surface); }

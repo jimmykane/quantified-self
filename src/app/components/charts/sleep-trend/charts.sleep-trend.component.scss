@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '../../../../styles/chart-chrome' as chrome;
 
 :host {
@@ -12,7 +14,7 @@
   min-width: 0;
   min-height: 0;
   box-sizing: border-box;
-  padding: 8px 0 8px;
+  padding: var(--space-2) 0 var(--space-2);
   overflow: hidden;
 }
 
@@ -36,7 +38,7 @@
 
 .sleep-header {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
   padding: 0 var(--qs-dashboard-chart-content-inset, 10px);
 }
@@ -69,7 +71,7 @@
 .sleep-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -82,7 +84,7 @@
 }
 
 .sleep-stat-label {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   font-size: 0.66rem;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -111,7 +113,7 @@
   display: flex;
   flex-wrap: wrap;
   flex-shrink: 0;
-  gap: 4px 12px;
+  gap: var(--space-1) var(--space-3);
   margin: 6px 0 0;
   padding: 0 var(--qs-dashboard-chart-content-inset, 10px);
   color: var(--mat-sys-on-surface-variant);
@@ -123,7 +125,7 @@
 .sleep-average dt {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .sleep-average dd {
@@ -136,11 +138,11 @@
 .sleep-average-marker {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex-shrink: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   .sleep-header.sleep-header-reserve-actions {
     padding-right: 132px;
   }

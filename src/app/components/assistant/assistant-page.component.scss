@@ -23,7 +23,7 @@
   height: 100%;
   min-height: 0;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) calc(16px + var(--qs-safe-bottom));
+  padding: var(--space-6) var(--space-6) calc(var(--space-4) + var(--qs-safe-bottom));
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -70,7 +70,7 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: 2px;
+  margin-left: var(--space-0-5);
   color: var(--mat-sys-primary);
   font-size: 0.75rem;
   line-height: 1.2;
@@ -132,7 +132,7 @@ p {
 }
 
 .assistant-load-error button {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .assistant-empty-state {
@@ -173,9 +173,9 @@ p {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--space-5);
   min-height: 0;
-  padding: 8px 4px 12px;
+  padding: var(--space-2) var(--space-1) var(--space-3);
   overflow-y: auto;
   scroll-behavior: smooth;
 }
@@ -187,7 +187,7 @@ p {
 
 .message {
   width: min(78%, 700px);
-  padding: 16px 18px;
+  padding: var(--space-4) 18px;
   @include surfaces.panel-frame(20px);
   box-sizing: border-box;
 }
@@ -230,7 +230,7 @@ p {
 
 .assistant-visuals {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin-top: 15px;
 }
 
@@ -252,7 +252,7 @@ p {
   justify-content: space-between;
   gap: 10px;
   min-height: 40px;
-  padding: 0 2px 8px 5px;
+  padding: 0 var(--space-0-5) var(--space-2) 5px;
 }
 
 .assistant-visual-heading {
@@ -297,7 +297,7 @@ p {
 }
 
 .assistant-map-disclosure {
-  margin: 8px 4px 1px;
+  margin: var(--space-2) var(--space-1) 1px;
   font-size: 0.7rem;
   line-height: 1.35;
 }
@@ -331,7 +331,7 @@ p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 11px 18px;
   margin: 13px 0 0;
-  padding-top: 12px;
+  padding-top: var(--space-3);
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -473,8 +473,8 @@ p {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
   border: 1px solid color-mix(in srgb, var(--mat-sys-error) 32%, transparent);
   border-radius: 14px;
   color: var(--mat-sys-on-error-container);
@@ -490,7 +490,7 @@ p {
 .training-proposal,
 .content-proposal {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 10px 0 18px;
   padding: 14px;
   @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-low));
@@ -521,17 +521,17 @@ p {
 .training-phase-description { white-space: pre-wrap; }
 .training-proposal-row { padding: 9px 0; border-top: 1px solid var(--mat-sys-outline-variant); font-size: 0.88rem; }
 .training-proposal-row mat-icon { @include icons.size(var(--qs-icon-size-lg)); color: var(--mat-sys-primary); }
-.training-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.training-proposal-actions button mat-spinner { display: inline-block; margin-right: 8px; }
-.training-proposal-result { padding: 10px 2px; color: var(--mat-sys-on-surface-variant); font-size: 0.85rem; }
+.training-proposal-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.training-proposal-actions button mat-spinner { display: inline-block; margin-right: var(--space-2); }
+.training-proposal-result { padding: 10px var(--space-0-5); color: var(--mat-sys-on-surface-variant); font-size: 0.85rem; }
 
 @media (max-width: 720px) {
   .assistant-page {
-    padding: 12px 12px calc(10px + var(--qs-safe-bottom));
+    padding: var(--space-3) var(--space-3) calc(10px + var(--qs-safe-bottom));
   }
 
   .assistant-header {
-    padding-inline: 2px;
+    padding-inline: var(--space-0-5);
   }
 
   .assistant-empty-state {
@@ -545,7 +545,7 @@ p {
 
   .conversation {
     gap: 14px;
-    padding: 6px 2px 8px;
+    padding: 6px var(--space-0-5) var(--space-2);
   }
 
   .message {
@@ -555,7 +555,7 @@ p {
 
   .message-has-visuals {
     width: 100%;
-    padding: 12px;
+    padding: var(--space-3);
   }
 }
 
@@ -578,8 +578,8 @@ p {
   min-height: 0;
   max-height: 50%;
   overflow-y: auto;
-  padding-block: 12px;
-  h2 { margin: 0 0 8px; font: var(--mat-sys-title-medium); }
-  p { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
-  > div { display: flex; flex-wrap: wrap; gap: 8px; }
+  padding-block: var(--space-3);
+  h2 { margin: 0 0 var(--space-2); font: var(--mat-sys-title-medium); }
+  p { margin: 0 0 var(--space-3); color: var(--mat-sys-on-surface-variant); }
+  > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 }

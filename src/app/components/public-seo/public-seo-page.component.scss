@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/public-layout' as publicLayout;
 
 @use '../../../styles/surface-primitives' as surfaces;
@@ -155,7 +157,7 @@ h3 {
   justify-content: flex-end;
 }
 
-@media (max-width: 900px) {
+@media (max-width: bp.$bp-max-900) {
   h1 {
     font-size: 3rem;
   }

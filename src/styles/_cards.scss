@@ -1,3 +1,5 @@
+@use './breakpoints' as bp;
+
 @mixin header-cards {
   .card-title {
     font-size: 1.3rem;
@@ -15,7 +17,7 @@
     padding: var(--space-6) 40px;
     background: var(--mat-sys-surface);
     border-radius: var(--radius-md);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--qs-header-card-shadow);
     border: 1px solid var(--mat-sys-outline-variant);
     gap: var(--space-6);
     margin-bottom: var(--space-6);
@@ -73,11 +75,11 @@
   .dark-theme .app-header-card {
     background: var(--mat-sys-surface) !important;
     /* Ensure it stays surface color */
-    border-color: rgba(255, 255, 255, 0.1);
+    border-color: var(--mat-sys-outline-variant);
   }
 
   /* Mobile Responsive */
-  @media (max-width: 599.98px) {
+  @media (max-width: bp.$bp-xsmall-max) {
     .app-header-card {
       flex-direction: column;
       align-items: flex-start;
@@ -116,7 +118,7 @@
     border-radius: var(--radius-md);
     // Glass background handled by .qs-glass-card-panel if combined, or inherit transparency
     background: transparent;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 6px -1px color-mix(in srgb, var(--mat-sys-shadow) 10%, transparent), 0 2px 4px -1px color-mix(in srgb, var(--mat-sys-shadow) 6%, transparent);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -128,7 +130,7 @@
   }
 
   .dark-theme .app-stat-card {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 6px -1px color-mix(in srgb, var(--mat-sys-shadow) 30%, transparent);
   }
 
   .app-stat-card:hover {
@@ -171,71 +173,21 @@
     justify-content: flex-start;
   }
 
-  /* Status Variants (Global) */
-  .app-stat-card.status-pending {
-    border-bottom: 4px solid #f59e0b;
+  /* Status variants share the app's semantic palette. */
+  .app-stat-card.status-pending { --app-stat-status-color: var(--qs-status-caution); }
+  .app-stat-card.status-info { --app-stat-status-color: var(--qs-status-info); }
+  .app-stat-card.status-success { --app-stat-status-color: var(--qs-status-positive); }
+  .app-stat-card.status-error,
+  .app-stat-card.status-dlq { --app-stat-status-color: var(--mat-sys-error); }
+
+  .app-stat-card:is(.status-pending, .status-info, .status-success, .status-error, .status-dlq) {
+    border-bottom: var(--space-1) solid var(--app-stat-status-color);
 
     .app-stat-value,
-    mat-icon {
-      color: #f59e0b;
-    }
-  }
-
-  .app-stat-card.status-info {
-    border-bottom: 4px solid #3b82f6;
-
-    .app-stat-value,
-    mat-icon {
-      color: #3b82f6;
-    }
-  }
-
-  .dark-theme .app-stat-card.status-pending {
-    border-bottom: 4px solid #f59e0b;
-  }
-
-  .app-stat-card.status-success {
-    border-bottom: 4px solid var(--qs-theme-success);
-
-    .app-stat-value,
-    mat-icon {
-      color: var(--qs-theme-success);
-    }
-  }
-
-  .dark-theme .app-stat-card.status-success {
-    border-bottom: 4px solid var(--qs-theme-success);
-  }
-
-  .app-stat-card.status-error {
-    border-bottom: 4px solid #ef4444;
-
-    .app-stat-value,
-    mat-icon {
-      color: #ef4444;
-    }
-  }
-
-  .dark-theme .app-stat-card.status-error {
-    border-bottom: 4px solid #ef4444;
-  }
-
-  .dark-theme .app-stat-card.status-info {
-    border-bottom: 4px solid #60a5fa;
-
-    .app-stat-value,
-    mat-icon {
-      color: #60a5fa;
-    }
+    mat-icon { color: var(--app-stat-status-color); }
   }
 
   .app-stat-card.status-dlq {
-    border-bottom: 4px solid #d32f2f;
-    background: rgba(244, 67, 54, 0.05);
-
-    .app-stat-value,
-    mat-icon {
-      color: #d32f2f;
-    }
+    background: color-mix(in srgb, var(--mat-sys-error) 5%, transparent);
   }
 }

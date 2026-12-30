@@ -132,7 +132,7 @@
 }
 
 .qs-android-startup-message {
-  margin: 16px 0 0;
+  margin: var(--space-4) 0 0;
   color: var(--mat-sys-on-surface-variant, currentColor);
   font: var(--mat-sys-body-small, 400 12px/16px system-ui);
   visibility: hidden;

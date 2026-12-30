@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/typography' as typography;
 
 @use '../../../styles/icon-primitives' as icons;
@@ -78,7 +80,7 @@ mat-card-content:last-child { padding-bottom: 0; }
   .all-features { grid-template-columns: minmax(0, 1fr); }
   .public-pricing .plan-capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .public-pricing .plan-capabilities { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .public-pricing .plan-details, .public-pricing .plan-faq { margin-top: 28px; }
 }

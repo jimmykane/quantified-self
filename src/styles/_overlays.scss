@@ -1,3 +1,5 @@
+@use './breakpoints' as bp;
+
 @use 'panels';
 
 @mixin sheets-and-dialogs {
@@ -57,7 +59,7 @@
   }
 
   /* Keep mobile-sized sheets wide through Material's medium breakpoint. */
-  @media (max-width: 959.98px) {
+  @media (max-width: bp.$bp-small-max) {
     .cdk-overlay-pane.qs-bottom-sheet-container .mat-bottom-sheet-container {
       min-width: calc(100vw - 16px);
       max-width: calc(100vw - 16px);
@@ -68,8 +70,8 @@
   .dark-theme .mat-bottom-sheet-container {
     border: 1px solid var(--qs-overlay-surface-border);
     box-shadow:
-      0 -8px 32px rgba(0, 0, 0, 0.4),
-      0 -2px 8px rgba(0, 0, 0, 0.2) !important;
+      0 -8px 32px color-mix(in srgb, var(--mat-sys-shadow) 40%, transparent),
+      0 -2px 8px color-mix(in srgb, var(--mat-sys-shadow) 20%, transparent) !important;
   }
 
   /* Ensure Overlays (Bottom Sheets, Dialogs) are always on top of App Bars and Banners */
@@ -154,7 +156,7 @@
 
   .dark-theme .mat-mdc-dialog-surface,
   .cdk-overlay-container.dark-theme .mat-mdc-dialog-surface {
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--mat-sys-outline-variant);
     box-shadow: var(--qs-overlay-shadow) !important;
   }
 }
@@ -242,7 +244,7 @@
     margin-inline: 0 var(--space-2);
   }
 
-  @media (max-width: 900px) {
+  @media (max-width: bp.$bp-max-900) {
     .qs-labeled-action-menu-label {
       display: none;
     }
@@ -294,33 +296,6 @@
     --mat-badge-text-color: var(--mat-sys-on-primary);
     --mat-badge-disabled-state-background-color: color-mix(in srgb, var(--mat-sys-primary) 38%, transparent);
     --mat-badge-disabled-state-text-color: var(--mat-sys-on-primary);
-  }
-
-  .qs-app-badge ::ng-deep .mat-badge-content {
-    background-color: var(--mat-sys-primary);
-    color: var(--mat-sys-on-primary);
-    font-weight: 500;
-    border-radius: var(--radius-pill);
-  }
-
-  .qs-app-badge--small ::ng-deep .mat-badge-content {
-    min-width: 20px !important;
-    width: auto !important;
-    max-width: max-content !important;
-    height: 16px !important;
-    line-height: 16px !important;
-    padding: 0 var(--space-1) !important;
-    font-size: 9px !important;
-  }
-
-  .qs-app-badge--large ::ng-deep .mat-badge-content {
-    min-width: 20px !important;
-    width: auto !important;
-    max-width: max-content !important;
-    height: 16px !important;
-    line-height: 16px !important;
-    padding: 0 var(--space-1) !important;
-    font-size: 9px !important;
   }
 
   .qs-color-primary {

@@ -69,7 +69,7 @@
 
 .dashboard-training-state-scale {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   grid-template-columns: repeat(6, minmax(16px, 1fr));
   margin-top: 0.7rem;
   max-width: 320px;
@@ -149,7 +149,7 @@
 
 .dashboard-readiness-recovery-placeholder > span {
   background: var(--mat-sys-surface-container-highest);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   block-size: 0.45rem;
 }
 
@@ -239,7 +239,7 @@
   align-items: end;
   block-size: 1.75rem;
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   inline-size: min(100%, 170px);
   margin-top: 0.35rem;
 }

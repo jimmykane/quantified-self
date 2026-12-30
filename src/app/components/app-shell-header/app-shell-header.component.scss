@@ -66,7 +66,7 @@
 .mat-tab-link {
   min-width: auto !important;
   /* Override default tab width */
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   height: 100%;
   display: flex;
   align-items: center;
@@ -184,7 +184,7 @@ nav button[mat-flat-button],
 nav button[mat-stroked-button] {
   border-radius: 20px;
   /* Rounded pill shape */
-  padding: 0 24px;
+  padding: 0 var(--space-6);
   height: 40px;
   line-height: 40px;
   font-weight: 400;
@@ -198,7 +198,7 @@ nav button[mat-stroked-button] {
 }
 
 .responsive-action-button {
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .responsive-action-button--mobile {
@@ -224,7 +224,7 @@ nav button[mat-icon-button] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 nav button.brand-link {
@@ -237,14 +237,14 @@ nav button.brand-link {
 
 /* Admin button specific styling */
 nav button.admin-button {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   padding: 0;
   width: 40px;
   height: 40px;
   min-width: 40px;
   background: linear-gradient(135deg, var(--mat-sys-primary) 0%, var(--mat-sys-secondary) 100%);
   color: var(--mat-sys-on-primary);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform var(--motion-duration-medium) ease, box-shadow var(--motion-duration-medium) ease;
   display: flex !important;
   align-items: center;
   justify-content: center;
@@ -265,7 +265,7 @@ nav button.admin-button {
 
 /* Hamburger button specific styling */
 nav button.hamburger-link {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   padding: 0;
   width: 40px;
   min-width: 40px;

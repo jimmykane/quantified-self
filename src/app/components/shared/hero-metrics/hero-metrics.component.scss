@@ -4,7 +4,7 @@
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 32px;
+    gap: var(--space-8);
     row-gap: 10px;
     max-width: 100%;
     min-width: 0;
@@ -81,14 +81,14 @@
 .skeleton-block {
     display: block;
     background: var(--mat-sys-surface-container-high);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     animation: shimmer 1.4s ease-in-out infinite;
 }
 
 .skeleton-value {
     width: 56px;
     height: 1.8rem;
-    margin-bottom: 4px;
+    margin-bottom: var(--space-1);
 }
 
 .skeleton-unit {
@@ -99,7 +99,7 @@
 // ── Responsive ──────────────────────────────────────────────────
 @include bp.max-900 {
     :host {
-        gap: 16px;
+        gap: var(--space-4);
         padding: var(--qs-hero-metrics-padding, 0 10px);
     }
 }
@@ -108,8 +108,8 @@
 // individual metric layout is unchanged below 768 px.
 @include bp.max-480 {
     :host {
-        padding: var(--qs-hero-metrics-padding, 12px);
-        gap: 16px;
+        padding: var(--qs-hero-metrics-padding, var(--space-3));
+        gap: var(--space-4);
     }
 
     .metric-item .value {

@@ -19,7 +19,7 @@ section.container {
   margin-inline-end: var(--space-5);
 }
 
-@media (max-width: 900px) {
+@media (max-width: $bp-max-900) {
   .qs-labeled-action-menu-trigger .event-chart-actions__series-icon {
     margin: 0;
   }

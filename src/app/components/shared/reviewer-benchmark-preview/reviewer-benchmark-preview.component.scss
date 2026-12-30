@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '../../../../styles/surface-primitives' as surfaces;
 
 :host {
@@ -53,7 +55,7 @@
   text-align: center;
   overflow-wrap: anywhere;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.82rem;
@@ -124,7 +126,7 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 
   mat-icon {
     width: 2rem;
@@ -150,7 +152,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.65rem 0.75rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-lowest);
 
   span { color: var(--mat-sys-on-surface-variant); font-size: 0.9rem; }
@@ -179,7 +181,7 @@
 
   .track-active { fill: none; stroke: var(--mat-sys-primary); stroke-width: 5; stroke-linecap: round; }
   .track-ghost { fill: none; stroke: var(--mat-sys-secondary); stroke-width: 4; stroke-linecap: round; opacity: 0.3; stroke-dasharray: 6 2; }
-  .marker.start { fill: #4caf50; }
+  .marker.start { fill: var(--qs-status-positive); }
   .accuracy-callout rect { fill: var(--mat-sys-surface-container-highest); stroke: var(--mat-sys-secondary); }
   .accuracy-callout text { fill: var(--mat-sys-secondary); font-size: 11px; font-weight: 800; }
 }
@@ -208,13 +210,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
   padding: 0.75rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .stat-item { display: flex; flex-direction: column; gap: 0.25rem; }
 .stat-label { color: var(--mat-sys-on-surface-variant); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .stat-value { font-size: 1.1rem; font-weight: 700; }
-.stat-value.success { color: #4caf50; }
+.stat-value.success { color: var(--qs-status-positive); }
 
 .rr-preview { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.5rem; min-width: 0; align-items: start; }
 .rr-preview__plot { min-width: 0; }
@@ -242,7 +244,7 @@
   }
 }
 
-@media (max-width: 599.98px) {
+@media (max-width: bp.$bp-xsmall-max) {
   .benchmark-chart-preview__grid {
     grid-template-columns: minmax(0, 1fr);
   }

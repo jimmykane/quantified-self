@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
   width: 100%;
@@ -94,7 +96,7 @@ app-activity-calendar-grid {
   color: var(--mat-sys-error);
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .activity-calendar-tile {
     padding-right: 10px;
     padding-left: 10px;

@@ -37,7 +37,7 @@ app-peek-panel.tracks-search-peek app-event-search {
   display: block;
   height: auto;
   max-width: 100%;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
 }
 
 

@@ -1319,7 +1319,7 @@ describe('RouteDetailComponent', () => {
 
     expect(styles).not.toContain('.route-detail-summary,\n.route-detail-section');
     expect(styles).not.toContain('.route-detail-section--map');
-    expect(styles).toMatch(/\.route-detail-section\s*\{\s*display: grid;\s*gap: 16px;\s*\}/);
+    expect(styles).toMatch(/\.route-detail-section\s*\{\s*display: grid;\s*gap: var\(--space-4\);\s*\}/);
     expect(styles).toMatch(/\.route-detail-summary\s*\{\s*border: 1px solid var\(--qs-panel-outline-color, var\(--mat-sys-outline-variant\)\);/);
   });
 
@@ -1343,8 +1343,9 @@ describe('RouteDetailComponent', () => {
     expect(styles).toContain('.route-data-table-wrap');
     expect(styles).toContain('.route-data-table th');
     expect(styles).toContain("font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;");
-    expect(styles).toContain('--qs-route-table-header-bg: #ffffff;');
+    expect(styles).toContain('--qs-route-table-header-bg: var(--mat-sys-surface-container-lowest);');
     expect(styles).toContain(':host-context(.dark-theme) .route-data-table-wrap');
+    expect(styles).toContain('--qs-route-table-header-bg: var(--mat-sys-surface);');
     expect(styles).toContain('background: var(--qs-route-table-header-bg);');
     expect(styles).toContain('vertical-align: middle;');
     expect(styles).toContain('position: sticky;');

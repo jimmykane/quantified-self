@@ -49,19 +49,5 @@
             color: var(--mat-sys-on-secondary-container);
             font-weight: 500;
         }
-
-        /* Ensure label content is centered and has padding */
-        ::ng-deep .mat-button-toggle-label-content {
-            padding: 0 var(--space-3) !important;
-            line-height: normal !important;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            @include xsmall {
-                padding: 0 var(--space-2) !important;
-                font-size: 0.75rem;
-            }
-        }
     }
 }

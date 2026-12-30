@@ -178,7 +178,7 @@
 
 .route-table td,
 .route-table th {
-  padding-right: 12px;
+  padding-right: var(--space-3);
   vertical-align: middle;
 }
 
@@ -192,7 +192,7 @@
 
 .route-table-row {
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color var(--motion-duration-short) ease;
 }
 
 .route-table-row:hover {
@@ -235,8 +235,8 @@
 }
 
 .route-table .mat-column-select {
-  padding-left: 8px;
-  padding-right: 4px;
+  padding-left: var(--space-2);
+  padding-right: var(--space-1);
   text-align: center;
   width: 3.25rem;
 }
@@ -296,7 +296,7 @@
 }
 
 .route-table .mat-column-actions {
-  padding-right: 8px;
+  padding-right: var(--space-2);
   text-align: right;
   width: 4.5rem;
 }
@@ -304,7 +304,7 @@
 .route-name-cell {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 100%;
   min-width: 0;
   width: 100%;
@@ -314,7 +314,7 @@
 .route-name-stack {
   display: grid;
   flex: 1 1 auto;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -336,14 +336,14 @@
 .route-file-type {
   align-items: center;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--mat-sys-on-surface-variant);
   display: inline-flex;
   flex: 0 0 auto;
   font-size: 0.75rem;
   justify-content: center;
   line-height: 1;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   text-transform: uppercase;
   vertical-align: middle;
 }
@@ -378,7 +378,7 @@
 .route-type-stack {
   align-content: center;
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -408,7 +408,7 @@
   align-content: center;
   color: inherit;
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .route-actions-cell {

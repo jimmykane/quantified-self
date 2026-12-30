@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/typography' as typography;
 
 @use '../../../styles/icon-primitives' as icons;
@@ -131,7 +133,7 @@
 }
 
 .health-sources-dot {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex: none;
   height: 7px;
   width: 7px;
@@ -242,7 +244,7 @@
 .health-notice {
   align-items: flex-start;
   background: var(--mat-sys-surface-container);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
   display: flex;
   font: var(--mat-sys-body-small);
@@ -310,7 +312,7 @@
   padding: 0;
 }
 
-@media (min-width: 960px) {
+@media (min-width: bp.$bp-medium-min) {
   .health-detail {
     display: flex;
     flex-direction: column;

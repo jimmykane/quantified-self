@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host { display: block; }
 mat-dialog-content { display: grid; gap: var(--space-4); min-width: min(100%, 390px); }
 .dialog-intro, .scope-note, .dialog-error { margin: 0; line-height: 1.45; }
@@ -16,7 +18,7 @@ mat-dialog-actions { flex-wrap: wrap; }
 .dialog-action-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .dialog-action-content mat-spinner { flex: 0 0 18px; }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   mat-dialog-content { min-width: 0; }
   mat-dialog-actions { row-gap: var(--space-1); }
 }

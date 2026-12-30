@@ -21,7 +21,7 @@
   display: flex;
   font: var(--mat-sys-body-medium);
   font-weight: 500;
-  gap: 8px;
+  gap: var(--space-2);
   line-height: 1.5;
   margin: 0.35rem 0 0;
   min-height: 1.5em;
@@ -151,7 +151,7 @@
 .dashboard-today-calendar-cue {
   animation: dashboard-today-calendar-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) 450ms 2;
   background: var(--mat-sys-primary-container);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   inset: 6px;
   opacity: 0;
   pointer-events: none;
@@ -343,7 +343,7 @@ section {
 }
 
 .desktop-draggable-tile.cdk-drag-preview {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   opacity: 0.95;
 }
@@ -393,9 +393,9 @@ section {
   }
 }
 
-.dashboard-chart-added { display: flex; align-items: center; gap: 12px; }
+.dashboard-chart-added { display: flex; align-items: center; gap: var(--space-3); }
 
-.dashboard-empty { padding: 24px 0; max-width: 560px; }
-.dashboard-empty h2 { font: var(--mat-sys-title-large); margin: 0 0 8px; }
-.dashboard-empty p { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); margin: 0 0 16px; }
-.dashboard-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dashboard-empty { padding: var(--space-6) 0; max-width: 560px; }
+.dashboard-empty h2 { font: var(--mat-sys-title-large); margin: 0 0 var(--space-2); }
+.dashboard-empty p { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); margin: 0 0 var(--space-4); }
+.dashboard-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

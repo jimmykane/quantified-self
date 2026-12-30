@@ -1,7 +1,7 @@
 .tile-event-filters {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-height: 30px;
   padding: 0;
   border-radius: var(--radius-md);

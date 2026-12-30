@@ -501,7 +501,6 @@ mat-icon {
   -webkit-backdrop-filter: none;
   background: var(--mat-sys-surface-container-low);
   @include surfaces.panel-outline();
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
   overflow: hidden;
   width: 100%;
   max-width: 100%;

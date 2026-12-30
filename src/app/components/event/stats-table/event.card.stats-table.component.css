@@ -54,7 +54,7 @@ mat-table {
 
 mat-row {
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color var(--motion-duration-medium) ease;
 }
 
 mat-row:hover:not(.selected-row) {
@@ -77,7 +77,7 @@ mat-row:hover:not(.selected-row) {
 
 .selection-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   /* Allow height to be determined by contents, but align with input */
   height: auto;
@@ -92,7 +92,7 @@ mat-row:hover:not(.selected-row) {
   width: 56px;
   /* Make strictly square */
   min-width: 56px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0;
   /* Remove padding to perfectly center the icon */
 

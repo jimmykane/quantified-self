@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
 }
@@ -113,7 +115,7 @@ address {
   gap: 1rem;
 }
 
-@media (max-width: 900px) {
+@media (max-width: bp.$bp-max-900) {
   .public-footer__content {
     grid-template-columns: minmax(15rem, 1.4fr) repeat(2, minmax(9rem, 1fr));
   }

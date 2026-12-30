@@ -81,17 +81,17 @@ app-map-layers-actions {
 }
 
 .map-track-dots {
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .map-track-dots span {
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 .map-tracks-menu-heading {
-  padding: 6px 16px 2px;
+  padding: 6px var(--space-4) var(--space-0-5);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
 }

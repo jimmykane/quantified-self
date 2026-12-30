@@ -1,9 +1,11 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
   min-width: 0;
 }
 .health-reading-controls { margin-block-end:0.25rem; min-width:0; }
-.health-reading-controls p { color:var(--mat-sys-on-surface-variant); font:var(--mat-sys-body-small); margin-block:8px; }
+.health-reading-controls p { color:var(--mat-sys-on-surface-variant); font:var(--mat-sys-body-small); margin-block:var(--space-2); }
 
 .health-chart-grid {
   display: grid;
@@ -16,7 +18,7 @@
 }
 
 // Only the desktop workspace opts in; previews and mobile stay content-sized.
-@media (min-width: 960px) {
+@media (min-width: bp.$bp-medium-min) {
   :host(.health-metric-chart-fill-height.health-metric-chart-has-picker) { grid-template-rows:auto minmax(0, 1fr); }
   :host(.health-metric-chart-fill-height) {
     display: grid;

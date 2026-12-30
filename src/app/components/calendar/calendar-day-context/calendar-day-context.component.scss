@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '@angular/material' as mat;
 @use '../calendar-day-presentation' as day;
 
@@ -123,7 +125,7 @@
 .calendar-day-timeline-content > a { align-items: flex-start; padding: var(--space-3) 0 0; }
 .calendar-day-timeline-content > strong { display: flex; min-height: 44px; align-items: center; font: var(--mat-sys-label-large); overflow-wrap: anywhere; }
 .calendar-day-timeline-content small { @include day.supporting-text; overflow-wrap: anywhere; }
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .calendar-day-context-loading-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .calendar-day-context-header { align-items: flex-start; }
   .calendar-day-context-header a { font: var(--mat-sys-label-small); }
@@ -168,7 +170,7 @@
   .calendar-day-context-preview-add { margin-top: 0; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: bp.$bp-max-900) {
   :host(.calendar-day-context--calm-month) {
     height: auto;
     .calendar-day-context { height: auto; }

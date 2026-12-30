@@ -79,7 +79,7 @@ table {
 .user-avatar {
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
     object-fit: cover;
 }
 
@@ -110,7 +110,7 @@ table {
 }
 
 .provider-google { color: #4285f4; }
-.provider-email { color: #34a853; }
+.provider-email { color: var(--qs-status-positive); }
 .provider-apple { color: var(--mat-sys-on-surface); }
 .provider-facebook { color: #1877f2; }
 

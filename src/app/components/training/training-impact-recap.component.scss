@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/icon-primitives' as icons;
 
 :host {
@@ -246,7 +248,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .training-impact-recap {
     padding: 18px;
   }

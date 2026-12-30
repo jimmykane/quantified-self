@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '@angular/cdk' as cdk;
 
 @include cdk.a11y-visually-hidden();
@@ -144,7 +146,7 @@ app-event-search {
     // margin-top: var(--space-4);
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
     .dashboard-no-activity__actions {
         align-items: stretch;
         flex-direction: column;

@@ -15,7 +15,7 @@
 .title-row {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -48,7 +48,7 @@
 }
 
 .forecast-stat-label {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   font-size: 0.68rem;
   color: var(--mat-sys-on-surface-variant);
 }

@@ -47,7 +47,7 @@
 }
 
 .sleep-stage-swatch {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   height: 6px;
   width: 6px;
 }

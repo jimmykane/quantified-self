@@ -30,10 +30,8 @@ values in the artifact):
 - **Colour:** keep `--mat-sys-*` as the UI colour API. App semantics stay in `--qs-theme-*`, `--qs-status-*`,
   `--qs-overlay-*` and `--qs-glass-panel-*`.
 - **Sport colours:** these are owned by TypeScript in `src/app/services/color/app.activity-type-group.colors.ts`,
-  because ECharts and maps consume them as strings. That map has more groups than the CSS (walking, mountain biking,
-  skating, aerial, motorized, adaptive). The `--gradient-*` variables in `src/styles.scss` currently have no
-  consumers. Don't add a second copy of the sport colours in CSS: either remove the dead gradients or generate them
-  from the TypeScript map.
+  because ECharts and maps consume them as strings. The unused CSS `--gradient-*` variables were removed during the consistency audit. Generate any future sport
+  gradients from the TypeScript map to keep a single palette.
 - **Spacing:** `--space-0-5` (2px), `--space-1` (4), `--space-2` (8), `--space-3` (12), `--space-4` (16), `--space-5`
   (20), `--space-6` (24), `--space-8` (32), `--space-12` (48). The 6px and 10px steps are off-scale: fold them into
   neighbours as each area migrates.
@@ -89,11 +87,11 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
      A computed-style A/B of the public Policies and Pricing pages showed only the dark Policies avatar moving from
      .10 to .08 alpha.
 
-   Intentionally left as literals: the benchmark grade scale (#11dd55/#4caf50/#ffaa00/#ff3333), partner brand colours
-   (Google, Facebook), Pro and Basic badge gradients, pricing tier accents (#607d8b/#9e9e9e/#3f51b5), the
-   grace-period banner's warning palette, `#000` in masks, shadows, white icons on coloured route badges, the opaque
-   route-detail sticky table header, and muted `#999`/.4–.5 text (there is no disabled-text token yet). Each of these
-   needs a design decision, not a mechanical swap.
+   The follow-up consistency audit moved pricing tier accents, grace-period warning colors, statistic status
+   colors, loading surfaces, sticky route headers and shared neutral shadows and borders onto theme roles. The
+   benchmark grade scale remains a fixed domain palette, centralized in its report component. Partner brand
+   colours, Pro and Basic badge gradients, image masks, vendor map controls, and white glyphs on fixed-colour
+   route markers and dark scrims retain their intentional presentation.
 4. **Feature areas, one per change:** Training, Calendar, Dashboard and event views, Settings, then public pages.
    Fold the local token sets into the shared ones.
    *Training done* (`src/app/components/training/` and `shared/training-summary/`, 15 stylesheets).
@@ -142,8 +140,9 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
      `anyComponentStyle` warning budget, which many files already exceed, and there is no error budget for component
      styles.
 
-   Remaining literals after step 4 are the deliberate exceptions listed above (rem values, off-scale px, Sass math,
-   design-decision colours) and any area outside these folders. Find them with
+   Remaining literals after step 4 included rem values, off-scale px, Sass math, design-decision colours and
+   areas outside these folders. The follow-up consistency audit completed the exact-match migration across
+   the remaining app stylesheets. Find them with
    `grep -rnE "\b(2|4|8|12|16|20|24|32|48)px\b" src/app --include='*.scss'`.
 5. **Guardrail:** once an area is migrated, add a stylelint rule (or a spec like `src/styles/panels.spec.ts`) that
    rejects new hex, `rgba()` and raw spacing or radius literals in its SCSS.
@@ -164,7 +163,7 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    `UPDATE_DESIGN_TOKEN_BASELINE=1 npx vitest run --project=helpers-node src/styles/design-token-guardrail.spec.ts`,
    and review the JSON diff in the PR.
 
-   Starting baseline (2026-12-13): 172 files, 1,447 token-covered literals and 439 colours. Most remaining literals are
+   Historical starting baseline (2026-12-13): 172 files, 1,447 token-covered literals and 439 colours. Most remaining literals are
    in areas not yet migrated (Plans, Assistant, Services, Onboarding, admin and the plain `.css` component files),
    and many colours are the palette definitions in `src/styles/_theme-colors-*.scss` and `src/styles.scss`.
    **Bundle budget.** Angular compiles component styles into each component's JavaScript, so they count toward the
@@ -176,6 +175,21 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
    Later migrations of other areas will add bytes in the same way. Measure them with a beta build before pushing.
 6. **Redesign:** with consumers on tokens, a visual refresh is a change to `_tokens.scss` and the M3 seed palettes.
    Mock it up in the design-system artifact first.
+
+
+### Consistency audit follow-up (2026-12-30)
+
+- The existing shared page shells, heading labels, compact filters, menu and chip controls, disclosures, chart host,
+  card surfaces and asynchronous action rows now cover the audited consumers.
+- The ratchet has zero remaining exact token-covered values across its scanned stylesheets. Seventy matching Sass
+  viewport width queries use the shared breakpoint variables, preserving their numerical thresholds and media conditions.
+  Container queries, plain CSS media queries, rem values and feature-specific dimensions remain independent where appropriate.
+- The only component `::ng-deep` rules allowed by the guardrail are the two scoped rendered-markdown rules, one
+  toggle-label inset, two sticky tab-header rules and two statistics tab-body scroll restoration rules. The two
+  shared global stylesheets' ineffective deep-selector rules were removed.
+- Palette definitions, partner brand colours, the benchmark grading scale, masks and fixed-colour map or scrim glyphs
+  account for the remaining guarded colour literals. The baseline prevents new literal debt.
+- Training and Calendar presentation changes preserve stored data, actions and public contracts, including the MCP surface.
 
 ## Shared presentation recipes
 

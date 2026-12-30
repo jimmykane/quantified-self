@@ -71,5 +71,5 @@ app-activity-calendar-tile {
 }
 
 .tile-chart-kpi-row .tile-header-controls .actions {
-  gap: 2px;
+  gap: var(--space-0-5);
 }

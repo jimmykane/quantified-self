@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   position: absolute;
   inset-block: 0;
@@ -24,9 +26,9 @@ app-peek-panel.tracks-trips-peek {
 
 .detected-trips-badge {
   min-height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 28%, transparent);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -71,9 +73,9 @@ app-peek-panel.tracks-trips-peek {
   width: 100%;
   border: 0;
   border-radius: 6px;
-  padding: 8px;
+  padding: var(--space-2);
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   color: inherit;
   background: transparent;
   text-align: start;
@@ -146,7 +148,7 @@ app-peek-panel.tracks-trips-peek {
   line-height: 1.25;
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   app-peek-panel.tracks-trips-peek {
     max-width: calc(100vw - 8px);
     max-height: min(36vh, 260px);

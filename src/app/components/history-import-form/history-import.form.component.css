@@ -2,8 +2,8 @@
 
 .history-import-timing {
   display: grid;
-  gap: 4px;
-  margin-block: 12px;
+  gap: var(--space-1);
+  margin-block: var(--space-3);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   overflow-wrap: anywhere;
@@ -73,7 +73,7 @@
   margin-top: 1rem;
   padding: 1rem;
   border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -140,9 +140,9 @@
   font: var(--mat-sys-body-small);
   overflow-wrap: anywhere;
 }
-.history-range-review p { margin: 0 0 8px; }
+.history-range-review p { margin: 0 0 var(--space-2); }
 .history-notification-option { min-width: 0; overflow-wrap: anywhere; }
-.history-notification-option p { margin: 4px 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+.history-notification-option p { margin: var(--space-1) 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 
 @media (max-width: 480px) {
   .date-fields { flex-direction: column; }

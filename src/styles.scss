@@ -72,7 +72,7 @@ $app-dark-theme: mat.define-theme((color: (theme-type: dark,
       ),
     ));
 
-// Activity Gradients
+// Shared layout and chart tokens
 :root {
   --qs-dashboard-chart-title-font-family: 'Inter', sans-serif;
   --qs-dashboard-chart-title-font-size: 0.92rem;
@@ -80,19 +80,6 @@ $app-dark-theme: mat.define-theme((color: (theme-type: dark,
   --qs-dashboard-chart-title-line-height: 1.1;
   --qs-workspace-max-width: 1440px;
   --qs-workspace-inline-padding: clamp(16px, 3vw, 40px);
-
-  --gradient-running: linear-gradient(135deg, #FDD300, #FF9100);
-  --gradient-trail-running: linear-gradient(135deg, #c7ef0c, #8bc34a);
-  --gradient-cycling: linear-gradient(135deg, #FF7C3B, #d84315);
-  --gradient-swimming: linear-gradient(135deg, #40C4FF, #0288D1);
-  --gradient-performance: linear-gradient(135deg, #AFE443, #689F38);
-  --gradient-indoor-sports: linear-gradient(135deg, #FF467E, #C2185B);
-  --gradient-outdoor-adventures: linear-gradient(135deg, #55D781, #2E7D32);
-  --gradient-winter-sports: linear-gradient(135deg, #6289FE, #303F9F);
-  --gradient-water-sports: linear-gradient(135deg, #59C7FE, #0277BD);
-  --gradient-diving: linear-gradient(135deg, #72E3DE, #0097A7);
-  --gradient-team-racket: linear-gradient(135deg, #9A7DEA, #512DA8);
-  --gradient-unspecified: linear-gradient(135deg, #A3ADB0, #546E7A);
 }
 
 @include dashboard-charts.dashboard-title;
