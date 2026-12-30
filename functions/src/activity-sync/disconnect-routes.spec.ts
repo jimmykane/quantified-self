@@ -263,7 +263,7 @@ describe('activity-sync/disconnect-routes', () => {
       .toHaveBeenCalledWith('user-1', ServiceNames.SuuntoApp);
     expect(capturedOnDocumentDeletedOptions).toContainEqual(expect.objectContaining({
       document: 'suuntoAppAccessTokens/{uid}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     }));
@@ -354,7 +354,7 @@ describe('activity-sync/disconnect-routes', () => {
       .toHaveBeenCalledWith('user-1');
     expect(capturedOnDocumentDeletedOptions).toContainEqual(expect.objectContaining({
       document: 'COROSAPIAccessTokens/{uid}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     }));

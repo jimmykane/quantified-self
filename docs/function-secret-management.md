@@ -1,5 +1,7 @@
 # Firebase Function Secret Management
 
+For the Frankfurt cutover, use the [backend region migration runbook](backend-region-migration.md). Audit both regions until London retirement is verified.
+
 Quantified Self deploys backend credentials through Google Cloud Secret Manager and Firebase `defineSecret()` bindings. A Function receives only the secrets declared for that endpoint in `functions/src/secrets.ts`; an endpoint absent from the policy must receive none.
 
 The live Garmin and Suunto Training adapters reuse their existing OAuth client pairs through shared token refresh.

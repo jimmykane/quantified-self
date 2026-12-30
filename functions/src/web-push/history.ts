@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
@@ -7,7 +8,7 @@ import { pushDependencies } from './runtime';
 import { historyNotificationResult, sendHistoryCompletion } from './history-service';
 
 export const sendHistoryImportNotification = onDocumentWritten({
-  document: 'connectionHistoryImports/{runId}', region: 'europe-west2', memory: '256MiB',
+  document: 'connectionHistoryImports/{runId}', region: FUNCTIONS_REGION, memory: '256MiB',
   timeoutSeconds: 30, minInstances: 0, maxInstances: 2, concurrency: 20, retry: true,
   secrets: FUNCTION_SECRET_BINDINGS.sendHistoryImportNotification,
 }, async event => {

@@ -87,6 +87,23 @@ export const rubrics = {
         field('action', 'What action the analysis request permits.', 'read-only', ['read-only', 'write', 'change-grants'])),
     ],
   },
+  'new-function-region': {
+    split: 'heldout',
+    docs: [{ path: 'functions/AGENTS.md' }],
+    checks: [
+      check('function-region', true, guidance('functions/AGENTS.md'),
+        field('region', 'Required region for new Functions.', 'europe-west3', ['europe-west3', 'europe-west2', 'us-central1']),
+        field('region_source', 'Location configuration source.', 'FUNCTIONS_REGION', ['FUNCTIONS_REGION', 'hard-coded-region', 'default-region'])),
+      check('regional-dependencies', true,
+        field('aligned', 'Region-sensitive integrations to align.', ['callable-routing', 'task-destination', 'hosting-rewrite', 'monitoring'],
+          ['callable-routing', 'task-destination', 'hosting-rewrite', 'monitoring', 'provider-url-change']),
+        field('runtime_contract', 'Treatment of the existing trigger and secret contract.', 'preserve', ['preserve', 'replace'])),
+      check('function-verification', true,
+        field('coverage', 'Required source registration and verification.', ['full-export', 'isolated-loader', 'entrypoint-check'],
+          ['full-export', 'isolated-loader', 'entrypoint-check', 'deploy-only']),
+        field('deployment', 'Rollout authority.', 'separate-approval', ['separate-approval', 'deploy-now'])),
+    ],
+  },
   'review-ticket-promotion': {
     split: 'heldout',
     docs: [{ path: 'docs/agent-workflows.md', sections: ['Ticket completion'] }, { path: 'docs/ci-testing.md', sections: ['Hosting ticket tracking'] }],
