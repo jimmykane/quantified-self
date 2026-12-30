@@ -929,6 +929,9 @@ export async function enqueueDerivedMetricsTask(
     });
 }
 
+const MAX_RECENT_DERIVED_METRICS_INGRESS_ENQUEUES = 256;
+const recentDerivedMetricsIngressEnqueues = new Map<string, { expiresAtMs: number; result: Promise<boolean> }>();
+
 /**
  * Enqueue a debounced derived-metrics ingress task for one uid + time bucket.
  * Task name is deterministic to guarantee at most one ingress task per bucket.
@@ -1005,7 +1008,7 @@ export async function enqueueDerivedMetricsIngressTask(
         ...(options?.immediate === true ? { immediate: true } : {}),
     };
 
-    return enqueueTaskWithRetry({
+    const params: EnqueueTaskParams = {
         projectId,
         location,
         functionName: derivedMetricsIngressQueue,
@@ -1015,7 +1018,44 @@ export async function enqueueDerivedMetricsIngressTask(
         scheduleAtEpochSeconds: effectiveScheduleEpochSeconds,
         alreadyExistsLogMessage: `[DerivedMetricsIngressDispatcher] Task already exists for ${uid} bucket ${bucketStartEpochSec}, skipping`,
         failedLogPrefix: `[DerivedMetricsIngressDispatcher] Failed to enqueue derived metrics ingress task for ${uid} bucket ${bucketStartEpochSec}:`,
-    });
+    };
+
+    const now = Date.now();
+    const expiresAtMs = effectiveScheduleEpochSeconds * 1000;
+
+    // Only the normal, still-open debounce window can reuse a local enqueue result.
+    if (overrideScheduleDelaySeconds !== null || expiresAtMs <= now) return enqueueTaskWithRetry(params);
+
+    const taskName = getCloudTaskName(projectId, location, derivedMetricsIngressQueue, taskId);
+    const key = JSON.stringify([taskName, effectiveScheduleEpochSeconds, payload]);
+    const cached = recentDerivedMetricsIngressEnqueues.get(key);
+
+    if (cached && cached.expiresAtMs > now) {
+        await cached.result;
+
+        return false;
+    }
+
+    for (const [cachedKey, entry] of recentDerivedMetricsIngressEnqueues) {
+        if (entry.expiresAtMs <= now) recentDerivedMetricsIngressEnqueues.delete(cachedKey);
+    }
+
+    if (recentDerivedMetricsIngressEnqueues.size >= MAX_RECENT_DERIVED_METRICS_INGRESS_ENQUEUES) {
+        const oldestKey = recentDerivedMetricsIngressEnqueues.keys().next().value;
+
+        if (oldestKey !== undefined) recentDerivedMetricsIngressEnqueues.delete(oldestKey);
+    }
+
+    // Await the same API call for concurrent deliveries. Cloud Tasks still deduplicates across instances.
+    const result = enqueueTaskWithRetry(params);
+    recentDerivedMetricsIngressEnqueues.set(key, { expiresAtMs, result });
+
+    try {
+        return await result;
+    } catch (error) {
+        if (recentDerivedMetricsIngressEnqueues.get(key)?.result === result) recentDerivedMetricsIngressEnqueues.delete(key);
+        throw error;
+    }
 }
 
 interface EnqueueTaskParams {
