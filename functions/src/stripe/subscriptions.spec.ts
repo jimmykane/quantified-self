@@ -128,6 +128,7 @@ describe('onSubscriptionUpdated', () => {
     const getDocSnapshot = (path: string) => {
         if (path.startsWith('userDeletionTombstones/')) {
             const markerState = getDeletionMarkerState();
+
             if (markerState === false) {
                 return {
                     exists: false,
@@ -232,8 +233,10 @@ describe('onSubscriptionUpdated', () => {
                         }))
                     })
                 };
+
                 return query;
             }
+
             return {
                 doc: (id: string) => docSpy(`${path}/${id}`)
             };
@@ -402,6 +405,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should skip the active-subscription status write if deletion starts mid-flight', async () => {
             const uid = 'active_user_deleting_mid_flight';
+
             const event = createMockEvent(
                 uid,
                 'sub456',
@@ -478,6 +482,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should store the cancellation grace deadline before the active subscription ends', async () => {
             const periodEnd = new Date('2026-01-15T12:00:00.000Z');
+
             const event = createMockEvent(
                 'user123',
                 'sub456',
@@ -507,6 +512,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should ignore a stale cancellation event after the current subscription has renewed', async () => {
             const periodEnd = new Date('2026-01-15T12:00:00.000Z');
+
             const event = createMockEvent(
                 'user123',
                 'sub456',
@@ -535,6 +541,7 @@ describe('onSubscriptionUpdated', () => {
         it('should use the latest deadline when every active subscription is ending', async () => {
             const firstPeriodEnd = new Date('2026-01-15T12:00:00.000Z');
             const lastPeriodEnd = new Date('2026-01-20T12:00:00.000Z');
+
             const event = createMockEvent(
                 'user123',
                 'sub456',
@@ -567,6 +574,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should promote the stored cancellation deadline when the subscription ends', async () => {
             const scheduledGracePeriodUntil = new Date('2026-02-14T12:00:00.000Z');
+
             const event = createMockEvent(
                 'user123',
                 'sub456',
@@ -591,6 +599,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should derive the canonical deadline from the ending subscription when no schedule was stored', async () => {
             const periodEnd = new Date('2026-01-15T12:00:00.000Z');
+
             const event = createMockEvent(
                 'user123',
                 'sub456',
@@ -718,6 +727,7 @@ describe('onSubscriptionUpdated', () => {
                         })
                     };
                 }
+
                 return {
                     doc: (id: string) => docSpy(`${path}/${id}`)
                 };
@@ -858,6 +868,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should skip email check if event.data is undefined', async () => {
             const uid = 'user_no_data';
+
             const event = {
                 id: 'evt_no_data',
                 params: { uid, subscriptionId: 'sub_no_data' },
@@ -930,6 +941,7 @@ describe('onSubscriptionUpdated', () => {
     describe('Full Flow Tests', () => {
         it('should handle complete downgrade flow: active -> canceled -> grace period', async () => {
             const uid = 'downgrade_user';
+
             const event = createMockEvent(uid, 'sub_downgrade',
                 { status: 'active', role: 'pro' },
                 { status: 'canceled', role: 'free' }
@@ -955,6 +967,7 @@ describe('onSubscriptionUpdated', () => {
 
         it('should handle complete upgrade flow: canceled -> active -> clear grace period', async () => {
             const uid = 'upgrade_user';
+
             const event = createMockEvent(uid, 'sub_upgrade',
                 { status: 'canceled' },
                 { status: 'active' }

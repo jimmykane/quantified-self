@@ -10,6 +10,7 @@ interface TaskRequestMock {
 }
 
 type TaskHandlerMock = (request: TaskRequestMock) => unknown;
+
 type TaskCallableMock = (request: TaskRequestMock) => Promise<void>;
 
 const {
@@ -293,6 +294,7 @@ describe('processSleepSyncTask', () => {
     const summaryCall = vi.mocked(logger.info).mock.calls.find(
       ([message]) => message === '[SleepSyncTaskWorker] Invocation summary',
     );
+
     expect(summaryCall?.[1]).toEqual({
       telemetryVersion: 1, workload: 'sleep_sync',
       provider: 'SuuntoApp',
@@ -326,6 +328,7 @@ describe('processSleepSyncTask', () => {
     const summaryCall = vi.mocked(logger.info).mock.calls.find(
       ([message]) => message === '[SleepSyncTaskWorker] Invocation summary',
     );
+
     expect(summaryCall?.[1]).toEqual({
       telemetryVersion: 1, workload: 'sleep_sync',
       provider: 'GarminAPI',
@@ -421,6 +424,7 @@ describe('processSleepSyncTask', () => {
     const summaryCall = vi.mocked(logger.info).mock.calls.find(
       ([message]) => message === '[SleepSyncTaskWorker] Invocation summary',
     );
+
     expect(summaryCall?.[1]).toEqual({
       telemetryVersion: 1, workload: 'sleep_sync',
       provider: 'unknown',

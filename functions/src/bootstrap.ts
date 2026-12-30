@@ -15,12 +15,14 @@ let initialized = false;
 function readLocalCredential(credentialPath: string): Record<string, unknown> {
   try {
     const credential: unknown = JSON.parse(readFileSync(credentialPath, 'utf8'));
+
     if (credential && typeof credential === 'object' && !Array.isArray(credential)) {
       return credential as Record<string, unknown>;
     }
   } catch {
     // Never include parser errors or credential contents in logs or responses.
   }
+
   throw new Error('Unable to read local Firebase signing credentials. Provide valid service-account JSON outside functions/.');
 }
 
@@ -30,6 +32,7 @@ function emulatorHostedAuthSigner(): App | undefined {
   }
 
   const existingSigner = admin.apps.find(app => app?.name === EMULATOR_SIGNER_APP);
+
   if (existingSigner) return existingSigner;
 
   // Only token signing uses this key. The default app retains ADC for Auth
@@ -37,27 +40,36 @@ function emulatorHostedAuthSigner(): App | undefined {
   const configuredPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
   const externalKeyPath = localSecretPaths().signing;
   let credentialPath = configuredPath ? resolve(configuredPath) : externalKeyPath;
+
   if (!existsSync(credentialPath)) {
     if (configuredPath) throw new Error('The configured GOOGLE_APPLICATION_CREDENTIALS file is unavailable.');
+
     if (process.env.QS_LOCAL_SIGNING_KEY_FILE) throw new Error('The configured local signing key is unavailable.');
+
     return undefined;
   }
 
   let credential = readLocalCredential(credentialPath);
+
   if (configuredPath && credential.type === 'authorized_user') {
     // Firebase CLI can inject its user ADC here. Keep that identity on the
     // default app while using the optional external key solely for signing.
     credentialPath = externalKeyPath;
+
     if (!existsSync(credentialPath)) {
       if (process.env.QS_LOCAL_SIGNING_KEY_FILE) throw new Error('The configured local signing key is unavailable.');
+
       return undefined;
     }
+
     credential = readLocalCredential(credentialPath);
   }
+
   // Impersonated and external-account ADC keep their normal SDK signer.
   if (credential.type !== 'service_account') return undefined;
 
   const projectId = admin.app().options.projectId;
+
   if (!projectId || credential.project_id !== projectId) {
     throw new Error('Local Firebase signing credentials must match the Functions emulator project.');
   }
@@ -73,6 +85,7 @@ function emulatorHostedAuthSigner(): App | undefined {
 export function createFirebaseCustomToken(uid: string, claims?: object): Promise<string> {
   const signer = emulatorHostedAuthSigner();
   const auth = signer ? getAuth(signer) : admin.auth();
+
   return claims === undefined ? auth.createCustomToken(uid) : auth.createCustomToken(uid, claims);
 }
 

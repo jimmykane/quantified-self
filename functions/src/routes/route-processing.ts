@@ -54,6 +54,7 @@ export function shouldDecompressPayloadForParsing(payload: Buffer, resolvedExten
 
 function normalizeExtension(extension: string): string {
   const normalized = extension.trim().toLowerCase();
+
   return normalized.startsWith('.') ? normalized.slice(1) : normalized;
 }
 
@@ -67,28 +68,34 @@ function resolveExtensionFromFilename(filename?: string): string | null {
   }
 
   const name = basename(filename).toLowerCase().trim();
+
   if (!name.includes('.')) {
     return null;
   }
 
   const parts = name.split('.').filter(Boolean);
+
   if (parts.length < 2) {
     return null;
   }
 
   const ext = parts[parts.length - 1];
+
   if (ext === 'gz' && parts.length >= 3) {
     return `${parts[parts.length - 2]}.gz`;
   }
+
   return ext;
 }
 
 function resolveSupportedExtension(extension: string): string | null {
   const normalizedExtension = normalizeExtension(extension);
   const baseExtension = getBaseExtension(normalizedExtension);
+
   if (!SUPPORTED_BASE_EXTENSIONS.has(baseExtension)) {
     return null;
   }
+
   return normalizedExtension.endsWith('.gz') ? `${baseExtension}.gz` : baseExtension;
 }
 
@@ -105,6 +112,7 @@ export function resolveUploadExtension(
   }
 
   const supportedExtension = resolveSupportedExtension(resolved);
+
   if (!supportedExtension) {
     throw new RouteProcessingHttpStatusError(400, `Unsupported route file extension: ${getBaseExtension(resolved)}. Supported: fit, gpx.`);
   }
@@ -127,7 +135,9 @@ export function resolveRouteSourceExtension(
     if (!candidate) {
       continue;
     }
+
     const supportedExtension = resolveSupportedExtension(candidate);
+
     if (supportedExtension) {
       return supportedExtension;
     }
@@ -138,6 +148,7 @@ export function resolveRouteSourceExtension(
 
 export function resolveStoredExtension(resolvedExtension: string, payload: Buffer): string {
   const baseExtension = getBaseExtension(resolvedExtension);
+
   if (resolvedExtension.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
@@ -145,6 +156,7 @@ export function resolveStoredExtension(resolvedExtension: string, payload: Buffe
   if (hasGzipMagic(payload)) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
@@ -158,9 +170,11 @@ function resolveMaxRouteDecompressedBytes(requestedMaxOutputLength?: number): nu
     MAX_ROUTE_DECOMPRESSED_BYTES,
     MAX_ROUTE_GZIP_DECOMPRESSED_BYTES,
   );
+
   if (requestedMaxOutputLength === undefined) {
     return defaultMaxOutputLength;
   }
+
   return Math.min(defaultMaxOutputLength, requestedMaxOutputLength);
 }
 
@@ -168,9 +182,11 @@ function resolveRouteDecompressedBytesLabel(maxOutputLength: number): string {
   if (maxOutputLength === MAX_ROUTE_DECOMPRESSED_BYTES) {
     return MAX_ROUTE_DECOMPRESSED_BYTES_LABEL;
   }
+
   if (maxOutputLength === MAX_ROUTE_GZIP_DECOMPRESSED_BYTES) {
     return MAX_ROUTE_GZIP_DECOMPRESSED_BYTES_LABEL;
   }
+
   return `${Math.floor(maxOutputLength / 1024)}KB`;
 }
 
@@ -184,6 +200,7 @@ export function maybeDecompressPayloadForParsing(
   }
 
   const maxOutputLength = resolveMaxRouteDecompressedBytes(options.maxOutputLength);
+
   try {
     return gunzipSync(payload, { maxOutputLength });
   } catch (error) {
@@ -195,21 +212,25 @@ export function maybeDecompressPayloadForParsing(
       maxGzipDecompressedBytes: MAX_ROUTE_GZIP_DECOMPRESSED_BYTES,
       resolvedExtension,
     });
+
     if ((error as { code?: unknown } | undefined)?.code === 'ERR_BUFFER_TOO_LARGE') {
       throw new RouteProcessingHttpStatusError(
         400,
         `Route file is too large after decompression. Maximum decompressed size is ${options.maxOutputLengthLabel || resolveRouteDecompressedBytesLabel(maxOutputLength)}.`,
       );
     }
+
     throw new RouteProcessingHttpStatusError(400, 'Could not decompress uploaded route payload.');
   }
 }
 
 function getRouteImporter(): SportsLibRouteImporter {
   const routeImporter = SportsLib as SportsLibRouteImporter;
+
   if (typeof routeImporter.importRoutesFromFit !== 'function' || typeof routeImporter.importRoutesFromGPX !== 'function') {
     throw new RouteProcessingHttpStatusError(500, 'Route parsing is not available in the installed sports-lib version.');
   }
+
   return routeImporter;
 }
 
@@ -283,13 +304,16 @@ export function assignRouteSegmentIDs(
   existingSegmentIDs: Array<string | null | undefined> = [],
 ): void {
   const routes = routeFile.getRoutes();
+
   for (let i = 0; i < routes.length; i++) {
     const route = routes[i] as AppRouteSegmentInterface;
     const existingSegmentID = existingSegmentIDs[i];
+
     if (existingSegmentID && typeof route.setID === 'function') {
       route.setID(existingSegmentID);
       continue;
     }
+
     if (!route.getID?.() && typeof route.setID === 'function') {
       route.setID(generateRouteSegmentID(routeID, i));
     }

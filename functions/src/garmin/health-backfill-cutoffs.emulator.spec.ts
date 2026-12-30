@@ -1,27 +1,38 @@
 import { randomUUID } from 'node:crypto';
 import { Firestore } from 'firebase-admin/firestore';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const mocks = vi.hoisted(() => ({ db: undefined as unknown as Firestore, request: vi.fn(), refresh: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => mocks.db }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('../request-helper', () => ({ get: mocks.request }));
+
 vi.mock('../utils', () => ({ hasProAccess: async () => true }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: async () => ({ shouldSkip: false }),
   getUserDeletionGuardStateInTransaction: async () => ({ shouldSkip: false }),
   UserDeletionGuardReadError: class extends Error {},
 }));
+
 vi.mock('./health-flags', () => ({ isGarminHealthSyncEnabled: () => true }));
+
 vi.mock('./health-lifecycle', () => ({
   captureActiveGarminHealthWriteLifecycleGuards: async () => guards(),
   GarminHealthAccountValidationError: class extends Error {},
 }));
+
 vi.mock('./health-sync', async original => ({
   ...await original<typeof import('./health-sync')>(),
   refreshAndCaptureGarminHealthGuards: mocks.refresh,
   verifyLegacyGarminProviderIdentity: async () => {},
 }));
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { createHistoryRun, type ConnectionHistoryRun } from '../connection-history/model';
 import { QueueResult } from '../queue-utils';
@@ -33,8 +44,10 @@ import type { GarminHealthWriteLifecycleGuards } from './health-lifecycle';
 const tokenPath = 'garminAPITokens/owner/tokens/account';
 const rootPath = 'garminAPITokens/owner';
 const metaPath = `users/owner/meta/${ServiceNames.GarminAPI}`;
+
 const token = { userID: 'account', serviceName: ServiceNames.GarminAPI, accessToken: 'PRIVATE_TOKEN',
   tokenCredentialGeneration: 'credential', permissions: ['HEALTH_EXPORT'] };
+
 function guards(credentials: Record<string, unknown> = token): GarminHealthWriteLifecycleGuards {
   return {
     requiredExistingDocumentRef: mocks.db.doc(tokenPath), requiredExistingTokenCredential: getTokenCredentialSnapshot(credentials),
@@ -65,13 +78,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     ]);
     mocks.refresh.mockReset().mockImplementation(async () => {
       const snapshot = await mocks.db.doc(tokenPath).get();
+
       return { tokenData: snapshot.data(), tokenSnapshot: snapshot, lifecycleGuards: guards(snapshot.data()) };
     });
     mocks.request.mockReset().mockRejectedValue({ statusCode: 400, error: { minStartTimeInSeconds: 10 } });
   });
   afterEach(async () => { vi.restoreAllMocks(); await mocks.db.terminate(); });
+
   async function child() {
     const ref = mocks.db.collection('sleepSyncQueue').doc();
+
     const item: SleepSyncQueueItemInterface = {
       id: ref.id, type: 'garmin_health_backfill', provider: 'GarminAPI', userID: 'owner', providerUserId: 'account',
       rangeStartMs: 0, rangeEndMs: 0, healthTrigger: 'backfill', connectionHistoryRunId: run.id,
@@ -80,10 +96,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
       garminHealthBackfillNextStartMs: 0, garminHealthBackfillWindowsCompleted: 0, garminHealthBackfillWindowsTotal: 1,
       dateCreated: Date.now(), processed: false, retryCount: 0, dispatchedToCloudTask: 1, queueRevision: randomUUID(),
     };
+
     await ref.set(item);
+
     return { ...item, ref };
   }
+
   const savedRun = async () => (await mocks.db.doc(`connectionHistoryImports/${run.id}`).get()).data() as ConnectionHistoryRun;
+
   async function learn() { expect(await processGarminHealthBackfillQueueItem(await child())).toBe(QueueResult.Processed); }
 
   it('commits provider evidence with cursor progress and reuses it in a separate worker invocation', async () => {
@@ -108,6 +128,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     mocks.request.mockClear();
     mocks.refresh.mockImplementationOnce(async () => {
       await mocks.db.doc(rootPath).update({ activeOAuthCredentialGeneration: 'replacement' });
+
       return { tokenData: token, tokenSnapshot: await mocks.db.doc(tokenPath).get(), lifecycleGuards: guards() };
     });
     const next = await child();
@@ -123,6 +144,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     const next = await child();
     mocks.refresh.mockImplementationOnce(async () => {
       await next.ref!.update({ queueRevision: 'replacement' });
+
       return { tokenData: token, tokenSnapshot: await mocks.db.doc(tokenPath).get(), lifecycleGuards: guards() };
     });
     mocks.request.mockClear();
@@ -136,6 +158,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     mocks.refresh.mockImplementationOnce(async () => {
       const snapshot = await mocks.db.doc(tokenPath).get();
       await mocks.db.doc(tokenPath).update({ accessToken: 'PRIVATE_REFRESHED_TOKEN' });
+
       return { tokenData: token, tokenSnapshot: snapshot, lifecycleGuards: guards() };
     });
     const next = await child();
@@ -150,6 +173,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     mocks.refresh.mockImplementationOnce(async () => {
       const snapshot = await mocks.db.doc(tokenPath).get();
       await mocks.db.doc(tokenPath).update({ permissions: [] });
+
       return { tokenData: snapshot.data(), tokenSnapshot: snapshot, lifecycleGuards: guards(snapshot.data()) };
     });
     const next = await child();
@@ -201,6 +225,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     const children = await Promise.all([child(), child()]);
     await Promise.all(children.map(item => processGarminHealthBackfillQueueItem(item)));
     expect((await savedRun()).garminHealthBackfillCutoffs?.dailies?.minimumStartMs).toBe(10_000);
+
     for (const item of children) expect((await item.ref!.get()).data()?.processed).toBe(true);
     expect(mocks.request).toHaveBeenCalledTimes(2);
   }, 15_000);
@@ -220,6 +245,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
         parked();
         await delayed;
       }
+
       return original(...args);
     });
     mocks.request.mockImplementationOnce(async () => {
@@ -228,6 +254,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
     }).mockRejectedValue({ statusCode: 400, error: { minStartTimeInSeconds: 5 } });
     const older = processGarminHealthBackfillQueueItem(await child());
     await transactionParked;
+
     try {
       now.mockReturnValue(observedAtMs + 1000);
       await learn();
@@ -235,6 +262,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin Health run cutoff 
       release();
       await older;
     }
+
     expect((await savedRun()).garminHealthBackfillCutoffs?.dailies).toMatchObject({
       minimumStartMs: 5000, observedAtMs: observedAtMs + 1000,
     });

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER } from '../queue-utils';
 import { MAX_PENDING_TASKS } from '../shared/queue-config';
+import { ServiceNames } from '@sports-alliance/sports-lib';
+import type { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 
 const {
   mockLoggerInfo,
@@ -8,6 +10,7 @@ const {
   mockLoggerWarn,
   mockGetCloudTaskQueueDepthForQueue,
   mockEnqueueActivitySyncTask,
+  mockActivitySyncTaskExists,
   mockQueueGet,
   mockQueueWhere,
   mockQueueOrderBy,
@@ -25,6 +28,7 @@ const {
   const mockLoggerWarn = vi.fn();
   const mockGetCloudTaskQueueDepthForQueue = vi.fn();
   const mockEnqueueActivitySyncTask = vi.fn();
+  const mockActivitySyncTaskExists = vi.fn();
   const mockQueueGet = vi.fn();
   const mockQueueWhere = vi.fn();
   const mockQueueOrderBy = vi.fn();
@@ -33,24 +37,35 @@ const {
   const mockQueueCollection = vi.fn();
   const mockRecursiveDelete = vi.fn();
   const mockMarkQueueItemDeletedForUserCleanup = vi.fn();
-  const mockRunTransaction = vi.fn(async (runner: (transaction: {
+
+  let transactionTail = Promise.resolve();
+
+  const mockRunTransaction = vi.fn(<T>(runner: (transaction: {
     get: (ref: { currentData?: Record<string, unknown> }) => Promise<{
       exists: boolean;
       data: () => Record<string, unknown>;
     }>;
     update: (ref: { update?: (data: unknown) => Promise<void> }, data: unknown) => Promise<void> | void;
-  }) => unknown) => runner({
-    get: async ref => ({
-      exists: true,
-      data: () => ref.currentData || { processed: false, dispatchedToCloudTask: null },
-    }),
-    update: (ref, data) => ref.update?.(data),
-  }));
+  }) => T | Promise<T>) => {
+    const result = transactionTail.then(() => runner({
+      get: async ref => ({
+        exists: true,
+        data: () => ref.currentData || { processed: false, dispatchedToCloudTask: null },
+      }),
+      update: (ref, data) => ref.update?.(data),
+    }));
+
+    transactionTail = result.then(() => undefined, () => undefined);
+
+    return result;
+  });
+
   const mockFirestore = vi.fn(() => ({
     collection: mockQueueCollection,
     recursiveDelete: mockRecursiveDelete,
     runTransaction: mockRunTransaction,
   }));
+
   const mockGetUserDeletionGuardState = vi.fn();
   const mockGetUserDeletionGuardStateInTransaction = vi.fn();
 
@@ -60,6 +75,7 @@ const {
     mockLoggerWarn,
     mockGetCloudTaskQueueDepthForQueue,
     mockEnqueueActivitySyncTask,
+    mockActivitySyncTaskExists,
     mockQueueGet,
     mockQueueWhere,
     mockQueueOrderBy,
@@ -136,14 +152,22 @@ vi.mock('../queue/cleanup-tombstone', () => ({
 }));
 
 vi.mock('./monitoring-probe', () => ({ observeActivityDeliveryQueue: vi.fn(), recordActivityDeliveryQueueUnavailable: vi.fn() }));
+
 import { observeActivityDeliveryQueue, recordActivityDeliveryQueueUnavailable } from './monitoring-probe';
-import { dispatchActivitySyncQueue, reconcileActivitySyncQueueDispatches } from './dispatcher';
+import { dispatchActivitySyncQueue, reconcileActivitySyncQueueDispatches as reconcile } from './dispatcher';
+
+const reconcileActivitySyncQueueDispatches = (nowMs: number) => reconcile(nowMs, undefined, {
+  enqueue: mockEnqueueActivitySyncTask, taskExists: mockActivitySyncTaskExists, queueDepth: mockGetCloudTaskQueueDepthForQueue,
+});
+
+type RecoveryRow = Omit<Partial<ActivitySyncQueueItemInterface>, 'processed'> & { processed?: boolean };
 
 describe('activity-sync/dispatcher', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetCloudTaskQueueDepthForQueue.mockResolvedValue(0);
-    mockEnqueueActivitySyncTask.mockResolvedValue(true);
+    mockEnqueueActivitySyncTask.mockReset().mockResolvedValue(true);
+    mockActivitySyncTaskExists.mockReset().mockResolvedValue(false);
     mockRecursiveDelete.mockResolvedValue(undefined);
     mockMarkQueueItemDeletedForUserCleanup.mockResolvedValue(true);
     mockGetUserDeletionGuardState.mockResolvedValue({
@@ -156,6 +180,7 @@ describe('activity-sync/dispatcher', () => {
       deletionInProgress: false,
       shouldSkip: false,
     });
+
     const queryChain = {
       where: mockQueueWhere,
       orderBy: mockQueueOrderBy,
@@ -163,6 +188,7 @@ describe('activity-sync/dispatcher', () => {
       limit: mockQueueLimit,
       get: mockQueueGet,
     };
+
     mockQueueCollection.mockReturnValue(queryChain);
     mockQueueWhere.mockReturnValue(queryChain);
     mockQueueOrderBy.mockReturnValue(queryChain);
@@ -251,9 +277,9 @@ describe('activity-sync/dispatcher', () => {
     });
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledTimes(2);
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('undispatched-item', 101);
-    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('stale-item', 102);
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('stale-item', 102, undefined, { queueDateCreated: 102, dispatchRecoveryGeneration: 1 });
     expect(updateUndispatched).toHaveBeenCalledWith({ dispatchedToCloudTask: nowMs });
-    expect(updateStale).toHaveBeenCalledWith({ dispatchedToCloudTask: nowMs });
+    expect(updateStale).toHaveBeenCalledWith({ dispatchedToCloudTask: nowMs, dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: nowMs, activitySyncActiveTaskTimestamp: null });
     expect(updateRecent).not.toHaveBeenCalled();
   });
 
@@ -342,15 +368,20 @@ describe('activity-sync/dispatcher', () => {
           dateCreated: 100,
           userID: 'user-1',
         }),
-        ref: { update },
+        ref: { update, currentData: {
+          processed: false, dateCreated: 100,
+          dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
+          providerOperationStartedAt: nowMs - (3 * 60 * 60 * 1000),
+        } },
       }],
     });
 
     const result = await reconcileActivitySyncQueueDispatches(nowMs);
 
     expect(result).toEqual({ inspected: 1, dispatched: 1, skippedRecent: 0 });
-    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('stale-provider-operation', 100);
-    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('stale-provider-operation', 100, undefined, { queueDateCreated: 100, dispatchRecoveryGeneration: 1 });
+    expect(update).toHaveBeenCalledWith({ dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
+      dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: nowMs, activitySyncActiveTaskTimestamp: null });
   });
 
   it('continues processing other candidates when dispatching one item fails', async () => {
@@ -392,10 +423,11 @@ describe('activity-sync/dispatcher', () => {
     expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ event: 'dispatch_run', outcome: 'failed' }));
   });
 
-  it('does not mark queue item as dispatched when Cloud Task enqueue returns false', async () => {
+  it('does not mark queue item as dispatched when a deduplicated Cloud Task is still live', async () => {
     const nowMs = 1_700_000_000_000;
     const updateUndispatched = vi.fn().mockResolvedValue(undefined);
     mockEnqueueActivitySyncTask.mockResolvedValueOnce(false);
+    mockActivitySyncTaskExists.mockResolvedValueOnce(true);
     mockQueueGet.mockResolvedValue({
       empty: false,
       docs: [
@@ -417,6 +449,187 @@ describe('activity-sync/dispatcher', () => {
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('undispatched-item', 301);
     expect(updateUndispatched).not.toHaveBeenCalled();
     expect(mockLoggerInfo).not.toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ event: 'dispatch_run', outcome: 'failed' }));
+  });
+
+  function recoveryRow(nowMs: number, overrides: RecoveryRow = {}) {
+    const currentData: RecoveryRow = {
+      processed: false, dateCreated: 101, userID: 'user-1',
+      dispatchedToCloudTask: nowMs - 3 * 60 * 60 * 1000, ...overrides,
+    };
+
+    const update = vi.fn(async (patch: RecoveryRow) => { Object.assign(currentData, patch); });
+    const doc = { id: 'recovery-item', data: () => ({ ...currentData }), ref: { currentData, update } };
+
+    mockQueueGet.mockResolvedValue({ empty: false, docs: [doc] });
+
+    return { currentData, doc, update };
+  }
+
+  it('recovers an undispatched item after ALREADY_EXISTS when no named task is live', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData } = recoveryRow(nowMs, { dispatchedToCloudTask: null });
+    mockEnqueueActivitySyncTask.mockResolvedValueOnce(false);
+
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 1 });
+    expect(mockEnqueueActivitySyncTask.mock.calls).toEqual([
+      ['recovery-item', 101],
+      ['recovery-item', 101, undefined, { queueDateCreated: 101, dispatchRecoveryGeneration: 1 }],
+    ]);
+    expect(currentData).toMatchObject({ dispatchedToCloudTask: nowMs, dispatchRecoveryGeneration: 1 });
+  });
+
+  it('does not supersede a live retry for a stale item', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { update } = recoveryRow(nowMs);
+    mockActivitySyncTaskExists.mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
+  it.each([ServiceNames.COROSAPI, ServiceNames.WahooAPI])('preserves a live overdue %s poll and recovers it only after the task disappears', async destinationServiceName => {
+    const nowMs = 1_700_000_000_000;
+    const due = nowMs - 3 * 60 * 60 * 1000;
+    const { currentData, update } = recoveryRow(nowMs, { destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchRecoveryGeneration: 2 });
+    mockActivitySyncTaskExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenCalledWith('recovery-item', due, 2);
+    expect(update).not.toHaveBeenCalled();
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 1)).resolves.toMatchObject({ dispatched: 1 });
+    expect(currentData).toMatchObject({ destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchRecoveryGeneration: 3 });
+  });
+
+  it.each([ServiceNames.COROSAPI, ServiceNames.WahooAPI])('preserves a live %s delayed retry after the retry transition clears its deadline', async destinationServiceName => {
+    const nowMs = 1_700_000_000_000;
+    const activeTaskTimestamp = nowMs - 15 * 60 * 1000;
+
+    const { currentData, update } = recoveryRow(nowMs, {
+      destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned',
+      dispatchRecoveryGeneration: 2, dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: activeTaskTimestamp,
+    });
+
+    mockActivitySyncTaskExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenCalledWith('recovery-item', activeTaskTimestamp, 2);
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(currentData).toMatchObject({ dispatchedToCloudTask: null, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: activeTaskTimestamp });
+
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 30 * 60 * 1000)).resolves.toMatchObject({ dispatched: 1 });
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledExactlyOnceWith('recovery-item', 101, undefined, { queueDateCreated: 101, dispatchRecoveryGeneration: 3 });
+    expect(currentData).toMatchObject({ dispatchRecoveryGeneration: 3, activitySyncActiveTaskTimestamp: null, destinationUploadID: 'accepted' });
+  });
+
+  it('checks a legacy delayed task with no recovery generation before attempting the original name', async () => {
+    const nowMs = 1_700_000_000_000;
+    const activeTaskTimestamp = nowMs - 15 * 60_000;
+    const { update } = recoveryRow(nowMs, { dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: activeTaskTimestamp });
+    mockActivitySyncTaskExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenCalledWith('recovery-item', activeTaskTimestamp, 0);
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('does not reserve recovery if the active delayed task changed during its liveness checks', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData, update } = recoveryRow(nowMs, { dispatchedToCloudTask: null, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: nowMs - 1000 });
+    mockActivitySyncTaskExists.mockImplementationOnce(async () => {
+      currentData.activitySyncActiveTaskTimestamp = nowMs;
+
+      return false;
+    });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
+  it.each([{ retryCount: 1, totalRetryCount: 1 }, { retryCount: 0, totalRetryCount: 1 }])('does not replace an initial task that commits retry state during its missing-task lookup: %j', async retryState => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData, update } = recoveryRow(nowMs, { dispatchedToCloudTask: null, dispatchRecoveryGeneration: 1, retryCount: 0, totalRetryCount: 0 });
+    mockActivitySyncTaskExists.mockImplementationOnce(async () => {
+      Object.assign(currentData, retryState);
+
+      return false;
+    });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(currentData).toMatchObject({ dispatchRecoveryGeneration: 1, dispatchedToCloudTask: null, ...retryState });
+
+    mockActivitySyncTaskExists.mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 30 * 60 * 1000)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenLastCalledWith('recovery-item', 101, 1);
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
+  it('reserves only one generation for concurrent dispatchers reading the same stale snapshot', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { doc, currentData, update } = recoveryRow(nowMs);
+    const snapshot = { ...currentData };
+    mockQueueGet.mockResolvedValue({ empty: false, docs: [{ ...doc, data: () => snapshot }] });
+    const outcomes = await Promise.all([reconcileActivitySyncQueueDispatches(nowMs), reconcileActivitySyncQueueDispatches(nowMs + 1)]);
+    expect(outcomes.map(result => result.dispatched).sort()).toEqual([0, 1]);
+    expect(update).toHaveBeenCalledOnce();
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledOnce();
+    expect(currentData.dispatchRecoveryGeneration).toBe(1);
+  });
+
+  it.each([
+    { processed: true },
+    { dateCreated: 102 },
+    { dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, providerOperationStartedAt: 1_700_000_000_000 },
+    { dispatchedToCloudTask: 1_700_000_060_000 },
+    { dispatchRecoveryGeneration: 9 },
+  ])('does not enqueue from a stale scan after the queue row changes: %j', async patch => {
+    const nowMs = 1_700_000_000_000;
+    const { doc, currentData, update } = recoveryRow(nowMs);
+    const snapshot = { ...currentData };
+    Object.assign(currentData, patch);
+    mockQueueGet.mockResolvedValue({ empty: false, docs: [{ ...doc, data: () => snapshot }] });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('restores eligibility after a failed enqueue (provider claim: %s)', async claim => {
+    const nowMs = 1_700_000_000_000;
+    const marker = claim ? PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER : nowMs - 3 * 60 * 60 * 1000;
+    const { currentData } = recoveryRow(nowMs, { dispatchedToCloudTask: marker, providerOperationStartedAt: claim ? nowMs - 3 * 60 * 60 * 1000 : null });
+    mockEnqueueActivitySyncTask.mockRejectedValueOnce(new Error('enqueue unavailable'));
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(currentData).toMatchObject({ dispatchedToCloudTask: marker, dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: null });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 30 * 60 * 1000)).resolves.toMatchObject({ dispatched: 1 });
+    expect(mockEnqueueActivitySyncTask).toHaveBeenLastCalledWith('recovery-item', 101, undefined, { queueDateCreated: 101, dispatchRecoveryGeneration: 2 });
+  });
+
+  it('keeps an uncertain enqueue from rolling back a provider claim acquired by its worker', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData } = recoveryRow(nowMs);
+    mockEnqueueActivitySyncTask.mockImplementationOnce(async () => {
+      Object.assign(currentData, { dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, providerOperationStartedAt: nowMs });
+      throw new Error('lost enqueue response');
+    });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(currentData).toMatchObject({ dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, providerOperationStartedAt: nowMs, dispatchRecoveryGeneration: 1 });
+  });
+
+  it('retains a reservation when a retried enqueue deduplicates against its live recovery task', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData } = recoveryRow(nowMs);
+    mockEnqueueActivitySyncTask.mockResolvedValueOnce(false);
+    mockActivitySyncTaskExists.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 1 });
+    expect(currentData).toMatchObject({ dispatchedToCloudTask: nowMs, dispatchRecoveryGeneration: 1 });
+  });
+
+  it('throttles redispatch of an already recovered stale provider claim', async () => {
+    const nowMs = 1_700_000_000_000;
+    recoveryRow(nowMs, { dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, providerOperationStartedAt: nowMs - 3 * 60 * 60 * 1000 });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 1 });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 30 * 60 * 1000)).resolves.toMatchObject({ dispatched: 0, skippedRecent: 1 });
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledOnce();
   });
 
   it('does not write the dispatch marker when deletion starts after Cloud Task enqueue', async () => {
@@ -461,12 +674,15 @@ describe('activity-sync/dispatcher', () => {
   it('paginates a stable queue window so older undispatched items outside the first page still dispatch', async () => {
     const nowMs = 1_700_000_000_000;
     const recentDispatchedAt = nowMs - (10 * 60 * 1000);
+
     const firstPageRecentDocs = Array.from({ length: 100 }, (_, index) => ({
       id: `recent-item-${index}`,
       data: () => ({ dispatchedToCloudTask: recentDispatchedAt, dateCreated: index, userID: `recent-user-${index}` }),
       ref: { update: vi.fn().mockResolvedValue(undefined) },
     }));
+
     const updateOlderUndispatched = vi.fn().mockResolvedValue(undefined);
+
     const olderUndispatchedDoc = {
       id: 'older-undispatched-item',
       data: () => ({ dispatchedToCloudTask: null, dateCreated: 999, userID: 'older-undispatched-user' }),
@@ -502,10 +718,12 @@ describe('activity-sync/dispatcher', () => {
 
   it('pages past future COROS polls and Wahoo quota waits so they do not starve newer undispatched work', async () => {
     const nowMs = 1_700_000_000_000;
+
     const scheduledPollPages = Array.from({ length: 5 }, (_, pageIndex) => ({
       empty: false,
       docs: Array.from({ length: 100 }, (_, itemIndex) => {
         const index = (pageIndex * 100) + itemIndex;
+
         return {
           id: `scheduled-provider-poll-${index}`,
           data: () => ({
@@ -520,7 +738,9 @@ describe('activity-sync/dispatcher', () => {
         };
       }),
     }));
+
     const updateUndispatched = vi.fn().mockResolvedValue(undefined);
+
     const undispatchedDoc = {
       id: 'newer-undispatched-item',
       data: () => ({
@@ -533,6 +753,7 @@ describe('activity-sync/dispatcher', () => {
         currentData: { processed: false, dispatchedToCloudTask: null, dateCreated: 999 },
       },
     };
+
     mockQueueGet
       .mockResolvedValueOnce(scheduledPollPages[0])
       .mockResolvedValueOnce(scheduledPollPages[1])
@@ -560,10 +781,12 @@ describe('activity-sync/dispatcher', () => {
   it('keeps full-size reads while paging past future polls near the candidate limit', async () => {
     const nowMs = 1_700_000_000_000;
     const recentDispatchedAt = nowMs - (10 * 60 * 1000);
+
     const recentPages = Array.from({ length: 4 }, (_, pageIndex) => ({
       empty: false,
       docs: Array.from({ length: 100 }, (_, itemIndex) => {
         const index = (pageIndex * 100) + itemIndex;
+
         return {
           id: `recent-item-${index}`,
           data: () => ({
@@ -575,6 +798,7 @@ describe('activity-sync/dispatcher', () => {
         };
       }),
     }));
+
     const nearLimitPage = {
       empty: false,
       docs: [
@@ -600,6 +824,7 @@ describe('activity-sync/dispatcher', () => {
         },
       ],
     };
+
     const futurePollPage = {
       empty: false,
       docs: Array.from({ length: 100 }, (_, index) => ({
@@ -615,7 +840,9 @@ describe('activity-sync/dispatcher', () => {
         ref: { update: vi.fn().mockResolvedValue(undefined) },
       })),
     };
+
     const updateUndispatched = vi.fn().mockResolvedValue(undefined);
+
     const undispatchedDocs = Array.from({ length: 100 }, (_, index) => ({
       id: `newer-undispatched-item-${index}`,
       data: () => ({
@@ -628,6 +855,7 @@ describe('activity-sync/dispatcher', () => {
         currentData: { processed: false, dispatchedToCloudTask: null, dateCreated: 600 + index },
       },
     }));
+
     mockQueueGet
       .mockResolvedValueOnce(recentPages[0])
       .mockResolvedValueOnce(recentPages[1])

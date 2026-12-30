@@ -69,6 +69,9 @@ jobs:
       - name: Check CI trigger and required-result contracts
         run: npm run test:workflows
 
+      - name: Test demo account monitoring definitions
+        run: node --test tools/demo-account-monitoring/monitoring.test.mjs
+
       - name: Check agent guidance and skill discovery entries
         run: npm run test:agent-docs
 
@@ -358,6 +361,12 @@ jobs:
 
       - name: Run firestore rules tests
         run: npm run test:rules
+
+      - name: Install Functions for the Admin lifecycle rehearsal
+        run: npm --prefix functions ci
+
+      - name: Rehearse Admin demo provisioning and revocation
+        run: npm run test:demo-account -- --admin --core
 
   # Preserve the existing protected-branch context: run-tests / run_tests.
   # No individual runner can satisfy the gate when another fails or is skipped.

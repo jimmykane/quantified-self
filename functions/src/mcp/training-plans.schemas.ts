@@ -30,58 +30,78 @@ import { validateTrainingRestDayRange } from '../../../shared/training-rest-days
 export const TRAINING_PLANS_SCOPE = 'training-plans:read';
 export const TRAINING_PLANS_WRITE_SCOPE = 'training-plans:write';
 export const TRAINING_DELIVERY_WRITE_SCOPE = 'training-delivery:write';
+
 export const TRAINING_READ_EXTENSION_TOOLS = ['get_training_calendar_rest_days', 'get_training_plan_rest_days', 'get_training_plan_phases', 'query_planned_workouts_by_date',
   'get_planned_workout_completions', 'assess_planned_workout_compatibility', 'get_strength_workout_details',
   'get_planned_workout_v2', 'get_planned_workout_v3', 'get_planned_workout_v4', 'list_saved_workouts', 'get_saved_workout', 'get_saved_workout_v2', 'get_saved_workout_v3', 'get_workout_prescription_analysis'] as const;
+
 export const TRAINING_READ_TOOLS = ['list_training_plans', 'get_training_plan', 'query_planned_workouts',
   'get_planned_workout', 'get_training_sync_status', 'get_planned_workout_completion',
   ...TRAINING_READ_EXTENSION_TOOLS] as const;
+
 export type TrainingReadTool = typeof TRAINING_READ_TOOLS[number];
+
 export const TRAINING_PREVIEW_TOOLS = ['preview_training_calendar_rest_day', 'preview_training_rest_days', 'preview_training_plan_phases', 'preview_create_planned_workout', 'preview_training_changes',
   'preview_strength_workout_change', 'preview_planned_workout_v2_change', 'preview_planned_workout_v3_change', 'preview_planned_workout_v4_change', 'preview_planned_workout_v3_changes', 'preview_planned_workout_v4_changes', 'preview_saved_workout_change', 'preview_saved_workout_v2_change', 'preview_saved_workout_v3_change',
   'preview_training_deletion', 'preview_garmin_workout_replacement'] as const;
+
 export const TRAINING_WRITE_TOOLS = [...TRAINING_PREVIEW_TOOLS, 'apply_training_changes', 'apply_saved_workout_change'] as const;
+
 export const TRAINING_WRITE_EXTENSION_TOOLS = ['preview_training_calendar_rest_day', 'preview_training_rest_days', 'preview_training_plan_phases', 'preview_strength_workout_change', 'preview_planned_workout_v2_change', 'preview_planned_workout_v3_change', 'preview_planned_workout_v4_change', 'preview_planned_workout_v3_changes', 'preview_planned_workout_v4_changes',
   'preview_saved_workout_change', 'preview_saved_workout_v2_change', 'preview_saved_workout_v3_change', 'apply_saved_workout_change', 'preview_training_deletion', 'preview_garmin_workout_replacement'] as const;
+
 export type TrainingWriteTool = typeof TRAINING_WRITE_TOOLS[number];
+
 export const trainingDate = z.string().length(10).refine(value => {
   try { return normalizeTrainingLocalDate(value) === value; } catch { return false; }
 }).meta({ format: 'date' });
+
 const ref = z.string().min(1).max(2048);
 const count = z.number().int().nonnegative().safe();
 const positive = z.number().positive();
 const nodeId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/);
+
 export const TRAINING_REST_DAYS_SCHEMA = z.array(trainingDate).max(TRAINING_PLAN_MAX_DAYS).superRefine((value, context) => {
   try { parseTrainingPlanRestDays(value); } catch { context.addIssue({ code: 'custom', message: 'Rest dates must be unique valid calendar dates.' }); }
 });
+
 export const TRAINING_REST_DAYS_CHANGE_SCHEMA = z.strictObject({ kind: z.literal('set-plan-rest-days'),
   plan: z.strictObject({ ref }), expectedPlanRevision: count.positive(), restDays: TRAINING_REST_DAYS_SCHEMA });
+
 const restDayReview = z.strictObject({ planName: z.string().min(1).max(120), startDate: trainingDate, endDate: trainingDate,
   before: TRAINING_REST_DAYS_SCHEMA, after: TRAINING_REST_DAYS_SCHEMA }).superRefine((value, context) => {
     try { parseTrainingPlanRestDayReview(value); } catch { context.addIssue({ code: 'custom', message: 'Invalid rest-day review.' }); }
   });
+
 export const TRAINING_PLAN_PHASES_SCHEMA = z.strictObject({ version: z.literal(1), items: z.array(z.strictObject({
   id: nodeId, name: z.string().trim().min(1).max(80), startLocalDate: trainingDate, endLocalDate: trainingDate,
   description: z.string().trim().min(1).max(1000).optional(), color: z.enum(TRAINING_PLAN_COLORS).optional(),
 })).max(TRAINING_PLAN_MAX_PHASES) }).superRefine((value, context) => {
   try { parseTrainingPlanPhasesV1(value); } catch { context.addIssue({ code: 'custom', message: 'Invalid phase dates, overlap, IDs, text or byte limit.' }); }
 });
+
 export const TRAINING_PLAN_PHASE_CHANGE_SCHEMA = z.strictObject({ kind: z.literal('set-plan-phases'),
   plan: z.strictObject({ ref }), expectedPlanRevision: count.positive(), phases: TRAINING_PLAN_PHASES_SCHEMA,
   startDate: trainingDate, endDate: trainingDate, confirmPlanRangeExtension: z.boolean() });
+
 const phaseReview = z.strictObject({ planName: z.string().min(1).max(120), previousStartDate: trainingDate,
   previousEndDate: trainingDate, startDate: trainingDate, endDate: trainingDate,
   before: TRAINING_PLAN_PHASES_SCHEMA, after: TRAINING_PLAN_PHASES_SCHEMA }).superRefine((value, context) => {
   try { parseTrainingPlanPhaseReviewV1(value); } catch { context.addIssue({ code: 'custom', message: 'Invalid phase review.' }); }
 });
+
 const lifecycle = z.enum(['active', 'paused', 'archived']);
 const pagination = { limit: z.number().int().min(1).max(100).default(25), cursor: z.string().min(1).max(8192).optional() };
+
 const workoutQuery = { startDate: trainingDate, endDate: trainingDate,
   scope: z.enum(['calendar', 'standalone', 'plan', 'all']).default('calendar'), planRef: ref.optional(), ...pagination };
+
 const workoutRefs = z.array(ref).min(1).max(25)
   .refine(values => new Set(values).size === values.length, 'Workout references must be unique.');
+
 const selectedProviders = z.array(z.enum(PLANNED_WORKOUT_PROVIDER_IDS)).min(1).max(PLANNED_WORKOUT_PROVIDER_IDS.length)
   .refine(values => new Set(values).size === values.length, 'Providers must be unique.');
+
 export const TRAINING_READ_INPUTS = {
   list_training_plans: z.strictObject({ search: z.string().max(120).optional(), lifecycle: lifecycle.optional(), ...pagination }),
   get_training_plan: z.strictObject({ planRef: ref }),
@@ -114,7 +134,9 @@ export const TRAINING_READ_INPUTS = {
 type WorkoutTargetVariantKey<T extends WorkoutTargetV1 = WorkoutTargetV1> = T extends WorkoutTargetV1
   ? `${T['kind']}:${T['mode']}`
   : never;
+
 type RelativeWorkoutTargetV1 = Extract<WorkoutTargetV1, { mode: 'relative' }>;
+
 type WorkoutTargetReferenceKey<T extends RelativeWorkoutTargetV1 = RelativeWorkoutTargetV1> =
   T extends RelativeWorkoutTargetV1
     ? T['reference'] extends { kind: infer ReferenceKind extends string }
@@ -196,8 +218,10 @@ const ending = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('repetitions'), repetitions: positive.int() }),
   z.strictObject({ kind: z.literal('manual') }),
 ]);
+
 const percent = { mode: z.literal('relative'), minimumPercent: z.number().nonnegative(), maximumPercent: z.number().nonnegative() };
 const presentation = z.enum(['pace', 'speed']);
+
 const target = z.union([
   z.strictObject({ kind: z.literal('heart-rate'), mode: z.literal('absolute'), minimumBpm: z.number().nonnegative(), maximumBpm: z.number().nonnegative() }),
   z.strictObject({ kind: z.literal('heart-rate'), ...percent, reference: z.strictObject({
@@ -211,8 +235,10 @@ const target = z.union([
   z.strictObject({ kind: z.literal('cadence'), mode: z.literal('absolute'), minimumRpm: z.number().nonnegative(), maximumRpm: z.number().nonnegative() }),
   z.strictObject({ kind: z.literal('cadence'), ...percent, reference: z.strictObject({ kind: z.literal('preferred-cadence'), rpm: positive }) }),
 ]);
+
 const step = z.strictObject({ kind: z.literal('step'), id: nodeId, purpose: z.enum(WORKOUT_STEP_PURPOSES),
   ending, targets: z.array(target).max(WORKOUT_STRUCTURE_MAX_TARGETS_PER_STEP), note: z.string().max(500).optional() });
+
 /** Explicit public contract. New stored fields must never appear here implicitly. */
 // These tools are additive pending contracts. Keep every published canonical
 // value and the explicitly approved bridge names; never accept arbitrary labels.
@@ -222,51 +248,95 @@ const recipeSport = z.enum([...new Set([
   ...ActivityTypesHelper.getActivityTypesAsUniqueArray(),
   ...Object.values(RefinedTrainingActivityTypes),
 ])].filter(sport => sport !== 'Unknown Sport'));
+
 const recipeFields = { version: z.literal(WORKOUT_STRUCTURE_VERSION), sport: recipeSport,
   nodes: z.array(z.union([step, z.strictObject({ kind: z.literal('repeat'), id: nodeId,
     count: z.number().int().min(1).max(WORKOUT_STRUCTURE_MAX_REPEAT_COUNT),
     steps: z.array(step).min(1).max(WORKOUT_STRUCTURE_MAX_NODES) })])).min(1).max(WORKOUT_STRUCTURE_MAX_NODES),
 };
+
 export const TRAINING_RECIPE_SCHEMA = z.strictObject(recipeFields)
-  .refine(value => { try { parseWorkoutStructureV1(value); return true; } catch { return false; } });
+  .refine(value => {
+    try {
+      parseWorkoutStructureV1(value);
+
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
 /** Additive wire v2: the stored workout structure remains canonical WorkoutStructureV1. */
 export const TRAINING_RECIPE_WITH_POOL_SCHEMA = z.strictObject({ ...recipeFields,
   poolLength: z.strictObject({ meters: z.number().finite().min(WORKOUT_POOL_LENGTH_MIN_METERS)
     .max(WORKOUT_POOL_LENGTH_MAX_METERS), presentation: z.enum(['meters', 'yards']) }).optional(),
-}).refine(value => { try { parseWorkoutStructureV1(value); return true; } catch { return false; } });
+}).refine(value => {
+  try {
+    parseWorkoutStructureV1(value);
+
+    return true;
+  } catch {
+    return false;
+  }
+});
+
 const earlyLapEnding = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('time'), seconds: positive, allowEarlyLap: z.boolean().optional() }),
   z.strictObject({ kind: z.literal('distance'), meters: positive, allowEarlyLap: z.boolean().optional() }),
   ...ending.options.slice(2),
 ]);
+
 const earlyLapStep = step.extend({ ending: earlyLapEnding });
+
 /** Deliberately additive: older advertised recipe shapes remain unchanged. */
 export const TRAINING_RECIPE_WITH_EARLY_LAP_SCHEMA = z.strictObject({ ...TRAINING_RECIPE_WITH_POOL_SCHEMA.shape,
   nodes: z.array(z.union([earlyLapStep, z.strictObject({ kind: z.literal('repeat'), id: nodeId,
     count: z.number().int().min(1).max(WORKOUT_STRUCTURE_MAX_REPEAT_COUNT),
     steps: z.array(earlyLapStep).min(1).max(WORKOUT_STRUCTURE_MAX_NODES) })])).min(1).max(WORKOUT_STRUCTURE_MAX_NODES),
-}).refine(value => { try { parseWorkoutStructureV1(value); return true; } catch { return false; } });
+}).refine(value => {
+  try {
+    parseWorkoutStructureV1(value);
+
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 /** Pending wire v4: explicit Garmin zone identity and optional execution averaging. Legacy schemas stay frozen. */
 const garminAveraging = { garminPowerAveragingSeconds: z.union([z.literal(3), z.literal(10), z.literal(30)]).optional() };
+
 export const TRAINING_GARMIN_POWER_ZONE_TARGET_SCHEMA = z.strictObject({ kind: z.literal('power'), mode: z.literal('garmin-zone'),
   zone: z.number().int().min(1).max(7), ...garminAveraging });
+
 const garminZoneStep = earlyLapStep.extend({ targets: z.array(z.union([target.options[0], target.options[1], target.options[2].extend(garminAveraging),
   target.options[3].extend(garminAveraging), ...target.options.slice(4), TRAINING_GARMIN_POWER_ZONE_TARGET_SCHEMA]))
   .max(WORKOUT_STRUCTURE_MAX_TARGETS_PER_STEP) });
+
 export const TRAINING_RECIPE_WITH_GARMIN_ZONES_SCHEMA = z.strictObject({ ...TRAINING_RECIPE_WITH_POOL_SCHEMA.shape,
   nodes: z.array(z.union([garminZoneStep, z.strictObject({ kind: z.literal('repeat'), id: nodeId,
     count: z.number().int().min(1).max(WORKOUT_STRUCTURE_MAX_REPEAT_COUNT),
     steps: z.array(garminZoneStep).min(1).max(WORKOUT_STRUCTURE_MAX_NODES) })])).min(1).max(WORKOUT_STRUCTURE_MAX_NODES),
-}).refine(value => { try { parseWorkoutStructureV1(value); return true; } catch { return false; } });
+}).refine(value => {
+  try {
+    parseWorkoutStructureV1(value);
+
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 const plan = z.strictObject({ planRef: ref, name: z.string().min(1).max(120), lifecycle,
   startDate: trainingDate, endDate: trainingDate, revision: count, currentWorkoutCount: count.max(400),
   color: z.string().max(32).nullable(), createdAtMs: count, updatedAtMs: count });
+
 const workout = z.strictObject({ workoutRef: ref, planRef: ref.nullable(), title: z.string().min(1).max(120),
   localDate: trainingDate, lifecycle: z.enum(['planned', 'skipped']), revision: count, createdAtMs: count, updatedAtMs: count });
+
 const envelope = { scheduleRevision: count, scanComplete: z.boolean(), recordsScanned: count.max(1000),
   nextCursor: z.string().max(8192).nullable(), limitsReached: z.array(z.enum(['limit', 'scan', 'bytes'])).max(3) };
+
 const completion = z.strictObject({
   workoutRef: ref,
   state: z.enum(['linked', 'unlinked']),
@@ -281,21 +351,34 @@ const completion = z.strictObject({
   linkedAtMs: count.nullable(),
   activityRef: ref.nullable(),
 });
+
 const compatibilityIssueCode = z.enum([
   'provider_contract_unavailable', 'unsupported_sport', 'sport_profile_degraded', 'unsupported_ending',
   'unsupported_target', 'purpose_degraded', 'multiple_targets_degraded', 'relative_target_degraded',
   'relative_reference_conflict', 'relative_target_device_support_limited', 'scheduling_duration_unavailable',
   'strength_guide_degraded',
 ]);
+
 const strengthSet = z.strictObject({ id: nodeId,
   ending: z.union([z.strictObject({ kind: z.literal('repetitions'), repetitions: positive.int() }),
     z.strictObject({ kind: z.literal('time'), seconds: positive.int() })]),
   externalLoadKg: z.number().nonnegative().finite().optional(), restAfterSeconds: positive.int().optional() });
+
 export const TRAINING_STRENGTH_DETAILS_SCHEMA = z.strictObject({ version: z.literal(STRENGTH_WORKOUT_VERSION),
   workoutId: nodeId, revision: count.positive(), exercises: z.array(z.strictObject({ id: nodeId,
     name: z.string().min(1).max(80), sets: z.array(strengthSet).min(1).max(50) })).min(1).max(50) });
+
 export const TRAINING_STRENGTH_DRAFT_SCHEMA = TRAINING_STRENGTH_DETAILS_SCHEMA.omit({ workoutId: true, revision: true })
-  .refine(value => { try { parseStrengthWorkoutDraftV1(value); return true; } catch { return false; } });
+  .refine(value => {
+    try {
+      parseStrengthWorkoutDraftV1(value);
+
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
 export const TRAINING_READ_OUTPUTS = {
   get_training_plan_rest_days: z.strictObject({ scheduleRevision: count, planRef: ref, planRevision: count.positive(),
     startDate: trainingDate, endDate: trainingDate, restDays: TRAINING_REST_DAYS_SCHEMA }),
@@ -366,14 +449,18 @@ export const TRAINING_READ_OUTPUTS = {
         field: z.string().min(1).max(500), message: z.string().min(1).max(1000) })).max(20),
     })).min(1).max(PLANNED_WORKOUT_PROVIDER_IDS.length) }),
 };
+
 export type TrainingReadResult = z.infer<typeof TRAINING_READ_OUTPUTS[TrainingReadTool]>;
 
 const localKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/);
+
 const entityTarget = z.union([
   z.strictObject({ ref }),
   z.strictObject({ localKey }),
 ]);
+
 const optionalPlanTarget = z.union([entityTarget, z.null()]);
+
 const providers = z.union([
   z.literal('all_connected'),
   z.array(z.enum(PLANNED_WORKOUT_PROVIDER_IDS)).min(1).max(PLANNED_WORKOUT_PROVIDER_IDS.length)
@@ -417,13 +504,16 @@ export const TRAINING_DELETION_CHANGE_SCHEMA = z.discriminatedUnion('kind', [
 ]);
 
 const proposedChange = z.strictObject({ index: count.max(24), kind: z.string().min(1).max(64), summary: z.string().min(1).max(500) });
+
 const providerPreview = z.strictObject({ index: count.max(24), provider: z.enum(PLANNED_WORKOUT_PROVIDER_IDS),
   targetType: z.enum(['plan', 'workout']), action: z.enum(['enable', 'send', 'resume', 'stop', 'retry', 'check', 'approve']),
   availability: z.enum(['ready', 'unavailable', 'reconnect_required', 'connection_repair', 'pro_required']),
   timeZone: z.string().max(100).nullable(), eligibleCount: count.max(400), warningCount: count.max(400),
   summary: z.string().min(1).max(500) });
+
 const appliedChange = z.strictObject({ index: count.max(24), kind: z.string().min(1).max(64),
   status: z.enum(['applied', 'already_applied', 'failed']), message: z.string().min(1).max(500) });
+
 const providerResult = z.strictObject({ index: count.max(24), provider: z.enum(PLANNED_WORKOUT_PROVIDER_IDS),
   status: z.enum(['queued', 'applied', 'already_applied', 'blocked', 'failed']), message: z.string().min(1).max(500) });
 
@@ -434,32 +524,42 @@ const focusedWorkoutPreviewInput = {
   title: z.string().trim().min(1).max(120),
   structure: TRAINING_RECIPE_SCHEMA,
 };
+
 const strengthCreate = z.strictObject({ kind: z.literal('create-workout'), localKey,
   plan: optionalPlanTarget.default(null), localDate: trainingDate,
   title: z.string().trim().min(1).max(120), strength: TRAINING_STRENGTH_DRAFT_SCHEMA });
+
 const strengthUpdate = z.strictObject({ kind: z.literal('update-workout'), workout: entityTarget,
   plan: optionalPlanTarget, localDate: trainingDate,
   title: z.string().trim().min(1).max(120), strength: TRAINING_STRENGTH_DRAFT_SCHEMA });
+
 export const TRAINING_STRENGTH_CHANGE_SCHEMA = z.discriminatedUnion('kind', [strengthCreate, strengthUpdate]);
+
 export const TRAINING_STRENGTH_INTERNAL_CHANGE_SCHEMA = z.discriminatedUnion('kind', [
   strengthCreate.extend({ structure: TRAINING_RECIPE_SCHEMA }),
   strengthUpdate.extend({ structure: TRAINING_RECIPE_SCHEMA }),
 ]);
+
 const workoutV2Create = z.strictObject({ kind: z.literal('create-workout'), localKey,
   plan: optionalPlanTarget.default(null), localDate: trainingDate,
   title: z.string().trim().min(1).max(120), structure: TRAINING_RECIPE_WITH_POOL_SCHEMA });
+
 const workoutV2Update = z.strictObject({ kind: z.literal('update-workout'), workout: entityTarget,
   plan: optionalPlanTarget, localDate: trainingDate,
   title: z.string().trim().min(1).max(120), structure: TRAINING_RECIPE_WITH_POOL_SCHEMA });
+
 export const TRAINING_WORKOUT_V2_CHANGE_SCHEMA = z.discriminatedUnion('kind', [workoutV2Create, workoutV2Update]);
+
 export const TRAINING_WORKOUT_V3_CHANGE_SCHEMA = z.discriminatedUnion('kind', [
   workoutV2Create.extend({ structure: TRAINING_RECIPE_WITH_EARLY_LAP_SCHEMA }),
   workoutV2Update.extend({ structure: TRAINING_RECIPE_WITH_EARLY_LAP_SCHEMA }),
 ]);
+
 export const TRAINING_WORKOUT_V4_CHANGE_SCHEMA = z.discriminatedUnion('kind', [
   workoutV2Create.extend({ structure: TRAINING_RECIPE_WITH_GARMIN_ZONES_SCHEMA }),
   workoutV2Update.extend({ structure: TRAINING_RECIPE_WITH_GARMIN_ZONES_SCHEMA }),
 ]);
+
 export const TRAINING_CREATE_WORKOUT_INPUT_WITHOUT_DELIVERY = z.strictObject(focusedWorkoutPreviewInput);
 
 const savedWorkoutChangeWithRecipe = (recipe: typeof TRAINING_RECIPE_WITH_POOL_SCHEMA | typeof TRAINING_RECIPE_WITH_EARLY_LAP_SCHEMA | typeof TRAINING_RECIPE_WITH_GARMIN_ZONES_SCHEMA) => z.discriminatedUnion('kind', [
@@ -534,11 +634,14 @@ function withReusableRecipeDefinitions<T extends z.ZodType>(schema: T): T {
   const definition = z.toJSONSchema(schema, {
     target: 'draft-2020-12', io: 'input', reused: 'ref',
   });
+
   delete definition.$schema;
+
   // Zod remains responsible for runtime validation. Its equivalent generated
   // schema reuses local definitions instead of repeating complete recipes.
   return schema.meta(definition);
 }
+
 TRAINING_WRITE_INPUTS.preview_training_changes = withReusableRecipeDefinitions(
   TRAINING_WRITE_INPUTS.preview_training_changes,
 );
@@ -599,14 +702,17 @@ export const TRAINING_ASSISTANT_PREVIEW_OUTPUT = z.union([
     && !TRAINING_WRITE_OUTPUTS.preview_training_calendar_rest_day.safeParse(value).success) {
     context.addIssue({ code: 'custom', message: 'Calendar rest requires its dedicated before/after review.' });
   }
+
   if (value.changes.some(change => change.kind === 'set-plan-rest-days')
     && !TRAINING_WRITE_OUTPUTS.preview_training_rest_days.safeParse(value).success) {
     context.addIssue({ code: 'custom', message: 'Rest days require their complete dedicated before/after review.' });
   }
+
   if (value.changes.some(change => change.kind === 'set-plan-phases')
     && !TRAINING_WRITE_OUTPUTS.preview_training_plan_phases.safeParse(value).success) {
     context.addIssue({ code: 'custom', message: 'Phase edits require their complete dedicated before/after review.' });
   }
+
   if ((value.changes.some(change => change.kind === 'garmin-workout-replacement')
     || value.providerPreviews.some(preview => preview.action === 'replace'))
     && !TRAINING_WRITE_OUTPUTS.preview_garmin_workout_replacement.safeParse(value).success) {
@@ -616,6 +722,7 @@ export const TRAINING_ASSISTANT_PREVIEW_OUTPUT = z.union([
 
 /** Additive recovery read; registered preview/apply contracts remain unchanged. */
 export const TRAINING_CHANGE_STATUS_INPUT = TRAINING_WRITE_INPUTS.apply_training_changes;
+
 export const TRAINING_CHANGE_STATUS_OUTPUT = z.strictObject({
   proposalRef: ref,
   state: z.enum(['not_started', 'applying', 'interrupted', 'applied', 'partially_applied', 'cancelled', 'expired']),

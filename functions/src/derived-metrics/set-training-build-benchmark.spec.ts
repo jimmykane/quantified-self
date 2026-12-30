@@ -16,14 +16,17 @@ const hoisted = vi.hoisted(() => {
     const transactionGet = vi.fn();
     const transactionSet = vi.fn();
     const transactionUpdate = vi.fn();
+
     const runTransaction = vi.fn(async (callback: (transaction: unknown) => unknown) => callback({
         get: transactionGet,
         set: transactionSet,
         update: transactionUpdate,
     }));
+
     const doc = vi.fn((path: string) => path.includes('/events/')
         ? { path }
         : { path });
+
     const activitiesQuery = { kind: 'activities-query' };
     const select = vi.fn(() => activitiesQuery);
     const where = vi.fn(() => ({ select }));
@@ -31,6 +34,7 @@ const hoisted = vi.hoisted(() => {
     const userDoc = { collection: vi.fn(() => activityCollection) };
     const collection = vi.fn(() => ({ doc: vi.fn(() => userDoc) }));
     const firestore = vi.fn(() => ({ doc, runTransaction, collection }));
+
     return {
         transactionGet,
         transactionSet,
@@ -50,15 +54,18 @@ const hoisted = vi.hoisted(() => {
 });
 
 vi.mock('firebase-admin', () => ({ firestore: hoisted.firestore }));
+
 vi.mock('firebase-admin/firestore', () => ({
     FieldValue: { delete: vi.fn(() => ({ __delete__: true })) },
 }));
 
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
     getUserDeletionGuardState: hoisted.getUserDeletionGuardState,
     getUserDeletionGuardStateInTransaction: hoisted.getUserDeletionGuardStateInTransaction,
 }));
+
 vi.mock('./derived-metrics.service', async () => {
     const actual = await vi.importActual<typeof import('./derived-metrics.service')>('./derived-metrics.service');
     return { ...actual, markDerivedMetricsDirtyAndMaybeQueue: hoisted.markDerivedMetricsDirtyAndMaybeQueue };
@@ -80,6 +87,7 @@ describe('setTrainingBuildBenchmark', () => {
             if (ref === hoisted.activitiesQuery) {
                 return { docs: [{ data: () => ({ type: 'Running' }) }] };
             }
+
             return {
                 exists: true,
                 data: () => ({
@@ -144,9 +152,11 @@ describe('setTrainingBuildBenchmark', () => {
             hoisted.transactionGet.mockImplementation(async (ref: unknown) => ref === hoisted.activitiesQuery
                 ? { docs: [{ data: () => ({ type }) }] }
                 : { exists: true, data: () => ({ startDate: Date.UTC(2026, 2, 1, 9) }) });
+
             const data = JSON.parse(JSON.stringify({
                 discipline: 'wheelchair', selection: { mode: 'event', durationWeeks: 12, eventId: 'wheelchair-event' },
             }));
+
             await expect((setTrainingBuildBenchmark as any)({ auth: { uid: 'user-1' }, app: {}, data }))
                 .resolves.toMatchObject({ accepted: true });
             expect(hoisted.transactionSet).toHaveBeenCalledWith(expect.anything(), {
@@ -299,6 +309,7 @@ describe('setTrainingBuildBenchmark', () => {
             if (ref === hoisted.activitiesQuery) {
                 return { docs: [{ data: () => ({ type: 'Open Water Swimming' }) }] };
             }
+
             return {
                 exists: true,
                 data: () => ({ tags: ['Race'], startDate: Date.UTC(2026, 1, 1) }),

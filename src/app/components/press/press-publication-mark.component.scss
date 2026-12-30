@@ -1,0 +1,37 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--mat-sys-on-surface);
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--press-mark-height, 28px);
+}
+
+img {
+  display: block;
+  width: var(--press-mark-width, 150px);
+  max-width: 100%;
+  height: var(--press-mark-height, 28px);
+  object-fit: contain;
+  object-position: var(--press-mark-alignment, center);
+}
+
+img.monochrome { filter: brightness(0); }
+:host-context(.dark-theme) img.monochrome { filter: brightness(0) invert(.9); }
+
+img.symbol {
+  width: var(--press-mark-height, 28px);
+  flex: none;
+}
+
+span {
+  min-width: 0;
+  font: var(--mat-sys-title-large);
+  font-size: var(--press-mark-font-size, 1.125rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+img.symbol + span { font-size: var(--press-symbol-label-size, 0.875rem); }

@@ -24,6 +24,7 @@ describe('activity ascent edit validation', () => {
 describe('activity elevation edit validation', () => {
   const request = { activityId: 'leg', metric: 'descent', value: 0,
     expectedSourceFingerprint: 'a'.repeat(64), expectedCorrection: null };
+
   it.each(['ascent', 'descent'])('accepts a bounded %s correction and explicit reset', metric => {
     expect(validateActivityElevationEdit('event', { ...request, metric })).toEqual({ ...request, metric });
     expect(validateActivityElevationEdit('event', { ...request, metric, value: null }).value).toBeNull();

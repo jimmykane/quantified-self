@@ -53,6 +53,7 @@ function getRejectedRouteOriginalCleanupRef(
 
 function normalizeRequiredString(value: unknown, maxLength: number): string | null {
   if (typeof value !== 'string' || value.length === 0 || value.length > maxLength) return null;
+
   return value.trim() === value ? value : null;
 }
 
@@ -60,12 +61,15 @@ function timestampMillis(value: unknown): number | null {
   if (!value || typeof value !== 'object' || typeof (value as { toMillis?: unknown }).toMillis !== 'function') {
     return null;
   }
+
   const millis = (value as { toMillis: () => number }).toMillis();
+
   return Number.isFinite(millis) ? millis : null;
 }
 
 function routeReferencesOriginalPath(route: FirestoreRouteJSON | undefined, path: string): boolean {
   if (route?.originalFile?.path === path) return true;
+
   return Array.isArray(route?.originalFiles)
     && route.originalFiles.some(file => file?.path === path);
 }
@@ -83,6 +87,7 @@ function parseRejectedRouteOriginalCleanupDocument(
   const path = normalizeRequiredString(data?.path, MAX_STORAGE_PATH_LENGTH);
   const cleanupAfterMs = timestampMillis(data?.cleanupAfter);
   const fileName = path?.split('/').pop() || '';
+
   if (data?.schemaVersion !== REJECTED_ROUTE_ORIGINAL_CLEANUP_SCHEMA_VERSION
     || !userID
     || !routeID
@@ -95,6 +100,7 @@ function parseRejectedRouteOriginalCleanupDocument(
     || getRejectedRouteOriginalCleanupID(bucket, path) !== expectedCleanupID) {
     return null;
   }
+
   return {
     schemaVersion: REJECTED_ROUTE_ORIGINAL_CLEANUP_SCHEMA_VERSION,
     userID,
@@ -128,6 +134,7 @@ export function reserveRejectedRouteOriginalCleanupInTransaction(params: {
     createdAt: serverTimestamp,
     updatedAt: serverTimestamp,
   } satisfies RejectedRouteOriginalCleanupDocument);
+
   return { cleanupID, ref };
 }
 
@@ -155,13 +162,16 @@ export async function processRejectedRouteOriginalCleanupDocument(
   nowMs = Date.now(),
 ): Promise<'cleaned' | 'not_due'> {
   let phase: 'validate' | 'route_read' | 'storage_delete' | 'intent_delete' = 'validate';
+
   try {
     const defaultBucket = admin.storage().bucket();
+
     const cleanup = parseRejectedRouteOriginalCleanupDocument(
       snapshot.data() as Record<string, unknown> | undefined,
       cleanupID,
       defaultBucket.name,
     );
+
     if (!cleanup) {
       logger.error('[RouteSync] Rejected malformed original-file cleanup task.', {
         cleanupID,
@@ -171,6 +181,7 @@ export async function processRejectedRouteOriginalCleanupDocument(
       phase = 'intent_delete';
       await snapshot.ref.delete();
       recordRouteOriginalCleanup('malformed_discarded', phase);
+
       return 'cleaned';
     }
 
@@ -179,9 +190,11 @@ export async function processRejectedRouteOriginalCleanupDocument(
     }
 
     phase = 'route_read';
+
     const routeSnapshot = await admin.firestore()
       .doc(`users/${cleanup.userID}/routes/${cleanup.routeID}`)
       .get();
+
     if (routeSnapshot.exists
       && routeReferencesOriginalPath(routeSnapshot.data() as FirestoreRouteJSON | undefined, cleanup.path)) {
       logger.info('[RouteSync] Discarding stale original-file cleanup task for a committed route.', {
@@ -190,6 +203,7 @@ export async function processRejectedRouteOriginalCleanupDocument(
       phase = 'intent_delete';
       await snapshot.ref.delete();
       recordRouteOriginalCleanup('stale_discarded', phase);
+
       return 'cleaned';
     }
 
@@ -201,6 +215,7 @@ export async function processRejectedRouteOriginalCleanupDocument(
     logger.info('[RouteSync] Deleted rejected synced-route original file.', {
       cleanupID,
     });
+
     return 'cleaned';
   } catch (error) {
     recordRouteOriginalCleanup('failed', phase);
@@ -215,6 +230,7 @@ async function processCleanupSnapshotPage(
   const results = await Promise.allSettled(docs.map(doc => (
     processRejectedRouteOriginalCleanupDocument(doc, doc.id, nowMs)
   )));
+
   const failures = results.flatMap((result, index) => (
     result.status === 'rejected'
       ? [{ doc: docs[index], reason: result.reason }]
@@ -250,15 +266,19 @@ export async function redriveRejectedRouteOriginalCleanupTasks(nowMs = Date.now(
       .where('cleanupAfter', '<=', Timestamp.fromMillis(nowMs))
       .orderBy('cleanupAfter')
       .limit(Math.min(REDRIVE_PAGE_SIZE, REDRIVE_MAX_TASKS - processed));
+
     if (lastDocument) {
       query = query.startAfter(lastDocument);
     }
+
     const snapshot = await query.get();
+
     if (snapshot.empty) break;
 
     failures.push(...await processCleanupSnapshotPage(snapshot.docs, nowMs));
     processed += snapshot.docs.length;
     lastDocument = snapshot.docs[snapshot.docs.length - 1];
+
     if (snapshot.docs.length < REDRIVE_PAGE_SIZE) break;
   }
 
@@ -280,14 +300,18 @@ export async function cleanupRejectedRouteOriginalFilesForUser(
 
   while (true) {
     let query = collection.where('userID', '==', userID).limit(REDRIVE_PAGE_SIZE);
+
     if (lastDocument) {
       query = query.startAfter(lastDocument);
     }
+
     const snapshot = await query.get();
+
     if (snapshot.empty) break;
 
     failures.push(...await processCleanupSnapshotPage(snapshot.docs, nowMs));
     lastDocument = snapshot.docs[snapshot.docs.length - 1];
+
     if (snapshot.docs.length < REDRIVE_PAGE_SIZE) break;
   }
 

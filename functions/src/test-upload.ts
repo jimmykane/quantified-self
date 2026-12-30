@@ -29,6 +29,7 @@ export const testEventUpload = functions.region(FUNCTIONS_REGION).https.onReques
 
         // Use body as file content if provided, otherwise dummy
         const fileData = (req.rawBody && req.rawBody.length > 0) ? req.rawBody : Buffer.from('Dummy FIT file content');
+
         const originalFile = {
             data: fileData,
             extension: 'fit',

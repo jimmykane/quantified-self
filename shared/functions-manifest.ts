@@ -17,6 +17,7 @@ export const FUNCTIONS_MANIFEST = {
     sendMarketingTest: { name: 'sendMarketingTest', region: FUNCTIONS_REGION },
     changeMarketingCampaignStatus: { name: 'changeMarketingCampaignStatus', region: FUNCTIONS_REGION, clientTimeoutMs: 560_000 },
 
+    manageDemoAccounts: { name: 'manageDemoAccounts', region: FUNCTIONS_REGION },
     listUsers: { name: 'listUsers', region: FUNCTIONS_REGION },
     getQueueStats: { name: 'getQueueStats', region: FUNCTIONS_REGION },
     setSportsLibReparseSettings: { name: 'setSportsLibReparseSettings', region: FUNCTIONS_REGION },
@@ -182,4 +183,5 @@ export const FUNCTIONS_MANIFEST = {
 } as const;
 
 export type FunctionName = keyof typeof FUNCTIONS_MANIFEST;
+
 export type FunctionConfig = typeof FUNCTIONS_MANIFEST[FunctionName];

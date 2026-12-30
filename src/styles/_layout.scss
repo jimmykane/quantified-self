@@ -1,0 +1,55 @@
+@use 'breakpoints' as bp;
+
+@mixin workspace-shell {
+  /* Shared outer shell for authenticated workspaces. */
+  .qs-workspace-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--qs-workspace-max-width);
+    min-width: 0;
+    margin: 0 auto;
+    padding: var(--space-6) var(--qs-workspace-inline-padding) var(--space-12);
+  }
+
+  @media (max-width: 720px), (max-width: bp.$bp-small-max) and (max-height: 480px) and (orientation: landscape) {
+    .qs-workspace-page {
+      padding-top: var(--space-3);
+      padding-inline: var(--space-3);
+    }
+  }
+
+  // A fast route can render while the Material navigation drawer is still closing.
+  .app-sidenav-container.mat-drawer-transition > .mat-drawer-backdrop:not(.mat-drawer-shown) {
+    transition: none;
+  }
+}
+
+@mixin sidenav {
+  /* ==========================================================================
+     Sidenav Scrollbar Hiding
+     Hide scrollbars but keep scroll functionality
+     ========================================================================== */
+  mat-sidenav,
+  .mat-drawer,
+  .mat-sidenav {
+    .mat-drawer-inner-container {
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      scrollbar-width: none !important; // Firefox
+      -ms-overflow-style: none !important; // IE/Edge
+
+      &::-webkit-scrollbar {
+        display: none !important; // Chrome/Safari
+        width: 0 !important;
+        height: 0 !important;
+      }
+    }
+  }
+
+  /* The app's main side menu clears the home indicator and a landscape notch; 0 outside the iOS app shell. */
+  .app-sidenav-container > mat-sidenav .mat-drawer-inner-container {
+    box-sizing: border-box;
+    padding-bottom: var(--qs-safe-bottom);
+    padding-left: var(--qs-safe-left);
+  }
+}

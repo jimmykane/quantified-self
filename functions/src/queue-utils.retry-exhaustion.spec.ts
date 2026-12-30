@@ -8,15 +8,18 @@ const hoisted = vi.hoisted(() => {
     delete: vi.fn(),
     update: vi.fn(),
   };
+
   const runTransaction = vi.fn(async (
     runner: (transactionValue: typeof transaction) => Promise<unknown>,
   ) => runner(transaction));
+
   const collection = vi.fn((collectionId: string) => ({
     doc: vi.fn((documentId: string) => ({
       id: documentId,
       parent: { id: collectionId },
     })),
   }));
+
   return {
     cleanupQueueItemAfterUserDeletionGuard: vi.fn(),
     collection,
@@ -76,12 +79,15 @@ describe('guarded terminal queue transitions', () => {
       totalRetryCount: retryCount + 3,
       destinationUploadID: 'accepted-upload',
     };
+
     hoisted.transaction.get.mockResolvedValue({ exists: true, data: () => current });
+
     const queueItem = {
       id: 'accepted-provider-retry',
       ref: { parent: { id: 'activitySyncQueue' }, id: 'accepted-provider-retry' },
       ...current,
     } as Parameters<typeof increaseRetryCountIfCurrentUserActive>[0]['queueItem'];
+
     const onRetryExhaustedInTransaction = vi.fn();
 
     const result = await increaseRetryCountIfCurrentUserActive({
@@ -139,7 +145,9 @@ describe('guarded terminal queue transitions', () => {
       retryCount: PROVIDER_MAX_RETRY_COUNT - 1,
       dispatchedToCloudTask: 123,
     } as Parameters<typeof increaseRetryCountIfCurrentUserActive>[0]['queueItem'];
+
     const terminalStateRef = { id: 'provider-state' };
+
     const onRetryExhaustedInTransaction = vi.fn(async (transaction, current) => {
       expect(current.retryCount).toBe(PROVIDER_MAX_RETRY_COUNT - 1);
       transaction.set(terminalStateRef, { status: 'failed' }, { merge: true });
@@ -176,7 +184,9 @@ describe('guarded terminal queue transitions', () => {
       retryCount: 0,
       dispatchedToCloudTask: 123,
     } as Parameters<typeof moveToDeadLetterQueueIfCurrentUserActive>[0]['queueItem'];
+
     const terminalStateRef = { id: 'provider-state' };
+
     const onBeforeMoveInTransaction = vi.fn(async (transaction, current) => {
       expect(current.revision).toBe('expected');
       transaction.set(terminalStateRef, { status: 'failed' }, { merge: true });

@@ -1,4 +1,5 @@
 @use 'breakpoints' as bp;
+@use 'surface-primitives' as surfaces;
 
 @mixin comparisonTableControlsLayout($includeDeviceColorsButton: false) {
   .comparison-table-controls {
@@ -57,5 +58,102 @@
       justify-content: flex-start;
       margin-left: 0;
     }
+  }
+}
+
+@mixin scroll-shell {
+  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-frame(var(--radius-sm));
+  max-width: 100%;
+  min-width: 0;
+  overflow: auto;
+}
+
+@mixin selection-toolbar {
+  align-items: center;
+  background: var(--mat-sys-surface-container);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  justify-content: flex-start;
+  left: 0;
+  padding: 0.6rem 0.75rem;
+  position: sticky;
+  width: 100%;
+  z-index: 2;
+}
+
+@mixin selection-summary {
+  color: var(--mat-sys-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+@mixin material-table-base {
+  /* Global Card Title - Standardized Typography */
+  mat-table {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .mat-header-cell {
+    font-size: unset;
+  }
+}
+
+@mixin material-table-rows {
+  /* ==========================================================================
+     Global Table Styles
+     Standardized Material table overrides for glassmorphism.
+     ========================================================================== */
+  table.mat-mdc-table,
+  mat-table {
+    width: 100%;
+    background: transparent !important;
+  }
+
+  /* Header Cells */
+  .mat-mdc-header-cell,
+  th.mat-header-cell {
+    color: var(--mat-sys-on-surface-variant);
+    font-weight: 500 !important;
+    font-size: var(--qs-text-caption) !important;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+
+
+  /* Material Sort has no horizontal alignment token. Keep numeric sort labels and readings aligned. */
+  th.qs-numeric-sort-header .mat-sort-header-container {
+    justify-content: end;
+  }
+
+  /* Body Cells */
+  .mat-mdc-cell,
+  td.mat-cell {
+    font-size: 0.95rem;
+  }
+
+  /* Style only this row's cells: a detail row can contain an independently scrolling nested table. */
+  .mat-mdc-row:hover > .mat-mdc-cell:not(.mat-column-sticky),
+  tr.mat-row:hover > td:not(.mat-table-sticky) {
+    background: rgba(0, 0, 0, 0.04);
+    background: var(--mat-sys-state-hover, rgba(0, 0, 0, 0.04));
+    cursor: pointer;
+  }
+
+  .dark-theme .mat-mdc-row:hover > .mat-mdc-cell:not(.mat-column-sticky),
+  .dark-theme tr.mat-row:hover > td:not(.mat-table-sticky) {
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  tr.mat-row:focus,
+  .mat-mdc-row:focus {
+    outline: none;
   }
 }

@@ -7,6 +7,7 @@ import { SERVICE_NAME } from './constants';
 import { COROS_HISTORY_IMPORT_LIMIT_MONTHS } from '../../../shared/history-import.constants';
 import { startManualActivityHistory } from '../connection-history/manual-activity';
 import { HistoryLifecycleChangedError } from '../connection-history/execution';
+
 vi.mock('../connection-history/manual-activity', () => ({ startManualActivityHistory: vi.fn() }));
 
 const accountMocks = vi.hoisted(() => ({
@@ -105,6 +106,7 @@ describe('COROS History to Queue', () => {
       input.auth = { ...input.auth, token: kind === 'impersonated' ? { impersonatedBy: 'admin' } : {} };
       input.rawRequest = { get: () => kind === 'unsupported site' ? 'https://evil.example' : kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' };
       input.data = { ...input.data, background: kind !== 'legacy', notification: { ...target, ...(kind === 'forged origin' ? { origin: 'https://quantified-self.io' } : {}) } };
+
       if (kind === 'valid' || kind === 'beta') {
         await addCOROSAPIHistoryToQueue(input.data, input);
         expect(vi.mocked(startManualActivityHistory).mock.calls[0][4]).toEqual({ ...target, origin: kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' });
@@ -161,6 +163,7 @@ describe('COROS History to Queue', () => {
             } else {
                 accountMocks.isServiceUnavailableForSyncForUser.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
             }
+
             await expect(addCOROSAPIHistoryToQueue(data, context)).rejects.toMatchObject({
                 code: 'failed-precondition', httpErrorCode: { status: 400 },
                 message: reason === 'deletion' ? 'Account is being deleted or no longer exists.' : 'Reconnect COROS before importing history.',

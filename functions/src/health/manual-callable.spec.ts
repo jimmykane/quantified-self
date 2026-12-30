@@ -15,9 +15,11 @@ vi.mock('firebase-functions/v2/https', () => ({
     },
     onCall: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ error: hoisted.loggerError }));
 
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
+
 vi.mock('./manual-measurements', () => ({
     saveManualHealthMeasurement: hoisted.save,
     deleteManualHealthMeasurement: hoisted.remove,
@@ -65,10 +67,12 @@ describe('manual Health callables', () => {
     it.each([saveCall, deleteCall])('rejects a changed or missing originating account before storage', async call => {
         await expect(call({ auth: { uid: 'new-owner' }, app: {}, data: { expectedUserID: 'owner' } }))
             .rejects.toMatchObject({ code: 'failed-precondition' });
+
         for (const data of [{}, { expectedUserID: null }, { expectedUserID: '' }]) {
             await expect(call({ auth: { uid: 'owner' }, app: {}, data }))
                 .rejects.toMatchObject({ code: 'invalid-argument' });
         }
+
         expect(hoisted.save).not.toHaveBeenCalled();
         expect(hoisted.remove).not.toHaveBeenCalled();
         expect(hoisted.loggerError).not.toHaveBeenCalled();

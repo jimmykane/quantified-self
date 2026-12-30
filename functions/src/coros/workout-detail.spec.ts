@@ -20,6 +20,7 @@ import {
 } from './workout-detail';
 
 const token = { accessToken: 'access-token' } as never;
+
 const rootItem = {
   id: 'queue-id',
   dateCreated: 1,
@@ -134,6 +135,7 @@ describe('recoverCOROSFITFileURL', () => {
         }],
       },
     });
+
     vi.mocked(requestPromise.get).mockResolvedValue(matchingResponse);
 
     await expect(recoverCOROSFITFileURL(token, {

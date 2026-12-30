@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { config } from '../../config';
 
 vi.mock('../../request-helper');
+
 vi.mock('firebase-functions/logger');
 
 describe('Suunto Auth API', () => {

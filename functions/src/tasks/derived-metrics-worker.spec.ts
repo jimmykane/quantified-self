@@ -119,6 +119,7 @@ describe('processDerivedMetricsTask', () => {
         });
         hoisted.fetchDerivedMetricsEventDocs.mockReturnValueOnce(pending);
         const task = (processDerivedMetricsTask as any)({ data: { uid: 'owner', generation: 12 } });
+
         try {
             await vi.waitFor(() => expect(hoisted.fetchDerivedMetricsEventDocs).toHaveBeenCalledTimes(1));
             expect(hoisted.fetchDerivedMetricsActivityDocs).toHaveBeenCalledTimes(1);
@@ -130,6 +131,7 @@ describe('processDerivedMetricsTask', () => {
             expect(hoisted.fetchTrainingBuildSleepDocs).not.toHaveBeenCalled();
             expect(hoisted.writeDerivedMetricSnapshotsReady).not.toHaveBeenCalled();
         } finally { release([{ id: 'form-doc' }]); await task; }
+
         expect(hoisted.joinTrainingActivitySources).toHaveBeenCalledWith(
             [{ id: 'activity-doc' }], [{ id: 'form-doc' }], expect.anything());
         expect(hoisted.fetchTrainingBuildSleepDocs).toHaveBeenCalledWith('owner',
@@ -142,14 +144,17 @@ describe('processDerivedMetricsTask', () => {
         const pending = new Promise<unknown[]>(resolve => { release = resolve; });
         hoisted.fetchDerivedMetricsEventDocs.mockRejectedValueOnce(new Error('event query failed'));
         hoisted.fetchRecoveryLookbackEventDocs.mockReturnValueOnce(pending);
+
         const result = (processDerivedMetricsTask as any)({ data: { uid: 'owner', generation: 12 } })
             .then(() => null, (error: Error) => error);
+
         try {
             await vi.waitFor(() => expect(hoisted.fetchRecoveryLookbackEventDocs).toHaveBeenCalledTimes(1));
             expect(hoisted.markDerivedMetricSnapshotsFailed).not.toHaveBeenCalled();
             expect(hoisted.failDerivedMetricsProcessing).not.toHaveBeenCalled();
             expect(hoisted.writeDerivedMetricSnapshotsReady).not.toHaveBeenCalled();
         } finally { release([]); }
+
         expect((await result)?.message).toBe('event query failed');
         expect(hoisted.markDerivedMetricSnapshotsFailed).toHaveBeenCalledTimes(1);
         expect(hoisted.failDerivedMetricsProcessing).toHaveBeenCalledTimes(1);
@@ -167,12 +172,16 @@ describe('processDerivedMetricsTask', () => {
     it.each([false, true])('avoids workout history reads on a valid Build seed (with Readiness: %s)', async withReadiness => {
         const kinds = [DERIVED_METRIC_KINDS.TrainingBuildComparison,
             ...(withReadiness ? [DERIVED_METRIC_KINDS.TrainingReadiness] : [])];
+
         const startedAtMs = Date.now();
         hoisted.startDerivedMetricsProcessing.mockResolvedValueOnce({ dirtyMetricKinds: kinds,
             startedAtMs, eventMutationVersion: 11, workoutInputsVersion: 3 });
+
         const seed = { payload: {}, sourceEventCount: 200,
             metadata: { formSourceDocCount: 100, activitySourceDocCount: 200 } };
+
         hoisted.fetchTrainingBuildWorkoutSeed.mockResolvedValueOnce(seed);
+
         if (withReadiness) hoisted.fetchDerivedFormSnapshotSeed.mockResolvedValueOnce({ status: 'ready',
             schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, builtFromEventMutationVersion: 11,
             dailyLoads: [], sourceEventCount: 0, sourceDocCount: 100 });
@@ -549,6 +558,7 @@ describe('processDerivedMetricsTask', () => {
         const actual = await vi.importActual<typeof import('../derived-metrics/derived-metrics.service')>(
             '../derived-metrics/derived-metrics.service',
         );
+
         hoisted.startDerivedMetricsProcessing.mockResolvedValueOnce({
             dirtyMetricKinds: [metricKind], startedAtMs: Date.now(), eventMutationVersion: 13,
         });
@@ -735,6 +745,7 @@ describe('processDerivedMetricsTask', () => {
         expect(hoisted.abandonDerivedMetricsProcessingAfterWriteBlock).toHaveBeenCalledWith('blocked-commit', 12,
             expect.any(Array), `snapshot ${stage} commit rejected`, { generation: 12, startedAtMs: expect.any(Number) });
         expect(hoisted.completeDerivedMetricsProcessing).not.toHaveBeenCalled();
+
         if (stage === 'building') expect(hoisted.fetchDerivedMetricsEventDocs).not.toHaveBeenCalled();
     });
 

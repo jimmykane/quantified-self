@@ -20,6 +20,7 @@ function makeRouteFile(overrides: {
     originalFile?: OriginalRouteFileMetaData;
 } = {}): AppRouteInterface {
     let id = Object.prototype.hasOwnProperty.call(overrides, 'id') ? overrides.id : 'route-file-1';
+
     const routes = overrides.routes ?? [{
         id: 'segment-1',
         name: 'Hills',
@@ -264,6 +265,7 @@ describe('RouteWriter', () => {
     it('writes the route document and uploads the original route file', async () => {
         const writer = new RouteWriter(adapter, storageAdapter, undefined, makeLogger());
         const routeFile = makeRouteFile();
+
         const originalFile = {
             data: Buffer.from('route'),
             extension: 'gpx',
@@ -356,6 +358,7 @@ describe('RouteWriter', () => {
             startDate: new Date('2026-01-02T00:00:00.000Z'),
             extension: 'fit',
         };
+
         const writer = new RouteWriter(adapter, undefined, undefined, makeLogger());
 
         await writer.writeAllRouteData('user-1', makeRouteFile({

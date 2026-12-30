@@ -14,6 +14,7 @@ import {
 } from './service-disconnect-pending-state';
 
 vi.mock('firebase-admin', () => ({ firestore: vi.fn() }));
+
 vi.mock('firebase-admin/firestore', () => ({
   Timestamp: {
     fromMillis: (value: number) => ({
@@ -44,6 +45,7 @@ describe('service-disconnect-pending-state', () => {
       oauthFlowGeneration: 'disconnect-flow-1',
       disconnectOperationGeneration: 'disconnect-operation-1',
     };
+
     const rootData = {
       oauthFlowGeneration: 'disconnect-flow-1',
       disconnectOperationGeneration: 'disconnect-operation-1',
@@ -81,6 +83,7 @@ describe('service-disconnect-pending-state', () => {
     const existingNextAttemptAt = timestamp(NOW_MS + 12_345);
     const existingLastAttemptAt = timestamp(NOW_MS - 12_345);
     const existingRetryExpiresAt = timestamp(NOW_MS + 10 * DAY_MS);
+
     const existing: PendingServiceDisconnectRootData = {
       disconnectState: 'disconnect_pending',
       disconnectAttemptCount: 3,
@@ -110,6 +113,7 @@ describe('service-disconnect-pending-state', () => {
 
   it('builds retry failure data before manual review is required', () => {
     const retryExpiresAt = timestamp(NOW_MS + 5 * DAY_MS);
+
     const transition = buildPendingDisconnectRetryFailureTransition(
       {
         disconnectState: 'disconnect_pending',
@@ -233,6 +237,7 @@ describe('service-disconnect-pending-state', () => {
 
   it('builds restore-after-clear-failure data', () => {
     const lastAttemptAt = timestamp(NOW_MS - HOUR_MS);
+
     const restored = buildRestoredPendingDisconnectData({
       disconnectAttemptCount: 2,
       disconnectLastAttemptAt: lastAttemptAt,
@@ -253,6 +258,7 @@ describe('service-disconnect-pending-state', () => {
     expect(toMillis(restored.disconnectRetryExpiresAt)).toBe(NOW_MS + 30 * DAY_MS);
 
     const manualReviewRetryExpiresAt = timestamp(NOW_MS + DAY_MS);
+
     const manualReviewRestore = buildRestoredPendingDisconnectData({
       disconnectManualReviewRequired: true,
       disconnectNextAttemptAt: timestamp(NOW_MS + HOUR_MS),

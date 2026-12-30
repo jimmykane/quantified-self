@@ -79,6 +79,16 @@ analysis or its settings. Both pages require the current account to own the even
 and use the same event context, existing chart and report logic. The public comparison share URL continues to open
 its read-only numerical report. Opening a route does not start generation on its own.
 
+The event details entry stays directly beneath the first report when opened from event details or an activated
+in-app report shortcut, including when its route loads after the gesture expires. A fresh direct report link
+preserves its actual referring page in browser and Android history. Back retraces the visited report views. The **Event details** action returns to the same event across both
+report views without adding another history entry. Android continues to dismiss an open Material overlay before
+navigating. The one-shot `?benchmark=1` entry is consumed on the event before opening a report.
+
+For the fresh-link regression, open an analysis from a separate document and use the browser toolbar Back before
+interacting with the report. It must return to the referring document. The browser test also checks that no extra
+history entry is inserted before activation, including after reload.
+
 ## AI analysis
 
 Owners can open AI analysis directly from the event details or from the benchmark selection or report and choose two to ten recordings,
@@ -88,19 +98,18 @@ The existing numerical ordered-pair reports are still independent of this group 
 relative consistency; accuracy requires independent ground truth. The screen uses the existing chart panel on the same
 clock, with links to related findings and a copyable report. The analysis shows separate loading states for the saved result,
 measurement preparation, model generation and synchronized recordings. A failed generation can check the same request
-using its existing receipt without requesting a new analysis. A terminal receipt allows an explicit new one-credit generation.
+using its existing receipt without requesting a new analysis. A terminal receipt allows an explicit new generation; only successfully saved results consume a credit.
 
 `generateBenchmarkAnalysis` is an authenticated App Check callable using `assistantGenkit`, the existing privacy/legal
 checks and Assistant quota reservation, finalization and release. It sends a bounded, coordinate-free numeric projection
-with device aliases to the existing AI model. The validated JSON contains interpretations tied to app-owned evidence IDs. It uses one
-credit when the first model call begins, with one bounded recovery attempt; validation/setup failures release the reservation.
+with device aliases to the existing AI model. The validated JSON contains interpretations tied to app-owned evidence IDs. It reserves one credit before generation, with one bounded recovery attempt. The credit is charged atomically with a successfully saved analysis; any failed or stale generation releases the reservation. Required factual findings remain represented when the model omits or misidentifies a row, and unusable interpretations are rejected.
 The owner can reopen the latest analysis and explore all saved findings without another request. There is one result and a
 bounded replay lease/receipt state in `users/{uid}/events/{eventId}/metaData/benchmarkAnalysis`. Only the owner can read it;
 server transactions validate event identity, selected activities, source revision, pending barrier and account deletion before
 publishing. Reparse retains prior analysis as historical; chart navigation against changed source data is withheld. The
 existing metadata cleanup removes this leaf when its event is deleted. Public benchmark sharing does not expose it.
 
-The local model-evaluation runner has a separate `benchmark` suite of six synthetic scenarios, each with three
+The local model-evaluation runner has a separate `benchmark` suite of eight synthetic scenarios, including two dense long-session comparisons, each with three
 repetitions. List cases with `node tools/model-eval/cli.cjs list --suite benchmark`. Run approved manual live evaluations
 with `run --suite benchmark --live --repeat-high-risk --case CASE_ID --out REPORT`, using the existing external development
 key and clean committed checkout. Keep held-out cases separate from tuning and use the existing blinded `compare` report.

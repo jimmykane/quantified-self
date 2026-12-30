@@ -6,6 +6,7 @@ import { BENCHMARK_TERMINAL_RECEIPT_REASON, validateBenchmarkRequest, type Bench
 import fixtures from '../../../tools/model-eval/benchmark.cjs';
 import { createBenchmarkAnalysisStore } from './benchmark-analysis-store';
 import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
+import { createAssistantQuota } from './quota';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
 
@@ -20,7 +21,11 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
     const event = user.collection('events').doc(input.eventId);
     const metadata = event.collection('metaData').doc('benchmarkAnalysis');
     const store = createBenchmarkAnalysisStore(() => db);
-    const quota = { reserve: vi.fn().mockResolvedValue({ reservationID: 'reservation' }), finalize: vi.fn().mockResolvedValue(undefined), release: vi.fn().mockResolvedValue(undefined) };
+
+    const allowance = createAssistantQuota({ db: () => db, getUserRoleAndGracePeriod: async () => ({ role: 'free' }),
+      getActiveSubscriptionPeriod: async () => null, isGracePeriodActive: () => false });
+
+    const quota = { reserve: vi.fn(allowance.reserveAssistantQuotaForRequest), release: vi.fn(allowance.releaseAssistantQuotaReservation) };
     const generation = { reached: false, release: () => {} };
     const gate = new Promise<void>(resolve => { generation.release = resolve; });
 
@@ -50,16 +55,27 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       generation.release();
       const first = await inFlight;
       expect(await runGenerateBenchmarkAnalysis(input, auth, deps)).toEqual(first);
-      expect(quota.finalize).toHaveBeenCalledOnce();
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
       expect((await metadata.get()).get('result.requestId')).toBe(input.requestId);
       const failedRequest = { ...input, requestId: randomUUID() };
-      const failed = await store.begin(uid, failedRequest);
-
-      if (!('token' in failed)) throw new Error('Expected a new receipt.');
-      await store.finish(uid, failedRequest, failed.token, null);
-      await expect(store.begin(uid, failedRequest)).rejects.toMatchObject({
+      deps.generate.mockRejectedValueOnce(new Error('Invalid model response')).mockRejectedValueOnce(new Error('Still invalid'));
+      await expect(runGenerateBenchmarkAnalysis(failedRequest, auth, deps)).rejects.toMatchObject({ code: 'unavailable' });
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
+      expect((await metadata.get()).get('result.requestId')).toBe(input.requestId);
+      await expect(runGenerateBenchmarkAnalysis(failedRequest, auth, deps)).rejects.toMatchObject({
         code: 'failed-precondition', details: { reason: BENCHMARK_TERMINAL_RECEIPT_REASON },
       });
+      const lostReservation = { ...input, requestId: randomUUID() };
+      const originalGenerate = deps.generate.getMockImplementation()!;
+      deps.generate.mockImplementationOnce(async request => {
+        const reservation = await quota.reserve.mock.results.at(-1)!.value;
+        await allowance.releaseAssistantQuotaReservation(reservation);
+
+        return originalGenerate(request);
+      });
+      await expect(runGenerateBenchmarkAnalysis(lostReservation, auth, deps)).rejects.toMatchObject({ code: 'unavailable' });
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
+      expect((await metadata.get()).get('result.requestId')).toBe(input.requestId);
       const second = { ...input, requestId: randomUUID() };
       generation.reached = false;
       const secondGate = new Promise<void>(resolve => { generation.release = resolve; });
@@ -83,7 +99,7 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       expect('token' in next).toBe(true);
       await db.doc(`userDeletionTombstones/${uid}`).set({});
       await expect(runGenerateBenchmarkAnalysis({ ...input, sourceRevision: 1, requestId: randomUUID() }, auth, deps)).rejects.toMatchObject({ code: 'permission-denied' });
-      expect(quota.finalize).toHaveBeenCalledTimes(2);
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
       expect((await metadata.get()).get('result.requestId')).toBe(input.requestId);
     } finally {
       generation.release();

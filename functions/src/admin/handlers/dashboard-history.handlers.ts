@@ -70,7 +70,9 @@ function isUtcDateKey(value: unknown): value is string {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return false;
     }
+
     const parsed = Date.parse(`${value}T00:00:00.000Z`);
+
     return Number.isFinite(parsed) && toUtcDateKey(new Date(parsed)) === value;
 }
 
@@ -86,9 +88,11 @@ function resolveHistoryDays(value: unknown): AdminDashboardHistoryDays {
     if (value === undefined) {
         return DEFAULT_HISTORY_DAYS;
     }
+
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || !ALLOWED_HISTORY_DAYS.has(value)) {
         throw new HttpsError('invalid-argument', 'days must be one of 30, 90, or 365.');
     }
+
     return value as AdminDashboardHistoryDays;
 }
 
@@ -96,6 +100,7 @@ function requireSafeCount(value: unknown, field: string): number {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
         throw new Error(`Invalid admin dashboard snapshot count: ${field}`);
     }
+
     return value;
 }
 
@@ -103,11 +108,13 @@ function requireObject(value: unknown, field: string): Record<string, unknown> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         throw new Error(`Invalid admin dashboard snapshot object: ${field}`);
     }
+
     return value as Record<string, unknown>;
 }
 
 function requireCadenceTier(value: unknown, field: string): SubscriptionCadenceTierStats {
     const record = requireObject(value, field);
+
     return {
         monthly: requireSafeCount(record['monthly'], `${field}.monthly`),
         yearly: requireSafeCount(record['yearly'], `${field}.yearly`),
@@ -117,6 +124,7 @@ function requireCadenceTier(value: unknown, field: string): SubscriptionCadenceT
 
 function requireAuthActivityWindows(value: unknown, field: string): AuthActivityWindowStats {
     const record = requireObject(value, field);
+
     return {
         last24Hours: requireSafeCount(record['last24Hours'], `${field}.last24Hours`),
         last7Days: requireSafeCount(record['last7Days'], `${field}.last7Days`),
@@ -126,6 +134,7 @@ function requireAuthActivityWindows(value: unknown, field: string): AuthActivity
 
 function requireAuthActivityPlanBreakdown(value: unknown, field: string): AuthActivityPlanBreakdown {
     const record = requireObject(value, field);
+
     return {
         free: requireAuthActivityWindows(record['free'], `${field}.free`),
         basic: requireAuthActivityWindows(record['basic'], `${field}.basic`),
@@ -139,6 +148,7 @@ function cadenceTotal(value: SubscriptionCadenceTierStats): number {
 
 function requireEligiblePlanTotals(value: unknown): AuthEligiblePlanTotals {
     const record = requireObject(value, 'authActivity.eligibleByPlan');
+
     return {
         free: requireSafeCount(record['free'], 'authActivity.eligibleByPlan.free'),
         basic: requireSafeCount(record['basic'], 'authActivity.eligibleByPlan.basic'),
@@ -162,9 +172,11 @@ function validateSnapshotMetrics(metrics: SnapshotValidationMetrics): void {
     if (counts.free + counts.basic + counts.pro !== counts.total) {
         throw new Error('Admin dashboard user-plan totals do not reconcile.');
     }
+
     if (counts.onboardingCompleted > counts.total) {
         throw new Error('Admin dashboard onboarding total exceeds total users.');
     }
+
     if (
         counts.last24Hours > counts.last7Days
         || counts.last7Days > counts.last30Days
@@ -175,24 +187,29 @@ function validateSnapshotMetrics(metrics: SnapshotValidationMetrics): void {
 
     const byPlan = metrics.authActivity.byPlan;
     const eligibleByPlan = metrics.eligibleByPlan;
+
     if (eligibleByPlan) {
         const eligible = requireEligiblePlanTotals(eligibleByPlan);
+
         if (!byPlan || eligible.free + eligible.basic + eligible.pro !== counts.eligibleAccounts
             || eligible.basic > counts.basic || eligible.pro > counts.pro
             || (['free', 'basic', 'pro'] as const).some(plan => byPlan[plan].last30Days > eligible[plan])) {
             throw new Error('Admin dashboard eligible plan totals do not reconcile.');
         }
     }
+
     if (byPlan) {
         const windows: ReadonlyArray<keyof AuthActivityWindowStats> = [
             'last24Hours',
             'last7Days',
             'last30Days',
         ];
+
         const plans: ReadonlyArray<keyof AuthActivityPlanBreakdown> = ['free', 'basic', 'pro'];
         plans.forEach((plan) => {
             const planCounts = byPlan[plan];
             windows.forEach(window => requireSafeCount(planCounts[window], `authActivity.byPlan.${plan}.${window}`));
+
             if (
                 planCounts.last24Hours > planCounts.last7Days
                 || planCounts.last7Days > planCounts.last30Days
@@ -202,17 +219,21 @@ function validateSnapshotMetrics(metrics: SnapshotValidationMetrics): void {
         });
         windows.forEach((window) => {
             const planTotal = plans.reduce((total, plan) => total + byPlan[plan][window], 0);
+
             if (planTotal !== metrics.authActivity[window]) {
                 throw new Error(`Admin dashboard ${window} plan activity does not reconcile.`);
             }
         });
+
         if (byPlan.basic.last30Days > counts.basic || byPlan.pro.last30Days > counts.pro) {
             throw new Error('Admin dashboard paid plan activity exceeds active paid users.');
         }
     }
+
     if (cadenceTotal(metrics.subscriptionCadence.pro) !== counts.pro) {
         throw new Error('Admin dashboard Pro cadence does not reconcile.');
     }
+
     if (cadenceTotal(metrics.subscriptionCadence.basic) !== counts.basic) {
         throw new Error('Admin dashboard Basic cadence does not reconcile.');
     }
@@ -226,6 +247,7 @@ function buildStoredSnapshot(
 ): StoredAdminDashboardSnapshot {
     const eligibleByPlan = requireEligiblePlanTotals(metrics.eligibleAccountsByPlan);
     validateSnapshotMetrics({ ...metrics, eligibleByPlan });
+
     return {
         schemaVersion: ADMIN_DASHBOARD_SNAPSHOT_SCHEMA_VERSION,
         metricDefinitionVersion: ADMIN_DASHBOARD_METRIC_DEFINITION_VERSION,
@@ -255,18 +277,23 @@ function buildStoredSnapshot(
 function parseStoredSnapshot(document: StoredSnapshotDocument): AdminDashboardHistoryPoint | null {
     try {
         const data = document.data();
+
         const isCurrentVersion = (
             data['schemaVersion'] === ADMIN_DASHBOARD_SNAPSHOT_SCHEMA_VERSION
             && data['metricDefinitionVersion'] === ADMIN_DASHBOARD_METRIC_DEFINITION_VERSION
         );
+
         const isLegacyVersion = (
             data['schemaVersion'] === LEGACY_ADMIN_DASHBOARD_SNAPSHOT_SCHEMA_VERSION
             && data['metricDefinitionVersion'] === LEGACY_ADMIN_DASHBOARD_METRIC_DEFINITION_VERSION
         );
+
         const isPlanVersion = data['schemaVersion'] === 2 && data['metricDefinitionVersion'] === 2;
+
         if (!isCurrentVersion && !isPlanVersion && !isLegacyVersion) {
             throw new Error('Snapshot schema or metric-definition version is unsupported.');
         }
+
         if (data['snapshotDate'] !== document.id || !isUtcDateKey(document.id)) {
             throw new Error('Snapshot date does not match a valid UTC document ID.');
         }
@@ -274,12 +301,15 @@ function parseStoredSnapshot(document: StoredSnapshotDocument): AdminDashboardHi
         const scheduledForMs = toEpochMillis(data['scheduledFor']);
         const computedAtMs = toEpochMillis(data['computedAt']);
         const expireAtMs = toEpochMillis(data['expireAt']);
+
         if (scheduledForMs === null || computedAtMs === null || expireAtMs === null) {
             throw new Error('Snapshot timestamps are invalid.');
         }
+
         if (toUtcDateKey(new Date(scheduledForMs)) !== document.id) {
             throw new Error('Snapshot scheduledFor does not match its UTC date.');
         }
+
         if (
             computedAtMs < scheduledForMs
             || expireAtMs - computedAtMs !== ADMIN_DASHBOARD_SNAPSHOT_RETENTION_DAYS * MILLISECONDS_PER_DAY
@@ -290,6 +320,7 @@ function parseStoredSnapshot(document: StoredSnapshotDocument): AdminDashboardHi
         const usersRecord = requireObject(data['users'], 'users');
         const authRecord = requireObject(data['authActivity'], 'authActivity');
         const cadenceRecord = requireObject(data['subscriptionCadence'], 'subscriptionCadence');
+
         const point: AdminDashboardHistoryPoint = {
             date: document.id,
             computedAt: new Date(computedAtMs).toISOString(),
@@ -323,18 +354,21 @@ function parseStoredSnapshot(document: StoredSnapshotDocument): AdminDashboardHi
             eligibleAccounts: point.authActivity.eligibleAccounts,
             eligibleByPlan: point.authActivity.eligibleByPlan,
         });
+
         return point;
     } catch (error) {
         logger.warn('Skipped malformed admin dashboard snapshot.', {
             snapshotDate: document.id,
             reason: error instanceof Error ? error.message : 'unknown',
         });
+
         return null;
     }
 }
 
 async function captureSnapshot(event: ScheduledEvent): Promise<void> {
     const scheduledForMs = Date.parse(event.scheduleTime);
+
     if (!Number.isFinite(scheduledForMs)) {
         throw new Error('Scheduled admin dashboard snapshot is missing a valid scheduleTime.');
     }
@@ -384,6 +418,7 @@ export const getAdminDashboardHistory = onAdminCall<GetAdminDashboardHistoryRequ
             .endAt(endDate)
             .limit(days)
             .get();
+
         const snapshots = snapshot.docs
             .map((document: StoredSnapshotDocument) => parseStoredSnapshot(document))
             .filter((point): point is AdminDashboardHistoryPoint => point !== null)

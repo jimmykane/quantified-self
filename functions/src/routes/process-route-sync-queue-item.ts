@@ -66,16 +66,19 @@ function normalizeNonEmptyString(value: unknown): string | null {
 
 function sanitizeFileNamePart(value: string | null | undefined): string {
     const normalized = `${value || ''}`.trim().replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/-+/g, '-');
+
     return normalized.replace(/^-|-$/g, '') || 'route';
 }
 
 function buildProviderOriginalFilename(queueItem: RouteSyncQueueItemInterface): string {
     const baseName = sanitizeFileNamePart(queueItem.providerRouteName || queueItem.providerRouteId);
+
     return `${baseName}.gpx`;
 }
 
 function parseProviderErrorPayload(payload: string): { code?: number; message?: string } | null {
     const trimmedPayload = payload.trim();
+
     if (!trimmedPayload.startsWith('{')) {
         return null;
     }
@@ -83,9 +86,11 @@ function parseProviderErrorPayload(payload: string): { code?: number; message?: 
     try {
         const parsedPayload = JSON.parse(trimmedPayload) as { code?: unknown; message?: unknown; error?: unknown };
         const code = typeof parsedPayload.code === 'number' ? parsedPayload.code : undefined;
+
         const message = typeof parsedPayload.message === 'string'
             ? parsedPayload.message
             : (typeof parsedPayload.error === 'string' ? parsedPayload.error : undefined);
+
         return code === undefined && !message ? null : { code, message };
     } catch {
         return null;
@@ -94,6 +99,7 @@ function parseProviderErrorPayload(payload: string): { code?: number; message?: 
 
 function createSuuntoRouteExportProviderError(payload: string): Error | null {
     const providerError = parseProviderErrorPayload(payload);
+
     if (!providerError) {
         return null;
     }
@@ -101,33 +107,40 @@ function createSuuntoRouteExportProviderError(payload: string): Error | null {
     const code = providerError.code;
     const message = providerError.message || 'Unknown provider error';
     const error = new Error(`Suunto route export returned provider error${code ? ` ${code}` : ''}: ${message}`) as Error & { statusCode?: number; code?: string };
+
     if (typeof code === 'number') {
         error.statusCode = code;
     }
+
     if (code === 401) {
         error.code = 'unauthenticated';
     } else if (code === 403) {
         error.code = 'permission-denied';
     }
+
     return error;
 }
 
 async function parseSuuntoRouteGPX(queueItem: RouteSyncQueueItemInterface, gpxContent: string) {
     const providerError = createSuuntoRouteExportProviderError(gpxContent);
+
     if (providerError) {
         throw providerError;
     }
 
     try {
         const routeFile = await parseRoutePayload(Buffer.from(gpxContent, 'utf8'), 'gpx');
+
         if (!routeFile.hasRoutes()) {
             throw new RouteProcessingHttpStatusError(400, 'No routes were found in the Suunto GPX export.');
         }
+
         return routeFile;
     } catch (error) {
         if (error instanceof RouteProcessingHttpStatusError) {
             throw error;
         }
+
         throw new RouteProcessingHttpStatusError(400, getRouteParsingFailureMessage(error, 'gpx'));
     }
 }
@@ -139,16 +152,19 @@ function isUserDeletionGuardReadError(error: unknown): error is UserDeletionGuar
 
 function getStatusCode(error: unknown): number | undefined {
     const directStatusCode = (error as { statusCode?: unknown } | null)?.statusCode;
+
     if (typeof directStatusCode === 'number') {
         return directStatusCode;
     }
 
     const directCode = (error as { code?: unknown } | null)?.code;
+
     if (typeof directCode === 'number') {
         return directCode;
     }
 
     const responseStatusCode = (error as { response?: { statusCode?: unknown } } | null)?.response?.statusCode;
+
     return typeof responseStatusCode === 'number' ? responseStatusCode : undefined;
 }
 
@@ -165,8 +181,10 @@ async function isWebhookRouteCurrentlyListed(params: {
     }
 
     const routeListResult = await listSuuntoRoutes(params.userID, params.context);
+
     const targetAccountWasListed = routeListResult.successfulProviderUserIds
         .includes(params.queueItem.providerUserId);
+
     if (!targetAccountWasListed) {
         throw new Error('Could not confirm the Suunto route against the current connected-account route listing.');
     }
@@ -202,6 +220,7 @@ function toDate(value: unknown): Date | null {
 
     if (hasTimestampToDate(value)) {
         const date = value.toDate();
+
         return isValidDate(date) ? date : null;
     }
 
@@ -209,6 +228,7 @@ function toDate(value: unknown): Date | null {
         const seconds = value.seconds;
         const nanoseconds = typeof value.nanoseconds === 'number' ? value.nanoseconds : 0;
         const date = new Date((seconds * 1000) + Math.trunc(nanoseconds / 1_000_000));
+
         return isValidDate(date) ? date : null;
     }
 
@@ -218,6 +238,7 @@ function toDate(value: unknown): Date | null {
 
     if (typeof value === 'string' && value.trim().length > 0) {
         const parsed = new Date(value);
+
         return Number.isFinite(parsed.getTime()) ? parsed : null;
     }
 
@@ -226,6 +247,7 @@ function toDate(value: unknown): Date | null {
 
 function toTimestampMs(value: unknown): number | null {
     const date = toDate(value);
+
     return date ? date.getTime() : null;
 }
 
@@ -237,6 +259,7 @@ function getRouteSourceRevisionInput(
     sourceProviderUserId?: string;
 } {
     const sourceSummary = getSourceSummary(existingRouteDocument);
+
     return {
         sourceProviderRouteId: normalizeNonEmptyString(sourceSummary?.providerRouteId) || queueItem.providerRouteId,
         sourceProviderUserId: normalizeNonEmptyString(sourceSummary?.providerUserId) || undefined,
@@ -255,6 +278,7 @@ async function requireActiveSuuntoRouteSource(
         userID,
         providerUserId,
     );
+
     if (sourceLifecycle.status === 'disconnect_pending') {
         throw new ProviderPendingDisconnectError(
             userID,
@@ -262,14 +286,17 @@ async function requireActiveSuuntoRouteSource(
             'route_sync_source_guard',
         );
     }
+
     if (sourceLifecycle.status !== 'active' || !sourceLifecycle.fence) {
         throw new HttpsError('unauthenticated', 'Authentication failed. Please re-connect your Suunto account.');
     }
 
     const context = await createSuuntoRouteUploadContext(userID);
+
     if (!context.userNames.includes(providerUserId)) {
         throw new HttpsError('unauthenticated', 'The source Suunto account is no longer connected.');
     }
+
     return {
         context,
         lifecycleFence: sourceLifecycle.fence,
@@ -290,6 +317,7 @@ async function assertSuuntoRouteSourceAuthorizedInTransaction(params: {
         params.providerUserId,
         params.expectedFence,
     );
+
     if (sourceLifecycle.status === 'disconnect_pending') {
         throw new ProviderPendingDisconnectError(
             params.userID,
@@ -297,6 +325,7 @@ async function assertSuuntoRouteSourceAuthorizedInTransaction(params: {
             'route_sync_persistence_guard',
         );
     }
+
     if (sourceLifecycle.status !== 'active') {
         throw new HttpsError('unauthenticated', 'The source Suunto account lifecycle changed during route import.');
     }
@@ -312,6 +341,7 @@ async function enqueueRouteDeliveryForSavedSuuntoRoute(params: {
     // Recheck immediately before creating downstream work. The source can be
     // disconnected after this worker imports or reads an unchanged route.
     await currentHistoryExecution()?.beforeRequest();
+
     const sourceAuthorization = await requireActiveSuuntoRouteSource(
         params.userID,
         params.queueItem.providerUserId,
@@ -320,6 +350,7 @@ async function enqueueRouteDeliveryForSavedSuuntoRoute(params: {
     try {
         const sourceSummary = getSourceSummary(params.existingRouteDocument);
         const providerInput = getRouteSourceRevisionInput(params.existingRouteDocument, params.queueItem);
+
         const sourceRevisionKey = buildRouteDeliverySourceRevisionKeyForRouteSource({
             sourceServiceName: params.queueItem.sourceServiceName,
             sourceSummary,
@@ -328,6 +359,7 @@ async function enqueueRouteDeliveryForSavedSuuntoRoute(params: {
             routeImportedAt: params.existingRouteDocument?.importedAt || params.fallbackUpdatedAt,
             fallbackRouteID: params.routeID,
         });
+
         await enqueueRouteDeliverySyncJobsForImportedRoute({
             userID: params.userID,
             savedRouteID: params.routeID,
@@ -349,6 +381,7 @@ async function getExistingRouteDocument(
     routeID: string,
 ): Promise<FirestoreRouteJSON | null> {
     const routeSnapshot = await admin.firestore().doc(`users/${userID}/routes/${routeID}`).get();
+
     if (!routeSnapshot.exists) {
         return null;
     }
@@ -361,12 +394,14 @@ function hasMatchingProviderSource(
     queueItem: RouteSyncQueueItemInterface,
 ): boolean {
     const sourceSummary = getSourceSummary(existingRouteDocument);
+
     if (normalizeNonEmptyString(sourceSummary?.sourceServiceName) !== queueItem.sourceServiceName
         || normalizeNonEmptyString(sourceSummary?.providerRouteId) !== queueItem.providerRouteId) {
         return false;
     }
 
     const currentProviderUserId = normalizeNonEmptyString(sourceSummary?.providerUserId);
+
     return !currentProviderUserId || currentProviderUserId === queueItem.providerUserId;
 }
 
@@ -381,12 +416,14 @@ function shouldSkipUnchangedProviderRoute(
     const sourceSummary = getSourceSummary(existingRouteDocument);
     const existingModifiedAtMs = toTimestampMs(sourceSummary?.modifiedAt);
     const incomingModifiedAtMs = toTimestampMs(queueItem.providerRouteModifiedAt);
+
     if (existingModifiedAtMs === null || incomingModifiedAtMs === null || existingModifiedAtMs < incomingModifiedAtMs) {
         return false;
     }
 
     const incomingProviderRouteName = normalizeNonEmptyString(queueItem.providerRouteName);
     const existingProviderRouteName = normalizeNonEmptyString(sourceSummary?.providerRouteName);
+
     return !incomingProviderRouteName || incomingProviderRouteName === existingProviderRouteName;
 }
 
@@ -397,13 +434,16 @@ function getExistingOriginalRouteFile(
         && existingRouteDocument.originalFiles.length > 0
         ? existingRouteDocument.originalFiles
         : [existingRouteDocument?.originalFile];
+
     const originalFile = candidates.find(file => normalizeNonEmptyString(file?.path));
     const path = normalizeNonEmptyString(originalFile?.path);
+
     if (!path) {
         return null;
     }
 
     const bucket = normalizeNonEmptyString(originalFile?.bucket);
+
     return {
         path,
         ...(bucket ? { bucket } : {}),
@@ -422,15 +462,18 @@ async function hasUnchangedStoredProviderRoute(params: {
     }
 
     const incomingProviderRouteName = normalizeNonEmptyString(params.queueItem.providerRouteName);
+
     const existingProviderRouteName = normalizeNonEmptyString(
         getSourceSummary(params.existingRouteDocument)?.providerRouteName,
     );
+
     if (incomingProviderRouteName && incomingProviderRouteName !== existingProviderRouteName) {
         return false;
     }
 
     const originalFile = getExistingOriginalRouteFile(params.existingRouteDocument);
     const expectedPathPrefix = `users/${params.userID}/routes/${params.routeID}/`;
+
     if (!originalFile || !originalFile.path.startsWith(expectedPathPrefix)) {
         return false;
     }
@@ -439,7 +482,9 @@ async function hasUnchangedStoredProviderRoute(params: {
         const bucket = originalFile.bucket
             ? admin.storage().bucket(originalFile.bucket)
             : admin.storage().bucket();
+
         const [storedContent] = await bucket.file(originalFile.path).download();
+
         return hasSameSuuntoRouteContent(storedContent, params.incomingContent);
     } catch (error) {
         if (getStatusCode(error) === 404) {
@@ -447,6 +492,7 @@ async function hasUnchangedStoredProviderRoute(params: {
             // the normal guarded replacement so the route can self-repair.
             return false;
         }
+
         throw error;
     }
 }
@@ -456,6 +502,7 @@ function resolveImportedAt(
     fallbackImportedAt: Date,
 ): Date {
     const sourceSummary = getSourceSummary(existingRouteDocument);
+
     return toDate(sourceSummary?.importedAt)
         || toDate(existingRouteDocument?.importedAt)
         || fallbackImportedAt;
@@ -463,6 +510,7 @@ function resolveImportedAt(
 
 function isProviderAuthRequiredError(error: unknown): boolean {
     const code = `${(error as { code?: unknown } | null)?.code || ''}`.trim().toLowerCase();
+
     return code === 'unauthenticated'
         || code === 'permission-denied'
         || code === 'functions/unauthenticated'
@@ -485,6 +533,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
     }
 
     const userID = `${queueItem.firebaseUserID || ''}`.trim();
+
     if (!userID) {
         return moveToDeadLetterQueue(queueItem, new Error('Route sync queue item is missing firebaseUserID.'), undefined, 'MISSING_FIREBASE_UID');
     }
@@ -493,6 +542,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
         const sourceAuthorization = await requireActiveSuuntoRouteSource(userID, queueItem.providerUserId);
         const routeID = await buildSourceRouteID(queueItem.sourceServiceName, queueItem.providerRouteId);
         const existingRouteDocument = await getExistingRouteDocument(userID, routeID);
+
         if (!(await isWebhookRouteCurrentlyListed({
             userID,
             context: sourceAuthorization.context,
@@ -504,6 +554,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
                 ...(existingRouteDocument ? { resultRouteId: routeID } : {}),
             });
         }
+
         if (shouldSkipUnchangedProviderRoute(existingRouteDocument, queueItem)) {
             await enqueueRouteDeliveryForSavedSuuntoRoute({
                 userID,
@@ -511,6 +562,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
                 queueItem,
                 existingRouteDocument,
             });
+
             return markQueueItemSkipped(queueItem, undefined, 'provider_route_up_to_date', {
                 resultRouteId: routeID,
                 resultStatus: 'skipped',
@@ -522,6 +574,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
             context: sourceAuthorization.context,
             providerUserId: queueItem.providerUserId,
         });
+
         const routeFile = await parseSuuntoRouteGPX(queueItem, gpxContent);
 
         routeFile.setID(routeID);
@@ -529,6 +582,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
 
         const importedAt = new Date();
         const originalContent = Buffer.from(gpxContent, 'utf8');
+
         const originalFile: OriginalRouteFile = {
             data: originalContent,
             extension: 'gpx',
@@ -549,6 +603,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
                 queueItem,
                 existingRouteDocument,
             });
+
             return markQueueItemSkipped(queueItem, undefined, 'provider_route_content_unchanged', {
                 resultRouteId: routeID,
                 resultStatus: 'skipped',
@@ -601,6 +656,7 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
         });
     } catch (error) {
         if (error instanceof HistoryLifecycleChangedError) throw error;
+
         if (error instanceof SyncedRouteLimitExceededError) {
             return markQueueItemSkipped(queueItem, undefined, 'route_limit_exceeded', {
                 resultStatus: 'skipped',

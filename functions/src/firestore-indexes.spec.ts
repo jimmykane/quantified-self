@@ -29,12 +29,14 @@ interface FirestoreIndexesConfig {
 
 function loadFirestoreIndexes(): FirestoreIndexesConfig {
     const firestoreIndexesPath = resolve(__dirname, '../../firestore.indexes.json');
+
     return JSON.parse(readFileSync(firestoreIndexesPath, 'utf8')) as FirestoreIndexesConfig;
 }
 
 describe('firestore indexes', () => {
     it('keeps large Training history payloads unindexed and cleanup retries queryable', () => {
         const config = loadFirestoreIndexes();
+
         for (const [collectionGroup, fieldPath] of [
             ['scheduledWorkouts', 'structure'],
             ['revisions', 'snapshot'],
@@ -45,6 +47,7 @@ describe('firestore indexes', () => {
         ]) {
             expect(config.fieldOverrides).toContainEqual({ collectionGroup, fieldPath, ttl: false, indexes: [] });
         }
+
         for (const collectionGroup of ['trainingCleanupJobs', 'planDeletionLocks']) {
             expect(config.fieldOverrides.filter(field => field.collectionGroup === collectionGroup
                 && field.fieldPath === 'nextAttemptAtMs')).toEqual([{
@@ -59,6 +62,7 @@ describe('firestore indexes', () => {
                 ],
             }]);
         }
+
         expect(config.indexes).toContainEqual({
             collectionGroup: 'scheduledWorkouts', queryScope: 'COLLECTION', density: 'SPARSE_ALL',
             fields: [
@@ -70,8 +74,10 @@ describe('firestore indexes', () => {
     });
     it('does not declare a composite for a single ascending or descending field with its implicit document path', () => {
         const config = loadFirestoreIndexes();
+
         for (const index of config.indexes) {
             const [field, documentPath] = index.fields;
+
             if (index.fields.length === 2 && documentPath.fieldPath === '__name__') {
                 expect(field.order === documentPath.order && field.order !== undefined).toBe(false);
             }
@@ -106,6 +112,7 @@ describe('firestore indexes', () => {
         expect(config.indexes).toContainEqual({ collectionGroup: 'timelineNotes', queryScope: 'COLLECTION', density: 'SPARSE_ALL', fields: [
             { fieldPath: 'endDate', order: 'ASCENDING' }, { fieldPath: 'startDate', order: 'ASCENDING' }, { fieldPath: '__name__', order: 'ASCENDING' },
         ] });
+
         for (const fieldPath of ['title', 'details']) expect(config.fieldOverrides).toContainEqual({ collectionGroup: 'timelineNotes', fieldPath, indexes: [] });
     });
     it('indexes manual Health references by source type, metric, and date before the Training read cap', () => {
@@ -148,6 +155,7 @@ describe('firestore indexes', () => {
 
     it('keeps unresolved route-original reservations queryable and out of TTL cleanup', () => {
         const config = loadFirestoreIndexes();
+
         const cleanupOverrides = config.fieldOverrides.filter(field => (
             field.collectionGroup === 'routeOriginalFileCleanup'
         ));
@@ -196,6 +204,7 @@ describe('firestore indexes', () => {
             ttl: true,
             indexes: [],
         });
+
         for (const fieldPath of ['version', 'destinationServiceName', 'fingerprintKind', 'recordedAt']) {
             expect(config.fieldOverrides).toContainEqual({
                 collectionGroup: 'activitySyncOutboundFingerprints',
@@ -213,6 +222,7 @@ describe('firestore indexes', () => {
             index.collectionGroup.startsWith('wahooAPI')
             || index.fields.some(field => field.fieldPath === 'wahooUserID')
         ));
+
         expect(wahooIndexes).toHaveLength(6);
         expect(wahooIndexes).toEqual(expect.arrayContaining([
             {
@@ -363,6 +373,7 @@ describe('firestore indexes', () => {
 
     it('exempts event and activity payloads and internal metadata fields individually', () => {
         const { fieldOverrides } = loadFirestoreIndexes();
+
         const exemptions = {
             events: ['originalFile', 'originalFiles', 'powerCurve'],
             activities: ['creator', 'events', 'intensityZones', 'laps', 'powerCurve', 'swimLengths'],
@@ -371,8 +382,10 @@ describe('firestore indexes', () => {
                 'sourceDigest', 'sourceRevision', 'sourceWriteId', 'sourceWritePending', 'targetSportsLibVersion', 'version',
             ],
         };
+
         for (const [collectionGroup, fieldPaths] of Object.entries(exemptions)) {
             expect(fieldOverrides).not.toContainEqual(expect.objectContaining({ collectionGroup, fieldPath: '*' }));
+
             for (const fieldPath of fieldPaths) {
                 expect(fieldOverrides).toContainEqual({ collectionGroup, fieldPath, indexes: [] });
             }
@@ -388,8 +401,10 @@ describe('firestore indexes', () => {
         ] },
     ])('preserves collection-scoped lookups on $collectionGroup', ({ collectionGroup, fieldPaths }) => {
         const { fieldOverrides } = loadFirestoreIndexes();
+
         for (const fieldPath of fieldPaths) {
             const override = fieldOverrides.find(field => field.collectionGroup === collectionGroup && field.fieldPath === fieldPath);
+
             // Without an explicit index list these fields inherit the collection defaults.
             if (override?.indexes !== undefined) {
                 expect(override.indexes, `${collectionGroup}.${fieldPath}`).toEqual(expect.arrayContaining([
@@ -526,6 +541,7 @@ describe('firestore indexes', () => {
             ttl: true,
             indexes: [],
         });
+
         for (const fieldPath of [
             'version',
             'conversationId',
@@ -594,6 +610,7 @@ describe('firestore indexes', () => {
                 indexes: [],
             });
         }
+
         expect(config.fieldOverrides).toContainEqual({
             collectionGroup: 'aiInsightsPromptRepairs',
             fieldPath: 'expireAt',
@@ -646,6 +663,7 @@ describe('firestore indexes', () => {
 
     it('does not index internal MCP grant-coordination fields that are read only by document ID', () => {
         const config = loadFirestoreIndexes();
+
         const unindexedFields = [
             ['mcpOAuthAuthorizationCodes', 'clientName'],
             ['mcpOAuthAuthorizationCodes', 'redirectHost'],
@@ -902,14 +920,29 @@ describe('firestore indexes', () => {
         ))).toBe(false);
     });
 
-    it('does not index the internal Sports Lib sleep aggregate envelope', () => {
+    it('exempts only Sleep payloads while retaining provider and time queries', () => {
         const config = loadFirestoreIndexes();
+        const overrides = config.fieldOverrides.filter(field => field.collectionGroup === 'sleepSessions');
 
-        expect(config.fieldOverrides).toContainEqual({
+        const payloads = [
+            'sportsLibData', 'stages', 'respirationSamples', 'spo2Samples', 'hrvSamples', 'providerFields', 'score',
+        ];
+
+        // Keep automatic ordering for startTimeMs, endTimeMs, sleepDate and source.provider.
+        expect(overrides).toHaveLength(payloads.length);
+
+        for (const fieldPath of payloads) {
+            expect(overrides).toContainEqual({ collectionGroup: 'sleepSessions', fieldPath, ttl: false, indexes: [] });
+        }
+
+        expect(config.indexes).toContainEqual({
             collectionGroup: 'sleepSessions',
-            fieldPath: 'sportsLibData',
-            ttl: false,
-            indexes: [],
+            queryScope: 'COLLECTION',
+            fields: [
+                { fieldPath: 'source.provider', order: 'ASCENDING' },
+                { fieldPath: 'sleepDate', order: 'ASCENDING' },
+                { fieldPath: '__name__', order: 'ASCENDING' },
+            ],
         });
     });
 
@@ -996,6 +1029,7 @@ describe('inactivity retention indexes', () => {
             ]) }),
             { collectionGroup: 'inactivityRetention', fieldPath: 'expireAt', ttl: true, indexes: [] },
         ]));
+
         for (const [collectionGroup, fields] of [['stripeBillingJobs', ['uid', 'state']], ['userDeletionTombstones', ['source', 'cleanupStatus']]]) {
             expect(configuration.indexes).toContainEqual({ collectionGroup, queryScope: 'COLLECTION',
                 fields: (fields as string[]).map(fieldPath => ({ fieldPath, order: 'ASCENDING' })) });

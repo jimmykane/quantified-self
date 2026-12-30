@@ -6,6 +6,7 @@ import { DeferredQueueReleaseIncompleteError } from './queue/pending-disconnect-
 import { RouteRestoreQueueReleaseIncompleteError } from './queue/sync-route-eligibility';
 import { ServiceRecoveryDeferredError } from './shared/service-recovery-deferral';
 import { notifyConnectionAfterTransition } from './web-push/connection-admission';
+
 vi.mock('./web-push/connection-admission', () => ({ notifyConnectionAfterTransition: vi.fn().mockResolvedValue(undefined) }));
 
 const hoisted = vi.hoisted(() => ({
@@ -173,9 +174,11 @@ describe('service-connection-meta', () => {
       set: hoisted.metaSet,
       get: (target: unknown) => {
         if (target === hoisted.refreshTokenRef) return hoisted.refreshTokenGet();
+
         if ((target as { path?: string } | null)?.path === hoisted.tokenRootRef.path) {
           return hoisted.tokenRootGet();
         }
+
         return hoisted.metaGet();
       },
     }));
@@ -330,6 +333,7 @@ describe('service-connection-meta', () => {
   it('creates accepted history in the connected-state transaction and omits jobs for unchecked clients', async () => {
     const context = { requested: true, rangePreset: '2_years' as const, runId: '11111111-1111-4111-8111-111111111111', tokenPath: 'private/owner/tokens/account',
       rootPath: 'private/owner', providerUserId: 'account', credentialGeneration: 'credential' };
+
     await expect(markServiceConnected('user-1', ServiceNames.WahooAPI, 'account', undefined, undefined, context)).resolves.toBe(true);
     expect(hoisted.historyCreate).toHaveBeenCalledTimes(1);
     const run = hoisted.historyCreate.mock.calls[0][1];
@@ -825,6 +829,7 @@ describe('service-connection-meta', () => {
       'user-1',
       ServiceNames.WahooAPI,
     );
+
     await expect(work).rejects.toThrow('disconnect is still active');
     await expect(work).rejects.toBeInstanceOf(ServiceRecoveryDeferredError);
 
@@ -1049,9 +1054,11 @@ describe('service-connection-meta', () => {
       ServiceNames.WahooAPI,
       expect.objectContaining({ clearRouteRestoreMarker: true }),
     );
+
     const parkingBarrierCallIndex = hoisted.metaSet.mock.calls.findIndex(
       call => (call[1] as Record<string, unknown>)?.routeRestoreParkingClosed === true,
     );
+
     expect(parkingBarrierCallIndex).toBeGreaterThanOrEqual(0);
     expect(hoisted.restoreActivitySyncRoutesForPendingDisconnectClear.mock.invocationCallOrder[0])
       .toBeLessThan(hoisted.metaSet.mock.invocationCallOrder[parkingBarrierCallIndex]);
@@ -1068,6 +1075,7 @@ describe('service-connection-meta', () => {
       exists: true,
       data: () => {
         const connectedPayload = hoisted.metaSet.mock.calls[0]?.[1] as Record<string, unknown> | undefined;
+
         return {
           connectionState: 'connected',
           connectionStateGeneration: connectedPayload?.connectionStateGeneration,
@@ -1162,6 +1170,7 @@ describe('service-connection-meta', () => {
         failMarkerClear = false;
         throw new Error('marker cleanup write failed');
       }
+
       return persistMeta?.(ref, data);
     });
 
@@ -1273,6 +1282,7 @@ describe('service-connection-meta', () => {
           disconnectOperationLeaseExpiresAt: Date.now() + 60_000,
         }),
       });
+
       return 0;
     });
 
@@ -1469,6 +1479,7 @@ describe('service-connection-meta', () => {
       wahooReconnectReleaseAttemptCount: 2,
       wahooReconnectReleaseConnectionGeneration: 'new-connection-generation',
     };
+
     hoisted.metaData = { ...currentMeta };
 
     await expect(clearServiceConnectionState('user-1', ServiceNames.WahooAPI, {

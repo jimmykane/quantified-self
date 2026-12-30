@@ -39,7 +39,9 @@ export type SuuntoGuideConditionV1 =
 export type SuuntoGuideFieldV1 = SuuntoSwimmingField;
 
 export type SuuntoGuideLiveFieldType = 'heartRate' | 'power' | 'pace' | 'speed' | 'cadence';
+
 type GuidePresentation = 'legacy-v2' | 'live-v3' | 'block-pace-v4' | 'sport-screens-v5' | 'early-lap-v6' | 'pool-swolf-v7' | 'pool-screens-v9' | 'swim-rest-v10' | 'manual-instructions-v11';
+
 function supportsEarlyLap(presentation: GuidePresentation): boolean {
     return presentation === 'early-lap-v6' || presentation === 'pool-swolf-v7' || presentation === 'pool-screens-v9' || presentation === 'swim-rest-v10' || presentation === 'manual-instructions-v11';
 }
@@ -142,7 +144,9 @@ export function suuntoGuideActivityIdsForSport(
     sport: ActivityTypes,
 ): SuuntoGuideActivityIdV1[] {
     const activities = SUUNTO_GUIDE_ACTIVITY_IDS_BY_SPORT.get(plannedWorkoutSportAliasV1('suunto', sport));
+
     if (!activities) throw new Error(`Unsupported Suunto Guide sport: ${sport}.`);
+
     return [...activities];
 }
 
@@ -158,6 +162,7 @@ function generatedWatchSubtitle(name: string): string {
     if (codePointLength(name) <= 23) return name;
     const prefix = truncateCodePoints(name, 20);
     const boundary = prefix.lastIndexOf(' ');
+
     return `${(boundary > 0 ? prefix.slice(0, boundary) : prefix).trimEnd()}...`;
 }
 
@@ -167,22 +172,28 @@ function usesCharactersOutsideSuuntoMinimum(value: string): boolean {
 
 function normalizedRequiredText(value: string, label: string): string {
     const normalized = value.trim();
+
     if (normalized.length === 0) throw new Error(`${label} must not be empty.`);
+
     return normalized;
 }
 
 function validateGuideUrl(value: string): string {
     const normalized = normalizedRequiredText(value, 'Suunto Guide URL');
     let url: URL;
+
     try {
         url = new URL(normalized);
     } catch {
         throw new Error('Suunto Guide URL must be a valid HTTP or HTTPS URL.');
     }
+
     if (!['http:', 'https:'].includes(url.protocol)) {
         throw new Error('Suunto Guide URL must be a valid HTTP or HTTPS URL.');
     }
+
     if (normalized.length > 256) throw new Error('Suunto Guide URL must not exceed 256 characters.');
+
     return normalized;
 }
 
@@ -228,6 +239,7 @@ function purposeTitle(purpose: WorkoutStepPurposeV1): string {
 
 function endingFields(ending: WorkoutEndingV1, presentation: GuidePresentation): SuuntoGuideFieldV1[] {
     const title = presentation === 'legacy-v2' ? 'Remaining' : 'Remain';
+
     switch (ending.kind) {
         case 'time':
             return [{ type: 'stepDurationCountdown', value: ending.seconds, title: presentation === 'pool-screens-v9' ? 'Time rem' : title }];
@@ -257,6 +269,7 @@ function endingCondition(ending: WorkoutEndingV1): SuuntoGuideConditionV1 {
 
 function absoluteTargetValues(target: WorkoutTargetV1): { minimum: number; maximum: number } {
     if (target.mode === 'garmin-zone') throw new Error('Garmin power zones cannot be converted to watts.');
+
     if (target.mode === 'absolute') {
         switch (target.kind) {
             case 'heart-rate': return { minimum: target.minimumBpm, maximum: target.maximumBpm };
@@ -271,6 +284,7 @@ function absoluteTargetValues(target: WorkoutTargetV1): { minimum: number; maxim
     }
 
     const scale = (value: number, percent: number): number => value * percent / 100;
+
     switch (target.kind) {
         case 'heart-rate':
             return {
@@ -298,6 +312,7 @@ function absoluteTargetValues(target: WorkoutTargetV1): { minimum: number; maxim
 function targetToSuunto(target: WorkoutTargetV1, presentation: GuidePresentation): SuuntoGuideFieldV1 {
     const values = absoluteTargetValues(target);
     const legacy = presentation === 'legacy-v2';
+
     switch (target.kind) {
         case 'heart-rate':
             return {
@@ -331,9 +346,11 @@ function collectStepIssues(
 ): void {
     const visit = (step: WorkoutStepV1, path: string): void => {
         const note = step.note ? watchText(step.note) : '';
+
         if (codePointLength(note) > 54) {
             addTruncationIssue(issues, `${path}.note`, 'Suunto step text', 54);
         }
+
         if (codePointLength(note) > 40 && (step.targets.length > 0 || step.ending.kind !== 'manual')) {
             issues.push({
                 severity: 'degraded',
@@ -342,10 +359,12 @@ function collectStepIssues(
                 message: 'Suunto cannot show other fields alongside text longer than 40 characters.',
             });
         }
+
         if (note) addCharacterSetIssue(issues, `${path}.note`, note, 'Step instruction');
         step.targets.forEach((target, targetIndex) => {
             if (target.kind !== 'heart-rate') return;
             const values = absoluteTargetValues(target);
+
             if (!Number.isInteger(values.minimum) || !Number.isInteger(values.maximum)) {
                 issues.push({
                     severity: 'degraded',
@@ -360,27 +379,34 @@ function collectStepIssues(
     structure.nodes.forEach((node, nodeIndex) => {
         if (node.kind === 'step') {
             visit(node, `$.nodes[${nodeIndex}]`);
+
             return;
         }
+
         node.steps.forEach((step, stepIndex) => visit(step, `$.nodes[${nodeIndex}].steps[${stepIndex}]`));
     });
 }
 
 function sportReadingField(type: SuuntoGuideReadingType | 'workoutDistance', sport: ActivityTypes, presentation: GuidePresentation): SuuntoGuideFieldV1 {
     if (type === 'workoutDistance') return { type: 'distance', title: 'Total', window: 'workout' };
+
     if (type === 'distance' || type === 'duration') {
         return { type, title: type === 'distance' ? 'Swum' : 'Elapsed', window: 'step' };
     }
+
     if (type === 'strokeRate' || type === 'swolf' || ((type === 'pace' || type === 'power') && isSuuntoGuideManualLapAverageV1(type, sport))) {
         // Multi-field titles should be below nine characters. Keep the original
         // v7 label frozen so uncertain older sends retain their exact digest.
         const swolfTitle = presentation === 'pool-screens-v9' ? 'AvgSWOLF' : 'Avg SWOLF';
+
         return { type, title: type === 'pace' ? 'Avg pace' : type === 'power' ? 'Avg pwr' : type === 'swolf' ? swolfTitle : 'Avg strk',
             window: 'manualLap', aggregate: 'average' };
     }
+
     const titles: Record<SuuntoGuideLiveFieldType, string> = {
         heartRate: 'HR', power: 'Power', pace: 'Pace', speed: 'Speed', cadence: 'Cadence',
     };
+
     return { type, title: titles[type] };
 }
 
@@ -388,12 +414,16 @@ function notificationText(step: WorkoutStepV1, presentation: GuidePresentation):
     // Authored instructions take priority; keep their existing font adaptation
     // and loss review. Generated text is not translated or unit-converted by the watch.
     if (step.note) return truncateCodePoints(watchText(step.note), 54);
+
     if (step.ending.kind === 'manual' && presentation === 'manual-instructions-v11') return step.purpose === 'rest'
         ? 'Rest now. Press Lap to finish this rest.' : 'Press Lap to finish this interval.';
+
     if (step.ending.kind === 'manual') return presentation === 'swim-rest-v10'
         ? step.purpose === 'rest' ? 'Rest now. Press Lap to finish this rest.' : 'Swim now. Press Lap to finish this interval.'
         : 'Press lap when ready';
+
     if (step.ending.kind === 'distance') return allowsEarlyLapV1(step.ending) ? 'Distance limit or press lap' : 'Follow distance countdown';
+
     if (step.ending.kind === 'time') {
         // Time has no metric/imperial preference. Use the shared Sports Lib
         // display (with seconds), not compactDuration, which omits partial minutes.
@@ -402,15 +432,19 @@ function notificationText(step: WorkoutStepV1, presentation: GuidePresentation):
         if (!Number.isSafeInteger(step.ending.seconds) || step.ending.seconds >= 24 * 60 * 60) {
             return allowsEarlyLapV1(step.ending) ? 'Time limit or press lap' : 'Follow time countdown';
         }
+
         try {
             const duration = resolveUnitAwareDisplayStat(new DataDuration(step.ending.seconds))?.text;
             const prefix = step.purpose === 'recovery' ? 'Recover for' : step.purpose === 'rest' ? 'Rest for' : 'For';
             const text = duration ? watchText(`${prefix} ${duration}${allowsEarlyLapV1(step.ending) ? ' or press lap' : ''}`) : '';
+
             // Do not truncate a generated number into a different duration.
             if (text && codePointLength(text) <= 54) return text;
         } catch { /* Optional notification wording must not block a valid countdown. */ }
+
         return allowsEarlyLapV1(step.ending) ? 'Time limit or press lap' : 'Follow time countdown';
     }
+
     // Unsupported endings are rejected by endingFields/endingCondition before
     // notification generation; this does not add a provider capability.
     return 'Follow step instructions';
@@ -421,14 +455,17 @@ function stepToSuunto(step: WorkoutStepV1, sport: ActivityTypes, presentation: G
     // progress and v7 open-water Work/recovery fields, including countdown labels.
     const fieldPresentation = presentation === 'manual-instructions-v11' ? 'pool-swolf-v7' : presentation === 'swim-rest-v10'
         ? sport === ActivityTypes.Swimming ? 'pool-screens-v9' : 'pool-swolf-v7' : presentation;
+
     const fields = [
         ...endingFields(step.ending, fieldPresentation),
         ...step.targets.map(target => targetToSuunto(target, presentation)),
     ];
+
     if (step.note) {
         const maximum = fields.length > 0 ? 40 : 54;
         fields.push({ type: 'text', value: truncateCodePoints(watchText(step.note), maximum) });
     }
+
     if (fields.length === 0 && fieldPresentation !== 'pool-screens-v9'
         && !(presentation === 'swim-rest-v10' && step.purpose === 'rest')) fields.push({ type: 'text',
             value: presentation === 'manual-instructions-v11' ? 'Lap to finish' : 'Press lap' });
@@ -437,9 +474,11 @@ function stepToSuunto(step: WorkoutStepV1, sport: ActivityTypes, presentation: G
         const defaults = sportLiveFields(sport);
         const primary = step.targets.length > 0 ? measuredTarget(step.targets[0], sport) : defaults[0];
         const candidates = [...new Set([...(primary ? [primary] : []), 'heartRate' as const, ...defaults])];
+
         const titles: Record<SuuntoGuideLiveFieldType, string> = {
             heartRate: 'HR', power: 'Power', pace: 'Pace', speed: 'Speed', cadence: 'Cadence',
         };
+
         const live: SuuntoGuideFieldV1[] = presentation === 'swim-rest-v10'
             ? suuntoGuideSwimScreenReadingsV1(step, sport).map(type => sportReadingField(type, sport, fieldPresentation))
             : presentation === 'pool-screens-v9'
@@ -450,6 +489,7 @@ function stepToSuunto(step: WorkoutStepV1, sport: ActivityTypes, presentation: G
             .map(type => type === 'pace' && presentation === 'block-pace-v4'
                 ? { type, title: 'Avg pace', window: 'manualLap', aggregate: 'average' }
                 : { type, title: titles[type] });
+
         // The first measured field is the watch's primary reading. Keep the
         // countdown next, and never evict an authored target or instruction.
         fields.unshift(...live.slice(0, 1));
@@ -474,6 +514,7 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
     forceManualLapBoundaries = false): SuuntoGuideStepV1[] {
     const steps: SuuntoGuideStepV1[] = structure.nodes.map(node => {
         if (node.kind === 'step') return stepToSuunto(node, structure.sport, presentation);
+
         return {
             type: 'repeat',
             times: node.count,
@@ -481,6 +522,7 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
             // even though its schema describes step ids as optional.
             steps: node.steps.map(step => {
                 const fieldsStep = stepToSuunto(step, structure.sport, presentation);
+
                 return {
                     type: fieldsStep.type,
                     title: fieldsStep.title,
@@ -491,10 +533,12 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
             }),
         };
     });
+
     if (presentation !== 'legacy-v2') steps.push({
         type: 'fields', title: 'Complete', fields: [{ type: 'text', value: 'Guide complete' }],
         notification: { title: 'Complete', text: 'Guide complete' },
     });
+
     // Presentation-only upgrades must not change recorded lap boundaries, even
     // when a rest screen no longer displays its freshly reset lap averages.
     const usesLapAverages = presentation === 'pool-screens-v9' || presentation === 'swim-rest-v10' ? structure.nodes.some(node =>
@@ -502,6 +546,7 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
             .some(type => isSuuntoGuideManualLapAverageV1(type, structure.sport)))) : steps.some(node =>
         (node.type === 'repeat' ? node.steps : [node]).some(step =>
             step.fields.some(field => 'window' in field && field.window === 'manualLap')));
+
     if (!['block-pace-v4', 'sport-screens-v5', 'early-lap-v6', 'pool-swolf-v7', 'pool-screens-v9', 'swim-rest-v10', 'manual-instructions-v11'].includes(presentation)
         || (!usesLapAverages && !forceManualLapBoundaries)) return steps;
 
@@ -516,19 +561,23 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
     const withBoundary = <T extends SuuntoGuideFieldsStepV1>(step: T, previous: WorkoutEndingV1 | null) => ({
         ...step, ...(previous && previous.kind !== 'manual' ? { createManualLap: true as const } : {}),
     });
+
     const bounded: SuuntoGuideStepV1[] = [];
     let previous: WorkoutEndingV1 | null = null;
     structure.nodes.forEach((node, index) => {
         const mapped = steps[index];
+
         if (node.kind === 'step' && mapped.type === 'fields') {
             bounded.push(withBoundary(mapped, previous));
             previous = node.ending;
         } else if (node.kind === 'repeat' && mapped.type === 'repeat') {
             const pass = (prior: WorkoutEndingV1 | null) => mapped.steps.map((step, childIndex) =>
                 withBoundary(step, childIndex === 0 ? prior : node.steps[childIndex - 1].ending));
+
             const last = node.steps[node.steps.length - 1].ending;
             const firstPass = pass(previous);
             const subsequentPass = pass(last);
+
             // Native repeats reuse one child definition. Only split off the
             // first pass when its incoming lap boundary differs from the wrap.
             // Two bounded repeat containers avoid expanding up to 100 passes.
@@ -542,6 +591,7 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
     // Close the final automatic block in the recorded laps. A lap-ended final
     // block is already closed by the button; completion adds no timed exercise.
     bounded.push(withBoundary(steps[steps.length - 1] as SuuntoGuideFieldsStepV1, previous));
+
     return bounded;
 }
 
@@ -551,15 +601,19 @@ function structureToSteps(structure: WorkoutStructureV1, presentation: GuidePres
 function earlyLapBoundarySteps(structure: WorkoutStructureV1, presentation: GuidePresentation): SuuntoGuideFieldsStepV1[] {
     const authored = structure.nodes.flatMap(node => node.kind === 'step' ? [node]
         : Array.from({ length: node.count }, () => node.steps).flat());
+
     const id = (index: number, button = false) => `qs-boundary-${index}-${button ? 'lap' : 'auto'}`;
     const output: SuuntoGuideFieldsStepV1[] = [];
+
     for (let index = 0; index <= authored.length; index++) {
         const previous = authored[index - 1]?.ending;
         const step = authored[index];
+
         const base: SuuntoGuideFieldsStepV1 = step ? stepToSuunto(step, structure.sport, presentation) : {
             type: 'fields', title: 'Complete', fields: [{ type: 'text', value: 'Guide complete' }],
             notification: { title: 'Complete', text: 'Guide complete' },
         };
+
         if (step) base.transitions = allowsEarlyLapV1(step.ending) ? [
             // First matching transition wins, including simultaneous limit + button.
             { condition: { type: 'manualLap' }, stepId: id(index + 1, true) },
@@ -567,8 +621,10 @@ function earlyLapBoundarySteps(structure: WorkoutStructureV1, presentation: Guid
         ] : [{ condition: endingCondition(step.ending), stepId: id(index + 1) }];
         output.push({ ...base, id: id(index),
             ...(previous && previous.kind !== 'manual' ? { createManualLap: true } : {}) });
+
         if (previous && allowsEarlyLapV1(previous)) output.push({ ...base, id: id(index, true) });
     }
+
     return output;
 }
 
@@ -610,24 +666,32 @@ export function serializeSuuntoGuideJsonV1(
 export function serializeSuuntoSwimmingGuideV14(structureValue: unknown, options: SerializeSuuntoGuideOptionsV1,
     settings?: SuuntoSwimmingGuideSettings, units?: UserUnitSettingsInterface): ProviderSerializationResultV1<SuuntoGuideJsonV1> {
     const structure = parseWorkoutStructureV1(structureValue);
+
     if (![ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(structure.sport)) {
         return serializeSuuntoGuideV12ForRecovery(structureValue, options);
     }
+
     const frozen = serializeSuuntoGuideV11ForRecovery(structureValue, options);
+
     const steps = presentSuuntoSwimmingScreens(structure, frozen.artifact.steps, settings, units,
         value => Buffer.byteLength(JSON.stringify({ ...frozen.artifact, steps: value }), 'utf8'));
+
     return { ...frozen, artifact: { ...frozen.artifact, steps } };
 }
 
 export function serializeSuuntoSwimmingGuideV15(structureValue: unknown, options: SerializeSuuntoGuideOptionsV1,
     settings?: SuuntoSwimmingGuideSettings, units?: UserUnitSettingsInterface): ProviderSerializationResultV1<SuuntoGuideJsonV1> {
     const structure = parseWorkoutStructureV1(structureValue);
+
     if (![ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(structure.sport)) {
         return serializeSuuntoGuideV12ForRecovery(structureValue, options);
     }
+
     const frozen = serializeSuuntoGuideV11ForRecovery(structureValue, options);
+
     const steps = presentSuuntoSwimmingScreensV15(structure, frozen.artifact.steps, settings, units,
         value => Buffer.byteLength(JSON.stringify({ ...frozen.artifact, steps: value }), 'utf8'));
+
     return { ...frozen, artifact: { ...frozen.artifact, steps } };
 }
 
@@ -648,6 +712,7 @@ export function serializeSuuntoPreviousLapGuideV17(structureValue: unknown, opti
 export function serializeSuuntoSwimmingGuideV18(structureValue: unknown, options: SerializeSuuntoGuideOptionsV1,
     settings?: SuuntoSwimmingGuideSettings, units?: UserUnitSettingsInterface): ProviderSerializationResultV1<SuuntoGuideJsonV1> {
     const previous = normalizeSuuntoSwimmingGuideSettings(settings).restFields.some(isSuuntoPreviousLapField);
+
     return serializeSuuntoAlertGuide(structureValue, options, settings, units, previous, true);
 }
 
@@ -655,22 +720,28 @@ function serializeSuuntoAlertGuide(structureValue: unknown, options: SerializeSu
     settings: SuuntoSwimmingGuideSettings | undefined, units: UserUnitSettingsInterface | undefined,
     previousLapReadings: boolean, readableRestContext = false): ProviderSerializationResultV1<SuuntoGuideJsonV1> {
     const structure = parseWorkoutStructureV1(structureValue);
+
     const frozen = previousLapReadings && [ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(structure.sport)
         ? serializeGuide(structure, options, 'manual-instructions-v11', true)
         : serializeSuuntoGuideV11ForRecovery(structure, options);
+
     const alerted = addSuuntoRestCountdownAlerts(frozen.artifact.steps);
     const jsonBytes = (steps: SuuntoGuideStepV1[]) => Buffer.byteLength(JSON.stringify({ ...frozen.artifact, steps }), 'utf8');
+
     const steps = [ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(structure.sport)
         ? presentSuuntoSwimmingScreensV15(structure, alerted, settings, units, jsonBytes, previousLapReadings, readableRestContext)
         : presentSuuntoRestScreens(structure, alerted, jsonBytes);
+
     const enriched = (values: SuuntoGuideStepV1[]) => values.map(node => node.type === 'repeat'
         ? { ...node, steps: node.steps.map(screen => ({ ...screen,
             ...(screen.notification ? { notification: { ...screen.notification, type: 'default' } } : {}) })) }
         : { ...node, ...(node.notification ? { notification: { ...node.notification, type: 'default' } } : {}) });
+
     if (jsonBytes(enriched(steps)) > 256 * 1024) throw new ProviderWorkoutMappingError('suunto', 'unsupported', [{
         severity: 'unsupported', code: 'guide_readback_too_large', path: '$.nodes',
         message: 'Suunto Guide with Rest countdown alerts exceeds the supported file size.',
     }]);
+
     return { ...frozen, artifact: { ...frozen.artifact, steps } };
 }
 
@@ -680,8 +751,10 @@ export function serializeSuuntoGuideV12ForRecovery(
     options: SerializeSuuntoGuideOptionsV1,
 ): ProviderSerializationResultV1<SuuntoGuideJsonV1> {
     const result = serializeSuuntoGuideV11ForRecovery(structureValue, options);
+
     const steps = presentSuuntoRestScreens(parseWorkoutStructureV1(structureValue), result.artifact.steps,
         value => Buffer.byteLength(JSON.stringify({ ...result.artifact, steps: value }), 'utf8'));
+
     return { ...result, artifact: { ...result.artifact, steps } };
 }
 
@@ -714,13 +787,18 @@ export function serializeSuuntoGuideV2ForRecovery(
 function serializeGuide(structureValue: unknown, options: SerializeSuuntoGuideOptionsV1,
     presentation: GuidePresentation, forceManualLapBoundaries = false): ProviderSerializationResultV1<SuuntoGuideJsonV1> {
     const structure = parseWorkoutStructureV1(structureValue);
+
     // Select after strict parsing, once. V9 is pool-only; v10 affects both swim
     // profiles. V11 changes only non-swim manual wording, keeping v7 readings.
     if (presentation === 'pool-screens-v9' && structure.sport !== ActivityTypes.Swimming) presentation = 'pool-swolf-v7';
+
     if (presentation === 'swim-rest-v10' && ![ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(structure.sport)) presentation = 'pool-swolf-v7';
+
     if (presentation === 'manual-instructions-v11' && [ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(structure.sport)) presentation = 'swim-rest-v10';
+
     const early = structure.nodes.some(node => (node.kind === 'step' ? [node] : node.steps)
         .some(step => allowsEarlyLapV1(step.ending)));
+
     if (early && !supportsEarlyLap(presentation)) throw new ProviderWorkoutMappingError('suunto', 'unsupported', [{
         severity: 'unsupported', code: 'unsupported_ending', path: '$.nodes',
         message: 'Historical Guide mappings cannot express early Lap permission.',
@@ -728,36 +806,47 @@ function serializeGuide(structureValue: unknown, options: SerializeSuuntoGuideOp
     const rawName = normalizedRequiredText(options.name, 'Suunto Guide name');
     const rawDescription = normalizedRequiredText(options.description ?? rawName, 'Suunto Guide description');
     const name = watchText(rawName);
+
     // The generated subtitle is display metadata, not authored workout instructions.
     // Explicit subtitles still require approval if their content must be shortened.
     const shortDescription = options.shortDescription === undefined ? generatedWatchSubtitle(name)
         : watchText(normalizedRequiredText(options.shortDescription, 'Suunto Guide short description'));
+
     const rawOwner = normalizedRequiredText(options.owner, 'Suunto Guide owner');
     const url = validateGuideUrl(options.url);
     const localDate = normalizeTrainingLocalDate(options.localDate);
+
     const externalId = options.externalId
         ? normalizedRequiredText(options.externalId, 'Suunto Guide external ID')
         : createStableProviderExternalId('suunto', options.sourceWorkoutId);
+
     if (externalId.length > 64) throw new Error('Suunto Guide external ID must not exceed 64 characters.');
 
     const additionalIssues: ProviderSerializationIssueV1[] = [];
+
     if (forceManualLapBoundaries && early && !suuntoSwimmingOccurrences(structure, true)) additionalIssues.push({
         severity: 'unsupported', code: 'unsupported_ending', path: '$.nodes',
         message: 'Early Lap boundary paths exceed the Suunto Guide 1000-screen limit. Reduce repeat passes or steps.',
     });
+
     if (codePointLength(name) > 60) addTruncationIssue(additionalIssues, '$.name', 'Suunto Guide name', 60);
+
     if (codePointLength(rawDescription) > 256) {
         addTruncationIssue(additionalIssues, '$.description', 'Suunto Guide description', 256);
     }
+
     if (codePointLength(shortDescription) > 23) {
         addTruncationIssue(additionalIssues, '$.shortDescription', 'Suunto Guide short description', 23);
     }
+
     if (codePointLength(rawOwner) > 64) addTruncationIssue(additionalIssues, '$.owner', 'Suunto Guide owner', 64);
     addCharacterSetIssue(additionalIssues, '$.name', name, 'Workout title');
+
     // Description is app-only. A derived subtitle must not duplicate its title warning.
     if (options.shortDescription !== undefined) {
         addCharacterSetIssue(additionalIssues, '$.shortDescription', shortDescription, 'Watch subtitle');
     }
+
     addCharacterSetIssue(additionalIssues, '$.owner', rawOwner, 'Guide owner');
     collectStepIssues(structure, additionalIssues);
 
@@ -767,6 +856,7 @@ function serializeGuide(structureValue: unknown, options: SerializeSuuntoGuideOp
         additionalIssues,
         allowDegraded: options.allowDegraded,
     });
+
     const artifact: SuuntoGuideJsonV1 = {
         type: 'sequence',
         name: truncateCodePoints(name, 60),
@@ -829,31 +919,40 @@ function serializeStrength(detailsValue: unknown, options: SerializeSuuntoGuideO
         const load = set.externalLoadKg === undefined ? null : unitAwareWeight
             ? resolveUnitAwareDisplayStat(new DataWeight(set.externalLoadKg), unitSettings)!.text
             : `${set.externalLoadKg} kg`;
+
         const label = `${exercise.name} - set ${index + 1} - ${set.ending.kind === 'repetitions'
             ? `${set.ending.repetitions} reps` : `${set.ending.seconds} seconds`}${load === null ? '' : ` - ${load}`}`;
+
         nodes.push({ kind: 'step', id: `set-${set.id}`, purpose: 'work',
             ending: set.ending.kind === 'repetitions' ? { kind: 'manual' } : set.ending,
             targets: [], note: label });
+
         if (set.restAfterSeconds !== undefined) {
             nodes.push({ kind: 'step', id: `rest-${set.id}`, purpose: 'rest',
                 ending: { kind: 'time', seconds: set.restAfterSeconds }, targets: [] });
         }
     }));
     const sport = options.strengthSport ?? ActivityTypes.StrengthTraining;
+
     if (!isStrengthWorkoutSportV1(sport)) throw new Error('Invalid strength sport.');
+
     const base = serializeGuide({ version: 1, sport, nodes }, {
         ...options, allowDegraded: true,
     }, presentation);
+
     const manualIssue: ProviderSerializationIssueV1 = {
         severity: 'degraded', code: 'manual_strength_repetitions', path: '$.steps',
         message: `Suunto ${[ActivityTypes.Kettlebell, ActivityTypes.Calisthenics].includes(sport) ? sport : 'Gym'} Guides show exercise/set instructions and require manual transitions for repetitions; they do not count reps or track load natively.`,
     };
+
     const issues = [manualIssue, ...base.issues];
     // Manual rep transitions are the normal Gym Guide model, disclosed during Send/Enable sync.
     // Additional losses (for example shortened exercise instructions) still require review.
     const requiresApproval = base.level === 'degraded';
+
     if (requiresApproval && !options.allowDegraded) {
         throw new ProviderWorkoutMappingError('suunto', 'degradation-confirmation-required', issues);
     }
+
     return { ...base, level: 'degraded', issues, requiresApproval };
 }

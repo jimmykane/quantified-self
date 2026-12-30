@@ -116,6 +116,7 @@ const PUBLIC_LAYOUT_ROUTE_PATHS = new Set<string>([
   'pricing',
   'help',
   'releases',
+  'press',
   'policies',
   'privacy',
   'terms',
@@ -299,6 +300,24 @@ const topLevelRoutes: Routes = [
       preload: true,
       integrationProvider: 'wahoo',
     },
+  },
+  {
+    path: 'press',
+    loadComponent: () => import('./components/press/press-page.component').then(module => module.PressPageComponent),
+    data: {
+      shellHeader: ['Press'],
+      title: 'Press & Recognition',
+      description: 'Explore independent media coverage of Quantified Self, official provider listings, and real-world uses by athletes and device reviewers.',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Quantified Self in the wild',
+        description: 'Explore independent media coverage of Quantified Self, official provider listings, and real-world uses by athletes and device reviewers.',
+        url: 'https://quantified-self.io/press',
+        inLanguage: 'en',
+      },
+    },
+    pathMatch: 'full',
   },
   {
     path: 'tools',

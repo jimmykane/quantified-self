@@ -153,6 +153,7 @@ function markWorkoutQueueItemSkippedForInactiveProviderAccount(
 function toArrayBuffer(payload: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(payload.byteLength);
   copy.set(payload);
+
   return copy.buffer;
 }
 
@@ -163,9 +164,11 @@ function selectPreferredTerminalAuthError(
   if (!current) {
     return candidate;
   }
+
   if (candidate.dlqContext === 'INVALID_GRANT' && current.dlqContext !== 'INVALID_GRANT') {
     return candidate;
   }
+
   return current;
 }
 
@@ -193,6 +196,7 @@ interface WorkoutQueueDispatchContext {
 }
 
 type WorkoutQueueInsertIntent = 'provider_webhook' | 'manual_or_history_reprocess';
+
 type WorkoutQueueDispatchMode = 'immediate' | 'deferred';
 
 interface WorkoutQueueInsertOptions {
@@ -238,6 +242,7 @@ async function resolveFirebaseUserIDForQueueItem(
   }
 
   const providerUserID = getProviderUserIDForQueueItem(serviceName, queueItem);
+
   if (!providerUserID || providerUserID.value.trim().length === 0) {
     return null;
   }
@@ -257,6 +262,7 @@ async function resolveFirebaseUserIDForProviderIdentity(
   logContext: string,
 ): Promise<string | null> {
   const trimmedProviderUserID = providerUserID.trim();
+
   if (trimmedProviderUserID.length === 0) {
     return null;
   }
@@ -268,6 +274,7 @@ async function resolveFirebaseUserIDForProviderIdentity(
       .where('serviceName', '==', serviceName)
       .limit(1)
       .get();
+
     return tokenSnapshot.docs[0]?.ref.parent.parent?.id || null;
   } catch (error) {
     logger.error(`Could not resolve Firebase uid for ${logContext}; rejecting enqueue so provider can retry instead of creating an orphan queue document.`, error);
@@ -290,19 +297,24 @@ async function attachFirebaseUserIDToQueueItem<T extends ProviderWorkoutQueueIte
 ): Promise<T> {
   const firebaseUserID = await resolveFirebaseUserIDForQueueItem(serviceName, queueItem);
   const providerUserID = getProviderUserIDForQueueItem(serviceName, queueItem)?.value.trim() || 'unknown';
+
   if (!firebaseUserID) {
     throw new ProviderQueueUserNotConnectedError(serviceName, providerUserID, queueItem.id);
   }
+
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), firebaseUserID);
   } catch (error) {
     throw new UserDeletionGuardReadError(firebaseUserID, `provider_workout_queue:${serviceName}`, error);
   }
+
   if (deletionGuard.shouldSkip) {
     logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} for provider user ${providerUserID} because Firebase user ${firebaseUserID} is missing or deletion is in progress.`);
     throw new ProviderQueueUserDeletedOrDeletingError(serviceName, firebaseUserID, providerUserID, queueItem.id);
   }
+
   return {
     ...queueItem,
     firebaseUserID,
@@ -337,6 +349,7 @@ export async function dispatchConnectionHistoryWorkoutBatch(execution: HistoryEx
   if (![ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.GoogleHealthAPI].includes(execution.serviceName) || queueItemIds.length > 100) {
     throw new Error('Unsupported connection-history activity batch.');
   }
+
   if (!queueItemIds.length) return;
   await execution.beforeRequest();
   await dispatchQueueItemTasksInternal(execution.serviceName, { execution, queueItemIds });
@@ -356,8 +369,10 @@ export async function dispatchGoogleLiveBatch(execution: HistoryWorkoutBatch['ex
 async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, historyBatch?: HistoryWorkoutBatch) {
   // Check queue depth
   const pendingTasks = await getCloudTaskQueueDepth(true);
+
   if (pendingTasks >= MAX_PENDING_TASKS) {
     logger.info(`Queue busy (${pendingTasks} pending tasks), skipping dispatch to limit load.`);
+
     return;
   }
 
@@ -378,6 +393,7 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
 
   if (querySnapshot.empty) {
     logger.info(`No undispatched items found for ${serviceName}`);
+
     return;
   }
 
@@ -392,10 +408,12 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
 
     if (!data.dateCreated) {
       logger.error(`Queue item ${doc.id} missing dateCreated, skipping dispatch.`);
+
       return false;
     }
 
     let dispatchContext: WorkoutQueueDispatchContext;
+
     try {
       dispatchContext = await assertWorkoutQueueCanDispatch(
         doc.ref,
@@ -406,21 +424,28 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
     } catch (error) {
       if (error instanceof ProviderQueueUserDeletedOrDeletingError) {
         logger.info(`Skipped ${serviceName} queue item ${doc.id} dispatch because the owning user is missing or deletion is in progress.`);
+
         return false;
       }
+
       if (error instanceof ProviderQueueUserNotConnectedError) {
         logger.info(`Skipped ${serviceName} queue item ${doc.id} dispatch because the provider user no longer resolves to a local token.`);
+
         return false;
       }
+
       if (isUserDeletionGuardReadError(error)) {
         logger.error(`Could not check deletion guard for ${serviceName} queue item ${doc.id}; leaving item undispatched for a future run.`, error);
+
         return false;
       }
+
       throw error;
     }
 
     try {
       const queueItemForDispatch = Object.assign({}, data, { id: doc.id }) as QueueItemInterface;
+
       const wasTaskEnqueued = await enqueueWorkoutTaskWithDispatchRecovery({
         serviceName,
         queueItem: queueItemForDispatch,
@@ -433,10 +458,13 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
           dispatchContext.firebaseUserID,
         ),
       });
+
       if (!wasTaskEnqueued) {
         logger.info(`Task not enqueued for ${serviceName} queue item ${doc.id}; leaving dispatch marker unchanged.`);
+
         return false;
       }
+
       const didMarkDispatched = await markWorkoutQueueItemDispatchedAfterTaskEnqueue(
         doc.ref,
         doc.id,
@@ -444,24 +472,33 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
         dispatchContext.firebaseUserID,
         queueItemForDispatch,
       );
+
       if (!didMarkDispatched) {
         logger.info(`Skipped ${serviceName} queue item ${doc.id} dispatch marker because it is no longer current or the owning user is missing or deletion is in progress.`);
+
         return false;
       }
+
       return true;
     } catch (error) {
       if (error instanceof ProviderQueueUserDeletedOrDeletingError) {
         logger.info(`Skipped ${serviceName} queue item ${doc.id} dispatch marker because the owning user is missing or deletion is in progress.`);
+
         return false;
       }
+
       if (error instanceof ProviderQueueUserNotConnectedError) {
         logger.info(`Skipped ${serviceName} queue item ${doc.id} dispatch marker because the provider user no longer resolves to a local token.`);
+
         return false;
       }
+
       if (isUserDeletionGuardReadError(error)) {
         logger.error(`Could not re-check deletion guard for ${serviceName} queue item ${doc.id}; leaving dispatch marker untouched for a future run.`, error);
+
         return false;
       }
+
       throw error;
     }
   });
@@ -471,8 +508,10 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
   const dispatchResults = await Promise.all(historyBatch ? promises.map(promise => promise.catch(() => {
     try { logger.warn('[ConnectionHistory] Activity dispatch deferred to scheduled recovery.', { service: serviceName }); }
     catch { /* Diagnostics must not interrupt other enqueues or durable admission. */ }
+
     return false;
   })) : promises);
+
   const dispatchedCount = dispatchResults.filter(Boolean).length;
   logger.info(`Dispatched ${dispatchedCount}/${querySnapshot.size} tasks spread over ${spreadSeconds}s`);
 }
@@ -481,6 +520,7 @@ async function readHistoryWorkoutBatch(serviceName: ServiceNames, batch: History
   const db = admin.firestore();
   const snapshots = await db.getAll(...batch.queueItemIds.map(id => db.collection(getServiceWorkoutQueueName(serviceName)).doc(id)));
   const now = Date.now();
+
   const docs = snapshots.filter(snapshot => {
     const data = snapshot.data();
 
@@ -492,6 +532,7 @@ async function readHistoryWorkoutBatch(serviceName: ServiceNames, batch: History
       && data.processed === false && data.dispatchedToCloudTask === null && data.retryCount === 0
       && !data.resultStatus && !(Number(data.processingLeaseExpiresAt) > now);
   }).slice(0, limit);
+
   return { docs, size: docs.length, empty: docs.length === 0 };
 }
 
@@ -555,6 +596,7 @@ export async function addToQueueForSuunto(queueItem: {
   activityNotificationOrigin?: 'live',
 }): Promise<admin.firestore.DocumentReference> {
   logger.info(`Inserting to queue ${queueItem.userName} ${queueItem.workoutID}`);
+
   return addToWorkoutQueue(await attachFirebaseUserIDToQueueItem({
     id: await generateIDFromParts([
       queueItem.userName,
@@ -582,6 +624,7 @@ export async function addToQueueForSuunto(queueItem: {
 export async function addToQueueForGarmin(queueItem: { userID: string, startTimeInSeconds: number, manual: boolean, activityFileID: string, activityFileType: 'FIT' | 'TCX' | 'GPX', token: string, userAccessToken: string, callbackURL: string, firebaseUserID?: string, suppressAutomaticActivitySync?: boolean, historyRestoration?: GarminActivityHistoryRestoration }): Promise<admin.firestore.DocumentReference> {
   const queueID = await generateIDFromParts([queueItem.userID, queueItem.activityFileID]);
   logger.info(`Inserting to queue ${queueID} for ${queueItem.userID} fileID ${queueItem.activityFileID}`);
+
   return addToWorkoutQueue(await attachFirebaseUserIDToQueueItem({
     id: queueID,
     dateCreated: new Date().getTime(),
@@ -613,6 +656,7 @@ export async function addToQueueForGarmin(queueItem: { userID: string, startTime
  */
 export async function addToQueueForCOROS(queueItem: COROSAPIWorkoutQueueItemInterface): Promise<admin.firestore.DocumentReference> {
   logger.info('Inserting COROS workout into the provider queue.', { queueItemId: queueItem.id });
+
   return addToWorkoutQueue(await attachFirebaseUserIDToQueueItem(queueItem, ServiceNames.COROSAPI), ServiceNames.COROSAPI, {
     intent: 'provider_webhook',
     dispatchMode: 'immediate',
@@ -622,11 +666,13 @@ export async function addToQueueForCOROS(queueItem: COROSAPIWorkoutQueueItemInte
 
 function getCOROSFITDownloadStatusCode(error: unknown): number | null {
   const statusCode = Number((error as { statusCode?: unknown } | null)?.statusCode);
+
   return Number.isFinite(statusCode) ? statusCode : null;
 }
 
 function shouldRecoverCOROSFITUrl(error: unknown): boolean {
   const statusCode = getCOROSFITDownloadStatusCode(error);
+
   return statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 410;
 }
 
@@ -637,6 +683,7 @@ async function persistRecoveredCOROSFITUrl(
 ): Promise<void> {
   if (!queueItem.ref) {
     queueItem.FITFileURI = fitFileURI;
+
     return;
   }
 
@@ -656,6 +703,7 @@ async function persistRecoveredCOROSFITUrl(
         ? currentQueueItem.componentKey === queueItem.componentKey
         : currentQueueItem.FITFileURI === queueItem.FITFileURI),
   });
+
   if (updateResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser) {
     throw new TokenRefreshSkippedForDeletedUserError(
       firebaseUserID,
@@ -664,9 +712,11 @@ async function persistRecoveredCOROSFITUrl(
       'before_persist',
     );
   }
+
   if (updateResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
     throw new RetryableCOROSFITDetailError('queue_item_changed');
   }
+
   queueItem.FITFileURI = fitFileURI;
 }
 
@@ -677,6 +727,7 @@ async function recoverAndPersistCOROSFITUrl(
 ): Promise<string> {
   const fitFileURI = await recoverCOROSFITFileURL(serviceToken, queueItem);
   await persistRecoveredCOROSFITUrl(queueItem, firebaseUserID, fitFileURI);
+
   return fitFileURI;
 }
 
@@ -687,6 +738,7 @@ async function downloadCOROSWorkoutWithRecovery(
   recoverBeforeDownload = false,
 ): Promise<Buffer> {
   let fitFileURI = queueItem.FITFileURI;
+
   if (recoverBeforeDownload || !fitFileURI) {
     fitFileURI = await recoverAndPersistCOROSFITUrl(queueItem, serviceToken, firebaseUserID);
   }
@@ -696,6 +748,7 @@ async function downloadCOROSWorkoutWithRecovery(
   } catch (error) {
     if (recoverBeforeDownload || !shouldRecoverCOROSFITUrl(error)) throw error;
     const recoveredFitFileURI = await recoverAndPersistCOROSFITUrl(queueItem, serviceToken, firebaseUserID);
+
     return downloadCOROSFITFile(recoveredFitFileURI);
   }
 }
@@ -709,11 +762,14 @@ export function getWorkoutForService(
       throw new Error('Not Implemented');
     case ServiceNames.COROSAPI: {
       const fitFileURI = (workoutQueueItem as COROSAPIWorkoutQueueItemInterface).FITFileURI;
+
       if (!fitFileURI) {
         throw new PermanentCOROSFITDownloadError('COROS FIT URL is missing.');
       }
+
       return downloadCOROSFITFile(fitFileURI);
     }
+
     case ServiceNames.SuuntoApp:
       return downloadSuuntoFITFile(
         (serviceToken as SuuntoAPIAuth2ServiceTokenInterface).accessToken,
@@ -757,30 +813,38 @@ async function claimCOROSRevisionForProcessing(
   bulkWriter?: admin.firestore.BulkWriter,
 ): Promise<QueueResult.Processed | QueueResult.Failed | null> {
   const processingOwner = crypto.randomUUID();
+
   const claimResult = await claimCOROSEventWriteRevision(
     queueItem,
     userID,
     processingOwner,
   );
+
   if (claimResult === 'deleted_user') {
     return markWorkoutQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
   }
+
   if (claimResult === 'superseded') {
     logger.info('Skipping stale COROS queue revision before processing.', {
       queueItemId: queueItem.id,
       queueRevision: queueItem.queueRevision || 'legacy',
     });
+
     return QueueResult.Processed;
   }
+
   if (claimResult === 'busy') {
     logger.info('Retrying COROS delivery after the active revision lease expires.', {
       queueItemId: queueItem.id,
       queueRevision: queueItem.queueRevision || 'legacy',
     });
+
     return QueueResult.Failed;
   }
+
   claimState.processingOwner = processingOwner;
   claimState.userID = userID;
+
   return null;
 }
 
@@ -790,6 +854,7 @@ async function releaseCOROSRevisionClaimIfHeld(
 ): Promise<void> {
   if (!claimState.processingOwner || !claimState.userID) return;
   const processingOwner = claimState.processingOwner;
+
   try {
     await releaseCOROSEventWriteRevision(queueItem, claimState.userID, processingOwner);
     claimState.processingOwner = null;
@@ -826,20 +891,25 @@ export async function parseWorkoutQueueItemForServiceName(
   }
 
   const corosQueueItem = queueItem as COROSAPIWorkoutQueueItemInterface;
+
   const claimState: COROSQueueProcessingClaim = {
     processingOwner: null,
     userID: null,
   };
+
   const firebaseUserID = typeof corosQueueItem.firebaseUserID === 'string'
     ? corosQueueItem.firebaseUserID.trim()
     : '';
+
   if (normalizeQueueRevision(corosQueueItem.queueRevision) && !firebaseUserID) {
     logger.error('Refusing to process a revisioned COROS queue item without its Firebase owner.', {
       queueItemId: corosQueueItem.id,
       queueRevision: corosQueueItem.queueRevision,
     });
+
     return QueueResult.Failed;
   }
+
   if (firebaseUserID) {
     const earlyResult = await claimCOROSRevisionForProcessing(
       corosQueueItem,
@@ -847,6 +917,7 @@ export async function parseWorkoutQueueItemForServiceName(
       claimState,
       bulkWriter,
     );
+
     if (earlyResult) return earlyResult;
   }
 
@@ -888,6 +959,7 @@ async function parseWorkoutQueueItemForServiceNameInternal(
     taskRecoveryGeneration,
   ));
 }
+
 async function parseHistoryGuardedWorkoutQueueItem(
   serviceName: ServiceNames,
   queueItem: ProviderWorkoutQueueItem,
@@ -924,24 +996,30 @@ async function parseHistoryGuardedWorkoutQueueItem(
   logger.info(`Processing queue item ${queueItem.id} at retry count ${queueItem.retryCount}`);
   // queueItem is never undefined for query queueItem snapshots
   let tokenQuerySnapshots: admin.firestore.QuerySnapshot | undefined;
+
   const providerUserID = (queueItem as COROSAPIWorkoutQueueItemInterface).openId
     || (queueItem as SuuntoAppWorkoutQueueItemInterface).userName;
+
   const providerUserKey = `${serviceName}:${providerUserID}`;
+
   const userKey = serviceName === ServiceNames.SuuntoApp
     ? `${providerUserKey}:${queueItem.firebaseUserID || 'legacy'}`
     : providerUserKey;
 
   if (tokenCache) {
     let tokenPromise = tokenCache.get(userKey);
+
     if (!tokenPromise) {
       tokenPromise = getTokenQueryForWorkoutQueueItem(serviceName, queueItem as COROSAPIWorkoutQueueItemInterface | SuuntoAppWorkoutQueueItemInterface).get();
       tokenCache.set(userKey, tokenPromise);
     }
+
     try {
       tokenQuerySnapshots = await tokenPromise;
     } catch (e: unknown) {
       const error = e as Error;
       logger.error(error);
+
       // If the promise fails, we might want to remove it from cache so next ones can retry,
       // but for this batch execution it might be better to just fail.
       return increaseRetryCountForQueueItem(queueItem, error, 1, bulkWriter);
@@ -953,6 +1031,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
     } catch (e: unknown) {
       const error = e as Error;
       logger.error(error);
+
       return increaseRetryCountForQueueItem(queueItem, error, 1, bulkWriter);
     }
 
@@ -969,10 +1048,12 @@ async function parseHistoryGuardedWorkoutQueueItem(
   if (!tokenQueryDocuments.length) {
     const expected = { ...queueItem } as SuuntoAppWorkoutQueueItemInterface;
     const owner = expected.firebaseUserID;
+
     if (serviceName === ServiceNames.SuuntoApp && owner
       && await isSuuntoImportDisconnected(owner)) {
       if (!expected.ref) throw new Error('Missing Suunto queue document reference.');
       const completion = { processed: true, processedAt: Date.now(), resultStatus: 'skipped', skippedReason: 'service_disconnected' };
+
       const result = await updateQueueItemIfUserActive({
         queueItemDocument: expected.ref,
         queueItemId: expected.id,
@@ -989,15 +1070,19 @@ async function parseHistoryGuardedWorkoutQueueItem(
           && current.dateCreated === expected.dateCreated
           && current.queueRevision === expected.queueRevision,
       });
+
       if (result === QueueItemUserGuardedUpdateResult.Updated) {
         recordImportCompletion(expected.ref.parent.id, completion);
         logger.info('[SuuntoWorkoutQueue] Import skipped after completed disconnect.', {
           queueItemId: expected.id, reason: 'service_disconnected',
         });
       }
+
       return QueueResult.Processed;
     }
+
     logger.warn(QueueLogs.NO_TOKEN_FOUND.replace('${id}', queueItem.id));
+
     // return updateToProcessed(queueItem, bulkWriter, { processingError: 'NO_TOKEN_FOUND' });
     return moveToDeadLetterQueue(queueItem, new Error(QueueErrors.NO_TOKEN_FOUND), bulkWriter, 'NO_TOKEN_FOUND');
   }
@@ -1021,15 +1106,18 @@ async function parseHistoryGuardedWorkoutQueueItem(
   for (const tokenQueryDocumentSnapshot of tokenQueryDocuments) {
     let serviceToken;
     const parent1 = tokenQueryDocumentSnapshot.ref.parent;
+
     if (!parent1) {
       throw new Error(`No parent found for ${tokenQueryDocumentSnapshot.id}`);
     }
+
     const parentID = parent1.parent!.id;
 
     if (serviceName === ServiceNames.COROSAPI) {
       if (!corosClaimState) {
         throw new Error(`Missing COROS revision claim state for queue item ${queueItem.id}`);
       }
+
       if (corosClaimState.processingOwner && corosClaimState.userID !== parentID) {
         sawInactiveProviderAccount = true;
         logger.warn('Skipping a COROS token whose owner does not match the claimed queue revision.', {
@@ -1059,12 +1147,15 @@ async function parseHistoryGuardedWorkoutQueueItem(
           logger.info(`Deferring COROS queue item ${queueItem.id} because service disconnect is pending.`);
           continue;
         }
+
         const code = `${(error as { code?: unknown } | null)?.code || ''}`;
+
         if (code === 'unauthenticated' || code === 'failed-precondition') {
           sawInactiveProviderAccount = true;
           logger.info(`Skipping COROS queue item ${queueItem.id} because no matching active COROS account is available.`);
           continue;
         }
+
         lastError = error instanceof Error ? error : new Error(`${error}`);
         sawRetryableFailure = true;
         continue;
@@ -1078,22 +1169,26 @@ async function parseHistoryGuardedWorkoutQueueItem(
         tokenRefreshContentionFirebaseUserID ??= parentID;
         continue;
       }
+
       if (isTokenRefreshSkippedForDeletedUserError(e)) {
         sawUserDeletionSkip = true;
         logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} for token ${tokenQueryDocumentSnapshot.id} because the owning user is missing or deletion is in progress.`);
         continue;
       }
+
       if (isTokenUseSkippedForPendingDisconnectError(e)) {
         sawPendingDisconnectSkip = true;
         pendingDisconnectFirebaseUserID = parentID;
         logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} for token ${tokenQueryDocumentSnapshot.id} because service disconnect is pending.`);
         continue;
       }
+
       if (e instanceof TerminalServiceAuthError) {
         logger.warn(`Terminal auth failure for ${serviceName} token ${tokenQueryDocumentSnapshot.id} while processing ${queueItem.id}; trying any remaining matching tokens before DLQ.`);
         terminalAuthError = selectPreferredTerminalAuthError(terminalAuthError, e);
         continue;
       }
+
       const statusCode = e.statusCode || (e.output && e.output.statusCode);
       const errorDescription = e.message || (e.error && (e.error.error_description || e.error.error));
       const isTransientError = statusCode === 500 || statusCode === 502 || (statusCode === 406 && String(errorDescription).toLowerCase().includes('json compatible'));
@@ -1106,6 +1201,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
         logger.error(e);
         logger.error(new Error(`Refreshing token failed skipping this token with id ${tokenQueryDocumentSnapshot.id}`));
       }
+
       continue;
     }
 
@@ -1124,12 +1220,15 @@ async function parseHistoryGuardedWorkoutQueueItem(
           logger.info(`Deferring COROS queue item ${queueItem.id} because service disconnect started before the FIT download.`);
           continue;
         }
+
         const code = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
         if (code === 'unauthenticated' || code === 'failed-precondition') {
           sawInactiveProviderAccount = true;
           logger.info(`Skipping COROS queue item ${queueItem.id} because its account changed before the FIT download.`);
           continue;
         }
+
         lastError = error instanceof Error ? error : new Error(`${error}`);
         sawRetryableFailure = true;
         continue;
@@ -1138,9 +1237,11 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
     let result: Buffer | undefined;
     let downloadedFit: Buffer | undefined;
+
     try {
       logger.info(`Downloading ${serviceName} workoutID: ${(queueItem as any).workoutID} for queue item ${queueItem.id}`);
       logger.info('Starting timer: DownloadFit');
+
       const downloadedPayload = serviceName === ServiceNames.COROSAPI
         ? await downloadCOROSWorkoutWithRecovery(
           queueItem as COROSAPIWorkoutQueueItemInterface,
@@ -1152,41 +1253,51 @@ async function parseHistoryGuardedWorkoutQueueItem(
           queueItem as SuuntoAppWorkoutQueueItemInterface | GarminAPIActivityQueueItemInterface,
           serviceToken as SuuntoAPIAuth2ServiceTokenInterface,
         );
+
       const normalizedPayload = normalizeDownloadedFitPayload(downloadedPayload);
+
       if (normalizedPayload.normalizedFromMultipart) {
         const downloadedSize = typeof downloadedPayload?.length === 'number' ? downloadedPayload.length : downloadedPayload?.byteLength;
         logger.warn(`[Queue] Unwrapped multipart payload for ${queueItem.id} (offset=${normalizedPayload.fitOffset}, size=${downloadedSize || normalizedPayload.data.length} -> ${normalizedPayload.data.length})`);
       }
+
       result = normalizedPayload.data;
       downloadedFit = downloadedPayload;
       logger.info(`Downloaded FIT file for ${queueItem.id}`);
     } catch (e: any) {
       logger.info('Ending timer: DownloadFit');
+
       if (serviceName === ServiceNames.COROSAPI) {
         if (e instanceof PermanentCOROSFITDetailError) {
           return moveToDeadLetterQueue(queueItem, e, bulkWriter, 'COROS_FIT_DETAIL_REJECTED');
         }
+
         if (e instanceof PermanentCOROSFITDownloadError) {
           return moveToDeadLetterQueue(queueItem, e, bulkWriter, 'COROS_FIT_DOWNLOAD_REJECTED');
         }
+
         if (isTokenRefreshSkippedForDeletedUserError(e)) {
           sawUserDeletionSkip = true;
           continue;
         }
+
         if (e instanceof COROSFITDetailAuthError) {
           logger.warn(`COROS FIT detail authorization failed for ${queueItem.id}; refreshing the provider token once.`);
+
           try {
             serviceToken = await getTokenData(tokenQueryDocumentSnapshot, serviceName, true);
             await getActiveCOROSTokenSnapshot(
               parentID,
               (queueItem as COROSAPIWorkoutQueueItemInterface).openId,
             );
+
             const downloadedPayload = await downloadCOROSWorkoutWithRecovery(
               queueItem as COROSAPIWorkoutQueueItemInterface,
               serviceToken as COROSAPIAuth2ServiceTokenInterface,
               parentID,
               true,
             );
+
             result = normalizeDownloadedFitPayload(downloadedPayload).data;
             downloadedFit = downloadedPayload;
           } catch (retryError: unknown) {
@@ -1194,33 +1305,42 @@ async function parseHistoryGuardedWorkoutQueueItem(
               tokenRefreshContentionFirebaseUserID ??= parentID;
               continue;
             }
+
             if (isTokenUseSkippedForPendingDisconnectError(retryError)) {
               sawPendingDisconnectSkip = true;
               pendingDisconnectFirebaseUserID = parentID;
               continue;
             }
+
             if (isTokenRefreshSkippedForDeletedUserError(retryError)) {
               sawUserDeletionSkip = true;
               continue;
             }
+
             if (retryError instanceof PermanentCOROSFITDetailError) {
               return moveToDeadLetterQueue(queueItem, retryError, bulkWriter, 'COROS_FIT_DETAIL_REJECTED');
             }
+
             if (retryError instanceof PermanentCOROSFITDownloadError) {
               return moveToDeadLetterQueue(queueItem, retryError, bulkWriter, 'COROS_FIT_DOWNLOAD_REJECTED');
             }
+
             if (retryError instanceof COROSFITDetailAuthError) {
               return moveToDeadLetterQueue(queueItem, retryError, bulkWriter, 'COROS_FIT_DETAIL_AUTH_REQUIRED');
             }
+
             const retryCode = `${(retryError as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
             if (retryCode === 'unauthenticated' || retryCode === 'failed-precondition') {
               sawInactiveProviderAccount = true;
               continue;
             }
+
             if (retryError instanceof TerminalServiceAuthError) {
               terminalAuthError = selectPreferredTerminalAuthError(terminalAuthError, retryError);
               continue;
             }
+
             lastError = new RetryableCOROSFITDetailError();
             sawRetryableFailure = true;
             logger.warn(`COROS FIT detail recovery still failed for ${queueItem.id} after one token refresh.`, {
@@ -1264,26 +1384,33 @@ async function parseHistoryGuardedWorkoutQueueItem(
           providerStatusCode: e.statusCode,
         });
         let refreshedDownloadStarted = false;
+
         try {
           // Force refresh token and save
           serviceToken = await getTokenData(tokenQueryDocumentSnapshot, serviceName, true);
+
           if (serviceName === ServiceNames.SuuntoApp
             && (serviceToken as SuuntoAPIAuth2ServiceTokenInterface).userName
               !== (queueItem as SuuntoAppWorkoutQueueItemInterface).userName) {
             sawInactiveProviderAccount = true;
             continue;
           }
+
           refreshedDownloadStarted = true;
+
           const downloadedPayload = await getWorkoutForService(
             serviceName,
             queueItem as SuuntoAppWorkoutQueueItemInterface | GarminAPIActivityQueueItemInterface,
             serviceToken as SuuntoAPIAuth2ServiceTokenInterface,
           );
+
           const normalizedPayload = normalizeDownloadedFitPayload(downloadedPayload);
+
           if (normalizedPayload.normalizedFromMultipart) {
             const downloadedSize = typeof downloadedPayload?.length === 'number' ? downloadedPayload.length : downloadedPayload?.byteLength;
             logger.warn(`[Queue] Unwrapped multipart payload for ${queueItem.id} (offset=${normalizedPayload.fitOffset}, size=${downloadedSize || normalizedPayload.data.length} -> ${normalizedPayload.data.length})`);
           }
+
           result = normalizedPayload.data;
           downloadedFit = downloadedPayload;
         } catch (retryError: any) {
@@ -1291,30 +1418,36 @@ async function parseHistoryGuardedWorkoutQueueItem(
             tokenRefreshContentionFirebaseUserID ??= parentID;
             continue;
           }
+
           if (isTokenUseSkippedForPendingDisconnectError(retryError)) {
             sawPendingDisconnectSkip = true;
             pendingDisconnectFirebaseUserID = parentID;
             logger.info(`Deferring ${serviceName} queue item ${queueItem.id} because service disconnect started before the refreshed FIT download.`);
             continue;
           }
+
           if (retryError instanceof PermanentCOROSFITDownloadError) {
             return moveToDeadLetterQueue(queueItem, retryError, bulkWriter, 'COROS_FIT_DOWNLOAD_REJECTED');
           }
+
           if (isTokenRefreshSkippedForDeletedUserError(retryError)) {
             sawUserDeletionSkip = true;
             logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} during forced refresh because user ${parentID} is missing or deletion is in progress.`);
             continue;
           }
+
           if (retryError instanceof TerminalServiceAuthError) {
             logger.warn(`Terminal auth failure during forced refresh for ${serviceName} token ${tokenQueryDocumentSnapshot.id} while processing ${queueItem.id}; trying any remaining matching tokens before DLQ.`);
             terminalAuthError = selectPreferredTerminalAuthError(terminalAuthError, retryError);
             continue;
           }
+
           if (serviceName === ServiceNames.SuuntoApp && retryError instanceof ResponseBodyTooLargeError) {
             return moveToDeadLetterQueue(queueItem,
               new Error('Suunto FIT response exceeded the 128 MiB download limit.'),
               bulkWriter, SUUNTO_FIT_DOWNLOAD_TOO_LARGE_CONTEXT);
           }
+
           if (retryError instanceof RetryableSuuntoFITPayloadError) {
             logger.warn('Suunto FIT response remained incomplete after token refresh and will be retried.', {
               queueItemId: queueItem.id,
@@ -1328,6 +1461,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
             sawRetryableFailure = true;
             continue;
           }
+
           if (refreshedDownloadStarted && serviceName === ServiceNames.SuuntoApp && retryError.statusCode === 403) {
             suuntoAccessDeniedError = new Error('Suunto workout access denied after token refresh (HTTP 403).');
             logger.warn('Suunto workout access remains denied after one token refresh.', {
@@ -1336,6 +1470,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
             });
             continue;
           }
+
           lastError = retryError instanceof Error ? retryError : new Error(`${retryError}`);
           sawRetryableFailure = true;
           logger.error(new Error(`Could not get workout for ${queueItem.id} even after force refresh: ${retryError.message}`));
@@ -1363,11 +1498,13 @@ async function parseHistoryGuardedWorkoutQueueItem(
       }
 
     }
+
     if (!result) {
       logger.error(new Error(`No FIT payload downloaded for ${queueItem.id}; skipping token.`));
       sawRetryableFailure = true;
       continue;
     }
+
     logger.info('Ending timer: DownloadFit');
     logger.info(`File size: ${result.byteLength || result.length} bytes for queue item ${queueItem.id}`);
     const conflictSource: ProviderWorkoutConflictSource = { bytes: downloadedFit ?? result, format: 'fit' };
@@ -1381,10 +1518,12 @@ async function parseHistoryGuardedWorkoutQueueItem(
       event.name = event.startDate.toJSON(); // @todo improve
       logger.info(`Created Event from FIT file of ${queueItem.id}`);
       logger.info('Starting timer: InsertEvent');
+
       if (await shouldSkipQueueWorkForDeletedUser(parentID, serviceName, queueItem.id, 'before_event_write')) {
         sawUserDeletionSkip = true;
         continue;
       }
+
       if (serviceName === ServiceNames.COROSAPI) {
         try {
           await getActiveCOROSTokenSnapshot(
@@ -1398,15 +1537,19 @@ async function parseHistoryGuardedWorkoutQueueItem(
             logger.info(`Deferring COROS queue item ${queueItem.id} because service disconnect started before event persistence.`);
             continue;
           }
+
           const code = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
           if (code === 'unauthenticated' || code === 'failed-precondition') {
             sawInactiveProviderAccount = true;
             logger.info(`Skipping COROS queue item ${queueItem.id} because its account changed before event persistence.`);
             continue;
           }
+
           throw error;
         }
       }
+
       if (await isActivitySyncOutboundEcho({
         userID: parentID,
         sourceServiceName: serviceName,
@@ -1417,10 +1560,12 @@ async function parseHistoryGuardedWorkoutQueueItem(
           sourceServiceName: serviceName,
           queueItemId: queueItem.id,
         });
+
         const echoCompletionData = {
           resultStatus: 'skipped',
           skippedReason: 'outbound_provider_echo',
         };
+
         if (serviceName === ServiceNames.COROSAPI && corosClaimState?.processingOwner) {
           const completionResult = await completeCOROSEventWriteRevision(
             queueItem as COROSAPIWorkoutQueueItemInterface,
@@ -1428,13 +1573,17 @@ async function parseHistoryGuardedWorkoutQueueItem(
             corosClaimState.processingOwner,
             echoCompletionData,
           );
+
           corosClaimState.processingOwner = null;
+
           return completionResult;
         }
+
         oneSuccess = true;
         processedAdditionalData = echoCompletionData;
         break;
       }
+
       if (serviceName === ServiceNames.COROSAPI && !corosClaimState?.processingOwner) {
         const claimResult = await claimCOROSRevisionForProcessing(
           queueItem as COROSAPIWorkoutQueueItemInterface,
@@ -1442,14 +1591,17 @@ async function parseHistoryGuardedWorkoutQueueItem(
           corosClaimState!,
           bulkWriter,
         );
+
         if (claimResult) return claimResult;
       }
+
       switch (serviceName) {
         default:
           throw new Error('Not Implemented');
         case ServiceNames.COROSAPI: {
           const corosWorkoutQueueItem = queueItem as COROSAPIWorkoutQueueItemInterface;
           const corosMetaData = new COROSEventMetaData(corosWorkoutQueueItem, new Date());
+
           const hasStableComponentIdentity = typeof corosWorkoutQueueItem.componentKey === 'string'
             && corosWorkoutQueueItem.componentKey.length > 0;
 
@@ -1484,8 +1636,10 @@ async function parseHistoryGuardedWorkoutQueueItem(
           const setEventResult = await setEvent(parentID, deterministicID, event, corosMetaData,
             { data: result, extension: 'fit', startDate: event.startDate }, bulkWriter, usageCache, pendingWrites,
             { identityConflictSource: conflictSource });
+
           if (!bulkWriter) await notifyNewActivityAfterPersistence(parentID, ServiceNames.COROSAPI, corosWorkoutQueueItem,
             setEventResult, event.startDate, event.endDate, tokenQueryDocumentSnapshot.data().dateCreated);
+
           if (corosWorkoutQueueItem.planWorkoutId) {
             await retainCOROSTrainingCompletion(
               admin.firestore(),
@@ -1501,6 +1655,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
               fitActivityReferencesFromEvent(event),
             );
           }
+
           if (!bulkWriter) {
             const skippedAfterDeletionStarted = await enqueueActivitySyncAfterEventPersistence({
               userID: parentID,
@@ -1511,25 +1666,32 @@ async function parseHistoryGuardedWorkoutQueueItem(
               setEventResult,
               sourceFileData: Buffer.from(result),
             });
+
             if (skippedAfterDeletionStarted) {
               await releaseCOROSRevisionClaimIfHeld(corosWorkoutQueueItem, corosClaimState!);
+
               return markWorkoutQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
             }
           }
+
           if (!corosClaimState?.processingOwner) {
             throw new Error(`COROS queue item ${queueItem.id} reached event completion without a revision claim.`);
           }
+
           const completionResult = await completeCOROSEventWriteRevision(
             corosWorkoutQueueItem,
             parentID,
             corosClaimState.processingOwner,
           );
+
           corosClaimState.processingOwner = null;
           logger.info('Ending timer: InsertEvent');
           logger.info(`Created Event ${event.getID()} for ${queueItem.id} user id ${parentID} and token user ${serviceToken.openId || serviceToken.userName}`);
           logger.info(`Parsed item successfully for ${queueItem.id}`);
+
           return completionResult;
         }
+
         case ServiceNames.SuuntoApp: {
           const suuntoWorkoutQueueItem = queueItem as SuuntoAppWorkoutQueueItemInterface;
           const suuntoMetaData = new SuuntoAppEventMetaData(suuntoWorkoutQueueItem.workoutID, suuntoWorkoutQueueItem.userName, new Date());
@@ -1570,6 +1732,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
           await retainSuuntoGuideCompletions(admin.firestore(), parentID, deterministicID, suuntoWorkoutQueueItem.userName,
             String(tokenQueryDocumentSnapshot.data().tokenCredentialGeneration ?? ''), Buffer.from(result), config.suuntoapp.client_id,
             fitActivityReferencesFromEvent(event));
+
           if (!bulkWriter) {
             const skippedAfterDeletionStarted = await enqueueActivitySyncAfterEventPersistence({
               userID: parentID,
@@ -1580,12 +1743,14 @@ async function parseHistoryGuardedWorkoutQueueItem(
               setEventResult,
               sourceFileData: Buffer.from(result),
             });
+
             if (skippedAfterDeletionStarted) {
               return markWorkoutQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
             }
           }
         }
       }
+
       logger.info('Ending timer: InsertEvent');
       logger.info(`Created Event ${event.getID()} for ${queueItem.id} user id ${parentID} and token user ${serviceToken.openId || serviceToken.userName}`);
       logger.info(`Parsed item successfully for ${queueItem.id}`);
@@ -1612,10 +1777,12 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
         if (serviceName === ServiceNames.COROSAPI) {
           if (!corosClaimState?.processingOwner) throw new Error('COROS duplicate completion requires its revision claim.');
+
           const result = await completeCOROSEventWriteRevision(queueItem as COROSAPIWorkoutQueueItemInterface,
             parentID, corosClaimState.processingOwner, completionData, ...(settle ? [settle] : []));
 
           corosClaimState.processingOwner = null;
+
           return result;
         }
 
@@ -1650,8 +1817,10 @@ async function parseHistoryGuardedWorkoutQueueItem(
             coros ? 'openId' : 'userName', tokenQueryDocumentSnapshot));
         continue; // A legacy shared-provider row can still have another usable token.
       }
+
       // @todo should delete event  or separate catch
       logger.error(e);
+
       if (isEventWriteSkippedForDeletedUserError(e)) {
         sawUserDeletionSkip = true;
         logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} because event write detected user ${e.userID} is missing or deletion is in progress.`);
@@ -1664,6 +1833,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
         break; // Stop checking other tokens if usage limit exceeded
       } else if (e instanceof UserNotFoundError) {
         logger.error(new Error(`User for queue item ${queueItem.id} not found. Aborting retries. ${e.message}`));
+
         return moveToDeadLetterQueue(queueItem, e, bulkWriter, 'USER_NOT_FOUND');
       } else if (
         (e as any).code === 'EVENT_EMPTY_ERROR'
@@ -1691,6 +1861,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
           fitHeaderSize: payloadInspection?.headerSize ?? null,
           fitDeclaredDataSize: payloadInspection?.declaredDataSize ?? null,
         });
+
         return moveToDeadLetterQueue(queueItem, e, bulkWriter, 'EVENT_EMPTY_ERROR');
       }
 
@@ -1717,6 +1888,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
   // shared-provider rows, but not an unrelated retryable provider failure.
   if (tokenRefreshContentionFirebaseUserID && !sawRetryableFailure) {
     const contentionUserID = tokenRefreshContentionFirebaseUserID;
+
     return deferWorkoutQueueItemForTokenRefreshContention({
       serviceName,
       queueItem,
@@ -1735,6 +1907,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
   if (sawPendingDisconnectSkip && !sawRetryableFailure) {
     logger.warn(`Deferring ${serviceName} queue item ${queueItem.id} because at least one matching token is pending disconnect and no token succeeded.`);
+
     return deferWorkoutQueueItemForPendingDisconnect(
       queueItem,
       pendingDisconnectFirebaseUserID!,
@@ -1748,27 +1921,35 @@ async function parseHistoryGuardedWorkoutQueueItem(
       const isCurrentPayload = (current: Record<string, unknown>) => {
         if (serviceName === ServiceNames.SuuntoApp) {
           const item = queueItem as SuuntoAppWorkoutQueueItemInterface;
+
           return current.userName === item.userName && current.workoutID === item.workoutID;
         }
+
         const item = queueItem as COROSAPIWorkoutQueueItemInterface;
         const lease = getActiveRevisionProcessingLease(current);
+
         const sameComponent = !!lease && lease.processingOwner === corosClaimState?.processingOwner
           && lease.processingRevision === getCOROSQueueRevisionIdentity(item)
           && current.openId === item.openId && current.workoutID === item.workoutID
           && current.componentKey === item.componentKey && current.componentIndex === item.componentIndex;
+
         if (sameComponent && current.FITFileURI !== item.FITFileURI) {
           throw new Error('COROS queue payload changed during identity review.');
         }
+
         return sameComponent;
       };
+
       return moveToDeadLetterQueue(queueItem, sourceIdentityConflict, bulkWriter, 'ACTIVITY_IDENTITY_CONFLICT',
         identityConflictReview, isCurrentPayload);
     }
+
     return moveToDeadLetterQueue(queueItem, sourceIdentityConflict, bulkWriter, 'ACTIVITY_IDENTITY_CONFLICT');
   }
 
   if (terminalAuthError && !sawRetryableFailure) {
     logger.warn(`At least one matching ${serviceName} token for ${queueItem.id} failed with terminal auth and none succeeded; moving queue item to DLQ with ${terminalAuthError.dlqContext}`);
+
     return moveToDeadLetterQueue(queueItem, terminalAuthError, bulkWriter, terminalAuthError.dlqContext);
   }
 
@@ -1782,11 +1963,13 @@ async function parseHistoryGuardedWorkoutQueueItem(
 
   if (sawUserDeletionSkip && !sawRetryableFailure) {
     logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} without retry because every usable token owner is missing or deletion is in progress.`);
+
     return markWorkoutQueueItemSkippedForDeletedUser(queueItem, bulkWriter);
   }
 
   if (sawInactiveProviderAccount && !sawRetryableFailure) {
     logger.info(`Skipping ${serviceName} queue item ${queueItem.id} without retry because it belongs to an inactive provider account.`);
+
     return markWorkoutQueueItemSkippedForInactiveProviderAccount(queueItem, bulkWriter);
   }
 
@@ -1794,6 +1977,7 @@ async function parseHistoryGuardedWorkoutQueueItem(
   const retryError = retryableSuuntoFITPayloadError || lastError;
   const effectiveRetryIncrement = retryableSuuntoFITPayloadError ? 1 : retryIncrement;
   logger.error(new Error(`Could not process ANY tokens for ${queueItem.id} after checking all ${tokenQueryDocuments.length} bound tokens. Last error: ${retryError.message}. Increasing retry count.`));
+
   return increaseRetryCountForQueueItem(
     queueItem,
     retryError,
@@ -1812,24 +1996,30 @@ function isCurrentWorkoutQueueItemForTokenRefreshContention(
   currentQueueItem: Record<string, unknown>,
 ): boolean {
   if (currentQueueItem.processed === true) return false;
+
   if (typeof currentQueueItem.firebaseUserID === 'string'
     && currentQueueItem.firebaseUserID !== firebaseUserID) return false;
+
   if (currentQueueItem.dispatchedToCloudTask !== queueItem.dispatchedToCloudTask) return false;
+
   if (serviceName === ServiceNames.COROSAPI) {
     return workoutQueueGenerationMatches(queueItem, currentQueueItem);
   }
+
   return currentQueueItem.dateCreated === queueItem.dateCreated;
 }
 
 function isFirestoreAlreadyExistsError(error: unknown): boolean {
   const code = (error as any)?.code;
   const message = `${(error as any)?.message || ''}`;
+
   return code === 6 || code === 'already-exists' || code === 'ALREADY_EXISTS' || message.includes('ALREADY_EXISTS');
 }
 
 function isFirestoreNotFoundError(error: unknown): boolean {
   const code = (error as any)?.code;
   const message = `${(error as any)?.message || ''}`;
+
   return code === 5 || code === 'not-found' || code === 'NOT_FOUND' || message.includes('NOT_FOUND') || message.includes('No document to update');
 }
 
@@ -1857,24 +2047,29 @@ async function advanceWorkoutQueueDispatchRecoveryGeneration(
   firebaseUserID: string,
 ): Promise<QueueItemInterface | null> {
   const attemptedGeneration = workoutQueueDispatchRecoveryGeneration(queueItem);
+
   try {
     const result = await admin.firestore().runTransaction(async (transaction) => {
       let deletionGuard;
+
       try {
         deletionGuard = await getUserDeletionGuardStateInTransaction(admin.firestore(), transaction, firebaseUserID);
       } catch (error) {
         throw new UserDeletionGuardReadError(firebaseUserID, `workout_queue_dispatch_recovery_generation:${serviceName}`, error);
       }
+
       if (deletionGuard.shouldSkip) {
         return { status: 'skipped_deleted_user' as const };
       }
 
       const queueItemSnapshot = await transaction.get(queueItemDocument);
+
       if (!queueItemSnapshot.exists) {
         return { status: 'not_current' as const };
       }
 
       const currentQueueItem = queueItemSnapshot.data() as Partial<QueueItemInterface>;
+
       // A reserved old task name cannot authorize a replacement. Garmin's
       // legacy callbacks can now be replaced by explicit manual restoration.
       if ((currentQueueItem as { processed?: unknown }).processed === true
@@ -1885,6 +2080,7 @@ async function advanceWorkoutQueueDispatchRecoveryGeneration(
       }
 
       const currentGeneration = workoutQueueDispatchRecoveryGeneration(currentQueueItem);
+
       if (currentGeneration > attemptedGeneration) {
         return {
           status: 'advanced' as const,
@@ -1894,6 +2090,7 @@ async function advanceWorkoutQueueDispatchRecoveryGeneration(
 
       const nextGeneration = Math.max(currentGeneration, attemptedGeneration) + 1;
       transaction.update(queueItemDocument, { dispatchRecoveryGeneration: nextGeneration });
+
       return {
         status: 'advanced' as const,
         queueItem: Object.assign({}, queueItem, currentQueueItem, {
@@ -1910,20 +2107,26 @@ async function advanceWorkoutQueueDispatchRecoveryGeneration(
         serviceName,
         `Firebase user ${firebaseUserID} is missing or deletion is in progress before dispatch recovery generation advance`,
       );
+
       return null;
     }
+
     if (result.status === 'not_current') {
       return null;
     }
+
     return result.queueItem;
   } catch (error) {
     if (!isFirestoreNotFoundError(error)) {
       throw error;
     }
+
     if (await wasQueueItemMovedToFailedJobs(queueItem.id, serviceName)) {
       logger.info(`Queue item ${queueItem.id} for ${serviceName} was already moved to failed_jobs before dispatch recovery generation update.`);
+
       return null;
     }
+
     throw error;
   }
 }
@@ -1935,6 +2138,7 @@ async function wasQueueItemMovedToFailedJobs(
   const failedJobSnapshot = await admin.firestore().collection('failed_jobs').doc(queueItemId).get();
   const failedJob = failedJobSnapshot.exists ? failedJobSnapshot.data() as { originalCollection?: unknown } : null;
   const originalCollection = typeof failedJob?.originalCollection === 'string' ? failedJob.originalCollection : null;
+
   return originalCollection === getServiceWorkoutQueueName(serviceName);
 }
 
@@ -1949,6 +2153,7 @@ async function markWorkoutQueueItemDispatched(
     const isCurrent = queueItem
       ? createWorkoutQueueDispatchCurrentGuard(queueItem, serviceName)
       : undefined;
+
     const result = await markQueueItemDispatchedIfUserActive({
       queueItemDocument,
       queueItemId,
@@ -1958,6 +2163,7 @@ async function markWorkoutQueueItemDispatched(
       logPrefix: 'WorkoutQueue',
       isCurrent,
     });
+
     return result === QueueDispatchMarkerResult.Marked;
   } catch (error) {
     if (!isFirestoreNotFoundError(error)) {
@@ -1966,6 +2172,7 @@ async function markWorkoutQueueItemDispatched(
 
     if (await wasQueueItemMovedToFailedJobs(queueItemId, serviceName)) {
       logger.info(`Queue item ${queueItemId} for ${serviceName} was already moved to failed_jobs before dispatch timestamp update.`);
+
       return true;
     }
 
@@ -1997,6 +2204,7 @@ function createWahooQueueRevisionCurrentGuard(
   queueItem: QueueItemInterface,
 ): (currentQueueItem: Record<string, unknown>) => boolean {
   const wahooQueueItem = queueItem as Partial<WahooAPIWorkoutQueueItemInterface>;
+
   return (currentQueueItem) => currentQueueItem.processed !== true
     && currentQueueItem.dispatchedToCloudTask === null
     && currentQueueItem.workoutSummaryID === wahooQueueItem.workoutSummaryID
@@ -2010,10 +2218,13 @@ function createWorkoutQueueDispatchCurrentGuard(
   if (serviceName === ServiceNames.WahooAPI) {
     return createWahooQueueRevisionCurrentGuard(queueItem);
   }
+
   const hasQueueRevision = normalizeQueueRevision(queueItem.queueRevision) !== null;
+
   if (!hasQueueRevision && serviceName !== ServiceNames.COROSAPI && serviceName !== ServiceNames.GarminAPI) {
     return undefined;
   }
+
   return currentQueueItem => currentQueueItem.processed !== true
     && currentQueueItem.dispatchedToCloudTask === null
     && workoutQueueGenerationMatches(queueItem, currentQueueItem);
@@ -2035,6 +2246,7 @@ async function backfillWorkoutQueueFirebaseUserID(
       logPrefix: 'WorkoutQueue',
       actionDescription: 'duplicate Firebase uid backfill',
     });
+
     return result === QueueItemUserGuardedUpdateResult.Updated
       ? WorkoutQueueGuardedUpdateResult.Updated
       : WorkoutQueueGuardedUpdateResult.SkippedDeletedUser;
@@ -2045,6 +2257,7 @@ async function backfillWorkoutQueueFirebaseUserID(
 
     if (await wasQueueItemMovedToFailedJobs(queueItemId, serviceName)) {
       logger.info(`Queue item ${queueItemId} for ${serviceName} was already moved to failed_jobs before duplicate uid backfill.`);
+
       return WorkoutQueueGuardedUpdateResult.AlreadyMovedToFailedJobs;
     }
 
@@ -2064,10 +2277,13 @@ async function deleteWorkoutQueueDocBeforeDispatch(
       queueItemId,
       QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
     );
+
     if (!tombstoneWritten) {
       logger.error(`Failed to write cleanup tombstone for ${serviceName} queue item ${queueItemId}; leaving item in place to avoid missing-doc Cloud Task retries.`);
+
       return;
     }
+
     await admin.firestore().recursiveDelete(queueItemDocument);
     logger.info(`Deleted ${serviceName} queue item ${queueItemId} before Cloud Task dispatch: ${reason}.`);
   } catch (error) {
@@ -2083,6 +2299,7 @@ async function assertWorkoutQueueCanDispatch(
 ): Promise<WorkoutQueueDispatchContext> {
   const providerUserID = getProviderUserIDForQueueItem(serviceName, queueItem)?.value.trim() || 'unknown';
   let firebaseUserID: string | null | undefined = (queueItem as QueueItemInterface).firebaseUserID;
+
   if (!firebaseUserID) {
     if (providerUserID === 'unknown') {
       logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} dispatch because it has neither firebaseUserID nor provider user id.`);
@@ -2094,11 +2311,13 @@ async function assertWorkoutQueueCanDispatch(
       );
       throw new ProviderQueueUserNotConnectedError(serviceName, providerUserID, queueItem.id);
     }
+
     try {
       firebaseUserID = await resolveFirebaseUserIDForQueueItem(serviceName, queueItem);
     } catch (error) {
       throw new UserDeletionGuardReadError(providerUserID, `${phase}:resolve_legacy_firebase_uid`, error);
     }
+
     if (!firebaseUserID) {
       logger.warn(`Skipping ${serviceName} queue item ${queueItem.id} dispatch because provider user ${providerUserID} no longer resolves to a local token.`);
       await deleteWorkoutQueueDocBeforeDispatch(
@@ -2112,6 +2331,7 @@ async function assertWorkoutQueueCanDispatch(
   }
 
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), firebaseUserID);
   } catch (error) {
@@ -2141,6 +2361,7 @@ function getDuplicateProviderWebhookRefreshData(
   existingQueueItem: StoredWorkoutQueueItem,
 ): Record<string, unknown> {
   const refreshCandidates: Record<string, unknown> = {};
+
   switch (serviceName) {
     case ServiceNames.GarminAPI: {
       const garminQueuePayload = queuePayload as GarminAPIActivityQueueItemInterface;
@@ -2151,8 +2372,10 @@ function getDuplicateProviderWebhookRefreshData(
       refreshCandidates.startTimeInSeconds = garminQueuePayload.startTimeInSeconds;
       break;
     }
+
     case ServiceNames.COROSAPI: {
       const corosQueuePayload = queuePayload as COROSAPIWorkoutQueueItemInterface;
+
       for (const field of [
         'FITFileURI',
         'mode',
@@ -2168,8 +2391,10 @@ function getDuplicateProviderWebhookRefreshData(
       ] as const) {
         refreshCandidates[field] = corosQueuePayload[field];
       }
+
       break;
     }
+
     default:
       return {};
   }
@@ -2204,8 +2429,11 @@ async function updateDuplicateProviderWebhookPayloadIfNeeded(
           && workoutQueueGenerationMatches(expectedQueueItem, currentQueueItem)
         : undefined,
     });
+
     if (result === QueueItemUserGuardedUpdateResult.Updated) return WorkoutQueueGuardedUpdateResult.Updated;
+
     if (result === QueueItemUserGuardedUpdateResult.NotCurrent) return WorkoutQueueGuardedUpdateResult.NotCurrent;
+
     return WorkoutQueueGuardedUpdateResult.SkippedDeletedUser;
   } catch (error) {
     if (!isFirestoreNotFoundError(error)) {
@@ -2214,6 +2442,7 @@ async function updateDuplicateProviderWebhookPayloadIfNeeded(
 
     if (await wasQueueItemMovedToFailedJobs(queueItemId, serviceName)) {
       logger.info(`Queue item ${queueItemId} for ${serviceName} was already moved to failed_jobs before duplicate payload refresh.`);
+
       return WorkoutQueueGuardedUpdateResult.AlreadyMovedToFailedJobs;
     }
 
@@ -2233,21 +2462,26 @@ async function handleDuplicateProviderWebhookQueueItem(
 ): Promise<admin.firestore.DocumentReference> {
   const existingSnapshot = await queueItemDocument.get();
   const existingQueueItem = existingSnapshot.data() as (StoredWorkoutQueueItem | undefined);
+
   if (!existingSnapshot.exists || !existingQueueItem) {
     if (await wasQueueItemMovedToFailedJobs(queuePayload.id, serviceName)) {
       logger.info(`Queue item ${queuePayload.id} for ${serviceName} was already moved to failed_jobs before duplicate provider webhook lookup.`);
+
       return queueItemDocument;
     }
+
     throw new Error(`Queue item ${queuePayload.id} for ${serviceName} already existed during create but could not be read.`);
   }
 
   const providerUserID = getProviderUserIDForQueueItem(serviceName, queuePayload)?.value.trim() || 'unknown';
+
   if (existingQueueItem.processed === true) {
     logger.info('workout_queue_duplicate_processed_skipped', {
       serviceName,
       queueItemId: queuePayload.id,
       providerUserID,
     });
+
     return queueItemDocument;
   }
 
@@ -2259,6 +2493,7 @@ async function handleDuplicateProviderWebhookQueueItem(
   );
 
   const firebaseUserID = queuePayload.firebaseUserID;
+
   if (firebaseUserID && existingQueueItem.firebaseUserID !== firebaseUserID) {
     const backfillFirebaseUserIDResult = await backfillWorkoutQueueFirebaseUserID(
       queueItemDocument,
@@ -2266,9 +2501,11 @@ async function handleDuplicateProviderWebhookQueueItem(
       serviceName,
       firebaseUserID,
     );
+
     if (backfillFirebaseUserIDResult === WorkoutQueueGuardedUpdateResult.AlreadyMovedToFailedJobs) {
       return queueItemDocument;
     }
+
     if (backfillFirebaseUserIDResult === WorkoutQueueGuardedUpdateResult.SkippedDeletedUser) {
       throw new ProviderQueueUserDeletedOrDeletingError(
         serviceName,
@@ -2280,6 +2517,7 @@ async function handleDuplicateProviderWebhookQueueItem(
   }
 
   const refreshData = getDuplicateProviderWebhookRefreshData(serviceName, queuePayload, existingQueueItem);
+
   const refreshResult = await updateDuplicateProviderWebhookPayloadIfNeeded(
     queueItemDocument,
     queuePayload.id,
@@ -2295,9 +2533,11 @@ async function handleDuplicateProviderWebhookQueueItem(
       }
       : undefined,
   );
+
   if (refreshResult === WorkoutQueueGuardedUpdateResult.AlreadyMovedToFailedJobs) {
     return queueItemDocument;
   }
+
   if (refreshResult === WorkoutQueueGuardedUpdateResult.SkippedDeletedUser) {
     throw new ProviderQueueUserDeletedOrDeletingError(
       serviceName,
@@ -2306,11 +2546,13 @@ async function handleDuplicateProviderWebhookQueueItem(
       queuePayload.id,
     );
   }
+
   if (refreshResult === WorkoutQueueGuardedUpdateResult.NotCurrent) {
     logger.info('Duplicate provider queue item changed revision during payload refresh; skipping stale dispatch.', {
       serviceName,
       queueItemId: queuePayload.id,
     });
+
     return queueItemDocument;
   }
 
@@ -2324,16 +2566,20 @@ async function handleDuplicateProviderWebhookQueueItem(
 
   if (isWorkoutQueueItemDispatched(existingQueueItem)) {
     logger.info(`Duplicate ${serviceName} queue item ${queuePayload.id} is already dispatched; preserving lifecycle state and skipping duplicate Cloud Task enqueue.`);
+
     return queueItemDocument;
   }
+
   if (dispatchMode === 'deferred') {
     logger.info(`Duplicate ${serviceName} queue item ${queuePayload.id} is deferred; preserving lifecycle state and skipping immediate Cloud Task enqueue.`);
+
     return queueItemDocument;
   }
 
   const dateCreated = typeof existingQueueItem.dateCreated === 'number'
     ? existingQueueItem.dateCreated
     : queuePayload.dateCreated;
+
   const queueItemForDuplicateDispatch = Object.assign(
     {},
     queuePayload,
@@ -2341,9 +2587,11 @@ async function handleDuplicateProviderWebhookQueueItem(
     refreshData,
     { id: queuePayload.id, dateCreated },
   ) as QueueItemInterface;
+
   if (typeof existingQueueItem.queueRevision !== 'string') {
     delete queueItemForDuplicateDispatch.queueRevision;
   }
+
   const wasDuplicateTaskEnqueued = await enqueueWorkoutTaskWithDispatchRecovery({
     serviceName,
     queueItem: queueItemForDuplicateDispatch,
@@ -2355,6 +2603,7 @@ async function handleDuplicateProviderWebhookQueueItem(
       duplicateDispatchContext.firebaseUserID,
     ),
   });
+
   if (wasDuplicateTaskEnqueued) {
     const didMarkDuplicateDispatched = await markWorkoutQueueItemDispatchedAfterTaskEnqueue(
       queueItemDocument,
@@ -2363,6 +2612,7 @@ async function handleDuplicateProviderWebhookQueueItem(
       duplicateDispatchContext.firebaseUserID,
       queueItemForDuplicateDispatch,
     );
+
     if (!didMarkDuplicateDispatched) {
       throw new ProviderQueueUserDeletedOrDeletingError(
         serviceName,
@@ -2374,11 +2624,13 @@ async function handleDuplicateProviderWebhookQueueItem(
   } else {
     logger.info(`Task not enqueued for duplicate ${serviceName} queue item ${queuePayload.id}; leaving dispatch marker unchanged.`);
   }
+
   return queueItemDocument;
 }
 
 async function addToWorkoutQueue(queueItem: SuuntoAppWorkoutQueueItemInterface | GarminAPIActivityQueueItemInterface | COROSAPIWorkoutQueueItemInterface, serviceName: ServiceNames, options: WorkoutQueueInsertOptions): Promise<admin.firestore.DocumentReference> {
   const queueItemDocument = admin.firestore().collection(getServiceWorkoutQueueName(serviceName)).doc(queueItem.id);
+
   const queuePayload = Object.assign({}, queueItem, {
     ...(options.intent === 'provider_webhook' && options.activityNotificationOrigin === 'live' ? { activityNotificationOrigin: 'live' as const } : {}),
     expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
@@ -2395,6 +2647,7 @@ async function addToWorkoutQueue(queueItem: SuuntoAppWorkoutQueueItemInterface |
             ...queuePayload as GarminAPIActivityQueueItemInterface, fromHistory: true, suppressAutomaticActivitySync: true,
             ...(options.garminHistoryRestoration.runId ? { connectionHistoryRunId: options.garminHistoryRestoration.runId } : {}),
           }, options.garminHistoryRestoration);
+
         if (!restored) return handleDuplicateProviderWebhookQueueItem(queueItemDocument, queuePayload, serviceName, options.dispatchMode);
       } else {
         throw error;
@@ -2419,6 +2672,7 @@ async function addToWorkoutQueue(queueItem: SuuntoAppWorkoutQueueItemInterface |
         dispatchContext.firebaseUserID,
       ),
     });
+
     if (wasTaskEnqueued) {
       const didMarkDispatched = await markWorkoutQueueItemDispatchedAfterTaskEnqueue(
         queueItemDocument,
@@ -2427,6 +2681,7 @@ async function addToWorkoutQueue(queueItem: SuuntoAppWorkoutQueueItemInterface |
         dispatchContext.firebaseUserID,
         queuePayload,
       );
+
       if (!didMarkDispatched) {
         throw new ProviderQueueUserDeletedOrDeletingError(
           serviceName,
@@ -2439,5 +2694,6 @@ async function addToWorkoutQueue(queueItem: SuuntoAppWorkoutQueueItemInterface |
       logger.info(`Task not enqueued for immediate ${serviceName} queue item ${queueItem.id}; leaving dispatch marker unchanged.`);
     }
   }
+
   return queueItemDocument;
 }

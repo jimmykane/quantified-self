@@ -7,6 +7,7 @@ import {
   COROS_INTEGRATION_PRERENDER_METADATA,
   GARMIN_CHATGPT_PRERENDER_METADATA,
   HOME_PRERENDER_METADATA,
+  PRESS_PRERENDER_METADATA,
   PRICING_PRERENDER_METADATA,
   RELEASES_PRERENDER_METADATA,
   GUIDE_PRERENDER_METADATA,
@@ -21,8 +22,10 @@ const sourceMapCache = new Map();
 // Moving account-only initialization out of startup also moves shared chart code
 // into the preview. Bound both its first use and the combined page journey.
 const HOME_SIGNAL_PREVIEW_INCREMENTAL_STATIC_BUDGET_BYTES = 192 * 1024;
+
 // The Android PR's production startup measures 3175.1 KiB with the signal preview.
-const HOME_WITH_SIGNAL_PREVIEW_STATIC_BUDGET_BYTES = 3180 * 1024;
+// The shared UI style refactor has an approved additional 12 KiB margin.
+const HOME_WITH_SIGNAL_PREVIEW_STATIC_BUDGET_BYTES = 3192 * 1024;
 const TRAINING_PLANS_ROUTE = '/features/training-plans';
 const TRAINING_PLANS_SOCIAL_IMAGE_PATH = path.join(
   outputDirectory,
@@ -35,6 +38,7 @@ const prerenderedPageSourcePatterns = [
   /^src\/app\/components\/policies\/policies\.component\.ts$/,
   /^src\/app\/components\/public-pricing\/public-pricing\.component\.ts$/,
   /^src\/app\/components\/whats-new\/whats-new-page\.component\.ts$/,
+  /^src\/app\/components\/press\/press-page\.component\.ts$/,
   /^src\/app\/components\/integrations\/integrations-hub-page\.component\.ts$/,
   /^src\/app\/components\/integrations\/provider-integration-page\.component\.ts$/,
   /^src\/app\/components\/features\/workout-data-comparison-page\.component\.ts$/,
@@ -99,6 +103,12 @@ assertNoHomeStartupSource(
   'unused event data runtime',
   /^src\/app\/services\/app\.event\.service\.ts$/,
 );
+
+assertNoHomeStartupSource(
+  'signed-in activity delivery tracking',
+  /^src\/app\/services\/activity-send\.service\.ts$/,
+);
+
 assertNoHomeStartupSource(
   'route-only legal policy content',
   /^src\/app\/shared\/policies\.content\.ts$/,
@@ -386,6 +396,10 @@ function assertPrerenderedDocuments() {
     if (route === '/') {
       assertHomeFlowAnimations(documentRef);
       assertPublicSnapshotMetadata(documentRef, route, HOME_PRERENDER_METADATA);
+
+      if (!documentRef.querySelector('.home-press a[href="/press"]')) {
+        throw new Error('Prerendered homepage is missing its press page link.');
+      }
     }
 
     assertDocumentValue(route, 'title', documentRef.title);
@@ -402,6 +416,11 @@ function assertPrerenderedDocuments() {
     if (!documentRef.querySelector('footer.public-footer a[href="/features/health"]')) {
       throw new Error(`Prerendered route ${route} is missing the public Health footer link.`);
     }
+
+    if (!documentRef.querySelector('footer.public-footer a[href="/press"]')) {
+      throw new Error(`Prerendered route ${route} is missing the public press footer link.`);
+    }
+
     for (const preview of documentRef.querySelectorAll('app-public-feature-preview')) {
       if (!preview.querySelector(':scope > div[data-nosnippet]')) {
         throw new Error(`Prerendered route ${route} is missing a native snippet exclusion around a public preview.`);
@@ -488,6 +507,9 @@ function assertPrerenderedDocuments() {
       assertPublicSnapshotMetadata(documentRef, route, COROS_INTEGRATION_PRERENDER_METADATA);
     }
     if (route === '/releases') assertReleasesDocument(documentRef);
+
+    if (route === '/press') assertPublicSnapshotMetadata(documentRef, route, PRESS_PRERENDER_METADATA);
+
     if (route === '/pricing') assertPricingDocument(documentRef);
     if (route === '/features/activity-map') assertActivityMapDocument(documentRef);
 

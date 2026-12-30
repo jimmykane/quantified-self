@@ -10,6 +10,7 @@ import type {
 } from '../../../shared/training-plans';
 
 const guard = vi.hoisted(() => ({ getUserDeletionGuardStateInTransaction: vi.fn() }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
     getUserDeletionGuardStateInTransaction: guard.getUserDeletionGuardStateInTransaction,
 }));
@@ -24,6 +25,7 @@ import { trainingCleanupJob, trainingCleanupJobRef } from './cleanup-job-contrac
 import { processTrainingCleanupJob } from './cleanup-worker';
 
 const NOW_MS = Date.UTC(2026, 8, 2, 14);
+
 const STRUCTURE = {
     version: 1 as const,
     sport: ActivityTypes.Running,
@@ -68,6 +70,7 @@ class FakeQuery {
     limit(count: number): FakeQuery { return new FakeQuery(this.db, this.path, this.filters, count); }
     async get(): Promise<{ docs: FakeSnapshot[]; empty: boolean }> {
         const docs = this.db.query(this);
+
         return { docs, empty: docs.length === 0 };
     }
 }
@@ -89,6 +92,7 @@ class FakeTransaction {
     async get(ref: FakeDocumentReference | FakeQuery): Promise<FakeSnapshot | { docs: FakeSnapshot[]; empty: boolean }> {
         if (ref instanceof FakeDocumentReference) return this.db.snapshot(ref);
         const docs = this.db.query(ref);
+
         return { docs, empty: docs.length === 0 };
     }
     set(ref: FakeDocumentReference, value: unknown): void {
@@ -98,6 +102,7 @@ class FakeTransaction {
     }
     update(ref: FakeDocumentReference, value: Stored): void {
         const current = this.db.docs.get(ref.path);
+
         if (!current) throw new Error(`Document missing: ${ref.path}`);
         this.writeCount += 1;
         this.writeBytes += Buffer.byteLength(JSON.stringify(value), 'utf8') + Buffer.byteLength(ref.path, 'utf8') + 1024;
@@ -119,6 +124,7 @@ class FakeBatch {
     constructor(private readonly db: FakeFirestore) {}
     create(ref: FakeDocumentReference, value: unknown): FakeBatch {
         this.creates.push({ ref, value });
+
         return this;
     }
     async commit(): Promise<void> {
@@ -146,6 +152,7 @@ class FakeFirestore {
         const result = await handler(transaction);
         this.transactionWriteCounts.push(transaction.writeCount);
         this.transactionWriteBytes.push(transaction.writeBytes);
+
         return result;
     }
     async getAll(...refs: FakeDocumentReference[]): Promise<FakeSnapshot[]> {
@@ -155,6 +162,7 @@ class FakeFirestore {
     query(query: FakeQuery): FakeSnapshot[] {
         this.queries.push(query);
         const prefix = `${query.path}/`;
+
         const matching = [...this.docs.entries()]
             .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
             .filter(([, value]) => query.filters.every((filter) => {
@@ -165,6 +173,7 @@ class FakeFirestore {
                 throw new Error(`Unsupported operator ${filter.operator}`);
             }))
             .map(([path, value]) => new FakeSnapshot(new FakeDocumentReference(this, path), value));
+
         return query.limitCount === null ? matching : matching.slice(0, query.limitCount);
     }
     seed(path: string, value: unknown): void { this.docs.set(path, clone(value as Stored)); }
@@ -291,6 +300,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
                 activate: false,
             },
         };
+
         await expect(mutateTrainingScheduleForUser('user-1', recreate, {
             db: db as never,
             nowMs: NOW_MS + 101,
@@ -321,12 +331,14 @@ describe('deleteTrainingPlanForUser persistence', () => {
 
     it('retires soft-deleted plan workout IDs before removing their residual roots', async () => {
         const current = workout('workout-1');
+
         const previouslyDeleted = {
             ...workout('workout-deleted'),
             lifecycle: 'deleted' as const,
             revision: 3,
             deletedAtMs: NOW_MS - 100,
         };
+
         seed(db, [current, previouslyDeleted]);
         db.seed('users/user-1/scheduledWorkouts/workout-deleted/revisions/0000000003', { privateHistory: true });
         db.seed('users/user-1/trainingWorkoutCompletions/workout-deleted', {
@@ -360,6 +372,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
                 confirmPlanRangeExtension: false,
             },
         };
+
         await expect(mutateTrainingScheduleForUser('user-1', recreate, {
             db: db as never,
             nowMs: NOW_MS + 1,
@@ -369,8 +382,10 @@ describe('deleteTrainingPlanForUser persistence', () => {
     it('rejects a foreign strength-alias companion reread while staging a chunked plan conversion', async () => {
         const large = { ...STRUCTURE, nodes: Array.from({ length: 100 }, (_, i) => ({ ...STRUCTURE.nodes[0],
             id: `step-${i}`, note: 'High entropy conversion segment. '.repeat(15).slice(0, 490) })) };
+
         const details = { version: 1 as const, workoutId: 'workout-000', revision: 1, exercises: [{ id: 'hold', name: 'Plank',
             sets: [{ id: 'one', ending: { kind: 'time' as const, seconds: 60 } }] }] };
+
         const workouts = Array.from({ length: 400 }, (_, i) => ({ ...workout(`workout-${`${i}`.padStart(3, '0')}`), structure: large }));
         workouts[0].structure = projectStrengthWorkoutToV1(details, ActivityTypes.WeightTraining) as typeof large;
         seed(db, workouts);
@@ -379,6 +394,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
         const getAll = db.getAll.bind(db);
         vi.spyOn(db, 'getAll').mockImplementation(async (...refs) => {
             if (refs.some(ref => ref.path === path)) db.seed(path, { ...details, workoutId: 'foreign-workout' });
+
             return getAll(...refs);
         });
         await expect(deleteTrainingPlanForUser('user-1', request('convert-to-standalone'),
@@ -395,9 +411,11 @@ describe('deleteTrainingPlanForUser persistence', () => {
             targets: [{ kind: 'heart-rate' as const, mode: 'absolute' as const, minimumBpm: 130, maximumBpm: 145 }],
             note: 'High-complexity workout segment. '.repeat(14).slice(0, 490),
         })) };
+
         const workouts = Array.from({ length: 400 }, (_, index) => ({
             ...workout(`workout-${`${index}`.padStart(3, '0')}`), structure: largeStructure,
         }));
+
         seed(db, workouts);
 
         const response = await deleteTrainingPlanForUser(
@@ -435,6 +453,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
             lifecycle: 'deleted' as const,
             deletedAtMs: NOW_MS - 1,
         }));
+
         seed(db, deleted);
         deleted.forEach(item => db.seed(
             `users/user-1/scheduledWorkouts/${item.id}/revisions/0000000002`,
@@ -446,10 +465,13 @@ describe('deleteTrainingPlanForUser persistence', () => {
         });
 
         expect(response.permanentlyDeletedWorkoutIds).toEqual([]);
+
         const residualQueries = db.queries.filter(item => item.path === 'users/user-1/scheduledWorkouts'
             && item.filters.length === 1 && item.filters[0].field === 'planId');
+
         expect(residualQueries.length).toBeGreaterThan(5);
         expect(residualQueries.every(item => item.limitCount === 100)).toBe(true);
+
         for (const item of deleted) {
             expect(db.read(`users/user-1/scheduledWorkouts/${item.id}`)).toBeUndefined();
             expect(db.read(`users/user-1/scheduledWorkouts/${item.id}/revisions/0000000002`)).toBeUndefined();
@@ -461,6 +483,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
     it('does not remove residual workout history without an owning plan cleanup job', async () => {
         const deleted = { ...workout('deleted-1'), lifecycle: 'deleted' as const,
             deletedAtMs: NOW_MS - 1 };
+
         seed(db, [deleted]);
         db.seed('users/user-1/scheduledWorkouts/deleted-1/revisions/0000000002', { privateHistory: true });
         const response = completedDeletionResponse();
@@ -475,6 +498,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
     it('stops a residual page if its plan cleanup job disappears after the initial check', async () => {
         const deleted = { ...workout('deleted-1'), lifecycle: 'deleted' as const,
             deletedAtMs: NOW_MS - 1 };
+
         seed(db, [deleted]);
         db.seed('users/user-1/scheduledWorkouts/deleted-1/revisions/0000000002', { privateHistory: true });
         const response = completedDeletionResponse();
@@ -519,8 +543,10 @@ describe('deleteTrainingPlanForUser persistence', () => {
     it('rechecks caller authority during a resumable deletion before destructive writes', async () => {
         seed(db, [workout('workout-1')]);
         let checks = 0;
+
         const transactionPrecondition = vi.fn(async () => {
             checks += 1;
+
             if (checks > 1) throw new Error('grant revoked');
         });
 
@@ -600,6 +626,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
             .toMatchObject({ mutationId: original.mutationId, kind: 'plan' });
 
         const retry = { ...original, mutationId: 'delete-after-committed-reload' };
+
         const response = await deleteTrainingPlanForUser(
             'user-1', retry, { db: db as never, nowMs: NOW_MS + 1 },
         );
@@ -624,6 +651,7 @@ describe('deleteTrainingPlanForUser persistence', () => {
                 db.docs.delete(ref.path);
                 throw new Error('partial recursive cleanup');
             }
+
             for (const path of [...db.docs.keys()]) {
                 if (path === ref.path || path.startsWith(`${ref.path}/`)) db.docs.delete(path);
             }

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+
 vi.unmock('@sports-alliance/sports-lib');
+
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { connectionHistoryRange, historyCapabilities, historyRangeOptions, parseImportHistoryRange, parseImportRecentHistory, parseImportRouteHistory } from '../../../shared/connection-history';
 import { isConnectionHistoryAdmissionEnabled } from './admission';
@@ -17,10 +19,12 @@ describe('connection history contract', () => {
     const run = createHistoryRun('owner', ServiceNames.WahooAPI, { requested: true, rangePreset: '30_days',
       runId: '11111111-1111-4111-8111-111111111111', tokenPath: 'private/token', rootPath: 'private/root',
       providerUserId: 'account', credentialGeneration: 'credential' }, 'connection', Date.now());
+
     const step = run.steps[0];
     const key = historyOperationKey(step);
     expect(key).toBe(JSON.stringify([step.id, step.capability.version, step.nextStartMs, 30, step.page]));
     expect(historyOperationKey({ ...step, windowDays: 30 })).toBe(key);
+
     for (const changed of [{ page: step.page + 1 }, { nextStartMs: step.nextStartMs + 1 }, { windowDays: 15 },
       { id: 'another' }, { routeAfterId: 'private-route' }, { capability: { ...step.capability, version: 2 } }]) {
       expect(historyOperationKey({ ...step, ...changed })).not.toBe(key);
@@ -29,11 +33,14 @@ describe('connection history contract', () => {
   it('snapshots batching only for new Suunto Sleep/Health steps without changing legacy receipt identity or projections', () => {
     const context = { requested: true, rangePreset: 'maximum' as const, runId: '11111111-1111-4111-8111-111111111111',
       tokenPath: 'private/token', rootPath: 'private/root', providerUserId: 'account', credentialGeneration: 'credential' };
+
     for (const service of Object.values(ServiceNames)) {
       const run = createHistoryRun('owner', service, context, 'connection', Date.now());
+
       for (const step of run.steps) {
         const batched = service === ServiceNames.SuuntoApp && ['sleep', 'health'].includes(step.id);
         expect(step.suuntoWindowBatchVersion).toBe(batched ? 1 : undefined);
+
         if (batched) {
           expect(step.windowDays).toBe(step.id === 'health' ? 104 : 112);
           const legacy = { ...step }; delete legacy.suuntoWindowBatchVersion; delete legacy.windowDays;
@@ -41,6 +48,7 @@ describe('connection history contract', () => {
           expect(historyOperationKey(step)).not.toBe(historyOperationKey({ ...step, suuntoWindowBatchVersion: undefined }));
         }
       }
+
       expect(historyProjection(run).steps.every(step => !('suuntoWindowBatchVersion' in step) && !('windowDays' in step))).toBe(true);
     }
   });
@@ -52,6 +60,7 @@ describe('connection history contract', () => {
     const run = createHistoryRun('owner', ServiceNames.SuuntoApp, { requested: true, rangePreset: 'maximum',
       runId: '11111111-1111-4111-8111-111111111111', tokenPath: 'private/token', rootPath: 'private/root',
       providerUserId: 'account', credentialGeneration: 'credential' }, 'connection', Date.now());
+
     const explicit = run.steps.find(step => step.id === resource)!;
     const implicit = { ...explicit }; delete implicit.windowDays;
     expect(historyOperationKey(implicit)).toBe(historyOperationKey(explicit));
@@ -60,6 +69,7 @@ describe('connection history contract', () => {
   });
   it('has a server admission switch and retains manual entrypoints', () => {
     const previous = process.env.CONNECTION_HISTORY_IMPORT_ENABLED;
+
     try { process.env.CONNECTION_HISTORY_IMPORT_ENABLED = 'false'; expect(isConnectionHistoryAdmissionEnabled()).toBe(false);
       delete process.env.CONNECTION_HISTORY_IMPORT_ENABLED; expect(isConnectionHistoryAdmissionEnabled()).toBe(true);
     } finally { if (previous === undefined) delete process.env.CONNECTION_HISTORY_IMPORT_ENABLED; else process.env.CONNECTION_HISTORY_IMPORT_ENABLED = previous; }
@@ -68,6 +78,7 @@ describe('connection history contract', () => {
     const context = { requested: true, rangePreset: '30_days' as const, runId: '11111111-1111-4111-8111-111111111111', tokenPath: 'private/token', rootPath: 'private/root', providerUserId: 'account', credentialGeneration: 'credential' };
     const existing = createHistoryRun('owner', ServiceNames.WahooAPI, context, 'connection', Date.now());
     const capabilities = CONNECTION_HISTORY_CAPABILITIES[ServiceNames.WahooAPI] as unknown as Array<any>;
+
     try { capabilities.push({ id: 'fixture', version: 1, resources: ['health'], cooldownGroup: 'sleep', completion: 'queued' });
       const future = createHistoryRun('owner', ServiceNames.WahooAPI, context, 'connection2', Date.now());
       expect(future.steps.some(step => step.id === 'fixture')).toBe(true); expect(existing.steps.some(step => step.id === 'fixture')).toBe(false);
@@ -82,6 +93,7 @@ describe('connection history contract', () => {
     expect(parseImportRecentHistory(undefined)).toBe(false);
     expect(parseImportRecentHistory(false)).toBe(false);
     expect(parseImportRecentHistory(true)).toBe(true);
+
     for (const value of ['true', 1, null, {}]) expect(() => parseImportRecentHistory(value)).toThrow();
   });
   it('offers only provider-valid range presets and defaults older checked clients to 30 days', () => {
@@ -89,6 +101,7 @@ describe('connection history contract', () => {
       expect(parseImportHistoryRange(undefined, service)).toBe('30_days');
       expect(parseImportHistoryRange('maximum', service)).toBe('maximum');
     }
+
     expect(historyRangeOptions(ServiceNames.COROSAPI).map(option => option.value)).toEqual(['30_days', '60_days', 'maximum']);
     expect(() => parseImportHistoryRange('90_days', ServiceNames.COROSAPI)).toThrow();
   });
@@ -126,21 +139,25 @@ describe('connection history contract', () => {
     for (const service of [ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI]) {
       expect(new Set(historyCapabilities(service).flatMap(x => x.resources))).toEqual(new Set(['activities', 'sleep', 'health', ...(service === ServiceNames.SuuntoApp ? ['routes'] : [])]));
     }
+
     expect(historyCapabilities(ServiceNames.WahooAPI).flatMap(x => x.resources)).toEqual(['activities']);
   });
   it('requires explicit additive route consent and leaves older requests unchanged', () => {
     const context = { requested: true, rangePreset: '30_days' as const,
       runId: '11111111-1111-4111-8111-111111111111', tokenPath: 'private/token', rootPath: 'private/root',
       providerUserId: 'account', credentialGeneration: 'credential' };
+
     expect(createHistoryRun('owner', ServiceNames.SuuntoApp, context, 'connection', Date.now()).steps.map(step => step.id))
       .toEqual(['activities', 'sleep', 'health']);
     expect(createHistoryRun('owner', ServiceNames.SuuntoApp, { ...context, importRouteHistory: true }, 'connection', Date.now()).steps.map(step => step.id))
       .toEqual(['activities', 'sleep', 'health', 'routes']);
     expect(parseImportRouteHistory(undefined, ServiceNames.SuuntoApp)).toBe(false);
     expect(parseImportRouteHistory(true, ServiceNames.SuuntoApp)).toBe(true);
+
     for (const service of [ServiceNames.GarminAPI, ServiceNames.COROSAPI, ServiceNames.WahooAPI]) {
       expect(() => parseImportRouteHistory(true, service)).toThrow();
     }
+
     for (const value of ['true', 1, null, {}]) expect(() => parseImportRouteHistory(value, ServiceNames.SuuntoApp)).toThrow();
   });
   it('snapshots capabilities and hides account, credential, cursor and lease fields', () => {

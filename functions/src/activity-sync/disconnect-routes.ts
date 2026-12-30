@@ -23,6 +23,7 @@ export { disableActivitySyncRoutesForDisconnectedService } from './route-cleanup
 
 function deletedEventTimeMs(value: unknown): number {
   const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : Date.now();
 }
 
@@ -37,8 +38,10 @@ async function updateHealthStateAfterTokenRootDelete(
   } else {
     await supersedePendingHealthLifecycleProjectionForTokenRootDelete(userID, serviceName);
   }
+
   const db = admin.firestore();
   const serviceMetaRef = db.collection('users').doc(userID).collection('meta').doc(serviceName);
+
   return updateHealthSyncState(userID, healthProvider, {
     status: HEALTH_SYNC_STATUSES.Disconnected,
     lastErrorCode: null,
@@ -64,6 +67,7 @@ export async function handleServiceTokenRootDisconnected(
 ): Promise<void> {
   if (!userID) {
     logger.warn('[ActivitySyncRouteCleanup] Missing user id in token-root disconnect trigger.', { serviceName });
+
     return;
   }
 

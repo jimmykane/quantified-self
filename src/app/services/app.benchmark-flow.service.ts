@@ -15,6 +15,7 @@ import { AppAnalyticsService } from './app.analytics.service';
 import { catchError, firstValueFrom, from, of, switchMap, take } from 'rxjs';
 import { AppUserUtilities } from '../utils/app.user.utilities';
 import { AppHapticsService } from './app.haptics.service';
+import { BrowserCompatibilityService } from './browser.compatibility.service';
 
 class BenchmarkStreamsUnavailableError extends Error {
   constructor() {
@@ -38,7 +39,6 @@ export interface BenchmarkFlowConfig {
   /** Set only by a private comparison entry point with a known owner. */
   comparisonOwnerUid?: string;
   analysisOwnerUid?: string;
-  replaceReportNavigation?: boolean;
   isCurrent?: () => boolean;
 }
 
@@ -72,11 +72,11 @@ export class AppBenchmarkFlowService {
     return fallbackActivities.slice(0, 2);
   }
 
-  async openBenchmarkReport(config: BenchmarkFlowConfig): Promise<void> {
+  async openBenchmarkReport(config: BenchmarkFlowConfig, activatedShortcut = BrowserCompatibilityService.hasTransientUserActivation()): Promise<void> {
     if (!config.result || config.isCurrent?.() === false) return;
 
     if (this.canOpenOwnedReport(config)) {
-      await this.navigateToReport(config, false);
+      await this.navigateToReport(config, false, activatedShortcut);
 
       return;
     }
@@ -208,15 +208,17 @@ export class AppBenchmarkFlowService {
     return this.canOpenOwnedReport(config) && isBenchmarkAnalysisEvent(config.event);
   }
 
-  private async navigateToReport(config: BenchmarkFlowConfig, analysis: boolean): Promise<void> {
+  private async navigateToReport(config: BenchmarkFlowConfig, analysis: boolean, activatedShortcut = BrowserCompatibilityService.hasTransientUserActivation()): Promise<void> {
     const ownerID = config.user?.uid;
     const eventID = config.event.getID?.();
 
     if (!ownerID || !eventID || config.isCurrent?.() === false) return;
+
+    // Carry the accepted gesture through lazy route loading instead of sampling activation at completion.
     await this.router.navigate(benchmarkReportCommands(ownerID, eventID, analysis), {
-      replaceUrl: config.replaceReportNavigation === true,
+      replaceUrl: false,
       queryParams: !analysis && config.result ? { reference: config.result.referenceId, test: config.result.testId } : undefined,
-      info: { benchmarkReviewTagSuggestions: config.reviewTagSuggestions, measureOwnedComparison: config.comparisonOwnerUid === ownerID },
+      info: { benchmarkReviewTagSuggestions: config.reviewTagSuggestions, measureOwnedComparison: config.comparisonOwnerUid === ownerID, activatedShortcut },
     });
   }
 
@@ -274,6 +276,7 @@ export class AppBenchmarkFlowService {
     test: ActivityInterface;
     options: BenchmarkOptions;
   }): Promise<void> {
+    const activatedShortcut = BrowserCompatibilityService.hasTransientUserActivation();
     this.snackBar.open('Generating Benchmark...', undefined, { duration: 2000 });
     config.onGenerationStart?.();
     let generationSucceeded = false;
@@ -312,7 +315,7 @@ export class AppBenchmarkFlowService {
 
       generationConfig.onResult?.(benchmarkResult);
 
-      await this.openBenchmarkReport({ ...generationConfig, result: benchmarkResult });
+      await this.openBenchmarkReport({ ...generationConfig, result: benchmarkResult }, activatedShortcut);
       this.snackBar.open('Benchmark Generated & Saved!', undefined, { duration: 2000 });
       generationSucceeded = true;
     } catch (error) {

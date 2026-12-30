@@ -13,6 +13,7 @@ vi.mock('firebase-admin', () => ({
     }),
     auth: () => ({ getUserByEmail }),
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), error: vi.fn() }));
 
 import { queueSingleEmail } from './queue_development_update_emails';
@@ -30,21 +31,29 @@ describe('manual mail UID ownership', () => {
     function queueState() {
         const state = { userExists: true, deletionMarked: false, trackingExists: false };
         const set = vi.fn();
+
         const get = vi.fn(async (ref: { path: string }) => {
             if (ref.path === 'users/user-1') return { exists: state.userExists };
+
             if (ref.path === 'userDeletionTombstones/user-1') {
                 return { exists: state.deletionMarked, data: () => ({ cleanupStatus: 'pending' }) };
             }
+
             return { exists: state.trackingExists };
         });
+
         const runTransaction = vi.fn(async (handler: (tx: { get: typeof get; set: typeof set }) => Promise<unknown>) =>
             handler({ get, set }));
+
         let nextId = 0;
+
         const db = {
             collection: (name: string) => ({ doc: (id = `mail-${++nextId}`) => ({ path: `${name}/${id}`, id }) }),
             runTransaction,
         } as unknown as admin.firestore.Firestore;
+
         firestoreMock.mockReturnValue(db);
+
         return { db, state, set, get, runTransaction };
     }
 
@@ -59,10 +68,12 @@ describe('manual mail UID ownership', () => {
         }));
         const tracking = queue.set.mock.calls.find(([ref]) => ref.path.startsWith('development_update_email_tracking/'))?.[1];
         expect(tracking).toMatchObject({ uid: 'user-1', mailDocumentId: 'mail-1' });
+
         for (const [, data] of queue.set.mock.calls) {
             expect(data.expireAt.toMillis()).toBeGreaterThan(Date.now() + (TTL_CONFIG.MAIL_IN_DAYS - 1) * 86_400_000);
             expect(data.expireAt.toMillis()).toBeLessThanOrEqual(Date.now() + TTL_CONFIG.MAIL_IN_DAYS * 86_400_000);
         }
+
         expect(queue.get).toHaveBeenCalledWith(expect.objectContaining({ path: 'users/user-1' }));
         expect(queue.get).toHaveBeenCalledWith(expect.objectContaining({ path: 'userDeletionTombstones/user-1' }));
 
@@ -100,11 +111,13 @@ describe('manual mail UID ownership', () => {
 
         expect(getUserByEmail).toHaveBeenCalledWith(recipient.email);
         expect(queue.set).toHaveBeenCalled();
+
         for (const [, data] of queue.set.mock.calls) {
             expect(data).toMatchObject({ uid: 'user-1', to: recipient.email });
             expect(data).not.toHaveProperty('toUids');
             expect(data.expireAt.toMillis()).toBeGreaterThan(Date.now() + (TTL_CONFIG.MAIL_IN_DAYS - 1) * 86_400_000);
         }
+
         expect(queue.get).toHaveBeenCalledWith(expect.objectContaining({ path: 'userDeletionTombstones/user-1' }));
     });
 
@@ -115,6 +128,7 @@ describe('manual mail UID ownership', () => {
         await sendTestEmails(recipient.email, 'demo-mail-test', false, ['registration_welcome']);
 
         expect(queue.set).toHaveBeenCalled();
+
         for (const [, data] of queue.set.mock.calls) {
             expect(data.to).toBe(recipient.email);
             expect(data).not.toHaveProperty('uid');

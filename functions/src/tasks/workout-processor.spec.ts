@@ -24,13 +24,16 @@ vi.mock('firebase-functions/logger', () => ({
 // Hoisted mocks for admin
 const { mockCollection, mockDoc, mockGet } = vi.hoisted(() => {
     const mockGet = vi.fn();
+
     const mockDoc = {
         get: mockGet,
         update: vi.fn(),
     };
+
     const mockCollection = {
         doc: vi.fn().mockReturnValue(mockDoc),
     };
+
     return {
         mockCollection,
         mockDoc,
@@ -81,6 +84,7 @@ describe('processWorkoutTask', () => {
         mockParseWorkoutQueueItemForServiceName.mockResolvedValue(result);
         const invokeTask = processWorkoutTask as unknown as (request: { data: Record<string, unknown> }) => Promise<void>;
         const invocation = invokeTask({ data: { queueItemId: 'PRIVATE_QUEUE', serviceName: ServiceNames.WahooAPI } });
+
         if (rejects) await expect(invocation).rejects.toThrow();
         else await invocation;
         expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityImport]', {
@@ -94,6 +98,7 @@ describe('processWorkoutTask', () => {
     it('should process a valid queue item', async () => {
         const queueItemId = 'test-id';
         const serviceName = ServiceNames.GarminAPI;
+
         const queueData = {
             processed: false,
             some: 'data',
@@ -136,6 +141,7 @@ describe('processWorkoutTask', () => {
         const invokeTask = processWorkoutTask as unknown as (
             request: { data: Record<string, unknown> },
         ) => Promise<void>;
+
         await expect(invokeTask({
             data: {
                 queueItemId: 'recovery-item',
@@ -170,6 +176,7 @@ describe('processWorkoutTask', () => {
         const invokeTask = processWorkoutTask as unknown as (
             request: { data: Record<string, unknown> },
         ) => Promise<void>;
+
         await expect(invokeTask({
             data: {
                 queueItemId: 'stale-recovery-item',
@@ -259,6 +266,7 @@ describe('processWorkoutTask', () => {
             data: () => ({ processed: false, dateCreated: 100 }),
         });
         mockParseWorkoutQueueItemForServiceName.mockResolvedValue(QueueResult.Processed);
+
         const invokeTask = processWorkoutTask as unknown as (
             request: { data: Record<string, unknown> },
         ) => Promise<void>;

@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host { display: block; min-width: 0; padding: var(--space-4) 0; }
 h2 { margin: 0; font: var(--mat-sys-title-medium); }
 h3 { margin: 0; font: var(--mat-sys-title-small); }
@@ -6,7 +8,7 @@ p { margin: 6px 0; }
 .loading-indicator { width: 16px; height: 16px; flex: 0 0 16px; }
 .activity-count, .coverage, .planning-caption { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 dt { font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); }
-dd { margin: var(--space-1) 0 0; font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-variant-numeric: tabular-nums; }
+dd { margin: var(--space-1) 0 0; font-family: var(--qs-font-numeric); font-size: 20px; font-variant-numeric: tabular-nums; }
 .recorded-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) var(--space-6); margin: var(--space-3) 0 0; }
 .recorded-metrics > div { min-width: 0; overflow-wrap: anywhere; }
 .recorded-metrics .coverage { display: block; max-width: 180px; }
@@ -18,7 +20,7 @@ dd { margin: var(--space-1) 0 0; font-family: 'Barlow Condensed', sans-serif; fo
   to { grid-template-rows: 1fr; opacity: 1; }
 }
 .planning-slot-content { min-height: 0; overflow: hidden; }
-.planning-panel { margin: var(--space-3) 0 0; border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--radius-md); box-shadow: none; }
+.planning-panel { margin: var(--space-3) 0 0; @include surfaces.panel-frame(var(--radius-md)); box-shadow: none; }
 .planning-panel mat-expansion-panel-header { box-sizing: border-box; min-height: 72px; padding: var(--space-2) var(--space-4); }
 .planning-panel mat-panel-title { min-width: 0; margin-right: var(--space-3); }
 .planning-heading { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }

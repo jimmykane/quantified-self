@@ -59,7 +59,7 @@ const YEAR_MS = 365 * DAY_MS;
 @Component({
   selector: 'app-efficiency-trend-chart',
   templateUrl: './charts.efficiency-trend.component.html',
-  styleUrls: ['./charts.efficiency-trend.component.css'],
+  styleUrls: ['./charts.efficiency-trend.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

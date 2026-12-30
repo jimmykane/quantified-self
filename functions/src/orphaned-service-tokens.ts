@@ -15,6 +15,7 @@ export async function archiveOrphanedServiceToken(
 ): Promise<void> {
     const db = admin.firestore();
     const docId = `${serviceName}_${uid}_${originalTokenId}`;
+
     const errorString = error instanceof Error
         ? error.message
         : `${error || 'Unknown Error'}`;

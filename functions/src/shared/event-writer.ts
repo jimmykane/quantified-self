@@ -69,6 +69,7 @@ function collectUndefinedPaths(
 
         if (node === undefined) {
             paths.push(currentPath || '<root>');
+
             return;
         }
 
@@ -77,9 +78,11 @@ function collectUndefinedPaths(
         }
 
         const nodeObject = node as object;
+
         if (visited.has(nodeObject)) {
             return;
         }
+
         visited.add(nodeObject);
 
         if (Array.isArray(node)) {
@@ -87,6 +90,7 @@ function collectUndefinedPaths(
                 const nextPath = currentPath ? `${currentPath}[${index}]` : `[${index}]`;
                 walk(item, nextPath);
             });
+
             return;
         }
 
@@ -97,12 +101,14 @@ function collectUndefinedPaths(
     };
 
     walk(value, '');
+
     return paths;
 }
 
 function isFirestoreUndefinedValueError(error: Error): boolean {
     const message = (error.message || '').toLowerCase();
     const hasCannotUseUndefined = /cannot use ['"]?undefined['"]? as a firestore value/.test(message);
+
     const hasInvalidDocumentUndefinedPattern = message.includes('not a valid firestore document')
         && (message.includes('found in field') || message.includes('ignoreundefinedproperties'));
 
@@ -122,9 +128,11 @@ function normalizeStorageGeneration(value: unknown): string | undefined {
     if (typeof value === 'string' && value.trim().length > 0) {
         return value.trim();
     }
+
     if (typeof value === 'number' && Number.isFinite(value)) {
         return `${value}`;
     }
+
     return undefined;
 }
 
@@ -186,6 +194,7 @@ export class EventWriter {
             const persistTrainingLoad = await this.adapter.prepareTrainingLoad?.(event);
             const startActivities = Date.now();
             const activities = event.getActivities();
+
             for (const activity of activities) {
                 // Ensure Activity ID
                 if (!activity.getID()) {
@@ -194,6 +203,7 @@ export class EventWriter {
 
                 // Mandatory shared write policy: all activity payloads are sanitized via helper.
                 const sanitizedActivityJSON = sanitizeActivityFirestoreWritePayload(activity.toJSON());
+
                 const activityJSON: FirestoreActivityJSON = {
                     ...sanitizedActivityJSON,
                     userID,
@@ -206,13 +216,17 @@ export class EventWriter {
                 delete activityJSON.sourceIdentity; // Accept only the validated server-owned instance snapshot below.
                 const sourceActivityKey = `${(activity as any)?.sourceActivityKey || ''}`.trim();
                 const sourceIdentity = readActivitySourceIdentity((activity as any)?.sourceIdentity, activity.getID());
+
                 if (sourceIdentity) activityJSON.sourceIdentity = sourceIdentity;
+
                 if (sourceActivityKey) {
                     activityJSON.sourceActivityKey = sourceActivityKey;
                 }
+
                 for (const metric of ACTIVITY_ELEVATION_METRICS) {
                     const { field } = activityElevationMetric(metric);
                     const correction = readAscentCorrection((activity as AscentCorrectedActivity)[field]);
+
                     if (correction) activityJSON[field] = correction;
                 }
 
@@ -220,6 +234,7 @@ export class EventWriter {
                 const activityPath = ['users', userID, 'activities', <string>activity.getID()];
                 writes.push(() => this.writeDocWithContext(activityPath, activityJSON));
             }
+
             this.logger.info(`Prepared ${activities.length} activity writes in ${Date.now() - startActivities}ms`);
 
             // Write Event
@@ -227,6 +242,7 @@ export class EventWriter {
             const sanitizedEventJSON = sanitizeEventFirestoreWritePayload(
                 event.toJSON()
             ) as FirestoreEventJSON;
+
             const eventJSON = preserveEventTagsOnRewrite(
                 sanitizedEventJSON,
                 event,
@@ -291,6 +307,7 @@ export class EventWriter {
                     if (privateWorkout && file.googleHealthExerciseType) reference.googleHealthExerciseType = file.googleHealthExerciseType;
                     uploadedFilesMetadata.push(reference);
                 }
+
                 this.logger.info(`All uploads complete in ${Date.now() - startUpload}ms. Adding metadata to eventJSON`);
 
                 // Dual-field strategy: Write both originalFiles (canonical) and originalFile (legacy)
@@ -306,13 +323,16 @@ export class EventWriter {
 
             } else {
                 this.logger.info('Skipping file upload.', 'storageAdapter:', !!this.storageAdapter);
+
                 // Preserve existing file metadata if no new files are being uploaded
                 if (event.originalFiles) {
                     eventJSON.originalFiles = event.originalFiles;
                     persistedOriginalFiles = [...event.originalFiles];
                 }
+
                 if (event.originalFile) {
                     eventJSON.originalFile = event.originalFile;
+
                     if (!persistedOriginalFiles.length) {
                         persistedOriginalFiles = [event.originalFile];
                     }
@@ -334,21 +354,27 @@ export class EventWriter {
             // continue after the caller starts deletion handling.
             // Upload failure must not leave source writes running after this attempt returns.
             const writeResults = await Promise.allSettled(writes.map(write => write()));
+
             const rejectedWrite = writeResults.find(
                 (result): result is PromiseRejectedResult => result.status === 'rejected',
             );
+
             if (rejectedWrite) {
                 throw rejectedWrite.reason;
             }
+
             this.logger.info(`Write batch complete in ${Date.now() - startWrites}ms`);
             this.logger.info(`Total writeAllEventData execution time: ${Date.now() - startTotal}ms`);
             await persistTrainingLoad?.();
+
             return persistedOriginalFiles;
         } catch (e) {
             const error = e as Error;
+
             if (isControlFlowWriteAbort(error)) {
                 throw error;
             }
+
             this.logger.error(error);
             throw new Error('Could not write event data: ' + error.message);
         }
@@ -359,9 +385,11 @@ export class EventWriter {
             await this.adapter.setDoc(path, data);
         } catch (e) {
             const error = e as Error;
+
             if (isControlFlowWriteAbort(error)) {
                 throw error;
             }
+
             const documentPath = path.join('/');
             const undefinedPaths = collectUndefinedPaths(data);
             const hasUndefinedValueWriteError = undefinedPaths.length > 0 && isFirestoreUndefinedValueError(error);
@@ -372,6 +400,7 @@ export class EventWriter {
                     undefinedFieldPaths: undefinedPaths,
                 });
             }
+
             this.logger.error('Firestore write failed for document', {
                 documentPath,
                 errorMessage: error?.message || `${error}`,
@@ -380,6 +409,7 @@ export class EventWriter {
             const undefinedSuffix = hasUndefinedValueWriteError
                 ? ` Undefined field paths: ${undefinedPaths.join(', ')}.`
                 : '';
+
             throw new Error(`Firestore write failed for ${documentPath}: ${error.message}.${undefinedSuffix}`);
         }
     }

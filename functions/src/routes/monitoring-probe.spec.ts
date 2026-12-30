@@ -3,14 +3,19 @@ import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { observeRouteQueues, routeQueueProbeCandidate, ROUTE_QUEUE_PROBE_TIMEOUT_MS } from './monitoring-probe';
 import { observeRouteDispatch } from './monitoring';
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn() }));
+
 vi.unmock('@sports-alliance/sports-lib');
+
 const now = 1_700_000_000_000;
 const row = { processed: false, retryCount: 0, dateCreated: now - 3_600_000, dispatchedToCloudTask: null };
+
 describe('bounded route observations', () => {
     beforeEach(() => vi.clearAllMocks());
     it('excludes retry backoff, claims, future work, deferrals, and accepted/ambiguous deliveries', () => {
         expect(routeQueueProbeCandidate(row, now)).toBe('new');
+
         for (const change of [{ retryCount: 1 }, { processed: true }, { dateCreated: now + 1 }, { dispatchedToCloudTask: now - 1 },
             { dispatchedToCloudTask: Number.MAX_SAFE_INTEGER }, { providerOperationStartedAt: now }, { processingLeaseExpiresAt: now + 1 },
             { resultStatus: 'deferred' }, { resultStatus: 'manual_reconciliation_required' }, { destinationDeliveryAcceptedAt: now },
@@ -24,8 +29,10 @@ describe('bounded route observations', () => {
             expect(routeQueueProbeCandidate({ ...row, ...change }, now)).toBe('unknown');
         }
     });
+
     const query = () => ({ where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(), get: vi.fn() });
+
     it('masked, bounded query failures are unavailable for both lanes, never healthy zero', async () => {
         const chain = query(); chain.get.mockRejectedValue(new Error('PRIVATE'));
         await observeRouteQueues({ collection: () => chain } as never, vi.fn(), now);
@@ -42,6 +49,7 @@ describe('bounded route observations', () => {
         const chain = query(); const pro = vi.fn();
         const releases: Array<(value: unknown) => void> = [];
         chain.get.mockImplementation(() => new Promise(resolve => { releases.push(resolve); }));
+
         try {
             const pending = observeRouteQueues({ collection: () => chain } as never, pro, now);
             await vi.advanceTimersByTimeAsync(ROUTE_QUEUE_PROBE_TIMEOUT_MS); await pending;
@@ -58,6 +66,7 @@ describe('bounded route observations', () => {
             destinationServiceName: ServiceNames.WahooAPI, routeId: 'SuuntoApp_to_WahooAPI', userID: 'qa', sourceProviderUserId: 'account', savedRouteID: 'route', sourceRevisionKey: 'revision' }) }] });
         let release: (value: boolean) => void = () => {};
         const pro = vi.fn(() => new Promise<boolean>(resolve => { release = resolve; }));
+
         try {
             const pending = observeRouteQueues({ collection: (name: string) => name === 'routeSyncQueue' ? imports : deliveries, runTransaction } as never, pro, now);
             await vi.advanceTimersByTimeAsync(ROUTE_QUEUE_PROBE_TIMEOUT_MS); await pending;

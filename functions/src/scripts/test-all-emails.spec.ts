@@ -110,11 +110,15 @@ describe('test-all-emails', () => {
         const documents = REFRESHED_EMAIL_TEMPLATE_CATALOG.flatMap(template =>
             template.previewCases.map(preview => ({
                 template,
+                preview,
                 document: buildTestMailDocument(TARGET_EMAIL, template, preview, true, renderer),
             }))
         );
 
-        expect(documents).toHaveLength(16);
+        expect(documents).toHaveLength(17);
+        expect(documents.filter(({ template }) => template.id === 'account_inactivity_warning').map(({ preview }) => preview.name))
+            .toEqual(['inactive-free-account', 'legacy-inactive-free-account']);
+
         for (const { template, document } of documents) {
             expect(document.template).toBeUndefined();
             expect(document.message?.subject).toBeTruthy();

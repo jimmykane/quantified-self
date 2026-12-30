@@ -69,9 +69,9 @@
 }
 
 .dashboard-summary-status-icon mat-icon {
-  font-size: 16px;
-  height: 16px;
-  width: 16px;
+  font-size: var(--qs-icon-size-sm);
+  height: var(--qs-icon-size-sm);
+  width: var(--qs-icon-size-sm);
 }
 
 .dashboard-summary-status--warning {

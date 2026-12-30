@@ -28,7 +28,14 @@ describe('Event tag library', () => {
     expect(event.name).toBe('2026-10-11T08:15:00.000Z');
     expect(event.description).toBe('Recorded description');
   });
-  it.each(['Sunday long run', 'Race 2026-10-11', '2026-10-11', '2026-10-12T08:15:00.000Z'])('preserves the custom name %s', name => {
+  it.each(['New Event', 'new event', '  NEW EVENT  '])('hides the imported placeholder %j', name => {
+    expect(getTagLibraryActivityName({ name })).toBe('');
+    expect(getTagLibraryActivityName({ name, description: 'Recorded description' })).toBe('');
+  });
+  it.each(['New Event', 'new event', '  NEW EVENT  '])('preserves the original description fallback %j for an unnamed activity', description => {
+    expect(getTagLibraryActivityName({ description })).toBe(description);
+  });
+  it.each(['Sunday long run', 'New Event training ride', 'Race 2026-10-11', '2026-10-11', '2026-10-12T08:15:00.000Z'])('preserves the custom name %s', name => {
     expect(getTagLibraryActivityName({ name, startDate: new Date('2026-10-11T08:15:00.000Z') })).toBe(name);
   });
   it('retains timestamp names when there is no valid start time to identify a generated name', () => {

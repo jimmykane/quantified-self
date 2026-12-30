@@ -14,10 +14,13 @@ import {
 
 const hoisted = vi.hoisted(() => {
   const capturedOnRequestOptions = { value: undefined as unknown };
+
   const mockOnRequest = vi.fn((options: unknown, handler: unknown) => {
     capturedOnRequestOptions.value = options;
+
     return handler;
   });
+
   const mockVerifyIdToken = vi.fn();
   const mockVerifyAppCheckToken = vi.fn();
   const mockEventsCountGet = vi.fn();
@@ -86,6 +89,7 @@ const hoisted = vi.hoisted(() => {
 vi.mock('firebase-functions/v2/https', () => ({
   onRequest: hoisted.mockOnRequest,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ warn: vi.fn(), error: vi.fn() }));
 
 vi.mock('firebase-admin', () => {
@@ -222,7 +226,9 @@ vi.mock('../shared/activity-processing-config', async () => {
 import { createToolComparisonEvent } from './create-tool-comparison-event';
 
 type ComparisonRequestDouble = Pick<Request, 'method' | 'rawBody' | 'header'>;
+
 type ComparisonResponseDouble = Pick<Response, 'status' | 'json'>;
+
 type MockComparisonResponse = ComparisonResponseDouble & {
   status: ReturnType<typeof vi.fn>;
   json: ReturnType<typeof vi.fn>;
@@ -252,14 +258,17 @@ interface TestParsedEvent {
 
 function makeActivity(label: string, initialActivityID: string | null = null): TestActivity {
   let activityID: string | null = initialActivityID;
+
   const activity: TestActivity = {
     creator: { name: label },
     getID: vi.fn(() => activityID),
     setID: vi.fn((id: string) => {
       activityID = id;
+
       return activity;
     }),
   };
+
   return activity;
 }
 
@@ -268,6 +277,7 @@ function makeParsedEvent(
   activities: TestActivity[] = [makeActivity(label)],
 ): TestParsedEvent {
   let eventID = '';
+
   const event: TestParsedEvent = {
     startDate: new Date('2026-01-10T10:00:00.000Z'),
     name: '',
@@ -275,14 +285,17 @@ function makeParsedEvent(
     getID: vi.fn(() => eventID),
     setID: vi.fn((id: string) => {
       eventID = id;
+
       return event;
     }),
     getActivities: vi.fn(() => activities),
     setDescription: vi.fn((description: string) => {
       event.description = description;
+
       return event;
     }),
   };
+
   return event;
 }
 
@@ -312,18 +325,22 @@ function makeRequest(overrides?: {
     { bytes: Buffer.from([0x01, 0x02]), extension: 'fit', originalFilename: 'ref.fit' },
     { bytes: Buffer.from('<gpx></gpx>'), extension: 'gpx', originalFilename: 'test.gpx' },
   ];
+
   const rawBody = overrides?.rawBody ?? Buffer.concat(files.map(file => file.bytes));
+
   const manifest = files.map(file => ({
     originalFilename: file.originalFilename,
     extension: file.extension,
     byteLength: file.bytes.length,
   }));
+
   const mergedHeaders: Record<string, string | undefined> = {
     Authorization: 'Bearer token',
     'X-Firebase-AppCheck': 'app-check',
     'X-Tool-Comparison-Files-Encoded': encodeURIComponent(JSON.stringify(manifest)),
     ...(overrides?.headers || {}),
   };
+
   const headers = Object.fromEntries(
     Object.entries(mergedHeaders).map(([key, value]) => [key.toLowerCase(), value]),
   );
@@ -337,25 +354,31 @@ function makeRequest(overrides?: {
 
 function makeResponse(): MockComparisonResponse {
   const json = vi.fn();
+
   const response = {
     json,
     status: vi.fn(),
   } as MockComparisonResponse;
+
   response.status.mockImplementation(() => response);
+
   return response;
 }
 
 function makeNamedError(name: string, message = name): Error {
   const error = new Error(message);
   error.name = name;
+
   return error;
 }
 
 function sha256Hex(parts: ReadonlyArray<string | Buffer>): string {
   const hash = createHash('sha256');
+
   for (const part of parts) {
     hash.update(part);
   }
+
   return hash.digest('hex');
 }
 
@@ -369,14 +392,17 @@ function resolveExtensionForExpectedID(file: TestFile): string {
   }
 
   const parts = (file.originalFilename || '').toLowerCase().split('.').filter(Boolean);
+
   if (parts.length < 2) {
     return '';
   }
 
   const last = parts[parts.length - 1];
+
   if (last === 'gz' && parts.length >= 3) {
     return `${parts[parts.length - 2]}.gz`;
   }
+
   return last;
 }
 
@@ -384,9 +410,11 @@ function generateExpectedComparisonEventID(userID: string, files: TestFile[]): s
   const contentHashes = files.map((file) => {
     const extension = resolveExtensionForExpectedID(file);
     const baseExtension = getToolComparisonBaseExtension(extension);
+
     const payload = extension.toLowerCase().endsWith('.gz') || hasGzipMagic(file.bytes)
       ? gunzipSync(file.bytes)
       : file.bytes;
+
     return sha256Hex(buildToolComparisonContentHashParts(baseExtension, payload));
   });
 
@@ -472,6 +500,7 @@ describe('createToolComparisonEvent', () => {
       parserSite: { package: 'sports-lib', module: 'lib/cjs/events/adapters/importers/gpx/importer.gpx.js', line: 81, column: 36 },
     }));
     const logged = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+
     for (const value of ['private-', '37.1234', 'https:', 'token=', 'privateFunction', '/private', 'user-1']) expect(logged).not.toContain(value);
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
     expect(hoisted.mockDocSet).not.toHaveBeenCalled();
@@ -604,6 +633,7 @@ describe('createToolComparisonEvent', () => {
     const firestoreAdapter = hoisted.capturedFirestoreAdapter.value as {
       setDoc: (path: string[], data: unknown) => Promise<void>;
     };
+
     const storageAdapter = hoisted.capturedStorageAdapter.value as {
       uploadFile: (path: string, data: unknown) => Promise<void>;
     };
@@ -634,6 +664,7 @@ describe('createToolComparisonEvent', () => {
       const firestoreAdapter = hoisted.capturedFirestoreAdapter.value as {
         setDoc: (path: string[], data: unknown) => Promise<void>;
       };
+
       hoisted.mockSetEventDocumentIfUserActive.mockRejectedValueOnce(
         makeNamedError('EventWriteSkippedForDeletedUserError'),
       );
@@ -719,6 +750,7 @@ describe('createToolComparisonEvent', () => {
       { originalFilename: 'ref.fit', extension: 'fit', byteLength: '2' },
       { originalFilename: 'test.gpx', extension: 'gpx', byteLength: 11 },
     ];
+
     const stringByteLengthResponse = makeResponse();
     await invokeCreateToolComparisonEvent(makeRequest({
       rawBody: Buffer.concat([Buffer.from([0x01, 0x02]), Buffer.from('<gpx></gpx>')]),
@@ -750,15 +782,18 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x01, 0x02]), originalFilename: 'ref.fit' },
       { bytes: Buffer.from('<TrainingCenterDatabase/>'), originalFilename: 'test.tcx' },
     ];
+
     const manifest = files.map(file => ({
       originalFilename: file.originalFilename,
       byteLength: file.bytes.length,
     }));
+
     const headers = {
       authorization: 'Bearer token',
       'x-firebase-appcheck': 'app-check',
       'x-tool-comparison-files-encoded': encodeURIComponent(JSON.stringify(manifest)),
     };
+
     const response = makeResponse();
 
     await invokeCreateToolComparisonEvent({
@@ -822,6 +857,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x01, 0x02]), extension: 'fit', originalFilename: 'ref.fit' },
       { bytes: Buffer.from('<gpx></gpx>'), extension: 'gpx', originalFilename: 'test.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -869,6 +905,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -913,10 +950,12 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const uploadedFiles = [
       { bytes: Buffer.from([0x07, 0x08, 0x09]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk><name>different</name></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
       data: () => ({
@@ -948,6 +987,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x08, 0x09, 0x0a]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     expect(generateExpectedComparisonEventID('user-1', [...files].reverse())).toBe(expectedEventID);
     hoisted.mockEventDocGet
@@ -1066,6 +1106,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1080,9 +1121,11 @@ describe('createToolComparisonEvent', () => {
       }),
     });
     hoisted.mockActivitiesCountGet.mockResolvedValueOnce({ data: () => ({ count: 1 }) });
+
     const existingActivityRefs = [
       { path: 'users/user-1/activities/activity-0' },
     ];
+
     hoisted.mockActivitiesQueryGet.mockResolvedValueOnce({
       docs: existingActivityRefs.map(ref => ({ ref })),
     });
@@ -1122,6 +1165,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
       data: () => ({
@@ -1158,6 +1202,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1186,10 +1231,12 @@ describe('createToolComparisonEvent', () => {
       makeActivity('gpx-d'),
       makeActivity('gpx-e'),
     ]));
+
     const existingActivityRefs = [
       { path: 'users/user-1/activities/activity-0' },
       { path: 'users/user-1/activities/activity-1' },
     ];
+
     hoisted.mockActivitiesQueryGet.mockResolvedValueOnce({
       docs: existingActivityRefs.map(ref => ({ ref })),
     });
@@ -1241,6 +1288,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x24, 0x25, 0x26]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk><name>Suunto</name></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1294,6 +1342,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x14, 0x15, 0x16]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk><name>Suunto</name></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1348,6 +1397,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1389,6 +1439,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from([0x04, 0x05, 0x06]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1431,6 +1482,7 @@ describe('createToolComparisonEvent', () => {
       { bytes: Buffer.from('<gpx><trk></trk></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
       { bytes: Buffer.from('<TrainingCenterDatabase/>'), extension: 'tcx', originalFilename: 'Polar.tcx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockEventDocGet.mockResolvedValueOnce({
       exists: true,
@@ -1593,10 +1645,12 @@ describe('createToolComparisonEvent', () => {
 
   it('creates one persisted benchmark merge event from multiple files', async () => {
     const response = makeResponse();
+
     const files = [
       { bytes: Buffer.from([0x01, 0x02, 0x03]), extension: 'fit', originalFilename: 'Garmin.fit' },
       { bytes: Buffer.from('<gpx></gpx>'), extension: 'gpx', originalFilename: 'Suunto.gpx' },
     ];
+
     const expectedEventID = generateExpectedComparisonEventID('user-1', files);
     hoisted.mockFITImporter.getFromArrayBuffer.mockResolvedValueOnce(makeParsedEvent('fit', [
       makeActivity('fit', 'source-fit-activity-id'),

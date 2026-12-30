@@ -6,6 +6,7 @@ import { runMonitoringCli } from '../monitoring/cli.mjs';
 
 export const applyRouteMonitoring = (bundle, request) => applyOwnedMonitoring(bundle, request, OWNER);
 export const main = args => runMonitoringCli(args, buildRouteMonitoring, applyRouteMonitoring);
+
 function invokedDirectly() {
   try {
     return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
@@ -14,6 +15,7 @@ function invokedDirectly() {
     return false;
   }
 }
+
 if (invokedDirectly()) {
   main(process.argv.slice(2)).catch(() => {
     console.error('Route monitoring setup failed. Check explicit arguments and authenticated console; no private response is printed.');

@@ -2,12 +2,14 @@ import { FitEncoder } from 'fit-file-parser/encoder';
 import { describe, expect, it, vi } from 'vitest';
 import { describeFIT } from './store';
 import { createCOROSActivityFITFixture } from '../../test-utils/coros-activity-fit';
+
 vi.unmock('@sports-alliance/sports-lib');
 
 function updateFixtureCRC(fit: Buffer): Buffer {
   fit.writeUInt32LE(fit.length - 16, 4); // 14-byte header and two-byte file CRC.
   fit.writeUInt16LE(FitEncoder.calculateCRC(fit.subarray(0, 12)), 12);
   fit.writeUInt16LE(FitEncoder.calculateCRC(fit.subarray(0, -2)), fit.length - 2);
+
   return fit;
 }
 
@@ -90,11 +92,27 @@ describe('recording review', () => {
   });
 
   it.each([
-    ['file_id_missing', (fit: Buffer) => { fit[17] = 3; return fit; }],
+    ['file_id_missing', (fit: Buffer) => {
+      fit[17] = 3;
+
+      return fit;
+    }],
     ['file_id_multiple', (fit: Buffer) => Buffer.concat([fit.subarray(0, 30), fit.subarray(26, 30), fit.subarray(30)])],
-    ['file_id_type_missing', (fit: Buffer) => { fit[20] = 9; return fit; }],
-    ['file_id_type_invalid', (fit: Buffer) => { fit[27] = 255; return fit; }],
-    ['fit_invalid_timestamp', (fit: Buffer) => { fit[38] = 0x85; return fit; }], // Signed type on the Session timestamp.
+    ['file_id_type_missing', (fit: Buffer) => {
+      fit[20] = 9;
+
+      return fit;
+    }],
+    ['file_id_type_invalid', (fit: Buffer) => {
+      fit[27] = 255;
+
+      return fit;
+    }],
+    ['fit_invalid_timestamp', (fit: Buffer) => {
+      fit[38] = 0x85;
+
+      return fit;
+    }], // Signed type on the Session timestamp.
   ] as const)('reports the exact recording check %s', async (validationCheck, mutate) => {
     // The synthetic summary-only fixture places File ID first and Session second.
     const fit = updateFixtureCRC(mutate(createCOROSActivityFITFixture({ headerSize: 14, summaryOnly: true })));

@@ -119,3 +119,21 @@ table {
         grid-template-columns: 1fr;
     }
 }
+
+// The sticky cells cover horizontally scrolling content and need an opaque surface.
+table .mat-column-actions {
+    background: var(--mat-sys-surface-container-lowest);
+    white-space: nowrap;
+    border-inline-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+:host-context(.dark-theme) .mat-column-actions {
+    background: var(--mat-sys-surface);
+}
+
+@media (max-width: 600px) {
+    .mat-column-actions {
+        padding-inline: var(--space-1);
+        white-space: normal;
+    }
+}

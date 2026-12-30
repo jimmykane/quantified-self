@@ -9,21 +9,27 @@ import { serializeSuuntoGuideV11ForRecovery, serializeSuuntoGuideV7ForRecovery, 
 
 const options = { name: 'Pool screens', owner: 'Quantified Self', url: 'https://quantified-self.io/training/plans',
   localDate: '2026-10-08', sourceWorkoutId: 'pool-screens', allowDegraded: false };
+
 const recipe: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Swimming, nodes: [
   { kind: 'repeat', id: 'sets', count: 3, steps: [
     { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'manual' }, targets: [] },
     { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 15 }, targets: [] },
   ] },
 ] };
+
 const work = recipe.nodes[0].kind === 'repeat' ? recipe.nodes[0].steps[0] : recipe.nodes[0];
 const hr = { kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 } as const;
+
 const pace = { kind: 'speed', mode: 'absolute', presentation: 'pace', minimumMetersPerSecond: 1,
   maximumMetersPerSecond: 1.2 } as const;
+
 const power = { kind: 'power', mode: 'absolute', minimumWatts: 100, maximumWatts: 150 } as const;
+
 function screen(changes: Partial<WorkoutStepV1> = {}) {
   return serializeSuuntoGuideV11ForRecovery({ version: 1, sport: ActivityTypes.Swimming,
     nodes: [{ ...work, ...changes }] }, options).artifact.steps[0] as SuuntoGuideFieldsStepV1;
 }
+
 function boundaries(steps: SuuntoGuideStepV1[]): unknown[] {
   return steps.map(step => step.type === 'repeat' ? { ...step, steps: boundaries(step.steps) }
     : Object.fromEntries(Object.entries(step).filter(([key]) => key !== 'fields' && key !== 'notification')));
@@ -60,10 +66,12 @@ describe('pool-only Guide screens', () => {
   it('does not treat active recovery as stationary rest', () => {
     expect(screen({ purpose: 'recovery' }).fields).toEqual(screen().fields);
   });
+
   const cases = (['work', 'rest'] as const).flatMap(purpose =>
     ([{ kind: 'manual' }, { kind: 'time', seconds: 90.5 }, { kind: 'distance', meters: 100.25 }] as const).flatMap(ending =>
       ([[], [hr], [pace], [hr, pace], [pace, hr], [power, hr]] as WorkoutStepV1['targets'][]).flatMap(targets =>
         [undefined, 'Freestyle'].map(note => ({ purpose, ending, targets, note })))));
+
   it.each(cases)('preserves authored content and budget: $purpose $ending $targets $note', changes => {
     const input = { version: 1, sport: ActivityTypes.Swimming, nodes: [{ ...work, ...changes }] };
     const before = JSON.stringify(input);
@@ -79,11 +87,14 @@ describe('pool-only Guide screens', () => {
     expect(current.notification).toEqual(changes.ending.kind === 'manual' && !changes.note
       ? { title: current.title, text: changes.purpose === 'rest' ? 'Rest now. Press Lap to finish this rest.' : 'Swim now. Press Lap to finish this interval.' }
       : old.notification);
+
     for (const field of current.fields) {
       if ('title' in field) expect(Array.from(field.title).length).toBeLessThan(9);
+
       if (field.type === 'distance' || field.type === 'duration') expect(field).toMatchObject({ window: field.title === 'Total' ? 'workout' : 'step' });
       else if ('window' in field) expect(field).toMatchObject({ window: 'manualLap', aggregate: 'average' });
     }
+
     expect(result.level).toBe('exact');
     expect(JSON.stringify(input)).toBe(before);
   });
@@ -103,8 +114,10 @@ describe('pool-only Guide screens', () => {
 describe('pool screen delivery recovery', () => {
   it('uses a compact current SWOLF label without changing the historical label', () => {
     const current = screen().fields.find(field => field.type === 'swolf');
+
     const old = serializeSuuntoGuideV7ForRecovery({ version: 1, sport: ActivityTypes.Swimming,
       nodes: [work] }, options).artifact.steps[0] as SuuntoGuideFieldsStepV1;
+
     expect(current).toEqual({ type: 'swolf', title: 'AvgSWOLF', window: 'manualLap', aggregate: 'average' });
     expect(old.fields.find(field => field.type === 'swolf'))
       .toEqual({ type: 'swolf', title: 'Avg SWOLF', window: 'manualLap', aggregate: 'average' });
@@ -125,9 +138,11 @@ describe('pool screen delivery recovery', () => {
         ] },
         { ...work, id: 'end', purpose: restOnly ? 'rest' : 'cooldown', ending: { kind: 'time', seconds: 30 } },
       ] };
+
       const current = serializeSuuntoGuideV11ForRecovery(structure, options).artifact;
       const old = serializeSuuntoGuideV7ForRecovery(structure, options).artifact;
       expect(boundaries(current.steps)).toEqual(boundaries(old.steps));
+
       if (restOnly) {
         expect(JSON.stringify(current.steps)).not.toContain('"window":"manualLap"');
         expect(JSON.stringify(current.steps)).toContain('"createManualLap":true');

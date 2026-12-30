@@ -4,6 +4,7 @@ import { cohortStarts, freshDelivery, instant, report } from './cohort.mjs';
 
 const start = Date.UTC(2026, 10, 16), day = 86_400_000;
 const event = (uid, name, elapsed) => ({ uid, name, at: start + elapsed });
+
 test('uses the first observed selection, distinct users, a mature 24h denominator and dated receipts', () => {
   const output = report({ from: start, until: start + 2 * day, asOf: start + 2 * day,
     events: [event('a','onboarding_sync_selected',0), event('a','onboarding_sync_selected',800),
@@ -13,6 +14,7 @@ test('uses the first observed selection, distinct users, a mature 24h denominato
       event('a','onboarding_analyze_selected',0), event('a','recorded_workout_opened',-10)],
     deliveries: [event('a','',-1),event('a','',day),event('c','',day+1),event('a','',day+3)],
     cancellations: [event('a','',-2000),event('a','',0),event('c','',day+2000)] });
+
   assert.equal(output.sync.starters,3);
   assert.equal(output.sync.pending24h,1);
   assert.equal(output.sync.observed24hShare,.5);
@@ -21,6 +23,7 @@ test('uses the first observed selection, distinct users, a mature 24h denominato
   assert.equal(output.compare.cancellationOrder.sameInstant,1);
   assert.equal(output.analyze.cancellationOrder.cancellationWithoutObservedResult,1);
 });
+
 test('distinguishes unavailable cancellation data and empty denominators', () => {
   const x=report({from:start,until:start+day,asOf:start+day,events:[],deliveries:[],cancellations:null});
   assert.equal(x.sync.cancellationOrder,null);
@@ -40,6 +43,7 @@ test('repeated pre-window selections do not trigger billing or receipt lookups',
   const rows = [event('old', 'onboarding_sync_selected', 100), event('old', 'onboarding_sync_selected', -1),
     event('new', 'onboarding_sync_selected', 20), event('new', 'onboarding_compare_selected', -50),
     event('old', 'onboarding_analyze_selected', 80), event('old', 'onboarding_analyze_selected', 50)];
+
   assert.deepEqual(Object.fromEntries(cohortStarts(rows, start, start + day)),
     { new: { sync: start + 20 }, old: { analyze: start + 50 } });
 });
@@ -48,6 +52,7 @@ test('keeps second-precision cancellation requests that could be on either side 
   const result = report({ from: start + 10, until: start + day, asOf: start + day * 2,
     events: [event('a', 'onboarding_compare_selected', 400), event('a', 'comparison_result_opened', 1500)],
     deliveries: [], cancellations: [event('a', '', 0)] });
+
   assert.equal(result.compare.cancellationOrder.selectionOrderUnknown, 1);
   assert.equal(result.compare.cancellationOrder.cancellationBeforeFirstObservedResult, 0);
 });

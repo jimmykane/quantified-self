@@ -26,6 +26,7 @@ export const TTL_CONFIG = {
  */
 export function getExpireAtTimestamp(days: number, nowMs = Date.now()): Timestamp {
     const expiresAt = new Date(nowMs + days * 24 * 60 * 60 * 1000);
+
     return Timestamp.fromDate(expiresAt);
 }
 
@@ -39,5 +40,6 @@ export function manualReconciliationRetention(nowMs = Date.now()) {
 /** Restore expiry on completed legacy rows while preserving valid admission deadlines. */
 export function missingQueueExpiryFields(expireAt: Timestamp | Date | undefined, days: number) {
     if (expireAt instanceof Date || typeof expireAt?.toMillis === 'function') return {};
+
     return { expireAt: getExpireAtTimestamp(days) };
 }

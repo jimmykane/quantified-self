@@ -64,6 +64,7 @@ describe('enqueueActivitySyncAfterEventPersistence', () => {
         ...params, sourceServiceName, fromHistory: true, sourceFileData: Buffer.from('history-fit'),
       })).resolves.toBe(false);
     }
+
     expect(mockEnqueueActivitySyncJobsForImportedEvent).not.toHaveBeenCalled();
     expect(mockIsActivitySyncOutboundEcho).not.toHaveBeenCalled();
   });

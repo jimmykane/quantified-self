@@ -181,6 +181,7 @@ describe('Garmin Health lifecycle guards', () => {
       'garmin-user-1',
       createTokenSnapshot(),
     );
+
     expect(initial).not.toBeNull();
 
     expect(areGarminHealthWriteLifecycleGuardsContinuous(

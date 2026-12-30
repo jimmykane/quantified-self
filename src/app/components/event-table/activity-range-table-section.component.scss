@@ -1,3 +1,5 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
 }
@@ -65,9 +67,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   justify-content: stretch;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-low));
   text-align: start;
 }
 
@@ -100,11 +100,11 @@
 }
 
 .activity-range-table-state mat-icon {
-  width: 20px;
-  height: 20px;
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
   flex: 0 0 20px;
-  font-size: 20px;
-  line-height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  line-height: var(--qs-icon-size-lg);
 }
 
 @media (max-width: 560px) {

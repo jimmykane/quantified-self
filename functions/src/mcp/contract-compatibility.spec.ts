@@ -28,10 +28,12 @@ const REGISTERED_CONTRACT_PATH = path.resolve(
   __dirname,
   'contracts/registered-contract.json',
 );
+
 const PENDING_CHANGE_PATH = path.resolve(
   __dirname,
   'contracts/pending-change.json',
 );
+
 const CONTRACT_CAPTURE_TIMEOUT_MS = 20_000;
 
 let registered: RegisteredMcpContract;
@@ -48,6 +50,7 @@ async function readOptionalFile(filePath: string): Promise<string | null> {
     ) {
       return null;
     }
+
     throw error;
   }
 }
@@ -80,6 +83,7 @@ function replaceToolVariant(
   const previousStillUsed = Object.values(contract.profiles).some(candidate => (
     Object.values(candidate.tools).includes(previousDigest)
   ));
+
   if (!previousStillUsed) {
     delete contract.toolVariants[previousDigest];
   }
@@ -131,6 +135,7 @@ describe('MCP registered-contract compatibility', () => {
   it('captures the modern contract with identical tool schemas and scoped visibility', async () => {
     const legacy = await captureMcpContract();
     const modern = await captureMcpContract(undefined, '2026-07-28');
+
     // The promoted baseline predates v2 and the first sample tool. Pin their
     // pre-v3 definitions separately. The modern comparison below covers both protocols.
     const preV3Tools = {
@@ -138,6 +143,7 @@ describe('MCP registered-contract compatibility', () => {
       get_activity_samples_v2: '4cec03bbbf46e118d5b7fa2ef1c2b16acb6eb90163513bf27250feea0e12517f',
       list_activity_chart_metrics_v2: 'b09ad70defae3bfe3d28b4c549552d5f9577c1c08eb2e224be81c86715c85214',
     };
+
     expect(legacy.profiles['activity-details'].tools).toMatchObject({
       ...preV3Tools,
       get_activity_chart_data_v2: '8580618b47b2349f06494f42d3ad3d7beb99d3411824f4a686299cedf82ae585',
@@ -146,11 +152,13 @@ describe('MCP registered-contract compatibility', () => {
       ...preV3Tools,
       get_activity_chart_data_v2: '7b627d97386bf995b16fc1a09d439ff18c761c2c132a20b2f1ce989fd811ab96',
     });
+
     for (const profile of Object.values(legacy.profiles)) {
       expect('get_activity_chart_data_v3' in profile.tools).toBe('get_activity_chart_data_v2' in profile.tools);
       expect('get_activity_samples_v3' in profile.tools).toBe('get_activity_samples_v2' in profile.tools);
       expect('list_activity_chart_metrics_v3' in profile.tools).toBe('list_activity_chart_metrics_v2' in profile.tools);
     }
+
     expect(modern.server).toEqual({
       ...legacy.server,
       protocolVersion: '2026-07-28',
@@ -159,10 +167,12 @@ describe('MCP registered-contract compatibility', () => {
     expect(modern.authorizationServer).toEqual(legacy.authorizationServer);
     expect(modern.protectedResource).toEqual(legacy.protectedResource);
     expect(Object.keys(modern.profiles)).toEqual(Object.keys(legacy.profiles));
+
     for (const [id, profile] of Object.entries(legacy.profiles)) {
       expect(modern.profiles[id].scopes).toEqual(profile.scopes);
       expect(modern.profiles[id].instructions).toEqual(profile.instructions);
       expect(Object.keys(modern.profiles[id].tools)).toEqual(Object.keys(profile.tools));
+
       for (const [name, digest] of Object.entries(profile.tools)) {
         const oldTool = legacy.toolVariants[digest];
         const newTool = modern.toolVariants[modern.profiles[id].tools[name]];
@@ -179,6 +189,7 @@ describe('MCP registered-contract compatibility', () => {
       const candidate = await captureMcpContract(
         registered.contract.origin,
       );
+
       const evaluation = evaluateMcpContractGate(
         registered,
         candidate,
@@ -187,6 +198,7 @@ describe('MCP registered-contract compatibility', () => {
 
       expect(evaluation.errors, `Candidate ${evaluation.candidateSha256}`).toEqual([]);
       expect(evaluation.comparison.breaking).toEqual([]);
+
       if (pending) {
         expect(evaluation.pendingActionRequired).toBe(true);
         expect(evaluation.candidateSha256).toBe(pending.candidateSha256);
@@ -195,6 +207,7 @@ describe('MCP registered-contract compatibility', () => {
         expect(evaluation.candidateSha256).toBe(registered.contractSha256);
         expect(evaluation.comparison.releaseRequired).toEqual([]);
       }
+
       expect(
         Object.keys(candidate.profiles['all-scopes'].tools).sort(),
       ).toEqual([...PUBLIC_MCP_TOOL_NAMES].sort());
@@ -212,6 +225,7 @@ describe('MCP registered-contract compatibility', () => {
         },
       },
     };
+
     const right = {
       inputSchema: {
         properties: {
@@ -230,6 +244,7 @@ describe('MCP registered-contract compatibility', () => {
         enum: ['ä', 'z'],
       },
     })).toContain('"enum":["ä","z"]');
+
     const equivalentUnicode = JSON.parse(stableMcpContractJson({
       inputSchema: {
         enum: ['ä', 'a\u0308'],
@@ -239,6 +254,7 @@ describe('MCP registered-contract compatibility', () => {
         enum: string[];
       };
     };
+
     expect(equivalentUnicode.inputSchema.enum).toEqual([
       'a\u0308',
       'ä',
@@ -473,8 +489,10 @@ describe('MCP registered-contract compatibility', () => {
     candidate.server.protocolVersion = '2099-01-01';
     candidate.authorizationServer.authorization_endpoint =
       'https://quantified-self.io/oauth/v2/authorize';
+
     const scopes = candidate.authorizationServer
       .scopes_supported as JsonValue[];
+
     candidate.authorizationServer.scopes_supported = scopes.filter(
       scope => scope !== 'metrics:read',
     );
@@ -500,8 +518,10 @@ describe('MCP registered-contract compatibility', () => {
     const before = cloneRegisteredContract();
     delete before.authorizationServer
       .revocation_endpoint_auth_methods_supported;
+
     const previousToolCapabilities =
       before.server.capabilities.tools as JsonObject;
+
     previousToolCapabilities.listChanged = false;
     const candidate = cloneRegisteredContract();
     candidate.authorizationServer.scopes_supported = [
@@ -590,8 +610,10 @@ describe('MCP registered-contract compatibility', () => {
     delete before.authorizationServer
       .revocation_endpoint_auth_methods_supported;
     const candidate = cloneRegisteredContract();
+
     const scopes = candidate.authorizationServer
       .scopes_supported as JsonValue[];
+
     candidate.authorizationServer.scopes_supported = [
       ...scopes,
       scopes[0],
@@ -630,6 +652,7 @@ describe('MCP registered-contract compatibility', () => {
         tool.title = 'Query one metric safely';
       },
     );
+
     const additiveTool: JsonObject = {
       name: 'new_additive_tool',
       title: 'New additive tool',
@@ -651,6 +674,7 @@ describe('MCP registered-contract compatibility', () => {
         openWorldHint: false,
       },
     };
+
     const digest = variantDigest(additiveTool);
     candidate.toolVariants[digest] = additiveTool;
     candidate.profiles.metrics.tools.new_additive_tool = digest;
@@ -660,6 +684,7 @@ describe('MCP registered-contract compatibility', () => {
       candidate,
       null,
     );
+
     expect(withoutRecord.comparison.breaking).toEqual([]);
     expect(withoutRecord.comparison.releaseRequired.length).toBeGreaterThan(0);
     expect(withoutRecord.errors).toContain(
@@ -671,6 +696,7 @@ describe('MCP registered-contract compatibility', () => {
       candidate,
       matchingPending(candidate),
     );
+
     expect(withRecord.errors).toEqual([]);
   });
 
@@ -680,6 +706,7 @@ describe('MCP registered-contract compatibility', () => {
       registered.contract,
       matchingPending(registered.contract),
     );
+
     expect(stale.errors).toContain(
       'The pending MCP contract change record is stale because no metadata refresh is required.',
     );
@@ -688,11 +715,13 @@ describe('MCP registered-contract compatibility', () => {
     candidate.server.identity.title = 'Quantified Self Data';
     const mismatched = matchingPending(candidate);
     mismatched.candidateSha256 = registered.contractSha256;
+
     const evaluation = evaluateMcpContractGate(
       registered,
       candidate,
       mismatched,
     );
+
     expect(evaluation.errors).toContain(
       'The pending MCP contract change digest does not match the candidate.',
     );
@@ -714,10 +743,12 @@ describe('MCP registered-contract compatibility', () => {
   it('requires published baselines to use the published-version action', () => {
     const candidate = cloneRegisteredContract();
     candidate.server.identity.title = 'Quantified Self Data';
+
     const published: RegisteredMcpContract = {
       ...registered,
       lifecycle: 'published',
     };
+
     const evaluation = evaluateMcpContractGate(
       published,
       candidate,
@@ -732,10 +763,12 @@ describe('MCP registered-contract compatibility', () => {
   it('supports publishing unchanged developer metadata explicitly', () => {
     const pending = matchingPending(registered.contract);
     pending.lifecycleAction = 'published-version';
+
     const promoted = createRegisteredMcpContract(
       registered.contract,
       'published',
     );
+
     const history = historyForTransition(
       registered,
       promoted,
@@ -809,6 +842,7 @@ describe('MCP registered-contract compatibility', () => {
     candidate.server.identity.title = 'Quantified Self Data';
     const promoted = createRegisteredMcpContract(candidate, 'developer');
     const pending = matchingPending(candidate);
+
     const firstPlan = prepareMcpContractPromotionHistory(
       registered,
       promoted,

@@ -1,4 +1,5 @@
 import { validateTarget } from '../monitoring/target.mjs';
+
 export const OWNER = 'qs-import-monitoring-v1';
 export const metricType = key => `logging.googleapis.com/user/qs_import_${key}_v1`;
 const providerSet = ['garmin', 'suunto', 'coros', 'wahoo', 'google_health'];
@@ -11,14 +12,22 @@ export function buildImportMonitoring(project, channel) {
 
   function metric(key, resource, selection, description, keys = ['provider'], field, bounds) {
     const distribution = field !== undefined;
-    metrics.push({ name: `qs_import_${key}_v1`, description: `[${OWNER}] ${description}`,
+
+    const definition = { name: `qs_import_${key}_v1`, description: `[${OWNER}] ${description}`,
       filter: `${base} resource.type="${resource}" ${selection}`,
       metricDescriptor: { metricKind: 'DELTA', valueType: distribution ? 'DISTRIBUTION' : 'INT64',
         unit: field?.endsWith('Ms') ? 'ms' : '1', labels: keys.map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
       labelExtractors: Object.fromEntries(keys.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
-      ...(distribution ? { valueExtractor: `EXTRACT(jsonPayload.${field})`, bucketOptions: { explicitBuckets: { bounds } } } : {}),
-    });
+    };
+
+    if (distribution) {
+      definition.valueExtractor = `EXTRACT(jsonPayload.${field})`;
+      definition.bucketOptions = { explicitBuckets: { bounds } };
+    }
+
+    metrics.push(definition);
   }
+
   metric('committed', 'cloud_run_revision', 'jsonPayload.event="committed" jsonPayload.outcome=("imported" OR "skipped" OR "dead_lettered")', 'Durably committed queue outcomes, not HTTP acknowledgements or unique lifetime activities.', ['provider', 'outcome']);
   metric('new_dead_letters', 'cloud_run_revision', 'jsonPayload.event="committed" jsonPayload.outcome="dead_lettered"', 'Newly committed dead-letter transitions; never retained failed_jobs totals.');
   metric('worker_attempts', 'cloud_run_revision', 'jsonPayload.event="worker_attempt" jsonPayload.outcome=("acknowledged" OR "already_processed" OR "already_dead_lettered" OR "cleanup_removed" OR "stale" OR "deferred" OR "token_refresh_deferred" OR "dead_lettered" OR "retry" OR "failed")', 'Worker attempts; acknowledged is NOT successful import.', ['provider', 'outcome']);
@@ -40,7 +49,9 @@ export function buildImportMonitoring(project, channel) {
     return { displayName: key, conditionThreshold: { filter: filter(key, resource, extra), aggregations: [sum(period)],
       comparison: 'COMPARISON_GT', thresholdValue: value, duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };
   }
+
   const policies = [];
+
   function policy(id, title, severity, conditions, instruction) {
     policies.push({ displayName: `QS Activity Imports: ${title}`, userLabels: { managed_by: OWNER, policy_id: id },
       enabled: true, severity, combiner: 'OR', conditions, notificationChannels: channel ? [channel] : [],
@@ -51,6 +62,7 @@ export function buildImportMonitoring(project, channel) {
           { displayName: 'Logs Explorer', url: `https://console.cloud.google.com/logs/query?project=${project}` }],
         content: `${instruction}\n\n${runbook}\n\nInspect provider aggregates first. Never paste UIDs, queue IDs, signed URLs, tokens, payloads or raw error text into incident notes. HTTP 200 and alert recovery are not proof of import success. Thresholds are initial values to tune against observed traffic. Do not purge or replay queues to silence alerts.` } });
   }
+
   policy('backlog', 'Sustained undispatched work', 'ERROR', [threshold('overdue_samples', 'cloud_function', 1, '5400s')], 'At least two overdue observations for one provider in 90 minutes. Sampling is bounded and can miss later eligible work; consult Admin Queue Monitor. Already-dispatched tasks are observed separately by native metrics.');
   policy('dispatch', 'Repeated dispatch failures', 'ERROR', [threshold('dispatch_failures', 'cloud_function', 1, '5400s')], 'At least two failed scheduler invocations for one provider in 90 minutes. Check queue capacity/IAM and Function failures without changing retry policy.');
   policy('processing', 'Processing failure surge', 'ERROR', [threshold('processing_failures', 'cloud_run_revision', 9)], 'At least ten retry/failure attempts for one provider in 15 minutes. Distinguish transient downloads/parsing/persistence from expected lifecycle skips.');
@@ -72,6 +84,7 @@ export function buildImportMonitoring(project, channel) {
           : nativeMetric && key === 'depth' ? { alignmentPeriod: '300s', perSeriesAligner: 'ALIGN_MAX', crossSeriesReducer: 'REDUCE_MAX' } : sum('900s', groups),
     }, unitOverride: unit } }], yAxis: { label: unit, scale: 'LINEAR' } } };
   }
+
   const widgets = [{ title: 'Meaning and response', text: { format: 'MARKDOWN', content: `Inbound recorded activities only; NOT Training delivery. The four existing 30-minute dispatchers sample at most twenty undispatched rows plus look-ahead. Eligible counts and last-write ages are lower bounds, not global totals. Unknown reads never become zero. Commit outcomes are distinct from acknowledgements; counters are best-effort operational observations, not an audit ledger. Native HTTP metrics are shared across providers. [Runbook](${runbook})` } },
     chart('Cloud Tasks depth (5-minute maximum)', 'depth', { nativeMetric: true, groups: [] }),
     chart('HTTP attempts / 15 minutes — NOT import success', 'task_attempt_count', { nativeMetric: true, groups: ['metric.label.response_code'] }),
@@ -86,6 +99,7 @@ export function buildImportMonitoring(project, channel) {
     chart('Failed dispatcher invocations', 'dispatch_failures', { resource: 'cloud_function' }),
     chart('Observation heartbeats', 'queue_samples', { resource: 'cloud_function' }), chart('Unknown / failed observations', 'probe_failures', { resource: 'cloud_function' }),
   ];
+
   return { project, metrics, policies, dashboard: { displayName: 'QS Activity Imports', labels: { [OWNER]: '' }, mosaicLayout: {
     columns: 12, tiles: widgets.map((widget, index) => index === 0 ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),

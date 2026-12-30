@@ -9,6 +9,7 @@ export const COROS_ROUTE_UPLOAD_ALLOWED_UIDS: ReadonlyArray<string> = [];
 
 export function isCOROSRouteUploadUIDAllowlisted(uid: string): boolean {
     const normalizedUID = `${uid || ''}`.trim();
+
     if (!normalizedUID) {
         return false;
     }

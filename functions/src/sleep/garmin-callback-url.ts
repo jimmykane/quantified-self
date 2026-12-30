@@ -23,8 +23,10 @@ export class InvalidGarminCallbackUrlError extends Error {
 
 function parseUploadTimeSeconds(url: URL, field: string): number | null {
     const values = url.searchParams.getAll(field);
+
     if (values.length !== 1 || !/^\d{1,10}$/.test(values[0])) return null;
     const seconds = Number(values[0]);
+
     return Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : null;
 }
 
@@ -37,6 +39,7 @@ export function parseTrustedGarminCallbackURL(
     }
 
     let url: URL;
+
     try {
         url = new URL(callbackURL);
     } catch {
@@ -46,20 +49,26 @@ export function parseTrustedGarminCallbackURL(
     if (url.protocol !== 'https:') {
         return null;
     }
+
     if (url.hostname.toLowerCase() !== GARMIN_HEALTH_API_CALLBACK_HOST) {
         return null;
     }
+
     if (url.port && url.port !== '443') {
         return null;
     }
+
     if (url.username || url.password) {
         return null;
     }
+
     if (url.hash) {
         return null;
     }
+
     const pathMatch = /^\/wellness-api\/rest\/([A-Za-z]+)$/.exec(url.pathname);
     const summaryType = getGarminSummaryTypeForEndpointPath(pathMatch?.[1]);
+
     if (!summaryType || (expectedSummaryType && summaryType !== expectedSummaryType)) {
         return null;
     }
@@ -67,6 +76,7 @@ export function parseTrustedGarminCallbackURL(
     const uploadStartTimeSeconds = parseUploadTimeSeconds(url, 'uploadStartTimeInSeconds');
     const uploadEndTimeSeconds = parseUploadTimeSeconds(url, 'uploadEndTimeInSeconds');
     const pullTokens = url.searchParams.getAll('token');
+
     if (uploadStartTimeSeconds === null
         || uploadEndTimeSeconds === null
         || uploadEndTimeSeconds < uploadStartTimeSeconds
@@ -97,8 +107,10 @@ export function assertTrustedGarminCallbackURL(
     expectedSummaryType?: GarminSupportedSummaryType,
 ): string {
     const trustedURL = normalizeTrustedGarminCallbackURL(callbackURL, expectedSummaryType);
+
     if (!trustedURL) {
         throw new InvalidGarminCallbackUrlError();
     }
+
     return trustedURL;
 }

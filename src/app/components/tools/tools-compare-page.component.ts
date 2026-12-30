@@ -44,6 +44,7 @@ import { firstValueFrom, distinctUntilChanged, map } from 'rxjs';
 
 import { RR_METRICS } from '../../constants/rr-metrics';
 import { buildRRStatSummary, formatBenchmarkRRValue } from '../../helpers/benchmark-rr.helper';
+import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService } from '../../services/app.user.service';
@@ -2127,6 +2128,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const comparisonEvent = event as ComparisonEventFields;
+    const title = comparisonEvent.comparisonTitle || resolveEventDisplayName(event.name, event.startDate) || 'Benchmark comparison';
     const benchmarkResults = event.benchmarkResults || {};
     const savedReportCount = Object.keys(benchmarkResults).length;
     const reportCount = savedReportCount || (comparisonEvent.benchmarkResult ? 1 : 0);
@@ -2184,7 +2186,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     return {
       id: eventID,
-      title: comparisonEvent.comparisonTitle || event.name || 'Benchmark comparison',
+      title,
       date: event.startDate instanceof Date ? event.startDate : null,
       activitySummaries,
       hasRRStats: activitySummaries.some(summary => summary.rrStats.length > 0),
@@ -2223,7 +2225,7 @@ export class ToolsComparePageComponent implements OnInit {
       statusIcon: statusPresentation.icon,
       statusState: statusPresentation.state,
       filterText: [
-        comparisonEvent.comparisonTitle || event.name || 'Benchmark comparison',
+        title,
         devicesLabel,
         activityTypesLabel,
         activitySummaries.map(summary => summary.filterText).join(' '),

@@ -6,6 +6,7 @@ const USER_ID = 'user-1';
 const ROUTE_ID = 'route-1';
 const BUCKET = 'test-bucket';
 const ORIGINAL_PATH = `users/${USER_ID}/routes/${ROUTE_ID}/uploads/provider-sync/original-file-id.gpx`;
+
 const CLEANUP_ID = createHash('sha256')
   .update(BUCKET)
   .update('\0')
@@ -15,13 +16,16 @@ const CLEANUP_ID = createHash('sha256')
 const hoisted = vi.hoisted(() => {
   const cleanupUpdate = vi.fn();
   const cleanupDelete = vi.fn();
+
   const cleanupRef = {
     path: 'routeOriginalFileCleanup/cleanup-ref',
     update: cleanupUpdate,
     delete: cleanupDelete,
   };
+
   const transactionSet = vi.fn();
   const queryGet = vi.fn();
+
   const query = {
     where: vi.fn(),
     orderBy: vi.fn(),
@@ -29,15 +33,19 @@ const hoisted = vi.hoisted(() => {
     startAfter: vi.fn(),
     get: queryGet,
   };
+
   query.where.mockReturnValue(query);
   query.orderBy.mockReturnValue(query);
   query.limit.mockReturnValue(query);
   query.startAfter.mockReturnValue(query);
+
   const cleanupCollectionRef = {
     ...query,
     doc: vi.fn(() => cleanupRef),
   };
+
   const routeGet = vi.fn();
+
   const db = {
     collection: vi.fn(() => cleanupCollectionRef),
     doc: vi.fn(() => ({ get: routeGet })),
@@ -45,11 +53,13 @@ const hoisted = vi.hoisted(() => {
       handler({ set: transactionSet })
     )),
   };
+
   const storageDelete = vi.fn();
   const storageFile = vi.fn(() => ({ delete: storageDelete }));
   const storageBucket = vi.fn(() => ({ name: 'test-bucket', file: storageFile }));
   let updateTriggerOptions: unknown;
   let scheduleOptions: unknown;
+
   return {
     cleanupRef,
     cleanupUpdate,
@@ -59,10 +69,12 @@ const hoisted = vi.hoisted(() => {
     getUpdateTriggerOptions: () => updateTriggerOptions,
     onDocumentUpdated: vi.fn((options: unknown, handler: unknown) => {
       updateTriggerOptions = options;
+
       return handler;
     }),
     onSchedule: vi.fn((options: unknown, handler: unknown) => {
       scheduleOptions = options;
+
       return handler;
     }),
     query,
@@ -116,6 +128,7 @@ function createCleanupSnapshot(overrides: Record<string, unknown> = {}) {
     delete: vi.fn(),
     update: vi.fn().mockResolvedValue(undefined),
   };
+
   return {
     id: CLEANUP_ID,
     ref,
@@ -150,8 +163,11 @@ describe('rejected synced-route original cleanup', () => {
   it.each(['route_read', 'storage_delete', 'intent_delete'])('diagnoses %s failures without exporting private data', async phase => {
     const error = new Error('PRIVATE_PROVIDER_PAYLOAD');
     const snapshot = createCleanupSnapshot();
+
     if (phase === 'route_read') hoisted.routeGet.mockRejectedValueOnce(error);
+
     if (phase === 'storage_delete') hoisted.storageDelete.mockRejectedValueOnce(error);
+
     if (phase === 'intent_delete') snapshot.ref.delete.mockRejectedValueOnce(error);
     await expect(processRejectedRouteOriginalCleanupDocument(snapshot, CLEANUP_ID, 2_000)).rejects.toBe(error);
     const observed = vi.mocked(logger.info).mock.calls.filter(([message]) => message === '[RouteQueue]');
@@ -174,6 +190,7 @@ describe('rejected synced-route original cleanup', () => {
 
   it('reserves the exact path in a top-level durable task before upload', () => {
     const transaction = { set: hoisted.transactionSet } as never;
+
     const reservation = reserveRejectedRouteOriginalCleanupInTransaction({
       db: hoisted.db as never,
       transaction,
@@ -315,9 +332,11 @@ describe('rejected synced-route original cleanup', () => {
       .mockResolvedValueOnce({ empty: false, docs: failedPage })
       .mockResolvedValueOnce({ empty: false, docs: [laterSnapshot] });
     hoisted.storageDelete.mockReset();
+
     for (let index = 0; index < failedPage.length; index += 1) {
       hoisted.storageDelete.mockRejectedValueOnce(new Error('Storage unavailable.'));
     }
+
     hoisted.storageDelete.mockResolvedValue(undefined);
 
     await expect(redriveRejectedRouteOriginalCleanupTasks(2_000))
@@ -332,6 +351,7 @@ describe('rejected synced-route original cleanup', () => {
     const snapshot = createCleanupSnapshot({
       cleanupAfter: { toMillis: () => 3_000 },
     });
+
     hoisted.queryGet.mockResolvedValueOnce({ empty: false, docs: [snapshot] });
 
     await cleanupRejectedRouteOriginalFilesForUser(USER_ID, 2_000);

@@ -20,6 +20,7 @@ export class ProviderPendingDisconnectError extends HttpsError {
         : serviceName === ServiceNames.COROSAPI
           ? 'COROS'
         : `${serviceName}`;
+
     super('failed-precondition', `${providerName} disconnect is pending.`);
   }
 }

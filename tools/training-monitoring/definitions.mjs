@@ -1,9 +1,12 @@
 import { validateTarget } from '../monitoring/target.mjs';
+
 export { validateTarget } from '../monitoring/target.mjs';
+
 export const OWNER = 'qs-training-monitoring-v1';
 const PREFIX = 'qs_training_';
 const MARKER = `[${OWNER}]`;
 const providers = 'jsonPayload.provider=("garmin" OR "coros" OR "wahoo" OR "suunto")';
+
 // Monitoring does not allow mixing AND/OR within metric-label restrictions.
 // Membership functions retain the exact provider/category sets using only AND.
 const alertProviders = 'metric.labels.provider=one_of("garmin","coros","wahoo","suunto")';
@@ -18,20 +21,25 @@ export function buildTrainingMonitoring(project, channel) {
   const verification = `${base} jsonPayload.message="[TrainingVerification]"`;
   const health = `${delivery} jsonPayload.event="queue_health" jsonPayload.telemetryVersion=1`;
   const metrics = [];
+
   function metric(key, filter, description, keys = [], field, bounds) {
     const distribution = field !== undefined;
+
     const result = {
       name: `${PREFIX}${key}_v1`, description: `${MARKER} ${description}`, filter,
       metricDescriptor: { metricKind: 'DELTA', valueType: distribution ? 'DISTRIBUTION' : 'INT64',
         unit: distribution && field.endsWith('Ms') ? 'ms' : '1', labels: labels(keys) },
       labelExtractors: Object.fromEntries(keys.map(key => [key, `EXTRACT(jsonPayload.${key})`])),
     };
+
     if (distribution) {
       result.valueExtractor = `EXTRACT(jsonPayload.${field})`;
       result.bucketOptions = { explicitBuckets: { bounds } };
     }
+
     metrics.push(result);
   }
+
   metric('delivery_outcomes', `${delivery} ${providers} jsonPayload.event=("accepted" OR "repair_accepted" OR "recovered_acceptance" OR "failure" OR "batch_accepted" OR "batch_failure")`,
     'Delivery attempt outcomes; COROS events count committed batch outcomes, not workouts.', ['provider', 'event']);
   metric('delivery_failures', `${delivery} ${providers} jsonPayload.event=("failure" OR "batch_failure") jsonPayload.category=("retryable" OR "auth" OR "permission" OR "provider_access" OR "terminal" OR "uncertain" OR "deferred")`,
@@ -67,14 +75,18 @@ export function buildTrainingMonitoring(project, channel) {
 
   const sum = (period = '600s', groups = []) => ({ alignmentPeriod: period, perSeriesAligner: 'ALIGN_SUM',
     crossSeriesReducer: 'REDUCE_SUM', groupByFields: groups });
+
   // Metric alert conditions require an explicit resource type, not metric-only filters.
   const filter = (key, extra = '') => `metric.type="${metricType(key)}" resource.type="cloud_run_revision" resource.labels.project_id="${project}" ${extra}`.trim();
+
   function threshold(key, title, value, period = '600s', duration = '60s', extra = '') {
     return { displayName: title, conditionThreshold: { filter: filter(key, extra),
       aggregations: [sum(period)], comparison: 'COMPARISON_GT', thresholdValue: value, duration,
       trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } };
   }
+
   const policies = [];
+
   function policy(id, title, severity, conditions, instruction) {
     policies.push({ displayName: `QS Training: ${title}`, userLabels: { managed_by: OWNER, policy_id: id },
       enabled: true, severity, combiner: 'OR', conditions,
@@ -88,6 +100,7 @@ export function buildTrainingMonitoring(project, channel) {
         ],
         content: `${instruction}\n\nOpen the Training delivery queue and QS Training Delivery dashboard using the links above. Inspect aggregate logs before individual records. Never paste credentials, UIDs or provider rejection bodies into incident notes. Cloud acceptance is not watch receipt. Recovery means this alert condition cleared, not proof of a completed workout.\n\nRunbook: https://github.com/jimmykane/quantified-self/blob/develop/docs/training-workspace.md#training-delivery-production-monitoring` } });
   }
+
   policy('backlog', 'Sustained dispatch backlog', 'ERROR', [
     threshold('queue_overdue_samples', 'At least four overdue samples per 5 minutes, sustained 10 minutes', 3, '300s', '600s'),
   ], 'Due work has a dispatch-delay lower bound of at least 15 minutes. Check dispatcher invocations, Cloud Tasks capacity and the due-job count. Future horizon work and provider receipt are not measured here.');
@@ -123,6 +136,7 @@ export function buildTrainingMonitoring(project, channel) {
           : sum('600s', groups) }, unitOverride: unit,
     } }], yAxis: { label: unit, scale: 'LINEAR' } } };
   }
+
   const widgets = [
     { title: 'Meaning and response', text: { format: 'MARKDOWN', content:
       'Aggregate operational data only. Due jobs include delivery, verification and reconciliation. Queue charts show mean observations—not current workout totals. Delay is a lower bound, not watch receipt. Latency percentiles are approximate. Provider outcomes are attempts; COROS outcomes are batches. Email is sent by Cloud Monitoring through the selected existing channel. Thresholds are initial values to tune after observing traffic. [Runbook](https://github.com/jimmykane/quantified-self/blob/develop/docs/training-workspace.md#training-delivery-production-monitoring)' } },
@@ -144,11 +158,13 @@ export function buildTrainingMonitoring(project, channel) {
     chart('Cloud Tasks HTTP attempts / 10 minutes (not provider acceptance)', 'task_attempt_count', { native: true, groups: ['metric.label.response_code'] }),
     chart('Cloud Tasks dispatch delay (maximum service p95)', 'task_attempt_delays', { native: true, distribution: true, unit: 'ms' }),
   ];
+
   // Dashboard labels are tags: the API documents empty values, unlike policy userLabels.
   const dashboard = { displayName: 'QS Training Delivery', labels: { [OWNER]: '' }, mosaicLayout: {
     columns: 12, tiles: widgets.map((widget, index) => index === 0
       ? { xPos: 0, yPos: 0, width: 12, height: 3, widget }
       : { xPos: (index - 1) % 2 * 6, yPos: 3 + Math.floor((index - 1) / 2) * 4, width: 6, height: 4, widget }),
   } };
+
   return { project, metrics, dashboard, policies };
 }

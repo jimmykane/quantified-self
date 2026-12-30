@@ -3,20 +3,31 @@ import webpush from 'web-push';
 import { sendTestPushNotification } from './index';
 import { sendPushTest } from './service';
 import { SECRET_PARAMS } from '../secrets';
+
 const mocks = vi.hoisted(() => ({ getTemplate: vi.fn(), log: vi.fn(), sendFcm: vi.fn().mockResolvedValue('synthetic-message') }));
+
 vi.mock('firebase-admin/messaging', () => ({ getMessaging: () => ({ send: mocks.sendFcm }) }));
+
 vi.mock('firebase-admin/firestore', () => ({ getFirestore: () => ({}) }));
+
 vi.mock('firebase-admin/remote-config', () => ({ getRemoteConfig: () => ({ getTemplate: mocks.getTemplate }) }));
+
 vi.mock('firebase-functions/logger', () => ({ info: mocks.log, error: mocks.log }));
+
 vi.mock('./service', () => ({ sendPushTest: vi.fn() }));
+
 vi.mock('web-push', async original => ({ default: { ...(await original<{ default: typeof webpush }>()).default, sendNotification: vi.fn().mockResolvedValue({}) } }));
+
 const request = () => ({ auth: { uid: 'owner', token: {} }, app: { appId: 'test-app' },
   rawRequest: { get: () => 'https://beta.quantified-self.io' }, data: { installationId: 'opaque-id' } });
+
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv('FUNCTIONS_EMULATOR', 'false');
   vi.mocked(sendPushTest).mockResolvedValue({ status: 'accepted' });
 });
+
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
 describe('Web Push callable adapter', () => {
   it('requires verified App Check before service admission', async () => {
     await expect(sendTestPushNotification.run({ ...request(), app: undefined } as never)).rejects.toMatchObject({ code: 'failed-precondition' });
@@ -66,8 +77,10 @@ describe('Web Push callable adapter', () => {
       web_push_vapid_public_key: { defaultValue: { value: pair.publicKey } } } });
     await sendTestPushNotification.run(request() as never);
     const [, deps] = vi.mocked(sendPushTest).mock.calls[0]; await deps.configuration();
+
     const subscription = { endpoint: 'https://wns2-test.notify.windows.com/w/?token=synthetic',
       keys: { p256dh: webpush.generateVAPIDKeys().publicKey, auth: Buffer.alloc(16).toString('base64url') } };
+
     await deps.send(subscription as never, 'fixed-payload');
     const options = vi.mocked(webpush.sendNotification).mock.calls[0][2];
     const details = webpush.generateRequestDetails(subscription, 'fixed-payload', options);

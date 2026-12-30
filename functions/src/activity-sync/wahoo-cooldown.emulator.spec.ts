@@ -8,31 +8,42 @@ import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import type { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 
 const state = vi.hoisted(() => ({
-    enqueue: vi.fn(), download: vi.fn(), upload: vi.fn(), status: vi.fn(), processing: vi.fn(), fingerprint: vi.fn(),
+    enqueue: vi.fn(), taskExists: vi.fn(), download: vi.fn(), upload: vi.fn(), status: vi.fn(), processing: vi.fn(), fingerprint: vi.fn(),
     afterCooldownRead: undefined as undefined | (() => Promise<void>),
 }));
+
 vi.unmock('@sports-alliance/sports-lib');
+
 vi.mock('firebase-admin', async original => {
     const actual = await original<typeof import('firebase-admin')>();
     return { ...actual, apps: [], initializeApp: actual.default.initializeApp, firestore: actual.default.firestore,
         storage: () => ({ bucket: () => ({ file: () => ({ download: state.download }) }) }) };
 });
+
 vi.mock('firebase-functions/v2/tasks', () => ({ onTaskDispatched: (_options: unknown, handler: unknown) => handler }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('../shared/cloud-tasks', async original => ({
     getActivitySyncTaskId: (await original<typeof import('../shared/cloud-tasks')>()).getActivitySyncTaskId,
     enqueueActivitySyncTask: state.enqueue,
 }));
+
 vi.mock('../utils', async original => ({ ...await original<typeof import('../utils')>(), hasProAccess: async () => true }));
+
 vi.mock('./settings', () => ({ isActivitySyncRouteEnabledForUser: async () => true }));
+
 vi.mock('./metadata', () => ({
     setActivitySyncProcessingMetadata: state.processing,
     setActivitySyncSuccessMetadata: vi.fn(), setActivitySyncSkippedMetadata: vi.fn(),
     setActivitySyncRetryingMetadata: vi.fn(), setActivitySyncRetryingMetadataIfQueueItemDeferred: vi.fn(),
     setActivitySyncFailedMetadata: vi.fn(), toActivitySyncMetadataError: () => ({ code: 'unknown', message: 'synthetic failure' }),
 }));
+
 vi.mock('./outbound-fingerprint', () => ({ recordActivitySyncOutboundFingerprint: state.fingerprint }));
+
 vi.mock('../wahoo/activities', () => ({ uploadActivityFileToWahoo: state.upload, getWahooActivityUploadStatus: state.status }));
+
 vi.mock('../wahoo/rate-limit', async original => {
     const actual = await original<typeof import('../wahoo/rate-limit')>();
     return { ...actual, getWahooRateLimitCooldownSeconds: async () => {
@@ -43,15 +54,18 @@ vi.mock('../wahoo/rate-limit', async original => {
 });
 
 import { processActivitySyncQueueItem } from './process-queue-item';
+import { reconcileActivitySyncQueueDispatches } from './dispatcher';
 import { processActivitySyncTask } from '../tasks/activity-sync-worker';
 import { QueueResult, PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER } from '../queue-utils';
 import { extendWahooRateLimitCooldown } from '../wahoo/rate-limit';
+import { ProviderOperationError } from '../shared/provider-operation-error';
 import { getActivitySyncTaskId } from '../shared/cloud-tasks';
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs in isolated Firestore', () => {
     if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
         throw new Error('Loopback Firestore emulator required.');
     }
+
     let db: admin.firestore.Firestore;
     const uid = 'cooldown-owner';
     const queueId = 'cooldown-queue';
@@ -64,19 +78,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         vi.clearAllMocks();
         state.afterCooldownRead = undefined;
         state.enqueue.mockReset().mockResolvedValue(true);
+        state.taskExists.mockReset().mockResolvedValue(false);
         state.download.mockResolvedValue([Buffer.from('SYNTHETIC_FIT')]);
         state.fingerprint.mockResolvedValue({ exactFingerprintId: 'synthetic-fingerprint' });
         state.upload.mockResolvedValue({ status: 'success', uploadId: 'upload', workoutKey: 'workout' });
         state.status.mockResolvedValue({ status: 'success', uploadId: 'accepted-upload', workoutKey: 'workout' });
+
         for (const collection of ['users', 'userDeletionTombstones', 'activitySyncQueue', 'failed_jobs', 'trainingProviderCapacity', 'wahooAPIAccessTokens']) {
             await db.recursiveDelete(db.collection(collection));
         }
+
         await db.doc(`users/${uid}`).set({ stripeRole: 'pro' });
         await db.doc(`wahooAPIAccessTokens/${uid}/tokens/account`).set({ serviceName: ServiceNames.WahooAPI });
         await extendWahooRateLimitCooldown(3600);
     });
     const queueRef = () => db.doc(`activitySyncQueue/${queueId}`);
     const cooldownRef = () => db.doc('trainingProviderCapacity/wahoo_86400000_app');
+
     async function seed(accepted = false, extra: Record<string, unknown> = {}) {
         await queueRef().set({
             userID: uid, eventID: 'event', sourceActivityID: 'activity',
@@ -88,18 +106,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
             ...(accepted ? { destinationUploadID: 'accepted-upload', destinationExpectedWorkoutTypeID: 9, outboundFingerprintID: 'retained-fingerprint' } : {}),
             ...extra,
         });
+
         return readItem();
     }
+
     async function readItem() {
         const snapshot = await queueRef().get();
+
         return { ...snapshot.data(), id: snapshot.id, ref: snapshot.ref } as ActivitySyncQueueItemInterface;
     }
+
     async function invoke(id?: string) {
         await (processActivitySyncTask as unknown as (request: { id?: string; data: { queueItemId: string } }) => Promise<void>)({ id, data: { queueItemId: queueId } });
     }
+
     function expectNoExpensiveWork() {
         for (const mock of [state.download, state.fingerprint, state.upload, state.status, state.processing]) expect(mock).not.toHaveBeenCalled();
     }
+
     it.each([false, true])('waits without spending the last business retry or losing receipt state (accepted: %s)', async accepted => {
         await seed(accepted);
         const before = (await queueRef().get()).data()!;
@@ -113,6 +137,94 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         expect((await cooldownRef().get()).updateTime!.isEqual(capacityBefore.updateTime!)).toBe(true);
         expectNoExpensiveWork();
     });
+    it('reserves one recovery generation in contending Firestore transactions and keeps its Wahoo cooldown poll', async () => {
+        const now = Date.now();
+        const original = await seed(true, { dateCreated: now - 4 * 60 * 60_000, dispatchedToCloudTask: now - 3 * 60 * 60_000 });
+        // Both reconciliation runs see the missing task; the guarded transaction decides who owns recovery.
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 0 };
+        const outcomes = await Promise.all([reconcileActivitySyncQueueDispatches(now, undefined, transport), reconcileActivitySyncQueueDispatches(now, undefined, transport)]);
+        expect(outcomes.map(result => result.dispatched).sort()).toEqual([0, 1]);
+        const reserved = await readItem();
+        expect(reserved).toMatchObject({ dispatchRecoveryGeneration: 1, dispatchedToCloudTask: now, destinationUploadID: 'accepted-upload' });
+        const identity = { queueDateCreated: original.dateCreated, dispatchRecoveryGeneration: 1 };
+        expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queueId, original.dateCreated, undefined, identity);
+        await expect(processActivitySyncQueueItem(original)).resolves.toBe(QueueResult.AcknowledgedStale);
+        expectNoExpensiveWork();
+        expect(state.enqueue).toHaveBeenCalledOnce();
+        await expect(processActivitySyncQueueItem(reserved)).resolves.toBe(QueueResult.ProviderQuotaDeferred);
+        const waiting = await readItem();
+        expect(waiting.dispatchedToCloudTask).toBeGreaterThan(now);
+        expect(waiting).toMatchObject({ processed: false, dispatchRecoveryGeneration: 1, destinationUploadID: 'accepted-upload', retryCount: original.retryCount });
+        expectNoExpensiveWork();
+    }, 30_000);
+
+    it('preserves the live native retry of a recovered Wahoo poll after its dispatch deadline is cleared', async () => {
+        const now = Date.now();
+        const due = now - 60_000;
+
+        const original = await seed(true, {
+            dateCreated: now - 4 * 60 * 60_000, dispatchedToCloudTask: due,
+            dispatchRecoveryGeneration: 2, retryCount: 1,
+        });
+
+        await cooldownRef().update({ notBeforeMs: now - 1 });
+        state.status.mockRejectedValueOnce(new ProviderOperationError({ serviceName: ServiceNames.WahooAPI,
+            operation: 'activity_upload_status', disposition: 'retryable', retryMode: 'resume',
+            code: 'unavailable', message: 'Synthetic transient status failure', providerOperationId: 'accepted-upload' }));
+
+        await expect(processActivitySyncQueueItem(original, undefined, due)).resolves.toBe(QueueResult.RetryIncremented);
+        const retrying = await readItem();
+        expect(retrying).toMatchObject({ processed: false, dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: due,
+            dispatchRecoveryGeneration: 2, destinationUploadID: 'accepted-upload', retryCount: 2 });
+
+        state.taskExists.mockImplementation(async (_id, timestamp, generation) => timestamp === due && generation === 2);
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 1 };
+        await expect(reconcileActivitySyncQueueDispatches(now, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.taskExists).toHaveBeenCalledWith(queueId, due, 2);
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect((await readItem()).dispatchRecoveryGeneration).toBe(2);
+
+        state.taskExists.mockResolvedValue(false);
+        await expect(reconcileActivitySyncQueueDispatches(now + 30 * 60_000, undefined, transport)).resolves.toMatchObject({ dispatched: 1 });
+        expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queueId, original.dateCreated, undefined, { queueDateCreated: original.dateCreated, dispatchRecoveryGeneration: 3 });
+        expect(await readItem()).toMatchObject({ dispatchRecoveryGeneration: 3, activitySyncActiveTaskTimestamp: null, destinationUploadID: 'accepted-upload' });
+        expect(state.status).toHaveBeenCalledOnce();
+        expect(state.upload).not.toHaveBeenCalled();
+    });
+
+    it('does not supersede an initial task that commits a retry while reconciliation is checking liveness', async () => {
+        const now = Date.now();
+
+        const original = await seed(false, { dateCreated: now - 60_000, dispatchedToCloudTask: null,
+            dispatchRecoveryGeneration: 1, retryCount: 0, totalRetryCount: 0, errors: [] });
+
+        await cooldownRef().update({ notBeforeMs: now - 1 });
+        state.download.mockRejectedValueOnce(Object.assign(new Error('Synthetic transient source read failure'), { code: 'unavailable' }));
+        let retryResult: QueueResult | undefined;
+
+        state.taskExists.mockImplementationOnce(async () => {
+            retryResult = await processActivitySyncQueueItem(original);
+
+            return false;
+        });
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 1 };
+
+        await expect(reconcileActivitySyncQueueDispatches(now, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect(retryResult).toBe(QueueResult.RetryIncremented);
+        const retrying = await readItem();
+
+        expect(retrying).toMatchObject({ processed: false, dispatchedToCloudTask: null, providerOperationStartedAt: null,
+            dispatchRecoveryGeneration: 1, retryCount: 1, totalRetryCount: 1 });
+        expect(retrying.activitySyncActiveTaskTimestamp).toBeUndefined();
+        state.taskExists.mockResolvedValueOnce(true);
+        await expect(reconcileActivitySyncQueueDispatches(now + 30 * 60_000, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.taskExists).toHaveBeenCalledTimes(2);
+        expect(state.taskExists).toHaveBeenLastCalledWith(queueId, original.dateCreated, 1);
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect(state.upload).not.toHaveBeenCalled();
+    });
+
     it('converges ten concurrent deliveries on one saved deadline and deterministic task identity', async () => {
         const item = await seed(true);
         const results = await Promise.allSettled(Array.from({ length: 10 }, () => processActivitySyncQueueItem({ ...item })));
@@ -131,6 +243,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         await cooldownRef().update({ notBeforeMs: now + 1000 });
         const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
         const jitter = vi.spyOn(Math, 'random').mockReturnValue(0);
+
         try {
             // Both deliveries read null; the first commits before the duplicate
             // enters its marker transaction, inside the five-second grace.
@@ -141,8 +254,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
             expect(await processActivitySyncQueueItem(duplicate)).toBe(QueueResult.ProviderQuotaDeferred);
             expect(first.dispatchedToCloudTask).toBe(now + 2000);
             expect(duplicate.dispatchedToCloudTask).toBe(first.dispatchedToCloudTask);
+
             const commits = vi.mocked(logger.info).mock.calls.filter(([message, fields]) =>
                 message === '[ActivityDelivery]' && fields?.event === 'committed' && fields?.outcome === 'expected_contention');
+
             expect(commits).toHaveLength(1);
             expect((await queueRef().get()).data()!.dispatchedToCloudTask).toBe(now + 2000);
             expectNoExpensiveWork();
@@ -158,11 +273,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         // The task read null before its producer committed the initial marker.
         await queueRef().update({ dispatchedToCloudTask: dateCreated });
         const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+
         try {
             expect(await processActivitySyncQueueItem(item)).toBe(QueueResult.ProviderQuotaDeferred);
             expect((await queueRef().get()).data()!.dispatchedToCloudTask).toBeGreaterThan(now + 3600_000);
+
             const commits = vi.mocked(logger.info).mock.calls.filter(([message, fields]) =>
                 message === '[ActivityDelivery]' && fields?.event === 'committed' && fields?.outcome === 'expected_contention');
+
             expect(commits).toHaveLength(1);
             expectNoExpensiveWork();
         } finally {
@@ -175,6 +293,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         await cooldownRef().update({ notBeforeMs: now + 1000 });
         const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
         const jitter = vi.spyOn(Math, 'random').mockReturnValue(0);
+
         try {
             const originalTaskId = getActivitySyncTaskId(queueId, item.dateCreated);
             await invoke(originalTaskId);
@@ -199,6 +318,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         await db.doc(`users/${uid}/activitySendOperations/batch`).set({ state: 'confirmed', expiresAt });
         const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
         const taskId = getActivitySyncTaskId(queueId, expiresAt);
+
         try {
             await expect(invoke(taskId)).rejects.toThrow('own active task');
             expect(state.enqueue).not.toHaveBeenCalled();
@@ -255,6 +375,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         const deadline = (await queueRef().get()).data()!.dispatchedToCloudTask;
         const taskId = getActivitySyncTaskId(queueId, deadline);
         const clock = vi.spyOn(Date, 'now').mockReturnValue(deadline + 1);
+
         try {
             await invoke(taskId);
             const completed = await queueRef().get();
@@ -279,30 +400,42 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
     it.each(['replacement', 'receipt', 'claim', 'deleted', 'tombstone', 'missing_user', 'stop', 'expiry'])('cannot defer over a concurrent %s transition', async transition => {
         const workspace = transition === 'stop' || transition === 'expiry';
         const item = await seed(false, workspace ? { sendBatchID: 'batch' } : {});
+
         if (workspace) await db.doc(`users/${uid}/activitySendOperations/batch`).set({ state: 'confirmed', expiresAt: Date.now() + 60_000 });
         let before: admin.firestore.DocumentData | undefined;
         // The lifecycle prechecks have already passed. Mutate authority between
         // the cooldown read and its real guarded Firestore transaction.
         state.afterCooldownRead = async () => {
             if (transition === 'replacement') await queueRef().update({ dateCreated: item.dateCreated + 1 });
+
             if (transition === 'receipt') await queueRef().update({ destinationUploadID: 'newly-accepted-upload', destinationExpectedWorkoutTypeID: 9 });
+
             if (transition === 'claim') await queueRef().update({ dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, providerOperationStartedAt: Date.now() });
+
             if (transition === 'deleted') await db.recursiveDelete(queueRef());
+
             if (transition === 'tombstone') await db.doc(`userDeletionTombstones/${uid}`).set({ expireAt: Timestamp.fromMillis(Date.now() + 60_000) });
+
             if (transition === 'missing_user') await db.recursiveDelete(db.doc(`users/${uid}`));
+
             if (transition === 'stop') await db.doc(`users/${uid}/activitySendOperations/batch`).update({ stopped: true });
+
             if (transition === 'expiry') await db.doc(`users/${uid}/activitySendOperations/batch`).update({ expiresAt: Date.now() - 1 });
             before = (await queueRef().get()).data();
         };
+
         await processActivitySyncQueueItem(item).catch(() => undefined);
         const after = (await queueRef().get()).data();
+
         if (transition === 'tombstone' || transition === 'missing_user') expect(after?.processed === true || after === undefined).toBe(true);
         else expect(after).toEqual(before);
+
         if (workspace) {
             state.afterCooldownRead = undefined;
             await invoke();
             expect((await queueRef().get()).data()).toMatchObject({ processed: true, skippedReason: transition === 'stop' ? 'send_stopped' : 'send_source_expired' });
         }
+
         expect(state.enqueue).not.toHaveBeenCalled();
         expectNoExpensiveWork();
     });

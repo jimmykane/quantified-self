@@ -1,6 +1,14 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function canReadOwnerFiles(uid) {
+      let path = /databases/(default)/documents/users/$(uid);
+      return request.auth != null && request.auth.uid == uid
+        && (!firestore.exists(path) || !('demoAccount' in firestore.get(path).data)
+          || (firestore.get(path).data.demoAccount.state == 'ready'
+            && firestore.get(path).data.demoAccount.expires > request.time.toMillis()));
+    }
+
     match /users/{userId}/events/{eventId}/{allPaths=**} {
       function isPublicParentEvent() {
         return firestore.exists(/databases/(default)/documents/users/$(userId)/events/$(eventId))
@@ -10,14 +18,14 @@ service firebase.storage {
       // Event folders store original source files only. Public event sharing intentionally exposes
       // every object under this event folder by direct get while the parent event is public.
       // Anonymous listing remains denied.
-      allow read: if request.auth != null && request.auth.uid == userId;
+      allow read: if canReadOwnerFiles(userId);
       allow get: if isPublicParentEvent();
       allow write: if false;
     }
 
     match /users/{userId}/{allPaths=**} {
       // Client apps can read their own stored originals, but uploads/writes are backend-only.
-      allow read: if request.auth != null && request.auth.uid == userId;
+      allow read: if canReadOwnerFiles(userId);
       allow write: if false;
     }
   }

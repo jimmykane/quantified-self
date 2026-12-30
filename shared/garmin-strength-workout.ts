@@ -21,7 +21,9 @@ export const GARMIN_STRENGTH_EXERCISE_NAMES_V1 = Object.keys(EXERCISES).map(key 
 
 export function garminStrengthExercise(name: string): { exerciseCategory: string; exerciseName: string } | null {
   const key = name.trim().toUpperCase().replace(/[\s-]+/g, '_');
+
   if (!Object.prototype.hasOwnProperty.call(EXERCISES, key)) return null;
+
   return { exerciseCategory: EXERCISES[key as keyof typeof EXERCISES], exerciseName: key };
 }
 
@@ -29,19 +31,23 @@ export function garminStrengthExercise(name: string): { exerciseCategory: string
 export function assessGarminStrengthWorkoutV1(structure: WorkoutStructureV1,
   value?: StrengthWorkoutDetailsV1 | null): PlannedWorkoutProviderMappingAssessmentV1 {
   let details: StrengthWorkoutDetailsV1;
+
   try {
     details = parseStrengthWorkoutDetailsV1(value);
+
     if (!strengthProjectionMatchesDetails(structure, details)) throw new Error('Mismatched projection');
   } catch {
     return { provider: 'garmin', level: 'unsupported', issues: [{ severity: 'unsupported',
       code: 'provider_contract_unavailable', path: '$.strength',
       message: 'The complete matching strength prescription is required; the v1 summary cannot be sent to Garmin.' }] };
   }
+
   const issues: PlannedWorkoutProviderMappingAssessmentV1['issues'] = [];
   details.exercises.forEach((exercise, i) => {
     if (!garminStrengthExercise(exercise.name)) issues.push({ severity: 'unsupported',
       code: 'provider_contract_unavailable', path: `$.strength.exercises[${i}].name`,
       message: 'This exercise name has no verified Garmin mapping. Use a supported name from Training Plans Help; QS will not substitute another exercise.' });
   });
+
   return { provider: 'garmin', level: issues.length ? 'unsupported' : 'exact', issues: issues.slice(0, 20) };
 }

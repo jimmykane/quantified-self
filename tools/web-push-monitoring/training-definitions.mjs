@@ -8,9 +8,11 @@ export function appendTrainingPushMonitoring(bundle, project, channel, owner, ru
     filter: `${base} jsonPayload.message:"[TrainingSyncPush]" jsonPayload.telemetryVersion=1 jsonPayload.phase=("admission" OR "send" OR "sweep") jsonPayload.outcome=("accepted" OR "expired" OR "failed" OR "cancelled" OR "limited")`,
     metricDescriptor: { metricKind: 'DELTA', valueType: 'INT64', unit: '1', labels: ['outcome', 'phase'].map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
     labelExtractors: { outcome: 'EXTRACT(jsonPayload.outcome)', phase: 'EXTRACT(jsonPayload.phase)' } });
+
   const threshold = (displayName, filter) => ({ displayName, conditionThreshold: {
     filter, aggregations: [aggregate], comparison: 'COMPARISON_GT', thresholdValue: 2,
     duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } });
+
   bundle.policies.push({ displayName: 'QS Web Push: Training-sync sender health', userLabels: { managed_by: owner, policy_id: 'training-sender' },
     enabled: true, severity: 'WARNING', combiner: 'OR', notificationChannels: channel ? [channel] : [], conditions: [
       threshold('Repeated training notification admission or send failures', `${filter} metric.labels.outcome="failed"`),

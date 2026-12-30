@@ -26,10 +26,13 @@ import type { ServiceOAuthCompletionResult } from '../../../../shared/service-co
 
 async function requireWahooConnectAccess(request: { auth?: { uid: string } | null }): Promise<string> {
   enforceAppCheck(request as any);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'User must be authenticated.');
+
   if (!(await hasServiceOAuthConnectAccess(request.auth.uid, SERVICE_NAME))) {
     throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
   }
+
   return request.auth.uid;
 }
 
@@ -42,7 +45,9 @@ export const getWahooAPIAuthRequestTokenRedirectURI = onCall({
 }, async (request): Promise<{ redirect_uri: string }> => {
   const userID = await requireWahooConnectAccess(request);
   const redirectUri = `${request.data?.redirectUri || ''}`.trim();
+
   if (!redirectUri) throw new HttpsError('invalid-argument', 'Missing redirect_uri');
+
   try {
     return {
       redirect_uri: await getServiceOAuth2CodeRedirectAndSaveStateToUser(
@@ -62,6 +67,7 @@ export const getWahooAPIAuthRequestTokenRedirectURI = onCall({
       });
       throw new HttpsError('unavailable', error.message, error.details);
     }
+
     throw error;
   }
 });
@@ -76,17 +82,22 @@ export const requestAndSetWahooAPIAccessToken = onCall({
   const userID = await requireWahooConnectAccess(request);
   const state = `${request.data?.state || ''}`.trim();
   const handoffId: unknown = request.data?.handoffId;
+
   if (handoffId !== undefined && !isAndroidProviderTicket(handoffId)) {
     throw new HttpsError('invalid-argument', 'Invalid Android handoff.');
   }
+
   const code = `${request.data?.code || ''}`.trim();
   const redirectUri = `${request.data?.redirectUri || ''}`.trim();
+
   if (!handoffId && (!state || !code || !redirectUri)) {
     throw new HttpsError('invalid-argument', 'Missing state, code, or redirectUri');
   }
+
   if (!handoffId && !await validateOAuth2State(userID, SERVICE_NAME, state)) {
     throw new HttpsError('permission-denied', 'Invalid OAuth state');
   }
+
   try {
     return handoffId
       ? await finishAndroidProviderReturn(userID, SERVICE_NAME, handoffId)
@@ -100,18 +111,23 @@ export const requestAndSetWahooAPIAccessToken = onCall({
         ? statusCode
         : null,
     });
+
     if (isOAuthFlowContextMismatchError(error)) {
       throw new HttpsError('permission-denied', 'Invalid OAuth state.');
     }
+
     if (isWahooOAuthAccountMismatchError(error)) {
       throw new HttpsError('failed-precondition', error.message);
     }
+
     if (statusCode === 403) {
       throw new HttpsError('permission-denied', 'Wahoo rejected the authorization request.');
     }
+
     if (statusCode === 429 || (statusCode && statusCode >= 500)) {
       throw new HttpsError('unavailable', 'Wahoo is temporarily unavailable.');
     }
+
     throw new HttpsError('internal', 'Wahoo authorization code flow failed.');
   }
 });
@@ -125,7 +141,9 @@ export const deauthorizeWahooAPI = onCall({
   timeoutSeconds: 120,
 }, async (request): Promise<{ result: string }> => {
   enforceAppCheck(request);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'User must be authenticated.');
+
   try {
     await disconnectServiceForUser(request.auth.uid, SERVICE_NAME);
   } catch (error) {
@@ -133,9 +151,11 @@ export const deauthorizeWahooAPI = onCall({
       logger.warn(`Wahoo disconnect is waiting for another connection operation for user ${request.auth.uid}.`);
       throw new HttpsError('unavailable', error.message, error.details);
     }
+
     logger.error('Wahoo deauthorization failed', getWahooErrorLogDetails(error));
     throw new HttpsError('internal', 'Wahoo deauthorization failed.');
   }
+
   return { result: 'Deauthorized' };
 });
 
@@ -151,14 +171,17 @@ export const getWahooAPIConnectionAccount = onCall({
   maxInstances: 10,
 }, async (request): Promise<{ providerUserId: string | null }> => {
   enforceAppCheck(request);
+
   if (!request.auth) throw new HttpsError('unauthenticated', 'User must be authenticated.');
 
   const meta = await getServiceConnectionMeta(request.auth.uid, SERVICE_NAME);
   const pinnedProviderUserId = normalizeWahooUserID(meta?.providerUserId);
+
   if (pinnedProviderUserId) return { providerUserId: pinnedProviderUserId };
 
   try {
     const tokenSnapshot = await getActiveWahooTokenSnapshot(request.auth.uid);
+
     return { providerUserId: tokenSnapshot.id };
   } catch {
     return { providerUserId: null };

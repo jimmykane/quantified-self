@@ -73,6 +73,7 @@ import {
   type ServiceDisconnectRetryDetails,
 } from '../../shared/service-connection';
 import { getExplicitDisconnectSettingsUpdate } from './activity-sync/route-cleanup';
+
 export { deleteLocalServiceToken } from './service-token-store';
 
 interface PersistedOAuthCredentialGuard {
@@ -85,6 +86,7 @@ interface PersistedOAuthCredentialGuard {
 export { OAUTH_FLOW_GENERATION_FIELD } from './service-token-store';
 
 type WebProviderCallback = { state: string; code: string; redirectUri: string };
+
 type ProviderCallback = WebProviderCallback | { handoffId: string };
 
 interface ClaimedOAuthFlowContext {
@@ -106,6 +108,7 @@ function getDisconnectOperationCorrelationId(
   disconnectOperationGeneration: string | null | undefined,
 ): string {
   const generation = `${disconnectOperationGeneration || ''}`.trim();
+
   return generation
     ? crypto.createHash('sha256').update(generation).digest('hex').slice(0, 16)
     : 'missing';
@@ -116,17 +119,22 @@ function getDisconnectErrorTelemetry(error: unknown): {
   errorCode?: string | number;
 } {
   const rawErrorName = error instanceof Error ? error.name : typeof error;
+
   const errorName = /^[a-z0-9_.:-]{1,64}$/i.test(rawErrorName)
     ? rawErrorName
     : 'UnknownError';
+
   if (!error || typeof error !== 'object') return { errorName };
   const code = (error as { code?: unknown }).code;
+
   if (typeof code === 'number' && Number.isFinite(code)) {
     return { errorName, errorCode: code };
   }
+
   if (typeof code === 'string' && /^[a-z0-9_.:-]{1,64}$/i.test(code)) {
     return { errorName, errorCode: code };
   }
+
   return { errorName };
 }
 
@@ -186,9 +194,11 @@ export class ServiceDisconnectInProgressError extends Error {
     super(blocker === SERVICE_DISCONNECT_RETRY_BLOCKERS.TokenRefresh
       ? `${serviceName} credentials are being refreshed. Disconnect will retry shortly.`
       : `${serviceName} is already being disconnected. Please retry shortly.`);
+
     const normalizedLeaseExpiry = Number.isFinite(blockingLeaseExpiresAt)
       ? Math.max(nowMs, blockingLeaseExpiresAt)
       : nowMs + SERVICE_DISCONNECT_RETRY_POLL_MS;
+
     this.details = {
       reason: SERVICE_DISCONNECT_RETRY_REASON,
       blocker,
@@ -201,6 +211,7 @@ export class ServiceDisconnectInProgressError extends Error {
 export function isServiceDisconnectInProgressError(error: unknown): error is ServiceDisconnectInProgressError {
   if (!(error instanceof Error) || error.name !== 'ServiceDisconnectInProgressError') return false;
   const details = (error as Partial<ServiceDisconnectInProgressError>).details;
+
   return details?.reason === SERVICE_DISCONNECT_RETRY_REASON
     && Object.values(SERVICE_DISCONNECT_RETRY_BLOCKERS).includes(details.blocker)
     && Number.isFinite(details.retryAt)
@@ -213,6 +224,7 @@ async function assertOAuthUserCanWriteServiceState(
   phase: string,
 ): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
   } catch (error) {
@@ -239,18 +251,22 @@ async function beginOAuthFlowIfUserActive(
   const generation = crypto.randomUUID();
   await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `oauth_state_write:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       logger.warn(`Skipping ${serviceName} OAuth state write for user ${userID} because the user is missing or deletion is in progress.`);
       throw new OAuthServiceConnectionSkippedForDeletedUserError(userID, serviceName, `oauth_state_write:${serviceName}`);
     }
+
     const rootSnapshot = await transaction.get(tokenRootRef);
     const rootData = rootSnapshot.data() as Record<string, unknown> | undefined;
     const nowMs = Date.now();
+
     if (getActiveServiceDisconnectOperationGeneration(rootData, nowMs)) {
       throw new ServiceDisconnectInProgressError(
         serviceName,
@@ -286,6 +302,7 @@ async function beginOAuthFlowIfUserActive(
       [SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD]: FieldValue.delete(),
     }, { merge: true });
   });
+
   return generation;
 }
 
@@ -300,11 +317,13 @@ async function completeOAuthFlowPreparationIfCurrent(
   const tokenRootRef = db.collection(tokenCollectionName).doc(userID);
   await db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `oauth_state_finalize:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       throw new OAuthServiceConnectionSkippedForDeletedUserError(userID, serviceName, `oauth_state_finalize:${serviceName}`);
     }
@@ -312,6 +331,7 @@ async function completeOAuthFlowPreparationIfCurrent(
     const snapshot = await transaction.get(tokenRootRef);
     const snapshotData = snapshot.data() as Record<string, unknown> | undefined;
     const expiresAt = snapshotData?.[OAUTH_FLOW_EXPIRES_AT_FIELD];
+
     if (
       !snapshot.exists
       || snapshotData?.[OAUTH_FLOW_GENERATION_FIELD] !== generation
@@ -324,6 +344,7 @@ async function completeOAuthFlowPreparationIfCurrent(
     ) {
       throw new OAuthFlowContextMismatchError(serviceName);
     }
+
     transaction.set(tokenRootRef, {
       ...(context && Object.keys(context).length > 0 ? context : {}),
       // If a disconnect lease elapsed between OAuth start and this write, the
@@ -351,6 +372,7 @@ async function finishRejectedOAuthFlowIfCurrent(
   await admin.firestore().runTransaction(async transaction => {
     const rootSnapshot = await transaction.get(tokenRootRef);
     const rootData = rootSnapshot.data() as Record<string, unknown> | undefined;
+
     if (!rootSnapshot.exists || rootData?.[OAUTH_FLOW_GENERATION_FIELD] !== generation) return;
 
     const cleanupUpdate: Record<string, FieldValue> = {
@@ -364,6 +386,7 @@ async function finishRejectedOAuthFlowIfCurrent(
       [OAUTH_FLOW_CREATED_AT_FIELD]: FieldValue.delete(),
       [OAUTH_FLOW_EXPIRES_AT_FIELD]: FieldValue.delete(),
     };
+
     // Retain the root even when this clears its final field. A legacy
     // maintenance writer can create a token child without reading the root;
     // deleting the parent document could therefore orphan that child. Keep
@@ -387,13 +410,16 @@ async function claimOAuthFlowContext(
 ): Promise<ClaimedOAuthFlowContext> {
   const db = admin.firestore();
   const tokenRootRef = db.collection(tokenCollectionName).doc(userID);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `oauth_context_claim:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       throw new OAuthServiceConnectionSkippedForDeletedUserError(
         userID,
@@ -404,14 +430,18 @@ async function claimOAuthFlowContext(
 
     const snapshot = await transaction.get(tokenRootRef);
     const data = snapshot.data() as Record<string, unknown> | undefined;
+
     const generation = typeof data?.[OAUTH_FLOW_GENERATION_FIELD] === 'string'
       ? data[OAUTH_FLOW_GENERATION_FIELD].trim()
       : '';
+
     const expiresAt = data?.[OAUTH_FLOW_EXPIRES_AT_FIELD];
     const now = Date.now();
+
     const callback = 'handoffId' in completion
       ? readAndroidProviderCallback(data, serviceName, completion.handoffId, now)
       : parseAndroidProviderState(completion.state) ? null : completion;
+
     if (
       !snapshot.exists
       || !callback
@@ -433,6 +463,7 @@ async function claimOAuthFlowContext(
       [OAUTH_ROUTE_HISTORY_FIELD]: FieldValue.delete(),
       codeVerifier: FieldValue.delete(),
     });
+
     return { data, generation, callback };
   });
 }
@@ -445,13 +476,16 @@ async function beginExplicitDisconnectOperation(
 ): Promise<ExplicitDisconnectOperation> {
   const db = admin.firestore();
   const tokenRootRef = db.collection(tokenCollectionName).doc(userID);
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `oauth_disconnect_invalidate:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       throw new OAuthServiceConnectionSkippedForDeletedUserError(
         userID,
@@ -464,16 +498,20 @@ async function beginExplicitDisconnectOperation(
       transaction.get(tokenRootRef),
       transaction.get(tokenRootRef.collection('tokens')),
     ]);
+
     // The first explicit disconnect owns this fence through finalization.
     // Only an expired lease can be reclaimed by recovery or a later request.
     const rootData = rootSnapshot.exists
       ? rootSnapshot.data() as Record<string, unknown>
       : undefined;
+
     const nowMs = Date.now();
+
     if (expectedOperationGeneration
       && rootData?.[SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD] !== expectedOperationGeneration) {
       throw new OAuthFlowContextMismatchError(serviceName);
     }
+
     if (getActiveServiceDisconnectOperationGeneration(rootData, nowMs)) {
       throw new ServiceDisconnectInProgressError(
         serviceName,
@@ -482,14 +520,17 @@ async function beginExplicitDisconnectOperation(
         nowMs,
       );
     }
+
     const refreshBlockingLeaseExpiresAt = tokenSnapshots.docs.reduce((latestExpiry, snapshot) => {
       const tokenData = typeof snapshot.data === 'function' ? snapshot.data() : undefined;
       const leaseOwner = `${tokenData?.tokenRefreshLeaseOwner || ''}`.trim();
       const leaseExpiresAt = Number(tokenData?.tokenRefreshLeaseExpiresAt || 0);
+
       return leaseOwner && Number.isFinite(leaseExpiresAt) && leaseExpiresAt > nowMs
         ? Math.max(latestExpiry, leaseExpiresAt)
         : latestExpiry;
     }, 0);
+
     if (refreshBlockingLeaseExpiresAt > nowMs) {
       throw new ServiceDisconnectInProgressError(
         serviceName,
@@ -498,16 +539,21 @@ async function beginExplicitDisconnectOperation(
         nowMs,
       );
     }
+
     // Recovery keeps the episode identity, including its durable cleanup tasks.
     // The existing operation/lease is the durable intent, including for older
     // interrupted callables. A new OAuth flow clears it and invalidates recovery.
     const previousLifecycle = getServiceDisconnectLifecycleGuardFromRootData(rootData);
+
     const invalidatedOAuthFlowGeneration = (previousLifecycle.disconnectOperationGeneration
       && previousLifecycle.oauthFlowGeneration) || crypto.randomUUID();
+
     const disconnectOperationGeneration = previousLifecycle.disconnectOperationGeneration || crypto.randomUUID();
+
     if (!previousLifecycle.disconnectOperationGeneration) {
       stageTrainingDeliveryServiceDisconnect(transaction, db, userID, serviceName);
     }
+
     const nextRootData = {
       ...(rootSnapshot.exists ? rootSnapshot.data() as Record<string, unknown> : {}),
       [OAUTH_FLOW_GENERATION_FIELD]: invalidatedOAuthFlowGeneration,
@@ -522,6 +568,7 @@ async function beginExplicitDisconnectOperation(
       [OAUTH_ROUTE_HISTORY_FIELD]: FieldValue.delete(),
       codeVerifier: FieldValue.delete(),
     };
+
     transaction.set(tokenRootRef, nextRootData, { merge: true });
     // Route disabling and the durable recovery marker commit before any provider
     // I/O. A killed callable can never leave the old routes enabled. Rotating the
@@ -537,6 +584,7 @@ async function beginExplicitDisconnectOperation(
       routeRestorePending: FieldValue.delete(),
       routeRestoreConnectionGeneration: FieldValue.delete(),
     }, { merge: true });
+
     return {
       lifecycleGuard: getServiceDisconnectLifecycleGuardFromRootData({
         ...nextRootData,
@@ -556,13 +604,17 @@ async function finishExplicitDisconnectOperation(
   guard: ServiceDisconnectLifecycleGuard,
 ): Promise<ExplicitDisconnectFinishStatus> {
   const rootRef = getServiceTokenRootDocumentRef(userID, serviceName);
+
   return admin.firestore().runTransaction(async transaction => {
     if ((await getUserDeletionGuardStateInTransaction(admin.firestore(), transaction, userID)).shouldSkip) return 'stale';
     const snapshot = await transaction.get(rootRef);
+
     if (!snapshot.exists) return 'root_missing';
+
     const current = getServiceDisconnectLifecycleGuardFromRootData(
       snapshot.data() as Record<string, unknown>,
     );
+
     if (
       current.oauthFlowGeneration !== guard.oauthFlowGeneration
       || current.disconnectOperationGeneration !== guard.disconnectOperationGeneration
@@ -574,6 +626,7 @@ async function finishExplicitDisconnectOperation(
       [SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD]: FieldValue.delete(),
       [SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD]: FieldValue.delete(),
     }, { merge: true });
+
     return 'cleared';
   });
 }
@@ -589,30 +642,38 @@ async function setOAuthTokenIfUserActive(
   const db = admin.firestore();
   const tokenRootRef = db.collection(tokenCollectionName).doc(userID);
   const tokenDocRef = tokenRootRef.collection('tokens').doc(tokenID);
+
   const persistedTokenData = {
     ...tokenData,
     tokenCredentialGeneration: crypto.randomUUID(),
   };
+
   const suuntoProviderUserId = serviceName === ServiceNames.SuuntoApp
     && typeof tokenData.userName === 'string'
     && tokenData.userName.trim().length > 0
     ? tokenData.userName.trim()
     : null;
+
   const suuntoBindingRef = suuntoProviderUserId
     ? getSuuntoHealthWebhookAccountBindingRef(db, suuntoProviderUserId, userID)
     : null;
+
   await db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
     } catch (error) {
       throw new UserDeletionGuardReadError(userID, `oauth_token_write:${serviceName}`, error);
     }
+
     if (deletionGuard.shouldSkip) {
       logger.warn(`Skipping ${serviceName} OAuth token write for user ${userID} because the user is missing or deletion is in progress.`);
       throw new OAuthServiceConnectionSkippedForDeletedUserError(userID, serviceName, `oauth_token_write:${serviceName}`);
     }
+
     const tokenRootSnapshot = await transaction.get(tokenRootRef);
+
     if (
       !tokenRootSnapshot.exists
       || tokenRootSnapshot.data()?.[OAUTH_FLOW_GENERATION_FIELD] !== expectedOAuthFlowGeneration
@@ -638,6 +699,7 @@ async function setOAuthTokenIfUserActive(
       [ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD]: persistedTokenData.tokenCredentialGeneration,
     }, { merge: true });
     transaction.set(tokenDocRef, persistedTokenData);
+
     if (suuntoBindingRef && suuntoProviderUserId) {
       transaction.set(
         suuntoBindingRef,
@@ -650,6 +712,7 @@ async function setOAuthTokenIfUserActive(
       );
     }
   });
+
   return {
     rootGenerationGuard: {
       documentRef: tokenRootRef,
@@ -677,8 +740,10 @@ async function deleteSupersededOAuthCredentialIfCurrent(
   guard: PersistedOAuthCredentialGuard,
 ): Promise<boolean> {
   const db = admin.firestore();
+
   return db.runTransaction(async transaction => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(
         db,
@@ -692,6 +757,7 @@ async function deleteSupersededOAuthCredentialIfCurrent(
         error,
       );
     }
+
     if (deletionGuard.shouldSkip) {
       // Account deletion owns provider deauthorization and recursive cleanup.
       return false;
@@ -702,11 +768,13 @@ async function deleteSupersededOAuthCredentialIfCurrent(
       && guard.tokenRef.id.trim().length > 0
       ? getSuuntoHealthWebhookAccountBindingRef(db, guard.tokenRef.id.trim(), userID)
       : null;
+
     const [tokenRootSnapshot, tokenSnapshot, suuntoBindingSnapshot] = await Promise.all([
       transaction.get(guard.rootGenerationGuard.documentRef),
       transaction.get(guard.tokenRef),
       suuntoBindingRef ? transaction.get(suuntoBindingRef) : Promise.resolve(null),
     ]);
+
     if (
       getActiveServiceDisconnectOperationGeneration(
         tokenRootSnapshot.data() as Record<string, unknown> | undefined,
@@ -718,6 +786,7 @@ async function deleteSupersededOAuthCredentialIfCurrent(
     }
 
     transaction.delete(guard.tokenRef);
+
     if (suuntoBindingRef
       && suuntoBindingSnapshot
       && doesSuuntoHealthWebhookBindingMatch(
@@ -731,12 +800,14 @@ async function deleteSupersededOAuthCredentialIfCurrent(
       // The document-only delete remains atomic with the OAuth lifecycle fence.
       transaction.delete(suuntoBindingRef);
     }
+
     return true;
   });
 }
 
 function buildUnpersistedServiceToken(response: AccessToken, serviceName: ServiceNames): Auth2ServiceTokenInterface {
   const currentDate = Date.now();
+
   const expiresIn = typeof response.token.expires_in === 'number'
     ? response.token.expires_in * 1000
     : 0;
@@ -768,6 +839,7 @@ async function deauthorizeUnpersistedOAuthToken(
   }
 
   const serviceToken = buildUnpersistedServiceToken(response, serviceName);
+
   const tokenArchiveId = `unpersisted-oauth-${crypto
     .createHash('sha256')
     .update(serviceToken.accessToken)
@@ -803,6 +875,7 @@ export async function removeDuplicateConnections(currentUserID: string, serviceN
  */
 export function getServiceConfig(serviceName: ServiceNames, refresh = false): { oauth2Client: any, oAuthScopes: string, tokenCollectionName: string } {
   const adapter = getServiceAdapter(serviceName, refresh);
+
   return {
     oauth2Client: adapter.getOAuth2Client(refresh),
     oAuthScopes: adapter.oAuthScopes,
@@ -827,15 +900,18 @@ export async function getServiceOAuth2CodeRedirectAndSaveStateToUser(
   androidReturn = false,
 ): Promise<string> {
   const adapter = getServiceAdapter(serviceName);
+
   if (androidReturn && redirectUri !== androidProviderCallbackUri(serviceName)) {
     throw new Error('Invalid Android OAuth callback URL.');
   }
+
   const state = (androidReturn ? androidProviderStatePrefix(serviceName) : '') + crypto.randomBytes(20).toString('hex');
   await assertOAuthUserCanWriteServiceState(userID, serviceName, `oauth_state_prepare:${serviceName}`);
   const shouldImportHistory = parseImportRecentHistory(importRecentHistory);
   const rangePreset = parseImportHistoryRange(importHistoryRange, serviceName);
   const routeConsent = parseImportRouteHistory(importRouteHistory, serviceName);
   const shouldImportRoutes = shouldImportHistory && routeConsent;
+
   const generation = await beginOAuthFlowIfUserActive(
     userID,
     serviceName,
@@ -855,6 +931,7 @@ export async function getServiceOAuth2CodeRedirectAndSaveStateToUser(
       generation,
       context,
     );
+
     return adapter.getOAuth2Client().authorizeURL(options);
   } catch (error) {
     await abandonOAuthFlowPreparationIfCurrent(userID, adapter.tokenCollectionName, generation);
@@ -872,6 +949,7 @@ export async function validateOAuth2State(userID: string, serviceName: ServiceNa
   const adapter = getServiceAdapter(serviceName);
   const tokensDocumentSnapshot = await admin.firestore().collection(adapter.tokenCollectionName).doc(userID).get();
   const tokensDocumentSnapshotData = tokensDocumentSnapshot.data ? tokensDocumentSnapshot.data() : undefined;
+
   return !!(tokensDocumentSnapshotData && tokensDocumentSnapshotData.state && tokensDocumentSnapshotData.state === state);
 }
 
@@ -883,6 +961,7 @@ export async function validateOAuth2State(userID: string, serviceName: ServiceNa
  */
 export function convertAccessTokenResponseToServiceToken(response: AccessToken, serviceName: ServiceNames, uniqueId?: string): Auth2ServiceTokenInterface {
   const adapter = getServiceAdapter(serviceName);
+
   return adapter.convertTokenResponse(response, uniqueId) as unknown as Auth2ServiceTokenInterface;
 }
 
@@ -947,6 +1026,7 @@ async function completeServiceOAuth(
   }
 
   let uniqueId: string | undefined;
+
   try {
     await assertOAuthUserCanWriteServiceState(userID, serviceName, `oauth_token_process:${serviceName}`);
 
@@ -973,20 +1053,24 @@ async function completeServiceOAuth(
     if (!tokenPersisted) {
       await deauthorizeUnpersistedOAuthToken(adapter, userID, serviceName, results);
     }
+
     throw error;
   }
 
   let acceptedConnectionHistoryRunId: string | undefined;
+
   if (await hasProAccess(userID)) {
     if (!persistedOAuthCredentialGuard) {
       throw new Error(`Missing persisted ${serviceName} credential guard after OAuth token write.`);
     }
+
     const pendingDisconnectClearResult = await clearServiceDisconnectPending(
       userID,
       serviceName,
       persistedOAuthCredentialGuard.rootGenerationGuard,
       persistedOAuthCredentialGuard.oauthFlowGenerationGuard,
     );
+
     if (
       pendingDisconnectClearResult !== 'cleared'
       && pendingDisconnectClearResult !== 'no_pending'
@@ -994,14 +1078,17 @@ async function completeServiceOAuth(
       logger.warn(`Skipping stale ${serviceName} OAuth callback for user ${userID} because pending disconnect state was not cleared.`, {
         pendingDisconnectClearResult,
       });
+
       const deletedSupersededCredential = await deleteSupersededOAuthCredentialIfCurrent(
         userID,
         serviceName,
         persistedOAuthCredentialGuard,
       );
+
       if (deletedSupersededCredential) {
         await deauthorizeUnpersistedOAuthToken(adapter, userID, serviceName, results);
       }
+
       throw new OAuthServiceConnectionSkippedForDeletedUserError(
         userID,
         serviceName,
@@ -1011,7 +1098,9 @@ async function completeServiceOAuth(
 
     const shouldImportConnectionHistory = claimedOAuthFlowContext.data[OAUTH_HISTORY_FIELD] === true
       && isConnectionHistoryAdmissionEnabled();
+
     const connectionHistoryRunId = crypto.randomUUID();
+
     const historyContext: HistoryConnectionContext = {
       requested: shouldImportConnectionHistory,
       importRouteHistory: shouldImportConnectionHistory
@@ -1027,6 +1116,7 @@ async function completeServiceOAuth(
       rootPath: persistedOAuthCredentialGuard.rootGenerationGuard.documentRef.path,
       credentialGeneration: persistedOAuthCredentialGuard.tokenCredentialGeneration,
     };
+
     const didMarkConnected = (serviceName === ServiceNames.WahooAPI
       || serviceName === ServiceNames.COROSAPI
       || serviceName === ServiceNames.SuuntoApp
@@ -1047,23 +1137,29 @@ async function completeServiceOAuth(
         persistedOAuthCredentialGuard.oauthFlowGenerationGuard,
         historyContext,
       );
+
     if (!didMarkConnected) {
       logger.warn(`Skipping stale ${serviceName} OAuth callback for user ${userID} because a newer credential or account lifecycle transition won after token persistence.`);
+
       const deletedSupersededCredential = await deleteSupersededOAuthCredentialIfCurrent(
         userID,
         serviceName,
         persistedOAuthCredentialGuard,
       );
+
       if (deletedSupersededCredential) {
         await deauthorizeUnpersistedOAuthToken(adapter, userID, serviceName, results);
       }
+
       throw new OAuthServiceConnectionSkippedForDeletedUserError(userID, serviceName, `oauth_mark_connected:${serviceName}`);
     }
+
     if (shouldImportConnectionHistory) acceptedConnectionHistoryRunId = connectionHistoryRunId;
   } else {
     const outcome = await deauthorizeServiceForSubscriptionEnforcement(userID, serviceName, {
       allowDisconnectPendingTokenUse: true,
     });
+
     logger.warn(`Immediately deauthorized ${serviceName} OAuth recovery token for non-Pro user ${userID}.`, {
       deletedTokenCount: outcome.deletedTokenCount,
       preservedTokenCount: outcome.preservedTokenCount,
@@ -1071,8 +1167,10 @@ async function completeServiceOAuth(
       retryableDisconnectFailureCount: outcome.retryableDisconnectFailures?.length || 0,
     });
     const retryableFailure = outcome.retryableDisconnectFailures?.[0];
+
     if (retryableFailure) {
       const didResumeRetry = await resumeServiceDisconnectRetryAfterRecoveryFailure(userID, serviceName, retryableFailure);
+
       if (!didResumeRetry) {
         logger.warn(`Skipped pending ${serviceName} disconnect retry resume for non-Pro OAuth recovery because the user is missing or deletion is in progress.`, {
           userID,
@@ -1082,17 +1180,20 @@ async function completeServiceOAuth(
         });
       }
     }
+
     await finishRejectedOAuthFlowIfCurrent(
       userID,
       adapter.tokenCollectionName,
       claimedOAuthFlowContext.generation,
     );
+
     const disconnectRecoveryCompleted = outcome.preservedTokenCount === 0
       && outcome.skippedByCondition !== true
       && !outcome.retryableDisconnectFailures?.length
       && outcome.connectionStateUpdate === 'cleared'
       && (outcome.localCleanupStatus === 'completed'
         || outcome.localCleanupStatus === 'no_tokens_found');
+
     return {
       connected: false,
       outcome: disconnectRecoveryCompleted
@@ -1111,6 +1212,7 @@ async function completeServiceOAuth(
   }
 
   logger.info(`User ${userID} successfully connected to ${serviceName}`);
+
   return {
     connected: true,
     outcome: SERVICE_OAUTH_COMPLETION_OUTCOMES.Connected,
@@ -1135,6 +1237,7 @@ export async function deauthorizeServiceForUser(
   options: DeauthorizeServiceForUserOptions = {},
 ) {
   const adapter = getServiceAdapter(serviceName);
+
   // This transaction orders explicit disconnect against both a claimed
   // callback and a newer authorization attempt. Whichever wins first leaves a
   // generation the callback must still prove before recreating credentials.
@@ -1144,10 +1247,13 @@ export async function deauthorizeServiceForUser(
     adapter.tokenCollectionName,
     options.expectedOperationGeneration,
   );
+
   const disconnectLifecycleGuard = disconnectOperation.lifecycleGuard;
+
   const operationCorrelationId = getDisconnectOperationCorrelationId(
     disconnectLifecycleGuard.disconnectOperationGeneration,
   );
+
   logDisconnectLifecycle('info', {
     lifecycleEvent: 'disconnect_operation_claimed',
     serviceName,
@@ -1155,6 +1261,7 @@ export async function deauthorizeServiceForUser(
     tokenCount: disconnectOperation.tokenQuerySnapshot.size,
     leaseExpiresAtMs: disconnectOperation.leaseExpiresAtMs,
   });
+
   const cleanupResult = await (async () => {
     try {
       const outcome = await cleanupServiceConnectionForUser(
@@ -1177,6 +1284,7 @@ export async function deauthorizeServiceForUser(
           }),
         },
       );
+
       observeRemoteCleanup(serviceName, outcome, 'disconnect', 'explicit');
       logDisconnectLifecycle('info', {
         lifecycleEvent: 'disconnect_cleanup_completed',
@@ -1192,6 +1300,7 @@ export async function deauthorizeServiceForUser(
         connectionStateUpdate: outcome.connectionStateUpdate,
         skippedByCondition: outcome.skippedByCondition === true,
       });
+
       return { ok: true as const, outcome };
     } catch (error) {
       cleanupObservation('disconnect', cleanupProvider(serviceName),
@@ -1203,6 +1312,7 @@ export async function deauthorizeServiceForUser(
         durationMs: Date.now() - disconnectOperation.startedAtMs,
         ...getDisconnectErrorTelemetry(error),
       });
+
       return { ok: false as const, error };
     }
   })();
@@ -1210,6 +1320,7 @@ export async function deauthorizeServiceForUser(
   // Keep the durable marker and fence until credential and metadata cleanup are
   // complete. The existing scheduler reclaims this exact episode after expiry.
   if (!cleanupResult.ok) throw cleanupResult.error;
+
   if (cleanupResult.outcome.preservedTokenCount > 0
     || cleanupResult.outcome.connectionStateUpdate !== 'cleared') {
     throw new ServiceDisconnectInProgressError(serviceName, SERVICE_DISCONNECT_RETRY_BLOCKERS.DisconnectOperation,
@@ -1222,12 +1333,14 @@ export async function deauthorizeServiceForUser(
     operationCorrelationId,
     durationMs: Date.now() - disconnectOperation.startedAtMs,
   });
+
   try {
     const finalizationStatus = await finishExplicitDisconnectOperation(
       userID,
       serviceName,
       disconnectLifecycleGuard,
     );
+
     logDisconnectLifecycle('info', {
       lifecycleEvent: 'disconnect_finalization_completed',
       serviceName,
@@ -1284,6 +1397,7 @@ export async function deauthorizeServiceForSubscriptionEnforcement(
               doc.data() as Auth2ServiceTokenInterface,
             );
           }
+
           throw error;
         }
       },
@@ -1308,22 +1422,29 @@ export async function retryInterruptedExplicitDisconnects(): Promise<void> {
       const collection = getServiceTokenRootDocumentRef('_scan', serviceName).parent;
       const cursorRef = admin.firestore().doc(`pendingServiceDisconnectRetryCursors/${collection.id}_explicit_disconnect`);
       const cursor = (await cursorRef.get()).data();
+
       const query = collection.where(SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD, '<=', Date.now())
         .orderBy(SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD).orderBy(FieldPath.documentId()).limit(1);
+
       let page = cursor ? await query.startAfter(cursor.leaseExpiresAt, cursor.documentId).get() : await query.get();
+
       if (page.empty && cursor) {
         // Shared scheduler cursor documents are leaves, never subtree roots.
         await cursorRef.delete();
         page = await query.get();
       }
+
       const root = page.docs[0];
       cleanupPage('explicit', cleanupProvider(serviceName), page.docs.length, 1);
+
       if (!root) return;
       // Checkpoint before provider work so abrupt termination cannot pin the
       // scan to a deleted user or an otherwise unrecoverable first root.
       await cursorRef.set({ documentId: root.id, leaseExpiresAt: root.data()[SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD] });
       const generation = root.data()[SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD];
+
       if (typeof generation !== 'string' || !generation) return;
+
       try {
         await deauthorizeServiceForUser(root.id, serviceName, {
           missingTokensBehavior: 'ignore',

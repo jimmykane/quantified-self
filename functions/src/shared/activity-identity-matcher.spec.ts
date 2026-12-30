@@ -33,8 +33,10 @@ describe('activity identity matcher', () => {
     const next = { ...identity('new-file', 1000, 3600, 0), type: 'Yoga' };
     expect(resolveActivityIdentityAssignments([old], [next]).assignments.size).toBe(0);
     expect([...resolveActivityIdentityAssignments([old], [next], { allowSourceWindowMatch: true }).assignments]).toEqual([[0, 0]]);
+
     for (const candidate of [{ ...next, startDate: 2000 }, { ...next, endDate: null }])
       expect(resolveActivityIdentityAssignments([old], [candidate], { allowSourceWindowMatch: true }).assignments.size).toBe(0);
+
     for (const [before, after] of [[[old, old], [next]], [[old], [next, next]]])
       expect(resolveActivityIdentityAssignments(before, after, { allowSourceWindowMatch: true }).assignments.size).toBe(0);
   });
@@ -42,6 +44,7 @@ describe('activity identity matcher', () => {
   it('uses the bound source snapshot for reads without mutating the saved document', () => {
     const old = { ...identity(undefined, 1000), type: 'Yoga', getID: () => 'stable-id',
       sourceIdentity: { version: 1, activityId: 'stable-id', startMs: 1000, endMs: 3601000, importedType: 'Stretching' } };
+
     const incoming = { ...identity(undefined, 1000), type: 'Stretching' };
     expect([...resolveActivityIdentityAssignments([old], [incoming]).assignments]).toEqual([[0, 0]]);
     expect(old.type).toBe('Yoga');
@@ -72,6 +75,7 @@ describe('activity identity matcher', () => {
     const sourceHash = 'a'.repeat(64);
     const keyedOld = { ...oldActivity, sourceActivityKey: `${sourceHash}:${'b'.repeat(64)}:0` };
     const keyedParsed = { ...parsedActivity, sourceActivityKey: `${sourceHash}:${'c'.repeat(64)}:0` };
+
     for (const [existing, parsed] of [[keyedOld, keyedParsed], [keyedParsed, keyedOld]]) {
       expect([...resolveActivityIdentityAssignments([existing], [parsed]).assignments]).toEqual([[0, 0]]);
     }
@@ -79,6 +83,7 @@ describe('activity identity matcher', () => {
 
   it('matches renamed legs in a reordered multisport event', () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const result = resolveActivityIdentityAssignments([
       { ...identity(undefined, startDate), type: 'Cycling' },
       { ...identity(undefined, startDate + 3_600_000), type: 'Indoor Running' },
@@ -86,11 +91,13 @@ describe('activity identity matcher', () => {
       { ...identity(undefined, startDate + 3_600_000), type: 'Indoor Track Running' },
       { ...identity(undefined, startDate), type: 'Road Cycling' },
     ]);
+
     expect([...result.assignments].sort()).toEqual([[0, 1], [1, 0]]);
   });
 
   it('matches several corpus-verified renames without relying on the one-leg fallback', () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const result = resolveActivityIdentityAssignments([
       { ...identity(undefined, startDate), type: 'Hiking' },
       { ...identity(undefined, startDate + 3_600_000), type: 'Backcountry Skiing' },
@@ -100,6 +107,7 @@ describe('activity identity matcher', () => {
       { ...identity(undefined, startDate), type: 'Trekking' },
       { ...identity(undefined, startDate + 3_600_000), type: 'Ski Touring' },
     ]);
+
     expect([...result.assignments].sort()).toEqual([[0, 2], [1, 0], [2, 1]]);
     expect(result.unmatchedParsedIndexes).toEqual([]);
     expect(result.unmatchedExistingIndexes).toEqual([]);
@@ -138,6 +146,7 @@ describe('activity identity matcher', () => {
     const newKey = `${sourceHash}:${'c'.repeat(64)}:0`;
     const original = { ...identity(oldKey, 1_000), type: 'Hiking' };
     const refined = { ...identity(newKey, 1_000), type: 'Trekking' };
+
     for (const sourceActivityKey of [
       `${'d'.repeat(64)}:${'c'.repeat(64)}:0`,
       `${sourceHash}:${'c'.repeat(64)}`,
@@ -147,6 +156,7 @@ describe('activity identity matcher', () => {
     ]) {
       expect(resolveActivityIdentityAssignments([original], [{ ...refined, sourceActivityKey }]).assignments.size).toBe(0);
     }
+
     expect(resolveActivityIdentityAssignments(
       [{ ...original, type: 'Road Cycling' }], [{ ...refined, type: 'Gravel Cycling' }],
     ).assignments.size).toBe(0);
@@ -156,6 +166,7 @@ describe('activity identity matcher', () => {
     const sourceHash = 'a'.repeat(64);
     const original = { ...identity(`${sourceHash}:${'b'.repeat(64)}:0`, 1_000), type: 'Hiking' };
     const refined = { ...identity(`${sourceHash}:${'c'.repeat(64)}:0`, 1_000), type: 'Trekking' };
+
     for (const candidate of [
       { ...refined, startDate: 2_000 },
       { ...refined, endDate: 4_000_000 },
@@ -164,12 +175,14 @@ describe('activity identity matcher', () => {
     ]) {
       expect(resolveActivityIdentityAssignments([original], [candidate]).assignments.size).toBe(0);
     }
+
     expect(resolveActivityIdentityAssignments([original, original], [refined]).assignments.size).toBe(0);
     expect(resolveActivityIdentityAssignments([original], [refined, refined]).assignments.size).toBe(0);
   });
 
   it('prefers unique source keys before otherwise ambiguous signatures', () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const result = resolveActivityIdentityAssignments([
       identity('source-a', startDate),
       identity('source-b', startDate),
@@ -188,6 +201,7 @@ describe('activity identity matcher', () => {
 
   it('uses a unique strict identity signature when source keys are unavailable', () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const result = resolveActivityIdentityAssignments([
       identity(undefined, startDate, 3_600, 10_000),
       identity(undefined, startDate + 7_200_000, 1_800, 5_000),
@@ -204,6 +218,7 @@ describe('activity identity matcher', () => {
 
   it('leaves duplicate source keys and signatures unmatched', () => {
     const startDate = Date.parse('2026-07-01T08:00:00.000Z');
+
     const result = resolveActivityIdentityAssignments([
       identity('duplicate', startDate),
       identity('duplicate', startDate),
@@ -231,17 +246,20 @@ describe('activity identity matcher', () => {
 
   it('requires complete strict evidence for report links even when keys agree', () => {
     const old = identity('shared-key', Date.parse('2026-07-01T08:00:00Z'));
+
     const mismatches = [
       { ...old, endDate: Number(old.endDate) + 1000 },
       { ...old, getStat: () => ({ getValue: () => 999 }) },
       { ...old, getStat: () => null },
       { ...old, type: 'Cycling' },
     ];
+
     for (const parsed of mismatches) {
       expect(resolveActivityIdentityAssignments([old], [parsed], {
         requireStrictMatch: true,
       }).assignments.size).toBe(0);
     }
+
     expect([...resolveActivityIdentityAssignments([old], [old], { requireStrictMatch: true }).assignments]).toEqual([[0, 0]]);
   });
 
@@ -258,6 +276,7 @@ describe('activity identity matcher', () => {
     const result = resolveActivityIdentityAssignments([
       identity('persisted-source', Date.parse('2026-07-01T08:00:00.000Z')),
     ], [identity('different-source', Date.parse('2026-07-02T08:00:00.000Z'))]);
+
     expect(result.assignments.size).toBe(0);
     expect(result.unmatchedParsedIndexes).toEqual([0]);
     expect(result.unmatchedExistingIndexes).toEqual([0]);

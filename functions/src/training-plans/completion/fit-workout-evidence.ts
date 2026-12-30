@@ -64,8 +64,10 @@ export function readFITWorkoutReferenceEvidence(input: ArrayBuffer | Uint8Array)
     const trainingFiles = DataFITTrainingFileReferences.fromJSON(result.trainingFiles.toJSON()).getValue().references;
     const workouts = DataFITWorkoutDefinitions.fromJSON(result.workouts.toJSON()).getValue().definitions;
     const suuntoGuides = DataSuuntoPlusGuideReferences.fromJSON(result.suuntoGuides.toJSON()).getValue().references;
+
     const overLimit = [trainingFiles.length, workouts.length, suuntoGuides.length, result.sessions.length]
       .some(length => length > MAX_PERSISTED_REFERENCES);
+
     return {
       status: overLimit && result.status !== 'invalid' ? 'partial' : result.status,
       diagnostics: [...result.diagnostics, ...(overLimit ? ['qs_storage_limit' as const] : [])],
@@ -99,6 +101,7 @@ function garminWorkoutReference(evidence: FITWorkoutReferenceEvidence, activitie
     || activities[0].id.includes('/') || !Number.isSafeInteger(activities[0].startTimeMs)
     || activities[0].startTimeMs! < 0) return null;
   const reference = evidence.trainingFiles[0];
+
   // FIT defines this as a workout-file identity, not a Training API identity.
   // Only the observed numeric overlap is considered, and every account,
   // delivery, occurrence and source-activity guard below must also agree.
@@ -108,6 +111,7 @@ function garminWorkoutReference(evidence: FITWorkoutReferenceEvidence, activitie
 
 function garminLedger(snapshot: QueryDocumentSnapshot, destinationKey: string, workoutId: string): DeliveryLedgerV1 | null {
   const ledger = snapshot.data() as DeliveryLedgerV1;
+
   if (ledger.schemaVersion !== 1 || ledger.id !== snapshot.id || ledger.provider !== 'garmin'
     || ledger.destinationKey !== destinationKey || typeof ledger.workoutId !== 'string'
     || !WORKOUT_ID.test(ledger.workoutId) || !ledger.actual?.ids
@@ -115,7 +119,9 @@ function garminLedger(snapshot: QueryDocumentSnapshot, destinationKey: string, w
     || !GARMIN_ID.test(ledger.actual.ids.schedule) || typeof ledger.actual.ids.owner !== 'string'
     || !GARMIN_ID.test(ledger.actual.ids.owner) || !Number.isSafeInteger(ledger.lastAcceptedAtMs)
     || ledger.lastAcceptedAtMs! < 0 || typeof ledger.acceptedDigest !== 'string' || !ledger.acceptedDigest) return null;
+
   if (ledger.attempt || ledger.lease) throw new Error('Training completion link deferred while delivery is changing.');
+
   return ledger;
 }
 
@@ -138,15 +144,19 @@ export async function retainGarminFITWorkoutReferences(
   nowMs = Date.now(),
 ): Promise<boolean> {
   const evidence = readFITWorkoutReferenceEvidence(input);
+
   if (evidence.status === 'invalid' || (!evidence.trainingFiles.length && !evidence.workouts.length)) return false;
   const user = db.collection('users').doc(uid);
   const eventRef = user.collection('events').doc(eventId);
+
   return db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return false;
     const authority = await readTrainingDeliveryAuthority(db, tx, uid, 'garmin');
+
     const [eventDoc, eventMeta] = await Promise.all([
       tx.get(eventRef), tx.get(eventRef.collection('metaData').doc(ServiceNames.GarminAPI)),
     ]);
+
     if (!eventDoc.exists || !source.activityFileID || authority.connection.state !== 'connected' || authority.account !== account
       || authority.token?.data().tokenCredentialGeneration !== tokenGeneration
       || eventMeta.data()?.serviceName !== ServiceNames.GarminAPI || eventMeta.data()?.serviceUserID !== account
@@ -154,46 +164,63 @@ export async function retainGarminFITWorkoutReferences(
       || eventMeta.data()?.serviceActivityFileType !== source.activityFileType) return false;
 
     const workoutId = garminWorkoutReference(evidence, activities);
+
     const matching = workoutId ? await tx.get(user.collection(DELIVERY_LEDGER)
       .where('actual.ids.workout', '==', workoutId).limit(2)) : null;
+
     const ledger = matching?.size === 1 ? garminLedger(matching.docs[0], authority.connection.destinationKey, workoutId!) : null;
+
     if (ledger) {
       await assertNoTrainingBulkRestoreInProgress(tx, user.collection('trainingPlanState').doc('current'));
     }
+
     const activity = activities.length === 1 ? activities[0] : null;
+
     const related = ledger && activity ? await Promise.all([
       tx.get(user.collection('scheduledWorkouts').doc(ledger.workoutId)),
       tx.get(user.collection(TRAINING_WORKOUT_COMPLETIONS_COLLECTION_ID).doc(ledger.workoutId)),
       tx.get(user.collection(TRAINING_ACTIVITY_COMPLETION_LINKS_COLLECTION_ID).doc(reverseLinkId(uid, eventId))),
       tx.get(user.collection('activities').doc(activity.id)),
     ]) : null;
+
     let correlationState: 'candidate_only' | 'linked' | 'already_linked' | 'conflict' = 'candidate_only';
+
     if (matching && matching.size > 1) correlationState = 'conflict';
+
     if (ledger && related && activity && activity.startTimeMs !== null) {
       const [workoutDoc, completionDoc, reverseDoc, activityDoc] = related;
       let workout: ReturnType<typeof parseScheduledWorkoutV1> | null = null;
       let completion: TrainingWorkoutCompletionV1 | null = null;
+
       try {
         workout = workoutDoc.exists ? parseScheduledWorkoutV1(workoutDoc.data()) : null;
         completion = completionDoc.exists ? parseTrainingWorkoutCompletionV1(completionDoc.data()) : null;
       } catch {
         correlationState = 'conflict';
       }
+
       if (correlationState !== 'conflict') {
         const reverse = reverseDoc.data() as { schemaVersion?: unknown; deliveryId?: unknown; workoutId?: unknown;
           eventId?: unknown; activityId?: unknown; sourceSessionIndex?: unknown; provider?: unknown } | undefined;
+
         const reverseId = reverseLinkId(uid, eventId);
+
         const sameCompletion = completion?.workoutId === workout?.id && completion?.eventId === eventId
           && completion?.activityId === activity.id && completion?.provider === 'garmin'
           && completion?.matchMethod === 'provider_marker' && completion.sourceSessionIndex === null
           && completion.planId === workout?.planId && completion.scheduledLocalDate === workout?.localDate;
+
         const sameReverse = reverse?.schemaVersion === 1 && reverse.deliveryId === ledger.id
           && reverse.workoutId === workout?.id && reverse.eventId === eventId && reverse.activityId === activity.id
           && reverse.provider === 'garmin' && reverse.sourceSessionIndex === null;
+
         let activityLocalDate: string | null = null;
+
         try { activityLocalDate = trainingDeliveryLocalDate(activity.startTimeMs, ledger.timeZone); }
         catch { /* Invalid retained zone is conflicting evidence, not a retryable import failure. */ }
+
         const storedActivity = activityDoc.data();
+
         if (workout && workout.id === ledger.workoutId && workout.planId === ledger.planId
           && workout.lifecycle !== 'deleted' && workout.localDate === ledger.actual!.localDate
           && activityDoc.exists && storedActivity?.userID === uid && storedActivity.eventID === eventId
@@ -211,19 +238,23 @@ export async function retainGarminFITWorkoutReferences(
             activityStartAtMs: activity.startTimeMs, scheduledLocalDate: workout.localDate,
             workoutRevisionAtLink: workout.revision, timing: 'on_date', linkedAtMs: nowMs, updatedAtMs: nowMs,
           };
+
           try { parseTrainingWorkoutCompletionV1(linked); }
           catch { correlationState = 'conflict'; }
+
           if (correlationState !== 'conflict') {
             tx.set(user.collection(TRAINING_WORKOUT_COMPLETIONS_COLLECTION_ID).doc(workout.id), linked);
             tx.set(user.collection(TRAINING_ACTIVITY_COMPLETION_LINKS_COLLECTION_ID).doc(reverseId), {
               schemaVersion: 1, deliveryId: ledger.id, workoutId: workout.id, eventId,
               activityId: activity.id, sourceSessionIndex: null, provider: 'garmin', linkedAtMs: linked.linkedAtMs,
             });
+
             const completedLedger: DeliveryLedgerV1 = {
               ...ledger, ...(!ledger.actual!.completed || ledger.completionLinkId ? { completionLinkId: reverseId } : {}),
               desired: 'preserve', status: 'completed',
               actual: { ...ledger.actual!, completed: true }, updatedAtMs: nowMs,
             };
+
             tx.set(user.collection(DELIVERY_LEDGER).doc(ledger.id), completedLedger);
             tx.set(user.collection('trainingDeliveryStatuses').doc(ledger.id), projectDelivery(completedLedger));
             correlationState = completion ? 'already_linked' : 'linked';
@@ -231,6 +262,7 @@ export async function retainGarminFITWorkoutReferences(
         } else correlationState = 'conflict';
       }
     }
+
     tx.set(eventRef.collection('trainingCompletionEvidence').doc('fit'), {
       schemaVersion: 1,
       reader: 'sports-lib',
@@ -241,6 +273,7 @@ export async function retainGarminFITWorkoutReferences(
       ...fitWorkoutEvidencePayload(evidence, []),
       capturedAtMs: nowMs,
     });
+
     return true;
   });
 }

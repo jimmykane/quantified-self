@@ -10,7 +10,9 @@ import { encodeHealthMetricSportsLibData } from '../../../shared/sports-lib-heal
 
 const input: McpHealthInput = { uid: 'owner', metricId: 'heart_rate', startDate: '2026-09-01',
   endDate: '2026-09-02', mode: 'summaries', maxPoints: 200, measurementsAllowed: false };
+
 const revision = { order: 10, token: 'private-token', digest: 'private-digest' };
+
 function entry(overrides = {}): HealthMetricEntry {
   return { kind: 'value', metricId: 'heart_rate', valueType: 'number',
     aggregation: 'average', semanticVariant: 'daily_average', origin: 'provider_summary',
@@ -18,6 +20,7 @@ function entry(overrides = {}): HealthMetricEntry {
     normalizationStatus: 'canonical', canonical: { value: 60, unit: 'bpm' },
     native: { metric: 'private-native-name', value: 60, qualifiers: { secret: 'private-qualifier' } }, ...overrides } as HealthMetricEntry;
 }
+
 function record(id = 'record-1', overrides: Record<string, unknown> = {}) {
   return { id, data: { userID: 'owner', schemaVersion: 1, calendarDate: '2026-09-01',
     kind: 'daily_summary', source: { provider: 'SuuntoApp', accountKey: 'private-account',
@@ -25,6 +28,7 @@ function record(id = 'record-1', overrides: Record<string, unknown> = {}) {
     metrics: [entry()], sampleChunkIds: ['chunk-1'], coverage: { status: 'complete' },
     device: { displayName: 'private-device' }, ...overrides }, cursor: id };
 }
+
 function chunk(id = 'chunk-1', overrides: Record<string, unknown> = {}) {
   return { id, data: { userID: 'owner', schemaVersion: 1, calendarDate: '2026-09-01',
     parentSourceRecordId: 'record-1', provider: 'SuuntoApp', accountKey: 'private-account',
@@ -34,13 +38,16 @@ function chunk(id = 'chunk-1', overrides: Record<string, unknown> = {}) {
     endTimeMs: Date.parse('2026-09-02T00:00:00Z'), offsetMs: [0, 60_000, 120_000],
     canonicalValues: [60, 70, 80], revision, coverage: { status: 'partial' }, ...overrides }, cursor: id };
 }
+
 type Doc = ReturnType<typeof record> | ReturnType<typeof chunk>;
+
 function reads(records: Doc[] = [record()], chunks: Doc[] = []): McpHealthReadDependencies {
   return {
     fetchUnitSettings: vi.fn().mockResolvedValue(null),
     fetchPage: vi.fn(async (_input, collection, limit, cursor) => {
       const docs = collection === 'healthSourceRecords' ? records : chunks;
       const start = cursor ? docs.findIndex(doc => doc.cursor === cursor) + 1 : 0;
+
       return docs.slice(start, start + limit);
     }),
   };
@@ -59,12 +66,14 @@ describe('read-only MCP Health projection', () => {
   it.each(getMcpHealthCatalog().metrics)('rehydrates and formats the supported metric $id', async metric => {
     const value = metric.valueType === 'category' ? 'relaxing' : 20;
     const body = metric.requiredScopes.includes('measurements:read');
+
     const result = await queryMcpHealth({ ...input, metricId: metric.id, measurementsAllowed: true }, reads([
       record('record-1', { kind: body ? 'point_measurement' : 'daily_summary', metrics: [entry({
         metricId: metric.id, valueType: metric.valueType, aggregation: body ? 'measurement' : 'average',
         semanticVariant: body ? 'point' : 'daily_average', canonical: { value, unit: metric.canonicalUnit },
       })] }),
     ]));
+
     expect(result.excludedValues).toBe(0);
     const reading = body ? result.measurementDays[0].readings[0] : result.series[0].points[0];
     expect(reading.value).toBe(value);
@@ -75,6 +84,7 @@ describe('read-only MCP Health projection', () => {
       calendarDate: i < 32 ? '2026-09-01' : '2026-09-02',
       coverage: { status: i === 34 ? 'partial' : 'complete' },
     })));
+
     const result = await queryMcpHealth(input, source);
     expect(source.fetchPage).toHaveBeenCalledTimes(2);
     expect(source.fetchPage).toHaveBeenNthCalledWith(1, input, 'healthSourceRecords', 32, undefined);
@@ -87,6 +97,7 @@ describe('read-only MCP Health projection', () => {
       record('r3', { source: { provider: 'SuuntoApp', accountKey: 'private-second', revision } }),
       record('r4', { metrics: [entry({ semanticVariant: 'private-unknown-semantic' })] }),
     ]));
+
     expect(result.series.map(series => [series.provider, series.accountNumber, series.semanticVariant])).toEqual([
       ['SuuntoApp', 1, 'daily_average'], ['GarminAPI', 1, 'daily_average'],
       ['SuuntoApp', 2, 'daily_average'], ['SuuntoApp', 1, 'other'],
@@ -105,17 +116,20 @@ describe('read-only MCP Health projection', () => {
   ] as const)('preserves known %s semantics in both summary and sample series', async (metricId, variants) => {
     const definition = HEALTH_METRIC_CATALOG[metricId];
     const value = definition.valueType === 'category' ? 'relaxing' : 20;
+
     for (const mode of ['summaries', 'samples'] as const) {
       const chunks = variants.map((semanticVariant, i) => chunk(`chunk-${i}`, {
         metricId, semanticVariant, canonicalUnit: definition.canonicalUnit,
         offsetMs: [0], canonicalValues: [value],
       }));
+
       const result = await queryMcpHealth({ ...input, metricId, mode }, reads([
         record('record-1', { sampleChunkIds: chunks.map(item => item.id), metrics: variants.map(semanticVariant => entry({
           metricId, semanticVariant, valueType: definition.valueType,
           canonical: { value, unit: definition.canonicalUnit },
         })) }),
       ], chunks));
+
       expect(result.series.map(series => series.semanticVariant)).toEqual(variants);
       expect(result.excludedValues).toBe(0);
     }
@@ -123,10 +137,12 @@ describe('read-only MCP Health projection', () => {
   it.each([200, 2])('orders same-day summaries before downsampling across pages (maxPoints=%i)', async maxPoints => {
     // Opaque document ID order is the reverse of observation order, across a page boundary.
     const startTimeMs = Date.parse('2026-09-01T00:00:00Z');
+
     const records = Array.from({ length: 35 }, (_, i) => record(`record-${i}`, {
       startTimeMs, endTimeMs: startTimeMs + (35 - i) * 60_000,
       metrics: [entry({ canonical: { value: 95 - i, unit: 'bpm' } })],
     }));
+
     const result = await queryMcpHealth({ ...input, maxPoints }, reads(records));
     const points = result.series[0].points;
     expect(points.map(point => point.value)).toEqual(maxPoints === 2 ? [61, 95]
@@ -139,16 +155,19 @@ describe('read-only MCP Health projection', () => {
     const result = await queryMcpHealth(input, reads([record('r', {
       metrics: [entry({ canonical: { value, unit: 'bpm' } })],
     })]));
+
     expect(result.series).toEqual([]);
     expect(result.excludedValues).toBe(1);
   });
   it('validates Sports Lib envelope consistency and skips native-only values and Sleep references', async () => {
     const encoded = encodeHealthMetricSportsLibData(entry());
+
     const result = await queryMcpHealth(input, reads([record('r', { metrics: [
       { ...encoded, canonical: { value: 50, unit: 'bpm' } },
       entry({ normalizationStatus: 'native_only' }),
       { ...entry(), kind: 'sleep_reference', reference: { documentId: 'private-sleep-id' } },
     ] })]));
+
     expect(result.series).toEqual([]);
     expect(result.excludedValues).toBe(2);
     expect(result.sleepReferencesExcluded).toBe(1);
@@ -162,10 +181,12 @@ describe('read-only MCP Health projection', () => {
   it('returns only date-bucketed recorded body composition without any provenance or exact times', async () => {
     const fat = entry({ metricId: 'body_fat', aggregation: 'measurement', semanticVariant: 'point',
       canonical: { value: 20, unit: 'percent' } });
+
     const result = await queryMcpHealth({ ...input, metricId: 'body_fat', measurementsAllowed: true }, reads([
       record('r1', { kind: 'point_measurement', metrics: [fat] }),
       record('r2', { kind: 'profile_snapshot', metrics: [fat] }),
     ]));
+
     expect(result.series).toEqual([]);
     expect(result.measurementDays).toEqual([{ date: '2026-09-01', readings: [{ value: 20, display: { value: '20', unit: '%' } }] }]);
     expect(JSON.stringify(result.measurementDays)).not.toMatch(/private|provider|account|timeMs|source|device/);
@@ -197,14 +218,17 @@ describe('read-only MCP Health projection', () => {
     const result = await queryMcpHealth(input, reads([record('r', {
       source: { provider: 'SuuntoApp', accountKey: 'x'.repeat(129), revision },
     })]));
+
     expect(result.series).toEqual([]);
     expect(result.excludedValues).toBe(1);
   });
   it('caps chunks independently and retains a clear partial-scan indicator', async () => {
     const chunks = Array.from({ length: 257 }, (_, i) => chunk(`chunk-${i}`));
+
     const result = await queryMcpHealth({ ...input, mode: 'samples' }, reads([
       record('record-1', { sampleChunkIds: chunks.map(item => item.id) }),
     ], chunks));
+
     expect(result).toMatchObject({ complete: false, chunksRead: 256, limitsReached: ['chunks'] });
   });
   it('caps cumulative sample points before processing another chunk', async () => {
@@ -212,9 +236,11 @@ describe('read-only MCP Health projection', () => {
       offsetMs: Array.from({ length: 1_440 }, (_, i) => i * 60_000),
       canonicalValues: Array(1_440).fill(60),
     }));
+
     const result = await queryMcpHealth({ ...input, mode: 'samples' }, reads([
       record('record-1', { sampleChunkIds: chunks.map(item => item.id) }),
     ], chunks));
+
     expect(result).toMatchObject({ complete: false, limitsReached: ['samplePoints'], samplesRead: 99_360 });
   });
   it.each([
@@ -234,22 +260,26 @@ describe('read-only MCP Health projection', () => {
     const result = await queryMcpHealth({ ...input, metricId: 'stress_state', mode: 'samples' }, reads([record()], [
       chunk('chunk-1', { metricId: 'stress_state', canonicalUnit: 'category', canonicalValues: ['relaxing', 'private-canary', 'stressful'] }),
     ]));
+
     expect(result.series[0].points.map(point => point.value)).toEqual(['relaxing', 'stressful']);
     expect(result.excludedValues).toBe(1);
   });
   it('preserves fixed Garmin stress availability states and excludes arbitrary qualifiers', async () => {
     const states = ['off_wrist', 'large_motion', 'not_enough_data', 'recovering_from_exercise', 'unidentified', 'stressful_awake'];
     const values = [...states, 'private-canary'];
+
     const result = await queryMcpHealth({ ...input, metricId: 'stress_state', mode: 'samples' }, reads([record()], [
       chunk('chunk-1', { metricId: 'stress_state', semanticVariant: 'measurement_state', canonicalUnit: 'category',
         offsetMs: values.map((_, i) => i * 60_000), canonicalValues: values }),
     ]));
+
     expect(result.series[0]?.points.map(point => point.value)).toEqual(states);
     expect(result.excludedValues).toBe(1);
     expect(JSON.stringify(result)).not.toContain('private-');
   });
   it('isolates the explicitly allowed native Garmin Body Battery scale from canonical resources', async () => {
     const source = { provider: 'GarminAPI', accountKey: 'private-account', revision };
+
     const result = await queryMcpHealth({ ...input, metricId: 'body_energy', mode: 'samples' }, reads([
       record('record-1', { source, sampleChunkIds: ['chunk-1', 'chunk-2'] }),
     ], [
@@ -259,6 +289,7 @@ describe('read-only MCP Health projection', () => {
       chunk('chunk-2', { provider: 'GarminAPI', metricId: 'body_energy', semanticVariant: 'garmin_body_battery',
         canonicalUnit: 'percent', canonicalValues: [0, 60, 100] }),
     ]));
+
     expect(result.series).toHaveLength(2);
     expect(result.series[0]).toMatchObject({ normalizationStatus: 'native_only', unit: 'garmin_body_battery_points' });
     expect(result.series[0].points.map(point => point.value)).toEqual([0, 60, 100]);
@@ -274,6 +305,7 @@ describe('read-only MCP Health projection', () => {
         normalizationStatus: 'native_only', canonical: null,
         native: { metric: 'timeOffsetBodyBatteryValues', unit: 'garmin_body_battery_points', value: 67 } })],
     })]));
+
     expect(result.series[0].points).toEqual([{ date: '2026-09-01', timeMs: null, value: 67,
       display: { value: '67', unit: 'Garmin Body Battery points' } }]);
     expect(result.metric.nativeVariants).toEqual([{ provider: 'GarminAPI', semanticVariant: 'garmin_body_battery',
@@ -291,6 +323,7 @@ describe('read-only MCP Health projection', () => {
       metrics: [entry({ metricId: 'body_energy', aggregation: 'latest', semanticVariant: 'garmin_body_battery',
         normalizationStatus: 'native_only', canonical: null, ...overrides })],
     })]));
+
     expect(result.series).toEqual([]);
     expect(result.excludedValues).toBe(1);
   });

@@ -67,14 +67,17 @@ async function cleanupQueue() {
                 .stream();
 
             let collectionCount = 0;
+
             for await (const doc of queryStream) {
                 bulkWriter.delete((doc as any).ref);
                 collectionCount++;
                 totalDeleted++;
+
                 if (totalDeleted % 1000 === 0) {
                     process.stdout.write(`\rQueued ${totalDeleted} deletions...`);
                 }
             }
+
             logger.info(` - Queued ${collectionCount} items for modification`);
 
         } catch (error) {

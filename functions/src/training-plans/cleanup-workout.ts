@@ -13,11 +13,14 @@ export async function cleanupPermanentlyDeletedWorkoutData(
 ): Promise<void> {
     const user = db.collection('users').doc(uid);
     const reverseLinks = user.collection(TRAINING_ACTIVITY_COMPLETION_LINKS_COLLECTION_ID);
+
     while (true) {
         const page = await reverseLinks.where('workoutId', '==', workoutId).limit(25).get();
+
         if (page.empty) break;
         await Promise.all(page.docs.map(snapshot => db.recursiveDelete(snapshot.ref)));
     }
+
     await db.recursiveDelete(user.collection(TRAINING_WORKOUT_COMPLETIONS_COLLECTION_ID).doc(workoutId));
     await db.recursiveDelete(user.collection(SCHEDULED_WORKOUTS_COLLECTION_ID).doc(workoutId));
 }

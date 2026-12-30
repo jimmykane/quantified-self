@@ -1,3 +1,9 @@
+<ng-template #publicationLinks let-references>
+  @for (reference of references; track reference.url) {
+    <li><a [href]="reference.url" target="_blank" rel="noopener noreferrer" appHapticTap
+      [attr.aria-label]="'Read ' + reference.publication + ' coverage (opens in a new tab)'"><app-press-publication-mark [reference]="reference" /></a></li>
+  }
+</ng-template>
 <div class="landing-page">
   <section class="hero-section" aria-labelledby="home-title">
     <div class="hero-content">
@@ -22,6 +28,15 @@
         <li><mat-icon aria-hidden="true">download</mat-icon> Original-file exports</li>
         <li><mat-icon aria-hidden="true">verified_user</mat-icon> Your connections</li>
       </ul>
+      <div class="hero-press">
+        <div class="hero-press-heading">
+          <span>Featured in</span>
+          <a mat-button routerLink="/press">All coverage →</a>
+        </div>
+        <ul class="home-press-logos hero-press-logos">
+          <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: featuredPress }" />
+        </ul>
+      </div>
       </div>
     </div>
     <div class="hero-visual" [class.hero-motion-paused]="heroMotionPaused()" [class.hero-motion-suspended]="heroMotionSuspended()" role="group" aria-label="Supported provider activities flow into Quantified Self">
@@ -85,6 +100,17 @@
       <h2 appHomeReveal id="home-integrations-title" tabindex="-1">Bring It In. Keep It Moving.</h2>
       <p class="provider-compatibility__copy">Pro brings new activities into one history automatically and lets you send them along supported sync paths. Connect Garmin, Suunto, COROS, or Wahoo; you choose which services exchange activities.</p>
     </div>
+  </section>
+
+  <section class="home-press" aria-labelledby="home-press-title">
+    <h2 id="home-press-title">As featured in</h2>
+    <ul class="home-press-logos">
+      <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: featuredPress }" />
+    </ul>
+    <ul class="home-press-logos home-press-more" aria-label="More publications">
+      <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: additionalPress }" />
+    </ul>
+    <a mat-button routerLink="/press">See all press and mentions <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
   </section>
 
   <section class="home-benefits" aria-label="Connect, understand and improve your training">
@@ -234,6 +260,13 @@
       <div>
         <a mat-flat-button class="qs-mat-primary" routerLink="/tools/compare" (click)="logCompareEntry()">Compare GPX or FIT files <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
         <a mat-button routerLink="/features/workout-data-comparison">Comparison features</a>
+      </div>
+      <div class="reviewer-press">
+        <p>Referenced by device reviewers</p>
+        <ul class="home-press-logos">
+          <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: reviewerPress }" />
+        </ul>
+        <a mat-button routerLink="/press">Read the coverage →</a>
       </div>
     </header>
     <app-public-feature-preview [prepareAhead]="true" appHomeReveal class="feature-visuals" previewKey="reviewer-benchmark"></app-public-feature-preview>

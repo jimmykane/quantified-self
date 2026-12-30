@@ -37,19 +37,23 @@ function toTimestampMs(value: unknown): number | null {
   if (value instanceof Date) {
     return Number.isFinite(value.getTime()) ? value.getTime() : null;
   }
+
   if (
     value
     && typeof value === 'object'
     && typeof (value as { toMillis?: unknown }).toMillis === 'function'
   ) {
     const time = Number((value as { toMillis: () => unknown }).toMillis());
+
     return Number.isFinite(time) ? time : null;
   }
+
   const time = typeof value === 'number'
     ? value
     : typeof value === 'string'
       ? Date.parse(value)
       : Number.NaN;
+
   return Number.isFinite(time) ? time : null;
 }
 
@@ -59,6 +63,7 @@ function normalizedType(value: unknown): string {
 
 function sourceView(activity: ActivityIdentityLike): ActivityIdentityLike {
   const source = readActivitySourceIdentity(activity.sourceIdentity, activity.getID?.());
+
   return source ? { ...activity, getID: activity.getID?.bind(activity), getStat: activity.getStat?.bind(activity),
     startDate: source.startMs, endDate: source.endMs, type: source.importedType } : activity;
 }
@@ -66,16 +71,19 @@ function sourceView(activity: ActivityIdentityLike): ActivityIdentityLike {
 export function getActivitySourceWindow(activity: ActivityIdentityLike): { startMs: number; endMs: number } | null {
   const view = sourceView(activity);
   const start = toTimestampMs(view.startDate), end = toTimestampMs(view.endDate);
+
   return start !== null && end !== null && end >= start ? { startMs: start, endMs: end } : null;
 }
 
 function sourceWindow(activity: ActivityIdentityLike): string | null {
   const window = getActivitySourceWindow(activity);
+
   return window ? `${window.startMs}|${window.endMs}` : null;
 }
 
 function sourceKey(activity: ActivityIdentityLike): string | null {
   const value = `${activity.sourceActivityKey || ''}`.trim();
+
   return value || null;
 }
 
@@ -83,14 +91,17 @@ function roundedStat(activity: ActivityIdentityLike, type: string): string {
   const stat = activity.getStat?.(type);
   const value = stat?.getValue?.();
   const numeric = Number(value);
+
   return Number.isFinite(numeric) ? `${Math.round(numeric)}` : 'na';
 }
 
 function strictSignature(activity: ActivityIdentityLike): string | null {
   const startMs = toTimestampMs(activity.startDate);
+
   if (startMs === null) {
     return null;
   }
+
   return [
     startMs,
     toTimestampMs(activity.endDate) ?? 'na',
@@ -102,9 +113,11 @@ function strictSignature(activity: ActivityIdentityLike): string | null {
 
 function timeTypeSignature(activity: ActivityIdentityLike): string | null {
   const startMs = toTimestampMs(activity.startDate);
+
   if (startMs === null) {
     return null;
   }
+
   return [
     startMs,
     toTimestampMs(activity.endDate) ?? 'na',
@@ -114,6 +127,7 @@ function timeTypeSignature(activity: ActivityIdentityLike): string | null {
 
 function startTypeSignature(activity: ActivityIdentityLike): string | null {
   const startMs = toTimestampMs(activity.startDate);
+
   return startMs === null
     ? null
     : [startMs, normalizedType(activity.type)].join('|');
@@ -131,7 +145,9 @@ function assignUniqueMatches(
     if (usedExisting.has(index)) {
       return;
     }
+
     const key = signature(activity);
+
     if (key) {
       existingBySignature.set(key, [...(existingBySignature.get(key) || []), index]);
     }
@@ -142,7 +158,9 @@ function assignUniqueMatches(
     if (assignments.has(index)) {
       return;
     }
+
     const key = signature(activity);
+
     if (key) {
       parsedBySignature.set(key, [...(parsedBySignature.get(key) || []), index]);
     }
@@ -150,6 +168,7 @@ function assignUniqueMatches(
 
   parsedBySignature.forEach((parsedIndexes, key) => {
     const existingIndexes = existingBySignature.get(key) || [];
+
     if (parsedIndexes.length === 1 && existingIndexes.length === 1) {
       assignments.set(parsedIndexes[0], existingIndexes[0]);
       usedExisting.add(existingIndexes[0]);
@@ -223,6 +242,7 @@ const compatibleImportTypes = new Set(HISTORICAL_IMPORT_TYPE_REFINEMENTS.flatMap
 
 function finiteRoundedStat(activity: ActivityIdentityLike, type: string): number | null {
   const value = activity.getStat?.(type)?.getValue?.();
+
   return typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
 }
 
@@ -230,23 +250,28 @@ function refinementSignature(activity: ActivityIdentityLike): string | null {
   const startMs = toTimestampMs(activity.startDate);
   const endMs = toTimestampMs(activity.endDate);
   const duration = finiteRoundedStat(activity, DataDuration.type);
+
   if (startMs === null || endMs === null || endMs < startMs || duration === null) {
     return null;
   }
+
   return [startMs, endMs, duration, finiteRoundedStat(activity, DataDistance.type) ?? 'na'].join('|');
 }
 
 function compatibleRefinementSourceKeys(previous: ActivityIdentityLike, parsed: ActivityIdentityLike): boolean {
   const previousKey = sourceKey(previous);
   const parsedKey = sourceKey(parsed);
+
   if (!previousKey || !parsedKey || previousKey === parsedKey) {
     return true;
   }
+
   // Generated keys contain source-content SHA : activity-fingerprint SHA : occurrence.
   // Renaming a sport changes its fingerprint without changing the source bytes.
   const generatedKey = /^([a-f0-9]{64}):[a-f0-9]{64}:[0-9]+$/i;
   const previousSourceHash = generatedKey.exec(previousKey)?.[1];
   const parsedSourceHash = generatedKey.exec(parsedKey)?.[1];
+
   return Boolean(previousSourceHash && parsedSourceHash
     && previousSourceHash.toLowerCase() === parsedSourceHash.toLowerCase());
 }
@@ -261,6 +286,7 @@ function assignUniqueImportRefinements(
   const existingBySignature = new Map<string, number[]>();
   existing.forEach((activity, index) => {
     const key = usedExisting.has(index) ? null : refinementSignature(activity);
+
     if (key) {
       existingBySignature.set(key, [...(existingBySignature.get(key) || []), index]);
     }
@@ -269,18 +295,23 @@ function assignUniqueImportRefinements(
   const parsedCandidateCountsByExisting = new Map<number, number>();
   parsed.forEach((activity, parsedIndex) => {
     const key = assignments.has(parsedIndex) ? null : refinementSignature(activity);
+
     if (!key) {
       return;
     }
+
     const matches = (existingBySignature.get(key) || []).filter(existingIndex => {
       const previous = existing[existingIndex];
+
       return compatibleRefinementSourceKeys(previous, activity)
         && ((allowUnchangedType && normalizedType(previous.type) === normalizedType(activity.type))
           || compatibleImportTypes.has(`${normalizedType(previous.type)}|${normalizedType(activity.type)}`));
     });
+
     if (matches.length === 1) {
       candidates.set(parsedIndex, matches[0]);
     }
+
     matches.forEach(existingIndex => {
       parsedCandidateCountsByExisting.set(existingIndex,
         (parsedCandidateCountsByExisting.get(existingIndex) || 0) + 1);
@@ -307,12 +338,15 @@ export function resolveActivityIdentityAssignments(
 ): ActivityIdentityAssignmentResult {
   const assignments = new Map<number, number>();
   const usedExisting = new Set<number>();
+
   if (options.verifiedActivityIds) {
     assignUniqueMatches(existing, parsed, assignments, usedExisting, activity => {
       const id = activity.getID?.();
+
       return id && options.verifiedActivityIds?.has(id) ? id : null;
     });
   }
+
   const sourceExisting = existing.map(sourceView), sourceParsed = parsed.map(sourceView);
   (options.requireStrictMatch ? [] : [sourceKey, strictSignature, timeTypeSignature, startTypeSignature]).forEach(
     signature => assignUniqueMatches(
@@ -325,16 +359,21 @@ export function resolveActivityIdentityAssignments(
   );
 
   assignUniqueImportRefinements(sourceExisting, sourceParsed, assignments, usedExisting, options.requireStrictMatch);
+
   if (options.allowSourceWindowMatch) {
     // Count the whole recording: consuming one duplicate must not make another ambiguous window look unique.
     const count = (values: readonly ActivityIdentityLike[]) => values.reduce((map, activity) => {
       const key = sourceWindow(activity);
+
       if (key) map.set(key, (map.get(key) ?? 0) + 1);
+
       return map;
     }, new Map<string, number>());
+
     const before = count(existing), after = count(parsed);
     assignUniqueMatches(existing, parsed, assignments, usedExisting, activity => {
       const key = sourceWindow(activity);
+
       return key && before.get(key) === 1 && after.get(key) === 1 ? key : null;
     });
   }
@@ -342,9 +381,11 @@ export function resolveActivityIdentityAssignments(
   const unmatchedParsedIndexes = parsed
     .map((_activity, index) => index)
     .filter(index => !assignments.has(index));
+
   const unmatchedExistingIndexes = existing
     .map((_activity, index) => index)
     .filter(index => !usedExisting.has(index));
+
   return {
     assignments,
     unmatchedParsedIndexes,

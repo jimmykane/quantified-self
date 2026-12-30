@@ -1,3 +1,4 @@
+import { canReadDemoSources } from '../../../shared/admin-demo';
 import * as admin from 'firebase-admin';
 import { FieldPath } from 'firebase-admin/firestore';
 import { DataDistance, DataDuration } from '@sports-alliance/sports-lib/metrics';
@@ -12,7 +13,9 @@ import { readDailyWorkoutHistoryImportActive } from '../assistant/daily-workout-
 export interface TrainingGoalSnapshot { revision: number; goals: TrainingGoalV1[] }
 export async function readTrainingGoalSnapshotInTransaction(db: FirebaseFirestore.Firestore,
   tx: FirebaseFirestore.Transaction, uid: string): Promise<TrainingGoalSnapshot> {
-  if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) throw Error('Goals are unavailable.');
+  const guard = await getUserDeletionGuardStateInTransaction(db, tx, uid);
+
+  if (guard.shouldSkip || !canReadDemoSources(guard.demo)) throw Error('Goals are unavailable.');
   const user = db.collection('users').doc(uid);
   const [state, goals] = await Promise.all([tx.get(db.doc(`users/${uid}/${TRAINING_GOAL_STATE_PATH}`)),
     tx.get(user.collection(TRAINING_GOALS_COLLECTION).select(...TRAINING_GOAL_STORED_FIELDS).limit(TRAINING_GOALS_LIMIT + 1))]);

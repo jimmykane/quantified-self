@@ -20,5 +20,6 @@ export async function isRouteDeliverySyncRouteEnabledForUser(
     const serviceSyncSettings = asRecord(settingsData?.serviceSyncSettings);
     const routeDeliverySyncRoutes = asRecord(serviceSyncSettings?.routeDeliverySyncRoutes);
     const routeSettings = asRecord(routeDeliverySyncRoutes?.[routeId]);
+
     return routeSettings?.enabled === true;
 }

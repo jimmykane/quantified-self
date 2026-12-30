@@ -5,9 +5,13 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { DERIVED_METRIC_KINDS } from '../../../shared/derived-metrics';
 
 const mocks = vi.hoisted(() => ({ firestore: vi.fn(), enqueue: vi.fn(async () => undefined) }));
+
 vi.mock('firebase-admin', () => ({ firestore: mocks.firestore }));
+
 vi.mock('../shared/cloud-tasks', () => ({ enqueueDerivedMetricsTask: mocks.enqueue }));
+
 vi.mock('./derived-metrics-uid-gate', () => ({ isDerivedMetricsUidAllowed: () => true, getDerivedMetricsUidAllowlist: () => new Set() }));
+
 vi.mock('firebase-functions/v2/tasks', () => ({ onTaskDispatched: (_options: unknown, handler: unknown) => handler }));
 
 import {
@@ -24,6 +28,7 @@ import { ensureDerivedMetricsForUser, prepareDerivedMetricsForUser } from './ens
 // A separate demo namespace, synthetic fixtures only, and no Cloud Tasks or provider calls.
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / real Firestore', { timeout: 30_000 }, () => {
     const host = process.env.FIRESTORE_EMULATOR_HOST;
+
     if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback Firestore emulator required.');
     const db = new Firestore({ projectId: 'demo-derived-metrics-reuse' });
     const owners: string[] = [];
@@ -45,9 +50,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             await db.recursiveDelete(db.doc(`users/${owner}`));
             await db.doc(`userDeletionTombstones/${owner}`).delete();
         }
+
         await db.doc('connectionHistoryImports/11111111-1111-4111-8111-111111111111').delete(); // Synthetic leaf fixture.
         await db.terminate();
     });
+
     async function warm() {
         const queued = await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { incrementEventMutationVersion: true });
         const start = (await startDerivedMetricsProcessing(uid, queued.generation!))!;
@@ -58,8 +65,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             claim, buildAtMs, workoutInputsVersion: start.workoutInputsVersion,
             builtFromEventMutationVersion: start.eventMutationVersion,
         });
+
         const context = { nowMs: buildAtMs, sourceVersion: start.workoutInputsVersion,
             eventMutationVersion: start.eventMutationVersion, settingsKey: trainingBuildSettingsKey({}) };
+
         return { start, claim, context };
     }
 
@@ -73,17 +82,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         });
         const starts: number[] = [];
         let arrivals = 0;
+
         while (arrivals < 14 || tasks.length) {
             const arrival = arrivals < 14 ? base + arrivals * 30_000 : Infinity;
             now = Math.min(arrival, ...tasks.map(task => task.due));
+
             if (now === arrival) {
                 await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background, incrementEventMutationVersion: true });
                 arrivals++;
             }
+
             const index = tasks.findIndex(task => task.due <= now);
+
             if (index < 0) continue;
             const [task] = tasks.splice(index, 1);
             const start = await startDerivedMetricsProcessing(uid, task.generation);
+
             if (!start) continue;
             starts.push(now - base);
             const claim = { generation: task.generation, startedAtMs: start.startedAtMs };
@@ -95,6 +109,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             })).toBe(true);
             await completeDerivedMetricsProcessing(uid, task.generation, claim);
         }
+
         expect(starts).toEqual(background ? [0, 120_000, 240_000, 360_000, 480_000]
             : Array.from({ length: 14 }, (_, i) => i * 30_000));
         expect((await coordinator().get()).data()).toMatchObject({ status: 'idle', dirtyMetricKinds: [],
@@ -103,11 +118,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
     });
 
     const historyId = '11111111-1111-4111-8111-111111111111';
+
     async function activeImport() {
         await user().collection('meta').doc(ServiceNames.SuuntoApp).set({ connectionHistoryImport: {
             active: true, runId: historyId, updatedAtMs: Date.now(),
         } });
     }
+
     async function terminalImport(revision = 1) {
         await db.doc(`connectionHistoryImports/${historyId}`).set({ userID: uid, serviceName: ServiceNames.SuuntoApp, processed: true, revision });
         await user().collection('meta').doc(ServiceNames.SuuntoApp).set({ connectionHistoryImport: {
@@ -118,11 +135,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
     it('reduces fourteen-arrival imports while producing identical Form after a correction and deletion', async () => {
         const finalPayloads: unknown[] = [];
         const base = Date.parse('2026-10-22T12:00:00Z');
+
         for (const importing of [false, true]) {
             mocks.firestore.mockReturnValue(db);
             uid = `reuse-fixture-${randomUUID()}`; owners.push(uid); await user().set({ fixture: true });
             let now = base;
             vi.spyOn(Date, 'now').mockImplementation(() => now);
+
             if (importing) await activeImport();
             const tasks: { generation: number; due: number }[] = [];
             mocks.enqueue.mockImplementation(async (...args: unknown[]) => {
@@ -130,34 +149,44 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             });
             const starts: number[] = [];
             let arrivals = 0;
+
             const dirty = () => markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.Form],
                 { background: true, incrementEventMutationVersion: true });
+
             const worker = processDerivedMetricsTask as unknown as (request: unknown) => Promise<void>;
+
             while (arrivals < 14 || tasks.length) {
                 const arrival = arrivals < 14 ? base + arrivals * 30_000 : Infinity;
                 now = Math.min(arrival, ...tasks.map(task => task.due));
+
                 if (now === arrival) {
                     await user().collection('events').doc(`event-${arrivals}`).set({
                         startDate: new Date(base - 2 * 86_400_000), stats: { 'Training Stress Score': arrivals },
                     });
                     await dirty();
+
                     if (arrivals === 5) {
                         await user().collection('events').doc('event-0').update({ 'stats.Training Stress Score': 77 });
                         await dirty();
                     }
+
                     if (arrivals === 9) {
                         // Synthetic leaf fixture with no descendants.
                         await user().collection('events').doc('event-1').delete(); await dirty();
                     }
+
                     arrivals++;
                 }
+
                 const index = tasks.findIndex(task => task.due <= now);
+
                 if (index < 0) continue;
                 const [task] = tasks.splice(index, 1);
                 starts.push(now - base);
                 await worker({ data: { uid, generation: task.generation } });
                 now += 21_000;
             }
+
             expect(starts).toEqual(importing ? [0, 300_000, 600_000] : [0, 120_000, 240_000, 360_000, 480_000]);
             const form = (await user().collection('derivedMetrics').doc(DERIVED_METRIC_KINDS.Form).get()).data()!;
             expect(form).toMatchObject({ status: 'ready', builtFromEventMutationVersion: 16, sourceEventCount: 13 });
@@ -167,6 +196,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
                 eventMutationVersion: 16, workoutInputsVersion: 16 });
             vi.restoreAllMocks();
         }
+
         expect(finalPayloads[1]).toEqual(finalPayloads[0]);
     });
 
@@ -176,8 +206,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         await markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.Form],
             { background: true, incrementEventMutationVersion: true });
         mocks.enqueue.mockRejectedValueOnce(new Error('synthetic import enqueue outage'));
+
         const handoff = path === 'complete' ? completeDerivedMetricsProcessing(uid, claim.generation, claim)
             : abandonDerivedMetricsProcessingAfterWriteBlock(uid, claim.generation, kinds, 'fixture write block', claim);
+
         await expect(handoff).rejects.toThrow('synthetic import enqueue outage');
         const pending = (await coordinator().get()).data()!;
         expect(pending).toMatchObject({ status: 'failed', buildNotBeforeMs: claim.startedAtMs + 300_000,
@@ -225,9 +257,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         const { claim } = await warm(); await completeDerivedMetricsProcessing(uid, claim.generation, claim);
         await activeImport(); await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true });
         await terminalImport();
+
         if (change === 'restarted') await db.doc(`connectionHistoryImports/${historyId}`).update({ processed: false });
+
         if (change === 'stale revision') await db.doc(`connectionHistoryImports/${historyId}`).update({ revision: 2 });
+
         if (change === 'foreign owner') await db.doc(`connectionHistoryImports/${historyId}`).update({ userID: 'another-owner' });
+
         if (change === 'deleted') await tombstone().set({ fixture: true });
         const before = (await coordinator().get()).data(); const calls = mocks.enqueue.mock.calls.length;
         await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
@@ -254,13 +290,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
     it.each(['clean completion', 'completed rebuild'] as const)('does not let a duplicate terminal event expedite later work after %s', async path => {
         const { claim } = await warm(); await completeDerivedMetricsProcessing(uid, claim.generation, claim);
         await activeImport();
+
         if (path === 'completed rebuild') await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true });
         await terminalImport(); await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
+
         if (path === 'completed rebuild') {
             const pending = (await coordinator().get()).data()!;
             const worker = processDerivedMetricsTask as unknown as (request: unknown) => Promise<void>;
             await worker({ data: { uid, generation: pending.generation } });
         }
+
         await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true, incrementEventMutationVersion: true });
         const before = (await coordinator().get()).data(); const calls = mocks.enqueue.mock.calls.length;
         await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
@@ -356,10 +395,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
     it('coalesces five simultaneous ingress and automatic freshness requests without moving the deadline', async () => {
         const { claim } = await warm();
         await completeDerivedMetricsProcessing(uid, claim.generation, claim);
+
         const extraKinds = [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.TrainingReadiness, DERIVED_METRIC_KINDS.Acwr,
             DERIVED_METRIC_KINDS.BodyWeightTrend, DERIVED_METRIC_KINDS.RampRate];
+
         const results = await Promise.all(extraKinds.map(kind => markDerivedMetricsDirtyAndMaybeQueue(uid, [kind],
             { background: true, incrementEventMutationVersion: true })));
+
         expect(new Set(results.map(result => result.generation)).size).toBe(1);
         expect(results.filter(result => result.queued)).toHaveLength(1);
         const before = (await coordinator().get()).data()!;
@@ -422,9 +464,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         await completeDerivedMetricsProcessing(uid, claim.generation, claim);
         await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true });
         const old = (await coordinator().get()).data()!;
+
         if (change === 'successor') await coordinator().update({ generation: old.generation + 1 });
+
         if (change === 'claimed') await coordinator().update({ status: 'processing', processingMetricKinds: kinds, dirtyMetricKinds: [] });
+
         if (change === 'settled') await coordinator().update({ status: 'idle', dirtyMetricKinds: [] });
+
         if (change === 'deletion') await tombstone().set({ uid, status: 'processing' });
         const before = (await coordinator().get()).data(); mocks.enqueue.mockClear();
         await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { expediteGeneration: old.generation });
@@ -435,11 +481,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
     it('keeps five concurrent owners in independent coordinators and task generations', async () => {
         const ownerKinds = [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.TrainingReadiness, DERIVED_METRIC_KINDS.Acwr,
             DERIVED_METRIC_KINDS.BodyWeightTrend, DERIVED_METRIC_KINDS.RampRate];
+
         const requests = ownerKinds.map(kind => ({ owner: `reuse-fixture-${randomUUID()}`, kind }));
         owners.push(...requests.map(request => request.owner));
         await Promise.all(requests.map(({ owner }) => db.doc(`users/${owner}`).set({ fixture: true })));
+
         const results = await Promise.all(requests.map(({ owner, kind }) =>
             markDerivedMetricsDirtyAndMaybeQueue(owner, [kind], { background: true, incrementEventMutationVersion: true })));
+
         for (const [index, { owner, kind }] of requests.entries()) {
             expect(results[index].queued).toBe(true);
             const state = (await db.doc(`users/${owner}/derivedMetrics/coordinator`).get()).data()!;
@@ -447,6 +496,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
                 dirtyMetricKinds: [kind], eventMutationVersion: 1 });
             expect(mocks.enqueue).toHaveBeenCalledWith(owner, results[index].generation);
         }
+
         expect(mocks.enqueue).toHaveBeenCalledTimes(5);
     });
 
@@ -477,15 +527,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         vi.spyOn(Date, 'now').mockReturnValue(now);
         await markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.Form],
             { background: true, incrementEventMutationVersion: true });
+
         const result = path === 'complete'
             ? await completeDerivedMetricsProcessing(uid, claim.generation, claim)
             : await abandonDerivedMetricsProcessingAfterWriteBlock(uid, claim.generation, kinds, 'synthetic rejected write', claim);
+
         expect(result.requeued).toBe(true);
         expect(mocks.enqueue).toHaveBeenLastCalledWith(uid, result.nextGeneration, 90);
         const pending = (await coordinator().get()).data()!;
         expect(pending).toMatchObject({ buildNotBeforeMs: claim.startedAtMs + 120_000, pendingImmediate: false,
             eventMutationVersion: 2 });
         expect(pending.dirtyMetricKinds).toContain(DERIVED_METRIC_KINDS.Form);
+
         if (path === 'abandon') expect(pending.dirtyMetricKinds).toContain(kinds[0]);
         vi.mocked(Date.now).mockReturnValue(pending.buildNotBeforeMs);
         const start = (await startDerivedMetricsProcessing(uid, result.nextGeneration!))!;
@@ -502,9 +555,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         await markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.Form]);
         await markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.TrainingReadiness], { background: true });
         expect((await coordinator().get()).data()?.pendingImmediate).toBe(true);
+
         const result = path === 'complete'
             ? await completeDerivedMetricsProcessing(uid, claim.generation, claim)
             : await abandonDerivedMetricsProcessingAfterWriteBlock(uid, claim.generation, kinds, 'synthetic rejected write', claim);
+
         expect(mocks.enqueue).toHaveBeenLastCalledWith(uid, result.nextGeneration);
         const start = (await startDerivedMetricsProcessing(uid, result.nextGeneration!))!;
         expect(start.dirtyMetricKinds).toEqual(expect.arrayContaining([DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.TrainingReadiness]));
@@ -544,10 +599,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         let failSeedRead = true;
         vi.spyOn(db, 'doc').mockImplementation(path => {
             const ref = originalDoc(path);
+
             if (failSeedRead && path === `users/${uid}/derivedMetrics/${kinds[0]}`) {
                 failSeedRead = false;
                 vi.spyOn(ref, 'get').mockRejectedValueOnce(new Error('transient_seed_read'));
             }
+
             return ref;
         });
         await expect(run(request)).rejects.toThrow('transient_seed_read');
@@ -585,15 +642,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         let injectMutation = true;
         vi.spyOn(db, 'doc').mockImplementation(path => {
             const ref = originalDoc(path);
+
             if (injectMutation && path === `users/${uid}/derivedMetrics/${kinds[0]}`) {
                 injectMutation = false;
                 const get = ref.get.bind(ref);
                 vi.spyOn(ref, 'get').mockImplementationOnce(async () => {
                     await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds,
                         { background: true, incrementEventMutationVersion: true });
+
                     return get();
                 });
             }
+
             return ref;
         });
         const run = processDerivedMetricsTask as unknown as (request: unknown) => Promise<void>;
@@ -618,9 +678,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         vi.spyOn(Date, 'now').mockReturnValue(claim.startedAtMs + 30_000);
         await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true, incrementEventMutationVersion: true });
         mocks.enqueue.mockRejectedValueOnce(new Error('synthetic enqueue outage'));
+
         const handoff = path === 'complete'
             ? completeDerivedMetricsProcessing(uid, claim.generation, claim)
             : abandonDerivedMetricsProcessingAfterWriteBlock(uid, claim.generation, kinds, 'fixture write block', claim);
+
         await expect(handoff).rejects.toThrow('synthetic enqueue outage');
         const failed = (await coordinator().get()).data()!;
         expect(failed).toMatchObject({ status: 'failed', generation: claim.generation + 1,
@@ -652,8 +714,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true, incrementEventMutationVersion: true });
         mocks.enqueue.mockRejectedValueOnce(new Error('synthetic enqueue outage'));
         await expect(completeDerivedMetricsProcessing(uid, claim.generation, claim)).rejects.toThrow('synthetic enqueue outage');
+
         if (replacement === 'deletion') await tombstone().set({ fixture: true });
+
         if (replacement === 'priority promotion') await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds);
+
         if (replacement === 'claimed successor') await startDerivedMetricsProcessing(uid, claim.generation + 1);
         const before = (await coordinator().get()).data();
         const calls = mocks.enqueue.mock.calls.length;
@@ -667,8 +732,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         const queued = await markDerivedMetricsDirtyAndMaybeQueue(uid, originalKinds);
         const original = (await startDerivedMetricsProcessing(uid, queued.generation!))!;
         await coordinator().update({ startedAtMs: Date.now() - 20 * 60_000 });
+
         const replacement = await markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.TrainingReadiness],
             { preserveWorkoutInputs: true });
+
         expect(replacement.generation).toBe(queued.generation! + 1);
         expect(await markDerivedMetricSnapshotsBuilding(uid, originalKinds,
             { generation: queued.generation!, startedAtMs: original.startedAtMs })).toBe(false);
@@ -677,6 +744,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         const claim = { generation: replacement.generation!, startedAtMs: next.startedAtMs };
         expect(await writeDerivedMetricSnapshotsReady(uid, next.dirtyMetricKinds, {}, { claim })).toBe(true);
         await completeDerivedMetricsProcessing(uid, claim.generation, claim);
+
         for (const kind of next.dirtyMetricKinds) {
             expect((await user().collection('derivedMetrics').doc(kind).get()).data()?.status).toBe('ready');
         }
@@ -689,9 +757,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             expect(await startDerivedMetricsProcessing(uid, Number(args[1]))).not.toBeNull();
             throw new Error('enqueue_response_lost_after_dispatch');
         });
+
         const handoff = path === 'complete'
             ? completeDerivedMetricsProcessing(uid, claim.generation, claim)
             : abandonDerivedMetricsProcessingAfterWriteBlock(uid, claim.generation, kinds, 'fixture write block cleared', claim);
+
         await expect(handoff).rejects.toThrow('enqueue_response_lost_after_dispatch');
         expect((await coordinator().get()).data()).toMatchObject({ status: 'processing',
             generation: claim.generation + 1, processingMetricKinds: kinds, retryFromGeneration: null, lastError: null });
@@ -715,8 +785,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
 
     it('allows one concurrent claim and fences ready/failure/completion writes from a reclaimed attempt', async () => {
         const queued = await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds);
+
         const starts = await Promise.all([startDerivedMetricsProcessing(uid, queued.generation!),
             startDerivedMetricsProcessing(uid, queued.generation!)]);
+
         expect(starts.filter(Boolean)).toHaveLength(1);
         const oldStartedAtMs = Date.now() - 20 * 60_000;
         await coordinator().update({ startedAtMs: oldStartedAtMs, updatedAtMs: oldStartedAtMs });
@@ -726,6 +798,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             builtFromEventMutationVersion: fresh.eventMutationVersion, workoutInputsVersion: fresh.workoutInputsVersion });
         const snapshotBefore = (await metric().get()).data();
         const coordinatorBefore = (await coordinator().get()).data();
+
         for (const stale of [{ ...freshClaim, startedAtMs: oldStartedAtMs }, { ...freshClaim, generation: freshClaim.generation - 1 }]) {
             await markDerivedMetricSnapshotsBuilding(uid, kinds, stale);
             await writeDerivedMetricSnapshotsReady(uid, kinds, {}, { claim: stale, buildAtMs: 1 });
@@ -733,6 +806,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             await failDerivedMetricsProcessing(uid, stale.generation, new Error('old attempt'), kinds, stale);
             await completeDerivedMetricsProcessing(uid, stale.generation, stale);
         }
+
         expect((await metric().get()).data()).toEqual(snapshotBefore);
         expect((await coordinator().get()).data()).toEqual(coordinatorBefore);
     });
@@ -745,8 +819,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
             await tombstone().set({ fixture: true });
             return original(callback);
         }) as typeof db.runTransaction);
+
         if (stage === 'ready') await writeDerivedMetricSnapshotsReady(uid, kinds, {}, { claim, buildAtMs: 1 });
+
         if (stage === 'building') await markDerivedMetricSnapshotsBuilding(uid, kinds, claim);
+
         if (stage === 'failed') await markDerivedMetricSnapshotsFailed(uid, kinds, new Error('fixture'), claim);
         expect((await metric().get()).data()).toEqual(before);
     });

@@ -113,9 +113,11 @@ describe('MCP Training impact service', () => {
   });
   it.each([null, 9, 100])('projects Automatic swimming load %s without exposing private CSS or evaluation details', async score => {
     const loadReads = reads({ snapshot: formSnapshot([{ dayMs: DAY_ONE, load: score ?? 0 }]) });
+
     const evaluation = { preference: 'AUTOMATIC', method: score === null ? null : score === 100 ? 'SWIM_PACE' : 'MET', score,
       estimated: score === 9, provenance: score === null ? null : 'calculated',
       reasons: score === 100 ? [] : ['missing-pace-inputs', 'missing-hr-calibration', ...(score === null ? ['missing-met-inputs'] : [])] };
+
     loadReads.fetchLoadMetadata = vi.fn().mockResolvedValue(new Map([['event-1', {
       version: 1, revision: 1, excluded: false, controls: {}, legs: { swim: {
         activityId: 'activity-1', policy: { ...defaultAppliedTrainingLoadPolicy('Swimming'), swimThresholdSpeed: 0.8849557522 }, recordedTss: 42,
@@ -125,6 +127,7 @@ describe('MCP Training impact service', () => {
       } },
     }]]));
     const result = await getMcpTrainingImpact(sessionInput(), loadReads);
+
     if (score === null) {
       expect(result).toMatchObject({ status: 'unavailable', reason: 'missing_tss', contribution: null,
         coverage: { unavailableSessionCount: 0, missingTssSessionCount: 1 } });
@@ -132,13 +135,16 @@ describe('MCP Training impact service', () => {
       expect(result).toMatchObject({ status: 'ready', contribution: { trainingStressScore: score },
         coverage: { modeledSessionCount: 1, unavailableSessionCount: 0 } });
     }
+
     expect(createMcpOutputSchemaRegistry({ activityLocation: false, routeLocation: false }).get_training_impact.safeParse(result).success).toBe(true);
     expect(JSON.stringify(result)).not.toMatch(/missing-pace-inputs|missing-hr-calibration|evaluations|swimThresholdSpeed|policy|activity-1|event-1/);
   });
   it('projects threshold HR load through the frozen public schema without exposing private calibration diagnostics', async () => {
     const loadReads = reads({ snapshot: formSnapshot([{ dayMs: DAY_ONE, load: 70 }]) });
+
     const evaluation = { preference: 'AUTOMATIC', method: 'HR', score: 70, estimated: true,
       provenance: 'calculated', hrAlgorithm: 'THRESHOLD', reasons: ['threshold-hr-fallback'] };
+
     loadReads.fetchLoadMetadata = vi.fn().mockResolvedValue(new Map([['event-1', {
       version: 1, revision: 1, excluded: false, controls: {}, legs: { run: {
         activityId: 'activity-1', policy: defaultAppliedTrainingLoadPolicy('Running'), recordedTss: 42,
@@ -151,17 +157,21 @@ describe('MCP Training impact service', () => {
     expect(result).toMatchObject({ status: 'ready', contribution: { trainingStressScore: 70 } });
     expect(createMcpOutputSchemaRegistry({ activityLocation: false, routeLocation: false }).get_training_impact.safeParse(result).success).toBe(true);
     expect(JSON.stringify(result)).not.toContain('threshold-hr-fallback');
+
     const keys = (value: unknown): string[] => value && typeof value === 'object'
       ? Object.entries(value).flatMap(([key, child]) => [key, ...keys(child)]) : [];
+
     expect(keys(result)).not.toEqual(expect.arrayContaining(['hrAlgorithm']));
     expect(keys(result)).not.toEqual(expect.arrayContaining(['evaluations']));
   });
   it.each(['parent', 'leg', 'unrecognized'])('reports a stale %s as updating even when no usable score is cached', async stalePart => {
     const loadReads = reads();
+
     const leg: TrainingLoadLeg = { activityId: stalePart === 'unrecognized' ? 'replacement' : 'activity-1',
       identity: { startMs: DAY_ONE, endMs: DAY_ONE + 3600000, type: 'Walking', duration: 3600, distance: null },
       policy: defaultAppliedTrainingLoadPolicy('Walking'), evaluations: null, recordedTss: null,
       ...(stalePart === 'leg' ? { sourceFingerprint: 'old-leg' } : {}) };
+
     loadReads.fetchLoadMetadata = vi.fn().mockResolvedValue(new Map([['event-1', {
       version: 1, revision: 1, excluded: false, controls: {}, legs: { saved: leg },
       ...(stalePart === 'parent' ? { parentFingerprint: 'old-parent' } : {}),
@@ -173,8 +183,10 @@ describe('MCP Training impact service', () => {
   });
   it('uses the existing updating/excluded states for pending imports without exposing coordination metadata', async () => {
     const loadReads = reads();
+
     const metadata = { version: 1, revision: 1, excluded: false, sourceWritePending: true,
       controls: { 'activity-1': { override: 0 } } };
+
     loadReads.fetchLoadMetadata = vi.fn().mockResolvedValue(new Map([['event-1', metadata]]));
     const pending = await getMcpTrainingImpact(sessionInput(), loadReads);
     expect(pending).toMatchObject({ status: 'updating', contribution: null,
@@ -242,14 +254,17 @@ describe('MCP Training impact service', () => {
       activity('activity-1', 'event-1', '2026-01-01T10:00:00.000Z', 42),
       activity('activity-2', 'event-2', '2026-01-01T12:00:00.000Z', 87.3),
     ], events: [{ id: 'event-1', data: {} }, { id: 'event-2', data: state === 'benchmark' ? { isMerge: true } : {} }] });
+
     loadReads.fetchLoadMetadata = vi.fn().mockResolvedValue(new Map([['event-2', {
       version: 1, revision: 1, excluded: state === 'excluded', controls: {},
       ...(state === 'review' ? { legs: { old: { activityId: null } } } : {}),
       ...(state === 'benchmark' ? { parentFingerprint: 'outdated-excluded-source', updatedAt: NOW } : {}),
     }]]));
+
     const result = await getMcpTrainingImpact(sessionInput({ mode: 'day', localDate: '2026-01-01', timeZone: 'UTC',
       references: [{ activityId: 'activity-1', eventId: 'event-1' }, { activityId: 'activity-2', eventId: 'event-2' }],
     }), loadReads);
+
     expect(result).toMatchObject({ status: 'partial', reason: 'partial_coverage', contribution: { trainingStressScore: 42 },
       coverage: { eligibleSessionCount: state === 'review' ? 2 : 1, modeledSessionCount: 1,
         unavailableSessionCount: state === 'review' ? 1 : 0, excludedSessionCount: state === 'review' ? 0 : 1,
@@ -262,6 +277,7 @@ describe('MCP Training impact service', () => {
       activity('activity-2', 'event-2', '2026-01-01T12:00:00.000Z', 42),
     ], events: [{ id: 'event-1', data: {} }, { id: 'event-2', data: {} }],
     snapshot: formSnapshot([{ dayMs: DAY_ONE, load: 84 }]) });
+
     loadReads.fetchLoadMetadata = vi.fn().mockResolvedValue(new Map([['event-2', {
       version: 1, revision: 1, excluded: true, controls: {},
       updatedAt: timestampKind === 'epoch-ms' ? NOW : new Timestamp(NOW / 1000, 123456000),
@@ -326,6 +342,7 @@ describe('MCP Training impact service', () => {
       )],
       snapshot: formSnapshot([{ dayMs: DAY_ONE, load: 84 }]),
     });
+
     await expect(getMcpTrainingImpact(sessionInput(), legacy)).resolves.toMatchObject({
       status: 'ready',
       contribution: {
@@ -343,6 +360,7 @@ describe('MCP Training impact service', () => {
       )],
       snapshot: formSnapshot([{ dayMs: DAY_ONE, load: 0 }]),
     });
+
     await expect(getMcpTrainingImpact(sessionInput(), zero)).resolves.toMatchObject({
       status: 'ready',
       sessionRole: 'no-load',
@@ -364,6 +382,7 @@ describe('MCP Training impact service', () => {
         undefined,
       )],
     });
+
     await expect(getMcpTrainingImpact(sessionInput(), missing)).resolves.toMatchObject({
       status: 'unavailable',
       reason: 'missing_tss',
@@ -374,6 +393,7 @@ describe('MCP Training impact service', () => {
     const benchmark = reads({
       events: [{ id: 'event-1', data: { mergeType: 'benchmark' } }],
     });
+
     await expect(getMcpTrainingImpact(sessionInput(), benchmark)).resolves.toMatchObject({
       status: 'excluded',
       reason: 'benchmark_or_merge',
@@ -384,6 +404,7 @@ describe('MCP Training impact service', () => {
     const merged = reads({
       events: [{ id: 'event-1', data: { isMerge: true } }],
     });
+
     await expect(getMcpTrainingImpact(sessionInput(), merged)).resolves.toMatchObject({
       status: 'excluded',
       reason: 'benchmark_or_merge',
@@ -392,6 +413,7 @@ describe('MCP Training impact service', () => {
     const explicitMulti = reads({
       events: [{ id: 'event-1', data: { isMerge: true, mergeType: 'multi' } }],
     });
+
     await expect(getMcpTrainingImpact(sessionInput(), explicitMulti)).resolves.toMatchObject({
       status: 'ready',
       contribution: { trainingStressScore: 42 },
@@ -403,6 +425,7 @@ describe('MCP Training impact service', () => {
       '2026-01-01T10:00:00.000Z',
       42,
     );
+
     pendingActivity.data.endDate = new Date(NOW + 1);
     await expect(getMcpTrainingImpact(
       sessionInput(),
@@ -424,6 +447,7 @@ describe('MCP Training impact service', () => {
         sessionInput(),
         reads({ snapshot: formSnapshot([], snapshotStatus) }),
       );
+
       expect(result).toMatchObject({
         status: expectedStatus,
         reason: expectedReason,
@@ -465,6 +489,7 @@ describe('MCP Training impact service', () => {
         { dayMs: DAY_TWO, load: 84 },
       ]),
     });
+
     const result = await getMcpTrainingImpact({
       uid: 'user-1',
       mode: 'day',
@@ -622,6 +647,7 @@ describe('MCP Training impact service', () => {
       sessionInput(),
       reads({ snapshot: formSnapshot([{ dayMs: DAY_ONE, load: 20 }]) }),
     );
+
     expect(result).toMatchObject({
       status: 'updating',
       reason: 'form_updating',
@@ -671,6 +697,7 @@ describe('MCP Training impact service', () => {
     const references = mode === 'session'
       ? [{ activityId: 'activity-1', eventId: 'event-1' }]
       : [{ activityId: 'activity-1', eventId: 'event-1' }, { activityId: 'activity-2', eventId: 'event-2' }];
+
     const result = await getMcpTrainingImpact(sessionInput({ mode, references,
       localDate: mode === 'day' ? '2026-01-01' : null, timeZone: mode === 'day' ? 'UTC' : null }), reads({
       activities: mode === 'session'
@@ -680,6 +707,7 @@ describe('MCP Training impact service', () => {
       events: references.map(reference => ({ id: reference.eventId, data: {} })),
       snapshot: formSnapshot([{ dayMs: DAY_ONE, load: 66.3 }]),
     }));
+
     expect(result).toMatchObject({ status: 'ready', reason: null, contribution: { trainingStressScore: 66.3 },
       coverage: { modeledSessionCount: references.length, unavailableSessionCount: 0 } });
     expect(createMcpOutputSchemaRegistry({ activityLocation: false, routeLocation: false })

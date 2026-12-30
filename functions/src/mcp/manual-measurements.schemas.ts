@@ -4,16 +4,21 @@ import { MANUAL_HEALTH_METRIC_IDS, MANUAL_HEALTH_VALUE_MAXIMUMS, MANUAL_VO2_CONT
   type ManualHealthMetricId } from '../../../shared/manual-health';
 
 export const MCP_MANUAL_MEASUREMENTS_SCOPE = 'measurements:write';
+
 export const MCP_MANUAL_MEASUREMENT_READ_TOOLS = [
   'list_manual_measurement_types', 'query_manual_measurements', 'get_manual_measurement',
 ] as const;
+
 export const MCP_MANUAL_MEASUREMENT_WRITE_TOOLS = [
   'create_manual_measurement', 'update_manual_measurement', 'delete_manual_measurement',
 ] as const;
+
 export const MCP_MANUAL_MEASUREMENT_TOOLS = [
   ...MCP_MANUAL_MEASUREMENT_READ_TOOLS, ...MCP_MANUAL_MEASUREMENT_WRITE_TOOLS,
 ] as const;
+
 export type McpManualMeasurementTool = typeof MCP_MANUAL_MEASUREMENT_TOOLS[number];
+
 export type McpManualMeasurementWriteTool = typeof MCP_MANUAL_MEASUREMENT_WRITE_TOOLS[number];
 
 // Deliberate coverage, not automatic public exposure when the shared list grows.
@@ -28,6 +33,7 @@ const revision = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER - 1);
 const instant = z.iso.datetime({ offset: true }).max(64).describe('Exact observation instant with a UTC offset. Resolve now once using catalog serverTime, then reuse it on retries.');
 const value = z.number().positive().max(3_000);
 const unit = z.enum(['kg', 'lb', 'percent', 'mmHg', 'ml_per_kg_per_min']);
+
 const fields = {
   value: value.describe('Value in the explicit input unit; do not infer a unit from the number.'),
   unit,
@@ -36,6 +42,7 @@ const fields = {
   vo2Context: z.enum(MANUAL_VO2_CONTEXTS).optional(),
   vo2Method: z.enum(MANUAL_VO2_METHODS).optional(),
 };
+
 export const MCP_MANUAL_MEASUREMENT_INPUTS = {
   list_manual_measurement_types: z.strictObject({}),
   query_manual_measurements: z.strictObject({
@@ -55,8 +62,10 @@ export const MCP_MANUAL_MEASUREMENT_INPUTS = {
 } as const;
 
 const canonicalUnit = z.enum(['kg', 'percent', 'mmHg', 'ml_per_kg_per_min']);
+
 const scalar = z.strictObject({ canonicalValue: z.number().positive().max(400), canonicalUnit: z.enum(['mmHg', 'bpm']),
   displayValue: z.string().max(80), displayUnit: z.string().max(40) });
+
 export const MCP_MANUAL_MEASUREMENT_SCHEMA = z.strictObject({
   measurementRef: ref, revision, metricId: z.enum(MANUAL_HEALTH_METRIC_IDS),
   canonicalValue: z.number().positive().max(1000), canonicalUnit,
@@ -67,6 +76,7 @@ export const MCP_MANUAL_MEASUREMENT_SCHEMA = z.strictObject({
 }).refine(measurement => {
   const pressure = measurement.metricId === 'blood_pressure_systolic';
   const vo2 = measurement.metricId === 'vo2_max';
+
   // Keep the compact flat wire shape; reject inconsistent domain projections at
   // runtime without duplicating an eight-way union in every tool's catalog entry.
   return measurement.canonicalUnit === HEALTH_METRIC_CATALOG[measurement.metricId].canonicalUnit
@@ -77,7 +87,9 @@ export const MCP_MANUAL_MEASUREMENT_SCHEMA = z.strictObject({
     && (vo2 ? measurement.vo2Context !== null && measurement.vo2Method !== null
       : measurement.vo2Context === null && measurement.vo2Method === null);
 }, 'The manual measurement projection has inconsistent units or paired metadata.');
+
 const mutation = z.strictObject({ measurement: MCP_MANUAL_MEASUREMENT_SCHEMA });
+
 export const MCP_MANUAL_MEASUREMENT_OUTPUTS = {
   list_manual_measurement_types: z.strictObject({
     serverTime: instant,

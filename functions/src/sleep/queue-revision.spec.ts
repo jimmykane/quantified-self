@@ -6,8 +6,10 @@ const mocks = vi.hoisted(() => {
     current: null as Record<string, unknown> | null,
     tombstone: null as Record<string, unknown> | null,
   };
+
   const queueRef = { id: 'sleep-item-1', parent: { id: 'sleepSyncQueue' } };
   const tombstoneRef = { id: 'sleepSyncQueue__sleep-item-1' };
+
   const transactionGet = vi.fn(async (ref: unknown) => {
     if (ref === tombstoneRef) {
       return {
@@ -15,13 +17,16 @@ const mocks = vi.hoisted(() => {
         data: () => state.tombstone ? { ...state.tombstone } : undefined,
       };
     }
+
     return {
       exists: state.current !== null,
       data: () => state.current ? { ...state.current } : undefined,
     };
   });
+
   const transactionUpdate = vi.fn((_ref: unknown, update: Record<string, unknown>) => {
     if (!state.current) throw new Error('missing queue item');
+
     for (const [field, value] of Object.entries(update)) {
       if (value === 'delete-sentinel') {
         delete state.current[field];
@@ -30,14 +35,17 @@ const mocks = vi.hoisted(() => {
       }
     }
   });
+
   const transactionSet = vi.fn((ref: unknown, data: Record<string, unknown>) => {
     if (ref !== tombstoneRef) throw new Error('unexpected transaction set');
     state.tombstone = { ...data };
   });
+
   const transactionDelete = vi.fn((ref: unknown) => {
     if (ref !== queueRef) throw new Error('unexpected transaction delete');
     state.current = null;
   });
+
   const runTransaction = vi.fn(async (runner: (transaction: {
     get: typeof transactionGet;
     update: typeof transactionUpdate;
@@ -49,7 +57,9 @@ const mocks = vi.hoisted(() => {
     set: transactionSet,
     delete: transactionDelete,
   }));
+
   const deletionGuard = vi.fn();
+
   return {
     state,
     queueRef,
@@ -169,6 +179,7 @@ describe('Sleep queue revision lease', () => {
       healthTrigger: 'webhook',
       suuntoHealthWebhookFeedMask: 1,
     });
+
     mocks.state.current = {
       ...workerSnapshot,
       suuntoHealthWebhookFeedMask: 3,

@@ -14,6 +14,7 @@ interface CallableRequestMock {
 }
 
 type CallableHandlerMock = (request: CallableRequestMock) => unknown;
+
 type BackfillCallableMock = (request: CallableRequestMock) => Promise<unknown>;
 
 const {
@@ -274,6 +275,7 @@ describe('activity-sync/backfill callable', () => {
           get: vi.fn(async () => {
             if (docID === sourceServiceName) {
               sourceMetadataReads += 1;
+
               return {
                 exists: params.hasSourceMeta,
                 data: () => params.sourceMetaData || {},
@@ -282,6 +284,7 @@ describe('activity-sync/backfill callable', () => {
 
             if (docID === routeMetaDocId) {
               routeMetadataReads += 1;
+
               return {
                 exists: !!params.existingRouteStatus,
                 data: () => params.existingRouteStatus ? { status: params.existingRouteStatus } : undefined,
@@ -301,6 +304,7 @@ describe('activity-sync/backfill callable', () => {
             if (name !== 'metaData') {
               throw new Error(`Unexpected nested collection: ${name}`);
             }
+
             return metaDataCollection;
           }),
         },
@@ -425,6 +429,7 @@ describe('activity-sync/backfill callable', () => {
             if (name !== 'metaData') {
               throw new Error(`Unexpected nested collection: ${name}`);
             }
+
             return metaDataCollection;
           }),
         },

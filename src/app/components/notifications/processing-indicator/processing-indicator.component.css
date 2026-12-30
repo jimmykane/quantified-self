@@ -20,9 +20,9 @@
 }
 
 .indicator-content mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
+    width: var(--qs-icon-size-lg);
+    height: var(--qs-icon-size-lg);
+    font-size: var(--qs-icon-size-lg);
     color: var(--mat-sys-on-surface-variant);
 }
 

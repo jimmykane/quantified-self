@@ -18,6 +18,7 @@ vi.mock('../utils', () => ({
   ALLOWED_CORS_ORIGINS: true,
   enforceAppCheck: hoisted.enforceAppCheck,
 }));
+
 vi.mock('./health-flags', () => ({
   isSuuntoHealthSyncEnabled: hoisted.isEnabled,
 }));

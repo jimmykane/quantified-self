@@ -22,17 +22,21 @@ const { authenticateBearer, exchangeAuthorizationCode, exchangeRefreshToken, con
   logError: vi.fn(),
   info: vi.fn(),
 }));
+
 vi.mock('./oauth.service', async importOriginal => ({
   ...await importOriginal<typeof import('./oauth.service')>(),
   createMcpOAuthService: () => ({ authenticateBearer, exchangeAuthorizationCode, exchangeRefreshToken }),
 }));
+
 vi.mock('./training-preview-loop-guard', async importOriginal => ({
   ...await importOriginal<typeof import('./training-preview-loop-guard')>(),
   consumeInvalidTrainingPreviewAttempt,
 }));
+
 vi.mock('firebase-functions/logger', () => ({ warn, error: logError, info }));
 
 const VERSION = '2026-07-28';
+
 function modernRequest(method = 'server/discover', args: Record<string, unknown> = {}) {
   return {
     jsonrpc: '2.0', id: 1, method,
@@ -53,29 +57,44 @@ describe('MCP Function protocol compatibility', () => {
   const httpServer = createServer(async (incoming, outgoing) => {
     try {
       const chunks: Buffer[] = [];
+
       for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
       const raw = Buffer.concat(chunks).toString('utf8');
       let body: unknown = raw;
+
       try { body = JSON.parse(raw); } catch { /* Preserve malformed JSON. */ }
+
       const request = Object.assign(incoming, {
         body,
         get(name: string) { return incoming.headers[name.toLowerCase()]; },
       }) as Request;
+
       const response = Object.assign(outgoing, {
-        set(name: string, value: string) { outgoing.setHeader(name, value); return response; },
-        status(code: number) { outgoing.statusCode = code; return response; },
+        set(name: string, value: string) {
+          outgoing.setHeader(name, value);
+
+          return response;
+        },
+        status(code: number) {
+          outgoing.statusCode = code;
+
+          return response;
+        },
         json(value: unknown) {
           outgoing.setHeader('content-type', 'application/json');
           outgoing.end(JSON.stringify(value));
+
           return response;
         },
       });
+
       await mcpApi(request, response as Parameters<typeof mcpApi>[1]);
     } catch {
       outgoing.statusCode = 500;
       outgoing.end('Harness failure');
     }
   });
+
   let url: string;
   beforeAll(async () => {
     await new Promise<void>(resolve => httpServer.listen(0, '127.0.0.1', resolve));
@@ -86,8 +105,10 @@ describe('MCP Function protocol compatibility', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+
     const tokens = { access_token: 'private-access-canary', refresh_token: 'private-refresh-canary',
       token_type: 'Bearer', expires_in: 3600, scope: 'metrics:read' };
+
     exchangeAuthorizationCode.mockReset().mockResolvedValue(tokens);
     exchangeRefreshToken.mockReset().mockResolvedValue(tokens);
     authenticateBearer.mockResolvedValue({
@@ -96,8 +117,10 @@ describe('MCP Function protocol compatibility', () => {
     });
     consumeInvalidTrainingPreviewAttempt.mockResolvedValue(undefined);
   });
+
   function post(body: unknown, headers: Record<string, string | null> = {}) {
     const record = body as { method?: string; params?: { name?: string } };
+
     const requestHeaders = new Headers({
       authorization: 'Bearer fixture-token',
       'user-agent': 'Claude-User',
@@ -107,10 +130,12 @@ describe('MCP Function protocol compatibility', () => {
       'mcp-method': record.method ?? '',
       ...(record.params?.name ? { 'mcp-name': record.params.name } : {}),
     });
+
     for (const [name, value] of Object.entries(headers)) {
       if (value === null) requestHeaders.delete(name);
       else requestHeaders.set(name, value);
     }
+
     return fetch(url, {
       method: 'POST',
       headers: requestHeaders,
@@ -123,11 +148,13 @@ describe('MCP Function protocol compatibility', () => {
     client_id: 'https://client.example/private-client-canary',
     resource: 'https://quantified-self.io/mcp',
   };
+
   function tokenRequest(body = new URLSearchParams(tokenParams).toString(), contentType = 'application/x-www-form-urlencoded') {
     return fetch(url.replace(/\/mcp$/, '/oauth/token'), {
       method: 'POST', headers: { 'content-type': contentType, 'user-agent': 'Grok' }, body,
     });
   }
+
   function expectPrivateTokenLogs() {
     expect(JSON.stringify([...info.mock.calls, ...warn.mock.calls, ...logError.mock.calls]))
       .not.toMatch(/private-.*canary|client\.example|quantified-self\.io/);
@@ -137,6 +164,7 @@ describe('MCP Function protocol compatibility', () => {
     const response = await tokenRequest(new URLSearchParams({ ...tokenParams, grant_type: grantType,
       code: 'private-code-canary', code_verifier: 'private-verifier-canary',
       client_assertion: 'private-assertion-canary' }).toString());
+
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toMatchObject({ access_token: 'private-access-canary', refresh_token: 'private-refresh-canary' });
@@ -189,6 +217,7 @@ describe('MCP Function protocol compatibility', () => {
   ])('classifies a rejected audience as $resourceStatus without logging its value', async ({ resource, resourceStatus }) => {
     exchangeRefreshToken.mockRejectedValueOnce(new McpOAuthError('invalid_grant', 'The token audience is invalid.', 400, 'invalid_audience'));
     const params: Record<string, string> = { ...tokenParams };
+
     if (resource === undefined) delete params.resource;
     else params.resource = resource;
     expect((await tokenRequest(new URLSearchParams(params).toString())).status).toBe(400);
@@ -224,6 +253,31 @@ describe('MCP Function protocol compatibility', () => {
     expect((await tokenRequest()).status).toBe(400);
     expect(warn).toHaveBeenCalledExactlyOnceWith('[MCP OAuth] Token request rejected', expect.objectContaining({
       reason: 'invalid_client_authentication', errorCode: 'invalid_client', stage: 'replay', connectionRevoked: false,
+    }));
+    expectPrivateTokenLogs();
+  });
+
+  it('logs only fixed assertion parameter indicators and preserves the generic client error', async () => {
+    const assertionParameters = {
+      assertionTypePresent: true,
+      assertionTypeMatches: false,
+      assertionPresent: true,
+      assertionIsString: true,
+      assertionEmpty: false,
+      assertionTooLong: false,
+      clientSecretPresent: true,
+    };
+
+    exchangeAuthorizationCode.mockRejectedValueOnce(new McpOAuthClientAuthenticationError('parameters', assertionParameters));
+
+    const response = await tokenRequest(new URLSearchParams({ ...tokenParams, grant_type: 'authorization_code',
+      client_assertion: 'private-assertion-canary', client_assertion_type: 'private-type-canary',
+      client_secret: 'private-secret-canary' }).toString());
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_client', error_description: 'The client authentication is invalid.' });
+    expect(warn).toHaveBeenCalledExactlyOnceWith('[MCP OAuth] Token request rejected', expect.objectContaining({
+      reason: 'invalid_client_authentication', stage: 'parameters', assertionParameters,
     }));
     expectPrivateTokenLogs();
   });
@@ -275,12 +329,15 @@ describe('MCP Function protocol compatibility', () => {
       jsonrpc: '2.0', id: 2, method: 'initialize',
       params: { protocolVersion: version, clientInfo: { name: 'legacy', version: '1' }, capabilities: {} },
     }, { 'mcp-protocol-version': version });
+
     expect(initialization.status).toBe(200);
     expect(initialization.headers.get('content-type')).toContain('application/json');
     expect(await initialization.json()).toMatchObject({ result: { protocolVersion: version } });
+
     const call = await post({
       jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_activity_types', arguments: {} },
     }, { 'mcp-protocol-version': version });
+
     expect(call.status).toBe(200);
     expect(await call.json()).toHaveProperty('result.structuredContent');
     expect(warn).not.toHaveBeenCalled();
@@ -298,6 +355,7 @@ describe('MCP Function protocol compatibility', () => {
       jsonrpc: '2.0', id: 1, method: 'initialize',
       params: { protocolVersion: '2099-01-01', clientInfo: { name: 'legacy', version: '1' }, capabilities: {} },
     }, { 'mcp-protocol-version': null });
+
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ result: { protocolVersion: '2025-11-25' } });
     expect(info).toHaveBeenCalledExactlyOnceWith('[MCP] Streamable HTTP request served', {
@@ -308,9 +366,11 @@ describe('MCP Function protocol compatibility', () => {
   it('logs modern envelope negotiation without copying client-controlled metadata', async () => {
     const body = modernRequest('server/discover', { privatePayload: 'private-payload-canary' });
     body.params._meta[CLIENT_INFO_META_KEY].name = 'private-client-canary';
+
     const response = await post(body, {
       'mcp-protocol-version': null, 'user-agent': 'private-agent-canary',
     });
+
     expect(response.status).toBe(200);
     expect(info).toHaveBeenCalledExactlyOnceWith('[MCP] Streamable HTTP request served', {
       clientFamily: 'other', protocolVersion: VERSION, protocolVersionSource: 'sdk',
@@ -322,6 +382,7 @@ describe('MCP Function protocol compatibility', () => {
     const response = await post({
       jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_activity_types', arguments: {} },
     }, { 'mcp-protocol-version': null });
+
     expect(response.status).toBe(200);
     expect(info).toHaveBeenCalledExactlyOnceWith('[MCP] Streamable HTTP request served', {
       clientFamily: 'claude', protocolVersion: DEFAULT_NEGOTIATED_PROTOCOL_VERSION,
@@ -333,6 +394,7 @@ describe('MCP Function protocol compatibility', () => {
     const response = await post({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, {
       'mcp-protocol-version': '2025-11-25',
     });
+
     expect(await response.json()).toHaveProperty('error');
     expect(info).not.toHaveBeenCalled();
   });
@@ -363,6 +425,7 @@ describe('MCP Function protocol compatibility', () => {
     const response = await post(modernRequest(), {
       authorization, 'user-agent': 'grok-connectors-manager/0.1.0',
     });
+
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toContain('resource_metadata=');
     expect(authenticateBearer).not.toHaveBeenCalled();
@@ -378,9 +441,11 @@ describe('MCP Function protocol compatibility', () => {
     authenticateBearer.mockRejectedValueOnce(new McpBearerAuthenticationError(
       'superseded_grant', 'The MCP authorization grant was superseded.',
     ));
+
     const response = await post(modernRequest(), {
       'user-agent': 'grok-connectors-manager/0.1.0',
     });
+
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toContain('error="invalid_token"');
     expect(warn).toHaveBeenCalledExactlyOnceWith('[MCP] Bearer authentication rejected', {
@@ -397,9 +462,11 @@ describe('MCP Function protocol compatibility', () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBe('60');
     authenticateBearer.mockResolvedValueOnce({ scopes: [MCP_OAUTH_SCOPES.ActivityDetailsRead] });
+
     const denied = await post(modernRequest('tools/call', {
       name: 'get_activity_chart_data', arguments: { includeLocation: true },
     }));
+
     expect(denied.status).toBe(403);
     expect(denied.headers.get('www-authenticate')).toContain('activity-location:read');
     expect(await denied.json()).toEqual({
@@ -415,11 +482,13 @@ describe('MCP Function protocol compatibility', () => {
       name: toolName,
       arguments: { expectedScheduleRevision: 1, changes: [{ kind: 'invented-operation' }] },
     });
+
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const response = await post(malformed);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ result: { isError: true } });
     }
+
     consumeInvalidTrainingPreviewAttempt.mockRejectedValueOnce(
       new McpTrainingPreviewLoopGuardError(600),
     );
@@ -465,9 +534,11 @@ describe('MCP Function protocol compatibility', () => {
   it.each([[MCP_OAUTH_SCOPES.ActivityDetailsRead], [MCP_OAUTH_SCOPES.ActivityDescriptionsRead]])(
     'rejects description requests without both grants before dispatch: %s', async scope => {
       authenticateBearer.mockResolvedValueOnce({ scopes: [scope] });
+
       const response = await post(modernRequest('tools/call', {
         name: 'get_activity_description', arguments: { activityRef: 'opaque-ref' },
       }));
+
       expect(response.status).toBe(403);
       expect(response.headers.get('www-authenticate')).toContain('activity-descriptions:read');
       expect(info).not.toHaveBeenCalled();
@@ -475,9 +546,11 @@ describe('MCP Function protocol compatibility', () => {
 
   it('rejects ungranted Health and body-composition reads before transport dispatch', async () => {
     authenticateBearer.mockResolvedValueOnce({ scopes: [MCP_OAUTH_SCOPES.SleepRead] });
+
     const notesDenied = await post(modernRequest('tools/call', { name: 'query_timeline_notes', arguments: {
       startDate: '2026-09-01', endDate: '2026-09-02',
     } }));
+
     expect(notesDenied.status).toBe(403);
     expect(notesDenied.headers.get('www-authenticate')).toContain('timeline-notes:read');
     authenticateBearer.mockResolvedValueOnce({ scopes: [MCP_OAUTH_SCOPES.MetricsRead] });
@@ -485,9 +558,11 @@ describe('MCP Function protocol compatibility', () => {
     expect(healthDenied.status).toBe(403);
     expect(healthDenied.headers.get('www-authenticate')).toContain('health:read');
     authenticateBearer.mockResolvedValueOnce({ scopes: [MCP_OAUTH_SCOPES.HealthRead] });
+
     const measurementsDenied = await post(modernRequest('tools/call', {
       name: 'query_health_metric', arguments: { metricId: 'body_fat', startDate: '2026-09-01', endDate: '2026-09-02' },
     }));
+
     expect(measurementsDenied.status).toBe(403);
     expect(measurementsDenied.headers.get('www-authenticate')).toContain('measurements:read');
     expect(info).not.toHaveBeenCalled();
@@ -509,14 +584,17 @@ describe('MCP Function protocol compatibility', () => {
   it('rejects missing envelopes and mismatched protocol or method headers', async () => {
     const missing = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
     expect(missing.status).toBe(400);
+
     const mismatches: Array<Record<string, string>> = [
       { 'mcp-protocol-version': '2025-11-25' }, { 'mcp-method': 'tools/list' },
     ];
+
     for (const headers of mismatches) {
       const response = await post(modernRequest(), headers);
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ error: { code: -32020 } });
     }
+
     expect(warn).toHaveBeenCalledWith('[MCP] Streamable HTTP request rejected', {
       reason: 'invalid_protocol_envelope', clientFamily: 'claude',
       headerProtocolVersion: VERSION, envelopeProtocolVersion: 'missing',
@@ -536,6 +614,7 @@ describe('MCP Function protocol compatibility', () => {
     const response = await post(modernRequest(), {
       'mcp-protocol-version': 'private-version-canary',
     });
+
     expect(response.status).toBe(400);
     expect(warn).toHaveBeenCalledExactlyOnceWith('[MCP] Streamable HTTP request rejected', {
       reason: 'invalid_protocol_envelope', clientFamily: 'claude',
@@ -547,6 +626,7 @@ describe('MCP Function protocol compatibility', () => {
   it('logs safe rejected envelope versions when the optional protocol header is absent', async () => {
     const body = modernRequest();
     body.params._meta[PROTOCOL_VERSION_META_KEY] = '2099-01-01';
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -556,6 +636,7 @@ describe('MCP Function protocol compatibility', () => {
       },
       body: JSON.stringify(body),
     });
+
     expect(response.status).toBe(400);
     expect(warn).toHaveBeenCalledWith('[MCP] Streamable HTTP request rejected', {
       reason: 'unsupported_protocol_version', clientFamily: 'claude', protocolVersion: '2099-01-01',
@@ -565,11 +646,13 @@ describe('MCP Function protocol compatibility', () => {
   it('keeps request-size, content-type, and session-method limits', async () => {
     expect((await post(modernRequest('tools/list', { padding: 'x'.repeat(65 * 1024) }))).status).toBe(413);
     expect((await post(modernRequest(), { 'content-type': 'text/plain' })).status).toBe(415);
+
     for (const method of ['GET', 'DELETE']) {
       const response = await fetch(url, { method, headers: { authorization: 'Bearer fixture-token' } });
       expect(response.status).toBe(405);
       expect(response.headers.get('allow')).toBe('POST');
     }
+
     const subscription = await post(modernRequest('subscriptions/listen', { notifications: { toolsListChanged: true } }));
     expect(subscription.headers.get('content-type')).not.toContain('text/event-stream');
     expect(await subscription.json()).toMatchObject({ error: { message: 'Subscription limit reached' } });
@@ -594,6 +677,7 @@ describe('MCP Function protocol compatibility', () => {
     const invalid = await post(modernRequest('tools/call', {
       name: 'query_activities', arguments: { relativePeriod: 'today' },
     }));
+
     expect(await invalid.json()).toMatchObject({ result: { isError: true } });
     authenticateBearer.mockResolvedValueOnce({
       uid: 'protocol-user', clientId: 'https://client.example/client.json',

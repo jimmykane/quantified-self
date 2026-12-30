@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 :host {
   display: block;
   min-width: 0;
@@ -42,10 +44,8 @@
 
   .training-impact-icon,
   .training-impact-icon mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-    line-height: 16px;
+    @include icons.size(var(--qs-icon-size-sm));
+    line-height: var(--qs-icon-size-sm);
   }
 
   .training-impact-metrics {
@@ -105,10 +105,10 @@
 }
 
 .training-impact-info mat-icon {
-  width: 16px;
-  height: 16px;
-  line-height: 16px;
-  font-size: 16px;
+  width: var(--qs-icon-size-sm);
+  height: var(--qs-icon-size-sm);
+  line-height: var(--qs-icon-size-sm);
+  font-size: var(--qs-icon-size-sm);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -161,7 +161,7 @@
 }
 
 .training-impact-session-metrics strong {
-  font: 500 1.25rem / 1.2 'Barlow Condensed', sans-serif;
+  font: 500 1.25rem / 1.2 var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -197,10 +197,8 @@
 }
 
 .training-impact-calculation-info mat-icon {
-  width: 14px;
-  height: 14px;
-  font-size: 14px;
-  line-height: 14px;
+  @include icons.size(var(--qs-icon-size-xs));
+  line-height: var(--qs-icon-size-xs);
 }
 
 .training-impact-calculation {
@@ -245,10 +243,8 @@ header {
 }
 
 .training-impact-icon mat-icon {
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
-  line-height: 20px;
+  @include icons.size(var(--qs-icon-size-lg));
+  line-height: var(--qs-icon-size-lg);
 }
 
 h3,
@@ -290,7 +286,7 @@ header strong {
 }
 
 .training-impact-metrics strong {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 1.35rem;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -332,7 +328,7 @@ header strong {
 
 .training-impact-compact strong {
   color: var(--training-impact-compact-value-color, var(--mat-sys-primary));
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: .9rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;

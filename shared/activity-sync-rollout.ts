@@ -15,6 +15,7 @@ export const ACTIVITY_SYNC_ROUTE_ALLOWED_UIDS: Record<ActivitySyncRouteId, Reado
 
 export function isActivitySyncRouteUIDAllowlisted(routeId: ActivityDeliveryRouteId, uid: string): boolean {
     const normalizedUID = `${uid || ''}`.trim();
+
     if (!normalizedUID) {
         return false;
     }
@@ -23,6 +24,7 @@ export function isActivitySyncRouteUIDAllowlisted(routeId: ActivityDeliveryRoute
         || routeId === HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS.WahooAPI
         || routeId === HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS.COROSAPI
         ? [] : ACTIVITY_SYNC_ROUTE_ALLOWED_UIDS[routeId as ActivitySyncRouteId];
+
     if (!Array.isArray(allowlist)) {
         return false;
     }

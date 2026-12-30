@@ -1,9 +1,10 @@
+import type { ManualImportGuard } from '../shared/manual-import-guard';
 import { TrainingLoadSourceWrite } from '../training-load/training-load-source-write';
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { EventInterface } from '@sports-alliance/sports-lib';
+import { EventInterface, Privacy } from '@sports-alliance/sports-lib';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -64,6 +65,7 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 
 function getUnknownMethodResult(target: Record<string, unknown>, methodName: string): unknown {
   const method = target[methodName];
+
   if (typeof method !== 'function') {
     return undefined;
   }
@@ -107,9 +109,11 @@ function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
+
   if (typeof error === 'string') {
     return error;
   }
+
   return '';
 }
 
@@ -123,6 +127,7 @@ function hasGzipMagic(data: Buffer): boolean {
 
 function normalizeExtension(extension: string): string {
   const normalized = extension.trim().toLowerCase();
+
   return normalized.startsWith('.') ? normalized.slice(1) : normalized;
 }
 
@@ -148,19 +153,23 @@ function resolveExtensionFromFilename(filename?: string): string | null {
   }
 
   const name = basename(filename).toLowerCase().trim();
+
   if (!name.includes('.')) {
     return null;
   }
 
   const parts = name.split('.').filter(Boolean);
+
   if (parts.length < 2) {
     return null;
   }
 
   const ext = parts[parts.length - 1];
+
   if (ext === 'gz' && parts.length >= 3) {
     return `${parts[parts.length - 2]}.gz`;
   }
+
   return ext;
 }
 
@@ -177,6 +186,7 @@ function resolveUploadExtension(
   }
 
   const baseExtension = getBaseExtension(resolved);
+
   if (!isSupportedActivityFileBaseExtension(baseExtension)) {
     throw new HttpStatusError(400, `Unsupported file extension: ${baseExtension}. Supported: fit, gpx, tcx, json, sml.`);
   }
@@ -184,11 +194,13 @@ function resolveUploadExtension(
   if (resolved.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
 function resolveStoredExtension(resolvedExtension: string, payload: Buffer): string {
   const baseExtension = getBaseExtension(resolvedExtension);
+
   if (resolvedExtension.endsWith('.gz')) {
     return `${baseExtension}.gz`;
   }
@@ -196,6 +208,7 @@ function resolveStoredExtension(resolvedExtension: string, payload: Buffer): str
   if (hasGzipMagic(payload)) {
     return `${baseExtension}.gz`;
   }
+
   return baseExtension;
 }
 
@@ -216,12 +229,14 @@ function maybeDecompressPayloadForParsing(payload: Buffer, resolvedExtension: st
       maxDecompressedBytes: MAX_ACTIVITY_DECOMPRESSED_BYTES,
       resolvedExtension,
     });
+
     if ((error as { code?: unknown } | undefined)?.code === 'ERR_BUFFER_TOO_LARGE') {
       throw new HttpStatusError(
         400,
         `File is too large after decompression. Maximum decompressed size is ${MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL}.`,
       );
     }
+
     throw new HttpStatusError(400, 'Could not decompress uploaded payload.');
   }
 }
@@ -232,11 +247,13 @@ function resolveEventNameFromHeader(originalFilenameHeader?: string): string | n
   }
 
   const baseName = basename(originalFilenameHeader).trim();
+
   if (!baseName) {
     return null;
   }
 
   const noExtension = baseName.replace(/\.(fit|gpx|tcx|json|sml)(\.gz)?$/i, '').trim();
+
   return noExtension || null;
 }
 
@@ -245,9 +262,11 @@ function resolveOriginalFilename(
   originalFilenameHeader?: string,
 ): string | undefined {
   const trimmedEncodedHeader = encodedOriginalFilenameHeader?.trim();
+
   if (trimmedEncodedHeader) {
     try {
       const decodedFilename = decodeURIComponent(trimmedEncodedHeader).trim();
+
       if (decodedFilename) {
         return decodedFilename;
       }
@@ -257,6 +276,7 @@ function resolveOriginalFilename(
   }
 
   const trimmedOriginalFilename = originalFilenameHeader?.trim();
+
   return trimmedOriginalFilename || undefined;
 }
 
@@ -268,19 +288,23 @@ async function verifyFirebaseUserIDFromAuthorizationHeader(
   }
 
   const token = authorizationHeader.substring('Bearer '.length).trim();
+
   if (!token) {
     throw new HttpStatusError(401, 'Missing Firebase ID token.');
   }
 
   try {
     const decodedToken = await admin.auth().verifyIdToken(token, true);
+
     return decodedToken.uid;
   } catch (error) {
     logger.warn('[uploadActivity] Firebase ID token verification failed', error);
     const authErrorCode = (error as { code?: string } | undefined)?.code;
+
     if (authErrorCode === 'auth/id-token-revoked' || authErrorCode === 'auth/user-disabled') {
       throw new HttpStatusError(401, 'Session expired. Please sign in again.');
     }
+
     throw new HttpStatusError(401, 'Unauthenticated request.');
   }
 }
@@ -306,6 +330,7 @@ async function resolveUploadLimitForUser(userID: string): Promise<number | null>
   if (await hasProAccess(userID)) {
     return null;
   }
+
   return USAGE_LIMITS.free;
 }
 
@@ -316,6 +341,7 @@ async function getEventCountForUser(userID: string): Promise<number> {
     .collection('events')
     .count()
     .get();
+
   return countSnapshot.data().count;
 }
 
@@ -323,10 +349,11 @@ async function eventExistsForUser(userID: string, eventID: string): Promise<bool
   const snapshot = await admin.firestore()
     .doc(`users/${userID}/events/${eventID}`)
     .get();
+
   return snapshot.exists;
 }
 
-function generateUploadEventID(userID: string, payload: Buffer, resolvedExtension: string): string {
+export function generateUploadEventID(userID: string, payload: Buffer, resolvedExtension: string): string {
   const baseExtension = getBaseExtension(resolvedExtension);
 
   return createHash('sha256')
@@ -338,7 +365,11 @@ function generateUploadEventID(userID: string, payload: Buffer, resolvedExtensio
     .digest('hex');
 }
 
-function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrite): FirestoreAdapter {
+function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrite, guard?: ManualImportGuard): FirestoreAdapter {
+  const writeEvent: typeof preserveImportedEventEdits = guard
+    ? (incoming, existing) => ({ ...preserveImportedEventEdits(incoming, existing), syntheticDemo: true })
+    : preserveImportedEventEdits;
+
   return {
     prepareTrainingLoad: sourceWrite.prepareTrainingLoad,
     setDoc: async (path: string[], data: unknown) => {
@@ -352,7 +383,7 @@ function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrit
         documentRef,
         data,
         undefined,
-        isEventDocument ? preserveImportedEventEdits : isActivityDocument ? preserveImportedActivityEdits : undefined,
+        isEventDocument ? writeEvent : isActivityDocument ? preserveImportedActivityEdits : undefined,
         sourceWrite.assertCurrent,
       );
     },
@@ -361,14 +392,20 @@ function getFirestoreAdapter(userID: string, sourceWrite: TrainingLoadSourceWrit
   };
 }
 
-function getStorageAdapter(userID: string): StorageAdapter {
+function getStorageAdapter(userID: string, guard?: ManualImportGuard): StorageAdapter {
   return {
     uploadFile: async (path: string, data: unknown) => {
-      await assertEventWriteUserActive(userID, `activity_upload_original_file:${path}`);
-      const targetPath = getContentAddressedOriginalPath(path, data as Buffer);
+      if (!guard) await assertEventWriteUserActive(userID, `activity_upload_original_file:${path}`);
+
+      if (!Buffer.isBuffer(data)) throw new Error('Expected binary activity upload.');
+
+      const targetPath = getContentAddressedOriginalPath(path, data);
+
+      if (guard) return { path: targetPath, generation: await guard.retain(targetPath, data) };
       const file = admin.storage().bucket().file(targetPath);
-      await saveChecksummedStorageFile(file, data as Buffer);
+      await saveChecksummedStorageFile(file, data);
       const [metadata] = await file.getMetadata();
+
       return { path: targetPath, generation: metadata.generation };
     },
     getBucketName: () => admin.storage().bucket().name,
@@ -385,6 +422,7 @@ async function persistProcessingMetadata(userID: string, eventID: string, source
 
   const processingRef = admin.firestore()
     .doc(`users/${userID}/events/${eventID}/metaData/processing`);
+
   await setEventDocumentIfUserActive(
     userID,
     'activity_upload_processing_metadata',
@@ -424,6 +462,7 @@ export const uploadActivity = onRequest({
 }, async (request, response) => {
   if (request.method !== 'POST') {
     response.status(405).json({ error: 'Method Not Allowed. Use POST.' });
+
     return;
   }
 
@@ -431,133 +470,47 @@ export const uploadActivity = onRequest({
     const userID = await verifyFirebaseUserIDFromAuthorizationHeader(request.header('authorization'));
     await verifyAppCheckHeader(request.header('X-Firebase-AppCheck') || request.header('x-firebase-appcheck'));
     await assertEventWriteUserActive(userID, 'activity_upload_start');
+
     const originalFilename = resolveOriginalFilename(
       request.header('X-Original-Filename-Encoded') || request.header('x-original-filename-encoded') || undefined,
       request.header('X-Original-Filename') || request.header('x-original-filename') || undefined,
     );
+
     const resolvedExtension = resolveUploadExtension(
       request.header('X-File-Extension') || request.header('x-file-extension') || undefined,
       originalFilename,
     );
 
-    const rawBody = request.rawBody;
-    if (!rawBody || rawBody.length === 0) {
-      throw new HttpStatusError(400, 'File payload is empty.');
-    }
+    const result = await importManualActivity(userID, request.rawBody, resolvedExtension,
+      originalFilename, request.header('X-Upload-Attempt-Id'));
 
-    if (rawBody.length > MAX_ACTIVITY_UPLOAD_BYTES) {
-      throw new HttpStatusError(400, `File is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum size is ${MAX_ACTIVITY_UPLOAD_BYTES_LABEL}.`);
-    }
-
-    const payloadForParsing = maybeDecompressPayloadForParsing(rawBody, resolvedExtension);
-    const eventID = generateUploadEventID(userID, payloadForParsing, resolvedExtension);
-    const eventAlreadyExists = await eventExistsForUser(userID, eventID);
-
-    const currentCount = await getEventCountForUser(userID);
-    const uploadLimit = await resolveUploadLimitForUser(userID);
-    if (uploadLimit !== null && currentCount >= uploadLimit && !eventAlreadyExists) {
-      throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
-    }
-
-    let event: EventInterface;
-    let jsonParserFailures: JsonParserFailures | undefined;
-    try {
-      event = await parseActivityFilePayload(payloadForParsing, resolvedExtension, undefined, failures => {
-        jsonParserFailures = failures;
-      });
-    } catch (error) {
-      if (error instanceof HttpStatusError) {
-        throw error;
-      }
-      if (getBaseExtension(resolvedExtension) === 'fit' && isObjectRecord(error)
-        && error.code === 'PARSING_LIB_ERROR' && error.message === 'FIT file is not an activity file') {
-        logger.info('[uploadActivity] Rejected non-activity FIT file', {
-          ...getRejectedUploadContext(userID, payloadForParsing, resolvedExtension),
-          resolvedExtension,
-          reason: 'fit_not_activity',
-        });
-        throw new HttpStatusError(400, NON_ACTIVITY_FIT_UPLOAD_ERROR_MESSAGE, 'fit_not_activity');
-      }
-      if (isRouteOnlyParserError(error)) {
-        logger.warn('[uploadActivity] Rejected route/course file submitted to activity upload', {
-          ...getRejectedUploadContext(userID, payloadForParsing, resolvedExtension),
-          resolvedExtension,
-          reason: 'route_only',
-        });
-        throw new HttpStatusError(400, ROUTE_OR_COURSE_ACTIVITY_UPLOAD_ERROR_MESSAGE, 'route_file_in_activity_upload');
-      }
-      const rejectedUploadContext = getRejectedUploadContext(userID, payloadForParsing, resolvedExtension);
-      logger.warn('[uploadActivity] Activity parsing failed', {
-        ...getActivityParserDiagnostics(error, payloadForParsing, resolvedExtension, jsonParserFailures),
-        ...rejectedUploadContext,
-      });
-      try {
-        await assertEventWriteUserActive(userID, 'activity_upload_debug_file');
-        // Retain bounded original bytes (including gzip), keyed by the logged parser-payload digest.
-        await uploadDebugFile(
-          rawBody,
-          resolveStoredExtension(resolvedExtension, rawBody),
-          rejectedUploadContext.payloadSha256,
-          'manualUpload',
-          userID,
-        );
-      } catch {
-        // Diagnostic storage or a failed deletion check must not replace the parser's HTTP 400.
-        logger.warn('[uploadActivity] Could not retain rejected upload for debugging', rejectedUploadContext);
-      }
-      throw new HttpStatusError(400, 'Could not parse uploaded payload.');
-    }
-
-    const activities = event.getActivities();
-    assertUploadedActivitiesAreWorkouts(activities);
-
-    event.setID(eventID);
-
-    const resolvedEventName = resolveEventNameFromHeader(originalFilename);
-    if (resolvedEventName) {
-      event.name = resolvedEventName;
-    }
-
-    for (let i = 0; i < activities.length; i++) {
-      if (!activities[i].getID()) {
-        activities[i].setID(await generateActivityID(eventID, i));
-      }
-    }
-
-    const originalFile: OriginalFile = {
-      data: rawBody,
-      extension: resolveStoredExtension(resolvedExtension, rawBody),
-      startDate: event.startDate,
-      originalFilename,
-    };
-
-    const sourceWrite = new TrainingLoadSourceWrite(userID, event => prepareImportedEventWrite(userID, event));
-    const writer = new EventWriter(getFirestoreAdapter(userID, sourceWrite), getStorageAdapter(userID));
-    await writer.writeAllEventData(userID, event, originalFile);
-    await persistProcessingMetadata(userID, eventID, sourceWrite);
-    await persistManualUploadOrigin(userID, eventID, sourceWrite, request.header('X-Upload-Attempt-Id'));
-
-    response.status(200).json({
-      eventId: eventID,
-      activitiesCount: activities.length,
-      uploadLimit,
-      uploadCountAfterWrite: eventAlreadyExists ? currentCount : (currentCount + 1),
-    });
+    response.status(200).json(result);
   } catch (error) {
     if (isActivityIdentityConflict(error)) {
       response.status(409).json({ error: ACTIVITY_IDENTITY_CONFLICT_MESSAGE, code: error.code });
+
       return;
     }
+
     if (error instanceof EventWriteSkippedForDeletedUserError) {
       response.status(409).json({
         error: ACCOUNT_DELETION_UPLOAD_ERROR_MESSAGE,
         code: error.code,
       });
+
+      return;
+    }
+
+    if (error instanceof Error && 'code' in error && error.code === 'permission-denied') {
+      response.status(403).json({ error: error.message });
+
       return;
     }
 
     if (error instanceof HttpStatusError) {
-      response.status(error.status).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
+      const body = error.code ? { error: error.message, code: error.code } : { error: error.message };
+      response.status(error.status).json(body);
+
       return;
     }
 
@@ -565,3 +518,126 @@ export const uploadActivity = onRequest({
     response.status(500).json({ error: 'Could not upload activity.' });
   }
 });
+
+/** Auth and App Check belong to the transport. Every caller retains the same quota and deletion checks. */
+export async function importManualActivity(
+  userID: string, rawBody: Buffer, resolvedExtension: string, originalFilename?: string,
+  attemptId?: string, guard?: ManualImportGuard,
+) {
+  if (!rawBody || rawBody.length === 0) {
+    throw new HttpStatusError(400, 'File payload is empty.');
+  }
+
+  if (rawBody.length > MAX_ACTIVITY_UPLOAD_BYTES) {
+    throw new HttpStatusError(400, `File is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum size is ${MAX_ACTIVITY_UPLOAD_BYTES_LABEL}.`);
+  }
+
+  const payloadForParsing = maybeDecompressPayloadForParsing(rawBody, resolvedExtension);
+  const eventID = generateUploadEventID(userID, payloadForParsing, resolvedExtension);
+  const eventAlreadyExists = await eventExistsForUser(userID, eventID);
+
+  const currentCount = await getEventCountForUser(userID);
+  const uploadLimit = await resolveUploadLimitForUser(userID);
+
+  if (uploadLimit !== null && currentCount >= uploadLimit && !eventAlreadyExists) {
+    throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
+  }
+
+  let event: EventInterface;
+  let jsonParserFailures: JsonParserFailures | undefined;
+
+  try {
+    event = await parseActivityFilePayload(payloadForParsing, resolvedExtension, undefined, failures => {
+      jsonParserFailures = failures;
+    });
+  } catch (error) {
+    if (error instanceof HttpStatusError) {
+      throw error;
+    }
+
+    if (getBaseExtension(resolvedExtension) === 'fit' && isObjectRecord(error)
+      && error.code === 'PARSING_LIB_ERROR' && error.message === 'FIT file is not an activity file') {
+      logger.info('[uploadActivity] Rejected non-activity FIT file', {
+        ...getRejectedUploadContext(userID, payloadForParsing, resolvedExtension),
+        resolvedExtension,
+        reason: 'fit_not_activity',
+      });
+      throw new HttpStatusError(400, NON_ACTIVITY_FIT_UPLOAD_ERROR_MESSAGE, 'fit_not_activity');
+    }
+
+    if (isRouteOnlyParserError(error)) {
+      logger.warn('[uploadActivity] Rejected route/course file submitted to activity upload', {
+        ...getRejectedUploadContext(userID, payloadForParsing, resolvedExtension),
+        resolvedExtension,
+        reason: 'route_only',
+      });
+      throw new HttpStatusError(400, ROUTE_OR_COURSE_ACTIVITY_UPLOAD_ERROR_MESSAGE, 'route_file_in_activity_upload');
+    }
+
+    if (guard) throw new Error('Generated activity failed parsing.');
+    const rejectedUploadContext = getRejectedUploadContext(userID, payloadForParsing, resolvedExtension);
+    logger.warn('[uploadActivity] Activity parsing failed', {
+      ...getActivityParserDiagnostics(error, payloadForParsing, resolvedExtension, jsonParserFailures),
+      ...rejectedUploadContext,
+    });
+
+    try {
+      await assertEventWriteUserActive(userID, 'activity_upload_debug_file');
+      // Retain bounded original bytes (including gzip), keyed by the logged parser-payload digest.
+      await uploadDebugFile(
+        rawBody,
+        resolveStoredExtension(resolvedExtension, rawBody),
+        rejectedUploadContext.payloadSha256,
+        'manualUpload',
+        userID,
+      );
+    } catch {
+      // Diagnostic storage or a failed deletion check must not replace the parser's HTTP 400.
+      logger.warn('[uploadActivity] Could not retain rejected upload for debugging', rejectedUploadContext);
+    }
+
+    throw new HttpStatusError(400, 'Could not parse uploaded payload.');
+  }
+
+  const activities = event.getActivities();
+  assertUploadedActivitiesAreWorkouts(activities);
+
+  event.setID(eventID);
+
+  if (guard) event.privacy = Privacy.Private;
+
+  const resolvedEventName = resolveEventNameFromHeader(originalFilename);
+
+  if (resolvedEventName) {
+    event.name = resolvedEventName;
+  }
+
+  for (let i = 0; i < activities.length; i++) {
+    if (!activities[i].getID()) {
+      activities[i].setID(await generateActivityID(eventID, i));
+    }
+  }
+
+  const originalFile: OriginalFile = {
+    data: rawBody,
+    extension: resolveStoredExtension(resolvedExtension, rawBody),
+    startDate: event.startDate,
+    originalFilename,
+  };
+
+  const sourceWrite = new TrainingLoadSourceWrite(userID, event => guard
+    ? prepareImportedEventWrite(userID, event, guard.authorize) : prepareImportedEventWrite(userID, event),
+    guard?.authorize);
+
+  const writer = new EventWriter(getFirestoreAdapter(userID, sourceWrite, guard), getStorageAdapter(userID, guard));
+  await writer.writeAllEventData(userID, event, originalFile);
+  await persistProcessingMetadata(userID, eventID, sourceWrite);
+  await persistManualUploadOrigin(userID, eventID, sourceWrite, attemptId);
+
+  return {
+    eventId: eventID,
+    activitiesCount: activities.length,
+    uploadLimit,
+    uploadCountAfterWrite: eventAlreadyExists ? currentCount : (currentCount + 1),
+  };
+}

@@ -6,6 +6,7 @@ import type { HistoryExecution } from './execution';
 // writers without copying those workers or putting privileged guards in payloads.
 const executions = new AsyncLocalStorage<HistoryExecution>();
 export const currentHistoryExecution = (): HistoryExecution | undefined => executions.getStore();
+
 export function withHistoryExecution<T>(execution: HistoryExecution, operation: () => Promise<T>): Promise<T> {
   return executions.run(execution, operation);
 }

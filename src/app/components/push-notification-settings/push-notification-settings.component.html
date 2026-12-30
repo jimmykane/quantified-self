@@ -1,8 +1,18 @@
-<app-notification-device-controls [deviceListBusy]="!!devices.saving()"
-  (actionFinished)="devices.reload()" />
-<section class="notification-devices" aria-labelledby="notification-devices-title">
+<app-notification-device-controls #controls [deviceListBusy]="!!devices.saving()"
+  (actionFinished)="deviceActionFinished($event)">
+  <button mat-button type="button" class="notification-device-trigger" aria-controls="notification-devices"
+    [attr.aria-expanded]="devicesOpen()" (click)="toggleDevices()">
+    <span class="notification-button-content">
+      <mat-icon aria-hidden="true">devices</mat-icon>
+      <span>Devices@if (deviceCount() !== null) { ({{ deviceCount() }}) }</span>
+      <mat-icon aria-hidden="true">{{ devicesOpen() ? 'expand_less' : 'expand_more' }}</mat-icon>
+    </span>
+  </button>
+</app-notification-device-controls>
+@if (devices.message()) { <p role="status" aria-live="polite">{{ devices.message() }}</p> }
+<section id="notification-devices" class="notification-devices" [hidden]="!devicesOpen()" aria-labelledby="notification-devices-title">
   <div class="notification-section-heading">
-    <h3 id="notification-devices-title">Notification devices</h3>
+    <h4 id="notification-devices-title">Notification devices</h4>
     <button mat-button type="button" [disabled]="!devices.canReload()" (click)="loadDevices()">Refresh list</button>
   </div>
   <p class="mat-body-small">Browser and Android devices registered to your account. Browser alerts can arrive from both sites if you enable both in the same browser.</p>
@@ -12,13 +22,17 @@
         <div class="notification-device-description">
           <span>{{ device.label }}</span>
           <p class="mat-body-small">{{ device.site }}@if (device.current) { · {{ device.transport === 'android' ? 'This device' : 'This browser' }} } · {{ device.id.slice(-8) }}</p>
-          @if (device.transport === 'android') { <p class="mat-body-small">{{ device.categoryAlertsEnabled ? 'Category alerts enabled' : 'Test notifications only' }}</p> }
+          @if (devices.androidLimitReached() && device.usesAndroidSlot) {
+            <p class="mat-body-small">Uses a device slot</p>
+          }
           @if (device.registeredAt) { <p class="mat-body-small">Registration updated {{ device.registeredAt | date:'medium' }}</p> }
         </div>
-        <button mat-stroked-button type="button" [disabled]="!devices.canManage()"
-          [attr.aria-label]="'Disable notifications for ' + device.label + ' on ' + device.site + ', ' + device.id.slice(-8)" (click)="disableDevice(device)">
-          <span class="notification-button-content">@if (devices.saving() === device.id) { <mat-spinner diameter="20" aria-label="Disabling device" /> } @else { <mat-icon aria-hidden="true">notifications_off</mat-icon> }<span>Disable</span></span>
-        </button>
+        @if (!device.current || !controls.showDisable()) {
+          <button mat-stroked-button type="button" [disabled]="!devices.canManage()"
+            [attr.aria-label]="'Disable notifications for ' + device.label + ' on ' + device.site + ', ' + device.id.slice(-8)" (click)="disableDevice(device)">
+            <span class="notification-button-content">@if (devices.saving() === device.id) { <mat-spinner diameter="20" aria-label="Disabling device" /> } @else { <mat-icon aria-hidden="true">notifications_off</mat-icon> }<span>Disable</span></span>
+          </button>
+        }
       </li>
     }
   </ul>
@@ -26,7 +40,6 @@
   @if (devices.status() === 'ready' && !devices.devices().length && !devices.hasMore()) { <p>No notification devices registered.</p> }
   @if (devices.status() === 'signed-out') { <p>Sign in to see your notification devices.</p> }
   @if (devices.status() === 'impersonating') { <p>Devices cannot be managed while viewing another account.</p> }
-  @if (devices.message()) { <p role="status" aria-live="polite">{{ devices.message() }}</p> }
   @if (devices.hasMore()) {
     <button mat-button type="button" [disabled]="!devices.canManage()" (click)="loadDevices(true)">
       <span class="notification-button-content">@if (devices.loadingMore()) { <mat-spinner diameter="20" aria-label="Loading more devices" /> }<span>Show more devices</span></span>
@@ -35,18 +48,19 @@
   <p class="mat-body-small">Disabling stops future sends to that registration. Notifications already sent may still arrive. Open QS on that device to enable it again.</p>
 </section>
 <section class="notification-categories" aria-labelledby="notification-categories-title">
-  <h3 id="notification-categories-title">Notification categories</h3>
-  <p class="mat-body-small">These preferences apply to all your enabled browsers and Android devices. Morning check-in is on by default.</p>
+  <h4 id="notification-categories-title">Notification categories</h4>
+  <p>Changes apply immediately to all your enabled browsers and Android devices.</p>
   @for (category of preferences.categories(); track category.id) {
-    <div>
-      <mat-slide-toggle [checked]="category.enabled" [disabled]="!preferences.canEdit()"
-        [aria-describedby]="'notification-category-' + category.id" (change)="setCategory(category.id, $event.checked, $event.source)">
-        {{ category.label }}
-      </mat-slide-toggle>
-      <p class="mat-body-small" [id]="'notification-category-' + category.id">{{ category.description }} @if (category.timeZone) { Saved time zone is {{ category.timeZone }}. }</p>
+    <div class="notification-category-row">
+      <div>
+        <label [for]="toggle.buttonId">{{ category.label }}</label>
+        <p [id]="'notification-category-' + category.id">{{ category.description }} @if (category.timeZone) { Saved time zone is {{ category.timeZone }}. }</p>
+      </div>
+      <mat-slide-toggle #toggle [aria-label]="category.label" [checked]="category.enabled" [disabled]="!preferences.canEdit()"
+        [aria-describedby]="'notification-category-' + category.id" (change)="setCategory(category.id, $event.checked, $event.source)" />
     </div>
   }
-  <p class="mat-body-small">Turning a category off cancels its pending alerts. Turning it back on applies to future alerts.</p>
+  <p class="mat-body-small">Morning check-in is on by default. Turning a category off cancels its pending alerts. Turning it back on applies to future alerts.</p>
   @if (preferences.saving()) { <p role="status" aria-live="polite">Saving category preference…</p> }
   @if (preferences.status() === 'loading') { <p role="status">Loading categories…</p> }
   @if (preferences.status() === 'signed-out') { <p>Sign in to manage notification categories.</p> }

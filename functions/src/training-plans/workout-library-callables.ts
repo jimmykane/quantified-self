@@ -18,12 +18,15 @@ function mapError(error: unknown): never {
         || error instanceof StrengthWorkoutValidationError || error instanceof TrainingPlanContractError) {
         throw new HttpsError('invalid-argument', error.message);
     }
+
     if (error instanceof TrainingScheduleMutationError) {
         const codes = { 'not-found': 'not-found', 'already-exists': 'already-exists',
             'revision-conflict': 'aborted', 'limit-exceeded': 'resource-exhausted',
             'range-extension-required': 'failed-precondition', 'failed-precondition': 'failed-precondition' } as const;
+
         throw new HttpsError(codes[error.code], error.message);
     }
+
     if (error instanceof HttpsError) throw error;
     logger.error('[WorkoutLibrary] Mutation failed.', { errorName: error instanceof Error ? error.name : 'UnknownError' });
     throw new HttpsError('internal', 'Unable to update the workout library.');
@@ -36,6 +39,7 @@ export const mutateWorkoutLibrary = onCall({
 }, async request => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to use the workout library.');
     enforceAppCheck(request);
+
     try {
         return await mutateWorkoutLibraryForUser(request.auth.uid, parseMutateWorkoutLibraryRequestV1(request.data));
     } catch (error) { return mapError(error); }
@@ -48,6 +52,7 @@ export const placeWorkoutLibrary = onCall({
 }, async request => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to use the workout library.');
     enforceAppCheck(request);
+
     try {
         return await placeWorkoutLibraryForUser(request.auth.uid, parsePlaceWorkoutLibraryRequestV1(request.data));
     } catch (error) { return mapError(error); }

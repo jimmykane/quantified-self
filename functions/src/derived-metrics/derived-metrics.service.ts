@@ -265,7 +265,9 @@ const TRAINING_CAPACITY_VO2_COMPARISON_MAX_GAP_MS = 14 * DAY_MS;
 const TRAINING_CAPACITY_SESSION_FTP_FACTOR = 0.95;
 const POWER_CURVE_MAX_STORED_POINTS = 128;
 const POWER_CURVE_BENCHMARK_DURATIONS_SECONDS = [5, 60, 300, 1200, 3600] as const;
+
 type PowerCurveDurationRange = Exclude<DerivedPowerCurveRange, 'thisWeek' | 'thisMonth' | 'all'>;
+
 const POWER_CURVE_RANGE_DAYS: Record<PowerCurveDurationRange, number> = {
     '14d': 14,
     '30d': 30,
@@ -275,8 +277,10 @@ const POWER_CURVE_RANGE_DAYS: Record<PowerCurveDurationRange, number> = {
     '3y': 365 * 3,
     '4y': 365 * 4,
 };
+
 const DERIVED_METRICS_STUCK_QUEUED_THRESHOLD_MS = 10 * 60 * 1000;
 const DERIVED_METRICS_STUCK_PROCESSING_THRESHOLD_MS = 15 * 60 * 1000;
+
 const POWER_ZONE_STAT_TYPES = [
     DataPowerZoneOneDuration.type,
     DataPowerZoneTwoDuration.type,
@@ -288,6 +292,7 @@ const POWER_ZONE_STAT_TYPES = [
 ] as const;
 
 type AbandonRequeueAttemptState = 'noop' | 'blocked' | 'requeued' | 'cleared-empty';
+
 const HEART_RATE_ZONE_STAT_TYPES = [
     DataHeartRateZoneOneDuration.type,
     DataHeartRateZoneTwoDuration.type,
@@ -356,12 +361,14 @@ export interface DerivedMetricsProcessingClaim {
 
 function matchesProcessingClaim(data: unknown, claim: DerivedMetricsProcessingClaim): boolean {
     const coordinator = parseCoordinator(data);
+
     return coordinator.status === 'processing' && coordinator.generation === claim.generation
         && coordinator.startedAtMs === claim.startedAtMs;
 }
 
 function readWorkoutInputsVersion(data: unknown): number {
     const value = (data as { workoutInputsVersion?: unknown } | undefined)?.workoutInputsVersion;
+
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
@@ -429,6 +436,7 @@ function toSafeString(value: unknown): string {
     if (value === null || value === undefined) {
         return '';
     }
+
     return `${value}`;
 }
 
@@ -436,18 +444,23 @@ function toFiniteNumber(value: unknown): number | null {
     if (value === null || value === undefined || value === '') {
         return null;
     }
+
     const numericValue = typeof value === 'number' ? value : Number(value);
+
     if (!Number.isFinite(numericValue)) {
         return null;
     }
+
     return numericValue;
 }
 
 function toFinitePositiveNumber(value: unknown): number | null {
     const numericValue = toFiniteNumber(value);
+
     if (numericValue === null || numericValue <= 0) {
         return null;
     }
+
     return numericValue;
 }
 
@@ -455,42 +468,56 @@ function toMillis(value: unknown): number | null {
     if (typeof value === 'number' && Number.isFinite(value)) {
         return value;
     }
+
     if (value instanceof Date) {
         const time = value.getTime();
+
         return Number.isFinite(time) ? time : null;
     }
+
     if (typeof (value as { toMillis?: unknown } | null | undefined)?.toMillis === 'function') {
         const time = Number((value as { toMillis: () => unknown }).toMillis());
+
         return Number.isFinite(time) ? time : null;
     }
+
     if (typeof (value as { toDate?: unknown } | null | undefined)?.toDate === 'function') {
         const date = (value as { toDate: () => Date }).toDate();
+
         return toMillis(date);
     }
+
     if (typeof value === 'object' && value !== null && 'seconds' in (value as Record<string, unknown>)) {
         const seconds = Number((value as Record<string, unknown>).seconds);
         const nanos = Number((value as Record<string, unknown>).nanoseconds || 0);
+
         if (!Number.isFinite(seconds) || !Number.isFinite(nanos)) {
             return null;
         }
+
         return Math.floor((seconds * 1000) + (nanos / 1_000_000));
     }
+
     if (typeof value === 'string' && value.trim().length > 0) {
         const parsedDate = new Date(value);
         const parsedTime = parsedDate.getTime();
+
         return Number.isFinite(parsedTime) ? parsedTime : null;
     }
+
     return null;
 }
 
 function resolveUtcDayStartMs(timeMs: number): number {
     const date = new Date(timeMs);
+
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
 function resolveUtcWeekStartMs(timeMs: number): number {
     const date = new Date(timeMs);
     const dayIndexMondayFirst = (date.getUTCDay() + 6) % 7;
+
     return Date.UTC(
         date.getUTCFullYear(),
         date.getUTCMonth(),
@@ -506,7 +533,9 @@ function toRoundedNumber(value: number, precision = 4): number {
     if (!Number.isFinite(value)) {
         return 0;
     }
+
     const factor = Math.pow(10, precision);
+
     return Math.round(value * factor) / factor;
 }
 
@@ -553,6 +582,7 @@ function hasSameDerivedMetricKinds(
     }
 
     const leftSet = new Set(leftMetricKinds);
+
     if (leftSet.size !== rightMetricKinds.length) {
         return false;
     }
@@ -567,14 +597,17 @@ function resolveInFlightMetricKinds(
     const normalizedData = (rawCoordinatorData && typeof rawCoordinatorData === 'object')
         ? rawCoordinatorData as Record<string, unknown>
         : {};
+
     const persistedInFlightMetricKinds = normalizeDerivedMetricKindsStrict(
         normalizedData.processingMetricKinds as unknown[],
     );
+
     if (persistedInFlightMetricKinds.length) {
         return persistedInFlightMetricKinds;
     }
 
     const fallbackDirtyMetricKinds = normalizeDerivedMetricKindsStrict(dirtyMetricKinds);
+
     if (fallbackDirtyMetricKinds.length) {
         return fallbackDirtyMetricKinds;
     }
@@ -590,12 +623,14 @@ function isDerivedMetricsCoordinatorStuck(
 ): boolean {
     if (coordinator.status === 'queued') {
         const queuedSinceMs = coordinator.requestedAtMs ?? coordinator.updatedAtMs;
+
         return Number.isFinite(queuedSinceMs)
             && (nowMs - (queuedSinceMs as number)) >= DERIVED_METRICS_STUCK_QUEUED_THRESHOLD_MS;
     }
 
     if (coordinator.status === 'processing') {
         const processingSinceMs = coordinator.startedAtMs ?? coordinator.updatedAtMs;
+
         return Number.isFinite(processingSinceMs)
             && (nowMs - (processingSinceMs as number)) >= DERIVED_METRICS_STUCK_PROCESSING_THRESHOLD_MS;
     }
@@ -609,9 +644,11 @@ function isMergedEvent(eventData: Record<string, unknown>): boolean {
 
 function resolveRawStats(eventData: Record<string, unknown>): Record<string, unknown> {
     const stats = eventData.stats;
+
     if (!stats || typeof stats !== 'object' || Array.isArray(stats)) {
         return {};
     }
+
     return stats as Record<string, unknown>;
 }
 
@@ -620,16 +657,19 @@ function resolveRawStatValue(
     statType: string,
 ): unknown {
     const stats = resolveRawStats(eventData);
+
     if (!Object.prototype.hasOwnProperty.call(stats, statType)) {
         return null;
     }
 
     const rawStat = stats[statType];
+
     if (!rawStat || typeof rawStat !== 'object' || Array.isArray(rawStat)) {
         return rawStat;
     }
 
     const statObject = rawStat as Record<string, unknown>;
+
     return statObject.value
         ?? statObject.rawValue
         ?? statObject._value
@@ -642,6 +682,7 @@ function resolveRawStatNumericValue(
 ): number | null {
     const rawStat = resolveRawStatValue(eventData, statType);
     const directValue = toFiniteNumber(rawStat);
+
     if (directValue !== null) {
         return directValue;
     }
@@ -651,6 +692,7 @@ function resolveRawStatNumericValue(
     }
 
     const statObject = rawStat as Record<string, unknown>;
+
     return toFiniteNumber(statObject.value)
         ?? toFiniteNumber(statObject.rawValue)
         ?? toFiniteNumber(statObject._value)
@@ -659,22 +701,27 @@ function resolveRawStatNumericValue(
 
 function resolveTrainingStressScore(eventData: Record<string, unknown>): number | null {
     const modeled = attachedEffectiveTrainingLoad(eventData);
+
     if (modeled) return modeled.status === 'excluded' ? null : modeled.score;
+
     return recordedTrainingStressScore(eventData);
 }
 
 function resolveRecoveryEventEndTimeMs(eventData: Record<string, unknown>): number | null {
     const endTimeMs = toMillis(eventData.endDate);
+
     if (endTimeMs !== null) {
         return endTimeMs;
     }
 
     const startTimeMs = toMillis(eventData.startDate);
+
     if (startTimeMs === null) {
         return null;
     }
 
     const durationSeconds = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataDuration.type));
+
     if (durationSeconds === null) {
         return null;
     }
@@ -687,9 +734,11 @@ function resolveSupportedRecoverySeconds(
 ): number | null {
     // Guard against provider/parser outliers (for example malformed multi-day recovery values).
     const recoverySeconds = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataRecoveryTime.type));
+
     if (recoverySeconds === null || recoverySeconds > DERIVED_RECOVERY_MAX_SUPPORTED_SECONDS) {
         return null;
     }
+
     return recoverySeconds;
 }
 
@@ -714,16 +763,19 @@ function buildDailyLoadContext(
 
     docs.forEach((doc) => {
         const eventData = (doc.data() || {}) as Record<string, unknown>;
+
         if (isMergedEvent(eventData)) {
             return;
         }
 
         const startTimeMs = toMillis(eventData.startDate);
+
         if (startTimeMs === null) {
             return;
         }
 
         const stressScore = resolveTrainingStressScore(eventData);
+
         if (stressScore === null || stressScore < 0) {
             return;
         }
@@ -751,15 +803,19 @@ function buildDailyLoadContextFromDailyLoads(
 } {
     const dailyLoadsByUtcDay = dailyLoads.reduce((accumulator, dailyLoad) => {
         accumulator.set(dailyLoad.dayMs, (accumulator.get(dailyLoad.dayMs) || 0) + dailyLoad.load);
+
         return accumulator;
     }, new Map<number, number>());
+
     const activityCountsByUtcDay = dailyLoads.reduce((accumulator, dailyLoad) => {
         accumulator.set(
             dailyLoad.dayMs,
             (accumulator.get(dailyLoad.dayMs) || 0) + dailyLoad.activityCount,
         );
+
         return accumulator;
     }, new Map<number, number>());
+
     return {
         dailyLoadsByUtcDay,
         activityCountsByUtcDay,
@@ -785,9 +841,11 @@ function buildDerivedLoadPoints(
 function resolveRollingLoad(points: readonly DerivedLoadPoint[], index: number, days: number): number {
     let sum = 0;
     const startIndex = Math.max(0, index - (days - 1));
+
     for (let currentIndex = startIndex; currentIndex <= index; currentIndex += 1) {
         sum += points[currentIndex]?.load || 0;
     }
+
     return sum;
 }
 
@@ -795,6 +853,7 @@ function takeLatestTrendWeeks<T extends { weekStartMs: number }>(points: readonl
     if (!points.length) {
         return [];
     }
+
     return points.slice(Math.max(0, points.length - HISTORY_TREND_WEEKS));
 }
 
@@ -832,11 +891,14 @@ function projectSameDayFormWithZeroLoad(
     let previousCtl = ctl;
     let previousAtl = atl;
     let projectedSameDayForm = previousCtl - previousAtl;
+
     for (let dayOffset = 1; dayOffset <= projectionDays; dayOffset += 1) {
         const nextCtl = previousCtl
             + ((0 - previousCtl) / TRAINING_LOAD_CTL_TIME_CONSTANT_DAYS);
+
         const nextAtl = previousAtl
             + ((0 - previousAtl) / TRAINING_LOAD_ATL_TIME_CONSTANT_DAYS);
+
         projectedSameDayForm = nextCtl - nextAtl;
         previousCtl = nextCtl;
         previousAtl = nextAtl;
@@ -888,6 +950,7 @@ function buildAcwrMetricPayload(
     }
 
     const trendByWeek = new Map<number, { weekStartMs: number; ratio: number | null }>();
+
     const acwrByDay = points.map((point, index) => {
         const acuteLoad7 = resolveRollingLoad(points, index, 7);
         const chronicLoad28 = resolveRollingLoad(points, index, 28) / 4;
@@ -896,13 +959,16 @@ function buildAcwrMetricPayload(
             weekStartMs: resolveUtcWeekStartMs(point.dayMs),
             ratio: ratio === null ? null : toRoundedNumber(ratio, 4),
         });
+
         return {
             acuteLoad7,
             chronicLoad28,
             ratio,
         };
     });
+
     const latest = acwrByDay[acwrByDay.length - 1];
+
     const trend8Weeks = takeLatestTrendWeeks(
         [...trendByWeek.values()].sort((left, right) => left.weekStartMs - right.weekStartMs),
     );
@@ -1044,6 +1110,7 @@ function buildFormNowMetricPayload(
     }
 
     const latestPoint = points[points.length - 1];
+
     return {
         sourceEventCount,
         payload: {
@@ -1079,6 +1146,7 @@ function buildFormPlus7dMetricPayload(
     // Form +7d uses the same-day TSB semantics as Form Now, projected 7 days
     // ahead by decaying CTL/ATL with zero load.
     const latestProjection = projectSameDayFormWithZeroLoad(latestPoint.ctl, latestPoint.atl, 7);
+
     return {
         sourceEventCount,
         payload: {
@@ -1112,6 +1180,7 @@ function buildFreshnessForecastMetricPayload(
     }
 
     const latestPoint = points[points.length - 1];
+
     const forecastPoints: DerivedFreshnessForecastMetricPayload['points'] = [
         {
             dayMs: latestPoint.dayMs,
@@ -1123,15 +1192,19 @@ function buildFreshnessForecastMetricPayload(
             isForecast: false,
         },
     ];
+
     let previousCtl = latestPoint.ctl;
     let previousAtl = latestPoint.atl;
 
     for (let dayOffset = 1; dayOffset <= FORECAST_DAYS; dayOffset += 1) {
         const trainingStressScore = 0;
+
         const ctl = previousCtl
             + ((trainingStressScore - previousCtl) / TRAINING_LOAD_CTL_TIME_CONSTANT_DAYS);
+
         const atl = previousAtl
             + ((trainingStressScore - previousAtl) / TRAINING_LOAD_ATL_TIME_CONSTANT_DAYS);
+
         forecastPoints.push({
             dayMs: latestPoint.dayMs + (dayOffset * DAY_MS),
             trainingStressScore,
@@ -1169,6 +1242,7 @@ function resolveZoneDurations(
 ): number[] {
     return zoneTypes.map((zoneType) => {
         const value = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, zoneType));
+
         return value === null ? 0 : value;
     });
 }
@@ -1229,6 +1303,7 @@ function resolveTrainingProfileMetricObservation(
     metric: TrainingProfileMetricId,
 ): { value: number; weight: number } | null {
     const definition = getTrainingProfileMetricDefinition(metric);
+
     if (!definition) {
         return null;
     }
@@ -1238,17 +1313,21 @@ function resolveTrainingProfileMetricObservation(
             .map(statType => toFinitePositiveNumber(resolveRawStatNumericValue(eventData, statType)))
             .find(value => value !== null)
             ?? null;
+
         const movingTimeDefinition = getTrainingProfileMetricDefinition('moving-time');
+
         const durationSeconds = movingTimeDefinition?.statTypes
             .map(statType => toFinitePositiveNumber(resolveRawStatNumericValue(eventData, statType)))
             .find(value => value !== null)
             ?? (() => {
                 const startMs = toMillis(eventData.startDate);
                 const endMs = toMillis(eventData.endDate);
+
                 return startMs !== null && endMs !== null && endMs > startMs
                     ? (endMs - startMs) / 1000
                     : null;
             })();
+
         return distanceMeters !== null && durationSeconds !== null
             ? { value: (durationSeconds / distanceMeters) * 500, weight: distanceMeters }
             : null;
@@ -1256,26 +1335,33 @@ function resolveTrainingProfileMetricObservation(
 
     if (metric === 'elapsed-time') {
         const [elapsedTimeType, durationType] = definition.statTypes;
+
         const elapsedSeconds = elapsedTimeType
             ? toFinitePositiveNumber(resolveRawStatNumericValue(eventData, elapsedTimeType))
             : null;
+
         if (elapsedSeconds !== null) {
             return { value: elapsedSeconds, weight: 1 };
         }
+
         const startMs = toMillis(eventData.startDate);
         const endMs = toMillis(eventData.endDate);
+
         if (startMs !== null && endMs !== null && endMs > startMs) {
             return { value: (endMs - startMs) / 1000, weight: 1 };
         }
+
         const durationSeconds = durationType
             ? toFinitePositiveNumber(resolveRawStatNumericValue(eventData, durationType))
             : null;
+
         return durationSeconds === null ? null : { value: durationSeconds, weight: 1 };
     }
 
     const value = definition.statTypes
         .map(statType => toFiniteNumber(resolveRawStatNumericValue(eventData, statType)))
         .find(candidate => candidate !== null && candidate >= 0);
+
     return value === undefined || value === null
         ? null
         : { value, weight: 1 };
@@ -1291,18 +1377,22 @@ function addTrainingContextMetrics(
         activityCount: 0,
         metrics: new Map<TrainingProfileMetricId, TrainingProfileMetricAccumulator>(),
     };
+
     accumulator.activityCount += 1;
     context.profileMetrics.forEach((metric) => {
         const definition = getTrainingProfileMetricDefinition(metric);
         const observation = resolveTrainingProfileMetricObservation(eventData, metric);
+
         if (!definition || !observation) {
             return;
         }
+
         const metricAccumulator = accumulator.metrics.get(metric) || {
             total: 0,
             weight: 0,
             sourceActivityCount: 0,
         };
+
         if (definition.aggregation === 'maximum') {
             metricAccumulator.total = metricAccumulator.sourceActivityCount === 0
                 ? observation.value
@@ -1312,6 +1402,7 @@ function addTrainingContextMetrics(
                 ? observation.value
                 : observation.value * observation.weight;
         }
+
         metricAccumulator.weight += observation.weight;
         metricAccumulator.sourceActivityCount += 1;
         accumulator.metrics.set(metric, metricAccumulator);
@@ -1333,14 +1424,17 @@ function buildTrainingContextSummaries(
             metrics: context.context.profileMetrics.flatMap((metric) => {
                 const definition = getTrainingProfileMetricDefinition(metric);
                 const accumulator = context.metrics.get(metric);
+
                 if (!definition || !accumulator || accumulator.sourceActivityCount === 0) {
                     return [];
                 }
+
                 const value = definition.aggregation === 'sum'
                     ? accumulator.total * normalizationFactor
                     : definition.aggregation === 'maximum'
                         ? accumulator.total
                         : accumulator.total / accumulator.weight;
+
                 return [{
                     metric,
                     value: toRoundedNumber(value, 2),
@@ -1362,6 +1456,7 @@ export function joinTrainingActivitySources(
     eventDocs.forEach((doc) => {
         const eventId = `${doc.id || ''}`.trim();
         const eventData = (doc.data() || {}) as Record<string, unknown>;
+
         if (eventId && !isMergedEvent(eventData)) {
             eventById.set(eventId, eventData);
         }
@@ -1371,16 +1466,21 @@ export function joinTrainingActivitySources(
         const activityData = (doc.data() || {}) as Record<string, unknown>;
         const eventId = toSafeString(activityData.eventID).trim();
         const eventData = eventById.get(eventId);
+
         if (eventData) attachActivityTrainingLoad(doc.id, activityData, eventData);
         const discipline = resolveTrainingDisciplineFromActivityType(activityData.type);
+
         if (!eventId || !eventData || (!discipline && options.includeUnclassified === false)) {
             return [];
         }
+
         const startMs = toMillis(activityData.startDate) ?? toMillis(eventData.startDate);
         const eventStartMs = toMillis(eventData.startDate) ?? startMs;
+
         if (startMs === null || eventStartMs === null) {
             return [];
         }
+
         return [{
             activityId: `${doc.id || ''}`.trim(),
             eventId,
@@ -1403,14 +1503,18 @@ interface ResolvedPowerCurveEvent {
 
 function resolvePowerCurveDurationSeconds(eventData: Record<string, unknown>): number | null {
     const statDuration = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataDuration.type));
+
     if (statDuration !== null) {
         return statDuration;
     }
+
     const startMs = toMillis(eventData.startDate);
     const endMs = toMillis(eventData.endDate);
+
     if (startMs === null || endMs === null || endMs <= startMs) {
         return null;
     }
+
     return (endMs - startMs) / 1000;
 }
 
@@ -1418,15 +1522,18 @@ function resolvePowerCurveEvent(
     activity: DerivedTrainingActivitySource,
 ): { discipline: DerivedPowerCurveScope; source: ResolvedPowerCurveEvent | null; startMs: number } | null {
     const { discipline, activityData, startMs } = activity;
+
     if (!POWER_CAPACITY_DISCIPLINES.includes(discipline as DerivedPowerCurveScope)) {
         return null;
     }
+
     const powerDiscipline = discipline as DerivedPowerCurveScope;
 
     const points = filterPowerCurvePointsByMaxDuration(
         normalizePowerCurvePoints(resolveRawStatValue(activityData, POWER_CURVE_STAT_TYPE)).points,
         resolvePowerCurveDurationSeconds(activityData),
     );
+
     if (!points.length) {
         return { discipline: powerDiscipline, source: null, startMs };
     }
@@ -1458,19 +1565,25 @@ function resolvePowerCurveRangeWindow(
     if (range === 'all') {
         return { startMs: null, endMs: null };
     }
+
     if (range === 'thisMonth') {
         const now = new Date(nowMs);
+
         return {
             startMs: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
             endMs: nowMs,
         };
     }
+
     if (range === 'thisWeek') {
         const now = new Date(nowMs);
+
         const normalizedWeekStartDay = Number.isFinite(weekStartDay)
             ? Math.max(0, Math.min(6, Math.floor(weekStartDay as number)))
             : 1;
+
         const daysSinceStart = (now.getUTCDay() - normalizedWeekStartDay + 7) % 7;
+
         return {
             startMs: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysSinceStart),
             endMs: nowMs,
@@ -1478,6 +1591,7 @@ function resolvePowerCurveRangeWindow(
     }
 
     const days = POWER_CURVE_RANGE_DAYS[range as keyof typeof POWER_CURVE_RANGE_DAYS];
+
     return {
         startMs: nowMs - (days * DAY_MS),
         endMs: nowMs,
@@ -1492,6 +1606,7 @@ function samplePowerCurvePoints(points: readonly PowerCurvePoint[]): PowerCurveP
     const selectedIndexes = new Set<number>([0, points.length - 1]);
     POWER_CURVE_BENCHMARK_DURATIONS_SECONDS.forEach((duration) => {
         const index = points.findIndex(point => point.duration === duration);
+
         if (index >= 0) {
             selectedIndexes.add(index);
         }
@@ -1502,12 +1617,14 @@ function samplePowerCurvePoints(points: readonly PowerCurvePoint[]): PowerCurveP
     const logStart = Math.log(firstDuration);
     const logSpan = Math.log(lastDuration) - logStart;
     const targetCount = POWER_CURVE_MAX_STORED_POINTS;
+
     for (let slot = 1; selectedIndexes.size < targetCount && slot < targetCount - 1; slot += 1) {
         const targetDuration = Math.exp(logStart + ((logSpan * slot) / (targetCount - 1)));
         let closestIndex = 0;
         let closestDistance = Number.POSITIVE_INFINITY;
         points.forEach((point, index) => {
             const distance = Math.abs(Math.log(point.duration) - Math.log(targetDuration));
+
             if (distance < closestDistance) {
                 closestDistance = distance;
                 closestIndex = index;
@@ -1539,6 +1656,7 @@ function comparePowerCurveEvents(left: ResolvedPowerCurveEvent, right: ResolvedP
     if (left.startMs !== right.startMs) {
         return left.startMs - right.startMs;
     }
+
     return `${left.eventId || ''}`.localeCompare(`${right.eventId || ''}`);
 }
 
@@ -1548,19 +1666,23 @@ function buildPowerCurveRangeSnapshot(
     nowMs: number,
 ): DerivedPowerCurveRangeSnapshot {
     const rangeSourceEvents = sourceEvents.filter(event => isPowerCurveEventInWindow(event.startMs, window));
+
     const matchedEvents = rangeSourceEvents
         .map(event => event.source)
         .filter((event): event is ResolvedPowerCurveEvent => event !== null)
         .sort(comparePowerCurveEvents);
+
     const latestActivity = matchedEvents[matchedEvents.length - 1] || null;
     const bestPoints = buildPowerCurveEnvelope(matchedEvents.map(event => event.points));
     // Preserve the prior dashboard behavior: recent-best comparisons are anchored
     // to the latest usable activity in the selected range, not wall-clock now.
     const comparisonAnchorMs = latestActivity?.startMs ?? nowMs;
+
     const buildRecentWindow = (days: number): ResolvedPowerCurveEvent[] => matchedEvents.filter(event => (
         event.startMs >= comparisonAnchorMs - (days * DAY_MS)
         && event.startMs <= comparisonAnchorMs
     ));
+
     const recent30d = buildRecentWindow(30);
     const recent90d = buildRecentWindow(90);
 
@@ -1595,7 +1717,9 @@ export function buildPowerCurveMetricPayload(
         if (activity.startMs > nowMs) {
             return;
         }
+
         const resolved = resolvePowerCurveEvent(activity);
+
         if (resolved) {
             eventsByScope[resolved.discipline].push({
                 startMs: resolved.startMs,
@@ -1606,6 +1730,7 @@ export function buildPowerCurveMetricPayload(
 
     const buildScope = (scope: DerivedPowerCurveScope) => {
         const events = eventsByScope[scope];
+
         const ranges = {
             thisMonth: buildPowerCurveRangeSnapshot(events, resolvePowerCurveRangeWindow('thisMonth', nowMs), nowMs),
             '14d': buildPowerCurveRangeSnapshot(events, resolvePowerCurveRangeWindow('14d', nowMs), nowMs),
@@ -1617,13 +1742,16 @@ export function buildPowerCurveMetricPayload(
             '4y': buildPowerCurveRangeSnapshot(events, resolvePowerCurveRangeWindow('4y', nowMs), nowMs),
             all: buildPowerCurveRangeSnapshot(events, resolvePowerCurveRangeWindow('all', nowMs), nowMs),
         };
+
         const thisWeekByStartDay = Array.from({ length: 7 }, (_, day) => [
             `${day}`,
             buildPowerCurveRangeSnapshot(events, resolvePowerCurveRangeWindow('thisWeek', nowMs, day), nowMs),
         ] as const).reduce<Record<string, DerivedPowerCurveRangeSnapshot>>((result, [day, snapshot]) => {
             result[day] = snapshot;
+
             return result;
         }, {});
+
         return { ranges, thisWeekByStartDay };
     };
 
@@ -1663,22 +1791,27 @@ function buildTrainingCapacityImportedMetric(
             left.timeMs - right.timeMs
             || left.eventId.localeCompare(right.eventId)
         ));
+
     if (!sorted.length) {
         return null;
     }
 
     const latest = sorted[sorted.length - 1];
     let currentRunStartIndex = sorted.length - 1;
+
     while (currentRunStartIndex > 0) {
         const previous = sorted[currentRunStartIndex - 1];
+
         if (previous.value !== latest.value || previous.sourceKey !== latest.sourceKey) {
             break;
         }
+
         currentRunStartIndex -= 1;
     }
 
     const currentRun = sorted.slice(currentRunStartIndex);
     const previous = currentRunStartIndex > 0 ? sorted[currentRunStartIndex - 1] : null;
+
     const hasComparablePrevious = previous !== null
         && previous.sourceKey !== null
         && previous.sourceKey === latest.sourceKey
@@ -1708,9 +1841,11 @@ function isTrainingCapacitySessionDerivedFtp(
     const twentyMinutePoint = normalizePowerCurvePoints(
         resolveRawStatValue(eventData, POWER_CURVE_STAT_TYPE),
     ).points.find(point => point.duration === 1_200);
+
     if (!twentyMinutePoint) {
         return false;
     }
+
     return Math.round(twentyMinutePoint.power * TRAINING_CAPACITY_SESSION_FTP_FACTOR) === Math.round(ftp);
 }
 
@@ -1724,24 +1859,30 @@ function buildManualTrainingCapacityVo2References(
         observedAtMs: number;
         method: 'lab-test' | 'field-test';
     }>> = { running: [], cycling: [] };
+
     docs.forEach((doc) => {
         const record = (doc.data() || {}) as Partial<HealthSourceRecord>;
+
         if (record.kind !== HEALTH_SOURCE_RECORD_KINDS.PointMeasurement
             || record.source?.provider !== HEALTH_PROVIDERS.QuantifiedSelf
             || record.source.sourceRecordType !== MANUAL_HEALTH_SOURCE_RECORD_TYPE
             || !Array.isArray(record.metrics)) {
             return;
         }
+
         const observedAtMs = toMillis(record.endTimeMs);
+
         if (observedAtMs === null || observedAtMs > nowMs) return;
         record.metrics.forEach((storedEntry) => {
             let entry;
+
             try {
                 entry = decodeHealthMetricSportsLibData(storedEntry);
             } catch (error) {
                 if (error instanceof SportsLibDataValidationError) return;
                 throw error;
             }
+
             if (entry.kind !== 'value'
                 || entry.metricId !== HEALTH_METRIC_IDS.Vo2Max
                 || entry.aggregation !== MANUAL_HEALTH_AGGREGATION
@@ -1752,8 +1893,10 @@ function buildManualTrainingCapacityVo2References(
                 || entry.canonical.value <= 0) {
                 return;
             }
+
             const context = entry.native.qualifiers?.['context'];
             const method = entry.native.qualifiers?.['method'];
+
             if ((context !== 'running' && context !== 'cycling')
                 || !MANUAL_VO2_CONTEXTS.includes(context)
                 || (method !== 'lab_test' && method !== 'field_test')
@@ -1761,6 +1904,7 @@ function buildManualTrainingCapacityVo2References(
                 || entry.semanticVariant !== manualVo2SemanticVariant(context, method)) {
                 return;
             }
+
             candidates[context].push({
                 value: toRoundedNumber(entry.canonical.value, 1),
                 observedAtMs,
@@ -1772,18 +1916,24 @@ function buildManualTrainingCapacityVo2References(
     return (['running', 'cycling'] as const).reduce((result, discipline) => {
         const sortedCandidates = candidates[discipline]
             .sort((left, right) => left.observedAtMs - right.observedAtMs);
+
         const latest = sortedCandidates[sortedCandidates.length - 1];
+
         if (!latest) {
             result[discipline] = null;
+
             return result;
         }
+
         const comparison = imported[discipline]
             .filter(item => Math.abs(item.timeMs - latest.observedAtMs) <= TRAINING_CAPACITY_VO2_COMPARISON_MAX_GAP_MS)
             .sort((left, right) => {
                 const leftGap = Math.abs(left.timeMs - latest.observedAtMs);
                 const rightGap = Math.abs(right.timeMs - latest.observedAtMs);
+
                 return leftGap - rightGap || right.timeMs - left.timeMs;
             })[0];
+
         result[discipline] = {
             kind: 'vo2-max',
             value: latest.value,
@@ -1801,6 +1951,7 @@ function buildManualTrainingCapacityVo2References(
                 ),
             } : null,
         };
+
         return result;
     }, { running: null, cycling: null } as Record<
         DerivedPowerCurveScope,
@@ -1820,24 +1971,30 @@ export function buildTrainingCapacityMetricPayload(
         running: { ftpSetting: [], importedVo2Max: [] },
         cycling: { ftpSetting: [], importedVo2Max: [] },
     };
+
     let sourceEventCount = 0;
 
     activities.forEach((activity) => {
         const { discipline, activityData: eventData, startMs: timeMs } = activity;
+
         if (timeMs > nowMs || !POWER_CAPACITY_DISCIPLINES.includes(discipline as DerivedPowerCurveScope)) {
             return;
         }
+
         const powerDiscipline = discipline as DerivedPowerCurveScope;
         const sourceKey = resolveTrainingSourceKey(eventData, activity.eventData);
         const ftp = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataFTP.type));
         const vo2Max = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataVO2Max.type));
         const eventId = activity.eventId;
+
         if (ftp !== null && !isTrainingCapacitySessionDerivedFtp(eventData, ftp)) {
             observations[powerDiscipline].ftpSetting.push({ eventId, sourceKey, timeMs, value: ftp });
         }
+
         if (vo2Max !== null) {
             observations[powerDiscipline].importedVo2Max.push({ eventId, sourceKey, timeMs, value: vo2Max });
         }
+
         sourceEventCount += 1;
     });
 
@@ -1849,6 +2006,7 @@ export function buildTrainingCapacityMetricPayload(
         },
         nowMs,
     );
+
     const disciplines = (['running', 'cycling'] as const).map((discipline) => ({
         discipline,
         ftpSetting: buildTrainingCapacityImportedMetric('ftp-setting', observations[discipline].ftpSetting),
@@ -1889,15 +2047,19 @@ function summarizeTrainingPowerSystemsEnvelope(fit: ThreeDimensionalCapacityFit)
     const criticalPowerAnchorSeconds = new Set<number>(
         THREE_DIMENSIONAL_CAPACITY_CRITICAL_POWER_ANCHORS_SECONDS,
     );
+
     const maximumPowerAnchorSeconds = new Set<number>(
         THREE_DIMENSIONAL_CAPACITY_MAXIMUM_POWER_ANCHORS_SECONDS,
     );
+
     const criticalPowerPoints = fit.envelope.points.filter(
         point => criticalPowerAnchorSeconds.has(point.durationSeconds),
     );
+
     const maximumPowerPoints = fit.envelope.points.filter(
         point => maximumPowerAnchorSeconds.has(point.durationSeconds),
     );
+
     return {
         criticalPowerAnchorCount: criticalPowerPoints.length,
         earlyCriticalPowerAnchorCount: criticalPowerPoints.filter(
@@ -1928,10 +2090,13 @@ function summarizeUnstableWPrimeCandidates(fit: ThreeDimensionalCapacityFit): {
             maximumJoules: null,
         };
     }
+
     const candidates = Array.isArray(fit.diagnostics?.criticalPowerCandidates)
         ? fit.diagnostics.criticalPowerCandidates
         : [];
+
     const wPrimeValues = candidates.map((candidate) => candidate?.wPrimeJoules);
+
     if (
         wPrimeValues.length !== 3 ||
         wPrimeValues.some(
@@ -1940,6 +2105,7 @@ function summarizeUnstableWPrimeCandidates(fit: ThreeDimensionalCapacityFit): {
     ) {
         return null;
     }
+
     return {
         count: wPrimeValues.length,
         minimumJoules: Math.min(...(wPrimeValues as number[])),
@@ -1955,7 +2121,9 @@ function resolveUtcDateKeyDayMs(dateKey: string | null): number | null {
     if (!dateKey) {
         return null;
     }
+
     const parsed = Date.parse(`${dateKey}T00:00:00.000Z`);
+
     return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -1964,17 +2132,22 @@ function prepareTrainingPowerSystemsCandidate(
     poolGenericRoadPairs: boolean,
 ): TrainingPowerSystemsCandidate | null {
     const activityType = resolveCompatibleActivityType(activity.activityData.type);
+
     if (!activityType) {
         return null;
     }
+
     const modelActivityType = poolGenericRoadPairs
         ? resolveTrainingPowerSystemsModelActivityType(activityType) as ActivityTypes
         : activityType;
+
     const sourceId = `${activity.activityId || ''}`.trim();
+
     const points = filterPowerCurvePointsByMaxDuration(
         normalizePowerCurvePoints(resolveRawStatValue(activity.activityData, POWER_CURVE_STAT_TYPE)).points,
         resolvePowerCurveDurationSeconds(activity.activityData),
     );
+
     return {
         activityType,
         modelActivityType,
@@ -2000,6 +2173,7 @@ function serializeTrainingPowerSystemsComponent(
         && (component.value as number) > 0
         ? component.value
         : null;
+
     if (
         (component.status === 'ready' && (value === null || component.reason !== null))
         || (
@@ -2013,6 +2187,7 @@ function serializeTrainingPowerSystemsComponent(
             value: null,
         };
     }
+
     return {
         status: component.status,
         reason: component.reason,
@@ -2035,12 +2210,14 @@ function isTrainingPowerSystemsFitContractConsistent(
     ) {
         return false;
     }
+
     if (fit.status === 'ready') {
         return fit.reason === null
             && criticalPower.status === 'ready'
             && wPrime.status === 'ready'
             && maximumPower.status === 'ready';
     }
+
     if (fit.status === 'partial') {
         if (fit.reason === 'unstable-w-prime-fit') {
             return criticalPower.status === 'ready'
@@ -2049,6 +2226,7 @@ function isTrainingPowerSystemsFitContractConsistent(
                 && maximumPower.status === 'insufficient-evidence'
                 && maximumPower.reason === fit.reason;
         }
+
         const expectedMaximumPowerStatus =
             fit.reason === 'insufficient-maximum-power-range'
                 ? 'insufficient-evidence'
@@ -2057,13 +2235,16 @@ function isTrainingPowerSystemsFitContractConsistent(
                     : fit.reason === 'unstable-maximum-power-fit'
                         ? 'unstable'
                         : null;
+
         return fit.reason !== null
             && criticalPower.status === 'ready'
             && wPrime.status === 'ready'
             && maximumPower.status === expectedMaximumPowerStatus
             && maximumPower.reason === fit.reason;
     }
+
     const expectedComponentStatus = fit.status;
+
     return fit.reason !== null
         && criticalPower.status === expectedComponentStatus
         && wPrime.status === expectedComponentStatus
@@ -2081,12 +2262,16 @@ function serializeTrainingPowerSystemsFit(
     const criticalPower = serializeTrainingPowerSystemsComponent(
         fit.criticalPower,
     );
+
     const wPrime = serializeTrainingPowerSystemsComponent(fit.wPrime);
+
     const maximumPower = serializeTrainingPowerSystemsComponent(
         fit.maximumPower,
     );
+
     const envelopeSummary = summarizeTrainingPowerSystemsEnvelope(fit);
     const wPrimeCandidates = summarizeUnstableWPrimeCandidates(fit);
+
     const hasInvalidFitContract =
         wPrimeCandidates === null ||
         !isTrainingPowerSystemsFitContractConsistent(
@@ -2097,11 +2282,13 @@ function serializeTrainingPowerSystemsFit(
             wPrime,
             maximumPower,
         );
+
     const invalidComponent: DerivedTrainingPowerSystemsComponent = {
         status: 'invalid-input',
         reason: 'invalid-source',
         value: null,
     };
+
     return {
         effectiveDayMs,
         status: hasInvalidFitContract ? 'invalid-input' : fit.status,
@@ -2188,13 +2375,16 @@ export function buildLegacyTrainingPowerSystemsMetricPayload(
     fitCapacityModel: ThreeDimensionalCapacityFitter = fitThreeDimensionalCapacityModel,
 ): DerivedMetricBuildResult<DerivedTrainingPowerSystemsLegacyPolicy1Sidecar> {
     const legacyTypes = new Set<string>(DERIVED_TRAINING_POWER_SYSTEMS_LEGACY_POLICY1_ACTIVITY_TYPES);
+
     const result = buildTrainingPowerSystemsMetricPayloadForPolicy(
         activities.filter(activity => legacyTypes.has(resolveCompatibleActivityType(activity.activityData.type) || '')),
         nowMs,
         fitCapacityModel,
         1,
     );
+
     const maximumHistoryPoints = DERIVED_TRAINING_POWER_SYSTEMS_HISTORY_DAYS + 1;
+
     if (
         result.payload.activityTypes.length > legacyTypes.size
         || result.payload.activityTypes.some(entry => entry.history.length > maximumHistoryPoints)
@@ -2202,6 +2392,7 @@ export function buildLegacyTrainingPowerSystemsMetricPayload(
     ) {
         throw new Error('Legacy power-system sidecar exceeds its fixed storage bounds.');
     }
+
     return result;
 }
 
@@ -2214,9 +2405,11 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
     const resolveModelActivityType = (activityType: ActivityTypes): ActivityTypes => policyVersion === 2
         ? resolveTrainingPowerSystemsModelActivityType(activityType) as ActivityTypes
         : activityType;
+
     const asOfDayMs = resolveUtcDayStartMs(nowMs);
     const historyStartDayMs = asOfDayMs - (DERIVED_TRAINING_POWER_SYSTEMS_HISTORY_DAYS * DAY_MS);
     const earliestInputDayMs = historyStartDayMs - (DERIVED_TRAINING_POWER_SYSTEMS_WINDOW_DAYS * DAY_MS);
+
     const candidates = activities
         .filter(activity => (
             Number.isFinite(activity.startDayMs)
@@ -2232,6 +2425,7 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
             || left.sourceId.localeCompare(right.sourceId)
             || left.eventId.localeCompare(right.eventId)
         ));
+
     const discoveredActivityTypes = [...new Set(
         candidates
             .filter(candidate => (
@@ -2241,6 +2435,7 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
             ))
             .map(candidate => candidate.activityType),
     )].sort((left, right) => left.localeCompare(right));
+
     const fitCache = new Map<string, DerivedTrainingPowerSystemsSnapshot>();
 
     const fitForActivityTypeAndDay = (
@@ -2250,10 +2445,13 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
         const modelActivityType = resolveModelActivityType(activityType);
         const cacheKey = `${modelActivityType}\u0000${effectiveDayMs}`;
         const cached = fitCache.get(cacheKey);
+
         if (cached) {
             return { ...cached, activityType };
         }
+
         const windowStartDayMs = effectiveDayMs - (DERIVED_TRAINING_POWER_SYSTEMS_WINDOW_DAYS * DAY_MS);
+
         const curves = candidates
             .filter(candidate => (
                 candidate.modelActivityType === modelActivityType
@@ -2262,23 +2460,28 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
                 && candidate.startDayMs < effectiveDayMs
             ))
             .map(candidate => candidate.datedCurve as DatedActivityPowerCurve);
+
         const snapshot = serializeTrainingPowerSystemsFit(
             fitCapacityModel(curves, { effectiveDate: resolveUtcDateKey(effectiveDayMs) }),
             modelActivityType,
             effectiveDayMs,
         );
+
         fitCache.set(cacheKey, snapshot);
+
         return { ...snapshot, activityType };
     };
 
     const activityTypes: DerivedTrainingPowerSystemsActivityType[] = discoveredActivityTypes.map((activityType) => {
         const modelActivityType = resolveModelActivityType(activityType);
         const currentWindowStartDayMs = asOfDayMs - (DERIVED_TRAINING_POWER_SYSTEMS_WINDOW_DAYS * DAY_MS);
+
         const currentCandidates = candidates.filter(candidate => (
             candidate.modelActivityType === modelActivityType
             && candidate.startDayMs >= currentWindowStartDayMs
             && candidate.startDayMs < asOfDayMs
         ));
+
         const effectiveDays = [...new Set([
             ...candidates
                 .filter(candidate => (
@@ -2290,7 +2493,9 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
                 .map(candidate => candidate.startDayMs),
             asOfDayMs,
         ])].sort((left, right) => left - right);
+
         const current = fitForActivityTypeAndDay(activityType, asOfDayMs);
+
         return {
             activityType,
             current,
@@ -2306,7 +2511,9 @@ function buildTrainingPowerSystemsMetricPayloadForPolicy<TPolicy extends 1 | 2>(
             },
         };
     });
+
     const discoveredModelActivityTypes = new Set(discoveredActivityTypes.map(resolveModelActivityType));
+
     const sourceEventCount = new Set(
         candidates
             .filter(candidate => discoveredModelActivityTypes.has(candidate.modelActivityType))
@@ -2335,13 +2542,16 @@ function resolveTrainingSourceKey(
   parentEventData: Record<string, unknown> = {},
 ): string | null {
   const creatorValue = activityData.creator || parentEventData.creator;
+
   const creator = creatorValue && typeof creatorValue === 'object' && !Array.isArray(creatorValue)
     ? creatorValue as Record<string, unknown>
     : {};
+
   const normalize = (value: unknown): string => toSafeString(value)
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase();
+
   const provider = [
     activityData.sourceServiceName || parentEventData.sourceServiceName,
     activityData.serviceName || parentEventData.serviceName,
@@ -2350,6 +2560,7 @@ function resolveTrainingSourceKey(
   ]
     .map(normalize)
     .find(Boolean) || '';
+
   const device = [creator.name, creator.deviceName, creator.productName]
     .map(normalize)
     .find(Boolean) || '';
@@ -2363,6 +2574,7 @@ function resolveTrainingSourceKey(
   if (!provider || device === provider || device.startsWith(`${provider} `)) {
     return device;
   }
+
   return `${provider} / ${device}`;
 }
 
@@ -2399,10 +2611,13 @@ export function buildTrainingSummaryMetricPayload(
     activities.forEach((activity) => {
         const eventData = activity.activityData;
         const discipline = activity.discipline;
+
         if (!discipline) {
             return;
         }
+
         const eventDayMs = activity.startDayMs;
+
         if (activity.startMs > nowMs || eventDayMs < baselineStartDayMs || eventDayMs > asOfDayMs) {
             return;
         }
@@ -2416,6 +2631,7 @@ export function buildTrainingSummaryMetricPayload(
         window.easySeconds += intensity?.easySeconds || 0;
         window.moderateSeconds += intensity?.moderateSeconds || 0;
         window.hardSeconds += intensity?.hardSeconds || 0;
+
         if (context) {
             addTrainingContextMetrics(window.contexts, eventData, context);
         }
@@ -2425,6 +2641,7 @@ export function buildTrainingSummaryMetricPayload(
 
     const disciplines: DerivedTrainingDisciplineSummary[] = TRAINING_DISCIPLINES.map((discipline) => {
         const accumulator = accumulators[discipline];
+
         return {
             discipline,
             current28d: buildTrainingSummaryWindow(accumulator.current, currentStartDayMs, asOfDayMs),
@@ -2466,23 +2683,30 @@ const TRAINING_EXPLANATION_SPORT_BUCKETS: readonly DerivedTrainingExplanationSpo
 
 function resolveCanonicalActivityType(value: unknown): string | null {
     const raw = toSafeString(value).trim();
+
     if (!raw) {
         return null;
     }
+
     return (ActivityTypes as Record<string, string>)[raw] || raw;
 }
 
 function resolveTrainingExplanationSportBucket(activityType: unknown): DerivedTrainingExplanationSportBucket {
     const discipline = resolveTrainingDisciplineFromActivityType(activityType);
+
     if (discipline) {
         return discipline;
     }
+
     const canonicalType = resolveCanonicalActivityType(activityType);
+
     if (!canonicalType) {
         return 'unclassified';
     }
+
     try {
         const group = ActivityTypesHelper.getActivityGroupForActivityType(canonicalType as ActivityTypes);
+
         // Resolve the metadata here as a defensive validation that the persisted
         // activity belongs to a sports-lib activity group. Curated groups above
         // remain distinct; every other known group is intentionally "Other".
@@ -2492,9 +2716,11 @@ function resolveTrainingExplanationSportBucket(activityType: unknown): DerivedTr
     } catch {
         // Unknown provider activity strings belong in explicit unclassified coverage.
     }
+
     if ((Object.values(ActivityTypes) as string[]).includes(canonicalType)) {
         return 'other';
     }
+
     return 'unclassified';
 }
 
@@ -2502,9 +2728,11 @@ function getTrainingExplanationSportLabel(bucket: DerivedTrainingExplanationSpor
     if (bucket === 'other') {
         return 'Other';
     }
+
     if (bucket === 'unclassified') {
         return 'Unclassified';
     }
+
     return getTrainingSportDefinition(bucket)?.label || bucket;
 }
 
@@ -2524,10 +2752,13 @@ function buildTrainingExplanationCoverage(
 
 function median(values: readonly number[]): number | null {
     const finiteValues = values.filter(Number.isFinite).sort((left, right) => left - right);
+
     if (!finiteValues.length) {
         return null;
     }
+
     const middle = Math.floor(finiteValues.length / 2);
+
     return finiteValues.length % 2 === 0
         ? (finiteValues[middle - 1] + finiteValues[middle]) / 2
         : finiteValues[middle];
@@ -2535,15 +2766,19 @@ function median(values: readonly number[]): number | null {
 
 function medianNullable(values: readonly (number | null)[], precision = 2): number | null {
     const value = median(values.flatMap(item => item === null ? [] : [item]));
+
     return value === null ? null : toRoundedNumber(value, precision);
 }
 
 function resolveTrainingExplanationDurationSeconds(activity: DerivedTrainingActivitySource): number | null {
     const statDuration = toFinitePositiveNumber(resolveRawStatNumericValue(activity.activityData, DataDuration.type));
+
     if (statDuration !== null) {
         return statDuration;
     }
+
     const endMs = toMillis(activity.activityData.endDate);
+
     return endMs !== null && endMs > activity.startMs ? (endMs - activity.startMs) / 1000 : null;
 }
 
@@ -2556,12 +2791,16 @@ function buildTrainingExplanationRhythm(
     const disciplineActivities = activities.filter(
         activity => resolveTrainingDisciplineFromActivityType(activity.activityData.type) === discipline,
     );
+
     const activeDays = new Set(disciplineActivities.map(activity => activity.startDayMs));
+
     const activeWeeks = new Set(disciplineActivities.map(
         activity => Math.floor((activity.startDayMs - windowStartDayMs) / (7 * DAY_MS)),
     ));
+
     let longestInactivityGapDays = 0;
     let currentGapDays = 0;
+
     for (let dayMs = windowStartDayMs; dayMs <= windowEndDayMs; dayMs += DAY_MS) {
         if (activeDays.has(dayMs)) {
             currentGapDays = 0;
@@ -2570,10 +2809,13 @@ function buildTrainingExplanationRhythm(
             longestInactivityGapDays = Math.max(longestInactivityGapDays, currentGapDays);
         }
     }
+
     const durations = disciplineActivities.flatMap((activity) => {
         const durationSeconds = resolveTrainingExplanationDurationSeconds(activity);
+
         return durationSeconds === null ? [] : [durationSeconds];
     });
+
     return {
         discipline,
         sessionCount: disciplineActivities.length,
@@ -2594,6 +2836,7 @@ function buildTrainingExplanationSportLoads(
         loadActivityCount: number;
         trainingStressScore: number;
     }>();
+
     TRAINING_EXPLANATION_SPORT_BUCKETS.forEach(bucket => accumulators.set(bucket, {
         activityCount: 0,
         loadActivityCount: 0,
@@ -2604,17 +2847,21 @@ function buildTrainingExplanationSportLoads(
         const accumulator = accumulators.get(bucket)!;
         accumulator.activityCount += 1;
         const load = resolveTrainingExplanationActivityLoad(activity);
+
         if (load !== null) {
             accumulator.loadActivityCount += 1;
             accumulator.trainingStressScore += load;
         }
     });
+
     const totalCoveredLoad = [...accumulators.values()].reduce(
         (sum, item) => sum + item.trainingStressScore,
         0,
     );
+
     return TRAINING_EXPLANATION_SPORT_BUCKETS.map((bucket) => {
         const accumulator = accumulators.get(bucket)!;
+
         return {
             sport: bucket,
             label: getTrainingExplanationSportLabel(bucket),
@@ -2645,20 +2892,27 @@ function buildTrainingExplanationWindow(
     const windowEvents = parentEvents.filter(
         event => event.startDayMs >= windowStartDayMs && event.startDayMs <= windowEndDayMs,
     );
+
     const windowActivities = activities.filter(
         activity => activity.startDayMs >= windowStartDayMs && activity.startDayMs <= windowEndDayMs,
     );
+
     const parentLoads = windowEvents.flatMap((event) => {
         const load = resolveTrainingStressScore(event.eventData);
+
         return load === null ? [] : [load];
     });
+
     const childLoads = windowActivities.flatMap((activity) => {
         const load = resolveTrainingExplanationActivityLoad(activity);
+
         return load === null ? [] : [load];
     });
+
     const classifiedActivityCount = windowActivities.filter(
         activity => resolveTrainingExplanationSportBucket(activity.activityData.type) !== 'unclassified',
     ).length;
+
     return {
         periodDays: TRAINING_EXPLANATION_WINDOW_DAYS,
         windowStartDayMs,
@@ -2695,6 +2949,7 @@ function buildMedianTrainingExplanationWindowMetrics(
     const medianNumber = (selector: (window: DerivedTrainingExplanationWindow) => number): number => (
         toRoundedNumber(median(windows.map(selector)) || 0, 2)
     );
+
     const buildCoverage = (
         selector: (window: DerivedTrainingExplanationWindow) => DerivedTrainingExplanationLoadCoverage,
     ): DerivedTrainingExplanationLoadCoverage => ({
@@ -2704,6 +2959,7 @@ function buildMedianTrainingExplanationWindowMetrics(
         unclassifiedCount: medianNumber(window => selector(window).unclassifiedCount),
         ratio: toRoundedNumber(median(windows.map(window => selector(window).ratio)) || 0, 4),
     });
+
     return {
         parentEventCount: medianNumber(window => window.parentEventCount),
         parentLoadEventCount: medianNumber(window => window.parentLoadEventCount),
@@ -2748,40 +3004,54 @@ export function buildTrainingExplanationMetricPayload(
     nowMs = Date.now(),
 ): DerivedMetricBuildResult<DerivedTrainingExplanationMetricPayload> {
     const asOfDayMs = resolveUtcDayStartMs(nowMs);
+
     const earliestDayMs = asOfDayMs
         - (((TRAINING_EXPLANATION_BASELINE_BLOCK_COUNT + 1) * TRAINING_EXPLANATION_WINDOW_DAYS - 1) * DAY_MS);
+
     const parentEvents = eventDocs.flatMap((doc): TrainingExplanationParentEvent[] => {
         const eventData = (doc.data() || {}) as Record<string, unknown>;
         const startMs = toMillis(eventData.startDate);
+
         if (isMergedEvent(eventData) || startMs === null || startMs > nowMs) {
             return [];
         }
+
         const startDayMs = resolveUtcDayStartMs(startMs);
+
         return startDayMs < earliestDayMs || startDayMs > asOfDayMs
             ? []
             : [{ eventId: `${doc.id || ''}`.trim(), eventData, startMs, startDayMs }];
     });
+
     const eligibleActivities = activities.filter(
         activity => activity.startMs <= nowMs && activity.startDayMs >= earliestDayMs && activity.startDayMs <= asOfDayMs,
     );
+
     const buildBlock = (blockIndex: number): DerivedTrainingExplanationWindow => {
         const windowEndDayMs = asOfDayMs - (blockIndex * TRAINING_EXPLANATION_WINDOW_DAYS * DAY_MS);
         const windowStartDayMs = windowEndDayMs - ((TRAINING_EXPLANATION_WINDOW_DAYS - 1) * DAY_MS);
+
         return buildTrainingExplanationWindow(parentEvents, eligibleActivities, windowStartDayMs, windowEndDayMs);
     };
+
     const current = buildBlock(0);
+
     const baselineBlocks = Array.from(
         { length: TRAINING_EXPLANATION_BASELINE_BLOCK_COUNT },
         (_, index) => buildBlock(index + 1),
     );
+
     const currentParentLoad = current.parentTrainingStressScore;
+
     const currentParentById = parentEvents
         .filter(event => event.startDayMs >= current.windowStartDayMs && event.startDayMs <= current.windowEndDayMs)
         .flatMap((event): DerivedTrainingExplanationContributor[] => {
             const load = resolveTrainingStressScore(event.eventData);
+
             if (load === null) {
                 return [];
             }
+
             return [{
                 eventId: event.eventId,
                 label: toSafeString(event.eventData.name).trim() || null,
@@ -2831,17 +3101,21 @@ function resolveTrainingDurabilityScope(
     activity: DerivedTrainingActivitySource,
 ): DerivedTrainingDurabilityScope | null {
     const durabilityPolicy = resolveTrainingSportContextFromActivityType(activity.activityData.type)?.durabilityPolicy;
+
     if (!durabilityPolicy || durabilityPolicy === 'omit') {
         return null;
     }
+
     if (activity.discipline === 'running' || activity.discipline === 'cycling') {
         return activity.discipline;
     }
+
     if (activity.discipline === 'swimming') {
         return resolveTrainingSwimEnvironment(activity.activityData.type) === 'open-water'
             ? 'open-water-swimming'
             : 'pool-swimming';
     }
+
     return null;
 }
 
@@ -2852,17 +3126,22 @@ function resolveDurabilityContext(
 ): DerivedTrainingDurabilityContext | null {
     const outputSource = toSafeString(raw.outputSource).trim();
     const outputUnit = toSafeString(raw.outputUnit).trim();
+
     if (!outputSource || !outputUnit) {
         return null;
     }
+
     const rawContext = raw.context && typeof raw.context === 'object' && !Array.isArray(raw.context)
         ? raw.context as Record<string, unknown>
         : {};
+
     const poolLengthMeters = toFinitePositiveNumber(evidence.poolLengthMeters)
         ?? toFinitePositiveNumber(rawContext.poolLengthMeters);
+
     const stroke = toSafeString(evidence.stroke || rawContext.stroke).trim() || null;
     const normalizedPoolLength = scope === 'pool-swimming' ? poolLengthMeters : null;
     const normalizedStroke = scope === 'pool-swimming' ? stroke : null;
+
     const contextKey = [
         scope,
         outputSource,
@@ -2870,6 +3149,7 @@ function resolveDurabilityContext(
         normalizedPoolLength === null ? '-' : toRoundedNumber(normalizedPoolLength, 3),
         normalizedStroke || '-',
     ].join('|');
+
     return {
         contextKey,
         scope,
@@ -2885,10 +3165,13 @@ function parsePersistedDurabilityEvidence(
 ): ParsedDurabilityEvidence | null {
     const rawValue = resolveRawStatValue(activity.activityData, DataDurabilityEvidence.type);
     const raw = normalizeDurabilityEvidenceValue(rawValue);
+
     if (!raw) {
         return null;
     }
+
     const sportContext = resolveTrainingSportContextFromActivityType(activity.activityData.type);
+
     if (
         sportContext?.durabilityPolicy === 'unsupported-context'
         && (raw.eligibility.eligible || raw.eligibility.reason !== 'unsupported-context')
@@ -2897,19 +3180,26 @@ function parsePersistedDurabilityEvidence(
         // type. Do not surface that legacy gravity evidence while reparsing.
         return null;
     }
+
     const evidence = raw.evidence
         ? raw.evidence as unknown as Record<string, unknown>
         : {};
+
     const scope = resolveTrainingDurabilityScope(activity);
+
     if (!scope || raw.discipline !== scope) {
         return null;
     }
+
     const context = resolveDurabilityContext(raw as unknown as Record<string, unknown>, evidence, scope);
+
     if (!context) {
         return null;
     }
+
     const kind = raw.evidence?.kind || null;
     const eligible = raw.eligibility.eligible && raw.evidence !== null;
+
     return {
         context,
         durationSeconds: raw.durationSeconds,
@@ -2955,10 +3245,12 @@ export function aggregatePersistedTrainingDurability(
         isClassifiedTrainingActivitySource(activity)
         && resolveTrainingDurabilityScope(activity) !== null
     ));
+
     const parsedByActivity = candidateActivities.map(activity => ({
         activity,
         parsed: parsePersistedDurabilityEvidence(activity),
     }));
+
     const parsed = parsedByActivity.flatMap(item => item.parsed ? [item.parsed] : []);
     const eligible = parsed.filter(item => item.eligible);
     const exclusions = new Map<string, number>();
@@ -2972,6 +3264,7 @@ export function aggregatePersistedTrainingDurability(
         rows.push(item);
         evidenceByContext.set(item.context.contextKey, rows);
     });
+
     return {
         coverage: {
             candidateActivityCount: candidateActivities.length,
@@ -3004,6 +3297,7 @@ function buildTrainingDurabilityWindow(
         && activity.startDayMs >= windowStartDayMs
         && activity.startDayMs <= windowEndDayMs
     ));
+
     return {
         periodDays,
         windowStartDayMs,
@@ -3018,6 +3312,7 @@ function buildMedianTrainingDurabilityMetrics(
     const medianCount = (selector: (window: DerivedTrainingDurabilityWindow) => number): number => (
         toRoundedNumber(median(windows.map(selector)) || 0, 2)
     );
+
     const exclusionReasons = new Set(windows.flatMap(window => window.coverage.exclusions.map(item => item.reason)));
     const summariesByKey = new Map<string, DerivedTrainingDurabilityContextSummary[]>();
     windows.forEach(window => window.summaries.forEach((summary) => {
@@ -3025,6 +3320,7 @@ function buildMedianTrainingDurabilityMetrics(
         rows.push(summary);
         summariesByKey.set(summary.context.contextKey, rows);
     }));
+
     return {
         coverage: {
             candidateActivityCount: medianCount(window => window.coverage.candidateActivityCount),
@@ -3045,12 +3341,15 @@ function buildMedianTrainingDurabilityMetrics(
                 ...summaries.map(summary => summary.sampleCount),
                 ...Array.from({ length: windows.length - summaries.length }, () => 0),
             ]) || 0, 2);
+
             const hasUsualEvidence = summaries.length >= 2
                 && summaries.reduce((sum, summary) => sum + summary.sampleCount, 0) >= 2;
+
             const usualMedian = (
                 selector: (summary: DerivedTrainingDurabilityContextSummary) => number | null,
                 precision = 2,
             ): number | null => hasUsualEvidence ? medianNullable(summaries.map(selector), precision) : null;
+
             return {
                 context: summaries[0].context,
                 sampleCount,
@@ -3075,9 +3374,11 @@ function buildTrainingDurabilitySupportingEvents(
         .filter(activity => activity.startMs <= nowMs && activity.startDayMs >= currentStartDayMs)
         .flatMap((activity) => {
             const evidence = parsePersistedDurabilityEvidence(activity);
+
             if (!evidence?.eligible) {
                 return [];
             }
+
             return [{
                 activityId: activity.activityId,
                 eventId: activity.eventId,
@@ -3102,6 +3403,7 @@ export function buildTrainingDurabilityMetricPayload(
 ): DerivedMetricBuildResult<DerivedTrainingDurabilityMetricPayload> {
     const asOfDayMs = resolveUtcDayStartMs(nowMs);
     const currentWeekStartMs = resolveUtcWeekStartMs(asOfDayMs);
+
     const scopeComparisons = ([
         'running',
         'cycling',
@@ -3109,9 +3411,11 @@ export function buildTrainingDurabilityMetricPayload(
         'open-water-swimming',
     ] as const).map((scope) => {
         const scopedActivities = activities.filter(activity => resolveTrainingDurabilityScope(activity) === scope);
+
         const buildBlock = (blockIndex: number): DerivedTrainingDurabilityWindow => {
             const windowEndDayMs = asOfDayMs - (blockIndex * TRAINING_DURABILITY_WINDOW_DAYS * DAY_MS);
             const windowStartDayMs = windowEndDayMs - ((TRAINING_DURABILITY_WINDOW_DAYS - 1) * DAY_MS);
+
             return buildTrainingDurabilityWindow(
                 scopedActivities,
                 TRAINING_DURABILITY_WINDOW_DAYS,
@@ -3120,14 +3424,18 @@ export function buildTrainingDurabilityMetricPayload(
                 nowMs,
             );
         };
+
         const current = buildBlock(0);
+
         const baselineBlocks = Array.from(
             { length: TRAINING_DURABILITY_BASELINE_BLOCK_COUNT },
             (_, index) => buildBlock(index + 1),
         );
+
         const weeks = Array.from({ length: TRAINING_DURABILITY_WEEKLY_POINT_COUNT }, (_, index) => {
             const weekStartDayMs = currentWeekStartMs
                 - ((TRAINING_DURABILITY_WEEKLY_POINT_COUNT - index - 1) * 7 * DAY_MS);
+
             return buildTrainingDurabilityWindow(
                 scopedActivities,
                 7,
@@ -3136,6 +3444,7 @@ export function buildTrainingDurabilityMetricPayload(
                 nowMs,
             );
         });
+
         return {
             scope,
             current,
@@ -3149,8 +3458,10 @@ export function buildTrainingDurabilityMetricPayload(
             ),
         };
     });
+
     const earliestBaselineDayMs = asOfDayMs
         - (((TRAINING_DURABILITY_BASELINE_BLOCK_COUNT + 1) * TRAINING_DURABILITY_WINDOW_DAYS - 1) * DAY_MS);
+
     return {
         sourceEventCount: activities.filter(
             activity => resolveTrainingDurabilityScope(activity) !== null
@@ -3230,23 +3541,30 @@ export function normalizeTrainingBuildBenchmarkSelection(value: unknown): Traini
     if (!value || typeof value !== 'object') {
         return null;
     }
+
     const raw = value as Partial<TrainingBuildBenchmarkSelection>;
     const durationWeeks = Number(raw.durationWeeks);
+
     if (!isTrainingBuildDurationWeeks(durationWeeks)) {
         return null;
     }
+
     if (raw.mode === 'event') {
         const eventId = normalizeTrainingBuildEventId(raw.eventId);
+
         return eventId
             ? { mode: 'event', durationWeeks, eventId }
             : null;
     }
+
     if (raw.mode === 'period') {
         const endDayMs = normalizeTrainingBuildPeriodEndDayMs(raw.endDayMs);
+
         return endDayMs === null
             ? null
             : { mode: 'period', durationWeeks, endDayMs };
     }
+
     return null;
 }
 
@@ -3256,9 +3574,11 @@ export function resolveTrainingBuildBenchmarkSelections(
     const settings = value && typeof value === 'object'
         ? value as Record<string, unknown>
         : {};
+
     const trainingSettings = settings.trainingSettings && typeof settings.trainingSettings === 'object'
         ? settings.trainingSettings as Record<string, unknown>
         : {};
+
     const rawBenchmarks = trainingSettings.buildBenchmarks && typeof trainingSettings.buildBenchmarks === 'object'
         ? trainingSettings.buildBenchmarks as Record<string, unknown>
         : {};
@@ -3268,10 +3588,13 @@ export function resolveTrainingBuildBenchmarkSelections(
             if (!hasTrainingSportCapability(discipline, 'best-build')) {
                 return benchmarks;
             }
+
             const selection = normalizeTrainingBuildBenchmarkSelection(rawBenchmarks[discipline]);
+
             if (selection) {
                 benchmarks[discipline] = selection;
             }
+
             return benchmarks;
         },
         {},
@@ -3284,11 +3607,14 @@ export function isRaceTaggedEvent(eventData: Record<string, unknown>): boolean {
 
 function resolveTrainingBuildActivityDurationSeconds(eventData: Record<string, unknown>): number | null {
     const statDuration = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataDuration.type));
+
     if (statDuration !== null) {
         return statDuration;
     }
+
     const startMs = toMillis(eventData.startDate);
     const endMs = toMillis(eventData.endDate);
+
     return startMs !== null && endMs !== null && endMs > startMs
         ? (endMs - startMs) / 1000
         : null;
@@ -3297,6 +3623,7 @@ function resolveTrainingBuildActivityDurationSeconds(eventData: Record<string, u
 function resolveTrainingSwimEnvironment(activityType: unknown): DerivedTrainingSwimEnvironment {
     const canonicalType = (ActivityTypes as Record<string, string>)[toSafeString(activityType).trim()]
         || toSafeString(activityType).trim();
+
     return canonicalType === ActivityTypes.OpenWaterSwimming ? 'open-water' : 'pool';
 }
 
@@ -3311,6 +3638,7 @@ function addTrainingBuildEventToWindow(
     accumulator.activeWeekBuckets.add(Math.floor((startDayMs - windowStartDayMs) / (7 * DAY_MS)));
 
     const durationSeconds = resolveTrainingBuildActivityDurationSeconds(eventData);
+
     if (durationSeconds !== null) {
         accumulator.durationSeconds += durationSeconds;
         accumulator.longestActivityDurationSeconds = Math.max(
@@ -3327,18 +3655,21 @@ function addTrainingBuildEventToWindow(
         )) ?? (event.discipline === 'swimming'
             ? toFiniteNumber(resolveRawStatNumericValue(eventData, DataDistance.type))
             : null);
+
     if (distanceMeters !== null && distanceMeters >= 0) {
         accumulator.distanceMeters += distanceMeters;
         accumulator.distanceEventCount += 1;
     }
 
     const trainingStressScore = resolveTrainingStressScore(eventData);
+
     if (trainingStressScore !== null && trainingStressScore >= 0) {
         accumulator.trainingStressScore += trainingStressScore;
         accumulator.trainingStressScoreEventCount += 1;
     }
 
     const intensity = sportContext?.intensityPolicy === 'zones' ? resolveRecordedIntensity(eventData) : null;
+
     if (intensity) {
         accumulator.easySeconds += intensity.easySeconds;
         accumulator.moderateSeconds += intensity.moderateSeconds;
@@ -3348,6 +3679,7 @@ function addTrainingBuildEventToWindow(
 
     if (event.discipline === 'swimming' && distanceMeters !== null && distanceMeters > 0) {
         const paceSecondsPer100m = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataSwimPaceAvg.type));
+
         if (paceSecondsPer100m !== null) {
             if (resolveTrainingSwimEnvironment(event.activityData.type) === 'open-water') {
                 accumulator.openWaterWeightedPaceSeconds += paceSecondsPer100m * distanceMeters;
@@ -3360,6 +3692,7 @@ function addTrainingBuildEventToWindow(
             }
         }
     }
+
     if (sportContext) {
         addTrainingContextMetrics(accumulator.contexts, eventData, sportContext);
     }
@@ -3373,13 +3706,16 @@ function buildTrainingBuildWindow(
     asOfMs: number,
 ): DerivedTrainingBuildWindow {
     const accumulator = createTrainingBuildWindowAccumulator();
+
     const windowEvents = events.filter((event) => (
             event.startMs <= asOfMs
             && event.startDayMs >= windowStartDayMs
             && event.startDayMs <= windowEndDayMs
     ));
+
     windowEvents.forEach(event => addTrainingBuildEventToWindow(accumulator, event, windowStartDayMs));
     const durability = aggregatePersistedTrainingDurability(windowEvents);
+
     return {
         periodWeeks: durationWeeks,
         windowStartDayMs,
@@ -3425,9 +3761,11 @@ function resolveTrainingBuildBenchmarkReference(
 
     if (selection.mode === 'event') {
         const selectedEvent = events.find(event => event.eventId === selection.eventId);
+
         if (!selectedEvent || selectedEvent.discipline !== discipline) {
             return null;
         }
+
         windowEndDayMs = selectedEvent.eventStartDayMs - DAY_MS;
         label = toSafeString(selectedEvent.eventData.name).trim() || 'Historical event';
     } else {
@@ -3437,10 +3775,13 @@ function resolveTrainingBuildBenchmarkReference(
     if (windowEndDayMs >= currentStartDayMs) {
         return null;
     }
+
     const selectionKey = getTrainingBuildBenchmarkSelectionKey(selection);
+
     if (!selectionKey) {
         return null;
     }
+
     return {
         ...selection,
         selectionKey,
@@ -3454,15 +3795,20 @@ function buildTrainingBuildEventSuggestion(
     events: readonly ResolvedTrainingBuildEvent[],
 ): DerivedTrainingBuildEventSuggestion {
     const event = events[0];
+
     const sumOptional = (values: Array<number | null>): number | null => {
         const available = values.filter((value): value is number => value !== null && value >= 0);
+
         return available.length ? available.reduce((sum, value) => sum + value, 0) : null;
     };
+
     const distanceMeters = sumOptional(events.map((item) => {
         const sportContext = resolveTrainingSportContextFromActivityType(item.activityData.type);
+
         if (sportContext?.distancePolicy === 'omit') {
             return null;
         }
+
         return toFiniteNumber(resolveRawStatNumericValue(
             item.activityData,
             item.discipline === 'swimming' ? DataSwimDistance.type : DataDistance.type,
@@ -3470,8 +3816,10 @@ function buildTrainingBuildEventSuggestion(
             ? toFiniteNumber(resolveRawStatNumericValue(item.activityData, DataDistance.type))
             : null);
     }));
+
     const trainingStressScore = sumOptional(events.map(item => resolveTrainingStressScore(item.activityData)));
     const durationSeconds = sumOptional(events.map(item => resolveTrainingBuildActivityDurationSeconds(item.activityData)));
+
     return {
         eventId: event.eventId,
         startDayMs: event.eventStartDayMs,
@@ -3493,6 +3841,7 @@ function groupTrainingBuildActivitiesByEvent(
         grouped.push(event);
         byEventId.set(event.eventId, grouped);
     });
+
     return [...byEventId.values()];
 }
 
@@ -3504,13 +3853,16 @@ function buildTrainingBuildRaceSuggestions(
     const eligibleGroups = groupTrainingBuildActivitiesByEvent(events)
         .filter(group => (group[0].eventStartDayMs - DAY_MS) < currentStartDayMs && isRaceTaggedEvent(group[0].eventData))
         .sort((left, right) => right[0].eventStartDayMs - left[0].eventStartDayMs || left[0].eventId.localeCompare(right[0].eventId));
+
     const selectedGroupIndex = selectedEventId
         ? eligibleGroups.findIndex(group => group[0].eventId === selectedEventId)
         : -1;
+
     if (selectedGroupIndex > 0) {
         const [selectedGroup] = eligibleGroups.splice(selectedGroupIndex, 1);
         eligibleGroups.unshift(selectedGroup);
     }
+
     return eligibleGroups
         .slice(0, TRAINING_BUILD_RACE_SUGGESTION_LIMIT)
         .map(group => buildTrainingBuildEventSuggestion(group));
@@ -3524,13 +3876,16 @@ function buildTrainingBuildEventSuggestions(
     const eligibleGroups = groupTrainingBuildActivitiesByEvent(events)
         .filter(group => (group[0].eventStartDayMs - DAY_MS) < currentStartDayMs && !isRaceTaggedEvent(group[0].eventData))
         .sort((left, right) => right[0].eventStartDayMs - left[0].eventStartDayMs || left[0].eventId.localeCompare(right[0].eventId));
+
     const selectedGroupIndex = selectedEventId
         ? eligibleGroups.findIndex(group => group[0].eventId === selectedEventId)
         : -1;
+
     if (selectedGroupIndex > 0) {
         const [selectedGroup] = eligibleGroups.splice(selectedGroupIndex, 1);
         eligibleGroups.unshift(selectedGroup);
     }
+
     return eligibleGroups
         .slice(0, TRAINING_BUILD_EVENT_SUGGESTION_LIMIT)
         .map(group => buildTrainingBuildEventSuggestion(group));
@@ -3570,10 +3925,13 @@ function formatUtcDayKey(dayMs: number): string {
 
 function resolveSleepDateDayMs(value: unknown): number | null {
     const sleepDate = toSafeString(value).trim();
+
     if (!/^\d{4}-\d{2}-\d{2}$/.test(sleepDate)) {
         return null;
     }
+
     const dayMs = Date.parse(`${sleepDate}T00:00:00.000Z`);
+
     return Number.isFinite(dayMs) && formatUtcDayKey(dayMs) === sleepDate
         ? dayMs
         : null;
@@ -3583,6 +3941,7 @@ function resolveLocalClockMinutes(startTimeMs: number, timezoneOffsetSeconds: nu
     const startTimeOfDayMs = startTimeMs % DAY_MS;
     const offsetTimeOfDayMs = (timezoneOffsetSeconds * 1000) % DAY_MS;
     const localTimeOfDayMs = ((startTimeOfDayMs + offsetTimeOfDayMs) % DAY_MS + DAY_MS) % DAY_MS;
+
     return Math.floor(localTimeOfDayMs / (60 * 1000));
 }
 
@@ -3590,7 +3949,9 @@ function hasValidTrainingSleepEndTime(startTimeMs: number, endTimeMs: number | n
     if (endTimeMs === null || endTimeMs <= startTimeMs) {
         return false;
     }
+
     const spanSeconds = (endTimeMs - startTimeMs) / 1000;
+
     return spanSeconds >= DERIVED_TRAINING_RECOVERY_MIN_VALID_SLEEP_SECONDS
         && spanSeconds <= DERIVED_TRAINING_RECOVERY_MAX_VALID_SLEEP_SECONDS;
 }
@@ -3607,6 +3968,7 @@ function decodeTrainingSleepDocument(
         logger.warn('[derived-metrics] Ignored invalid Sports Lib sleep aggregate.', {
             failure: error.code,
         });
+
         return null;
     }
 }
@@ -3617,24 +3979,30 @@ function resolveTrainingSleepNights(
     const candidateGroups = new Map<string, TrainingSleepNightCandidate[]>();
     sleepDocs.forEach((doc) => {
         const data = decodeTrainingSleepDocument(doc);
+
         if (!data) return;
+
         if (data.isNap !== false) {
             return;
         }
+
         const source = data.source && typeof data.source === 'object' && !Array.isArray(data.source)
             ? data.source as Record<string, unknown>
             : {};
+
         const provider = normalizeSleepProvider(source.provider);
         const sleepDate = resolveSleepDisplayDate(data as unknown as SleepSession);
         const sleepDayMs = resolveSleepDateDayMs(sleepDate);
         const storedStartTimeMs = toFiniteNumber(data.startTimeMs);
         const endTimeMs = toFiniteNumber(data.endTimeMs);
         const storedDurationSeconds = toFiniteNumber(data.durationSeconds);
+
         const durationSeconds = storedDurationSeconds !== null && storedDurationSeconds > 0
             ? storedDurationSeconds
             : (storedStartTimeMs !== null && endTimeMs !== null && endTimeMs > storedStartTimeMs
                 ? (endTimeMs - storedStartTimeMs) / 1000
                 : null);
+
         if (
             !provider
             || sleepDayMs === null
@@ -3647,11 +4015,14 @@ function resolveTrainingSleepNights(
         ) {
             return;
         }
+
         const startTimeMs = provider === SLEEP_PROVIDERS.SuuntoApp
             ? resolveSleepEffectiveStartTimeMs(data as unknown as SleepSession)
             : storedStartTimeMs;
+
         const timezoneOffsetSeconds = resolveSleepTimezoneOffsetSeconds(data as unknown as SleepSession);
         const localStartTimeMs = startTimeMs + ((timezoneOffsetSeconds || 0) * 1000);
+
         if (
             !Number.isFinite(localStartTimeMs)
             || localStartTimeMs < sleepDayMs - DAY_MS
@@ -3659,18 +4030,25 @@ function resolveTrainingSleepNights(
         ) {
             return;
         }
+
         const vitals = data.vitals && typeof data.vitals === 'object' && !Array.isArray(data.vitals)
             ? data.vitals as Record<string, unknown>
             : {};
+
         const overnightHrvMs = toFinitePositiveNumber(vitals.averageHrvMs)
             ?? toFinitePositiveNumber(vitals.overnightHrvMs);
+
         const sourceKey = sleepEvidenceSourceKey(data as unknown as SleepSession);
+
         const providerUserId = typeof source.providerUserId === 'string'
             ? source.providerUserId.trim() || null
             : null;
+
         const key = `${provider}:${formatUtcDayKey(sleepDayMs)}`;
+
         const hasCanonicalNightIdentity = provider !== SLEEP_PROVIDERS.SuuntoApp
             || isIdentifiedSleepEvidenceSourceKey(provider, sourceKey);
+
         const candidate: TrainingSleepNightCandidate = {
             id: doc.id,
             sourceKey,
@@ -3688,6 +4066,7 @@ function resolveTrainingSleepNights(
                 ? sleepHrvSourceKey(data as unknown as SleepSession)
                 : undefined,
         };
+
         candidateGroups.set(key, [...(candidateGroups.get(key) || []), candidate]);
     });
 
@@ -3695,14 +4074,18 @@ function resolveTrainingSleepNights(
         const canonicalCandidates = group[0]?.provider === SLEEP_PROVIDERS.SuuntoApp
             ? canonicalizeTrainingSuuntoSleepCandidates(group)
             : group;
+
         const validCandidates = canonicalCandidates.filter(candidate => (
             candidate.durationSeconds >= DERIVED_TRAINING_RECOVERY_MIN_VALID_SLEEP_SECONDS
             && candidate.durationSeconds <= DERIVED_TRAINING_RECOVERY_MAX_VALID_SLEEP_SECONDS
         ));
+
         if (!validCandidates.length) return [];
+
         const night = validCandidates.reduce((selected, candidate) => (
             keepExistingTrainingSleepCandidate(selected, candidate) ? selected : candidate
         ));
+
         const hrv = night.provider === SLEEP_PROVIDERS.SuuntoApp
             ? { averageHrvMs: night.overnightHrvMs, hrvSourceKey: night.hrvSourceKey }
             : aggregateNightlyHrvEvidence(group.filter(candidate => candidate.sourceKey === night.sourceKey).map(candidate => ({
@@ -3710,6 +4093,7 @@ function resolveTrainingSleepNights(
                 hrvSampleCount: candidate.hrvSampleCount,
                 hrvSourceKey: candidate.hrvSourceKey,
             })));
+
         return [{
             provider: night.provider,
             sleepDayMs: night.sleepDayMs,
@@ -3733,6 +4117,7 @@ function keepExistingTrainingSleepCandidate(
 ): boolean {
     const existingHasValidEndTime = hasValidTrainingSleepEndTime(existing.startTimeMs, existing.endTimeMs);
     const candidateHasValidEndTime = hasValidTrainingSleepEndTime(candidate.startTimeMs, candidate.endTimeMs);
+
     return existing.durationSeconds > candidate.durationSeconds
         || (existing.durationSeconds === candidate.durationSeconds
             && existing.overnightHrvMs !== null && candidate.overnightHrvMs === null)
@@ -3771,18 +4156,23 @@ function aggregateTrainingSuuntoSleepCandidateGroup(
     candidates: readonly TrainingSleepNightCandidate[],
 ): TrainingSleepNightCandidate {
     if (candidates.length === 1) return candidates[0];
+
     const sorted = [...candidates].sort((left, right) => left.startTimeMs - right.startTimeMs
         || (left.endTimeMs ?? 0) - (right.endTimeMs ?? 0) || left.id.localeCompare(right.id));
+
     const byRecency = [...sorted].sort((left, right) => (left.endTimeMs ?? 0) - (right.endTimeMs ?? 0)
         || left.startTimeMs - right.startTimeMs || left.id.localeCompare(right.id));
+
     const latest = byRecency[byRecency.length - 1];
     const endTimes = sorted.flatMap(candidate => candidate.endTimeMs === null ? [] : [candidate.endTimeMs]);
     const timezoneOffsets = new Set(sorted.map(candidate => candidate.timezoneOffsetSeconds));
+
     const hrv = aggregateNightlyHrvEvidence(sorted.map(candidate => ({
         averageHrvMs: candidate.overnightHrvMs,
         hrvSampleCount: candidate.hrvSampleCount,
         hrvSourceKey: candidate.hrvSourceKey,
     })), { requireEveryPoint: true });
+
     return {
         ...latest,
         id: sorted.map(candidate => candidate.id).join('|'),
@@ -3803,21 +4193,28 @@ function resolveTrainingReadinessSleepEvidence(
         point: ReadinessSleepEvidencePoint;
         providerUserId: string | null;
     }>>();
+
     sleepDocs.forEach((doc) => {
         const data = decodeTrainingSleepDocument(doc);
+
         if (!data) return;
+
         if (data.isNap === true) {
             return;
         }
+
         const source = data.source && typeof data.source === 'object' && !Array.isArray(data.source)
             ? data.source as Record<string, unknown>
             : {};
+
         const provider = normalizeSleepProvider(source.provider);
         const storedStartTimeMs = toFiniteNumber(data.startTimeMs);
         const endTimeMs = toFiniteNumber(data.endTimeMs);
+
         const sleepDayMs = endTimeMs === null
             ? null
             : resolveTrainingReadinessSleepDayMs(data, endTimeMs);
+
         if (!provider || sleepDayMs === null || storedStartTimeMs === null
             || endTimeMs === null
             || !Number.isFinite(new Date(storedStartTimeMs).getTime())
@@ -3825,22 +4222,30 @@ function resolveTrainingReadinessSleepEvidence(
             || endTimeMs <= storedStartTimeMs) {
             return;
         }
+
         const startTimeMs = provider === SLEEP_PROVIDERS.SuuntoApp
             ? resolveSleepEffectiveStartTimeMs(data as unknown as SleepSession)
             : storedStartTimeMs;
+
         const storedDurationSeconds = toFiniteNumber(data.durationSeconds);
+
         const durationSeconds = storedDurationSeconds !== null && storedDurationSeconds > 0
             ? Math.floor(storedDurationSeconds)
             : Math.max(0, Math.round((endTimeMs - startTimeMs) / 1000));
+
         const score = data.score && typeof data.score === 'object' && !Array.isArray(data.score)
             ? data.score as Record<string, unknown>
             : {};
+
         const vitals = data.vitals && typeof data.vitals === 'object' && !Array.isArray(data.vitals)
             ? data.vitals as Record<string, unknown>
             : {};
+
         const sourceKey = sleepEvidenceSourceKey(data as unknown as SleepSession);
+
         const hasCanonicalNightIdentity = provider !== SLEEP_PROVIDERS.SuuntoApp
             || isIdentifiedSleepEvidenceSourceKey(provider, sourceKey);
+
         const point: ReadinessSleepEvidencePoint = {
             id: doc.id,
             sleepDate: formatUtcDayKey(sleepDayMs),
@@ -3861,10 +4266,13 @@ function resolveTrainingReadinessSleepEvidence(
             minimumHeartRateBpm: toFiniteNumber(vitals.minimumHeartRateBpm),
             ...calculatedHeartRateSourceKeys(data as unknown as SleepSession),
         };
+
         point.hrvObservations = readinessHrvObservations(point);
+
         const providerUserId = typeof source.providerUserId === 'string'
             ? source.providerUserId.trim() || null
             : null;
+
         const key = JSON.stringify([
             point.sleepDate,
             point.sourceKey,
@@ -3873,6 +4281,7 @@ function resolveTrainingReadinessSleepEvidence(
                 ? point.id
                 : null,
         ]);
+
         groups.set(key, [...(groups.get(key) || []), { point, providerUserId }]);
     });
 
@@ -3887,22 +4296,28 @@ function resolveTrainingReadinessSleepEvidence(
                 endTimeMs: entry.point.endTimeMs ?? null,
             })))
             : [entries];
+
         return canonicalGroups.map((fragmentEntries): ReadinessSleepEvidencePoint => {
             const fragmentPoints = fragmentEntries.map(entry => entry.point);
+
             const sortedPoints = [...fragmentPoints].sort((left, right) => (
                 (left.endTimeMs || 0) - (right.endTimeMs || 0)
                 || (left.startTimeMs || 0) - (right.startTimeMs || 0)
                 || left.id.localeCompare(right.id)
             ));
+
             const latest = sortedPoints[sortedPoints.length - 1];
+
             const averageHeartRateValues = fragmentPoints
                 .filter(point => point.averageHeartRateSourceKey === latest.averageHeartRateSourceKey)
                 .map(point => point.averageHeartRateBpm)
                 .filter((value): value is number => Number.isFinite(value) && (value as number) > 0);
+
             const minimumHeartRateValues = fragmentPoints
                 .filter(point => point.minimumHeartRateSourceKey === latest.minimumHeartRateSourceKey)
                 .map(point => point.minimumHeartRateBpm)
                 .filter((value): value is number => Number.isFinite(value) && (value as number) > 0);
+
             const result: ReadinessSleepEvidencePoint = {
                 ...latest,
                 id: sortedPoints.map(point => point.id).join('|'),
@@ -3925,7 +4340,9 @@ function resolveTrainingReadinessSleepEvidence(
                     ? Math.min(...minimumHeartRateValues)
                     : null,
             };
+
             result.hrvObservations = readinessHrvObservations(result);
+
             return result;
         });
     });
@@ -3958,18 +4375,22 @@ export function buildTrainingReadinessMetricPayload(
         const loadPoint = loadPointsByDay.get(dayMs) || null;
         const priorLoadPoint = loadPointsByDay.get(dayMs - (7 * DAY_MS)) || null;
         const form = loadPoint ? toRoundedNumber(loadPoint.formSameDay, 4) : null;
+
         const rampRate = loadPoint && priorLoadPoint
             ? toRoundedNumber(loadPoint.ctl - priorLoadPoint.ctl, 4)
             : null;
+
         const evaluatedAtMs = dayMs === asOfDayMs
             ? nowMs
             : dayMs + DAY_MS - 1;
+
         const context = buildReadinessSignals({
             form,
             rampRate,
             sleepPoints,
             nowMs: evaluatedAtMs,
         });
+
         points.push(context ? {
             dayMs,
             ...context,
@@ -3995,10 +4416,12 @@ export function buildTrainingReadinessMetricPayload(
 
     for (const point of points) {
         const evaluatedAtMs = point.dayMs === asOfDayMs ? nowMs : point.dayMs + DAY_MS - 1;
+
         // Frozen Sleep-only clients must not inherit a new Health-sample-derived value.
         const legacySleepPoints = sleepPoints.map(sleep => ({ ...sleep,
             averageHeartRateBpm: sleep.averageHeartRateSourceKey ? null : sleep.averageHeartRateBpm,
             minimumHeartRateBpm: sleep.minimumHeartRateSourceKey ? null : sleep.minimumHeartRateBpm }));
+
         const legacy = buildLegacyReadinessSignals({ form: point.form, rampRate: point.rampRate, sleepPoints: legacySleepPoints, nowMs: evaluatedAtMs });
         legacyPoints.push(legacy ? { dayMs: point.dayMs, ...legacy } : {
             dayMs: point.dayMs, form: point.form, rampRate: point.rampRate, totalSignalCount: 4,
@@ -4006,6 +4429,7 @@ export function buildTrainingReadinessMetricPayload(
             sleepScore: null, latestSleepAtMs: null, hrvRatio: null,
             averageHeartRateRatio: null, minimumHeartRateRatio: null, overnightHeartRateRatio: null });
     }
+
     return {
         sourceEventCount,
         payload: {
@@ -4025,8 +4449,10 @@ function resolveMedian(values: readonly number[]): number | null {
     if (!values.length) {
         return null;
     }
+
     const sorted = [...values].sort((left, right) => left - right);
     const middle = Math.floor(sorted.length / 2);
+
     return sorted.length % 2
         ? sorted[middle]
         : (sorted[middle - 1] + sorted[middle]) / 2;
@@ -4050,12 +4476,15 @@ function buildBodyWeightWindowSummary(
     dayCount: number,
 ): BodyWeightWindowSummary {
     const weights: number[] = [];
+
     for (let offset = 0; offset < dayCount; offset += 1) {
         const weight = dailyWeights.get(endDayMs - (offset * DAY_MS));
+
         if (weight !== undefined) {
             weights.push(weight);
         }
     }
+
     return {
         medianKg: resolveMedian(weights),
         recordedDayCount: weights.length,
@@ -4075,7 +4504,9 @@ function resolveBodyWeightChange(
     ) {
         return { changeKg: null, changePercent: null };
     }
+
     const changeKg = current.medianKg - previous.medianKg;
+
     return {
         changeKg: toRoundedNumber(changeKg, 3),
         changePercent: toRoundedNumber((changeKg / previous.medianKg) * 100, 2),
@@ -4094,36 +4525,44 @@ export function buildBodyWeightTrendMetricPayload(
 
     healthDocs.forEach((doc) => {
         const record = (doc.data() || {}) as Partial<HealthSourceRecord>;
+
         if (record.kind !== HEALTH_SOURCE_RECORD_KINDS.PointMeasurement
             || !record.source
             || typeof record.source.accountKey !== 'string'
             || !Array.isArray(record.metrics)) {
             return;
         }
+
         const recordedAtMs = toMillis(record.endTimeMs);
+
         if (recordedAtMs === null || recordedAtMs > nowMs) return;
         record.metrics.forEach((storedEntry) => {
             let entry;
+
             try {
                 entry = decodeHealthMetricSportsLibData(storedEntry);
             } catch (error) {
                 if (error instanceof SportsLibDataValidationError) return;
                 throw error;
             }
+
             const weightKg = entry.kind === 'value'
                 && entry.metricId === HEALTH_METRIC_IDS.BodyWeight
                 && entry.aggregation === MANUAL_HEALTH_AGGREGATION
                 && typeof entry.canonical?.value === 'number'
                 ? toFinitePositiveNumber(entry.canonical.value)
                 : null;
+
             if (weightKg === null) return;
             const identity = `${record.source!.provider}:${record.source!.accountKey}`;
+
             const source = observationsBySource.get(identity) || {
                 sourceKind: 'health-measurement' as const,
                 provider: record.source!.provider,
                 sourceKey: record.source!.accountKey,
                 values: [],
             };
+
             source.values.push({ timeMs: recordedAtMs, value: weightKg });
             observationsBySource.set(identity, source);
             sourceObservationCount += 1;
@@ -4137,15 +4576,18 @@ export function buildBodyWeightTrendMetricPayload(
             const eventData = (doc.data() || {}) as Record<string, unknown>;
             const weightKg = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataWeight.type));
             const recordedAtMs = toMillis(eventData.startDate) ?? toMillis(eventData.endDate);
+
             if (weightKg === null || recordedAtMs === null || recordedAtMs > nowMs) return;
             const sourceKey = resolveTrainingSourceKey(eventData) || 'workout profile';
             const identity = `workout:${sourceKey}`;
+
             const source = observationsBySource.get(identity) || {
                 sourceKind: 'workout-profile-context' as const,
                 provider: null,
                 sourceKey,
                 values: [],
             };
+
             source.values.push({ timeMs: recordedAtMs, value: weightKg });
             observationsBySource.set(identity, source);
             sourceObservationCount += 1;
@@ -4156,34 +4598,43 @@ export function buildBodyWeightTrendMetricPayload(
         const rawWeightsByDay = new Map<number, number[]>();
         source.values.forEach(({ timeMs, value }) => {
             const dayMs = resolveUtcDayStartMs(timeMs);
+
             if (dayMs > asOfDayMs) return;
             rawWeightsByDay.set(dayMs, [...(rawWeightsByDay.get(dayMs) || []), value]);
         });
         const dailyWeights = new Map<number, number>();
         rawWeightsByDay.forEach((weights, dayMs) => {
             const medianKg = resolveMedian(weights);
+
             if (medianKg !== null) dailyWeights.set(dayMs, toRoundedNumber(medianKg, 3));
         });
         const current7d = buildBodyWeightWindowSummary(dailyWeights, asOfDayMs, BODY_WEIGHT_COMPARISON_WINDOW_DAYS);
+
         const previous7d = buildBodyWeightWindowSummary(
             dailyWeights,
             asOfDayMs - (BODY_WEIGHT_COMPARISON_WINDOW_DAYS * DAY_MS),
             BODY_WEIGHT_COMPARISON_WINDOW_DAYS,
         );
+
         const current28d = buildBodyWeightWindowSummary(dailyWeights, asOfDayMs, BODY_WEIGHT_TREND_DAYS);
+
         const previous28d = buildBodyWeightWindowSummary(
             dailyWeights,
             asOfDayMs - (BODY_WEIGHT_TREND_DAYS * DAY_MS),
             BODY_WEIGHT_TREND_DAYS,
         );
+
         const change7d = resolveBodyWeightChange(current7d, previous7d);
         const change28d = resolveBodyWeightChange(current28d, previous28d);
         const latestDay = [...dailyWeights.keys()].filter(dayMs => dayMs <= asOfDayMs).sort((a, b) => b - a)[0];
         const firstTrendDayMs = asOfDayMs - ((BODY_WEIGHT_TREND_DAYS - 1) * DAY_MS);
+
         const points = Array.from({ length: BODY_WEIGHT_TREND_DAYS }, (_, index) => {
             const dayMs = firstTrendDayMs + index * DAY_MS;
+
             return { dayMs, weightKg: dailyWeights.get(dayMs) ?? null };
         });
+
         return {
             sourceKind: source.sourceKind,
             provider: source.provider,
@@ -4201,12 +4652,15 @@ export function buildBodyWeightTrendMetricPayload(
             points,
         };
     };
+
     const series = [...observationsBySource.values()]
         .map(buildSeries)
         .sort((left, right) => `${left.provider || ''}:${left.sourceKey}`.localeCompare(
             `${right.provider || ''}:${right.sourceKey}`,
         ));
+
     const legacy = series.length === 1 ? series[0] : null;
+
     const emptyPoints = Array.from({ length: BODY_WEIGHT_TREND_DAYS }, (_, index) => ({
         dayMs: asOfDayMs - ((BODY_WEIGHT_TREND_DAYS - 1 - index) * DAY_MS),
         weightKg: null,
@@ -4238,6 +4692,7 @@ export function buildBodyWeightTrendMetricPayload(
 
 function resolveCircularMinuteDistance(left: number, right: number): number {
     const absoluteDistance = Math.abs(left - right) % (24 * 60);
+
     return Math.min(absoluteDistance, (24 * 60) - absoluteDistance);
 }
 
@@ -4245,6 +4700,7 @@ function resolveCircularCenterMinute(values: readonly number[]): number | null {
     if (!values.length) {
         return null;
     }
+
     const center = [...new Set(values)]
         .map(value => ({
             value,
@@ -4254,14 +4710,17 @@ function resolveCircularCenterMinute(values: readonly number[]): number | null {
             ),
         }))
         .sort((left, right) => left.totalDistance - right.totalDistance || left.value - right.value)[0]?.value;
+
     return center === undefined ? null : center;
 }
 
 function resolveBedtimeVariationMinutes(values: readonly number[]): number | null {
     const center = resolveCircularCenterMinute(values);
+
     if (center === null) {
         return null;
     }
+
     return resolveMedian(values.map(value => resolveCircularMinuteDistance(value, center)));
 }
 
@@ -4272,7 +4731,9 @@ function resolveTrainingRecoveryCoverage(
     if (recordedNightCount <= 0) {
         return 'none';
     }
+
     const sufficientNightCount = getDerivedTrainingRecoveryMinimumComparableNights(expectedNightCount);
+
     return recordedNightCount >= sufficientNightCount ? 'sufficient' : 'limited';
 }
 
@@ -4283,23 +4744,30 @@ function buildTrainingRecoveryWindow(
     windowEndDayMs: number,
 ): DerivedTrainingRecoveryWindow {
     const periodDays = Math.max(1, Math.round((windowEndDayMs - windowStartDayMs) / DAY_MS) + 1);
+
     const selectedNights = provider
         ? nights.filter(night => night.provider === provider
             && night.sleepDayMs >= windowStartDayMs
             && night.sleepDayMs <= windowEndDayMs)
         : [];
+
     const hrvSources = new Set(selectedNights.filter(night => night.overnightHrvMs !== null).map(night => night.hrvSourceKey));
+
     const hrvValues = hrvSources.size > 1 ? []
         : selectedNights.flatMap(night => night.overnightHrvMs === null ? [] : [night.overnightHrvMs]);
+
     const localBedtimes = selectedNights.flatMap(
         night => night.localBedtimeMinutes === null ? [] : [night.localBedtimeMinutes],
     );
+
     const localSleepWindows = selectedNights.filter(
         night => night.localBedtimeMinutes !== null && night.localWakeTimeMinutes !== null,
     );
+
     const bedtimeVariationMinutes = localBedtimes.length >= DERIVED_TRAINING_RECOVERY_MIN_REGULARITY_NIGHTS
         ? resolveBedtimeVariationMinutes(localBedtimes)
         : null;
+
     return {
         periodDays,
         windowStartDayMs,
@@ -4348,6 +4816,7 @@ function resolveDominantTrainingSleepProvider(
         }))
         .sort((left, right) => right.count - left.count
             || TRAINING_SLEEP_PROVIDERS.indexOf(left.provider) - TRAINING_SLEEP_PROVIDERS.indexOf(right.provider));
+
     return candidates[0]?.count ? candidates[0].provider : null;
 }
 
@@ -4360,9 +4829,11 @@ function buildTrainingRecoveryComparison(
 ): DerivedTrainingRecoveryComparison {
     const currentExpectedNights = Math.round((currentEndDayMs - currentStartDayMs) / DAY_MS) + 1;
     const referenceExpectedNights = Math.round((referenceEndDayMs - referenceStartDayMs) / DAY_MS) + 1;
+
     const comparableProviders = TRAINING_SLEEP_PROVIDERS.map(provider => {
         const currentCount = countTrainingRecoveryNights(nights, provider, currentStartDayMs, currentEndDayMs);
         const referenceCount = countTrainingRecoveryNights(nights, provider, referenceStartDayMs, referenceEndDayMs);
+
         return {
             provider,
             currentCount,
@@ -4375,17 +4846,21 @@ function buildTrainingRecoveryComparison(
             - Math.min(left.currentCount / currentExpectedNights, left.referenceCount / referenceExpectedNights)
             || (right.currentCount + right.referenceCount) - (left.currentCount + left.referenceCount)
             || TRAINING_SLEEP_PROVIDERS.indexOf(left.provider) - TRAINING_SLEEP_PROVIDERS.indexOf(right.provider));
+
     const sharedProvider = comparableProviders[0]?.provider || null;
     const currentProvider = sharedProvider || resolveDominantTrainingSleepProvider(nights, currentStartDayMs, currentEndDayMs);
     const referenceProvider = sharedProvider || resolveDominantTrainingSleepProvider(nights, referenceStartDayMs, referenceEndDayMs);
+
     const hrvSources = new Set(nights.filter(night => night.overnightHrvMs !== null && (
         (night.provider === currentProvider && night.sleepDayMs >= currentStartDayMs && night.sleepDayMs <= currentEndDayMs)
         || (night.provider === referenceProvider && night.sleepDayMs >= referenceStartDayMs && night.sleepDayMs <= referenceEndDayMs)
     )).map(night => night.hrvSourceKey));
+
     const comparableNights = currentProvider === referenceProvider && hrvSources.size > 1 ? nights.map(night => ({ ...night, overnightHrvMs: null })) : nights;
     const current = buildTrainingRecoveryWindow(comparableNights, currentProvider, currentStartDayMs, currentEndDayMs);
     const reference = buildTrainingRecoveryWindow(comparableNights, referenceProvider, referenceStartDayMs, referenceEndDayMs);
     const sameProvider = current.provider !== null && current.provider === reference.provider;
+
     return {
         current,
         reference,
@@ -4403,6 +4878,7 @@ function groupTrainingBuildActivitiesByDiscipline(
             grouped[activity.discipline].push(activity);
         }
     });
+
     return grouped;
 }
 
@@ -4413,13 +4889,17 @@ function buildTrainingBuildDurabilityComparisons(
     const currentByKey = new Map(
         (current.durability?.summaries || []).map(summary => [summary.context.contextKey, summary]),
     );
+
     const benchmarkByKey = new Map(
         (benchmark.durability?.summaries || []).map(summary => [summary.context.contextKey, summary]),
     );
+
     const contextKeys = new Set([...currentByKey.keys(), ...benchmarkByKey.keys()]);
+
     return [...contextKeys].sort().map((contextKey) => {
         const currentSummary = currentByKey.get(contextKey) || null;
         const benchmarkSummary = benchmarkByKey.get(contextKey) || null;
+
         return {
             context: (currentSummary || benchmarkSummary)!.context,
             current: currentSummary,
@@ -4440,6 +4920,7 @@ export function buildTrainingBuildComparisonMetricPayload(
     const eventsByDiscipline = groupTrainingBuildActivitiesByDiscipline(activities);
 
     const selections = resolveTrainingBuildBenchmarkSelections(benchmarkSettings);
+
     const disciplines = TRAINING_DISCIPLINES.map((discipline): DerivedTrainingBuildComparisonDiscipline => {
         if (!hasTrainingSportCapability(discipline, 'best-build')) {
             return {
@@ -4454,6 +4935,7 @@ export function buildTrainingBuildComparisonMetricPayload(
                 suggestedEvents: [],
             };
         }
+
         const selection = selections[discipline] || null;
         const events = eventsByDiscipline[discipline];
         // Keep anchors that can be valid for at least the shortest supported build.
@@ -4461,16 +4943,19 @@ export function buildTrainingBuildComparisonMetricPayload(
         // Do not narrow this list to an already saved benchmark duration: a user
         // must be able to change from 12 weeks to a newer, valid 8-week anchor.
         const shortestCurrentStartDayMs = asOfDayMs - ((8 * 7 - 1) * DAY_MS);
+
         const suggestedRaces = buildTrainingBuildRaceSuggestions(
             events,
             shortestCurrentStartDayMs,
             selection?.mode === 'event' ? selection.eventId : null,
         );
+
         const suggestedEvents = buildTrainingBuildEventSuggestions(
             events,
             shortestCurrentStartDayMs,
             selection?.mode === 'event' ? selection.eventId : null,
         );
+
         if (!selection) {
             return {
                 discipline,
@@ -4484,8 +4969,10 @@ export function buildTrainingBuildComparisonMetricPayload(
                 suggestedEvents,
             };
         }
+
         const currentStartDayMs = asOfDayMs - ((selection.durationWeeks * 7 - 1) * DAY_MS);
         const reference = resolveTrainingBuildBenchmarkReference(selection, discipline, events, currentStartDayMs);
+
         if (!reference) {
             return {
                 discipline,
@@ -4499,6 +4986,7 @@ export function buildTrainingBuildComparisonMetricPayload(
                 suggestedEvents,
             };
         }
+
         const current = buildTrainingBuildWindow(
             events,
             selection.durationWeeks,
@@ -4506,6 +4994,7 @@ export function buildTrainingBuildComparisonMetricPayload(
             asOfDayMs,
             nowMs,
         );
+
         const benchmark = buildTrainingBuildWindow(
             events,
             selection.durationWeeks,
@@ -4513,6 +5002,7 @@ export function buildTrainingBuildComparisonMetricPayload(
             reference.windowEndDayMs,
             nowMs,
         );
+
         return {
             discipline,
             status: 'ready',
@@ -4547,6 +5037,7 @@ export function refreshTrainingBuildComparisonRecovery(
     const currentStart = workout.asOfDayMs - ((TRAINING_RECOVERY_CURRENT_WINDOW_DAYS - 1) * DAY_MS);
     const referenceEnd = currentStart - DAY_MS;
     const referenceStart = referenceEnd - ((TRAINING_RECOVERY_REFERENCE_WINDOW_DAYS - 1) * DAY_MS);
+
     return {
         ...workout,
         recoveryVersion: DERIVED_TRAINING_BUILD_COMPARISON_RECOVERY_VERSION,
@@ -4591,31 +5082,40 @@ function createTrainingSwimWeekAccumulator(): TrainingSwimWeekAccumulator {
 
 function resolveStoredNumericValue(value: unknown): number | null {
     const direct = toFiniteNumber(value);
+
     if (direct !== null) {
         return direct;
     }
+
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         return null;
     }
+
     return toFiniteNumber((value as Record<string, unknown>).value);
 }
 
 function resolveTrainingSwolfLengths(activityData: Record<string, unknown>): ResolvedTrainingSwolfLength[] {
     const swimLengths = Array.isArray(activityData.swimLengths) ? activityData.swimLengths : [];
+
     return swimLengths.flatMap((candidate): ResolvedTrainingSwolfLength[] => {
         if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
             return [];
         }
+
         const row = candidate as Record<string, unknown>;
+
         if (toSafeString(row.type).trim().toLowerCase() !== 'active') {
             return [];
         }
+
         const stroke = toSafeString(row.stroke).trim().toLowerCase();
         const poolLengthMeters = resolveStoredNumericValue(row.poolLength);
         const swolf = resolveStoredNumericValue(row.swolf);
+
         if (!stroke || poolLengthMeters === null || poolLengthMeters <= 0 || swolf === null || swolf <= 0) {
             return [];
         }
+
         return [{ stroke, poolLengthMeters, swolf }];
     });
 }
@@ -4631,6 +5131,7 @@ export function buildTrainingSwimPerformanceMetricPayload(
     const asOfDayMs = resolveUtcDayStartMs(nowMs);
     const currentWeekStartMs = resolveUtcWeekStartMs(asOfDayMs);
     const firstWeekStartMs = currentWeekStartMs - (11 * 7 * DAY_MS);
+
     const swimmingActivities = activities.filter(activity => (
         activity.discipline === 'swimming'
         && activity.startMs <= nowMs
@@ -4642,6 +5143,7 @@ export function buildTrainingSwimPerformanceMetricPayload(
         if (resolveTrainingSwimEnvironment(activity.activityData.type) !== 'pool') {
             return;
         }
+
         resolveTrainingSwolfLengths(activity.activityData).forEach((length) => {
             const key = getTrainingSwolfContextKey(length);
             const existing = swolfContextCounts.get(key);
@@ -4651,17 +5153,21 @@ export function buildTrainingSwimPerformanceMetricPayload(
             });
         });
     });
+
     const dominantSwolfContext = [...swolfContextCounts.entries()]
         .sort((left, right) => right[1].count - left[1].count || left[0].localeCompare(right[0]))[0]?.[1] || null;
+
     const dominantSwolfContextKey = dominantSwolfContext
         ? getTrainingSwolfContextKey(dominantSwolfContext.length)
         : null;
 
     const buckets = new Map<string, TrainingSwimWeekAccumulator>();
+
     const getBucket = (weekStartMs: number, environment: DerivedTrainingSwimEnvironment): TrainingSwimWeekAccumulator => {
         const key = `${weekStartMs}:${environment}`;
         const bucket = buckets.get(key) || createTrainingSwimWeekAccumulator();
         buckets.set(key, bucket);
+
         return bucket;
     };
 
@@ -4670,17 +5176,21 @@ export function buildTrainingSwimPerformanceMetricPayload(
         const weekStartMs = resolveUtcWeekStartMs(activity.startDayMs);
         const bucket = getBucket(weekStartMs, environment);
         bucket.activityCount += 1;
+
         const distanceMeters = toFinitePositiveNumber(resolveRawStatNumericValue(activity.activityData, DataSwimDistance.type))
             ?? toFinitePositiveNumber(resolveRawStatNumericValue(activity.activityData, DataDistance.type));
+
         if (distanceMeters !== null) {
             bucket.distanceMeters += distanceMeters;
             const paceSecondsPer100m = toFinitePositiveNumber(resolveRawStatNumericValue(activity.activityData, DataSwimPaceAvg.type));
+
             if (paceSecondsPer100m !== null) {
                 bucket.weightedPaceSeconds += paceSecondsPer100m * distanceMeters;
                 bucket.paceDistanceMeters += distanceMeters;
                 bucket.paceActivityCount += 1;
             }
         }
+
         if (environment === 'pool' && dominantSwolfContextKey) {
             resolveTrainingSwolfLengths(activity.activityData)
                 .filter(length => getTrainingSwolfContextKey(length) === dominantSwolfContextKey)
@@ -4694,6 +5204,7 @@ export function buildTrainingSwimPerformanceMetricPayload(
     const weeks = Array.from({ length: 12 }, (_, index) => firstWeekStartMs + (index * 7 * DAY_MS))
         .flatMap(weekStartMs => (['pool', 'open-water'] as const).map((environment) => {
             const bucket = buckets.get(`${weekStartMs}:${environment}`) || createTrainingSwimWeekAccumulator();
+
             return {
                 weekStartMs,
                 environment,
@@ -4736,19 +5247,24 @@ export function buildIntensityDistributionMetricPayload(
         powerActivityCount: number; heartRateActivityCount: number; excludedActivityCount: number;
         powerZoneSeconds: number; heartRateZoneSeconds: number;
     }>();
+
     const sourceEventIds = new Set<string>();
     activities.forEach(activity => {
         const weekStartMs = resolveUtcWeekStartMs(activity.startMs);
+
         const week = weeklyBuckets.get(weekStartMs) || {
             easySeconds: 0, moderateSeconds: 0, hardSeconds: 0,
             powerActivityCount: 0, heartRateActivityCount: 0, excludedActivityCount: 0,
             powerZoneSeconds: 0, heartRateZoneSeconds: 0,
         };
+
         const intensity = resolveRecordedIntensity(activity.activityData);
+
         if (intensity) {
             week.easySeconds += intensity.easySeconds;
             week.moderateSeconds += intensity.moderateSeconds;
             week.hardSeconds += intensity.hardSeconds;
+
             if (intensity.source === 'power') {
                 week.powerActivityCount += 1;
                 week.powerZoneSeconds += intensity.totalSeconds;
@@ -4756,13 +5272,16 @@ export function buildIntensityDistributionMetricPayload(
                 week.heartRateActivityCount += 1;
                 week.heartRateZoneSeconds += intensity.totalSeconds;
             }
+
             sourceEventIds.add(activity.eventId);
         } else {
             week.excludedActivityCount += 1;
         }
+
         weeklyBuckets.set(weekStartMs, week);
     });
     const buckets = [...weeklyBuckets.entries()].sort((left, right) => left[0] - right[0]);
+
     const weeks: DerivedIntensityDistributionMetricPayload['weeks'] = buckets
         .filter(([, bucket]) => bucket.powerActivityCount + bucket.heartRateActivityCount > 0)
         .map(([weekStartMs, bucket]) => ({
@@ -4773,8 +5292,10 @@ export function buildIntensityDistributionMetricPayload(
             // Legacy MCP enum denotes the dominant selected source by activity count.
             source: bucket.powerActivityCount >= bucket.heartRateActivityCount ? 'power' : 'heart-rate',
         }));
+
     const latestWeek = weeks[weeks.length - 1];
     const latestTotal = latestWeek ? latestWeek.easySeconds + latestWeek.moderateSeconds + latestWeek.hardSeconds : 0;
+
     return {
         sourceEventCount: sourceEventIds.size,
         payload: {
@@ -4804,6 +5325,7 @@ function buildEasyPercentMetricPayload(
         intensityPayload.weeks
             .map((week) => {
                 const totalSeconds = week.easySeconds + week.moderateSeconds + week.hardSeconds;
+
                 return {
                     weekStartMs: week.weekStartMs,
                     value: totalSeconds > 0 ? toRoundedNumber((week.easySeconds / totalSeconds) * 100, 2) : null,
@@ -4834,6 +5356,7 @@ function buildHardPercentMetricPayload(
         intensityPayload.weeks
             .map((week) => {
                 const totalSeconds = week.easySeconds + week.moderateSeconds + week.hardSeconds;
+
                 return {
                     weekStartMs: week.weekStartMs,
                     value: totalSeconds > 0 ? toRoundedNumber((week.hardSeconds / totalSeconds) * 100, 2) : null,
@@ -4864,14 +5387,18 @@ function buildEfficiencyTrendMetricPayload(
         totalDurationSeconds: number;
         sampleCount: number;
     }>();
+
     let sourceEventCount = 0;
 
     docs.forEach((doc) => {
         const eventData = (doc.data() || {}) as Record<string, unknown>;
+
         if (isMergedEvent(eventData)) {
             return;
         }
+
         const startTimeMs = toMillis(eventData.startDate);
+
         if (startTimeMs === null) {
             return;
         }
@@ -4879,17 +5406,20 @@ function buildEfficiencyTrendMetricPayload(
         const avgPower = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataPowerAvg.type));
         const avgHeartRate = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataHeartRateAvg.type));
         const durationSeconds = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataDuration.type));
+
         if (avgPower === null || avgHeartRate === null || durationSeconds === null) {
             return;
         }
 
         const ratio = avgPower / avgHeartRate;
         const weekStartMs = resolveUtcWeekStartMs(startTimeMs);
+
         const bucket = weekly.get(weekStartMs) || {
             weightedValueSum: 0,
             totalDurationSeconds: 0,
             sampleCount: 0,
         };
+
         bucket.weightedValueSum += ratio * durationSeconds;
         bucket.totalDurationSeconds += durationSeconds;
         bucket.sampleCount += 1;
@@ -4905,6 +5435,7 @@ function buildEfficiencyTrendMetricPayload(
             sampleCount: bucket.sampleCount,
             totalDurationSeconds: toRoundedNumber(bucket.totalDurationSeconds, 2),
         }));
+
     const latestPoint = points[points.length - 1];
 
     return {
@@ -4924,21 +5455,28 @@ function buildEfficiencyDelta4wMetricPayload(
 ): DerivedMetricBuildResult<DerivedEfficiencyDelta4wMetricPayload> {
     const sortedPoints = [...(efficiencyPayload.points || [])]
         .sort((left, right) => left.weekStartMs - right.weekStartMs);
+
     const latestPoint = sortedPoints.length ? sortedPoints[sortedPoints.length - 1] : null;
+
     // Compare the latest weekly efficiency value against up to 4 previous weeks.
     const baselineWindow = latestPoint
         ? sortedPoints.slice(Math.max(0, sortedPoints.length - 5), sortedPoints.length - 1)
         : [];
+
     const baselineValues = baselineWindow
         .map((point) => toFinitePositiveNumber(point.value))
         .filter((value): value is number => value !== null);
+
     const baselineValue = baselineValues.length
         ? (baselineValues.reduce((sum, value) => sum + value, 0) / baselineValues.length)
         : null;
+
     const latestValue = latestPoint?.value ?? null;
+
     const deltaAbs = baselineValue !== null && latestValue !== null
         ? latestValue - baselineValue
         : null;
+
     const deltaPct = baselineValue !== null
         && baselineValue > 0
         && deltaAbs !== null
@@ -4976,23 +5514,28 @@ function buildRecoveryNowMetricPayload(
 
     docs.forEach((doc) => {
         const eventData = (doc.data() || {}) as Record<string, unknown>;
+
         if (isMergedEvent(eventData)) {
             return;
         }
 
         const rawRecoverySeconds = toFinitePositiveNumber(resolveRawStatNumericValue(eventData, DataRecoveryTime.type));
+
         if (rawRecoverySeconds !== null && rawRecoverySeconds > DERIVED_RECOVERY_MAX_SUPPORTED_SECONDS) {
             ignoredOutlierCount += 1;
             maxIgnoredRecoverySeconds = Math.max(maxIgnoredRecoverySeconds, rawRecoverySeconds);
+
             return;
         }
 
         const recoverySeconds = resolveSupportedRecoverySeconds(eventData);
+
         if (recoverySeconds === null) {
             return;
         }
 
         const endTimeMs = resolveRecoveryEventEndTimeMs(eventData);
+
         if (endTimeMs === null) {
             return;
         }
@@ -5001,6 +5544,7 @@ function buildRecoveryNowMetricPayload(
             latestEndTimeMs = endTimeMs;
             latestWorkoutSeconds = recoverySeconds;
         }
+
         segments.push({
             totalSeconds: recoverySeconds,
             endTimeMs,
@@ -5047,6 +5591,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const dailyLoadContext = context.getDailyLoadContext();
+
             return buildAcwrMetricPayload(
                 context.getKpiDerivedLoadPoints(),
                 dailyLoadContext.sourceEventCount,
@@ -5058,6 +5603,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const dailyLoadContext = context.getDailyLoadContext();
+
             return buildRampRateMetricPayload(
                 context.getKpiDerivedLoadPoints(),
                 dailyLoadContext.sourceEventCount,
@@ -5069,6 +5615,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const dailyLoadContext = context.getDailyLoadContext();
+
             return buildMonotonyStrainMetricPayload(
                 context.getKpiDerivedLoadPoints(),
                 dailyLoadContext.sourceEventCount,
@@ -5080,6 +5627,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const dailyLoadContext = context.getDailyLoadContext();
+
             return buildFormNowMetricPayload(
                 context.getKpiDerivedLoadPoints(),
                 dailyLoadContext.sourceEventCount,
@@ -5091,6 +5639,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const dailyLoadContext = context.getDailyLoadContext();
+
             return buildFormPlus7dMetricPayload(
                 context.getKpiDerivedLoadPoints(),
                 dailyLoadContext.sourceEventCount,
@@ -5102,6 +5651,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs', 'trainingActivityDocs'],
         build: (context) => {
             const distributionBuildResult = context.getIntensityDistributionBuildResult();
+
             return buildEasyPercentMetricPayload(distributionBuildResult.payload, distributionBuildResult.sourceEventCount);
         },
     },
@@ -5109,6 +5659,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs', 'trainingActivityDocs'],
         build: (context) => {
             const distributionBuildResult = context.getIntensityDistributionBuildResult();
+
             return buildHardPercentMetricPayload(distributionBuildResult.payload, distributionBuildResult.sourceEventCount);
         },
     },
@@ -5116,6 +5667,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const efficiencyTrendBuildResult = context.getEfficiencyTrendBuildResult();
+
             return buildEfficiencyDelta4wMetricPayload(
                 efficiencyTrendBuildResult.payload,
                 efficiencyTrendBuildResult.sourceEventCount,
@@ -5126,6 +5678,7 @@ const DERIVED_METRIC_BUILD_REGISTRY: Record<DerivedMetricKind, DerivedMetricBuil
         sourceDependencies: ['formDocs'],
         build: (context) => {
             const dailyLoadContext = context.getDailyLoadContext();
+
             // Align "Now" semantics with Form Now KPI: forecast starts from current-day
             // decayed state (zero-load extension through today), then projects +7d.
             return buildFreshnessForecastMetricPayload(
@@ -5200,8 +5753,10 @@ function createDerivedMetricBuildExecutionContext(
     const bodyWeightHealthDocs = sourceDocs.bodyWeightHealthDocs || [];
     const hasAnyBodyWeightHealthRecord = sourceDocs.hasAnyBodyWeightHealthRecord ?? bodyWeightHealthDocs.length > 0;
     const vo2HealthDocs = sourceDocs.vo2HealthDocs || [];
+
     const trainingActivities = sourceDocs.trainingActivities
         ?? joinTrainingActivitySources(sourceDocs.trainingActivityDocs || [], formDocs);
+
     const trainingBuildBenchmarkSettings = sourceDocs.trainingBuildBenchmarkSettings || {};
 
     let dailyLoadContextCache: ReturnType<typeof buildDailyLoadContext> | null = null;
@@ -5224,11 +5779,15 @@ function createDerivedMetricBuildExecutionContext(
         if (dailyLoadContextCache) {
             return dailyLoadContextCache;
         }
+
         if (options?.dailyLoadContextOverride) {
             dailyLoadContextCache = options.dailyLoadContextOverride;
+
             return dailyLoadContextCache;
         }
+
         dailyLoadContextCache = buildDailyLoadContext(formDocs);
+
         return dailyLoadContextCache;
     };
 
@@ -5236,8 +5795,10 @@ function createDerivedMetricBuildExecutionContext(
         if (derivedLoadPointsCache) {
             return derivedLoadPointsCache;
         }
+
         const dailyLoadContext = getDailyLoadContext();
         derivedLoadPointsCache = buildDerivedLoadPoints(dailyLoadContext.dailyLoadsByUtcDay);
+
         return derivedLoadPointsCache;
     };
 
@@ -5245,12 +5806,14 @@ function createDerivedMetricBuildExecutionContext(
         if (kpiDerivedLoadPointsCache) {
             return kpiDerivedLoadPointsCache;
         }
+
         const dailyLoadContext = getDailyLoadContext();
         // KPI metrics should reflect the current training state, so we extend daily load
         // with zero-load days up to "today" while keeping source event counts untouched.
         kpiDerivedLoadPointsCache = buildDerivedLoadPoints(dailyLoadContext.dailyLoadsByUtcDay, {
             endDayMs: resolveUtcDayStartMs(nowMs),
         });
+
         return kpiDerivedLoadPointsCache;
     };
 
@@ -5258,7 +5821,9 @@ function createDerivedMetricBuildExecutionContext(
         if (intensityDistributionBuildResultCache) {
             return intensityDistributionBuildResultCache;
         }
+
         intensityDistributionBuildResultCache = buildIntensityDistributionMetricPayload(trainingActivities);
+
         return intensityDistributionBuildResultCache;
     };
 
@@ -5266,7 +5831,9 @@ function createDerivedMetricBuildExecutionContext(
         if (efficiencyTrendBuildResultCache) {
             return efficiencyTrendBuildResultCache;
         }
+
         efficiencyTrendBuildResultCache = buildEfficiencyTrendMetricPayload(formDocs);
+
         return efficiencyTrendBuildResultCache;
     };
 
@@ -5274,7 +5841,9 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingSummaryBuildResultCache) {
             return trainingSummaryBuildResultCache;
         }
+
         trainingSummaryBuildResultCache = buildTrainingSummaryMetricPayload(trainingActivities, nowMs);
+
         return trainingSummaryBuildResultCache;
     };
 
@@ -5282,7 +5851,9 @@ function createDerivedMetricBuildExecutionContext(
         if (powerCurveBuildResultCache) {
             return powerCurveBuildResultCache;
         }
+
         powerCurveBuildResultCache = buildPowerCurveMetricPayload(trainingActivities, nowMs);
+
         return powerCurveBuildResultCache;
     };
 
@@ -5290,11 +5861,13 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingCapacityBuildResultCache) {
             return trainingCapacityBuildResultCache;
         }
+
         trainingCapacityBuildResultCache = buildTrainingCapacityMetricPayload(
             trainingActivities,
             nowMs,
             vo2HealthDocs,
         );
+
         return trainingCapacityBuildResultCache;
     };
 
@@ -5302,7 +5875,9 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingPowerSystemsBuildResultCache) {
             return trainingPowerSystemsBuildResultCache;
         }
+
         trainingPowerSystemsBuildResultCache = buildTrainingPowerSystemsMetricPayload(trainingActivities, nowMs);
+
         return trainingPowerSystemsBuildResultCache;
     };
 
@@ -5310,11 +5885,13 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingExplanationBuildResultCache) {
             return trainingExplanationBuildResultCache;
         }
+
         trainingExplanationBuildResultCache = buildTrainingExplanationMetricPayload(
             formDocs,
             trainingActivities,
             nowMs,
         );
+
         return trainingExplanationBuildResultCache;
     };
 
@@ -5322,7 +5899,9 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingDurabilityBuildResultCache) {
             return trainingDurabilityBuildResultCache;
         }
+
         trainingDurabilityBuildResultCache = buildTrainingDurabilityMetricPayload(trainingActivities, nowMs);
+
         return trainingDurabilityBuildResultCache;
     };
 
@@ -5330,6 +5909,7 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingBuildComparisonBuildResultCache) {
             return trainingBuildComparisonBuildResultCache;
         }
+
         trainingBuildComparisonBuildResultCache = sourceDocs.trainingBuildWorkoutSeed ? {
             sourceEventCount: sourceDocs.trainingBuildWorkoutSeed.sourceEventCount,
             payload: refreshTrainingBuildComparisonRecovery(sourceDocs.trainingBuildWorkoutSeed.payload, trainingBuildSleepDocs),
@@ -5339,6 +5919,7 @@ function createDerivedMetricBuildExecutionContext(
             nowMs,
             trainingBuildSleepDocs,
         );
+
         return trainingBuildComparisonBuildResultCache;
     };
 
@@ -5346,6 +5927,7 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingReadinessBuildResultCache) {
             return trainingReadinessBuildResultCache;
         }
+
         const dailyLoadContext = getDailyLoadContext();
         trainingReadinessBuildResultCache = buildTrainingReadinessMetricPayload(
             getKpiDerivedLoadPoints(),
@@ -5353,6 +5935,7 @@ function createDerivedMetricBuildExecutionContext(
             trainingReadinessSleepDocs,
             nowMs,
         );
+
         return trainingReadinessBuildResultCache;
     };
 
@@ -5360,12 +5943,14 @@ function createDerivedMetricBuildExecutionContext(
         if (bodyWeightTrendBuildResultCache) {
             return bodyWeightTrendBuildResultCache;
         }
+
         bodyWeightTrendBuildResultCache = buildBodyWeightTrendMetricPayload(
             formDocs,
             nowMs,
             bodyWeightHealthDocs,
             hasAnyBodyWeightHealthRecord,
         );
+
         return bodyWeightTrendBuildResultCache;
     };
 
@@ -5373,7 +5958,9 @@ function createDerivedMetricBuildExecutionContext(
         if (trainingSwimPerformanceBuildResultCache) {
             return trainingSwimPerformanceBuildResultCache;
         }
+
         trainingSwimPerformanceBuildResultCache = buildTrainingSwimPerformanceMetricPayload(trainingActivities, nowMs);
+
         return trainingSwimPerformanceBuildResultCache;
     };
 
@@ -5430,33 +6017,43 @@ export function resolveDerivedMetricSourceRequirements(
 
     metricKinds.forEach((metricKind) => {
         const definition = DERIVED_METRIC_BUILD_REGISTRY[metricKind];
+
         if (!definition) {
             return;
         }
+
         if (definition.sourceDependencies.includes('formDocs')) {
             needsFormDocs = true;
         }
+
         if (definition.sourceDependencies.includes('recoveryNowDocs')) {
             needsRecoveryNowDocs = true;
         }
+
         if (definition.sourceDependencies.includes('trainingActivityDocs')) {
             needsTrainingActivityDocs = true;
         }
+
         if (definition.includeTrainingSwimLengths) {
             needsTrainingSwimLengths = true;
         }
+
         if (definition.sourceDependencies.includes('trainingBuildBenchmarkSettings')) {
             needsTrainingBuildBenchmarkSettings = true;
         }
+
         if (definition.sourceDependencies.includes('trainingBuildSleepDocs')) {
             needsTrainingBuildSleepDocs = true;
         }
+
         if (definition.sourceDependencies.includes('trainingReadinessSleepDocs')) {
             needsTrainingReadinessSleepDocs = true;
         }
+
         if (definition.sourceDependencies.includes('bodyWeightHealthDocs')) {
             needsBodyWeightHealthDocs = true;
         }
+
         if (definition.sourceDependencies.includes('vo2HealthDocs')) {
             needsVo2HealthDocs = true;
         }
@@ -5508,21 +6105,26 @@ async function backgroundBuildNotBeforeMs(
 ): Promise<number> {
     // Legacy/malformed clocks must never create an unbounded wait.
     if (startedAtMs === null || !Number.isFinite(startedAtMs) || startedAtMs < 0 || startedAtMs > nowMs) return nowMs;
+
     // Once the longest interval has elapsed, metadata cannot delay this build.
     // Avoid four billed reads and a new read-failure dependency for ordinary work.
     if (startedAtMs + Math.max(BACKGROUND_BUILD_INTERVAL_MS, IMPORT_BUILD_INTERVAL_MS) <= nowMs) return nowMs;
     const intervalMs = await derivedImportBuildIntervalMs(transaction, uid, nowMs, BACKGROUND_BUILD_INTERVAL_MS);
+
     return Math.max(nowMs, startedAtMs + intervalMs);
 }
 
 async function queueDerivedMetricsTask(uid: string, generation: number, notBeforeMs = 0): Promise<boolean> {
     const delaySeconds = Math.max(0, Math.ceil((notBeforeMs - Date.now()) / 1000));
+
     const queued = delaySeconds > 0
         ? await enqueueDerivedMetricsTask(uid, generation, delaySeconds)
         : await enqueueDerivedMetricsTask(uid, generation);
+
     if (queued && delaySeconds > 0) {
         logger.info('[derived-metrics] Scheduled batched rebuild.', { generation, scheduledDelaySeconds: delaySeconds });
     }
+
     return queued;
 }
 
@@ -5541,16 +6143,20 @@ async function markDerivedMetricsEnqueueFailed(
     fallbackError: string,
 ): Promise<void> {
     const coordinatorRef = getCoordinatorDocRef(uid);
+
     const committedKinds = await admin.firestore().runTransaction(async (transaction) => {
         const coordinatorSnapshot = await transaction.get(coordinatorRef);
+
         if (!coordinatorSnapshot.exists) {
             return;
         }
+
         if (await readDerivedMetricsWriteBlockedInTransaction(transaction, uid, logContext, { generation })) {
             return;
         }
 
         const coordinator = parseCoordinator(coordinatorSnapshot.data());
+
         if (coordinator.generation !== generation || coordinator.status !== 'queued') {
             return;
         }
@@ -5561,8 +6167,10 @@ async function markDerivedMetricsEnqueueFailed(
             lastError: toSafeString((error as { message?: unknown } | null)?.message) || fallbackError,
             updatedAtMs: Date.now(),
         }, { merge: true });
+
         return coordinator.dirtyMetricKinds;
     });
+
     if (committedKinds) recordDerivedMetricCommit('coordinator_commit', 'enqueue_failed', committedKinds);
 }
 
@@ -5572,6 +6180,7 @@ async function readDerivedMetricsWriteBlocked(
     extraContext: Record<string, unknown> = {},
 ): Promise<boolean> {
     const deletionGuard = await getUserDeletionGuardState(admin.firestore(), uid);
+
     if (deletionGuard.shouldSkip) {
         logger.info(`[derived-metrics] Skipping ${logContext} because user deletion is in progress or user root is missing.`, {
             uid,
@@ -5580,6 +6189,7 @@ async function readDerivedMetricsWriteBlocked(
             ...extraContext,
         });
     }
+
     return deletionGuard.shouldSkip;
 }
 
@@ -5590,6 +6200,7 @@ async function readDerivedMetricsWriteBlockedInTransaction(
     extraContext: Record<string, unknown> = {},
 ): Promise<boolean> {
     const deletionGuard = await getUserDeletionGuardStateInTransaction(admin.firestore(), transaction, uid);
+
     if (deletionGuard.shouldSkip) {
         logger.info(`[derived-metrics] Skipping ${logContext} because user deletion is in progress or user root is missing.`, {
             uid,
@@ -5598,6 +6209,7 @@ async function readDerivedMetricsWriteBlockedInTransaction(
             ...extraContext,
         });
     }
+
     return deletionGuard.shouldSkip;
 }
 
@@ -5620,6 +6232,7 @@ async function cleanupDerivedMetricsAfterWriteBlock(
         userExists: deletionGuard.userExists,
         deletionInProgress: deletionGuard.deletionInProgress,
     });
+
     return {
         cleaned: true,
         requeued: false,
@@ -5643,6 +6256,7 @@ export async function fetchDerivedMetricsEventDocs(uid: string): Promise<Firesto
         .collection('events')
         .select(...DERIVED_METRICS_EVENT_FIELDS)
         .get();
+
     return attachEventTrainingLoads(uid, snapshot.docs);
 }
 
@@ -5653,12 +6267,14 @@ export async function fetchDerivedMetricsActivityDocs(
     const fields = options.includeSwimLengths
         ? [...DERIVED_METRICS_ACTIVITY_FIELDS, 'swimLengths']
         : [...DERIVED_METRICS_ACTIVITY_FIELDS];
+
     const snapshot = await admin.firestore()
         .collection('users')
         .doc(uid)
         .collection('activities')
         .select(...fields)
         .get();
+
     return snapshot.docs;
 }
 
@@ -5675,11 +6291,13 @@ export async function fetchDerivedMetricsHealthDocs(
         .where('metricIds', 'array-contains', metricId)
         .where('calendarDate', '>=', startDate)
         .where('calendarDate', '<=', endDate);
+
     if (metricId === HEALTH_METRIC_IDS.Vo2Max) {
         // Training uses only manual VO2 references. Keep provider VO2 and unrelated
         // manual measurements outside the read budget, not just the later projection.
         query = query.where('source.sourceRecordType', '==', MANUAL_HEALTH_SOURCE_RECORD_TYPE);
     }
+
     const snapshot = await query
         .orderBy('calendarDate', 'asc')
         .orderBy(FieldPath.documentId(), 'asc')
@@ -5695,9 +6313,11 @@ export async function fetchDerivedMetricsHealthDocs(
         )
         .limit(DERIVED_HEALTH_SOURCE_DOCUMENT_LIMIT + 1)
         .get();
+
     if (snapshot.docs.length > DERIVED_HEALTH_SOURCE_DOCUMENT_LIMIT) {
         throw new Error('Derived Health source query exceeded its bounded document limit.');
     }
+
     return snapshot.docs;
 }
 
@@ -5719,6 +6339,7 @@ export async function hasAnyDerivedMetricsHealthRecord(
         .select('kind')
         .limit(1)
         .get();
+
     return !snapshot.empty;
 }
 
@@ -5729,6 +6350,7 @@ export async function fetchTrainingBuildBenchmarkSettings(uid: string): Promise<
         .collection('config')
         .doc('settings')
         .get();
+
     return snapshot.data() || {};
 }
 
@@ -5744,11 +6366,15 @@ function mergeTrainingSleepFetchRanges(
         .sort((left, right) => left.startDayMs - right.startDayMs || left.endDayMs - right.endDayMs)
         .reduce<TrainingSleepFetchRange[]>((merged, range) => {
             const previous = merged[merged.length - 1];
+
             if (previous && range.startDayMs <= previous.endDayMs + DAY_MS) {
                 previous.endDayMs = Math.max(previous.endDayMs, range.endDayMs);
+
                 return merged;
             }
+
             merged.push({ ...range });
+
             return merged;
         }, []);
 }
@@ -5763,32 +6389,42 @@ export async function fetchTrainingBuildSleepDocs(
     const eventsByDiscipline = groupTrainingBuildActivitiesByDiscipline(activities);
     const selections = resolveTrainingBuildBenchmarkSelections(benchmarkSettings);
     const asOfDayMs = resolveUtcDayStartMs(nowMs);
+
     const recentStartDayMs = asOfDayMs
         - (((TRAINING_RECOVERY_CURRENT_WINDOW_DAYS + TRAINING_RECOVERY_REFERENCE_WINDOW_DAYS) - 1) * DAY_MS);
+
     const ranges: TrainingSleepFetchRange[] = [{ startDayMs: recentStartDayMs, endDayMs: asOfDayMs }];
     TRAINING_DISCIPLINES.forEach((discipline) => {
         if (workoutSeed) {
             const cached = workoutSeed.payload.disciplines.find(item => item.discipline === discipline);
+
             if (cached?.status === 'ready' && cached.current && cached.benchmark) {
                 ranges.push({ startDayMs: cached.current.windowStartDayMs, endDayMs: cached.current.windowEndDayMs },
                     { startDayMs: cached.benchmark.windowStartDayMs, endDayMs: cached.benchmark.windowEndDayMs });
             }
+
             return;
         }
+
         const selection = selections[discipline];
+
         if (!selection) {
             return;
         }
+
         const currentStartDayMs = asOfDayMs - ((selection.durationWeeks * 7 - 1) * DAY_MS);
+
         const reference = resolveTrainingBuildBenchmarkReference(
             selection,
             discipline,
             eventsByDiscipline[discipline],
             currentStartDayMs,
         );
+
         if (!reference) {
             return;
         }
+
         ranges.push({
             startDayMs: currentStartDayMs,
             endDayMs: asOfDayMs,
@@ -5797,6 +6433,7 @@ export async function fetchTrainingBuildSleepDocs(
             endDayMs: reference.windowEndDayMs,
         });
     });
+
     const snapshots = await Promise.all(mergeTrainingSleepFetchRanges(ranges).map(range => admin.firestore()
         .collection('users')
         .doc(uid)
@@ -5805,11 +6442,14 @@ export async function fetchTrainingBuildSleepDocs(
         .where('sleepDate', '<=', formatUtcDayKey(range.endDayMs))
         .select(...DERIVED_METRICS_TRAINING_SLEEP_FIELDS)
         .get()));
+
     const docsById = new Map<string, FirestoreQueryDocumentSnapshot>();
+
     for (const snapshot of snapshots) {
         const enriched = await supplementNightlyHrvSleepDocuments(uid, snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })));
         enriched.forEach(doc => docsById.set(doc.id, { id: doc.id, data: () => doc.data }));
     }
+
     return [...docsById.values()].sort((left, right) => left.id.localeCompare(right.id));
 }
 
@@ -5821,6 +6461,7 @@ export async function fetchTrainingReadinessSleepDocs(
     const firstHistoryDayMs = asOfDayMs - ((TRAINING_READINESS_HISTORY_DAYS - 1) * DAY_MS);
     const firstHistoryCutoffMs = firstHistoryDayMs + DAY_MS - 1;
     const earliestSleepEndMs = Math.max(0, firstHistoryCutoffMs - READINESS_SLEEP_LOOKBACK_MS);
+
     const snapshot = await admin.firestore()
         .collection('users')
         .doc(uid)
@@ -5829,7 +6470,9 @@ export async function fetchTrainingReadinessSleepDocs(
         .where('endTimeMs', '<=', nowMs)
         .select(...DERIVED_METRICS_TRAINING_READINESS_SLEEP_FIELDS)
         .get();
+
     const enriched = await supplementNightlyHealthSleepDocuments(uid, snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })));
+
     return enriched.map(doc => ({ id: doc.id, data: () => doc.data }));
 }
 
@@ -5846,6 +6489,7 @@ export async function fetchTrainingBuildWorkoutSeed(
     uid: string, context: TrainingBuildWorkoutSeedContext,
 ): Promise<TrainingBuildWorkoutSeed | null> {
     const snapshot = await getMetricDocRef(uid, DERIVED_METRIC_KINDS.TrainingBuildComparison).get();
+
     return resolveTrainingBuildWorkoutSeed(snapshot.data(), context);
 }
 
@@ -5853,8 +6497,10 @@ export async function fetchDerivedFormSnapshotSeed(uid: string): Promise<Derived
     const snapshot = await getMetricDocRef(uid, DERIVED_METRIC_KINDS.Form).get();
     const data = (snapshot.data() || {}) as Record<string, unknown>;
     const payload = resolveDerivedFormMetricPayload(data.payload);
+
     const isCount = (value: unknown): value is number => typeof value === 'number'
         && Number.isSafeInteger(value) && value >= 0;
+
     // Normalization is appropriate for display, not for cache admission: dropping
     // missing/malformed entries here would silently replace real load with zero.
     if (data.entryType !== DERIVED_METRICS_ENTRY_TYPES.Snapshot || data.metricKind !== DERIVED_METRIC_KINDS.Form
@@ -5864,6 +6510,7 @@ export async function fetchDerivedFormSnapshotSeed(uid: string): Promise<Derived
         || payload.dailyLoads.length > data.sourceEventCount
         || (payload.dailyLoads.length === 0) !== (data.sourceEventCount === 0)
         || !hasMatchingDerivedFormSourceEventCount(payload, data.sourceEventCount)) return null;
+
     return {
         status: data.status,
         schemaVersion: data.schemaVersion,
@@ -5883,6 +6530,7 @@ export async function fetchRecoveryLookbackEventDocs(
     nowMs = Date.now(),
 ): Promise<FirestoreQueryDocumentSnapshot[]> {
     const lookbackStartMs = resolveRecoveryEventLookbackStartMs(nowMs);
+
     // Recovery-now does not need full history; a bounded lookback tied to max supported
     // recovery horizon keeps queue processing predictable on large accounts.
     // EventWriter persists sports-lib event JSON with numeric startDate/endDate epoch
@@ -5894,6 +6542,7 @@ export async function fetchRecoveryLookbackEventDocs(
         .where('startDate', '>=', lookbackStartMs)
         .select(...DERIVED_METRICS_EVENT_FIELDS)
         .get();
+
     if (!snapshot.docs.length) {
         logger.info('[derived-metrics] Recovery lookback query returned no event docs.', {
             uid,
@@ -5901,6 +6550,7 @@ export async function fetchRecoveryLookbackEventDocs(
             lookbackWindowSeconds: DERIVED_RECOVERY_LOOKBACK_WINDOW_SECONDS,
         });
     }
+
     return snapshot.docs;
 }
 
@@ -5910,9 +6560,11 @@ export async function flushPendingDerivedMetricsAfterHistory(
 ): Promise<void> {
     if (!isConnectionHistoryRunId(runId)
         || !Number.isSafeInteger(revision) || revision < 0) return;
+
     const result = await markDerivedMetricsDirtyAndMaybeQueue(uid, [], {
         completedHistory: { runId, revision, repairOnly: options?.repairOnly },
     });
+
     if (!result.accepted && result.generation !== null) throw new Error('derived_metrics_history_flush_enqueue_failed');
 }
 
@@ -5930,13 +6582,16 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
         // Foreground preparation can expedite this exact queued generation without invalidating inputs.
         expediteGeneration?: number;
     },
+    dispatch = queueDerivedMetricsTask,
 ): Promise<EnsureDerivedMetricsResponse> {
     const metricKinds = normalizeDerivedMetricKinds(requestedMetricKinds);
+
     if (!isDerivedMetricsUidAllowed(uid)) {
         logger.info('[derived-metrics] Skipping dirty-mark enqueue due to UID allowlist gate.', {
             uid,
             allowlistSize: getDerivedMetricsUidAllowlist().size,
         });
+
         return {
             accepted: false,
             queued: false,
@@ -5969,10 +6624,12 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
         blockedByDeletion = false;
         notBeforeMs = nowMs;
         const coordinatorSnapshot = await transaction.get(coordinatorRef);
+
         if (await readDerivedMetricsWriteBlockedInTransaction(transaction, uid, 'dirty-mark transaction', { metricKinds })) {
             blockedByDeletion = true;
             shouldEnqueue = false;
             generationToQueue = null;
+
             return;
         }
 
@@ -5983,27 +6640,35 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
         const coordinator = parseCoordinator(rawCoordinatorData);
         const completedHistory = options?.completedHistory;
         const flushPending = completedHistory !== undefined || options?.expediteGeneration !== undefined;
+
         if (options?.expediteGeneration !== undefined) {
             const deadline = toFiniteNumber(rawCoordinatorData?.buildNotBeforeMs);
+
             if (!Number.isSafeInteger(options.expediteGeneration) || options.expediteGeneration <= 0
                 || coordinator.generation !== options.expediteGeneration || coordinator.status !== 'queued'
                 || !coordinator.dirtyMetricKinds.length || deadline === null || deadline <= nowMs) {
                 generationToQueue = coordinator.generation;
+
                 return;
             }
         }
+
         let historyFlushRef: FirebaseFirestore.DocumentReference | undefined;
+
         const recordHistoryFlush = (generation: number | null): void => {
             if (historyFlushRef && completedHistory) transaction.update(historyFlushRef, {
                 derivedMetricsFlush: { revision: completedHistory.revision, generation },
             });
         };
+
         if (completedHistory) {
             const history = await transaction.get(admin.firestore().doc(`${CONNECTION_HISTORY_COLLECTION}/${completedHistory.runId}`));
             const current = history.data();
+
             if (!history.exists || current?.userID !== uid || current.processed !== true
                 || current.revision !== completedHistory.revision) return;
             const receipt = current.derivedMetricsFlush;
+
             if (receipt?.revision === completedHistory.revision) {
                 // A lost enqueue response may repair only this event's exact,
                 // still-unclaimed generation. Never promote a later generation.
@@ -6014,47 +6679,68 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
                     generationToQueue = coordinator.generation;
                     notBeforeMs = toFiniteNumber(rawCoordinatorData?.buildNotBeforeMs) ?? 0;
                 }
+
                 return;
             }
+
             if (completedHistory.repairOnly) return;
+
             if (!isDerivedImportService(current.serviceName)) return;
+
             const [meta] = await transaction.getAll(admin.firestore().doc(`users/${uid}/meta/${current.serviceName}`),
                 { fieldMask: ['connectionHistoryImport'] });
+
             const projection = meta.data()?.connectionHistoryImport;
+
             // A first delivery can itself be obsolete after a newer import starts.
             if (projection?.runId !== completedHistory.runId || projection.active !== false) return;
             historyFlushRef = history.ref;
+
             if (!coordinator.dirtyMetricKinds.length) {
                 recordHistoryFlush(null);
+
                 return;
             }
         }
+
         const isAlreadyQueuedOrProcessing = coordinator.status === 'queued' || coordinator.status === 'processing';
+
         const coordinatorLikelyStuck = isAlreadyQueuedOrProcessing
             && isDerivedMetricsCoordinatorStuck(coordinator, nowMs);
+
         const immediate = options?.background !== true;
+
         const promoteQueuedBuild = immediate && coordinator.status === 'queued'
             && typeof rawCoordinatorData?.buildNotBeforeMs === 'number'
             && rawCoordinatorData.buildNotBeforeMs > nowMs;
+
         const pendingImmediate = coordinator.status === 'processing'
             && (immediate || rawCoordinatorData?.pendingImmediate === true);
+
         const priorityChanged = pendingImmediate && rawCoordinatorData?.pendingImmediate !== true;
+
         // Replacing a stuck generation also fences its old worker. Carry its
         // claimed work forward before clearing processingMetricKinds below.
         const retainedMetricKinds = coordinatorLikelyStuck && coordinator.status === 'processing'
             ? mergeDerivedMetricKinds(coordinator.dirtyMetricKinds,
                 resolveInFlightMetricKinds(rawCoordinatorData, coordinator.dirtyMetricKinds))
             : coordinator.dirtyMetricKinds;
+
         const nextDirtyMetricKinds = flushPending ? retainedMetricKinds
             : mergeDerivedMetricKinds(retainedMetricKinds, metricKinds);
+
         const dirtyMetricKindsChanged = !hasSameDerivedMetricKinds(coordinator.dirtyMetricKinds, nextDirtyMetricKinds);
         const shouldIncrementEventMutationVersion = options?.incrementEventMutationVersion === true;
+
         const nextEventMutationVersion = shouldIncrementEventMutationVersion
             ? coordinator.eventMutationVersion + 1
             : coordinator.eventMutationVersion;
+
         const eventMutationVersionChanged = nextEventMutationVersion !== coordinator.eventMutationVersion;
+
         const invalidateWorkoutInputs = !flushPending
             && (options?.preserveWorkoutInputs !== true || shouldIncrementEventMutationVersion);
+
         const workoutInputsVersion = readWorkoutInputsVersion(coordinatorSnapshot.data())
             + (invalidateWorkoutInputs ? 1 : 0);
 
@@ -6073,10 +6759,12 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
             shouldEnqueue = false;
             generationToQueue = coordinator.generation;
             recordHistoryFlush(coordinator.status === 'queued' ? coordinator.generation : null);
+
             if (historyFlushRef && coordinator.status === 'queued') {
                 shouldEnqueue = true;
                 notBeforeMs = toFiniteNumber(rawCoordinatorData?.buildNotBeforeMs) ?? 0;
             }
+
             return;
         }
 
@@ -6117,6 +6805,7 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
                 processingMetricKinds: [],
             } : {}),
         };
+
         // Keep queued-age stable while coalescing metadata updates so stuck queued
         // coordinators can still be detected and force-requeued.
         if (nextStatus === 'queued' && shouldEnqueue) {
@@ -6139,7 +6828,7 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
 
     if (shouldEnqueue && generationToQueue !== null) {
         try {
-            await queueDerivedMetricsTask(uid, generationToQueue, notBeforeMs);
+            await dispatch(uid, generationToQueue, notBeforeMs);
         } catch (error) {
             logger.error('[derived-metrics] Failed to enqueue derived metrics task', {
                 uid,
@@ -6182,15 +6871,19 @@ export async function startDerivedMetricsProcessing(
     await admin.firestore().runTransaction(async (transaction) => {
         followUpRetry.generation = null;
         const coordinatorSnapshot = await transaction.get(coordinatorRef);
+
         if (!coordinatorSnapshot.exists) {
             startedResult = null;
+
             return;
         }
 
         const rawCoordinatorData = coordinatorSnapshot.data();
         const coordinator = parseCoordinator(rawCoordinatorData);
+
         if (coordinator.generation !== generation) {
             startedResult = null;
+
             // Completion may commit a successor before task creation fails (or
             // the caller times out). The predecessor's retry can dispatch only
             // that unclaimed successor, without rebuilding or advancing revisions.
@@ -6201,21 +6894,25 @@ export async function startDerivedMetricsProcessing(
                 followUpRetry.generation = coordinator.generation;
                 followUpRetry.notBeforeMs = toFiniteNumber(rawCoordinatorData?.buildNotBeforeMs) ?? 0;
             }
+
             return;
         }
 
         if (await readDerivedMetricsWriteBlockedInTransaction(transaction, uid, 'processing claim', { generation })) {
             startedResult = null;
+
             return;
         }
 
         // Reads and transaction retries may wait behind concurrent imports. Start
         // the build interval at this claim, not at the original request's arrival.
         const nowMs = Date.now();
+
         if (coordinator.status === 'processing') {
             // Keep healthy in-flight generations single-flight only.
             if (!isDerivedMetricsCoordinatorStuck(coordinator, nowMs)) {
                 startedResult = null;
+
                 return;
             }
 
@@ -6223,6 +6920,7 @@ export async function startDerivedMetricsProcessing(
                 rawCoordinatorData,
                 coordinator.dirtyMetricKinds,
             );
+
             transaction.set(coordinatorRef, {
                 entryType: DERIVED_METRICS_ENTRY_TYPES.Coordinator,
                 status: 'processing',
@@ -6237,6 +6935,7 @@ export async function startDerivedMetricsProcessing(
                 eventMutationVersion: coordinator.eventMutationVersion,
                 workoutInputsVersion: readWorkoutInputsVersion(rawCoordinatorData),
             };
+
             return;
         }
 
@@ -6244,10 +6943,12 @@ export async function startDerivedMetricsProcessing(
         // retries the same generation; acknowledging it here would lose that retry.
         if (coordinator.status !== 'queued' && coordinator.status !== 'failed') {
             startedResult = null;
+
             return;
         }
 
         const dirtyMetricKinds = normalizeDerivedMetricKindsStrict(coordinator.dirtyMetricKinds);
+
         if (!dirtyMetricKinds.length) {
             transaction.set(coordinatorRef, {
                 entryType: DERIVED_METRICS_ENTRY_TYPES.Coordinator,
@@ -6258,6 +6959,7 @@ export async function startDerivedMetricsProcessing(
                 lastError: null,
             }, { merge: true });
             startedResult = null;
+
             return;
         }
 
@@ -6293,6 +6995,7 @@ export async function startDerivedMetricsProcessing(
             throw error;
         }
     }
+
     return startedResult;
 }
 
@@ -6304,6 +7007,7 @@ export async function completeDerivedMetricsProcessing(
     const coordinatorRef = getCoordinatorDocRef(uid);
     const nowMs = Date.now();
     let notBeforeMs = nowMs;
+
     let completion: CompleteDerivedMetricsProcessingResult = {
         requeued: false,
         nextGeneration: null,
@@ -6314,11 +7018,13 @@ export async function completeDerivedMetricsProcessing(
         // Firestore may retry after another attempt completes or replaces this claim.
         completion = { requeued: false, nextGeneration: null, dirtyMetricKinds: [] };
         const coordinatorSnapshot = await transaction.get(coordinatorRef);
+
         if (!coordinatorSnapshot.exists) {
             return;
         }
 
         const coordinator = parseCoordinator(coordinatorSnapshot.data());
+
         if (coordinator.generation !== generation || (claim && !matchesProcessingClaim(coordinatorSnapshot.data(), claim))) {
             return;
         }
@@ -6328,6 +7034,7 @@ export async function completeDerivedMetricsProcessing(
         }
 
         const pendingDirtyMetricKinds = normalizeDerivedMetricKindsStrict(coordinator.dirtyMetricKinds);
+
         if (pendingDirtyMetricKinds.length) {
             const nextGeneration = coordinator.generation + 1;
             notBeforeMs = coordinatorSnapshot.data()?.pendingImmediate === true
@@ -6350,6 +7057,7 @@ export async function completeDerivedMetricsProcessing(
                 nextGeneration,
                 dirtyMetricKinds: pendingDirtyMetricKinds,
             };
+
             return { outcome: 'requeued' as const, kinds: pendingDirtyMetricKinds };
         }
 
@@ -6369,9 +7077,11 @@ export async function completeDerivedMetricsProcessing(
             nextGeneration: null,
             dirtyMetricKinds: [],
         };
+
         return { outcome: 'settled' as const,
             kinds: coordinatorSnapshot.data()?.processingMetricKinds };
     });
+
     if (observation) recordDerivedMetricCommit('coordinator_commit', observation.outcome, observation.kinds);
 
     if (completion.requeued && completion.nextGeneration !== null) {
@@ -6382,6 +7092,7 @@ export async function completeDerivedMetricsProcessing(
             })) {
                 return completion;
             }
+
             await queueDerivedMetricsTask(uid, completion.nextGeneration, notBeforeMs);
         } catch (error) {
             logger.error('[derived-metrics] Failed to enqueue follow-up derived metrics task', {
@@ -6414,6 +7125,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
     const db = admin.firestore();
     const normalizedMetricKinds = normalizeDerivedMetricKindsStrict(processedMetricKinds);
     const deletionGuard = await getUserDeletionGuardState(db, uid);
+
     if (deletionGuard.shouldSkip) {
         return cleanupDerivedMetricsAfterWriteBlock(
             db,
@@ -6429,12 +7141,14 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
     const coordinatorRef = getCoordinatorDocRef(uid);
     const nowMs = Date.now();
     let notBeforeMs = nowMs;
+
     let requeueResult: AbandonDerivedMetricsProcessingAfterWriteBlockResult = {
         cleaned: false,
         requeued: false,
         nextGeneration: null,
         dirtyMetricKinds: normalizedMetricKinds,
     };
+
     const tryRequeueClaimedWork = async (): Promise<AbandonRequeueAttemptState> => {
         let attemptState: AbandonRequeueAttemptState = 'noop';
 
@@ -6446,11 +7160,13 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
             requeueResult = { cleaned: false, requeued: false, nextGeneration: null,
                 dirtyMetricKinds: normalizedMetricKinds };
             const coordinatorSnapshot = await transaction.get(coordinatorRef);
+
             if (!coordinatorSnapshot.exists) {
                 return;
             }
 
             const coordinator = parseCoordinator(coordinatorSnapshot.data());
+
             if (coordinator.generation !== generation || coordinator.status !== 'processing'
                 || (claim && !matchesProcessingClaim(coordinatorSnapshot.data(), claim))) {
                 return;
@@ -6462,6 +7178,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
                 logContext,
             })) {
                 attemptState = 'blocked';
+
                 return;
             }
 
@@ -6469,6 +7186,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
                 normalizeDerivedMetricKindsStrict(coordinator.dirtyMetricKinds),
                 normalizedMetricKinds,
             );
+
             if (!retainedDirtyMetricKinds.length) {
                 transaction.set(coordinatorRef, {
                     entryType: DERIVED_METRICS_ENTRY_TYPES.Coordinator,
@@ -6486,6 +7204,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
                     dirtyMetricKinds: [],
                 };
                 attemptState = 'cleared-empty';
+
                 return;
             }
 
@@ -6520,8 +7239,10 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
     };
 
     let requeueAttemptState = await tryRequeueClaimedWork();
+
     if (requeueAttemptState === 'blocked') {
         const latestDeletionGuard = await getUserDeletionGuardState(db, uid);
+
         if (latestDeletionGuard.shouldSkip) {
             return cleanupDerivedMetricsAfterWriteBlock(
                 db,
@@ -6535,6 +7256,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
         }
 
         requeueAttemptState = await tryRequeueClaimedWork();
+
         if (requeueAttemptState === 'blocked') {
             throw new Error('derived_metrics_write_block_changed_during_abandon');
         }
@@ -6543,6 +7265,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
     if (requeueResult.requeued && requeueResult.nextGeneration !== null) {
         try {
             const enqueueDeletionGuard = await getUserDeletionGuardState(db, uid);
+
             if (enqueueDeletionGuard.shouldSkip) {
                 return cleanupDerivedMetricsAfterWriteBlock(
                     db,
@@ -6554,6 +7277,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
                     '[derived-metrics] Cleaned up derived metrics before write-block follow-up enqueue.',
                 );
             }
+
             await queueDerivedMetricsTask(uid, requeueResult.nextGeneration, notBeforeMs);
         } catch (error) {
             logger.error('[derived-metrics] Failed to enqueue write-block follow-up derived metrics task', {
@@ -6565,6 +7289,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
                 error,
             });
             const enqueueFailureDeletionGuard = await getUserDeletionGuardState(db, uid);
+
             if (enqueueFailureDeletionGuard.shouldSkip) {
                 return cleanupDerivedMetricsAfterWriteBlock(
                     db,
@@ -6576,6 +7301,7 @@ export async function abandonDerivedMetricsProcessingAfterWriteBlock(
                     '[derived-metrics] Cleaned up derived metrics after write-block follow-up enqueue failure.',
                 );
             }
+
             await markDerivedMetricsEnqueueFailed(
                 uid,
                 requeueResult.nextGeneration,
@@ -6603,11 +7329,13 @@ export async function failDerivedMetricsProcessing(
 
     const committedKinds = await admin.firestore().runTransaction(async (transaction) => {
         const coordinatorSnapshot = await transaction.get(coordinatorRef);
+
         if (!coordinatorSnapshot.exists) {
             return;
         }
 
         const coordinator = parseCoordinator(coordinatorSnapshot.data());
+
         if (coordinator.generation !== generation || (claim && !matchesProcessingClaim(coordinatorSnapshot.data(), claim))) {
             return;
         }
@@ -6620,6 +7348,7 @@ export async function failDerivedMetricsProcessing(
             normalizeDerivedMetricKindsStrict(coordinator.dirtyMetricKinds),
             normalizeDerivedMetricKindsStrict(processedMetricKinds),
         );
+
         transaction.set(coordinatorRef, {
             entryType: DERIVED_METRICS_ENTRY_TYPES.Coordinator,
             status: 'failed',
@@ -6628,8 +7357,10 @@ export async function failDerivedMetricsProcessing(
             lastError: errorMessage,
             updatedAtMs: nowMs,
         }, { merge: true });
+
         return normalizeDerivedMetricKindsStrict(processedMetricKinds);
     });
+
     if (committedKinds) recordDerivedMetricCommit('coordinator_commit', 'failed', committedKinds);
 }
 
@@ -6641,21 +7372,28 @@ async function commitDerivedMetricSnapshotWrites(
     const committed = await admin.firestore().runTransaction(async transaction => {
         if (claim) {
             const coordinator = await transaction.get(getCoordinatorDocRef(uid));
+
             if (!coordinator.exists || !matchesProcessingClaim(coordinator.data(), claim)) return false;
         }
+
         // The deletion guard participates in the same commit, including transaction retries.
         if (await readDerivedMetricsWriteBlockedInTransaction(transaction, uid, 'snapshot commit')) return false;
+
         for (const write of writes) {
             transaction.set(getMetricDocRef(uid, write.metricKind), write.data, { merge: true });
         }
+
         return true;
     });
+
     if (committed) {
         for (const outcome of ['ready', 'failed'] as const) {
             const kinds = writes.filter(write => write.data.status === outcome).map(write => write.metricKind);
+
             if (kinds.length) recordDerivedMetricCommit('snapshot_commit', outcome, kinds);
         }
     }
+
     return committed;
 }
 
@@ -6669,6 +7407,7 @@ export async function markDerivedMetricSnapshotsBuilding(
     }
 
     const nowMs = Date.now();
+
     return commitDerivedMetricSnapshotWrites(uid, metricKinds.map(metricKind => ({ metricKind, data: {
             entryType: DERIVED_METRICS_ENTRY_TYPES.Snapshot,
             metricKind,
@@ -6722,14 +7461,18 @@ export async function writeDerivedMetricSnapshotsReady(
     const nowMs = Number.isFinite(options?.buildAtMs)
         ? options?.buildAtMs as number
         : Date.now();
+
     const writes: { metricKind: DerivedMetricKind; data: Record<string, unknown> }[] = [];
     const normalizedFormDailyLoads = normalizeDerivedFormDailyLoadsWithActivityCounts(options?.formDailyLoads || []);
+
     const hasDailyLoadContextOverride = normalizedFormDailyLoads.length > 0
         || Number.isFinite(options?.formSourceEventCount)
         || Number.isFinite(options?.formSourceDocCount);
+
     const overrideFormSourceEventCount = Number.isFinite(options?.formSourceEventCount)
         ? Math.max(0, Math.floor(options?.formSourceEventCount as number))
         : 0;
+
     if (
         hasDailyLoadContextOverride
         && normalizedFormDailyLoads.reduce((total, entry) => total + entry.activityCount, 0)
@@ -6737,21 +7480,26 @@ export async function writeDerivedMetricSnapshotsReady(
     ) {
         throw new Error('Derived Form daily activity counts must match sourceEventCount.');
     }
+
     const dailyLoadContextOverride = hasDailyLoadContextOverride
         ? buildDailyLoadContextFromDailyLoads(normalizedFormDailyLoads, overrideFormSourceEventCount)
         : null;
+
     const formSourceDocCount = Number.isFinite(options?.formSourceDocCount)
         ? Math.max(0, Math.floor(options?.formSourceDocCount as number))
         : (sourceDocs.formDocs?.length || 0);
+
     const recoveryNowSourceDocCount = sourceDocs.recoveryNowDocs?.length || 0;
     const trainingActivitySourceDocCount = sourceDocs.trainingActivityDocs?.length || 0;
     const trainingBuildSleepSourceDocCount = sourceDocs.trainingBuildSleepDocs?.length || 0;
     const trainingReadinessSleepSourceDocCount = sourceDocs.trainingReadinessSleepDocs?.length || 0;
     const bodyWeightHealthSourceDocCount = sourceDocs.bodyWeightHealthDocs?.length || 0;
     const vo2HealthSourceDocCount = sourceDocs.vo2HealthDocs?.length || 0;
+
     const buildContext = createDerivedMetricBuildExecutionContext(sourceDocs, nowMs, {
         dailyLoadContextOverride,
     });
+
     const builtFromEventMutationVersion = Number.isFinite(options?.builtFromEventMutationVersion)
         ? Math.max(0, Math.floor(options?.builtFromEventMutationVersion as number))
         : null;
@@ -6760,30 +7508,39 @@ export async function writeDerivedMetricSnapshotsReady(
         sourceDependencies: readonly DerivedMetricBuildSourceDependency[],
     ): number => {
         let sourceDocCount = 0;
+
         if (sourceDependencies.includes('formDocs')) {
             sourceDocCount += formSourceDocCount;
         }
+
         if (sourceDependencies.includes('recoveryNowDocs')) {
             sourceDocCount += recoveryNowSourceDocCount;
         }
+
         if (sourceDependencies.includes('trainingActivityDocs')) {
             sourceDocCount += trainingActivitySourceDocCount;
         }
+
         if (sourceDependencies.includes('trainingBuildBenchmarkSettings')) {
             sourceDocCount += 1;
         }
+
         if (sourceDependencies.includes('trainingBuildSleepDocs')) {
             sourceDocCount += trainingBuildSleepSourceDocCount;
         }
+
         if (sourceDependencies.includes('trainingReadinessSleepDocs')) {
             sourceDocCount += trainingReadinessSleepSourceDocCount;
         }
+
         if (sourceDependencies.includes('bodyWeightHealthDocs')) {
             sourceDocCount += bodyWeightHealthSourceDocCount;
         }
+
         if (sourceDependencies.includes('vo2HealthDocs')) {
             sourceDocCount += vo2HealthSourceDocCount;
         }
+
         return sourceDocCount;
     };
 
@@ -6794,6 +7551,7 @@ export async function writeDerivedMetricSnapshotsReady(
     ): void => {
         const workoutSeed = sourceDocs.trainingBuildWorkoutSeed;
         const isBuildComparison = metricKind === DERIVED_METRIC_KINDS.TrainingBuildComparison;
+
         const workoutInputsReuse = isBuildComparison && Number.isSafeInteger(options?.workoutInputsVersion)
             ? workoutSeed?.metadata ?? createTrainingBuildWorkoutSeedMetadata(
                 buildResult.payload as DerivedTrainingBuildComparisonMetricPayload,
@@ -6801,10 +7559,12 @@ export async function writeDerivedMetricSnapshotsReady(
                     settingsKey: trainingBuildSettingsKey(resolveTrainingBuildBenchmarkSelections(sourceDocs.trainingBuildBenchmarkSettings)) },
                 buildContext.trainingActivities.map(activity => activity.startMs), formSourceDocCount, trainingActivitySourceDocCount,
             ) : null;
+
         // Source counts describe the result's inputs; worker logs separately count actual reads.
         const persistedSourceDocCount = isBuildComparison && workoutSeed
             ? workoutSeed.metadata.formSourceDocCount + workoutSeed.metadata.activitySourceDocCount + 1 + trainingBuildSleepSourceDocCount
             : sourceDocCount;
+
         const snapshotData: Record<string, unknown> = {
             entryType: DERIVED_METRICS_ENTRY_TYPES.Snapshot,
             metricKind,
@@ -6821,18 +7581,22 @@ export async function writeDerivedMetricSnapshotsReady(
                 legacyPowerSystemsPolicy1: buildLegacyTrainingPowerSystemsMetricPayload(buildContext.trainingActivities, nowMs).payload,
             } : {}),
         };
+
         if (metricKind === DERIVED_METRIC_KINDS.TrainingPowerSystems
             && Buffer.byteLength(JSON.stringify(snapshotData), 'utf8') > DERIVED_TRAINING_POWER_SYSTEMS_MAX_SNAPSHOT_BYTES) {
             throw new Error('Power-system snapshot exceeds its fixed storage bound.');
         }
+
         writes.push({ metricKind, data: snapshotData });
     };
 
     metricKinds.forEach((metricKind) => {
         const definition = DERIVED_METRIC_BUILD_REGISTRY[metricKind];
+
         if (!definition) {
             return;
         }
+
         const buildResult = definition.build(buildContext);
         const sourceDocCount = resolveSourceDocCountForDependencies(definition.sourceDependencies);
         persistBuildResult(metricKind, buildResult, sourceDocCount);

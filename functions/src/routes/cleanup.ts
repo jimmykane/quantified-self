@@ -29,6 +29,7 @@ function readRouteCountCounter(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
     return null;
   }
+
   return Math.floor(value);
 }
 
@@ -36,6 +37,7 @@ function normalizeRouteCount(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return 0;
   }
+
   return Math.max(0, Math.floor(value));
 }
 
@@ -50,6 +52,7 @@ async function getRouteCountForUser(userId: string): Promise<number> {
     .collection(`users/${userId}/routes`)
     .count()
     .get();
+
   return normalizeRouteCount(countSnapshot.data().count);
 }
 
@@ -65,6 +68,7 @@ async function reconcileRouteQuotaCounterAfterDelete(
 
   return db.runTransaction(async (transaction) => {
     let deletionGuard;
+
     try {
       deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userId);
     } catch (error) {
@@ -80,6 +84,7 @@ async function reconcileRouteQuotaCounterAfterDelete(
         userExists: deletionGuard.userExists,
         deletionInProgress: deletionGuard.deletionInProgress,
       });
+
       return { skippedForDeletedUser: true };
     }
 
@@ -87,15 +92,18 @@ async function reconcileRouteQuotaCounterAfterDelete(
       transaction.get(counterRef),
       transaction.get(deleteMarkerRef),
     ]);
+
     if (deleteMarkerSnapshot.exists) {
       return { skippedForDeletedUser: false };
     }
 
     const authoritativeRouteCount = await getRouteCountForUser(userId);
     const serverTimestamp = FieldValue.serverTimestamp();
+
     const currentRouteCount = counterSnapshot.exists
       ? readRouteCountCounter(counterSnapshot.data()?.routeCount)
       : null;
+
     const counterPayload: Record<string, unknown> = {
       routeCount: authoritativeRouteCount,
       updatedAt: serverTimestamp,
@@ -106,6 +114,7 @@ async function reconcileRouteQuotaCounterAfterDelete(
     if (!counterSnapshot.exists) {
       counterPayload.initializedAt = serverTimestamp;
     }
+
     if (counterSnapshot.exists && currentRouteCount === null) {
       counterPayload.repairedAt = serverTimestamp;
     }
@@ -132,15 +141,21 @@ export const cleanupRouteFiles = onDocumentDeleted({
   retry: true,
 }, async (event) => {
   const { userId, routeId } = event.params;
+
   if (!userId || !routeId) {
     logger.warn('cleanupRouteFiles missing route delete params', { userId, routeId });
+
     return;
   }
 
   if (!event.data) {
     logger.warn('cleanupRouteFiles invoked without snapshot data', { userId, routeId });
+
     return;
   }
+
+  // Demo removal uses generation checks. Never run prefix cleanup or recreate quota state for that deletion.
+  if (event.data.data?.()?.syntheticDemo === true) return;
 
   const db = admin.firestore();
   const storagePrefix = `users/${userId}/routes/${routeId}/`;
@@ -152,6 +167,7 @@ export const cleanupRouteFiles = onDocumentDeleted({
   try {
     const reconciliationResult = await reconcileRouteQuotaCounterAfterDelete(userId, routeId, eventId, eventTime);
     skipFirestoreCleanup = reconciliationResult.skippedForDeletedUser;
+
     if (skipFirestoreCleanup) {
       logger.info('Route quota counter reconciliation skipped because account deletion owns Firestore cleanup', { userId, routeId, eventId });
     } else {

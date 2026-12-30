@@ -5,48 +5,61 @@ import { createHash } from 'node:crypto';
 
 const hoisted = vi.hoisted(() => {
   const state: Record<string, Record<string, unknown> | undefined> = {};
+
   const bindingRef = {
     id: '5f6b7c7853b2a887e9f022132d3e157a169a2a4f3184f0ac7afd4743230cd211',
     path: 'suuntoHealthWebhookAccountBindings/digest',
   };
+
   const bindingRef2 = {
     id: 'ccf4ef38d2a13e51ac427ffce2d71e2ec690fef05753ed5f6f112a8e832287ed',
     path: 'suuntoHealthWebhookAccountBindings/digest-2',
   };
+
   const ingressRef = { path: `suuntoHealthWebhookIngress/${'a'.repeat(64)}` };
   const ingressRef2 = { path: `suuntoHealthWebhookIngress/${'b'.repeat(64)}` };
   const tokenRef = { path: 'suuntoAppAccessTokens/firebase-user-1/tokens/suunto-account-1' };
   const tokenRef2 = { path: 'suuntoAppAccessTokens/firebase-user-2/tokens/suunto-account-1' };
+
   const tokenRootRef: any = {
     path: 'suuntoAppAccessTokens/firebase-user-1',
     collection: vi.fn(() => ({ doc: vi.fn(() => tokenRef) })),
   };
+
   const tokenRootRef2: any = {
     path: 'suuntoAppAccessTokens/firebase-user-2',
     collection: vi.fn(() => ({ doc: vi.fn(() => tokenRef2) })),
   };
+
   const serviceMetaRef = { path: 'users/firebase-user-1/meta/SuuntoApp' };
   const serviceMetaRef2 = { path: 'users/firebase-user-2/meta/SuuntoApp' };
+
   const userRef = {
     collection: vi.fn(() => ({ doc: vi.fn(() => serviceMetaRef) })),
   };
+
   const userRef2 = {
     collection: vi.fn(() => ({ doc: vi.fn(() => serviceMetaRef2) })),
   };
+
   const collectionGroup = vi.fn(() => {
     throw new Error('Webhook binding must not use collection-group token lookup.');
   });
+
   const bindingWhere = vi.fn();
   const bindingLimit = vi.fn();
+
   const bindingGet = vi.fn(async () => ({
     docs: [
       state.binding ? { id: bindingRef.id, data: () => state.binding } : null,
       state.binding2 ? { id: bindingRef2.id, data: () => state.binding2 } : null,
     ].filter(Boolean),
   }));
+
   const bindingQuery = { where: bindingWhere, limit: bindingLimit, get: bindingGet };
   bindingWhere.mockReturnValue(bindingQuery);
   bindingLimit.mockReturnValue(bindingQuery);
+
   const collection = vi.fn((name: string) => ({
     ...(name === 'suuntoHealthWebhookAccountBindings' ? { where: bindingWhere } : {}),
     doc: vi.fn((id: string) => {
@@ -55,18 +68,22 @@ const hoisted = vi.hoisted(() => {
           ? bindingRef2
           : bindingRef;
       }
+
       if (name === 'suuntoHealthWebhookIngress') {
         return id === 'b696f85ef3779e44bb99b1c99c1f84267dbf80e7ec5ab1596d3c7f30ef5421ba'
           ? ingressRef2
           : ingressRef;
       }
+
       if (name === 'suuntoAppAccessTokens') {
         return id === 'firebase-user-2' ? tokenRootRef2 : tokenRootRef;
       }
+
       if (name === 'users') return id === 'firebase-user-2' ? userRef2 : userRef;
       throw new Error(`Unexpected collection ${name}`);
     }),
   }));
+
   const stateKeyByRef = new Map<unknown, string>([
     [bindingRef, 'binding'],
     [bindingRef2, 'binding2'],
@@ -79,18 +96,23 @@ const hoisted = vi.hoisted(() => {
     [ingressRef, 'ingress'],
     [ingressRef2, 'ingress2'],
   ]);
+
   const transactionGet = vi.fn(async (ref: unknown) => {
     const key = stateKeyByRef.get(ref);
+
     if (!key) throw new Error('Unexpected transaction read.');
     const data = state[key];
+
     return { exists: data !== undefined, data: () => data };
   });
+
   const transactionCreate = vi.fn();
   const transaction = { get: transactionGet, create: transactionCreate };
   const runTransaction = vi.fn(async (callback: (tx: unknown) => unknown) => callback(transaction));
   const recursiveDelete = vi.fn();
   const db = { collection, collectionGroup, recursiveDelete, runTransaction };
   let registeredTriggerOptions: unknown;
+
   return {
     addQueueItem: vi.fn(),
     bindingGet,
@@ -106,6 +128,7 @@ const hoisted = vi.hoisted(() => {
     isQueueSkip: vi.fn(() => false),
     onDocumentCreated: vi.fn((options: unknown, handler: unknown) => {
       registeredTriggerOptions = options;
+
       return handler;
     }),
     recursiveDelete,
@@ -122,19 +145,25 @@ const hoisted = vi.hoisted(() => {
 });
 
 vi.mock('firebase-admin', () => ({ firestore: vi.fn(() => hoisted.db) }));
+
 vi.mock('firebase-functions/logger', () => ({
   info: vi.fn(), warn: vi.fn(), error: vi.fn(),
 }));
+
 vi.mock('firebase-functions/v2/firestore', () => ({
   onDocumentCreated: hoisted.onDocumentCreated,
 }));
+
 vi.mock('../queue/provider-queue-errors', () => ({
   isProviderQueueSkippedWithoutRetryError: hoisted.isQueueSkip,
 }));
+
 vi.mock('../sleep/queue', () => ({ addSleepSyncQueueItem: hoisted.addQueueItem }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardStateInTransaction: hoisted.getDeletionGuardInTransaction,
 }));
+
 vi.mock('../shared/ttl-config', () => ({
   getExpireAtTimestamp: vi.fn(() => 'EXPIRE_AT'),
   TTL_CONFIG: { QUEUE_ITEM_IN_DAYS: 7 },
@@ -193,6 +222,7 @@ function ingressSnapshot(data = ingressData(), id = INGRESS_ID) {
     update: vi.fn().mockResolvedValue(undefined),
     delete: vi.fn().mockResolvedValue(undefined),
   };
+
   return {
     snapshot: { id, data: () => data, ref, createTime: CREATE_TIME, updateTime: UPDATE_TIME } as any,
     ref,
@@ -438,6 +468,7 @@ describe('Suunto Health webhook ingress', () => {
       ...ingressData(),
       notificationType: 'SUUNTO_247_RECOVERY_CREATED',
     });
+
     await processSuuntoHealthWebhookIngressDocument(snapshot, activeDependencies() as any);
 
     expect(hoisted.addQueueItem).toHaveBeenCalledWith(expect.objectContaining({
@@ -474,6 +505,7 @@ describe('Suunto Health webhook ingress', () => {
   it('uses admission time when lifecycle validation crosses a bucket boundary', async () => {
     const beforeBoundaryMs = 1_700_000_099_000;
     const afterBoundaryMs = beforeBoundaryMs + 120_000;
+
     const nowMs = vi.fn()
       .mockReturnValueOnce(beforeBoundaryMs)
       .mockReturnValueOnce(afterBoundaryMs);
@@ -485,6 +517,7 @@ describe('Suunto Health webhook ingress', () => {
 
     const expectedDispatchAfterMs = (Math.floor(afterBoundaryMs / 300_000) + 1)
       * 300_000 + 1_000;
+
     expect(hoisted.addQueueItem.mock.calls[0][0].dispatchAfterMs)
       .toBe(expectedDispatchAfterMs);
     expect(nowMs).toHaveBeenCalledTimes(2);

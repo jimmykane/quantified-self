@@ -55,7 +55,7 @@ type IntensityXAxisLabelMode = 'day-month' | 'month-year' | 'year';
 @Component({
   selector: 'app-intensity-distribution-chart',
   templateUrl: './charts.intensity-distribution.component.html',
-  styleUrls: ['./charts.intensity-distribution.component.css'],
+  styleUrls: ['./charts.intensity-distribution.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

@@ -38,7 +38,7 @@
 .swim-length-header-title {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-label-large);
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;
   font-size: 1.125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -53,7 +53,7 @@
   max-width: 100%;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
@@ -95,7 +95,7 @@
 }
 
 .swim-length-number {
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;
   font-variant-numeric: tabular-nums;
 }
 

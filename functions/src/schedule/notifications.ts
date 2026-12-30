@@ -59,10 +59,13 @@ export const checkSubscriptionNotifications = onSchedule({
         const mailRef = db.collection('mail').doc(idempotencyKey);
 
         const systemStatusRef = db.doc(`users/${uid}/system/status`);
+
         const activeSubscriptionsQuery = doc.ref.parent
             .where('status', 'in', ['active', 'trialing']);
+
         const queueResult = await db.runTransaction(async transaction => {
             const deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
+
             if (deletionGuard.shouldSkip) {
                 return 'skip-deleted-user' as const;
             }
@@ -72,9 +75,11 @@ export const checkSubscriptionNotifications = onSchedule({
                 transaction.get(activeSubscriptionsQuery),
                 transaction.get(mailRef),
             ]);
+
             const currentSubscription = currentSubscriptionDoc.data();
             const snapshotPeriodEndMs = getTimestampMillis(sub.current_period_end);
             const currentPeriodEndMs = getTimestampMillis(currentSubscription?.current_period_end);
+
             if (!currentSubscriptionDoc.exists
                 || !currentSubscription
                 || !['active', 'trialing'].includes(`${currentSubscription.status || ''}`)
@@ -87,6 +92,7 @@ export const checkSubscriptionNotifications = onSchedule({
             const canonicalEndingSubscription = getCanonicalEndingSubscription(
                 activeSubscriptionsSnapshot.docs,
             );
+
             if (!canonicalEndingSubscription
                 || canonicalEndingSubscription.subscriptionId !== doc.id
                 || canonicalEndingSubscription.currentPeriodEndMs !== currentPeriodEndMs) {
@@ -96,12 +102,16 @@ export const checkSubscriptionNotifications = onSchedule({
             const expirationDate = formatEmailDate(
                 canonicalEndingSubscription.subscription.current_period_end,
             );
+
             const scheduledGracePeriodUntil = canonicalEndingSubscription.scheduledGracePeriodUntil;
             const freePlanDetails = buildEmailPlanDetails('free');
+
             const deviceSyncWillEnd = activeSubscriptionsSnapshot.docs.some(subscriptionDoc => (
                 isDeviceSyncEnabledForRole(`${subscriptionDoc.data().role || ''}`)
             ));
+
             transaction.set(systemStatusRef, { scheduledGracePeriodUntil }, { merge: true });
+
             if (mailDoc.exists) {
                 return 'already-queued' as const;
             }
@@ -126,6 +136,7 @@ export const checkSubscriptionNotifications = onSchedule({
                 },
                 expireAt: getExpireAtTimestamp(TTL_CONFIG.MAIL_IN_DAYS),
             });
+
             return 'queued' as const;
         });
 

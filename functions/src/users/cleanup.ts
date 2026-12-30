@@ -68,6 +68,7 @@ import {
 } from './data-cleanup';
 
 type CleanupFailures = { stage: string; error: unknown }[];
+
 async function runCleanupStage(failures: CleanupFailures, stage: string, action: () => Promise<unknown>): Promise<void> {
     try { await action(); }
     catch (error) {
@@ -129,6 +130,7 @@ async function archiveLifecycleTokens(
     outcome: ServiceAuthCleanupOutcome | void | undefined,
 ): Promise<void> {
     const tokensToArchive = outcome?.tokensToArchive || [];
+
     if (tokensToArchive.length === 0) {
         return;
     }
@@ -176,6 +178,7 @@ const MCP_ACCOUNT_CLEANUP_COLLECTIONS = [
     MCP_OAUTH_COLLECTIONS.authorizationRequests, MCP_OAUTH_COLLECTIONS.authorizationCodes,
     MCP_OAUTH_COLLECTIONS.accessTokens, MCP_OAUTH_COLLECTIONS.refreshTokens, MCP_OAUTH_COLLECTIONS.rateLimits,
 ];
+
 const ACCOUNT_OPERATIONAL_COLLECTIONS = new Set([
     ...CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS, ...MCP_ACCOUNT_CLEANUP_COLLECTIONS,
     COROS_INTEGER_CLAIMS, SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME,
@@ -186,6 +189,7 @@ const ACCOUNT_OPERATIONAL_COLLECTIONS = new Set([
 
 function validateOperationalTarget(target: AccountDeletionTarget): void {
     const parts = target.path?.split('/');
+
     if (parts?.length !== 2 || !parts[1] || !ACCOUNT_OPERATIONAL_COLLECTIONS.has(parts[0])
         || !['', 'uid', 'userID', 'firebaseUserID', 'providerUserId', 'userName', 'openId', 'wahooUserID'].includes(target.fieldName)
         || typeof target.value !== 'string' || typeof target.providerKeyed !== 'boolean') {
@@ -201,36 +205,47 @@ async function deleteOperationalTarget(
     const ref = db.doc(target.path);
     const current = selected || await ref.get();
     const collectionName = target.path.split('/')[0];
+
     if (current.exists) {
         const data = current.data()!;
+
         const ownerUid = getExplicitFirebaseUidAssociation(collectionName, data)
             || (!target.providerKeyed && target.value === uid ? uid : null);
+
         if ((ownerUid && ownerUid !== uid)
             || (target.fieldName && asFirebaseUidString(data[target.fieldName]) !== target.value)) {
             throw new Error('Account operational target ownership changed.');
         }
+
         target = { ...target, ownerUid,
             providerLookup: ownerUid ? null : providerQueueLookupFromCollectionData(collectionName, data),
             sourceQueues: sourceQueuesForOperationalDoc(collectionName, data),
         };
     }
+
     const ownerUid = target.ownerUid || (!target.providerKeyed && target.value === uid ? uid : null);
     const lookup = target.providerLookup as ProviderQueueLookup | undefined;
+
     if ((ownerUid && ownerUid !== uid) || (!ownerUid && !lookup)) {
         throw new Error('Account operational target ownership is unavailable.');
     }
+
     if (lookup && (providerLookupForService(lookup.serviceName, lookup.providerUserID)?.tokenField !== lookup.tokenField)) {
         throw new Error('Account operational provider attribution is invalid.');
     }
+
     const sourceQueues = target.sourceQueues || (CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS.has(collectionName) ? [collectionName] : []);
+
     if (sourceQueues.some(source => !CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS.has(source))) {
         throw new Error('Account operational source queue is outside the configured scope.');
     }
+
     const checkpoint = await checkpointAccountDeletionTarget(db, uid, attemptId, target);
     await deleteAccountOperationalTree(db, uid, attemptId, current, async (transaction, isRoot) => {
         if (!ownerUid && lookup && await hasConnectedTokenForProviderLookup(db, lookup, uid, transaction)) {
             throw new Error('Account operational target provider ownership changed.');
         }
+
         if (isRoot) {
             for (const source of sourceQueues) {
                 if (!(await markQueueItemDeletedForUserCleanup(source, ref.id,
@@ -251,28 +266,35 @@ async function resumeOperationalTargets(
 ): Promise<void> {
     const targets = db.collection(USER_DELETION_TOMBSTONES_COLLECTION).doc(uid).collection(ACCOUNT_DELETION_TARGETS_COLLECTION);
     let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
+
     while (true) {
         let query = targets.limit(100);
+
         if (cursor) query = query.startAfter(cursor);
         const page = await query.get();
+
         for (const checkpoint of page.docs) {
             await runCleanupStage(failures, 'operational_target_retry', async () => {
                 const target = checkpoint.data() as AccountDeletionTarget;
                 validateOperationalTarget(target);
                 const current = await db.doc(target.path).get();
+
                 if (current.exists) {
                     const data = current.data()!;
                     const collectionName = target.path.split('/')[0];
                     const explicitUid = getExplicitFirebaseUidAssociation(collectionName, data);
+
                     if ((target.fieldName && asFirebaseUidString(data[target.fieldName]) !== target.value)
                         || (explicitUid && explicitUid !== uid)
                         || (target.providerKeyed && !(await shouldDeleteProviderKeyedOperationalDoc(db, uid, collectionName, current, identifiers)))) {
                         throw new Error('Account operational target ownership changed.');
                     }
                 }
+
                 await deleteOperationalTarget(db, uid, attemptId, target, current);
             });
         }
+
         if (page.docs.length < 100) break;
         cursor = page.docs[page.docs.length - 1];
     }
@@ -290,12 +312,14 @@ type OperationalDocDeleteFilter = (doc: admin.firestore.QueryDocumentSnapshot) =
 
 function asNonEmptyString(value: unknown): string | null {
     const normalized = `${value || ''}`.trim();
+
     return normalized.length > 0 ? normalized : null;
 }
 
 function asFirebaseUidString(value: unknown): string | null {
     // Firebase UIDs are opaque identifiers; whitespace can be significant.
     const uid = typeof value === 'string' ? value : asNonEmptyString(value);
+
     return uid && uid.length > 0 ? uid : null;
 }
 
@@ -303,6 +327,7 @@ function providerQueryValues(value: string): (string | number)[] {
     // Legacy provider payloads sometimes stored numeric IDs. Preserve exact
     // string identity while covering canonical integers without a global scan.
     const numeric = Number(value);
+
     return Number.isSafeInteger(numeric) && String(numeric) === value ? [value, numeric] : [value];
 }
 
@@ -313,6 +338,7 @@ function addProviderIdentifier(
 ): void {
     const serviceNameValue = asNonEmptyString(serviceName);
     const providerUserIDValue = asNonEmptyString(providerUserID);
+
     if (!serviceNameValue || !providerUserIDValue) {
         return;
     }
@@ -360,6 +386,7 @@ function addProviderIdentifiersFromTokenData(
 
 function serviceNameFromSleepProvider(provider: unknown): ServiceNames | null {
     const providerValue = asNonEmptyString(provider);
+
     switch (providerValue) {
         case SLEEP_PROVIDERS.SuuntoApp:
         case ServiceNames.SuuntoApp:
@@ -382,6 +409,7 @@ async function collectProviderIdentifiersForUser(uid: string, services: readonly
         garminUserIDs: new Set<string>(),
         wahooUserIDs: new Set<string>(),
     };
+
     const db = admin.firestore();
 
     for (const service of services) {
@@ -406,12 +434,15 @@ async function collectArchivedProviderIdentifiersForUser(uid: string, identifier
             .collection(ORPHANED_SERVICE_TOKENS_COLLECTION_NAME)
             .where('uid', '==', uid)
             .get();
+
         getSnapshotDocs(snapshot).forEach((doc) => {
             const data = doc.data() as Record<string, unknown>;
             const serviceName = data.serviceName as ServiceNames;
+
             const tokenData = data.token && typeof data.token === 'object'
                 ? data.token as Record<string, unknown>
                 : {};
+
             addProviderIdentifiersFromTokenData(identifiers, serviceName, tokenData);
         });
     } catch (error) {
@@ -433,9 +464,11 @@ async function safeDeauthorizeAndCleanup(uid: string, config: ServiceCleanupConf
     try {
         logger.info(`[Cleanup] Deauthorizing ${config.name} for user ${uid}`);
         cleanupOutcome = await config.deauthFn(uid);
+
         if (cleanupOutcome) observeRemoteCleanup(config.serviceName, cleanupOutcome, 'account');
     } catch (e: unknown) {
         const error = e as Error;
+
         if (error.name === 'TokenNotFoundError') {
             logger.info(`[Cleanup] No ${config.name} token found for ${uid}, skipping deauthorization.`);
         } else {
@@ -475,6 +508,7 @@ async function safeDeauthorizeAndCleanup(uid: string, config: ServiceCleanupConf
 async function cleanupUserScopedGeneratedState(uid: string, failures: CleanupFailures): Promise<void> {
     const db = admin.firestore();
     const userRef = db.collection('users').doc(uid);
+
     const cleanupTargets = [
         { label: 'derived metrics', ref: userRef.collection(DERIVED_METRICS_COLLECTION_ID) },
         { label: 'training plan state', ref: userRef.collection(TRAINING_PLAN_STATE_COLLECTION_ID) },
@@ -504,6 +538,7 @@ async function cleanupUserScopedGeneratedState(uid: string, failures: CleanupFai
 
 function getSnapshotDocs(snapshot: unknown): admin.firestore.QueryDocumentSnapshot[] {
     const docs = (snapshot as { docs?: unknown })?.docs;
+
     return Array.isArray(docs) ? docs as admin.firestore.QueryDocumentSnapshot[] : [];
 }
 
@@ -525,20 +560,26 @@ async function recursiveDeleteQueryResults(
 ): Promise<void> {
     const deleteFilter: OperationalDocDeleteFilter = shouldDeleteDoc || (async doc => {
         const explicitUid = getExplicitFirebaseUidAssociation(collectionName, doc.data() as Record<string, unknown>);
+
         return !explicitUid || explicitUid === uid;
     });
+
     for (const value of new Set([...values].filter(Boolean))) {
         for (const queryValue of shouldDeleteDoc ? providerQueryValues(value) : [value]) {
             try {
                 const baseQuery = db.collection(collectionName).where(fieldName, '==', queryValue);
                 let deletedDocCount = 0;
                 let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
+
                 while (true) {
                     let query = baseQuery.limit(100);
+
                     if (cursor) query = query.startAfter(cursor);
                     const docs = getSnapshotDocs(await query.get());
+
                     for (const doc of docs) {
                         const refKey = getRefDeduplicationKey(doc.ref);
+
                         if (deletedRefKeys.has(refKey) || !(await deleteFilter(doc))) continue;
                         await runCleanupStage(failures, 'operational_document', async () => {
                             await deleteOperationalTarget(db, uid, attemptId, {
@@ -548,10 +589,13 @@ async function recursiveDeleteQueryResults(
                             deletedDocCount += 1;
                         });
                     }
+
                     if (docs.length < 100) break;
                     cursor = docs[docs.length - 1];
                 }
+
                 await assertAccountCleanupQueryEmpty(baseQuery, deleteFilter);
+
                 if (deletedDocCount > 0) {
                     logger.info(`[Cleanup] Recursively deleted ${deletedDocCount} ${label} docs for user ${uid} from ${collectionName} where ${fieldName} == ${value}`);
                 }
@@ -566,6 +610,7 @@ async function recursiveDeleteQueryResults(
 
 function sourceQueueCollectionFromFailedJobData(data: Record<string, unknown>): string | null {
     const originalCollection = asNonEmptyString(data.originalCollection);
+
     if (originalCollection && CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS.has(originalCollection)) {
         return originalCollection;
     }
@@ -573,18 +618,23 @@ function sourceQueueCollectionFromFailedJobData(data: Record<string, unknown>): 
     if (serviceNameFromSleepProvider(data.provider) && asNonEmptyString(data.providerUserId)) {
         return SLEEP_SYNC_QUEUE_COLLECTION_NAME;
     }
+
     if (asNonEmptyString(data.providerRouteId) && asNonEmptyString(data.sourceServiceName) && asNonEmptyString(data.providerUserId)) {
         return ROUTE_SYNC_QUEUE_COLLECTION_NAME;
     }
+
     if (asNonEmptyString(data.userName)) {
         return SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME;
     }
+
     if (asNonEmptyString(data.openId)) {
         return COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME;
     }
+
     if (asNonEmptyString(data.wahooUserID)) {
         return WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME;
     }
+
     if (asNonEmptyString(data.userID) && looksLikeLegacyGarminWorkoutQueueData(data)) {
         return GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME;
     }
@@ -594,13 +644,16 @@ function sourceQueueCollectionFromFailedJobData(data: Record<string, unknown>): 
 
 function sourceQueuesForOperationalDoc(collectionName: string, data: Record<string, unknown>): string[] {
     if (CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS.has(collectionName)) return [collectionName];
+
     if (collectionName !== 'failed_jobs') return [];
     const source = sourceQueueCollectionFromFailedJobData(data);
+
     return source ? [source] : [...CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS];
 }
 
 function providerLookupForService(serviceName: ServiceNames, providerUserID: unknown): ProviderQueueLookup | null {
     const providerUserIDValue = asNonEmptyString(providerUserID);
+
     if (!providerUserIDValue) {
         return null;
     }
@@ -644,14 +697,18 @@ function providerQueueLookupFromCollectionData(
             return providerLookupForService(data.serviceName as ServiceNames, data.providerUserId);
         case SLEEP_SYNC_QUEUE_COLLECTION_NAME: {
             const serviceName = serviceNameFromSleepProvider(data.provider);
+
             return serviceName ? providerLookupForService(serviceName, data.providerUserId) : null;
         }
+
         case SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME:
             return providerLookupForService(ServiceNames.SuuntoApp, data.providerUserId);
         case ROUTE_SYNC_QUEUE_COLLECTION_NAME: {
             const serviceName = asNonEmptyString(data.sourceServiceName) as ServiceNames | null;
+
             return serviceName ? providerLookupForService(serviceName, data.providerUserId) : null;
         }
+
         case SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME:
             return providerLookupForService(ServiceNames.SuuntoApp, data.userName);
         case COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME:
@@ -662,11 +719,14 @@ function providerQueueLookupFromCollectionData(
             return providerLookupForService(ServiceNames.WahooAPI, data.wahooUserID);
         case 'failed_jobs': {
             const originalCollection = asNonEmptyString(data.originalCollection);
+
             if (originalCollection && originalCollection !== 'failed_jobs') {
                 return providerQueueLookupFromCollectionData(originalCollection, data);
             }
+
             return providerQueueLookupFromLegacyFailedJobData(data);
         }
+
         default:
             return null;
     }
@@ -674,6 +734,7 @@ function providerQueueLookupFromCollectionData(
 
 function providerQueueLookupFromLegacyFailedJobData(data: Record<string, unknown>): ProviderQueueLookup | null {
     const sleepServiceName = serviceNameFromSleepProvider(data.provider);
+
     if (sleepServiceName) {
         return providerLookupForService(sleepServiceName, data.providerUserId);
     }
@@ -688,11 +749,13 @@ function providerQueueLookupFromLegacyFailedJobData(data: Record<string, unknown
 
 function getExplicitFirebaseUidAssociation(collectionName: string, data: Record<string, unknown>): string | null {
     const firebaseUserID = asFirebaseUidString(data.firebaseUserID);
+
     if (firebaseUserID) {
         return firebaseUserID;
     }
 
     const uid = asFirebaseUidString(data.uid);
+
     if (uid) {
         return uid;
     }
@@ -712,6 +775,7 @@ function getExplicitFirebaseUidAssociation(collectionName: string, data: Record<
     }
 
     const originalCollection = asFirebaseUidString(data.originalCollection);
+
     if (
         originalCollection === CONNECTION_HISTORY_COLLECTION ||
         originalCollection === ACTIVITY_SYNC_QUEUE_COLLECTION_NAME ||
@@ -734,15 +798,19 @@ async function hasConnectedTokenForProviderLookup(
         const query = db.collectionGroup('tokens')
             .where(lookup.tokenField, '==', value)
             .where('serviceName', '==', lookup.serviceName);
+
         const snapshot = transaction ? await transaction.get(query) : await query.get();
+
         if (getSnapshotDocs(snapshot).some(doc => tokenSnapshotHasServiceName(doc, lookup.serviceName)
             && (!excludedUid || doc.ref.parent.parent?.id !== excludedUid))) return true;
     }
+
     return false;
 }
 
 function tokenSnapshotHasServiceName(doc: admin.firestore.QueryDocumentSnapshot, serviceName: ServiceNames): boolean {
     const data = doc.data() as Record<string, unknown>;
+
     return asNonEmptyString(data.serviceName) === serviceName;
 }
 
@@ -770,11 +838,13 @@ async function shouldDeleteProviderKeyedOperationalDoc(
 ): Promise<boolean> {
     const data = doc.data() as Record<string, unknown>;
     const explicitUid = getExplicitFirebaseUidAssociation(collectionName, data);
+
     if (explicitUid) {
         return explicitUid === uid;
     }
 
     const lookup = providerQueueLookupFromCollectionData(collectionName, data);
+
     if (!lookup || !providerLookupBelongsToUserIdentifiers(lookup, identifiers)) {
         return false;
     }
@@ -784,9 +854,11 @@ async function shouldDeleteProviderKeyedOperationalDoc(
 
 function addProviderIdentifiersFromSleepQueueData(identifiers: UserProviderIdentifiers, data: Record<string, unknown>): void {
     const serviceName = serviceNameFromSleepProvider(data.provider);
+
     if (!serviceName) {
         return;
     }
+
     addProviderIdentifier(identifiers, serviceName, data.providerUserId);
 }
 
@@ -801,27 +873,35 @@ function looksLikeLegacyGarminWorkoutQueueData(data: Record<string, unknown>): b
 
 function addProviderIdentifiersFromFailedJobData(identifiers: UserProviderIdentifiers, data: Record<string, unknown>): void {
     const originalCollection = asNonEmptyString(data.originalCollection);
+
     switch (originalCollection) {
         case CONNECTION_HISTORY_COLLECTION:
             addProviderIdentifier(identifiers, data.serviceName, data.providerUserId);
+
             return;
         case SLEEP_SYNC_QUEUE_COLLECTION_NAME:
             addProviderIdentifiersFromSleepQueueData(identifiers, data);
+
             return;
         case ROUTE_SYNC_QUEUE_COLLECTION_NAME:
             addProviderIdentifier(identifiers, data.sourceServiceName, data.providerUserId);
+
             return;
         case SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME:
             addProviderIdentifier(identifiers, ServiceNames.SuuntoApp, data.userName);
+
             return;
         case COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME:
             addProviderIdentifier(identifiers, ServiceNames.COROSAPI, data.openId);
+
             return;
         case GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME:
             addProviderIdentifier(identifiers, ServiceNames.GarminAPI, data.userID);
+
             return;
         case WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME:
             addProviderIdentifier(identifiers, ServiceNames.WahooAPI, data.wahooUserID);
+
             return;
         default:
             break;
@@ -831,9 +911,11 @@ function addProviderIdentifiersFromFailedJobData(identifiers: UserProviderIdenti
     addProviderIdentifier(identifiers, data.sourceServiceName, data.providerUserId);
     addProviderIdentifier(identifiers, ServiceNames.SuuntoApp, data.userName);
     addProviderIdentifier(identifiers, ServiceNames.COROSAPI, data.openId);
+
     if (looksLikeLegacyGarminWorkoutQueueData(data)) {
         addProviderIdentifier(identifiers, ServiceNames.GarminAPI, data.userID);
     }
+
     addProviderIdentifier(identifiers, ServiceNames.WahooAPI, data.wahooUserID);
 }
 
@@ -849,15 +931,20 @@ async function collectProviderIdentifiersFromQueueQuery(
     for (const value of new Set([...values].filter(Boolean))) {
         try {
             let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
+
             while (true) {
                 let query = db.collection(collectionName).where(fieldName, '==', value).limit(100);
+
                 if (cursor) query = query.startAfter(cursor);
                 const docs = getSnapshotDocs(await query.get());
+
                 for (const doc of docs) {
                     const data = doc.data() as Record<string, unknown>;
                     const explicitUid = getExplicitFirebaseUidAssociation(collectionName, data);
+
                     if (!explicitUid || explicitUid === uid) addIdentifiersFromData(data);
                 }
+
                 if (docs.length < 100) break;
                 cursor = docs[docs.length - 1];
             }
@@ -995,8 +1082,10 @@ async function cleanupTopLevelQueueState(uid: string, identifiers: UserProviderI
     const garminValues = [...identifiers.garminUserIDs];
     const wahooValues = [...identifiers.wahooUserIDs];
     const providerValues = [...suuntoValues, ...corosValues, ...garminValues, ...wahooValues];
+
     const providerKeyedDeleteFilter = (collectionName: string): OperationalDocDeleteFilter =>
         (doc) => shouldDeleteProviderKeyedOperationalDoc(db, uid, collectionName, doc, identifiers);
+
     const failedJobFirebaseUidDeleteFilter: OperationalDocDeleteFilter = async (doc) =>
         getExplicitFirebaseUidAssociation('failed_jobs', doc.data() as Record<string, unknown>) === uid;
 
@@ -1053,6 +1142,7 @@ export const ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS = {
 
 async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
     if (!user) throw new Error('Missing deleted Auth user.');
+
     // Fixed UID paths belong to the default project, never an Identity Platform tenant.
     if (user.tenantId) return;
     const uid = user.uid;
@@ -1125,10 +1215,13 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
             serviceName: ServiceNames.WahooAPI
         }
     ];
+
     const providerIdentifiers = await collectProviderIdentifiersForUser(uid, services, failures);
+
     for (const key of Object.keys(providerIdentifiers) as (keyof UserProviderIdentifiers)[]) {
         savedIdentifiers[key].forEach(value => providerIdentifiers[key].add(value));
     }
+
     await collectArchivedProviderIdentifiersForUser(uid, providerIdentifiers, failures);
     await collectProviderIdentifiersFromUidKeyedQueueState(db, uid, providerIdentifiers, failures);
     // Never erase identity sources after a partial read or failed checkpoint.
@@ -1137,6 +1230,7 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
         garminUserIDs: [...providerIdentifiers.garminUserIDs], wahooUserIDs: [...providerIdentifiers.wahooUserIDs],
     }, savedIdentifiers.attemptId));
     const identitySourcesSafeToDelete = failures.length === 0;
+
     if (identitySourcesSafeToDelete) {
         for (const service of services) {
             await runCleanupStage(failures, 'provider_tokens', () => safeDeauthorizeAndCleanup(uid, service));
@@ -1162,6 +1256,7 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
 
     // Cleanup Emails
     let mailCleanupError: unknown = null;
+
     try {
         logger.info(`[Cleanup] Deleting emails for user ${uid}`);
         const db = admin.firestore();
@@ -1174,36 +1269,49 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
             mailCollection.where('marketing.uid', '==', uid),
             mailCollection.where('uid', '==', uid),
         ];
+
         // Account cleanup selects mail only by UID ownership. Historical
         // email-only records are outside this scope, including those without TTL.
         const isDeletable = (doc: admin.firestore.QueryDocumentSnapshot): boolean => {
             const data = doc.data();
+
             if (doc.id === `account_deleted_confirmation_${uid}` || data.template?.name === 'account_deleted_confirmation') return false;
+
             // Preserve an explicitly different owner when UID markers conflict.
             if (typeof data.uid === 'string' && data.uid.length > 0 && data.uid !== uid) return false;
+
             if (typeof data.marketing?.uid === 'string' && data.marketing.uid.length > 0 && data.marketing.uid !== uid) return false;
+
             if (Array.isArray(data.toUids) && data.toUids.length > 0 && !data.toUids.includes(uid)) return false;
+
             return true;
         };
+
         for (const baseQuery of queries) {
             let cursor: admin.firestore.QueryDocumentSnapshot | undefined;
+
             while (true) {
                 let query = baseQuery.limit(100);
+
                 if (cursor) query = query.startAfter(cursor);
                 const page = await query.get();
                 const owned = page.docs.filter(isDeletable);
+
                 if (owned.length) {
                     // Trigger Email records are leaf documents; delivery state and
                     // template data are fields, never child collections. Pin revisions
                     // so a changed owner/record causes retry instead of stale deletion.
                     const batch = db.batch();
+
                     for (const doc of owned) batch.delete(doc.ref, { lastUpdateTime: doc.updateTime });
                     await batch.commit();
                     deletionCount += owned.length;
                 }
+
                 if (page.docs.length < 100) break;
                 cursor = page.docs[page.docs.length - 1];
             }
+
             await assertAccountCleanupQueryEmpty(baseQuery, async doc => isDeletable(doc));
         }
 
@@ -1219,11 +1327,13 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
     }
 
     if (mailCleanupError) failures.push({ stage: 'mail', error: mailCleanupError });
+
     if (identitySourcesSafeToDelete) {
         await cleanupTopLevelQueueState(uid, providerIdentifiers, failures, savedIdentifiers.attemptId);
         // A bounded reconciler may retain a lease/cursor. Its ACK is not completion.
         await runCleanupStage(failures, 'disconnect_tasks', () => cleanupServiceDisconnectTasksForUser(uid));
     }
+
     await runCleanupStage(failures, 'operational_target_recovery', () =>
         resumeOperationalTargets(db, uid, savedIdentifiers.attemptId, providerIdentifiers, failures));
     // Preserve the customer binding until its remote deletion is durably owned.
@@ -1233,24 +1343,31 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
         await requestBillingDeletion(db, uid);
         billingDeletionAdmitted = true;
     });
+
     for (const collection of ACCOUNT_DELETION_ROOT_COLLECTIONS) {
         if (collection === 'customers' && !billingDeletionAdmitted) continue;
         await runCleanupStage(failures, 'firestore_root', () => deleteAccountFirestoreRoot(db, uid, collection));
     }
+
     await runCleanupStage(failures, 'storage', () => deleteAccountStorageFiles(uid));
+
     for (const collection of ACCOUNT_DELETION_ROOT_COLLECTIONS) {
         await runCleanupStage(failures, 'firestore_verification', () => assertAccountFirestoreRootAbsent(db, uid, collection));
     }
+
     await runCleanupStage(failures, 'storage_verification', () => assertAccountStorageAbsent(uid));
+
     for (const collection of [SERVICE_DISCONNECT_CLEANUP_COLLECTION, REJECTED_ROUTE_ORIGINAL_CLEANUP_COLLECTION_NAME, SEND_UPLOAD_CLEANUP_COLLECTION]) {
         await runCleanupStage(failures, 'deferred_cleanup_verification', () => assertAccountCleanupQueryEmpty(
             db.collection(collection).where('userID', '==', uid),
         ));
     }
+
     // Prove provider roots empty too; recursive deletion can race a stale writer.
     for (const service of services) {
         await runCleanupStage(failures, 'token_verification', () => assertAccountFirestoreTreeAbsent(db.collection(service.collectionName).doc(uid)));
     }
+
     if (failures.length) {
         logger.error('[AccountDeletion] Cleanup incomplete; retry required.', {
             outcome: 'incomplete', failedStages: [...new Set(failures.map(failure => failure.stage))],
@@ -1258,6 +1375,7 @@ async function cleanupDeletedUser(user: admin.auth.UserRecord): Promise<void> {
         const error = failures[0].error;
         throw error instanceof Error ? error : new Error('Account cleanup did not complete.');
     }
+
     await completeAccountDataCleanup(db, uid, savedIdentifiers.attemptId);
     logger.info('[AccountDeletion] Verified cleanup complete.', { outcome: 'complete' });
 }

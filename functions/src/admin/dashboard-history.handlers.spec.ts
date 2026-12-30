@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     scheduleOptions: null as Record<string, unknown> | null,
     onSchedule: vi.fn((options: Record<string, unknown>, handler: unknown) => {
         mocks.scheduleOptions = options;
+
         return handler;
     }),
 }));
@@ -71,6 +72,7 @@ import {
 const invokeHistory = getAdminDashboardHistory as unknown as (
     request: CallableRequest<GetAdminDashboardHistoryRequest>,
 ) => Promise<AdminDashboardHistoryResponse>;
+
 const invokeSchedule = scheduleAdminDashboardSnapshot as unknown as (
     event: ScheduledEvent,
 ) => Promise<void>;
@@ -113,6 +115,7 @@ function storedDocument(
     version: 1 | 2 | 3 = 1,
 ) {
     const computedAt = new Date(`${date}T00:12:00.000Z`);
+
     return {
         id: date,
         data: () => ({
@@ -293,6 +296,7 @@ describe('admin dashboard history', () => {
                 ],
             }),
         };
+
         mocks.collection.mockReturnValue(query);
 
         const result = await invokeHistory(historyRequest(30));
@@ -322,6 +326,7 @@ describe('admin dashboard history', () => {
             limit: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({ docs: [storedDocument('2026-08-27', {}, 2)] }),
         };
+
         mocks.collection.mockReturnValue(query);
 
         const result = await invokeHistory(historyRequest(30));
@@ -348,6 +353,7 @@ describe('admin dashboard history', () => {
                 ],
             }),
         };
+
         mocks.collection.mockReturnValue(query);
 
         await expect(invokeHistory(historyRequest(365))).resolves.toMatchObject({ snapshots: [] });
@@ -358,6 +364,7 @@ describe('admin dashboard history', () => {
         const parse = adminDashboardHistoryTestInternals.parseStoredSnapshot;
         expect(parse(storedDocument('2026-08-27', {}, 3))?.authActivity.eligibleByPlan)
             .toEqual({ free: 5, basic: 2, pro: 2 });
+
         for (const version of [1, 2] as const) {
             const point = parse(storedDocument('2026-08-27', {}, version));
             expect(point?.authActivity.eligibleByPlan).toBeNull();
@@ -389,6 +396,7 @@ describe('admin dashboard history', () => {
             limit: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({ docs: [] }),
         };
+
         mocks.collection.mockReturnValue(query);
 
         await expect(invokeHistory(historyRequest())).resolves.toMatchObject({ days: 90 });
@@ -407,6 +415,7 @@ describe('admin dashboard history', () => {
             limit: vi.fn().mockReturnThis(),
             get: vi.fn().mockRejectedValue(new Error('read failed')),
         };
+
         mocks.collection.mockReturnValue(query);
 
         await expect(invokeHistory(historyRequest(365))).rejects.toMatchObject({ code: 'internal' });

@@ -49,17 +49,20 @@ function buildRootHarness(options: RootHarnessOptions) {
   const tokenQuery = {
     get: vi.fn(async () => ({ empty: options.tokenPresent !== true })),
   };
+
   const rootRef = {
     path: 'suuntoAppAccessTokens/user-1',
     collection: vi.fn(() => ({
       limit: vi.fn(() => tokenQuery),
     })),
   };
+
   const rootSnapshot = {
     id: 'user-1',
     ref: rootRef,
     data: () => options.initialData,
   };
+
   const transaction = {
     get: vi.fn(async (target: unknown) => {
       if (target === rootRef) {
@@ -68,14 +71,17 @@ function buildRootHarness(options: RootHarnessOptions) {
           data: () => options.currentData || options.initialData,
         };
       }
+
       if (target === tokenQuery) {
         return { empty: options.tokenPresent !== true };
       }
+
       throw new Error('Unexpected transaction target');
     }),
     delete: vi.fn(),
     update: vi.fn(),
   };
+
   const db = {
     runTransaction: vi.fn(async (operation: (value: typeof transaction) => Promise<unknown>) => operation(transaction)),
   };
@@ -228,6 +234,7 @@ describe('service OAuth root reconciliation', () => {
 
   it.each([1, 30, 365])('scrubs secrets from a %d-day-expired OAuth flow while preserving its token lifecycle', async (ageDays) => {
     const nowMs = 400 * 24 * 60 * 60 * 1_000;
+
     const harness = buildRootHarness({
       initialData: {
         state: 'state',
@@ -380,6 +387,7 @@ describe('service OAuth root reconciliation', () => {
   it('defers cleanup to account deletion for missing or deleting users', async () => {
     hoisted.deletionGuard.deletionInProgress = true;
     hoisted.deletionGuard.shouldSkip = true;
+
     const harness = buildRootHarness({
       initialData: {
         state: 'state',
@@ -428,6 +436,7 @@ describe('service OAuth root reconciliation', () => {
         oauthFlowExpiresAt: 500,
       },
     });
+
     const legacy = buildRootHarness({
       initialData: {
         state: 'legacy-state',
@@ -459,6 +468,7 @@ describe('service OAuth root reconciliation', () => {
       limit: ReturnType<typeof vi.fn>;
       startAfter: ReturnType<typeof vi.fn>;
     }>();
+
     const makeRoot = (collectionName: string, id: string) => ({
       id,
       data: () => ({}),
@@ -469,9 +479,11 @@ describe('service OAuth root reconciliation', () => {
         })),
       },
     });
+
     const db = {
       collection: vi.fn((collectionName: string) => {
         let query = queries.get(collectionName);
+
         if (!query) {
           query = {
             get: vi.fn()
@@ -486,6 +498,7 @@ describe('service OAuth root reconciliation', () => {
           query.startAfter.mockReturnValue(query);
           queries.set(collectionName, query);
         }
+
         return query;
       }),
     };

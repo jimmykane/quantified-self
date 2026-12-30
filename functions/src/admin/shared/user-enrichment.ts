@@ -16,7 +16,7 @@ export async function enrichUsers(
     users: BasicUser[],
     db: admin.firestore.Firestore
 ): Promise<EnrichedUser[]> {
-    const userFlagsByUid = new Map<string, { onboardingCompleted: boolean; hasSubscribedOnce: boolean }>();
+    const userFlagsByUid = new Map<string, { demo?: EnrichedUser['demo']; onboardingCompleted: boolean; hasSubscribedOnce: boolean }>();
     const eventStatsByUid = new Map<string, EnrichedUser['eventStats']>();
     const routeStatsByUid = new Map<string, EnrichedUser['routeStats']>();
 
@@ -27,6 +27,7 @@ export async function enrichUsers(
             snapshots.forEach(snapshot => {
                 const userData = snapshot.data() || {};
                 userFlagsByUid.set(snapshot.id, {
+                    demo: userData.demoAccount,
                     onboardingCompleted: userData.onboardingCompleted === true,
                     hasSubscribedOnce: userData.hasSubscribedOnce === true
                 });
@@ -40,6 +41,7 @@ export async function enrichUsers(
                 getUserSubcollectionCountStats(db, user.uid, 'events'),
                 getUserSubcollectionCountStats(db, user.uid, 'routes'),
             ]);
+
             eventStatsByUid.set(user.uid, eventStats);
             routeStatsByUid.set(user.uid, routeStats);
         }));
@@ -90,16 +92,19 @@ export async function enrichUsers(
                     const docData = doc.data();
                     connectedServices.push({ provider: 'Garmin', connectedAt: docData?.dateCreated || doc.createTime });
                 }
+
                 if (!suuntoSnapshot.empty) {
                     const doc = suuntoSnapshot.docs[0];
                     const docData = doc.data();
                     connectedServices.push({ provider: 'Suunto', connectedAt: docData?.dateCreated || doc.createTime });
                 }
+
                 if (!corosSnapshot.empty) {
                     const doc = corosSnapshot.docs[0];
                     const docData = doc.data();
                     connectedServices.push({ provider: 'COROS', connectedAt: docData?.dateCreated || doc.createTime });
                 }
+
                 if (!wahooSnapshot.empty) {
                     const doc = wahooSnapshot.docs[0];
                     const docData = doc.data();
@@ -113,6 +118,7 @@ export async function enrichUsers(
                 ...user,
                 subscription: subscriptionData,
                 connectedServices: connectedServices,
+                demo: userFlagsByUid.get(user.uid)?.demo,
                 onboardingCompleted: userFlagsByUid.get(user.uid)?.onboardingCompleted === true,
                 hasSubscribedOnce,
                 assistantRequestsUsed: await assistantUsage,

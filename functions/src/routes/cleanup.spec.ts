@@ -3,12 +3,16 @@ import { createHash } from 'node:crypto';
 
 const hoisted = vi.hoisted(() => {
   const capturedOnDocumentDeletedOptions = { value: undefined as unknown };
+
   const mockOnDocumentDeleted = vi.fn((options: unknown, handler: unknown) => {
     capturedOnDocumentDeletedOptions.value = options;
+
     return handler;
   });
+
   const recursiveDeleteMock = vi.fn().mockResolvedValue(undefined);
   const routesCountGetMock = vi.fn();
+
   const collectionMock = vi.fn((path: string) => {
     if (path === 'users' || path === 'userDeletionTombstones') {
       return {
@@ -16,23 +20,28 @@ const hoisted = vi.hoisted(() => {
         doc: (id: string) => ({ path: `${path}/${id}` }),
       };
     }
+
     if (path.endsWith('/routes')) {
       return {
         path,
         count: () => ({ get: routesCountGetMock }),
       };
     }
+
     return { path };
   });
+
   const docMock = vi.fn((path: string) => ({ path }));
   const transactionGetMock = vi.fn();
   const transactionSetMock = vi.fn();
+
   const runTransactionMock = vi.fn(async (handler: unknown) => (
     handler as (transaction: unknown) => Promise<unknown>
   )({
     get: transactionGetMock,
     set: transactionSetMock,
   }));
+
   const deleteFilesMock = vi.fn().mockResolvedValue(undefined);
   const serverTimestampMock = vi.fn(() => 'SERVER_TIMESTAMP');
 
@@ -91,12 +100,14 @@ function activeUserGuardSnapshot(ref: { path: string }) {
       data: () => ({}),
     };
   }
+
   if (ref.path === 'userDeletionTombstones/user-1') {
     return {
       exists: false,
       data: () => ({}),
     };
   }
+
   return null;
 }
 
@@ -106,15 +117,18 @@ describe('cleanupRouteFiles', () => {
     hoisted.routesCountGetMock.mockResolvedValue({ data: () => ({ count: 2 }) });
     hoisted.transactionGetMock.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return {
           exists: true,
           data: () => ({ routeCount: 3 }),
         };
       }
+
       return {
         exists: false,
         data: () => ({}),
@@ -132,6 +146,7 @@ describe('cleanupRouteFiles', () => {
     const markerId = createHash('sha256')
       .update(eventId)
       .digest('hex');
+
     return `users/user-1/metaData/routeQuota/deletions/${markerId}`;
   }
 
@@ -195,12 +210,14 @@ describe('cleanupRouteFiles', () => {
           data: () => ({}),
         };
       }
+
       if (ref.path === 'userDeletionTombstones/user-1') {
         return {
           exists: deletionInProgress,
           data: () => ({}),
         };
       }
+
       return {
         exists: false,
         data: () => ({}),
@@ -313,9 +330,11 @@ describe('cleanupRouteFiles', () => {
     const wrapped = cleanupRouteFiles as unknown as (event: unknown) => Promise<void>;
     hoisted.transactionGetMock.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       return {
         exists: false,
         data: () => ({}),
@@ -357,15 +376,18 @@ describe('cleanupRouteFiles', () => {
     const wrapped = cleanupRouteFiles as unknown as (event: unknown) => Promise<void>;
     hoisted.transactionGetMock.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return {
           exists: true,
           data: () => ({ routeCount: 'invalid' }),
         };
       }
+
       return {
         exists: false,
         data: () => ({}),
@@ -399,15 +421,18 @@ describe('cleanupRouteFiles', () => {
     const wrapped = cleanupRouteFiles as unknown as (event: unknown) => Promise<void>;
     hoisted.transactionGetMock.mockImplementation(async (ref: { path: string }) => {
       const guardSnapshot = activeUserGuardSnapshot(ref);
+
       if (guardSnapshot) {
         return guardSnapshot;
       }
+
       if (ref.path.endsWith('/metaData/routeQuota')) {
         return {
           exists: true,
           data: () => ({ routeCount: 3 }),
         };
       }
+
       return {
         exists: true,
         data: () => ({ routeId: 'route-1' }),

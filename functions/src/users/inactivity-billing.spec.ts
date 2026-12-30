@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Stripe from 'stripe';
 import { stripeAllowsInactivity } from './inactivity-billing';
+
 const fixture = () => ({
     customers: { list: vi.fn().mockResolvedValue({ data: [{ id: 'cus_synthetic' }], has_more: false }),
         retrieve: vi.fn().mockResolvedValue({ id: 'cus_synthetic', metadata: { firebaseUID: 'synthetic' } }) },
@@ -8,8 +9,10 @@ const fixture = () => ({
     subscriptionSchedules: { list: vi.fn().mockResolvedValue({ data: [], has_more: false }) },
     checkout: { sessions: { list: vi.fn().mockResolvedValue({ data: [], has_more: false }) } },
 });
+
 const check = (stripe: ReturnType<typeof fixture>, customer: string | null = 'cus_synthetic') =>
     stripeAllowsInactivity(stripe as unknown as Stripe, 'synthetic', 'synthetic@example.com', customer);
+
 describe('read-only Stripe inactivity check', () => {
     it('allows a Free account with no customer or a fully ended subscription', async () => {
         const stripe = fixture();

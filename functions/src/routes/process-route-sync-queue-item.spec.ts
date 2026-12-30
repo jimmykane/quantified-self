@@ -126,16 +126,20 @@ vi.mock('firebase-functions/v2/https', () => ({
 }));
 
 const storedRouteOriginals = new Map<string, Buffer | Error>();
+
 const storageDownloadMock = vi.fn(async (path: string) => {
   const storedValue = storedRouteOriginals.get(path);
+
   if (storedValue instanceof Error) {
     throw storedValue;
   }
+
   if (!storedValue) {
     const error = new Error('not found') as Error & { code?: number };
     error.code = 404;
     throw error;
   }
+
   return [storedValue];
 });
 
@@ -188,6 +192,7 @@ function createQueueItem(overrides: Record<string, unknown> = {}) {
 function createParsedRouteFile() {
   let id: string | null = null;
   const routes = [{ name: 'Imported segment' }];
+
   return {
     name: 'Imported route',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -200,6 +205,7 @@ function createParsedRouteFile() {
 
 function createTimestampLike(dateString: string) {
   const date = new Date(dateString);
+
   return {
     seconds: Math.floor(date.getTime() / 1000),
     nanoseconds: (date.getTime() % 1000) * 1_000_000,
@@ -880,6 +886,7 @@ describe('processRouteSyncQueueItem', () => {
     });
     upsertSyncedRouteMocks.upsertSyncedRoute.mockImplementationOnce(async (params) => {
       await params.assertSourceAuthorizedInTransaction(db, transaction);
+
       return {
         status: 'created',
         routeID: 'route-doc-1',

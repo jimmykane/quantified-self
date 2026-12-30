@@ -26,6 +26,7 @@ const GARMIN_ROUTE_ACTIVITY_TYPE_OVERRIDES = new Map<string, string>([
   ['offroad duathlon', 'OTHER'],
   ['offroad triathlon', 'OTHER'],
 ]);
+
 const WAHOO_ROUTE_WORKOUT_FAMILY_OVERRIDES = new Map<string, number>([
   ['offroad duathlon', 31],
   ['offroad triathlon', 31],
@@ -33,20 +34,24 @@ const WAHOO_ROUTE_WORKOUT_FAMILY_OVERRIDES = new Map<string, number>([
 
 function normalizeRouteSportName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
+
   return (resolveCompatibleActivityType(value) || value).trim().toLowerCase();
 }
 
 export function resolveGarminRouteActivityTypeOverride(value: unknown): string | null {
   const name = normalizeRouteSportName(value);
+
   return name === null ? null : GARMIN_ROUTE_ACTIVITY_TYPE_OVERRIDES.get(name) ?? null;
 }
 
 export function resolveWahooRouteWorkoutFamilyOverride(value: unknown): number | null {
   const name = normalizeRouteSportName(value);
+
   return name === null ? null : WAHOO_ROUTE_WORKOUT_FAMILY_OVERRIDES.get(name) ?? null;
 }
 
 export function resolveProviderRouteSportAlias(value: unknown): ActivityTypes | null {
   const sport = resolveCompatibleActivityType(value);
+
   return sport ? PROVIDER_ROUTE_SPORT_ALIASES.get(sport) ?? null : null;
 }

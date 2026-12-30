@@ -32,6 +32,7 @@ function isUndispatchedGarminPingBatch(
     const candidate = queueItem && typeof queueItem === 'object'
         ? queueItem as Record<string, unknown>
         : null;
+
     return candidate?.type === 'garmin_ping_batch'
         && candidate.provider === SLEEP_PROVIDERS.GarminAPI
         && candidate.processed !== true
@@ -49,15 +50,19 @@ export function shouldDispatchGarminPingBatchWrite(
     afterQueueItem: unknown,
 ): boolean {
     if (!isUndispatchedGarminPingBatch(afterQueueItem)) return false;
+
     if (!beforeExists) return true;
+
     if (!beforeQueueItem || typeof beforeQueueItem !== 'object') return false;
 
     const beforeRevision = getSleepQueueRevisionIdentity(
         beforeQueueItem as { queueRevision?: unknown; dateCreated?: unknown },
     );
+
     const afterRevision = getSleepQueueRevisionIdentity(
         afterQueueItem as { queueRevision?: unknown; dateCreated?: unknown },
     );
+
     return afterRevision !== null && afterRevision !== beforeRevision;
 }
 
@@ -83,9 +88,11 @@ export async function dispatchGarminPingBatchQueueRevision(
     }
 
     const currentSnapshot = await queueItemRef.get();
+
     const currentQueueItem = currentSnapshot.exists
         ? currentSnapshot.data() as SleepSyncQueueItemInterface
         : null;
+
     if (!currentQueueItem
         || !isUndispatchedGarminPingBatch(currentQueueItem)
         || !isCurrentSleepQueueRevision(currentQueueItem, eventQueueItem)
@@ -97,6 +104,7 @@ export async function dispatchGarminPingBatchQueueRevision(
     const providerUserId = nonEmptyString(currentQueueItem.providerUserId);
     const dateCreated = currentQueueItem.dateCreated;
     const queueRevision = nonEmptyString(currentQueueItem.queueRevision);
+
     if (!userID
         || !providerUserId
         || !Number.isSafeInteger(dateCreated)
@@ -104,10 +112,12 @@ export async function dispatchGarminPingBatchQueueRevision(
         logger.warn('[GarminPingBatchDispatcher] Leaving malformed batch for scheduled reconciliation.', {
             queueItemId,
         });
+
         return 'deferred';
     }
 
     const deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
+
     if (deletionGuard.shouldSkip) {
         const deleted = await deleteSleepQueueRevisionWithTombstone(
             queueItemRef,
@@ -116,6 +126,7 @@ export async function dispatchGarminPingBatchQueueRevision(
             SLEEP_SYNC_QUEUE_COLLECTION_NAME,
             QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
         );
+
         return deleted ? 'deleted' : 'stale';
     }
 
@@ -123,17 +134,20 @@ export async function dispatchGarminPingBatchQueueRevision(
         queueRevision: queueRevision || undefined,
         dateCreated,
     };
+
     const taskIdentity = {
         queueRevision: queueRevision || undefined,
         queueDateCreated: dateCreated,
         recoveryTaskKey: `firestore-${eventId}`,
     };
+
     const wasTaskEnqueued = await enqueueSleepSyncTask(
         queueItemId,
         dateCreated,
         undefined,
         taskIdentity,
     );
+
     if (!wasTaskEnqueued) {
         logger.warn('[GarminPingBatchDispatcher] Cloud Task state was ambiguous; leaving batch for scheduled reconciliation.', {
             queueItemId,
@@ -154,8 +168,11 @@ export async function dispatchGarminPingBatchQueueRevision(
         isCurrent: candidate => isUndispatchedGarminPingBatch(candidate)
             && isCurrentSleepQueueRevision(candidate, queueIdentity),
     });
+
     if (markerResult === QueueDispatchMarkerResult.Marked) return 'dispatched';
+
     if (markerResult === QueueDispatchMarkerResult.NotCurrent) return 'stale';
+
     const deleted = await deleteSleepQueueRevisionWithTombstone(
         queueItemRef,
         queueItemId,
@@ -163,6 +180,7 @@ export async function dispatchGarminPingBatchQueueRevision(
         SLEEP_SYNC_QUEUE_COLLECTION_NAME,
         QUEUE_CLEANUP_TOMBSTONE_REASONS.UserDeletionGuard,
     );
+
     return deleted ? 'deleted' : 'stale';
 }
 
@@ -176,9 +194,11 @@ export const dispatchGarminPingBatchOnWrite = onDocumentWritten({
 }, async event => {
     const before = event.data?.before;
     const after = event.data?.after;
+
     if (!after?.exists) return;
     const queueItem = after.data() as SleepSyncQueueItemInterface | undefined;
     const beforeQueueItem = before?.exists ? before.data() : undefined;
+
     if (!queueItem || !shouldDispatchGarminPingBatchWrite(
         before?.exists === true,
         beforeQueueItem,

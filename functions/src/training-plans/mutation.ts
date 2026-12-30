@@ -95,12 +95,14 @@ function requireExpectedRevision(
     actualRevision: number,
 ): void {
     const key = `${scope}:${id}`;
+
     if (!expected.has(key)) {
         throw new TrainingScheduleMutationError(
             'revision-conflict',
             `The current ${scope} revision is required before changing ${id}.`,
         );
     }
+
     if (expected.get(key) !== actualRevision) {
         throw new TrainingScheduleMutationError(
             'revision-conflict',
@@ -121,21 +123,27 @@ function planWorkoutCount(workouts: Map<string, ScheduledWorkoutV1>, planId: str
 
 function getPlan(plans: Map<string, TrainingPlanV1>, planId: string): TrainingPlanV1 {
     const plan = plans.get(planId);
+
     if (!plan) throw new TrainingScheduleMutationError('not-found', `Training plan ${planId} was not found.`);
+
     return plan;
 }
 
 function getWorkout(workouts: Map<string, ScheduledWorkoutV1>, workoutId: string): ScheduledWorkoutV1 {
     const workout = workouts.get(workoutId);
+
     if (!workout) throw new TrainingScheduleMutationError('not-found', `Scheduled workout ${workoutId} was not found.`);
+
     return workout;
 }
 
 function requireCurrentWorkout(workouts: Map<string, ScheduledWorkoutV1>, workoutId: string): ScheduledWorkoutV1 {
     const workout = getWorkout(workouts, workoutId);
+
     if (workout.lifecycle === 'deleted') {
         throw new TrainingScheduleMutationError('failed-precondition', 'Restore the workout before changing it.');
     }
+
     return workout;
 }
 
@@ -145,12 +153,14 @@ function enforceDestinationRange(
     confirmed: boolean,
 ): void {
     if (isTrainingLocalDateWithinPlan(localDate, plan)) return;
+
     if (!confirmed) {
         throw new TrainingScheduleMutationError(
             'range-extension-required',
             `Moving this workout requires extending ${plan.name} to include ${localDate}.`,
         );
     }
+
     Object.assign(plan, extendTrainingPlanRangeToDate(plan, localDate));
 }
 
@@ -192,37 +202,48 @@ export function applyTrainingScheduleMutation(
     const expectPlan = (planId: string): TrainingPlanV1 => {
         const plan = getPlan(after.plans, planId);
         requireExpectedRevision(expected, 'plan', planId, before.plans.get(planId)!.revision);
+
         return plan;
     };
+
     const expectWorkout = (workoutId: string, allowDeleted = false): ScheduledWorkoutV1 => {
         const workout = allowDeleted
             ? getWorkout(after.workouts, workoutId)
             : requireCurrentWorkout(after.workouts, workoutId);
+
         requireExpectedRevision(expected, 'workout', workoutId, before.workouts.get(workoutId)!.revision);
+
         return workout;
     };
+
     const affectPlan = (planId: string | null): void => {
         if (planId) affectedPlanIds.add(planId);
     };
+
     const changeWorkout = (workoutId: string): void => {
         changedWorkoutIds.add(workoutId);
     };
+
     const activatePlan = (planId: string): void => {
         const target = expectPlan(planId);
+
         if (after.state.activePlanId && after.state.activePlanId !== planId) {
             const previous = expectPlan(after.state.activePlanId);
             previous.lifecycle = 'paused';
             affectedPlanIds.add(previous.id);
         }
+
         target.lifecycle = 'active';
         after.state.activePlanId = planId;
         affectedPlanIds.add(planId);
     };
 
     const operation = request.operation;
+
     const draftDetails = (workoutId: string, revision: number, draft: StrengthWorkoutDraftV1): StrengthWorkoutDetailsV1 => (
         parseStrengthWorkoutDetailsV1({ version: draft.version, workoutId, revision, exercises: draft.exercises })
     );
+
     const validateStrengthInput = (
         workoutId: string,
         revision: number,
@@ -231,28 +252,37 @@ export function applyTrainingScheduleMutation(
     ): StrengthWorkoutDetailsV1 | null => {
         if (!isStrengthWorkoutSportV1(structure.sport)) {
             if (draft !== undefined) throw new TrainingScheduleMutationError('failed-precondition', 'Strength details require Strength Training.');
+
             return null;
         }
+
         if (!draft) {
             if (structure.sport === ActivityTypes.StrengthTraining) throw new TrainingScheduleMutationError('failed-precondition', 'Strength Training requires its complete exercise prescription.');
+
             return null;
         }
+
         const details = draftDetails(workoutId, revision, draft);
+
         if (!strengthProjectionMatchesDetails(structure, details)) {
             throw new TrainingScheduleMutationError('failed-precondition', 'Strength projection does not match its exercise prescription.');
         }
+
         return details;
     };
+
     switch (operation.kind) {
         case 'create-plan': {
             if (after.plans.has(operation.planId)) {
                 throw new TrainingScheduleMutationError('already-exists', `Training plan ${operation.planId} already exists.`);
             }
+
             if (operation.activate && after.state.activePlanId) {
                 const previous = expectPlan(after.state.activePlanId);
                 previous.lifecycle = 'paused';
                 affectedPlanIds.add(previous.id);
             }
+
             const plan: TrainingPlanV1 = {
                 schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
                 id: operation.planId,
@@ -267,13 +297,17 @@ export function applyTrainingScheduleMutation(
                 createdAtMs: nowMs,
                 updatedAtMs: nowMs,
             };
+
             if (operation.enrollment) {
                 const { sessions, restDays, phases } = operation.enrollment;
+
                 if (operation.activate || currentWorkoutCount(after.workouts) + sessions.length > TRAINING_PLAN_MAX_CURRENT_WORKOUTS) {
                     throw new TrainingScheduleMutationError('limit-exceeded', 'The full plan must fit in the training schedule.');
                 }
+
                 plan.restDays = restDays;
                 plan.phases = phases;
+
                 for (const session of sessions) {
                     if (after.workouts.has(session.workoutId)) throw new TrainingScheduleMutationError('already-exists', 'Workout already exists.');
                     enforceDestinationRange(plan, session.localDate, false);
@@ -281,99 +315,125 @@ export function applyTrainingScheduleMutation(
                     after.workouts.set(session.workoutId, { schemaVersion: 1, id: session.workoutId, planId: plan.id,
                         localDate: session.localDate, title: session.title, structure: session.structure, lifecycle: 'planned',
                         revision: 1, createdAtMs: nowMs, updatedAtMs: nowMs });
+
                     if (strength) after.strengthDetails!.set(session.workoutId, strength);
                     changeWorkout(session.workoutId);
                 }
+
                 bulkOperation = true;
             }
+
             after.plans.set(plan.id, plan);
             affectedPlanIds.add(plan.id);
+
             if (operation.activate) after.state.activePlanId = plan.id;
             break;
         }
+
         case 'rename-plan': {
             const plan = expectPlan(operation.planId);
             plan.name = operation.name;
             affectedPlanIds.add(plan.id);
             break;
         }
+
         case 'set-plan-color': {
             const plan = expectPlan(operation.planId);
             plan.color = operation.color;
             affectedPlanIds.add(plan.id);
             break;
         }
+
         case 'set-plan-lifecycle': {
             if (operation.lifecycle === 'active') {
                 activatePlan(operation.planId);
                 break;
             }
+
             const plan = expectPlan(operation.planId);
             plan.lifecycle = operation.lifecycle;
             affectedPlanIds.add(plan.id);
+
             if (after.state.activePlanId === plan.id) after.state.activePlanId = null;
             break;
         }
+
         case 'set-plan-rest-days': {
             const plan = expectPlan(operation.planId);
             const restDays = parseTrainingPlanRestDays(operation.restDays);
+
             if (restDays.some(date => date < plan.startLocalDate || date > plan.endLocalDate)) {
                 throw new TrainingScheduleMutationError('failed-precondition', 'Rest days must be inside the plan dates.');
             }
+
             if (restDays.length) plan.restDays = restDays;
             else delete plan.restDays;
             affectedPlanIds.add(plan.id);
             break;
         }
+
         case 'set-plan-phases': {
             const plan = expectPlan(operation.planId);
+
             if ((operation.startLocalDate < plan.startLocalDate || operation.endLocalDate > plan.endLocalDate)
                 && !operation.confirmPlanRangeExtension) {
                 throw new TrainingScheduleMutationError('range-extension-required', `Saving phases requires extending the plan range to ${operation.startLocalDate} through ${operation.endLocalDate}.`);
             }
+
             if ([...after.workouts.values()].some(workout => workout.planId === plan.id && workout.lifecycle !== 'deleted'
                 && (workout.localDate < operation.startLocalDate || workout.localDate > operation.endLocalDate))) {
                 throw new TrainingScheduleMutationError('failed-precondition', 'The plan range must contain every current workout. Move or remove excluded workouts first.');
             }
+
             plan.startLocalDate = operation.startLocalDate;
             plan.endLocalDate = operation.endLocalDate;
+
             if (operation.phases.items.length) plan.phases = cloneValue(operation.phases);
             else delete plan.phases;
             affectedPlanIds.add(plan.id);
             break;
         }
+
         case 'shift-plan': {
             const plan = expectPlan(operation.planId);
             plan.startLocalDate = addDaysToTrainingLocalDate(plan.startLocalDate, operation.days);
             plan.endLocalDate = addDaysToTrainingLocalDate(plan.endLocalDate, operation.days);
+
             if (plan.phases) plan.phases.items = plan.phases.items.map(phase => ({ ...phase,
                 startLocalDate: addDaysToTrainingLocalDate(phase.startLocalDate, operation.days),
                 endLocalDate: addDaysToTrainingLocalDate(phase.endLocalDate, operation.days) }));
+
             if (plan.restDays) plan.restDays = plan.restDays.map(date => addDaysToTrainingLocalDate(date, operation.days));
             affectedPlanIds.add(plan.id);
+
             for (const workout of after.workouts.values()) {
                 if (workout.planId !== plan.id || workout.lifecycle === 'deleted') continue;
                 workout.localDate = addDaysToTrainingLocalDate(workout.localDate, operation.days);
                 changeWorkout(workout.id);
             }
+
             bulkOperation = true;
             break;
         }
+
         case 'create-workout': {
             if (after.workouts.has(operation.workoutId)) {
                 throw new TrainingScheduleMutationError('already-exists', `Scheduled workout ${operation.workoutId} already exists.`);
             }
+
             if (currentWorkoutCount(after.workouts) >= TRAINING_PLAN_MAX_CURRENT_WORKOUTS) {
                 throw new TrainingScheduleMutationError(
                     'limit-exceeded',
                     `An account may contain at most ${TRAINING_PLAN_MAX_CURRENT_WORKOUTS} current workouts.`,
                 );
             }
+
             if (operation.planId) {
                 const plan = expectPlan(operation.planId);
                 enforceDestinationRange(plan, operation.localDate, operation.confirmPlanRangeExtension);
                 affectedPlanIds.add(plan.id);
             }
+
             const strength = validateStrengthInput(operation.workoutId, 1, operation.structure, operation.strength);
             after.workouts.set(operation.workoutId, {
                 schemaVersion: TRAINING_PLAN_SCHEMA_VERSION,
@@ -387,20 +447,25 @@ export function applyTrainingScheduleMutation(
                 createdAtMs: nowMs,
                 updatedAtMs: nowMs,
             });
+
             if (strength) after.strengthDetails!.set(operation.workoutId, strength);
             changeWorkout(operation.workoutId);
             break;
         }
+
         case 'bulk-create-workouts': {
             if (currentWorkoutCount(after.workouts) + operation.placements.length > TRAINING_PLAN_MAX_CURRENT_WORKOUTS) {
                 throw new TrainingScheduleMutationError('limit-exceeded',
                     `An account may contain at most ${TRAINING_PLAN_MAX_CURRENT_WORKOUTS} current workouts.`);
             }
+
             const plan = operation.planId ? expectPlan(operation.planId) : null;
+
             for (const placement of operation.placements) {
                 if (after.workouts.has(placement.workoutId)) {
                     throw new TrainingScheduleMutationError('already-exists', `Scheduled workout ${placement.workoutId} already exists.`);
                 }
+
                 if (plan) enforceDestinationRange(plan, placement.localDate, operation.confirmPlanRangeExtension);
                 const strength = validateStrengthInput(placement.workoutId, 1, operation.structure, operation.strength);
                 after.workouts.set(placement.workoutId, {
@@ -416,50 +481,66 @@ export function applyTrainingScheduleMutation(
                     updatedAtMs: nowMs,
                     templateOrigin: cloneValue(operation.templateOrigin),
                 });
+
                 if (strength) after.strengthDetails!.set(placement.workoutId, strength);
                 changeWorkout(placement.workoutId);
             }
+
             if (plan) affectedPlanIds.add(plan.id);
             bulkOperation = true;
             break;
         }
+
         case 'update-workout': {
             const workout = expectWorkout(operation.workoutId);
             const previousStrength = after.strengthDetails!.get(workout.id);
+
             const unchangedStrength = previousStrength && operation.strength
                 && JSON.stringify(previousStrength.exercises) === JSON.stringify(operation.strength.exercises);
+
             const strength = validateStrengthInput(workout.id,
                 unchangedStrength ? previousStrength!.revision : (previousStrength?.revision ?? 0) + 1,
                 operation.structure, operation.strength);
+
             if (previousStrength && !strength) {
                 throw new TrainingScheduleMutationError('failed-precondition', 'This workout requires its complete exercise prescription.');
             }
+
             if ((workout.structure.sport === ActivityTypes.StrengthTraining || Boolean(previousStrength)) !== Boolean(strength)) {
                 throw new TrainingScheduleMutationError('failed-precondition', 'Changing between Strength Training and another sport requires a new workout.');
             }
+
             if (workout.structure.sport === ActivityTypes.StrengthTraining && !after.strengthDetails!.has(workout.id)) {
                 throw new TrainingScheduleMutationError('failed-precondition', 'Strength details are missing; the workout cannot be edited safely.');
             }
+
             const sourcePlanId = workout.planId;
+
             if (sourcePlanId) expectPlan(sourcePlanId);
+
             if (operation.planId) {
                 const destination = expectPlan(operation.planId);
                 enforceDestinationRange(destination, operation.localDate, operation.confirmPlanRangeExtension);
             }
+
             workout.planId = operation.planId;
             workout.localDate = operation.localDate;
             workout.title = operation.title;
             workout.structure = strength ? projectStrengthWorkoutToV1(strength, operation.structure.sport) : cloneValue(operation.structure);
+
             if (strength) after.strengthDetails!.set(workout.id, strength);
             affectPlan(sourcePlanId);
             affectPlan(operation.planId);
             changeWorkout(workout.id);
             break;
         }
+
         case 'move-workout': {
             const workout = expectWorkout(operation.workoutId);
             const sourcePlanId = workout.planId;
+
             if (sourcePlanId) expectPlan(sourcePlanId);
+
             if (operation.planId && operation.planId !== sourcePlanId) {
                 const destination = expectPlan(operation.planId);
                 enforceDestinationRange(destination, operation.localDate, operation.confirmPlanRangeExtension);
@@ -467,6 +548,7 @@ export function applyTrainingScheduleMutation(
                 const destination = getPlan(after.plans, operation.planId);
                 enforceDestinationRange(destination, operation.localDate, operation.confirmPlanRangeExtension);
             }
+
             workout.planId = operation.planId;
             workout.localDate = operation.localDate;
             affectPlan(sourcePlanId);
@@ -474,31 +556,39 @@ export function applyTrainingScheduleMutation(
             changeWorkout(workout.id);
             break;
         }
+
         case 'copy-workout': {
             const source = expectWorkout(operation.sourceWorkoutId);
+
             if (source.structure.sport === ActivityTypes.StrengthTraining || after.strengthDetails!.has(source.id)) {
                 const sourceDetails = after.strengthDetails!.get(source.id);
+
                 if (!sourceDetails || !strengthProjectionMatchesDetails(source.structure, sourceDetails)) {
                     throw new TrainingScheduleMutationError('failed-precondition', 'Strength details are missing or mismatched; the workout cannot be copied.');
                 }
+
                 after.strengthDetails!.set(operation.workoutId, parseStrengthWorkoutDetailsV1({
                     ...sourceDetails, workoutId: operation.workoutId, revision: 1,
                 }));
             }
+
             if (after.workouts.has(operation.workoutId)) {
                 throw new TrainingScheduleMutationError('already-exists', `Scheduled workout ${operation.workoutId} already exists.`);
             }
+
             if (currentWorkoutCount(after.workouts) >= TRAINING_PLAN_MAX_CURRENT_WORKOUTS) {
                 throw new TrainingScheduleMutationError(
                     'limit-exceeded',
                     `An account may contain at most ${TRAINING_PLAN_MAX_CURRENT_WORKOUTS} current workouts.`,
                 );
             }
+
             if (operation.planId) {
                 const plan = expectPlan(operation.planId);
                 enforceDestinationRange(plan, operation.localDate, operation.confirmPlanRangeExtension);
                 affectPlan(plan.id);
             }
+
             after.workouts.set(operation.workoutId, {
                 ...cloneValue(source),
                 id: operation.workoutId,
@@ -512,31 +602,38 @@ export function applyTrainingScheduleMutation(
             changeWorkout(operation.workoutId);
             break;
         }
+
         case 'set-workout-lifecycle': {
             const workout = expectWorkout(operation.workoutId);
             workout.lifecycle = operation.lifecycle;
+
             if (workout.planId) expectPlan(workout.planId);
             affectPlan(workout.planId);
             changeWorkout(workout.id);
             break;
         }
+
         case 'delete-workout': {
             const workout = expectWorkout(operation.workoutId);
             workout.lifecycle = 'deleted';
             workout.deletedAtMs = nowMs;
+
             if (workout.planId) expectPlan(workout.planId);
             affectPlan(workout.planId);
             changeWorkout(workout.id);
             break;
         }
+
         case 'permanently-delete-workout': {
             const workout = expectWorkout(operation.workoutId, true);
+
             if (workout.lifecycle !== 'deleted') {
                 throw new TrainingScheduleMutationError(
                     'failed-precondition',
                     'Delete the workout before permanently deleting its history.',
                 );
             }
+
             if (workout.planId) expectPlan(workout.planId);
             affectPlan(workout.planId);
             // Plan history must record that this retained root became
@@ -554,17 +651,22 @@ export function applyTrainingScheduleMutation(
     for (const workoutId of changedWorkoutIds) {
         const workout = after.workouts.get(workoutId);
         const previous = before.workouts.get(workoutId);
+
         if (!workout) continue;
+
         if (previous) {
             workout.revision = previous.revision + 1;
             workout.createdAtMs = previous.createdAtMs;
         }
+
         if (workout.structure.sport === ActivityTypes.StrengthTraining || after.strengthDetails!.has(workout.id)) {
             const details = after.strengthDetails!.get(workout.id);
+
             if (!details || !strengthProjectionMatchesDetails(workout.structure, details)) {
                 throw new TrainingScheduleMutationError('failed-precondition', 'Strength details are missing or mismatched.');
             }
         }
+
         workout.updatedAtMs = nowMs;
         after.workouts.set(workout.id, parseScheduledWorkoutV1(workout));
     }
@@ -573,17 +675,21 @@ export function applyTrainingScheduleMutation(
         const plan = getPlan(after.plans, planId);
         assertTrainingPlanRestDaysAvailable(plan, after.workouts.values());
         const previous = before.plans.get(planId);
+
         if (previous) {
             plan.revision = previous.revision + 1;
             plan.createdAtMs = previous.createdAtMs;
         }
+
         plan.workoutCount = planWorkoutCount(after.workouts, planId);
         plan.updatedAtMs = nowMs;
+
         if (shouldCheckpointTrainingPlanRevision(plan.revision, bulkOperation)) {
             plan.lastCheckpointRevision = plan.revision;
         } else if (previous) {
             plan.lastCheckpointRevision = previous.lastCheckpointRevision;
         }
+
         after.plans.set(plan.id, parseTrainingPlanV1(plan));
     }
 
@@ -596,6 +702,7 @@ export function applyTrainingScheduleMutation(
     });
 
     const changedPlans = [...affectedPlanIds].map(planId => cloneValue(getPlan(after.plans, planId)));
+
     // Bulk operations are observed through the current-data listeners. Keeping
     // hundreds of full workout structures out of the callable response also
     // keeps the idempotency receipt safely below Firestore's document limit.
@@ -605,6 +712,7 @@ export function applyTrainingScheduleMutation(
             .map(workoutId => after.workouts.get(workoutId))
             .filter((workout): workout is ScheduledWorkoutV1 => Boolean(workout))
             .map(cloneValue);
+
     const permanentlyDeleted = [...permanentlyDeletedWorkoutIds];
 
     return {
@@ -628,7 +736,9 @@ export function applyTrainingScheduleMutation(
 /** Shared by ordinary mutations and history restores; a skipped session is not scheduled training. */
 export function assertTrainingPlanRestDaysAvailable(plan: TrainingPlanV1, workouts: Iterable<ScheduledWorkoutV1>): void {
     const dates = new Set(plan.restDays ?? []);
+
     if (!dates.size) return;
+
     for (const workout of workouts) {
         if (workout.planId === plan.id && workout.lifecycle === 'planned' && dates.has(workout.localDate)) {
             throw new TrainingScheduleMutationError('failed-precondition', 'This plan date is a rest day. Remove the rest day or move, skip or remove the planned workout first.');

@@ -58,6 +58,7 @@ import { AppOriginalFileDownloadService } from '../../services/app.original-file
 import { AppProcessingService } from '../../services/app.processing.service';
 import { AppEventUtilities } from '../../utils/app.event.utilities';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { MergeOptionsDialogComponent } from './merge-options-dialog/merge-options-dialog.component';
 import { AppEventMergeService, EventMergeError, MergeEventResponse, MergeType } from '../../services/app.event-merge.service';
 import { EventTagService } from '../../services/event-tag.service';
@@ -68,6 +69,7 @@ import { EventTagsBulkDialogComponent } from '../event-tags/event-tags-bulk-dial
 import { resolveBenchmarkOverallGrade } from '../../helpers/benchmark-review.helper';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { getTagLibraryActivityName } from '../../helpers/event-tag-library.helper';
+import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 import { buildTrainingLogTotals, type TrainingLogSportTotal, type TrainingLogTotal } from '../../helpers/activity-training-log.helper';
 import { DataGradeAdjustedPaceAvg } from '@sports-alliance/sports-lib/metrics';
 
@@ -631,6 +633,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     event.stopPropagation();
     event.preventDefault();
 
+    const activatedShortcut = BrowserCompatibilityService.hasTransientUserActivation();
     const user = this.user;
     const owner = this.targetUser || user;
     const ownerID = owner?.uid;
@@ -663,7 +666,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         user,
         result,
         initialSelection
-      });
+      }, activatedShortcut);
     } else {
       this.benchmarkFlow.openBenchmarkSelectionDialog({
         event: appEvent,
@@ -1834,7 +1837,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     statRowElement['Shared'] = isShared ? 'Shared' : '';
     statRowElement['Shared Title'] = isShared ? this.sharedEventTooltip : '';
     const activityName = getTagLibraryActivityName(event);
-    statRowElement['Name'] = this.hideGeneratedNames && !activityName ? '' : event.name;
+    statRowElement['Name'] = this.hideGeneratedNames && !activityName ? '' : resolveEventDisplayName(event.name) || '';
     statRowElement['Start Date'] = startDate ? this.datePipe.transform(startDate, dateFormat) : 'None?';
     statRowElement['Activity Types'] = event.getActivityTypesAsString();
     if (this.isLibraryPresentation || this.hideGeneratedNames) {
@@ -1849,7 +1852,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     statRowElement['Tags'] = tags.join(' ');
     statRowElement['Tag Values'] = tags;
     statRowElement['Tags Title'] = tags.join('\n');
-    const eventLabel = statRowElement['Library Activity Label'] || event.name || 'activity';
+    const eventLabel = statRowElement['Library Activity Label'] || statRowElement['Name'] || 'activity';
     statRowElement['Tag Action Label'] = `${tags.length ? 'Edit' : 'Add'} activity tags for ${eventLabel}`;
     statRowElement['Tags Accessible Label'] = `Activity tags for ${eventLabel}: ${tags.join(', ')}`;
     statRowElement['Device Names'] = event.getDeviceNamesAsString();
@@ -1877,7 +1880,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     statRowElement['sort.Start Date'] = startDate ? startDate.getTime() : 0;
     statRowElement['sort.Name'] = this.isLibraryPresentation || this.hideGeneratedNames
       ? statRowElement['Library Activity Name'] || statRowElement['Activity Types'] || ''
-      : event.name || event.description || '';
+      : statRowElement['Name'] || event.description || '';
     statRowElement['sort.Activity Types'] = statRowElement['Activity Types'];
     statRowElement['sort.Description'] = statRowElement['Description'];
     statRowElement['sort.Device Names'] = statRowElement['Device Names'];

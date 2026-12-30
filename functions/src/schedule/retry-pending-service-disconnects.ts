@@ -43,6 +43,7 @@ interface PendingDisconnectCollectionConfig {
 }
 
 type PendingDisconnectScanType = 'due_retry' | 'restored_entitlement';
+
 type LifecycleRepairScanType =
   | 'coros_health_lifecycle_projection'
   | 'wahoo_reconnect_release'
@@ -85,6 +86,7 @@ const PENDING_DISCONNECT_COLLECTIONS: ReadonlyArray<PendingDisconnectCollectionC
 async function hasTemporaryServiceEntitlement(uid: string): Promise<boolean> {
   const systemDoc = await admin.firestore().doc(`users/${uid}/system/status`).get();
   const gracePeriodUntil = systemDoc.data()?.gracePeriodUntil as FirebaseFirestore.Timestamp | undefined;
+
   return hasComplimentaryPro(systemDoc.data()) || !!gracePeriodUntil && gracePeriodUntil.toMillis() > Timestamp.now().toMillis();
 }
 
@@ -94,7 +96,9 @@ async function hasActiveProSubscription(uid: string): Promise<boolean> {
     .orderBy('created', 'desc')
     .limit(1)
     .get();
+
   const subscription = activeSubSnapshot.empty ? null : activeSubSnapshot.docs[0].data();
+
   return subscription?.role === 'pro';
 }
 
@@ -103,6 +107,7 @@ async function shouldKeepConnectionForCurrentEntitlement(uid: string): Promise<b
     hasActiveProSubscription(uid),
     hasTemporaryServiceEntitlement(uid),
   ]);
+
   return pro || gracePeriodActive;
 }
 
@@ -119,11 +124,13 @@ async function getPendingDisconnectScanCursor(
   scanType: PendingDisconnectScanType,
 ): Promise<PendingDisconnectScanCursorData | null> {
   const snapshot = await getPendingDisconnectScanCursorRef(config, scanType).get();
+
   if (!snapshot.exists) {
     return null;
   }
 
   const data = snapshot.data() as PendingDisconnectScanCursorData | undefined;
+
   return data?.documentId ? data : null;
 }
 
@@ -137,6 +144,7 @@ async function clearPendingDisconnectScanCursor(
 
 function getSnapshotField(snapshot: admin.firestore.QueryDocumentSnapshot, fieldName: string): unknown {
   const snapshotGetter = (snapshot as { get?: (fieldPath: string) => unknown }).get;
+
   if (typeof snapshotGetter === 'function') {
     return snapshotGetter.call(snapshot, fieldName);
   }
@@ -162,6 +170,7 @@ async function getLifecycleRepairPage(
 ): Promise<admin.firestore.QueryDocumentSnapshot[]> {
   const cursorRef = getLifecycleRepairScanCursorRef(scanType);
   const cursorSnapshot = await cursorRef.get();
+
   const cursor = cursorSnapshot.exists
     ? cursorSnapshot.data() as LifecycleRepairScanCursorData | undefined
     : undefined;
@@ -172,13 +181,16 @@ async function getLifecycleRepairPage(
       .where(markerField, '==', true)
       .orderBy(FieldPath.documentId())
       .limit(LIFECYCLE_REPAIR_BATCH_LIMIT);
+
     if (documentPath) {
       query = query.startAfter(admin.firestore().doc(documentPath));
     }
+
     return query.get();
   };
 
   let snapshot = await runQuery(cursor?.documentPath);
+
   if (snapshot.docs.length === 0 && cursor?.documentPath) {
     // Cursor docs are flat scheduler-owned checkpoints with no descendants.
     await cursorRef.delete();
@@ -187,6 +199,7 @@ async function getLifecycleRepairPage(
 
   const lanes = { coros_health_lifecycle_projection: 'health_projection', wahoo_reconnect_release: 'wahoo_release',
     route_restore: 'route_restore', pending_disconnect_queue_release: 'queue_release' } as const;
+
   cleanupPage(lanes[scanType], 'all', snapshot.docs.length, LIFECYCLE_REPAIR_BATCH_LIMIT);
 
   return snapshot.docs;
@@ -197,6 +210,7 @@ async function checkpointLifecycleRepairPage(
   docs: readonly admin.firestore.QueryDocumentSnapshot[],
 ): Promise<void> {
   const cursorRef = getLifecycleRepairScanCursorRef(scanType);
+
   if (docs.length < LIFECYCLE_REPAIR_BATCH_LIMIT) {
     // Reaching the end wraps the next scheduled run back to the first marker.
     await cursorRef.delete();
@@ -223,6 +237,7 @@ function getUserIDFromServiceMetaSnapshot(
 ): string | null {
   const metaCollection = snapshot.ref.parent;
   const userRef = metaCollection.parent;
+
   if (
     metaCollection.id !== 'meta'
     || !userRef
@@ -230,6 +245,7 @@ function getUserIDFromServiceMetaSnapshot(
   ) {
     return null;
   }
+
   return userRef.id || null;
 }
 
@@ -240,20 +256,25 @@ async function updatePendingDisconnectScanCursor(
 ): Promise<void> {
   if (docs.length < PENDING_SERVICE_DISCONNECT_BATCH_LIMIT) {
     await clearPendingDisconnectScanCursor(config, scanType);
+
     return;
   }
 
   const lastDoc = docs[docs.length - 1];
+
   const cursorData: PendingDisconnectScanCursorData = {
     documentId: lastDoc.id,
   };
 
   if (scanType === 'due_retry') {
     const disconnectNextAttemptAt = getSnapshotField(lastDoc, 'disconnectNextAttemptAt');
+
     if (!disconnectNextAttemptAt) {
       await clearPendingDisconnectScanCursor(config, scanType);
+
       return;
     }
+
     cursorData.disconnectNextAttemptAt = disconnectNextAttemptAt as FirebaseFirestore.Timestamp;
   }
 
@@ -285,6 +306,7 @@ async function getDuePendingDisconnectRoots(
   };
 
   let snapshot = await runQuery(cursor);
+
   if (snapshot.docs.length === 0 && cursor?.documentId) {
     await clearPendingDisconnectScanCursor(config, scanType);
     snapshot = await runQuery(null);
@@ -292,6 +314,7 @@ async function getDuePendingDisconnectRoots(
 
   await updatePendingDisconnectScanCursor(config, scanType, snapshot.docs);
   cleanupPage('subscription', cleanupProvider(config.serviceName), snapshot.docs.length, PENDING_SERVICE_DISCONNECT_BATCH_LIMIT);
+
   return snapshot.docs;
 }
 
@@ -316,12 +339,14 @@ async function getPendingDisconnectRootsForEntitlementCheck(
   };
 
   let snapshot = await runQuery(cursor);
+
   if (snapshot.docs.length === 0 && cursor?.documentId) {
     await clearPendingDisconnectScanCursor(config, scanType);
     snapshot = await runQuery(null);
   }
 
   await updatePendingDisconnectScanCursor(config, scanType, snapshot.docs);
+
   return snapshot.docs;
 }
 
@@ -330,23 +355,28 @@ async function clearPendingDisconnectRootIfEntitled(
   rootSnapshot: admin.firestore.QueryDocumentSnapshot,
 ): Promise<boolean> {
   const rootData = rootSnapshot.data() as PendingServiceDisconnectRootData;
+
   if (!isServiceDisconnectPendingData(rootData) || rootData.disconnectOperationGeneration) {
     return false;
   }
 
   const userID = rootSnapshot.id;
+
   if (!(await shouldKeepConnectionForCurrentEntitlement(userID))) {
     return false;
   }
 
   const clearResult = await clearServiceDisconnectPending(userID, config.serviceName);
+
   if (clearResult !== 'cleared' && clearResult !== 'no_pending') {
     return false;
   }
+
   logger.info('[RetryPendingServiceDisconnects] Cleared pending disconnect because entitlement is active again.', {
     userID,
     serviceName: config.serviceName,
   });
+
   return true;
 }
 
@@ -401,13 +431,16 @@ async function retryPendingDisconnectRoot(
 
   if (await shouldKeepConnectionForCurrentEntitlement(userID)) {
     const clearResult = await clearServiceDisconnectPending(userID, config.serviceName);
+
     if (clearResult !== 'cleared' && clearResult !== 'no_pending') {
       return;
     }
+
     logger.info('[RetryPendingServiceDisconnects] Cleared pending disconnect because entitlement is active again.', {
       userID,
       serviceName: config.serviceName,
     });
+
     return;
   }
 
@@ -430,13 +463,16 @@ async function retryPendingDisconnectRoot(
   );
 
   const retryableFailure = outcome.retryableDisconnectFailures?.[0];
+
   if (!retryableFailure) {
     if (outcome.localCleanupStatus === 'partial') {
       const partialCleanupFailure = buildUnexpectedPartialCleanupFailure(config, rootSnapshot);
       const didRecordRetryFailure = await recordServiceDisconnectRetryFailure(userID, config.serviceName, partialCleanupFailure);
+
       if (!didRecordRetryFailure) {
         return;
       }
+
       cleanupObservation('disconnect', cleanupProvider(config.serviceName), 'retry', 'subscription',
         cleanupAge(rootData.disconnectNextAttemptAt));
       logger.warn('[RetryPendingServiceDisconnects] Pending disconnect local cleanup remained partial without a recorded retryable failure; scheduled another attempt if retry budget remains.', {
@@ -444,6 +480,7 @@ async function retryPendingDisconnectRoot(
         serviceName: config.serviceName,
         localCleanupStatus: outcome.localCleanupStatus,
       });
+
       return;
     }
 
@@ -455,6 +492,7 @@ async function retryPendingDisconnectRoot(
       preservedTokenCount: outcome.preservedTokenCount,
       localCleanupStatus: outcome.localCleanupStatus,
     });
+
     return;
   }
 
@@ -462,14 +500,17 @@ async function retryPendingDisconnectRoot(
     ...retryableFailure,
     lifecycleGuard: disconnectLifecycleGuard,
   };
+
   const didRecordRetryFailure = await recordServiceDisconnectRetryFailure(
     userID,
     config.serviceName,
     guardedRetryableFailure,
   );
+
   if (!didRecordRetryFailure) {
     return;
   }
+
   cleanupObservation('disconnect', cleanupProvider(config.serviceName), 'retry', 'subscription',
     cleanupAge(rootData.disconnectNextAttemptAt));
   logger.warn('[RetryPendingServiceDisconnects] Pending disconnect retry failed; scheduled another attempt if retry budget remains.', {
@@ -493,11 +534,13 @@ async function retryPendingWahooReconnectQueueReleases(): Promise<number> {
     'wahoo_reconnect_release',
     'wahooReconnectReleasePending',
   );
+
   let repairedCount = 0;
 
   await processWithBoundedConcurrency(docs, async metaSnapshot => {
     if (metaSnapshot.id !== ServiceNames.WahooAPI) return;
     const userID = getUserIDFromServiceMetaSnapshot(metaSnapshot);
+
     if (!userID) return;
 
     try {
@@ -524,11 +567,13 @@ async function retryPendingHealthLifecycleProjections(): Promise<number> {
     'coros_health_lifecycle_projection',
     'healthLifecycleProjectionPending',
   );
+
   let repairedCount = 0;
 
   await processWithBoundedConcurrency(docs, async metaSnapshot => {
     if (metaSnapshot.id !== ServiceNames.COROSAPI && metaSnapshot.id !== ServiceNames.SuuntoApp) return;
     const userID = getUserIDFromServiceMetaSnapshot(metaSnapshot);
+
     if (!userID) return;
 
     try {
@@ -558,6 +603,7 @@ async function retryPendingServiceRouteRestorations(): Promise<number> {
   await processWithBoundedConcurrency(docs, async metaSnapshot => {
     if (!knownServiceNames.has(metaSnapshot.id)) return;
     const userID = getUserIDFromServiceMetaSnapshot(metaSnapshot);
+
     if (!userID) return;
 
     try {
@@ -591,12 +637,14 @@ async function retryPendingDisconnectQueueReleases(): Promise<number> {
     'pending_disconnect_queue_release',
     'pendingDisconnectQueueReleasePending',
   );
+
   const knownServiceNames = new Set<string>(Object.values(ServiceNames));
   let repairedCount = 0;
 
   await processWithBoundedConcurrency(docs, async metaSnapshot => {
     if (!knownServiceNames.has(metaSnapshot.id)) return;
     const userID = getUserIDFromServiceMetaSnapshot(metaSnapshot);
+
     if (!userID) return;
 
     try {
@@ -639,6 +687,7 @@ export const retryPendingServiceDisconnects = onSchedule({
       admin.firestore(),
       now.toMillis(),
     );
+
     logger.info('[RetryPendingServiceDisconnects] Reconciled expired OAuth roots and disconnect fences.', {
       rootsScanned: oauthRootReconciliation.rootsScanned,
       cleaned: oauthRootReconciliation.cleaned,

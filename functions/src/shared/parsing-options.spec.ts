@@ -4,6 +4,7 @@ vi.mock('@sports-alliance/sports-lib', async (importOriginal) => {
     const actual: any = await importOriginal();
     return actual;
 });
+
 import { ActivityParsingOptions } from '@sports-alliance/sports-lib';
 import { createParsingOptions, createRouteParsingOptions, originalParsingOptions } from '../../../shared/parsing-options';
 

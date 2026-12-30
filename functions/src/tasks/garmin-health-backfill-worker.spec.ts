@@ -10,6 +10,7 @@ interface TaskRequestMock {
 }
 
 type TaskHandlerMock = (request: TaskRequestMock) => unknown;
+
 type TaskCallableMock = (request: TaskRequestMock) => Promise<void>;
 
 const hoisted = vi.hoisted(() => ({
@@ -26,7 +27,9 @@ vi.mock('firebase-functions/v2/tasks', () => ({
     return handler;
   },
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
   firestore: () => ({
     collection: vi.fn((collectionName: string) => ({
@@ -38,12 +41,15 @@ vi.mock('firebase-admin', () => ({
     })),
   }),
 }));
+
 vi.mock('../garmin/health-backfill', () => ({
   processGarminHealthBackfillQueueItem: hoisted.processItem,
 }));
+
 vi.mock('../queue/cleanup-tombstone', () => ({
   isQueueItemDeletedForUserCleanup: hoisted.cleanupDeleted,
 }));
+
 vi.mock('../queue-utils', () => ({
   QueueResult: {
     Processed: 'PROCESSED',
@@ -52,6 +58,7 @@ vi.mock('../queue-utils', () => ({
     Failed: 'FAILED',
   },
 }));
+
 vi.mock('../secrets', () => ({
   FUNCTION_SECRET_BINDINGS: { processGarminHealthBackfillTask: [] },
 }));
@@ -146,6 +153,7 @@ describe('processGarminHealthBackfillTask', () => {
     hoisted.queueGet.mockResolvedValueOnce(queueSnapshot({ payload: 'PRIVATE_PAYLOAD', callbackURL: 'PRIVATE_CALLBACK' }));
     hoisted.processItem.mockResolvedValueOnce(result);
     const invocation = invokeWorker({ data: { queueItemId: 'PRIVATE_JOB' } });
+
     if (result === 'RETRY_INCREMENTED' || result === 'FAILED') await expect(invocation).rejects.toThrow();
     else await expect(invocation).resolves.toBeUndefined();
     const summaries = vi.mocked(logger.info).mock.calls.filter(([message]) => message === '[GarminHealthBackfillTaskWorker] Invocation summary');

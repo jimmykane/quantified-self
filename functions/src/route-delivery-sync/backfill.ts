@@ -53,6 +53,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function normalizeNonEmptyString(value: unknown): string | null {
     const normalized = `${value || ''}`.trim();
+
     return normalized.length > 0 ? normalized : null;
 }
 
@@ -80,6 +81,7 @@ function mergeSkippedReasons(
 function toFailedRouteMessage(error: unknown): string {
     const errorRecord = asRecord(error);
     const rawMessage = `${errorRecord?.message || error || 'Unknown error'}`.trim() || 'Unknown error';
+
     return rawMessage.slice(0, BACKFILL_MAX_ERROR_MESSAGE_LENGTH);
 }
 
@@ -104,12 +106,14 @@ async function processBackfillRoute(params: {
         destinationServiceName,
         routeSnapshot,
     } = params;
+
     const savedRouteID = routeSnapshot.id;
     const skippedByReason: Record<string, number> = {};
 
     try {
         const routeDocument = routeSnapshot.data() as FirestoreRouteJSON;
         const sourceSummary = getSourceSummary(routeDocument);
+
         if (normalizeNonEmptyString(sourceSummary?.sourceServiceName) !== sourceServiceName) {
             return {
                 queued: 0,
@@ -119,6 +123,7 @@ async function processBackfillRoute(params: {
 
         if (!hasOriginalRouteFile(routeDocument)) {
             incrementSkippedReason(skippedByReason, 'missing_original_files');
+
             return {
                 queued: 0,
                 skippedByReason,
@@ -127,6 +132,7 @@ async function processBackfillRoute(params: {
 
         const sourceProviderRouteId = normalizeNonEmptyString(sourceSummary?.providerRouteId) || undefined;
         const sourceProviderUserId = normalizeNonEmptyString(sourceSummary?.providerUserId) || undefined;
+
         const sourceRevisionKey = buildRouteDeliverySourceRevisionKeyForRouteSource({
             sourceServiceName,
             sourceSummary,
@@ -142,6 +148,7 @@ async function processBackfillRoute(params: {
             sourceRevisionKey,
         })) {
             incrementSkippedReason(skippedByReason, 'already_synced');
+
             return {
                 queued: 0,
                 skippedByReason,
@@ -167,6 +174,7 @@ async function processBackfillRoute(params: {
         };
     } catch (error) {
         logger.error(`[RouteDeliverySyncBackfill] Failed processing route ${savedRouteID}`, error);
+
         return {
             queued: 0,
             skippedByReason,
@@ -184,10 +192,12 @@ async function processRoutePageWithConcurrency(
     processor: (routeSnapshot: admin.firestore.QueryDocumentSnapshot) => Promise<BackfillRouteProcessingResult>,
 ): Promise<BackfillRouteProcessingResult[]> {
     const results: BackfillRouteProcessingResult[] = [];
+
     for (let index = 0; index < routeSnapshots.length; index += BACKFILL_CONCURRENCY) {
         const chunk = routeSnapshots.slice(index, index + BACKFILL_CONCURRENCY);
         results.push(...await Promise.all(chunk.map(routeSnapshot => processor(routeSnapshot))));
     }
+
     return results;
 }
 
@@ -204,6 +214,7 @@ export const backfillRouteDeliverySyncRoute = onCall({
     }
 
     const userID = request.auth.uid;
+
     if (!(await hasProAccess(userID))) {
         logger.warn(`Blocking route delivery sync backfill for non-pro user ${userID}`);
         throw new HttpsError('permission-denied', PRO_REQUIRED_MESSAGE);
@@ -219,6 +230,7 @@ export const backfillRouteDeliverySyncRoute = onCall({
     }
 
     const allowlistConfigError = getRouteDeliverySyncRouteAllowlistConfigError(routeId);
+
     if (allowlistConfigError) {
         logger.error(`Blocking route delivery sync backfill due to allowlist misconfiguration for route ${routeId}`);
         throw new HttpsError('failed-precondition', allowlistConfigError);
@@ -249,11 +261,13 @@ export const backfillRouteDeliverySyncRoute = onCall({
         }
 
         const pageSnapshot = await query.get();
+
         if (pageSnapshot.empty) {
             break;
         }
 
         scanned += pageSnapshot.size;
+
         const pageResults = await processRoutePageWithConcurrency(
             pageSnapshot.docs,
             routeSnapshot => processBackfillRoute({
@@ -268,8 +282,10 @@ export const backfillRouteDeliverySyncRoute = onCall({
         for (const result of pageResults) {
             queued += result.queued;
             mergeSkippedReasons(skippedByReason, result.skippedByReason);
+
             if (result.failedRoute) {
                 failedCount += 1;
+
                 if (failedRoutes.length < BACKFILL_FAILED_ROUTES_RESPONSE_LIMIT) {
                     failedRoutes.push(result.failedRoute);
                 }
@@ -279,6 +295,7 @@ export const backfillRouteDeliverySyncRoute = onCall({
         if (pageSnapshot.docs.length < BACKFILL_PAGE_SIZE) {
             break;
         }
+
         pageCursor = pageSnapshot.docs[pageSnapshot.docs.length - 1];
     }
 

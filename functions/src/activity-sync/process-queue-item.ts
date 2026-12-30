@@ -24,7 +24,6 @@ import {
     markQueueItemSkipped,
     moveToDeadLetterQueueIfCurrentUserActive,
     type QueueManualReconciliationState,
-    updateToProcessed,
 } from '../queue-utils';
 import { ACTIVITY_SYNC_ROUTE_IDS, HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS, ActivityDeliverySource, ActivitySyncRouteId, getActivityDeliveryRoute } from '../../../shared/activity-sync-routes';
 import {
@@ -98,6 +97,7 @@ import { activityDeliveryFailureOutcome, recordActivityDeliveryCommit, recordAct
 
 // Roll back selection only: persisted Generic attempts and their polls remain understood.
 const COROS_GENERIC_FALLBACK_SELECTION_ENABLED = true;
+
 const COROS_FALLBACK_ROUTES = new Map([
     [ServiceNames.GarminAPI, ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI],
     [ServiceNames.SuuntoApp, ACTIVITY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI],
@@ -167,6 +167,7 @@ function toExtension(path?: string, extension?: string): string {
     }
 
     const dotIndex = path.lastIndexOf('.');
+
     if (dotIndex < 0 || dotIndex === path.length - 1) {
         return '';
     }
@@ -200,9 +201,11 @@ function asErrorLike(error: unknown): ErrorLike {
 
 function getWahooRateLimitRetryAtMs(error: unknown): number | null {
     const errorLike = asErrorLike(error);
+
     if (errorLike.code !== 'resource-exhausted' && errorLike.statusCode !== 429) return null;
     const details = errorLike.details as { retryAfterSeconds?: unknown } | undefined;
     const delay = Number(isProviderOperationError(error) ? error.retryAfterSeconds : details?.retryAfterSeconds);
+
     return getWahooCooldownRetryAtMs(delay);
 }
 
@@ -210,6 +213,7 @@ function getWahooCooldownRetryAtMs(delay: number): number {
     const delaySeconds = Number.isFinite(delay) && delay > 0
         ? Math.min(delay, WAHOO_RATE_LIMIT_MAX_RESET_SECONDS + 5)
         : 300;
+
     // Spread the release of waiting jobs without resending accepted uploads.
     return Date.now() + (Math.ceil(delaySeconds) + 1 + Math.floor(Math.random() * 30)) * 1000;
 }
@@ -247,6 +251,7 @@ function toNormalizedErrorCode(value: unknown): string {
 
 function toFiniteNumber(value: unknown): number | null {
     const numericValue = Number(value);
+
     if (!Number.isFinite(numericValue)) {
         return null;
     }
@@ -259,12 +264,14 @@ function isTransientActivitySyncError(error: unknown): boolean {
 
     const normalizedCode = toNormalizedErrorCode(errorLike.code);
     const normalizedStatus = toNormalizedErrorCode(errorLike.status);
+
     if (TRANSIENT_ACTIVITY_SYNC_ERROR_CODES.has(normalizedCode) || TRANSIENT_ACTIVITY_SYNC_ERROR_CODES.has(normalizedStatus)) {
         return true;
     }
 
     const grpcCode = toFiniteNumber(errorLike.code);
     const grpcStatus = toFiniteNumber(errorLike.status);
+
     if (
         (grpcCode !== null && TRANSIENT_ACTIVITY_SYNC_GRPC_CODES.has(grpcCode)) ||
         (grpcStatus !== null && TRANSIENT_ACTIVITY_SYNC_GRPC_CODES.has(grpcStatus)) ||
@@ -275,6 +282,7 @@ function isTransientActivitySyncError(error: unknown): boolean {
     }
 
     const statusCode = toFiniteNumber(errorLike.statusCode);
+
     return statusCode !== null && TRANSIENT_ACTIVITY_SYNC_STATUS_CODES.has(statusCode);
 }
 
@@ -284,6 +292,7 @@ function isLegacyRetryableSuuntoActivitySyncError(queueItem: ActivitySyncQueueIt
     }
 
     const errorLike = asErrorLike(error);
+
     const message = `${errorLike.message || (error instanceof Error ? error.message : '')}`
         .trim()
         .toLowerCase();
@@ -296,6 +305,7 @@ function isLegacyRetryableSuuntoActivitySyncError(queueItem: ActivitySyncQueueIt
 function isSkippableAuthenticationError(error: unknown): boolean {
     const errorLike = asErrorLike(error);
     const httpsCode = `${errorLike.code || ''}`.trim().toLowerCase();
+
     return httpsCode === 'unauthenticated' || httpsCode === 'permission-denied';
 }
 
@@ -343,12 +353,14 @@ function getWahooProviderConfirmedRestartError(
     }
 
     const details = asErrorLike(error).details;
+
     if (!details || typeof details !== 'object' || Array.isArray(details)) {
         return null;
     }
 
     const retryMode = `${(details as { retryMode?: unknown }).retryMode || ''}`.trim();
     const providerOperation = `${(details as { providerOperation?: unknown }).providerOperation || ''}`.trim();
+
     if (retryMode !== 'restart' || providerOperation !== 'activity_upload_status') {
         return null;
     }
@@ -373,7 +385,9 @@ function getAcceptedUploadIdFromPendingDisconnectError(error: unknown): string |
     if (!isTokenUseSkippedForPendingDisconnectError(error)) {
         return null;
     }
+
     const providerOperationId = `${(error as { providerOperationId?: unknown }).providerOperationId || ''}`.trim();
+
     return providerOperationId || null;
 }
 
@@ -384,8 +398,10 @@ async function getPendingDisconnectServiceForRoute(
 ): Promise<ServiceNames | null> {
     if (historical) {
         const destinationMeta = await getServiceConnectionMeta(userID, route.destinationServiceName);
+
         return isDisconnectPendingServiceConnection(destinationMeta) ? route.destinationServiceName : null;
     }
+
     const [sourceMeta, destinationMeta] = await Promise.all([
         getServiceConnectionMeta(userID, route.sourceServiceName as ServiceNames),
         getServiceConnectionMeta(userID, route.destinationServiceName),
@@ -394,6 +410,7 @@ async function getPendingDisconnectServiceForRoute(
     if (isDisconnectPendingServiceConnection(sourceMeta)) {
         return route.sourceServiceName;
     }
+
     if (isDisconnectPendingServiceConnection(destinationMeta)) {
         return route.destinationServiceName;
     }
@@ -409,7 +426,9 @@ async function getWahooReconnectRequiredServiceForRoute(
     const normalizeServiceName = (value: unknown) => `${value || ''}`
         .replace(/[^a-zA-Z0-9]/g, '')
         .toLowerCase();
+
     const wahooServiceName = normalizeServiceName(ServiceNames.WahooAPI);
+
     if (
         normalizeServiceName(sourceServiceName) !== wahooServiceName
         && normalizeServiceName(destinationServiceName) !== wahooServiceName
@@ -418,6 +437,7 @@ async function getWahooReconnectRequiredServiceForRoute(
     }
 
     const wahooMeta = await getServiceConnectionMeta(userID, ServiceNames.WahooAPI);
+
     return isReconnectRequiredServiceConnection(wahooMeta)
         ? ServiceNames.WahooAPI
         : null;
@@ -429,61 +449,80 @@ export async function getDestinationConnectionStatus(userID: string, destination
     switch (destinationServiceName) {
         case ServiceNames.SuuntoApp: {
             const meta = await getServiceConnectionMeta(userID, destinationServiceName);
+
             if (isDisconnectPendingServiceConnection(meta)) {
                 return 'disconnect_pending';
             }
+
             if (isServiceUnavailableForSyncConnection(meta)) {
                 return 'not_connected';
             }
+
             const snapshot = await admin.firestore()
                 .collection(SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME)
                 .doc(userID)
                 .collection('tokens')
                 .limit(1)
                 .get();
+
             return snapshot.size > 0 ? 'connected' : 'not_connected';
         }
+
         case ServiceNames.WahooAPI: {
             const meta = await getServiceConnectionMeta(userID, destinationServiceName);
+
             if (isDisconnectPendingServiceConnection(meta)) {
                 return 'disconnect_pending';
             }
+
             if (isReconnectRequiredServiceConnection(meta)) {
                 return 'reconnect_required';
             }
+
             if (isServiceUnavailableForSyncConnection(meta)) {
                 return 'not_connected';
             }
+
             const snapshot = await admin.firestore()
                 .collection(WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME)
                 .doc(userID)
                 .collection('tokens')
                 .limit(1)
                 .get();
+
             return snapshot.size > 0 ? 'connected' : 'not_connected';
         }
+
         case ServiceNames.COROSAPI: {
             const meta = await getServiceConnectionMeta(userID, destinationServiceName);
+
             if (isDisconnectPendingServiceConnection(meta)) {
                 return 'disconnect_pending';
             }
+
             if (isServiceUnavailableForSyncConnection(meta)) {
                 return 'not_connected';
             }
+
             try {
                 await getActiveCOROSTokenSnapshot(userID);
+
                 return 'connected';
             } catch (error) {
                 if (isTokenUseSkippedForPendingDisconnectError(error)) {
                     return 'disconnect_pending';
                 }
+
                 const code = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
                 if (code === 'unauthenticated' || code === 'failed-precondition') {
                     return 'not_connected';
                 }
+
                 throw error;
             }
         }
+
         default:
             return 'not_connected';
     }
@@ -491,15 +530,20 @@ export async function getDestinationConnectionStatus(userID: string, destination
 
 async function downloadOriginalFile(queueItem: ActivitySyncQueueItemInterface): Promise<Buffer> {
     if (queueItem.deliveryMode === 'direct') return readTemporarySendFile(queueItem);
+
     if (queueItem.deliveryMode === 'historical' && queueItem.sourceServiceName === 'manualUpload') {
         const eventRef = admin.firestore().doc(`users/${queueItem.userID}/events/${queueItem.eventID}`);
+
         const [event, marker] = await Promise.all([
             eventRef.get(),
             eventRef.collection('metaData').doc(MANUAL_UPLOAD_ORIGIN_DOC_ID).get(),
         ]);
+
         const eventData = event.data();
+
         const files = Array.isArray(eventData?.originalFiles) && eventData.originalFiles.length > 0
             ? eventData.originalFiles : eventData?.originalFile ? [eventData.originalFile] : [];
+
         if (!event.exists || eventData?.mergeType || eventData?.isMerge || eventData?.toolSource
             || files.length !== 1 || files[0]?.path !== queueItem.originalFile.path
             || (files[0]?.generation && `${files[0].generation}` !== queueItem.originalFile.generation)) {
@@ -508,14 +552,19 @@ async function downloadOriginalFile(queueItem: ActivitySyncQueueItemInterface): 
                 !event.exists ? 'historical_event_missing' : 'historical_provenance_changed',
             );
         }
+
         const loaded = await readHistoricalManualFit(queueItem.userID, queueItem.eventID, queueItem.originalFile);
         const trustedMarker = marker.data()?.kind === 'manualUpload' && marker.data()?.version === 1;
+
         if (!trustedMarker && !matchesLegacyManualUploadID(queueItem.userID, queueItem.eventID, loaded.fit)) {
             throw new HistoricalOriginalIneligibleError('Manual activity provenance cannot be verified.', 'not_manual_upload');
         }
+
         return loaded.fit;
     }
+
     const originalPath = `${queueItem.originalFile?.path || ''}`.trim();
+
     if (!originalPath) {
         throw queueItem.deliveryMode === 'historical'
             ? new HistoricalOriginalIneligibleError('Historical activity original path is missing.')
@@ -524,54 +573,71 @@ async function downloadOriginalFile(queueItem: ActivitySyncQueueItemInterface): 
 
     const bucketName = `${queueItem.originalFile?.bucket || ''}`.trim();
     const bucket = bucketName.length > 0 ? admin.storage().bucket(bucketName) : admin.storage().bucket();
+
     if (queueItem.deliveryMode === 'historical'
         && !originalPath.startsWith(`users/${queueItem.userID}/events/${queueItem.eventID}/`)) {
         throw new HistoricalOriginalIneligibleError('Historical activity original path is invalid.');
     }
+
     if (queueItem.deliveryMode === 'historical') {
         const eventRef = admin.firestore().doc(`users/${queueItem.userID}/events/${queueItem.eventID}`);
+
         const [event, sourceMeta] = await Promise.all([
             eventRef.get(),
             eventRef.collection('metaData').doc(queueItem.sourceServiceName).get(),
         ]);
+
         const eventData = event.data();
+
         const files = Array.isArray(eventData?.originalFiles) && eventData.originalFiles.length > 0
             ? eventData.originalFiles : eventData?.originalFile ? [eventData.originalFile] : [];
+
         if (!event.exists) throw new HistoricalOriginalIneligibleError('Historical activity event is missing.', 'historical_event_missing');
+
         if (!sourceMeta.exists) throw new HistoricalOriginalIneligibleError('Historical activity source is missing.', 'not_imported_from_source');
+
         if (eventData?.mergeType || eventData?.isMerge || eventData?.toolSource) {
             throw new HistoricalOriginalIneligibleError('Historical activity is merged or derived.', 'merged_or_derived_event');
         }
+
         if (!files.some((candidate: { path?: unknown; generation?: unknown }) => candidate?.path === originalPath
             && (!candidate.generation || `${candidate.generation}` === queueItem.originalFile.generation))) {
             throw new HistoricalOriginalIneligibleError('Historical activity original changed before send.', 'historical_provenance_changed');
         }
     }
+
     const file = bucket.file(originalPath);
+
     try {
         if (queueItem.deliveryMode === 'historical') {
             const [metadata] = await file.getMetadata();
             const size = Number(metadata.size);
+
             if (!queueItem.originalFile.generation || `${metadata.generation || ''}` !== queueItem.originalFile.generation
                 || !Number.isFinite(size) || size <= 0 || size > HISTORICAL_FIT_MAX_BYTES) {
                 throw new HistoricalOriginalIneligibleError('Historical activity original changed or exceeds the send limit.');
             }
         }
+
         const [buffer] = await (queueItem.deliveryMode === 'historical'
             ? bucket.file(originalPath, { generation: queueItem.originalFile.generation })
             : file).download();
+
         if (queueItem.deliveryMode === 'historical') {
             const [metadata] = await file.getMetadata();
+
             if (`${metadata.generation || ''}` !== queueItem.originalFile.generation
                 || buffer.length > HISTORICAL_FIT_MAX_BYTES || !inspectFitPayload(buffer).isCompleteFit) {
                 throw new HistoricalOriginalIneligibleError('Historical activity original changed or is not a supported FIT.');
             }
         }
+
         return buffer;
     } catch (error) {
         if (queueItem.deliveryMode === 'historical' && isStorageObjectMissing(error)) {
             throw new HistoricalOriginalIneligibleError('Historical activity original is missing.');
         }
+
         throw error;
     }
 }
@@ -605,6 +671,7 @@ async function uploadToDestination(
         case ServiceNames.SuuntoApp:
             if (queueItem.destinationUploadID && queueItem.destinationProviderUserID) {
                 const continuation = getSuuntoBlobContinuation(queueItem);
+
                 if (continuation) {
                     return resumeSuuntoActivityBlobUpload(queueItem.userID, fileBuffer || (() => downloadOriginalFile(queueItem)), {
                         uploadId: queueItem.destinationUploadID,
@@ -615,15 +682,18 @@ async function uploadToDestination(
                         },
                     });
                 }
+
                 return getSuuntoActivityUploadStatus(
                     queueItem.userID,
                     queueItem.destinationUploadID,
                     queueItem.destinationProviderUserID,
                 );
             }
+
             if (!fileBuffer) {
                 throw new Error('Suunto activity upload is missing its source file.');
             }
+
             return uploadActivityFileToSuunto(queueItem.userID, fileBuffer, {
                 expectedProviderUserId: queueItem.destinationPinnedProviderUserID || queueItem.destinationRestartProviderUserID,
                 persistUploadStateBeforeBlob: state => persistDestinationUploadState(queueItem, {
@@ -637,15 +707,18 @@ async function uploadToDestination(
         case ServiceNames.WahooAPI:
             if (queueItem.destinationUploadID) {
                 if (queueItem.destinationPinnedProviderUserID) return getWahooActivityUploadStatus(queueItem.userID, queueItem.destinationUploadID, expectedWahooWorkoutTypeId, queueItem.destinationPinnedProviderUserID);
+
                 return getWahooActivityUploadStatus(
                     queueItem.userID,
                     queueItem.destinationUploadID,
                     expectedWahooWorkoutTypeId,
                 );
             }
+
             if (!fileBuffer) {
                 throw new Error('Wahoo activity upload is missing its source file.');
             }
+
             return uploadActivityFileToWahoo(queueItem.userID, fileBuffer, {
                 expectedProviderUserId: queueItem.destinationPinnedProviderUserID,
                 filename: queueItem.sourceServiceName === 'manualUpload'
@@ -667,9 +740,11 @@ async function uploadToDestination(
                     queueItem.userID, queueItem.destinationUploadID, queueItem.destinationProviderUserID, statusOptions,
                 );
             }
+
             if (!fileBuffer) {
                 throw new Error('COROS activity upload is missing its source file.');
             }
+
             if (queueItem.corosUploadVariant === 'generic_v1') {
                 const assertCurrent = () => assertCOROSGenericSendCurrent(queueItem);
 
@@ -686,6 +761,7 @@ async function uploadToDestination(
 
                 return uploadActivityFileToCOROS(queueItem.userID, fileBuffer, options);
             }
+
             return (queueItem.destinationRestartProviderUserID || queueItem.destinationPinnedProviderUserID)
                 ? uploadActivityFileToCOROS(queueItem.userID, fileBuffer, {
                     expectedProviderUserId: queueItem.destinationRestartProviderUserID || queueItem.destinationPinnedProviderUserID,
@@ -707,11 +783,14 @@ async function ensureExpectedWahooWorkoutTypeBeforeProviderUpload(
     if (queueItem.destinationServiceName !== ServiceNames.WahooAPI) {
         return {};
     }
+
     if (queueItem.destinationExpectedWorkoutTypeID !== undefined) {
         if (queueItem.destinationExpectedWorkoutTypeID === null) {
             return { persistedWorkoutTypeId: null };
         }
+
         const workoutType = getWahooWorkoutTypeById(queueItem.destinationExpectedWorkoutTypeID);
+
         if (!workoutType) {
             throw new ProviderOperationError({
                 serviceName: ServiceNames.WahooAPI,
@@ -723,6 +802,7 @@ async function ensureExpectedWahooWorkoutTypeBeforeProviderUpload(
                 dlqContext: 'WAHOO_ACTIVITY_TYPE_CORRECTION_INVALID_TYPE',
             });
         }
+
         return {
             workoutTypeId: workoutType.id,
             persistedWorkoutTypeId: workoutType.id,
@@ -735,9 +815,11 @@ async function ensureExpectedWahooWorkoutTypeBeforeProviderUpload(
         .collection('events')
         .doc(queueItem.eventID)
         .get();
+
     const rawActivityTypes = eventSnapshot.data()?.stats?.['Activity Types'];
     const canonicalActivityTypes = resolveCanonicalActivityTypes(rawActivityTypes);
     const expectedWorkoutType = resolveWahooWorkoutType(canonicalActivityTypes);
+
     if (!expectedWorkoutType) {
         logger.info('[ActivitySync] Keeping Wahoo inferred workout type because the QS event type is unmapped.', {
             queueItemId: queueItem.id,
@@ -746,7 +828,9 @@ async function ensureExpectedWahooWorkoutTypeBeforeProviderUpload(
             canonicalActivityTypes,
         });
     }
+
     const destinationExpectedWorkoutTypeID = expectedWorkoutType?.id ?? null;
+
     return {
         workoutTypeId: expectedWorkoutType?.id,
         persistedWorkoutTypeId: destinationExpectedWorkoutTypeID,
@@ -757,9 +841,11 @@ function getSuuntoBlobContinuation(
     queueItem: ActivitySyncQueueItemInterface,
 ): ActivitySyncUploadContinuation | null {
     const continuation = queueItem.destinationUploadContinuation as unknown;
+
     if (continuation === undefined || continuation === null) {
         return null;
     }
+
     if (
         typeof continuation !== 'object'
         || Array.isArray(continuation)
@@ -777,6 +863,7 @@ function getSuuntoBlobContinuation(
             dlqContext: 'SUUNTO_ACTIVITY_UPLOAD_INVALID_CONTINUATION',
         });
     }
+
     return continuation as ActivitySyncUploadContinuation;
 }
 
@@ -788,6 +875,7 @@ function hasPersistedDestinationUpload(queueItem: ActivitySyncQueueItemInterface
     if (destinationRequiresProviderUserId(queueItem.destinationServiceName)) {
         return !!queueItem.destinationUploadID && !!queueItem.destinationProviderUserID;
     }
+
     return !!queueItem.destinationUploadID;
 }
 
@@ -818,7 +906,10 @@ function isSameActivitySyncQueueItem(
     queueItem: ActivitySyncQueueItemInterface,
 ): boolean {
     const currentOriginal = currentQueueItem.originalFile as Partial<ActivitySyncQueueItemInterface['originalFile']> | undefined;
+
     return currentQueueItem.dateCreated === queueItem.dateCreated
+        && (currentQueueItem.dispatchRecoveryGeneration ?? 0) === (queueItem.dispatchRecoveryGeneration ?? 0)
+        && areEquivalentOptionalNumbers(currentQueueItem.activitySyncActiveTaskTimestamp, queueItem.activitySyncActiveTaskTimestamp)
         && currentQueueItem.userID === queueItem.userID
         && currentQueueItem.eventID === queueItem.eventID
         && currentQueueItem.routeId === queueItem.routeId
@@ -859,11 +950,13 @@ function isSameUploadContinuation(
     if (!expected) {
         return current === null || current === undefined;
     }
+
     if (!current || typeof current !== 'object' || Array.isArray(current)) {
         return false;
     }
 
     const currentContinuation = current as Partial<ActivitySyncUploadContinuation>;
+
     if (
         currentContinuation.type !== expected.type
         || currentContinuation.uploadUrl !== expected.uploadUrl
@@ -872,10 +965,13 @@ function isSameUploadContinuation(
     }
 
     const currentHeaders = currentContinuation.uploadHeaders;
+
     if (!currentHeaders || typeof currentHeaders !== 'object' || Array.isArray(currentHeaders)) {
         return false;
     }
+
     const expectedHeaderEntries = Object.entries(expected.uploadHeaders);
+
     return Object.keys(currentHeaders).length === expectedHeaderEntries.length
         && expectedHeaderEntries.every(([key, value]) => currentHeaders[key] === value);
 }
@@ -936,7 +1032,9 @@ async function assertCOROSGenericSendCurrent(item: ActivitySyncQueueItemInterfac
             });
         }
     }
+
     const current = (await item.ref!.get()).data();
+
     if (!current || !isSameActivitySyncProviderState(current, item)) {
         throw new ProviderOperationError({
             serviceName: ServiceNames.COROSAPI, operation: 'activity_upload_init', disposition: 'permanent',
@@ -971,12 +1069,16 @@ async function handlePreUploadGuardFailure(
     }
 
     const snapshot = await queueItem.ref!.get();
+
     const currentQueueItem = snapshot.exists
         ? snapshot.data() as Record<string, unknown> | undefined
         : undefined;
+
     const providerOperationStartedAt = Number(currentQueueItem?.providerOperationStartedAt);
+
     if (
         currentQueueItem?.processed === true
+        || (currentQueueItem && (currentQueueItem.dispatchRecoveryGeneration ?? 0) !== (queueItem.dispatchRecoveryGeneration ?? 0))
         || (
             currentQueueItem?.dispatchedToCloudTask === PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
             && Number.isFinite(providerOperationStartedAt)
@@ -998,6 +1100,7 @@ async function updatePreUploadQueueItemIfUserActive(
 ): Promise<QueueItemUserGuardedUpdateResult> {
     const updateIfCurrent = () => {
         const expectedQueueItem = { ...queueItem };
+
         return updateQueueItemIfUserActive({
             queueItemDocument: queueItem.ref!,
             queueItemId: queueItem.id,
@@ -1011,6 +1114,7 @@ async function updatePreUploadQueueItemIfUserActive(
     };
 
     let result = await updateIfCurrent();
+
     if (result !== QueueItemUserGuardedUpdateResult.NotCurrent
         || (queueItem.dispatchedToCloudTask !== null && queueItem.dispatchedToCloudTask !== undefined)) {
         return result;
@@ -1020,10 +1124,13 @@ async function updatePreUploadQueueItemIfUserActive(
     // initial null marker before that write commits. Adopt only this one marker
     // transition; the second guarded transaction still rejects any other change.
     const snapshot = await queueItem.ref!.get();
+
     const currentQueueItem = snapshot.exists
         ? snapshot.data() as Record<string, unknown> | undefined
         : undefined;
+
     const dispatchedAtMs = currentQueueItem?.dispatchedToCloudTask;
+
     if (!currentQueueItem
         || typeof dispatchedAtMs !== 'number'
         || !Number.isSafeInteger(dispatchedAtMs)
@@ -1043,7 +1150,31 @@ async function updatePreUploadQueueItemIfUserActive(
 
     queueItem.dispatchedToCloudTask = dispatchedAtMs;
     result = await updateIfCurrent();
+
     return result;
+}
+
+async function finalizeActivitySyncPreUploadSkip(
+    queueItem: ActivitySyncQueueItemInterface,
+    skippedReason: string,
+): Promise<QueueResult.Processed | QueueResult.AcknowledgedStale> {
+    const additionalData = { skippedReason, destinationUploadContinuation: null, resultStatus: 'skipped' };
+
+    const result = await updatePreUploadQueueItemIfUserActive(queueItem, {
+        phase: 'before_activity_sync_skipped_finalize',
+        actionDescription: 'activity sync pre-upload skip',
+        updateData: { processed: true, processedAt: Date.now(), ...additionalData },
+    });
+
+    if (result !== QueueItemUserGuardedUpdateResult.Updated) {
+        await handlePreUploadGuardFailure(queueItem, result);
+
+        return QueueResult.AcknowledgedStale;
+    }
+
+    recordActivityDeliveryCompletion(queueItem, additionalData);
+
+    return QueueResult.Processed;
 }
 
 async function ensureOutboundFingerprintBeforeProviderUpload(
@@ -1055,9 +1186,11 @@ async function ensureOutboundFingerprintBeforeProviderUpload(
     if (queueItem.outboundFingerprintID && !fileChanged) {
         return true;
     }
+
     if (!fileBuffer) {
         throw new Error('Activity sync outbound fingerprint is missing its source file.');
     }
+
     if (!queueItem.ref) {
         throw new Error('Activity sync outbound fingerprint cannot be persisted without a queue document reference.');
     }
@@ -1067,6 +1200,7 @@ async function ensureOutboundFingerprintBeforeProviderUpload(
         destinationServiceName: queueItem.destinationServiceName,
         fileBuffer,
     });
+
     const updateResult = await updatePreUploadQueueItemIfUserActive(queueItem, {
         phase: 'before_activity_sync_outbound_fingerprint_marker',
         updateData: {
@@ -1075,12 +1209,17 @@ async function ensureOutboundFingerprintBeforeProviderUpload(
         },
         actionDescription: 'outbound provider-echo fingerprint marker',
     });
+
     if (updateResult !== QueueItemUserGuardedUpdateResult.Updated) {
         await handlePreUploadGuardFailure(queueItem, updateResult);
+
         return false;
     }
+
     queueItem.outboundFingerprintID = fingerprints.exactFingerprintId;
+
     if (corosSourceFIT) queueItem.corosSourceFIT = corosSourceFIT;
+
     return true;
 }
 
@@ -1134,9 +1273,11 @@ async function moveAcceptedDestinationUploadConnectionFailureToDlq(
     fallbackContext: string,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.Processed | QueueResult.Failed | null> {
     const providerError = isProviderOperationError(error) ? error : null;
+
     const destinationUploadID = queueItem.destinationUploadID
         || providerError?.providerOperationId
         || null;
+
     if (!destinationUploadID) {
         return null;
     }
@@ -1148,13 +1289,16 @@ async function moveAcceptedDestinationUploadConnectionFailureToDlq(
             || providerError?.providerUserId
             || null,
     };
+
     if (providerError) {
         logProviderFailureDecision(queueItem, providerError, 'dlq');
     }
+
     await safelyWriteMetadata(() => setActivitySyncFailedMetadata({
         ...routeMeta,
         error: toActivitySyncMetadataError(error),
     }));
+
     return moveActivitySyncQueueItemToDlqIfCurrent(
         acceptedQueueItem,
         error,
@@ -1172,6 +1316,7 @@ async function moveActivitySyncQueueItemToDlqIfCurrent(
     expectedQueueItem: ActivitySyncQueueItemInterface = failedQueueItem,
 ): Promise<QueueResult.MovedToDLQ | QueueResult.Processed | QueueResult.Failed> {
     const manualReconciliation = getActivitySyncManualReconciliationState(failedQueueItem, context);
+
     const result = await moveToDeadLetterQueueIfCurrentUserActive({
         queueItem: failedQueueItem,
         error,
@@ -1183,9 +1328,12 @@ async function moveActivitySyncQueueItemToDlqIfCurrent(
         isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, expectedQueueItem),
         manualReconciliation,
     });
+
     if (result === QueueResult.MovedToDLQ) {
         recordActivityDeliveryCommit(failedQueueItem, 'dead_lettered');
+
         if (manualReconciliation) recordActivityDeliveryCommit(failedQueueItem, 'manual_reconciliation');
+
         if (failedQueueItem.corosUploadVariant === 'generic_v1') {
             if (isProviderOperationError(error) && isCOROSProcessingFailure(error)
                 && hasMatchingPersistedDestinationUpload(failedQueueItem, error.providerOperationId!, error.providerUserId)) {
@@ -1196,8 +1344,11 @@ async function moveActivitySyncQueueItemToDlqIfCurrent(
             }
         }
     }
+
     return result;
 }
+
+type ActivitySyncTaskIdentityUpdate = Pick<ActivitySyncQueueItemInterface, 'activitySyncActiveTaskTimestamp'>;
 
 async function increaseActivitySyncRetryCountIfCurrent(
     queueItem: ActivitySyncQueueItemInterface,
@@ -1207,8 +1358,10 @@ async function increaseActivitySyncRetryCountIfCurrent(
     retryDispatchMarkerAtMs?: (nextRetryCount: number) => number | null,
     observedProviderPending = false,
     corosRestartAccount?: string,
+    taskIdentityUpdate: ActivitySyncTaskIdentityUpdate = {},
 ): Promise<QueueResult.MovedToDLQ | QueueResult.RetryIncremented | QueueResult.Processed | QueueResult.Failed> {
     const manualReconciliation = getActivitySyncManualReconciliationState(queueItem, maxRetryDlqContext);
+
     // Automatic sends are not pinned at admission. Keep an unaccepted Suunto
     // retry on the account that rejected the original initialization.
     const destinationRestartProviderUserID = queueItem.destinationServiceName === ServiceNames.SuuntoApp
@@ -1219,7 +1372,22 @@ async function increaseActivitySyncRetryCountIfCurrent(
         && error.retryMode === 'restart'
         && error.statusCode === 401
         ? error.providerUserId : undefined;
-    const result = await increaseRetryCountIfCurrentUserActive({
+
+    const additionalRetryData: Partial<ActivitySyncQueueItemInterface> = { ...taskIdentityUpdate };
+
+    if (corosRestartAccount) {
+        Object.assign(additionalRetryData, {
+            corosUploadVariant: 'generic_v1',
+            destinationUploadID: null,
+            destinationProviderUserID: null,
+            destinationRestartProviderUserID: corosRestartAccount,
+            destinationWorkoutKey: null,
+            destinationInfoCode: null,
+            destinationUploadContinuation: null,
+        });
+    }
+
+    const retryParams: Parameters<typeof increaseRetryCountIfCurrentUserActive>[0] = {
         queueItem,
         error,
         incrementBy: 1,
@@ -1234,25 +1402,26 @@ async function increaseActivitySyncRetryCountIfCurrent(
         destinationRestartProviderUserID,
         isAuthorizedInTransaction: corosRestartAccount && isHistoricalCOROSFallbackDelivery(queueItem)
             ? sendWindowAuthorization(queueItem) : undefined,
-        ...(corosRestartAccount ? { additionalRetryData: {
-            corosUploadVariant: 'generic_v1',
-            destinationUploadID: null,
-            destinationProviderUserID: null,
-            destinationRestartProviderUserID: corosRestartAccount,
-            destinationWorkoutKey: null,
-            destinationInfoCode: null,
-            destinationUploadContinuation: null,
-        } } : {}),
-    });
+    };
+
+    if (corosRestartAccount || taskIdentityUpdate.activitySyncActiveTaskTimestamp !== undefined) retryParams.additionalRetryData = additionalRetryData;
+
+    const result = await increaseRetryCountIfCurrentUserActive(retryParams);
+
     if (result === QueueResult.MovedToDLQ) {
         recordActivityDeliveryCommit(queueItem, 'dead_lettered');
+
         if (manualReconciliation) recordActivityDeliveryCommit(queueItem, 'manual_reconciliation');
+
         if (queueItem.corosUploadVariant === 'generic_v1') {
             logCOROSGenericActivityFallback(queueItem.corosSourceFIT,
                 manualReconciliation ? 'reconciliation_required' : 'failed', manualReconciliation ? 'uncertain' : 'other');
         }
     } else if (result === QueueResult.RetryIncremented) {
+        Object.assign(queueItem, taskIdentityUpdate);
+
         if (destinationRestartProviderUserID) queueItem.destinationRestartProviderUserID = destinationRestartProviderUserID;
+
         if (corosRestartAccount) {
             queueItem.corosUploadVariant = 'generic_v1';
             queueItem.destinationUploadID = null;
@@ -1263,11 +1432,14 @@ async function increaseActivitySyncRetryCountIfCurrent(
             queueItem.destinationUploadContinuation = null;
             logCOROSGenericActivityFallback(queueItem.corosSourceFIT, 'selected');
         }
+
         const quotaWait = queueItem.destinationServiceName === ServiceNames.WahooAPI && !!retryDispatchMarkerAtMs
             && (asErrorLike(error).code === 'resource-exhausted' || asErrorLike(error).statusCode === 429);
+
         recordActivityDeliveryCommit(queueItem, observedProviderPending || error instanceof ProviderOperationError && isExpectedActivityUploadPending(error) ? 'provider_pending'
             : quotaWait || activityDeliveryFailureOutcome(error) === 'expected_contention' ? 'expected_contention' : 'retry');
     }
+
     return result;
 }
 
@@ -1290,16 +1462,20 @@ async function markDestinationProviderOperationInFlight(
     expectedWahooWorkoutType: ExpectedWahooWorkoutTypeResolution,
     corosOriginalDigest?: string | null,
     corosSourceFIT?: ActivitySyncQueueItemInterface['corosSourceFIT'],
+    taskIdentityUpdate: ActivitySyncTaskIdentityUpdate = {},
 ): Promise<boolean> {
     if (!queueItem.ref) {
         throw new Error('Destination provider operation cannot start without a queue document reference.');
     }
+
     const providerOperationStartedAt = Date.now();
+
     const updateResult = await updatePreUploadQueueItemIfUserActive(queueItem, {
         phase: 'before_activity_sync_destination_provider_operation',
         updateData: {
             dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
             providerOperationStartedAt,
+            ...taskIdentityUpdate,
             ...(corosOriginalDigest !== undefined ? {
                 corosUploadVariant: corosOriginalDigest ? 'original_v1' : null,
                 corosOriginalFITSHA256: corosOriginalDigest,
@@ -1311,20 +1487,28 @@ async function markDestinationProviderOperationInFlight(
         },
         actionDescription: 'destination provider in-flight marker',
     });
+
     if (updateResult !== QueueItemUserGuardedUpdateResult.Updated) {
         await handlePreUploadGuardFailure(queueItem, updateResult);
+
         return false;
     }
+
     queueItem.dispatchedToCloudTask = PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
     queueItem.providerOperationStartedAt = providerOperationStartedAt;
+    Object.assign(queueItem, taskIdentityUpdate);
+
     if (corosOriginalDigest !== undefined) {
         queueItem.corosUploadVariant = corosOriginalDigest ? 'original_v1' : null;
         queueItem.corosOriginalFITSHA256 = corosOriginalDigest;
+
         if (corosOriginalDigest && corosSourceFIT) queueItem.corosSourceFIT = corosSourceFIT;
     }
+
     if (expectedWahooWorkoutType.persistedWorkoutTypeId !== undefined) {
         queueItem.destinationExpectedWorkoutTypeID = expectedWahooWorkoutType.persistedWorkoutTypeId;
     }
+
     return true;
 }
 
@@ -1335,14 +1519,18 @@ async function persistDestinationUploadState(
     if (!queueItem.ref || !uploadResult.uploadId) {
         throw new Error('Destination upload is missing queue persistence data.');
     }
+
     const destinationUploadID = uploadResult.uploadId;
     const destinationProviderUserID = uploadResult.providerUserId || queueItem.destinationProviderUserID;
+
     if (destinationRequiresProviderUserId(queueItem.destinationServiceName) && !destinationProviderUserID) {
         throw new Error(`${queueItem.destinationServiceName} upload is missing its provider user identity.`);
     }
+
     const destinationWorkoutKey = uploadResult.workoutKey || queueItem.destinationWorkoutKey;
     const destinationInfoCode = uploadResult.code || queueItem.destinationInfoCode;
     const expectedQueueItem = { ...queueItem };
+
     const destinationUploadContinuation = queueItem.destinationServiceName === ServiceNames.SuuntoApp
         ? uploadResult.blobContinuation
             ? {
@@ -1352,6 +1540,7 @@ async function persistDestinationUploadState(
             }
             : queueItem.destinationUploadContinuation || null
         : null;
+
     const updateResult = await updateQueueItemIfUserActive({
         queueItemDocument: queueItem.ref,
         queueItemId: queueItem.id,
@@ -1369,17 +1558,20 @@ async function persistDestinationUploadState(
         actionDescription: `${queueItem.destinationServiceName} upload state persistence`,
         isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, expectedQueueItem),
     });
+
     if (updateResult !== QueueItemUserGuardedUpdateResult.Updated) {
         // The guarded update writes a cleanup tombstone and deletes the queue item.
         // A follow-up queue-state write would target a document that no longer exists.
         return false;
     }
+
     queueItem.destinationUploadID = destinationUploadID;
     queueItem.destinationProviderUserID = destinationProviderUserID || null;
     queueItem.destinationWorkoutKey = destinationWorkoutKey;
     queueItem.destinationInfoCode = destinationInfoCode;
     queueItem.destinationUploadContinuation = destinationUploadContinuation;
     queueItem.dispatchedToCloudTask = PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
+
     return true;
 }
 
@@ -1401,6 +1593,7 @@ async function finalizeActivitySyncQueueItemIfCurrent(
     const expectedContinuation = queueItem.destinationUploadContinuation;
     const expectedProviderOperationStartedAt = queueItem.providerOperationStartedAt;
     const retentionDays = queueItem.sendBatchID ? TTL_CONFIG.ACTIVITY_SEND_QUEUE_IN_DAYS : TTL_CONFIG.QUEUE_ITEM_IN_DAYS;
+
     try {
         const updateResult = await updateQueueItemIfUserActive({
             queueItemDocument: queueItem.ref,
@@ -1430,9 +1623,11 @@ async function finalizeActivitySyncQueueItemIfCurrent(
                 && isSameUploadContinuation(currentQueueItem.destinationUploadContinuation, expectedContinuation)
                 && isSameActivitySyncQueueItem(currentQueueItem, queueItem),
         });
+
         if (updateResult === QueueItemUserGuardedUpdateResult.NotCurrent) {
             logger.info(`[ActivitySync] Queue item ${queueItem.id} was already advanced or replaced; skipping stale ${actionDescription}.`);
         }
+
         if (updateResult === QueueItemUserGuardedUpdateResult.Updated) {
             recordActivityDeliveryCompletion(queueItem, additionalData);
 
@@ -1447,9 +1642,11 @@ async function finalizeActivitySyncQueueItemIfCurrent(
                 }
             }
         }
+
         return QueueResult.Processed;
     } catch (error) {
         logger.error(`[ActivitySync] Could not complete ${actionDescription} for queue item ${queueItem.id}.`, error);
+
         return QueueResult.Failed;
     }
 }
@@ -1483,6 +1680,7 @@ async function clearPendingDestinationUploadForRestart(
     ) {
         return true;
     }
+
     if (!queueItem.ref) {
         throw new Error('Pending destination upload cannot be cleared without a queue document reference.');
     }
@@ -1496,6 +1694,7 @@ async function clearPendingDestinationUploadForRestart(
     const expectedContinuation = queueItem.destinationUploadContinuation;
     const expectedProviderOperationStartedAt = queueItem.providerOperationStartedAt;
     const expectedQueueItem = { ...queueItem };
+
     const restartProviderUserID = queueItem.destinationServiceName === ServiceNames.COROSAPI
         ? queueItem.destinationProviderUserID || queueItem.destinationRestartProviderUserID
         : undefined;
@@ -1533,12 +1732,14 @@ async function clearPendingDestinationUploadForRestart(
             && isSameUploadContinuation(currentQueueItem.destinationUploadContinuation, expectedContinuation)
             && isSameActivitySyncQueueItem(currentQueueItem, expectedQueueItem),
     });
+
     if (updateResult !== QueueItemUserGuardedUpdateResult.Updated) {
         return false;
     }
 
     queueItem.destinationUploadID = null;
     queueItem.destinationProviderUserID = null;
+
     if (restartProviderUserID) queueItem.destinationRestartProviderUserID = restartProviderUserID;
     queueItem.destinationWorkoutKey = undefined;
     queueItem.destinationInfoCode = undefined;
@@ -1546,6 +1747,7 @@ async function clearPendingDestinationUploadForRestart(
     queueItem.destinationExpectedWorkoutTypeID = undefined;
     queueItem.dispatchedToCloudTask = null;
     queueItem.providerOperationStartedAt = null;
+
     return true;
 }
 
@@ -1554,10 +1756,13 @@ function buildPendingDestinationUploadError(
     uploadResult: UploadActivityFileResult,
 ): ProviderOperationError {
     const persistedResumeState = hasPersistedDestinationUpload(queueItem);
+
     const providerOperationId = uploadResult.uploadId
         || (persistedResumeState ? queueItem.destinationUploadID || undefined : undefined);
+
     const providerUserId = uploadResult.providerUserId
         || (persistedResumeState ? queueItem.destinationProviderUserID || undefined : undefined);
+
     if (!providerOperationId || (
         destinationRequiresProviderUserId(queueItem.destinationServiceName)
         && !providerUserId
@@ -1592,6 +1797,7 @@ function isExpectedActivityUploadPending(error: ProviderOperationError): boolean
         && error.disposition === 'retryable'
         && error.retryMode === 'resume'
         && error.code === 'deadline-exceeded';
+
     if (!isExpectedPendingStatus || !error.providerOperationId) {
         return false;
     }
@@ -1632,6 +1838,7 @@ async function moveUploadStatePersistenceFailureToDlq(
     const destinationUploadID = uploadResult.uploadId || queueItem.destinationUploadID || undefined;
     const destinationProviderUserID = uploadResult.providerUserId || queueItem.destinationProviderUserID || undefined;
     const expectedProviderOperationStartedAt = queueItem.providerOperationStartedAt;
+
     const stateError = Object.assign(
         new Error(`Could not persist ${queueItem.destinationServiceName} asynchronous upload state safely.`),
         {
@@ -1639,6 +1846,7 @@ async function moveUploadStatePersistenceFailureToDlq(
             dlqContext: 'DESTINATION_PROVIDER_RESUME_STATE_PERSIST_FAILED',
         },
     );
+
     logger.error('[ActivitySync] Moving accepted asynchronous upload to DLQ because resume state could not be persisted.', {
         queueItemId: queueItem.id,
         userID: queueItem.userID,
@@ -1660,6 +1868,7 @@ async function moveUploadStatePersistenceFailureToDlq(
         ...(uploadResult.workoutKey ? { destinationWorkoutKey: uploadResult.workoutKey } : {}),
         ...(uploadResult.code ? { destinationInfoCode: uploadResult.code } : {}),
     };
+
     const dlqResult = await moveActivitySyncQueueItemToDlqIfCurrent(
         failedQueueItem,
         stateError,
@@ -1667,6 +1876,7 @@ async function moveUploadStatePersistenceFailureToDlq(
         stateError.dlqContext,
         queueItem,
     );
+
     if (dlqResult === QueueResult.Failed && destinationUploadID && queueItem.ref) {
         try {
             const terminalResult = await updateQueueItemIfUserActive({
@@ -1696,9 +1906,11 @@ async function moveUploadStatePersistenceFailureToDlq(
                     )
                     && isSameActivitySyncQueueItem(currentQueueItem, queueItem),
             });
+
             if (terminalResult === QueueItemUserGuardedUpdateResult.SkippedDeletedUser) {
                 return QueueResult.Processed;
             }
+
             if (terminalResult === QueueItemUserGuardedUpdateResult.Updated) {
                 recordActivityDeliveryCommit(queueItem, 'manual_reconciliation');
                 logger.error('[ActivitySync] Persisted a terminal manual-reconciliation marker after resume-state and DLQ persistence failed.', {
@@ -1707,6 +1919,7 @@ async function moveUploadStatePersistenceFailureToDlq(
                     destinationServiceName: queueItem.destinationServiceName,
                     dlqContext: stateError.dlqContext,
                 });
+
                 return QueueResult.Skipped;
             }
         } catch (terminalPersistenceError) {
@@ -1719,6 +1932,7 @@ async function moveUploadStatePersistenceFailureToDlq(
             });
         }
     }
+
     if (dlqResult === QueueResult.Failed) {
         logger.error('[ActivitySync] Accepted provider work has no durable reconciliation record; leaving the provider claim in place and retrying until it can be moved to DLQ safely.', {
             queueItemId: queueItem.id,
@@ -1727,8 +1941,10 @@ async function moveUploadStatePersistenceFailureToDlq(
             providerOperationId: destinationUploadID || null,
             dlqContext: stateError.dlqContext,
         });
+
         return QueueResult.Failed;
     }
+
     return dlqResult;
 }
 
@@ -1747,6 +1963,7 @@ function logProviderFailureDecision(
         retryCount: queueItem.retryCount || 0,
         outcome,
     };
+
     if (outcome === 'dlq') {
         logger.error('[ActivitySync] Destination provider failure moved to DLQ.', details);
     } else {
@@ -1766,6 +1983,7 @@ async function safelyWriteMetadata(writeOperation: () => Promise<void>): Promise
 function getDeadLetterContext(error: unknown): string {
     const errorLike = asErrorLike(error) as ErrorLike & { dlqContext?: unknown };
     const context = `${errorLike.dlqContext || ''}`.trim();
+
     return context.length > 0 ? context : 'ACTIVITY_SYNC_PERMANENT_FAILURE';
 }
 
@@ -1778,6 +1996,7 @@ async function deferActivitySyncQueueItemForPendingDisconnect(
 ): Promise<QueueResult.Deferred | QueueResult.Processed | QueueResult.Failed> {
     const error = new Error(`${serviceName} disconnect is pending.`);
     const additionalData = { deferredServiceName: `${serviceName}` };
+
     const deferredResult = !requireCurrentProviderState
         ? await deferQueueItemForPendingDisconnect(queueItem, bulkWriter, additionalData, {
             userID: queueItem.userID,
@@ -1793,6 +2012,7 @@ async function deferActivitySyncQueueItemForPendingDisconnect(
             logPrefix: 'ActivitySync',
             isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, queueItem),
         });
+
     if (deferredResult !== QueueResult.Deferred || !queueItem.ref) {
         return deferredResult;
     }
@@ -1803,6 +2023,7 @@ async function deferActivitySyncQueueItemForPendingDisconnect(
         deferredReason: QUEUE_DEFERRED_REASONS.ServiceDisconnectPending,
         error: toActivitySyncMetadataError(error),
     }).then(() => undefined));
+
     return deferredResult;
 }
 
@@ -1813,6 +2034,7 @@ async function deferActivitySyncQueueItemForReconnectRequired(
     serviceName: ServiceNames = ServiceNames.WahooAPI,
 ): Promise<QueueResult.Deferred | QueueResult.Processed | QueueResult.Failed> {
     const error = new Error(`Reconnect ${serviceName} to resume this activity delivery.`);
+
     const deferredResult = await deferQueueItemForReconnectRequiredIfCurrentUserActive({
         queueItem,
         additionalData: { deferredServiceName: `${serviceName}` },
@@ -1823,6 +2045,7 @@ async function deferActivitySyncQueueItemForReconnectRequired(
         logPrefix: 'ActivitySync',
         isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, queueItem),
     });
+
     if (deferredResult !== QueueResult.Deferred || !queueItem.ref) {
         return deferredResult;
     }
@@ -1833,6 +2056,7 @@ async function deferActivitySyncQueueItemForReconnectRequired(
         deferredReason: QUEUE_DEFERRED_REASONS.ServiceReconnectRequired,
         error: toActivitySyncMetadataError(error),
     }).then(() => undefined));
+
     return deferredResult;
 }
 
@@ -1849,7 +2073,12 @@ function markActivitySyncQueueItemSkippedForDeletedUser(
 export async function processActivitySyncQueueItem(
     queueItem: ActivitySyncQueueItemInterface,
     bulkWriter?: admin.firestore.BulkWriter,
+    taskTimestamp?: number,
 ): Promise<QueueResult> {
+    const taskIdentityUpdate: ActivitySyncTaskIdentityUpdate = {};
+
+    if (taskTimestamp !== undefined) taskIdentityUpdate.activitySyncActiveTaskTimestamp = taskTimestamp;
+
     const routeMeta = {
         routeId: queueItem.routeId,
         userID: queueItem.userID,
@@ -1886,12 +2115,14 @@ export async function processActivitySyncQueueItem(
                     Number(queueItem.providerOperationStartedAt),
                 );
             }
+
             const unresolvedOperationError = buildUnresolvedDestinationProviderOperationError(queueItem);
             logProviderFailureDecision(queueItem, unresolvedOperationError, 'dlq');
             await safelyWriteMetadata(() => setActivitySyncFailedMetadata({
                 ...routeMeta,
                 error: toActivitySyncMetadataError(unresolvedOperationError),
             }));
+
             return moveActivitySyncQueueItemToDlqIfCurrent(
                 queueItem,
                 unresolvedOperationError,
@@ -1899,43 +2130,47 @@ export async function processActivitySyncQueueItem(
                 unresolvedOperationError.dlqContext,
             );
         }
+
         if (queueItem.sendBatchID && !queueItem.providerOperationStartedAt && !hasPersistedDestinationUpload(queueItem)) {
             const operation = (await admin.firestore().doc(`users/${queueItem.userID}/activitySendOperations/${queueItem.sendBatchID}`).get()).data();
+
             if (!isSendWindowOpen(operation)) return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
                 resultStatus: 'skipped', skippedReason: operation?.stopped ? 'send_stopped' : 'send_source_expired',
             });
             sendWindowExpiresAtMs = Number(operation!.expiresAt);
         }
+
         if (hasPersistedDestinationUpload(queueItem) && isProviderOperationInFlightLeaseActive(queueItem)) {
             throw new ProviderOperationStillInFlightError(
                 queueItem.id,
                 Number(queueItem.providerOperationStartedAt),
             );
         }
+
         // A provider upload ID is an accepted external side effect. Its status
         // must be resolved before ordinary sync eligibility can skip the item,
         // otherwise the provider may finish while QS records a false skip.
         const shouldResumePersistedDestinationUpload = hasPersistedDestinationUpload(queueItem);
 
         const route = getActivityDeliveryRoute(queueItem.routeId);
+
         if (!route) {
             const error = new Error(`Unknown activity sync route ${queueItem.routeId}`) as Error & { dlqContext?: string };
             error.dlqContext = 'UNKNOWN_ACTIVITY_SYNC_ROUTE';
             throw error;
         }
+
         if (!shouldResumePersistedDestinationUpload) {
             const allowlistConfigError = getActivitySyncRouteAllowlistConfigError(queueItem.routeId);
+
             if (allowlistConfigError) {
                 await setActivitySyncSkippedMetadata({
                     ...routeMeta,
                     skippedReason: 'allowlist_misconfigured',
                     detail: allowlistConfigError,
                 });
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'allowlist_misconfigured',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'allowlist_misconfigured');
             }
 
             if (!isActivitySyncRouteUserAllowlisted(queueItem.routeId, queueItem.userID)) {
@@ -1944,11 +2179,8 @@ export async function processActivitySyncQueueItem(
                     skippedReason: 'user_not_allowlisted',
                     detail: 'User is not allowlisted for this activity sync route.',
                 });
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'user_not_allowlisted',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'user_not_allowlisted');
             }
         }
 
@@ -1962,11 +2194,8 @@ export async function processActivitySyncQueueItem(
                 skippedReason: 'no_pro_access',
                 detail: 'Activity sync is a Pro feature.',
             });
-            return updateToProcessed(queueItem, bulkWriter, {
-                skippedReason: 'no_pro_access',
-                destinationUploadContinuation: null,
-                resultStatus: 'skipped',
-            });
+
+            return finalizeActivitySyncPreUploadSkip(queueItem, 'no_pro_access');
         }
 
         if (!shouldResumePersistedDestinationUpload) {
@@ -1977,6 +2206,7 @@ export async function processActivitySyncQueueItem(
             // read parks the row instead of permanently completing it as disabled.
             const enabled = isHistoricalRun ? false : await isActivitySyncRouteEnabledForUser(queueItem.userID, queueItem.routeId as ActivitySyncRouteId);
             const pendingDisconnectService = await getPendingDisconnectServiceForRoute(queueItem.userID, route, isHistoricalRun);
+
             if (pendingDisconnectService) {
                 return deferActivitySyncQueueItemForPendingDisconnect(
                     queueItem,
@@ -1985,11 +2215,13 @@ export async function processActivitySyncQueueItem(
                     pendingDisconnectService,
                 );
             }
+
             const reconnectRequiredService = await getWahooReconnectRequiredServiceForRoute(
                 queueItem.userID,
                 isHistoricalRun ? null : route.sourceServiceName,
                 route.destinationServiceName,
             );
+
             if (reconnectRequiredService) {
                 return deferActivitySyncQueueItemForReconnectRequired(
                     queueItem,
@@ -1999,6 +2231,7 @@ export async function processActivitySyncQueueItem(
             }
 
             const destinationConnectionStatus = await getDestinationConnectionStatus(queueItem.userID, queueItem.destinationServiceName);
+
             if (destinationConnectionStatus === 'disconnect_pending') {
                 return deferActivitySyncQueueItemForPendingDisconnect(
                     queueItem,
@@ -2007,6 +2240,7 @@ export async function processActivitySyncQueueItem(
                     queueItem.destinationServiceName,
                 );
             }
+
             if (destinationConnectionStatus === 'reconnect_required') {
                 return deferActivitySyncQueueItemForReconnectRequired(
                     queueItem,
@@ -2014,17 +2248,15 @@ export async function processActivitySyncQueueItem(
                     routeMeta,
                 );
             }
+
             if (destinationConnectionStatus === 'not_connected') {
                 await setActivitySyncSkippedMetadata({
                     ...routeMeta,
                     skippedReason: 'destination_not_connected',
                     detail: 'Destination account is not connected.',
                 });
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'destination_not_connected',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'destination_not_connected');
             }
 
             if (!enabled && !isManualRun) {
@@ -2036,6 +2268,7 @@ export async function processActivitySyncQueueItem(
                     serviceNames: [route.sourceServiceName as ServiceNames, route.destinationServiceName],
                     isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, queueItem),
                 });
+
                 if (routeDisabledResult.result === DisabledSyncRouteTransitionResult.Enabled) {
                     // Route restoration won after the earlier settings read.
                     // Continue with the now-enabled route.
@@ -2072,23 +2305,22 @@ export async function processActivitySyncQueueItem(
                         skippedReason: 'route_disabled',
                         detail: 'Route is disabled in user settings.',
                     });
+
                     return QueueResult.Processed;
                 }
             }
 
             const extension = queueItem.sourceServiceName === 'manualUpload' && queueItem.originalFile?.path?.endsWith('.fit.gz')
                 ? 'fit.gz' : toExtension(queueItem.originalFile?.path, queueItem.originalFile?.extension);
+
             if (!route.supportedFileExtensions.includes(extension)) {
                 await setActivitySyncSkippedMetadata({
                     ...routeMeta,
                     skippedReason: 'unsupported_original_file',
                     detail: `Unsupported original file extension: ${extension || 'unknown'}.`,
                 });
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'unsupported_original_file',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'unsupported_original_file');
             }
         }
 
@@ -2115,37 +2347,54 @@ export async function processActivitySyncQueueItem(
             // when the shared application quota already prohibits the request.
             checkingWahooCooldown = true;
             const cooldownSeconds = await getWahooRateLimitCooldownSeconds();
+
             if (cooldownSeconds > 0) {
                 if (!queueItem.ref) throw new Error('Wahoo cooldown deferral requires a queue document reference.');
                 const scheduledAtMs = Math.min(getWahooCooldownRetryAtMs(cooldownSeconds), sendWindowExpiresAtMs ?? Infinity);
+
                 const result = await updatePreUploadQueueItemIfUserActive(queueItem, {
                     phase: 'before_activity_sync_wahoo_cooldown_deferral',
-                    updateData: { dispatchedToCloudTask: scheduledAtMs },
+                    updateData: { dispatchedToCloudTask: scheduledAtMs, ...taskIdentityUpdate },
                     actionDescription: 'Wahoo cooldown deferral',
                 }, { preserveFutureDispatchMarkers: true });
+
                 if (result !== QueueItemUserGuardedUpdateResult.Updated) {
                     if (result === QueueItemUserGuardedUpdateResult.NotCurrent) {
                         const current = (await queueItem.ref.get()).data();
                         const savedDeadline = current?.dispatchedToCloudTask;
+                        const expectedItem = { ...queueItem };
+
+                        if (current?.activitySyncActiveTaskTimestamp === taskIdentityUpdate.activitySyncActiveTaskTimestamp) {
+                            Object.assign(expectedItem, taskIdentityUpdate);
+                        }
+
                         if (typeof savedDeadline === 'number' && Number.isSafeInteger(savedDeadline)
                             && savedDeadline > Date.now()
                             && savedDeadline !== queueItem.dateCreated
                             && savedDeadline <= Date.now() + (WAHOO_RATE_LIMIT_MAX_RESET_SECONDS + 60) * 1000
-                            && isSameActivitySyncProviderState({ ...current, dispatchedToCloudTask: queueItem.dispatchedToCloudTask }, queueItem)) {
+                            && isSameActivitySyncProviderState({ ...current, dispatchedToCloudTask: queueItem.dispatchedToCloudTask }, expectedItem)) {
                             // A concurrent waiter won. Confirm its exact task
                             // instead of overwriting the deadline or failing an
                             // expected duplicate; all other state fences remain.
                             queueItem.dispatchedToCloudTask = savedDeadline;
+                            queueItem.activitySyncActiveTaskTimestamp = expectedItem.activitySyncActiveTaskTimestamp;
+
                             return QueueResult.ProviderQuotaDeferred;
                         }
                     }
+
                     await handlePreUploadGuardFailure(queueItem, result);
+
                     return QueueResult.AcknowledgedStale;
                 }
+
                 queueItem.dispatchedToCloudTask = scheduledAtMs;
+                Object.assign(queueItem, taskIdentityUpdate);
                 recordActivityDeliveryCommit(queueItem, 'expected_contention');
+
                 return QueueResult.ProviderQuotaDeferred;
             }
+
             checkingWahooCooldown = false;
             await setActivitySyncProcessingMetadata(routeMeta);
         }
@@ -2153,23 +2402,28 @@ export async function processActivitySyncQueueItem(
         const originalFileBuffer = shouldDownloadOriginalFileForDestination(queueItem)
             ? await downloadOriginalFile(queueItem)
             : undefined;
+
         // Accepted operations keep their original receipt and status-only resume.
         // New uploads/restarts fingerprint the same converted copy they actually send.
         const freshCOROSSend = queueItem.destinationServiceName === ServiceNames.COROSAPI
             && !hasPersistedDestinationUpload(queueItem);
+
         let fileBuffer = originalFileBuffer;
+
         if (freshCOROSSend && originalFileBuffer) {
             if (queueItem.corosUploadVariant === 'generic_v1') {
                 const generic = isCOROSGenericFallbackDelivery(queueItem) && queueItem.destinationRestartProviderUserID
                     && (!queueItem.destinationPinnedProviderUserID || queueItem.destinationPinnedProviderUserID === queueItem.destinationRestartProviderUserID)
                     && originalFITSHA256(originalFileBuffer) === queueItem.corosOriginalFITSHA256
                     && createCOROSGenericRetryFIT(originalFileBuffer);
+
                 if (!generic) throw new Error('The saved original no longer matches the selected COROS fallback.');
                 fileBuffer = generic;
             } else {
                 fileBuffer = prepareCOROSActivityFITUpload(originalFileBuffer);
             }
         }
+
         if (await shouldSkipQueueWorkForDeletedUser(
             queueItem.userID,
             queueItem.destinationServiceName,
@@ -2181,11 +2435,13 @@ export async function processActivitySyncQueueItem(
 
         const corosSourceFIT = originalFileBuffer && queueItem.destinationServiceName === ServiceNames.COROSAPI
             && !hasPersistedDestinationUpload(queueItem) ? readCOROSActivityFITCategory(originalFileBuffer) : undefined;
+
         if (!(await ensureOutboundFingerprintBeforeProviderUpload(queueItem, fileBuffer, fileBuffer !== originalFileBuffer, corosSourceFIT))) {
             return QueueResult.AcknowledgedStale;
         }
 
         const expectedWahooWorkoutType = await ensureExpectedWahooWorkoutTypeBeforeProviderUpload(queueItem);
+
         const corosOriginalDigest = freshCOROSSend && queueItem.corosUploadVariant !== 'generic_v1'
             ? COROS_GENERIC_FALLBACK_SELECTION_ENABLED && isCOROSGenericFallbackDelivery(queueItem)
                 && corosSourceFIT?.sport != null && originalFileBuffer && fileBuffer === originalFileBuffer
@@ -2198,31 +2454,40 @@ export async function processActivitySyncQueueItem(
             expectedWahooWorkoutType,
             corosOriginalDigest,
             corosSourceFIT,
+            taskIdentityUpdate,
         );
+
         if (!operationMarked) {
             return QueueResult.AcknowledgedStale;
         }
 
         duringDestinationUpload = true;
+
         const uploadResult = await uploadToDestination(
             queueItem,
             fileBuffer,
             expectedWahooWorkoutType.workoutTypeId,
         );
+
         if (uploadResult.status === 'pending') {
             observedProviderPending = queueItem.destinationServiceName === ServiceNames.SuuntoApp
                 && (uploadResult.providerStatus === 'NEW' || uploadResult.providerStatus === 'PROCESSING');
             throw buildPendingDestinationUploadError(queueItem, uploadResult);
         }
+
         duringDestinationUpload = false;
 
         const hadPersistedDestinationUpload = hasPersistedDestinationUpload(queueItem);
+
         const destinationUploadID = uploadResult.uploadId
             || (hadPersistedDestinationUpload ? queueItem.destinationUploadID || undefined : undefined);
+
         const destinationProviderUserID = uploadResult.providerUserId
             || (hadPersistedDestinationUpload ? queueItem.destinationProviderUserID || undefined : undefined);
+
         const destinationWorkoutKey = uploadResult.workoutKey
             || (hadPersistedDestinationUpload ? queueItem.destinationWorkoutKey || undefined : undefined);
+
         const providerConfirmedDuplicateWithoutResumeID = !destinationUploadID
             && (uploadResult.status === 'duplicate' || uploadResult.code === 'ALREADY_EXISTS');
 
@@ -2235,11 +2500,13 @@ export async function processActivitySyncQueueItem(
                 destinationUploadID,
                 destinationProviderUserID,
             );
+
             logProviderFailureDecision(queueItem, invalidResumeStateError, 'dlq');
             await safelyWriteMetadata(() => setActivitySyncFailedMetadata({
                 ...routeMeta,
                 error: toActivitySyncMetadataError(invalidResumeStateError),
             }));
+
             return moveActivitySyncQueueItemToDlqIfCurrent(
                 queueItem,
                 invalidResumeStateError,
@@ -2256,13 +2523,16 @@ export async function processActivitySyncQueueItem(
                 && queueItem.destinationProviderUserID !== destinationProviderUserID
             )
         );
+
         if (shouldPersistDestinationUpload) {
             const acceptedUploadState = {
                 ...uploadResult,
                 uploadId: destinationUploadID,
                 providerUserId: destinationProviderUserID,
             } satisfies UploadActivityFileResult;
+
             let persisted: boolean;
+
             try {
                 persisted = await persistDestinationUploadState(queueItem, acceptedUploadState);
             } catch (persistenceError) {
@@ -2274,6 +2544,7 @@ export async function processActivitySyncQueueItem(
                     routeMeta,
                 );
             }
+
             if (!persisted) {
                 return QueueResult.Processed;
             }
@@ -2328,6 +2599,7 @@ export async function processActivitySyncQueueItem(
         if (error instanceof UnclaimedActivitySyncQueueItemError) {
             throw error;
         }
+
         if (duringDestinationUpload && queueItem.corosUploadVariant === 'generic_v1'
             && isProviderOperationError(error) && error.code === 'stale-provider-claim') {
             return QueueResult.AcknowledgedStale;
@@ -2408,7 +2680,9 @@ export async function processActivitySyncQueueItem(
                 uploadId: error.providerOperationId,
                 providerUserId: error.providerUserId,
             } satisfies UploadActivityFileResult;
+
             let persisted: boolean;
+
             try {
                 persisted = await persistDestinationUploadState(queueItem, acceptedUploadState);
             } catch (persistenceError) {
@@ -2420,6 +2694,7 @@ export async function processActivitySyncQueueItem(
                     routeMeta,
                 );
             }
+
             if (!persisted) {
                 return QueueResult.Processed;
             }
@@ -2433,15 +2708,18 @@ export async function processActivitySyncQueueItem(
                 routeMeta,
                 'DESTINATION_PROVIDER_AUTH_RECONCILIATION_REQUIRED',
             );
+
             if (acceptedUploadResult) {
                 return acceptedUploadResult;
             }
+
             logProviderFailureDecision(queueItem, error, 'skip');
             await safelyWriteMetadata(() => setActivitySyncSkippedMetadata({
                 ...routeMeta,
                 skippedReason: 'destination_auth_failed',
                 detail: error.message,
             }));
+
             return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
                 skippedReason: 'destination_auth_failed',
                 destinationUploadContinuation: null,
@@ -2457,15 +2735,18 @@ export async function processActivitySyncQueueItem(
                 routeMeta,
                 'DESTINATION_PROVIDER_PERMISSION_RECONCILIATION_REQUIRED',
             );
+
             if (acceptedUploadResult) {
                 return acceptedUploadResult;
             }
+
             logProviderFailureDecision(queueItem, error, 'skip');
             await safelyWriteMetadata(() => setActivitySyncSkippedMetadata({
                 ...routeMeta,
                 skippedReason: 'destination_permission_required',
                 detail: error.message,
             }));
+
             return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
                 skippedReason: 'destination_permission_required',
                 destinationUploadContinuation: null,
@@ -2475,6 +2756,7 @@ export async function processActivitySyncQueueItem(
 
         if (duringDestinationUpload && isSkippableAuthenticationError(error)) {
             const normalizedAuthError = toError(error);
+
             const acceptedUploadResult = await moveAcceptedDestinationUploadConnectionFailureToDlq(
                 queueItem,
                 normalizedAuthError,
@@ -2482,15 +2764,18 @@ export async function processActivitySyncQueueItem(
                 routeMeta,
                 'DESTINATION_PROVIDER_AUTH_RECONCILIATION_REQUIRED',
             );
+
             if (acceptedUploadResult) {
                 return acceptedUploadResult;
             }
+
             const errorLike = asErrorLike(error);
             await safelyWriteMetadata(() => setActivitySyncSkippedMetadata({
                 ...routeMeta,
                 skippedReason: 'destination_auth_failed',
                 detail: `${errorLike.message || 'Authentication failed.'}`,
             }));
+
             return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
                 skippedReason: 'destination_auth_failed',
                 destinationUploadContinuation: null,
@@ -2500,6 +2785,7 @@ export async function processActivitySyncQueueItem(
 
         if (duringDestinationUpload && isWahooWriteScopeError(error)) {
             const normalizedScopeError = toError(error);
+
             const acceptedUploadResult = await moveAcceptedDestinationUploadConnectionFailureToDlq(
                 queueItem,
                 normalizedScopeError,
@@ -2507,15 +2793,18 @@ export async function processActivitySyncQueueItem(
                 routeMeta,
                 'DESTINATION_PROVIDER_PERMISSION_RECONCILIATION_REQUIRED',
             );
+
             if (acceptedUploadResult) {
                 return acceptedUploadResult;
             }
+
             const errorLike = asErrorLike(error);
             await safelyWriteMetadata(() => setActivitySyncSkippedMetadata({
                 ...routeMeta,
                 skippedReason: 'destination_write_scope_missing',
                 detail: `${errorLike.message || 'Reconnect Wahoo and allow workout access.'}`,
             }));
+
             return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
                 skippedReason: 'destination_write_scope_missing',
                 destinationUploadContinuation: null,
@@ -2534,6 +2823,7 @@ export async function processActivitySyncQueueItem(
                 skippedReason: error.skippedReason,
                 detail: error.message,
             }));
+
             return finalizeActivitySyncQueueItemIfCurrent(queueItem, {
                 skippedReason: error.skippedReason,
                 destinationUploadContinuation: null,
@@ -2545,13 +2835,16 @@ export async function processActivitySyncQueueItem(
             const acceptedUploadId = duringDestinationUpload
                 ? getAcceptedUploadIdFromPendingDisconnectError(error)
                 : null;
+
             if (acceptedUploadId && queueItem.destinationUploadID !== acceptedUploadId) {
                 const acceptedUploadState = {
                     status: 'pending',
                     message: toError(error).message,
                     uploadId: acceptedUploadId,
                 } satisfies UploadActivityFileResult;
+
                 let persisted: boolean;
+
                 try {
                     persisted = await persistDestinationUploadState(queueItem, acceptedUploadState);
                 } catch (persistenceError) {
@@ -2563,10 +2856,12 @@ export async function processActivitySyncQueueItem(
                         routeMeta,
                     );
                 }
+
                 if (!persisted) {
                     return QueueResult.Processed;
                 }
             }
+
             return deferActivitySyncQueueItemForPendingDisconnect(
                 queueItem,
                 bulkWriter,
@@ -2584,8 +2879,10 @@ export async function processActivitySyncQueueItem(
         const actionableError = providerOperationError || error;
         const normalizedError = toError(actionableError);
         const metadataError = toActivitySyncMetadataError(normalizedError);
+
         const wahooRateLimitRetryAtMs = duringDestinationUpload && queueItem.destinationServiceName === ServiceNames.WahooAPI
             ? getWahooRateLimitRetryAtMs(actionableError) : null;
+
         const retryDispatchMarkerAtMs = wahooRateLimitRetryAtMs !== null ? () => wahooRateLimitRetryAtMs : undefined;
 
         if (duringDestinationUpload && isProviderOperationError(actionableError) && actionableError.disposition === 'retryable') {
@@ -2596,10 +2893,13 @@ export async function processActivitySyncQueueItem(
 
             if (actionableError.retryMode === 'resume') {
                 const persistedResumeState = hasPersistedDestinationUpload(queueItem);
+
                 const providerOperationId = actionableError.providerOperationId
                     || (persistedResumeState ? queueItem.destinationUploadID || undefined : undefined);
+
                 const providerUserId = actionableError.providerUserId
                     || (persistedResumeState ? queueItem.destinationProviderUserID || undefined : undefined);
+
                 if (!providerOperationId || (
                     destinationRequiresProviderUserId(queueItem.destinationServiceName) && !providerUserId
                 )) {
@@ -2608,12 +2908,14 @@ export async function processActivitySyncQueueItem(
                         providerOperationId,
                         providerUserId,
                     );
+
                     const invalidResumeMetadataError = toActivitySyncMetadataError(invalidResumeStateError);
                     logProviderFailureDecision(queueItem, invalidResumeStateError, 'dlq');
                     await safelyWriteMetadata(() => setActivitySyncFailedMetadata({
                         ...routeMeta,
                         error: invalidResumeMetadataError,
                     }));
+
                     return moveActivitySyncQueueItemToDlqIfCurrent(
                         queueItem,
                         invalidResumeStateError,
@@ -2621,14 +2923,17 @@ export async function processActivitySyncQueueItem(
                         invalidResumeStateError.dlqContext,
                     );
                 }
+
                 const pendingUploadState = {
                     status: 'pending',
                     message: actionableError.message,
                     uploadId: providerOperationId,
                     providerUserId,
                 } satisfies UploadActivityFileResult;
+
                 if (!hasMatchingPersistedDestinationUpload(queueItem, providerOperationId, providerUserId)) {
                     let persisted: boolean;
+
                     try {
                         persisted = await persistDestinationUploadState(queueItem, pendingUploadState);
                     } catch (persistenceError) {
@@ -2640,6 +2945,7 @@ export async function processActivitySyncQueueItem(
                             routeMeta,
                         );
                     }
+
                     if (!persisted) {
                         return QueueResult.Processed;
                     }
@@ -2647,6 +2953,7 @@ export async function processActivitySyncQueueItem(
 
                 if (isExpectedActivityUploadPending(actionableError)) {
                     const pollSchedulingStartedAtMs = Date.now();
+
                     const pollResult = await increaseActivitySyncRetryCountIfCurrent(
                         queueItem,
                         normalizedError,
@@ -2654,7 +2961,11 @@ export async function processActivitySyncQueueItem(
                         actionableError.dlqContext,
                         nextRetryCount => pollSchedulingStartedAtMs
                             + (getCloudTaskRetryBackoffSeconds(nextRetryCount) * 1000),
+                        false,
+                        undefined,
+                        taskIdentityUpdate,
                     );
+
                     if (pollResult === QueueResult.MovedToDLQ) {
                         await safelyWriteMetadata(() => setActivitySyncFailedMetadata({
                             ...routeMeta,
@@ -2662,6 +2973,7 @@ export async function processActivitySyncQueueItem(
                         }));
                         logProviderFailureDecision(queueItem, actionableError, 'dlq');
                     }
+
                     return pollResult === QueueResult.RetryIncremented
                         ? QueueResult.ProviderStatusPending
                         : pollResult;
@@ -2706,11 +3018,13 @@ export async function processActivitySyncQueueItem(
                     && hasPersistedDestinationUpload(queueItem)) {
                     if (!exactCOROSFailure || queueItem.corosUploadVariant === 'generic_v1') {
                         await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: metadataError }));
+
                         return moveActivitySyncQueueItemToDlqIfCurrent(queueItem, normalizedError, bulkWriter, actionableError.dlqContext);
                     }
 
                     if (canSelectCOROSFallback) {
                         let original: Buffer;
+
                         try {
                             original = await downloadOriginalFile(queueItem);
                         } catch (readError) {
@@ -2722,19 +3036,25 @@ export async function processActivitySyncQueueItem(
 
                             if (isStorageObjectMissing(readError)) {
                                 await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
+
                                 return moveActivitySyncQueueItemToDlqIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_MISSING');
                             }
+
                             await safelyWriteMetadata(() => setActivitySyncRetryingMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
-                            const readRetry = await increaseActivitySyncRetryCountIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_UNAVAILABLE');
+                            const readRetry = await increaseActivitySyncRetryCountIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_UNAVAILABLE', undefined, false, undefined, taskIdentityUpdate);
+
                             if (readRetry === QueueResult.MovedToDLQ) {
                                 await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
                             }
+
                             return readRetry;
                         }
+
                         if (originalFITSHA256(original) !== queueItem.corosOriginalFITSHA256) {
                             if (historicalFallback) return finalizeSendRestartFailure(queueItem, true, routeMeta, metadataError);
                             const sourceError = new Error('The saved original no longer matches the failed COROS upload.');
                             await safelyWriteMetadata(() => setActivitySyncFailedMetadata({ ...routeMeta, error: toActivitySyncMetadataError(sourceError) }));
+
                             return moveActivitySyncQueueItemToDlqIfCurrent(queueItem, sourceError, bulkWriter, 'COROS_ACTIVITY_FALLBACK_SOURCE_CHANGED');
                         }
 
@@ -2748,19 +3068,23 @@ export async function processActivitySyncQueueItem(
 
                 if (!corosRestartAccount && !corosRetryExhausted) {
                     const cleared = await clearPendingDestinationUploadForRestart(queueItem);
+
                     if (!cleared) {
                         return QueueResult.Processed;
                     }
                 }
             }
+
             await safelyWriteMetadata(() => setActivitySyncRetryingMetadata({
                 ...routeMeta,
                 error: metadataError,
             }));
             const retryStartedAtMs = Date.now();
+
             const delayedRetry = corosRestartAccount || genericRateLimit
                 ? (nextRetryCount: number) => retryStartedAtMs + 1000 * getCloudTaskRetryBackoffSeconds(nextRetryCount)
                 : retryDispatchMarkerAtMs;
+
             const retryResult = await increaseActivitySyncRetryCountIfCurrent(
                 queueItem,
                 normalizedError,
@@ -2769,6 +3093,7 @@ export async function processActivitySyncQueueItem(
                 delayedRetry,
                 observedProviderPending,
                 corosRestartAccount,
+                taskIdentityUpdate,
             );
 
             if (retryResult === QueueResult.Processed && corosRestartAccount
@@ -2785,6 +3110,7 @@ export async function processActivitySyncQueueItem(
             } else if (wahooRateLimitRetryAtMs === null) {
                 logProviderFailureDecision(queueItem, actionableError, 'retry');
             }
+
             return retryResult;
         }
 
@@ -2795,12 +3121,16 @@ export async function processActivitySyncQueueItem(
                 ...routeMeta,
                 error: metadataError,
             }));
+
             return increaseActivitySyncRetryCountIfCurrent(
                 queueItem,
                 normalizedError,
                 bulkWriter,
                 undefined,
                 retryDispatchMarkerAtMs,
+                false,
+                undefined,
+                taskIdentityUpdate,
             );
         }
 
@@ -2812,6 +3142,7 @@ export async function processActivitySyncQueueItem(
             ...routeMeta,
             error: metadataError,
         }));
+
         const failedQueueItem = duringDestinationUpload
             && isProviderOperationError(actionableError)
             && actionableError.serviceName === ServiceNames.WahooAPI
@@ -2824,6 +3155,7 @@ export async function processActivitySyncQueueItem(
                     || null,
             }
             : queueItem;
+
         return moveActivitySyncQueueItemToDlqIfCurrent(
             failedQueueItem,
             normalizedError,

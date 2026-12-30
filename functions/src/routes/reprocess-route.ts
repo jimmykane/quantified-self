@@ -55,6 +55,7 @@ export const reprocessRoute = onCall({
 
   const userID = request.auth.uid;
   const routeId = `${(request.data as ReprocessRouteRequest | undefined)?.routeId || ''}`.trim();
+
   if (!routeId) {
     throw new HttpsError('invalid-argument', 'routeId is required.');
   }
@@ -65,10 +66,12 @@ export const reprocessRoute = onCall({
     if (error instanceof HttpsError) {
       throw error;
     }
+
     if (isUserDeletionGuardReadError(error)) {
       logger.error('[reprocessRoute] Could not verify account deletion state', { userID, routeId, error });
       throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
     }
+
     if (error instanceof RouteProcessingHttpStatusError && error.status >= 400 && error.status < 500) {
       throw new HttpsError('invalid-argument', error.message);
     }
@@ -85,12 +88,14 @@ export async function reprocessRouteFromOriginalFile(
   const db = admin.firestore();
   const routeRef = db.doc(`users/${userID}/routes/${routeId}`);
   const routeSnapshot = await routeRef.get();
+
   if (!routeSnapshot.exists) {
     throw new HttpsError('not-found', `Route ${routeId} was not found for this user.`);
   }
 
   const routeDocument = routeSnapshot.data() as FirestoreRouteJSON;
   const sourceFile = getPrimaryOriginalRouteFile(routeDocument);
+
   if (!sourceFile) {
     return {
       routeId,
@@ -117,6 +122,7 @@ export async function reprocessRouteFromOriginalFile(
   const routeCount = parsedPayload.routeCount;
   const waypointCount = parsedPayload.waypointCount;
   const pointCount = parsedPayload.pointCount;
+
   const sourceMetadata = toRouteSourceMetadata(routeDocument.sourceSummary)
     || buildManualRouteSourceMetadata({
       routeName: routeDocument.name || parsedPayload.name,
@@ -129,11 +135,13 @@ export async function reprocessRouteFromOriginalFile(
     await assertRouteReprocessUserActiveInTransaction(db, transaction, userID, 'route_reprocess_write');
 
     const latestSnapshot = await transaction.get(routeRef);
+
     if (!latestSnapshot.exists) {
       throw new HttpsError('not-found', `Route ${routeId} was not found for this user.`);
     }
 
     const latestRouteDocument = latestSnapshot.data() as FirestoreRouteJSON;
+
     const finalPayload = buildRouteDocumentForWrite({
       routeId,
       userID,
@@ -169,6 +177,7 @@ export async function reprocessRouteFromOriginalFile(
 function getPrimaryOriginalRouteFile(routeDocument: FirestoreRouteJSON): OriginalRouteFileMetaData | null {
   if (Array.isArray(routeDocument.originalFiles)) {
     const sourceFile = routeDocument.originalFiles.find(file => !!file?.path);
+
     if (sourceFile) {
       return sourceFile;
     }
@@ -181,7 +190,9 @@ async function downloadOriginalRouteFile(sourceFile: OriginalRouteFileMetaData):
   const bucket = sourceFile.bucket
     ? admin.storage().bucket(sourceFile.bucket)
     : admin.storage().bucket();
+
   const [data] = await bucket.file(sourceFile.path).download();
+
   return Buffer.from(data);
 }
 
@@ -191,14 +202,17 @@ async function parseSavedRoutePayload(
 ) {
   try {
     const routeFile = await parseRoutePayload(payloadForParsing, resolvedExtension);
+
     if (!routeFile.hasRoutes()) {
       throw new RouteProcessingHttpStatusError(400, 'No routes were found in the saved source file.');
     }
+
     return routeFile;
   } catch (error) {
     if (error instanceof RouteProcessingHttpStatusError) {
       throw error;
     }
+
     throw new RouteProcessingHttpStatusError(400, getRouteParsingFailureMessage(error, resolvedExtension));
   }
 }
@@ -226,13 +240,14 @@ async function assertRouteReprocessUserActive(
   phase: string,
 ): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardState(db, userID);
   } catch (error) {
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
     return;
   }
 
@@ -252,13 +267,14 @@ async function assertRouteReprocessUserActiveInTransaction(
   phase: string,
 ): Promise<void> {
   let deletionGuard;
+
   try {
     deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, userID);
   } catch (error) {
     throw new UserDeletionGuardReadError(userID, phase, error);
   }
 
-  if (!deletionGuard.shouldSkip) {
+  if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
     return;
   }
 

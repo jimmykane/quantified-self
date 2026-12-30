@@ -14,19 +14,24 @@ vi.mock('firebase-functions/v2/https', async (importOriginal) => ({
     ...await importOriginal<typeof import('firebase-functions/v2/https')>(),
     onCall: vi.fn((_options, handler) => handler),
 }));
+
 vi.mock('firebase-admin', () => ({ firestore: mocks.firestore }));
+
 vi.mock('./derived-metrics.service', () => ({ markDerivedMetricsDirtyAndMaybeQueue: mocks.markDirty }));
+
 vi.mock('../mcp/data.service', () => ({ isMcpTrainingMetricPayloadReadable: vi.fn(() => false) }));
 
 import { ensureDerivedMetrics } from './ensure-derived-metrics';
 
 const invoke = ensureDerivedMetrics as unknown as (request: unknown) => Promise<unknown>;
+
 const request = () => ({
     auth: { uid: 'synthetic-private-owner', token: { email: 'private@example.invalid' } },
     app: { appId: 'synthetic-private-app', token: 'synthetic-private-token' },
     data: { metricKinds: [DERIVED_METRIC_KINDS.FormNow], privateValue: 'synthetic-private-payload' },
     rawRequest: { headers: { authorization: 'synthetic-private-credentials' } },
 });
+
 const response = { accepted: true, queued: true, generation: 2, metricKinds: [DERIVED_METRIC_KINDS.FormNow] };
 
 describe('ensureDerivedMetrics rejection diagnostics', () => {
@@ -36,10 +41,17 @@ describe('ensureDerivedMetrics rejection diagnostics', () => {
         mocks.get.mockReset().mockResolvedValue({ data: () => ({}), docs: [] });
         mocks.markDirty.mockReset().mockResolvedValue(response);
         vi.mocked(isMcpTrainingMetricPayloadReadable).mockReset().mockReturnValue(false);
-        const ref: Record<string, unknown> = { get: mocks.get };
-        for (const method of ['doc', 'collection', 'orderBy', 'limit', 'select']) {
-            ref[method] = vi.fn(() => ref);
-        }
+
+        const ref = {
+            get: mocks.get,
+            getAll: vi.fn().mockResolvedValue([{ exists: true }, { exists: false }]),
+            doc: vi.fn().mockReturnThis(),
+            collection: vi.fn().mockReturnThis(),
+            orderBy: vi.fn().mockReturnThis(),
+            limit: vi.fn().mockReturnThis(),
+            select: vi.fn().mockReturnThis(),
+        };
+
         mocks.firestore.mockReset().mockReturnValue(ref);
         vi.mocked(logger.warn).mockReset();
     });
@@ -80,6 +92,14 @@ describe('ensureDerivedMetrics rejection diagnostics', () => {
         expect(logger.error).not.toHaveBeenCalled();
     });
 
+    it.each(['queued', 'writing', 'failed', 'expired', 'ready'])('denies a locked or overdue %s demo before starting work', async state => {
+        const demoAccount = { state, expires: Date.now() + (state === 'ready' ? -1 : 60000) };
+        mocks.firestore().getAll.mockResolvedValue([{ exists: true, data: () => ({ demoAccount }) }, { exists: false }]);
+        await expect(invoke(request())).rejects.toMatchObject({ code: 'permission-denied' });
+        expect(mocks.get).not.toHaveBeenCalled();
+        expect(mocks.markDirty).not.toHaveBeenCalled();
+    });
+
     it.each([true, false])('uses a persisted Form build timestamp for overlapping requests (valid timestamp: %s)', async (validTimestamp) => {
         const nowMs = Date.now();
         const builtAtMs = nowMs - 60_000;
@@ -114,6 +134,7 @@ describe('ensureDerivedMetrics rejection diagnostics', () => {
         };
 
         mocks.firestore.mockReturnValue({
+            getAll: vi.fn().mockResolvedValue([{ exists: true }, { exists: false }]),
             doc: vi.fn((path: string) => ({ get: vi.fn().mockResolvedValue({ data: () => docsByPath.get(path) }) })),
             collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => eventsQuery) })) })),
         });

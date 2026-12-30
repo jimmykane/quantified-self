@@ -1,22 +1,28 @@
+import * as demoAccess from '../shared/demo-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => {
   const mockEventGet = vi.fn();
   const mockEventUpdate = vi.fn();
+
   const mockDoc = vi.fn(() => ({
     get: mockEventGet,
     update: mockEventUpdate,
   }));
+
   const mockGetMetadata = vi.fn();
   const mockSetMetadata = vi.fn();
+
   const mockFile = vi.fn(() => ({
     getMetadata: mockGetMetadata,
     setMetadata: mockSetMetadata,
   }));
+
   const mockBucket = vi.fn(() => ({
     name: 'quantified-self-io',
     file: mockFile,
   }));
+
   const mockSanitizeEventFirestoreWritePayload = vi.fn((payload: unknown) => payload);
   const mockEnforceAppCheck = vi.fn();
   let onCallOptions: unknown = null;
@@ -90,6 +96,7 @@ function callSetEventSharing(request: {
 describe('setEventSharing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(demoAccess, 'requireRegularAccount').mockResolvedValue(undefined);
     hoisted.mockEventGet.mockResolvedValue({
       exists: true,
       data: () => ({

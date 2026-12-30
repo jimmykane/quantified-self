@@ -35,6 +35,7 @@ export const processWorkoutTask = onTaskDispatched({
 }, async (request) => {
     const startedAt = Date.now();
     let outcome: ImportAttemptOutcome = 'failed';
+
     try {
         const {
             queueItemId,
@@ -64,8 +65,10 @@ export const processWorkoutTask = onTaskDispatched({
             if (failedJobDoc.exists) {
                 outcome = 'already_dead_lettered';
                 logger.warn(`[TaskWorker] Queue item ${queueItemId} not found in ${collectionName} but exists in failed_jobs. Stopping retry.`);
+
                 return;
             }
+
             if (await isQueueItemDeletedForUserCleanup(collectionName, queueItemId)) {
                 outcome = 'cleanup_removed';
                 logger.info(`[TaskWorker] Queue item ${queueItemId} in ${collectionName} was deleted during account cleanup. Stopping retry.`);
@@ -82,15 +85,19 @@ export const processWorkoutTask = onTaskDispatched({
         const currentQueueRevision = normalizeQueueRevision(queueItem?.queueRevision);
         const expectedQueueRevision = normalizeQueueRevision(queueRevision);
         const expectedQueueDateCreated = Number(queueDateCreated);
+
         const expectedDispatchRecoveryGeneration = normalizeDispatchRecoveryGeneration(
             dispatchRecoveryGeneration,
         );
+
         const currentDispatchRecoveryGeneration = normalizeDispatchRecoveryGeneration(
             queueItem?.dispatchRecoveryGeneration,
         ) ?? 0;
+
         const shouldCheckQueueRevision = expectedQueueRevision !== null
             || ((serviceName === ServiceNames.COROSAPI || serviceName === ServiceNames.GarminAPI || serviceName === ServiceNames.GoogleHealthAPI) && currentQueueRevision !== null)
             || Number.isFinite(expectedQueueDateCreated);
+
         if (shouldCheckQueueRevision && !hasMatchingQueueRevision({
             currentQueueItem: queueItem || {},
             attemptedQueueItem: { queueRevision: expectedQueueRevision },
@@ -99,17 +106,22 @@ export const processWorkoutTask = onTaskDispatched({
         })) {
             outcome = 'stale';
             logger.info(`[TaskWorker] Skipping stale ${serviceName} task for item ${queueItemId}; the queue revision has advanced.`);
+
             return;
         }
+
         if (expectedDispatchRecoveryGeneration !== null
             && expectedDispatchRecoveryGeneration < currentDispatchRecoveryGeneration) {
             outcome = 'stale';
             logger.info(`[TaskWorker] Skipping stale ${serviceName} task for item ${queueItemId}; the dispatch recovery generation has advanced.`);
+
             return;
         }
+
         if (queueItem?.processed === true) {
             outcome = 'already_processed';
             logger.info(`[TaskWorker] Item ${queueItemId} already processed, skipping.`);
+
             return;
         }
 
@@ -121,6 +133,7 @@ export const processWorkoutTask = onTaskDispatched({
                 id: queueItemId,
                 ref: queueRef,
             }, queueItem) as any;
+
             const result = expectedDispatchRecoveryGeneration !== null
                 ? await parseWorkoutQueueItemForServiceName(
                     serviceName,

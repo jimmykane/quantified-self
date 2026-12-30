@@ -1,6 +1,8 @@
 import { validateTarget } from '../monitoring/target.mjs';
 import { appendTrainingPushMonitoring } from './training-definitions.mjs';
+
 export const OWNER = 'qs-web-push-monitoring-v1';
+
 export function buildWebPushMonitoring(project, channel) {
   validateTarget(project, channel);
   const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3" resource.labels.service_name="sendtestpushnotification"`;
@@ -8,6 +10,7 @@ export function buildWebPushMonitoring(project, channel) {
   const filter = `metric.type="logging.googleapis.com/user/${name}" ${runtime}`;
   const aggregate = { alignmentPeriod: '900s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: [] };
   const runbook = 'https://github.com/jimmykane/quantified-self/blob/develop/docs/web-push-notifications.md#monitoring';
+
   const bundle = { project, metrics: [{ name, description: `[${OWNER}] Explicit self-test outcomes. Acceptance is not display or reading. Expected permission, throttling, disabled configuration and expired registrations are not service failures.`,
     filter: `${runtime} jsonPayload.message:"[WebPush]" jsonPayload.telemetryVersion=1 jsonPayload.outcome=("accepted" OR "expired" OR "failed")`,
     metricDescriptor: { metricKind: 'DELTA', valueType: 'INT64', unit: '1', labels: [{ key: 'outcome', valueType: 'STRING', description: 'Fixed accepted, expired or failed category' }] },
@@ -26,6 +29,7 @@ export function buildWebPushMonitoring(project, channel) {
       { yPos: 4, width: 12, height: 4, widget: { title: 'Native sender requests', xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: {
         filter: `metric.type="run.googleapis.com/request_count" ${runtime}`, aggregation: aggregate }, unitOverride: '1' } }], yAxis: { label: 'Requests', scale: 'LINEAR' } } } },
     ] } } };
+
   const historyRuntime = runtime.replace('sendtestpushnotification', 'sendhistoryimportnotification');
   const historyName = 'qs_history_import_push_outcomes_v1';
   const historyFilter = `metric.type="logging.googleapis.com/user/${historyName}" ${historyRuntime}`;
@@ -34,9 +38,11 @@ export function buildWebPushMonitoring(project, channel) {
     filter: `${historyRuntime} jsonPayload.message:"[HistoryImportPush]" jsonPayload.telemetryVersion=1 jsonPayload.outcome=("accepted" OR "expired" OR "failed" OR "cancelled" OR "limited")`,
     metricDescriptor: { metricKind: 'DELTA', valueType: 'INT64', unit: '1', labels: [{ key: 'outcome', valueType: 'STRING', description: 'Fixed accepted, expired, failed, cancelled or limited category' }] },
     labelExtractors: { outcome: 'EXTRACT(jsonPayload.outcome)' } });
+
   const failureCondition = (displayName, failureFilter) => ({ displayName, conditionThreshold: {
     filter: failureFilter, aggregations: [aggregate], comparison: 'COMPARISON_GT', thresholdValue: 2,
     duration: '60s', trigger: { count: 1 }, evaluationMissingData: 'EVALUATION_MISSING_DATA_INACTIVE' } });
+
   bundle.policies.push({ displayName: 'QS Web Push: Repeated history-import sender failures',
     userLabels: { managed_by: OWNER, policy_id: 'history-sender' }, enabled: true, severity: 'WARNING', combiner: 'OR',
     notificationChannels: channel ? [channel] : [],
@@ -66,6 +72,7 @@ export function buildWebPushMonitoring(project, channel) {
     filter: `${activityBase} jsonPayload.message:"[ActivitySyncPush]" jsonPayload.telemetryVersion=1 jsonPayload.phase=("admission" OR "send" OR "sweep") jsonPayload.outcome=("accepted" OR "expired" OR "failed" OR "cancelled" OR "limited")`,
     metricDescriptor: { metricKind: 'DELTA', valueType: 'INT64', unit: '1', labels: ['outcome', 'phase'].map(key => ({ key, valueType: 'STRING', description: `Fixed ${key} category` })) },
     labelExtractors: { outcome: 'EXTRACT(jsonPayload.outcome)', phase: 'EXTRACT(jsonPayload.phase)' } });
+
   for (const [metricName, extra, description] of [
     [heartbeatName, '', 'Completed minute sweeps, including disabled and idle operation. Failures do not emit healthy heartbeats.'],
     [overdueName, ' jsonPayload.oldestDueAgeSeconds>=180', 'Positive bounded oldest-due observation after the sweep, at least three minutes overdue. Future grouping waits are excluded.'],
@@ -86,6 +93,7 @@ export function buildWebPushMonitoring(project, channel) {
     alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
     documentation: { mimeType: 'text/markdown', subject: '[QS Web Push] Activity-sync sender health',
       content: `Verify the minute scheduler, private dueAt collection-group index, runtime, both flags and key pairing. The same worker emits bounded backlog observations and idle/disabled heartbeats; verify an initial metric series after activation because absence cannot bootstrap a never-seen series. Native 5xx covers startup failure. Category cancellation, histories, duplicates, rate limits, account deletion, disconnects and expired registrations are expected, not failures. Batches expire ten minutes after becoming due and are claimed before transport; no resend, dead letter or backlog replay is offered. Do not clear receipts or replay jobs. [Runbook](${runbook})` } });
+
   for (const [index, title, chartFilter, groups] of [
     [0, 'Activity-sync outcomes — attempts, not display', activityFilter, ['metric.label.outcome', 'metric.label.phase']],
     [1, 'Activity-sync overdue observations — excludes grouping wait', overdueFilter, []],
@@ -109,6 +117,7 @@ export function buildWebPushMonitoring(project, channel) {
     alertStrategy: { autoClose: '7200s', notificationPrompts: ['OPENED', 'CLOSED'] },
     documentation: { mimeType: 'text/markdown', subject: '[QS Web Push] Activity-delivery sender health',
       content: `Verify direct manual results and grouped automatic failures. All grouped categories share sendActivitySyncNotifications, its dueAt index and its one backlog/heartbeat policy. Category/registration cancellation, disconnect, Stop, duplicates, caps and expired subscriptions are expected. Claims are never replayed after ambiguous sends. Existing activity-delivery monitoring owns provider retries, backlog and dead letters; these alerts concern notifications only. Do not clear receipts or expose identifiers, endpoints or raw errors. [Runbook](${runbook})` } });
+
   for (const [index, title, filter, groups] of [
     [0, 'Activity-delivery notification outcomes', deliveryFilter, ['metric.label.outcome', 'metric.label.phase']],
   ]) bundle.dashboard.mosaicLayout.tiles.push({ yPos: 28 + index * 4, width: 12, height: 4, widget: { title,
@@ -166,5 +175,6 @@ export function buildWebPushMonitoring(project, channel) {
     xyChart: { dataSets: [{ plotType: 'LINE', timeSeriesQuery: { timeSeriesFilter: { filter: trainingSendFilter,
       aggregation: { ...aggregate, groupByFields: ['metric.label.outcome', 'metric.label.phase'] } }, unitOverride: '1' } }],
       yAxis: { label: 'Count', scale: 'LINEAR' } } } });
+
   return bundle;
 }

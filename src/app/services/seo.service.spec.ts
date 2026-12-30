@@ -146,6 +146,11 @@ describe('SeoService', () => {
             title: 'Plans & Pricing',
             description: 'Support the development of Quantified Self. Unlock unlimited activity history and seamless sync for Garmin, Suunto, COROS, and Wahoo while helping keep the project independent.',
         },
+        {
+            path: '/press',
+            title: 'Press & Recognition',
+            description: 'Explore independent media coverage of Quantified Self, official provider listings, and real-world uses by athletes and device reviewers.',
+        },
     ])('applies $path metadata with one brand suffix and matching social tags', ({ path, title, description }) => {
         mockActivatedRoute.data = of({ title, description });
         mockRouter.url = path;

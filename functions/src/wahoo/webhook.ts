@@ -20,6 +20,7 @@ import { isWahooReconnectRequiredError } from './refresh-recovery';
 
 function isInactiveWahooAccountError(error: unknown): boolean {
   const namedError = error as { name?: unknown; code?: unknown } | null;
+
   return isWahooReconnectRequiredError(error)
     || namedError?.name === 'TokenUseSkippedForPendingDisconnectError'
     || `${namedError?.code || ''}`.endsWith('unauthenticated')
@@ -30,14 +31,17 @@ export function secureTokenMatches(actual: unknown, expected: string): boolean {
   if (typeof actual !== 'string') return false;
   const actualBuffer = Buffer.from(actual);
   const expectedBuffer = Buffer.from(expected);
+
   return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
 }
 
 export async function resolveActiveWahooOwner(wahooUserID: string): Promise<string | null> {
   const normalizedWahooUserID = `${wahooUserID || ''}`.trim();
+
   if (!normalizedWahooUserID) return null;
 
   const db = admin.firestore();
+
   const tokenMatches = await db.collectionGroup('tokens')
     .where('wahooUserID', '==', normalizedWahooUserID)
     .where('serviceName', '==', ServiceNames.WahooAPI)
@@ -45,6 +49,7 @@ export async function resolveActiveWahooOwner(wahooUserID: string): Promise<stri
     .get();
 
   if (tokenMatches.docs.length === 0) return null;
+
   if (tokenMatches.docs.length !== 1) {
     throw new Error(`Wahoo account ${normalizedWahooUserID} has multiple active token owners.`);
   }
@@ -52,21 +57,26 @@ export async function resolveActiveWahooOwner(wahooUserID: string): Promise<stri
   const token = tokenMatches.docs[0];
   const tokenRoot = token.ref.parent.parent;
   const firebaseUserID = `${tokenRoot?.id || ''}`.trim();
+
   const isExpectedTokenPath = token.id === normalizedWahooUserID
     && token.ref.parent.id === 'tokens'
     && tokenRoot?.parent.id === WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME;
+
   if (!firebaseUserID || !isExpectedTokenPath) {
     throw new Error(`Wahoo account ${normalizedWahooUserID} resolved to an invalid token path.`);
   }
 
   const deletionGuard = await getUserDeletionGuardState(db, firebaseUserID);
+
   if (deletionGuard.shouldSkip || await isServiceDisconnectPendingForUser(firebaseUserID, ServiceNames.WahooAPI)) return null;
+
   try {
     await getActiveWahooTokenSnapshot(firebaseUserID, normalizedWahooUserID);
   } catch (error) {
     if (isInactiveWahooAccountError(error)) return null;
     throw error;
   }
+
   return (await hasProAccess(firebaseUserID)) ? firebaseUserID : null;
 }
 
@@ -77,39 +87,56 @@ export const wahooAPIWebhook = functions.region(FUNCTIONS_REGION).runWith({
 }).https.onRequest(async (req, res) => {
   if (req.method !== 'POST') {
     res.status(405).send();
+
     return;
   }
+
   if (!`${req.get('content-type') || ''}`.toLowerCase().includes('application/json')) {
     res.status(415).send();
+
     return;
   }
+
   const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+
   if (!secureTokenMatches(body.webhook_token, config.wahooapi.webhook_token)) {
     logger.warn('Rejected Wahoo webhook with an invalid token');
     res.status(401).send();
+
     return;
   }
+
   if (body.event_type !== 'workout_summary') {
     res.status(200).send();
+
     return;
   }
+
   const user = body.user && typeof body.user === 'object' ? body.user as Record<string, unknown> : {};
+
   const summary = body.workout_summary && typeof body.workout_summary === 'object'
     ? body.workout_summary as Record<string, unknown>
     : {};
+
   const parsed = parseWahooWorkout(user.id, summary.workout, summary);
+
   if (!parsed) {
     logger.info('Skipped Wahoo workout summary without an importable FIT file');
     res.status(200).send();
+
     return;
   }
+
   try {
     const firebaseUserID = await resolveActiveWahooOwner(parsed.wahooUserID);
+
     if (!firebaseUserID) {
       logger.info('Skipped Wahoo webhook for an inactive or unknown connection');
       res.status(200).send();
+
       return;
     }
+
     const id = await generateIDFromParts([parsed.wahooUserID, parsed.workoutID]);
     await upsertWahooWorkoutQueueItem({
       ...parsed,

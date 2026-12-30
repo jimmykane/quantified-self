@@ -20,6 +20,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
     if (process.env.FIRESTORE_EMULATOR_HOST && !/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST)) {
         throw new Error('A loopback Firestore emulator is required.');
     }
+
     const db = new Firestore({ projectId: 'demo-training-657' });
     const uids: string[] = [];
     const nowMs = Date.parse('2026-09-28T10:00:00Z');
@@ -42,10 +43,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             startLocalDate: '2026-10-01', endLocalDate: '2026-10-31', revision: 1,
             lastCheckpointRevision: 1, workoutCount: 400, createdAtMs: nowMs, updatedAtMs: nowMs,
         });
+
         for (let offset = 0; offset < 400; offset += 100) {
             const batch = db.batch();
+
             for (let index = offset; index < offset + 100; index += 1) {
                 const id = `workout-${`${index}`.padStart(3, '0')}`;
+
                 const structure = {
                     version: 1, sport: ActivityTypes.Running,
                     nodes: Array.from({ length: 100 }, (_, step) => ({
@@ -54,20 +58,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                         note: `Synthetic segment ${step} for workout ${index}: ${'x'.repeat(190)}`,
                     })),
                 };
+
                 batch.set(user.collection('scheduledWorkouts').doc(id), {
                     schemaVersion: 1, id, planId: 'large-plan', localDate: '2026-10-02', lifecycle: 'planned',
                     title: `Synthetic workout ${index}`, structure, revision: 1,
                     createdAtMs: nowMs, updatedAtMs: nowMs,
                 });
             }
+
             await batch.commit();
         }
+
         const shift = {
             mutationId: 'large-shift',
             expectedRevisions: [{ scope: 'state' as const, id: 'current', revision: 1 },
                 { scope: 'plan' as const, id: 'large-plan', revision: 1 }],
             operation: { kind: 'shift-plan' as const, planId: 'large-plan', days: 1 },
         };
+
         const firstShift = await mutateTrainingScheduleForUser(uid, shift, { db, nowMs: nowMs + 1 });
         expect((await mutateTrainingScheduleForUser(uid, shift, { db, nowMs: nowMs + 2 })).state.revision)
             .toBe(firstShift.state.revision);
@@ -78,22 +86,27 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         // target while retaining all 100-node prescription bodies.
         for (let offset = 0; offset < 400; offset += 100) {
             const batch = db.batch();
+
             for (let index = offset; index < offset + 100; index += 1) {
                 batch.update(user.collection('scheduledWorkouts').doc(`workout-${`${index}`.padStart(3, '0')}`), {
                     localDate: '2026-10-04', revision: 3, updatedAtMs: nowMs + 3,
                 });
             }
+
             await batch.commit();
         }
+
         await user.collection('trainingPlans').doc('large-plan').update({
             startLocalDate: '2026-10-03', endLocalDate: '2026-11-02', revision: 3, updatedAtMs: nowMs + 3,
         });
         await user.collection('trainingPlanState').doc('current').update({ revision: 3, updatedAtMs: nowMs + 3 });
+
         const restored = await restoreTrainingScheduleRevisionForUser(uid, {
             mutationId: 'large-restore', scope: { kind: 'plan', id: 'large-plan' }, targetRevision: 2,
             expectedRevisions: [{ scope: 'state', id: 'current', revision: 3 },
                 { scope: 'plan', id: 'large-plan', revision: 3 }],
         }, { db, nowMs: nowMs + 4 });
+
         expect(restored.mutation.state.revision).toBe(4);
         expect((await user.collection('scheduledWorkouts').doc('workout-399').get()).data())
             .toMatchObject({ localDate: '2026-10-03', revision: 4 });
@@ -105,6 +118,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             workoutDisposition: 'convert-to-standalone' as const,
             confirmPlanDeletion: true as const,
         };
+
         const converted = await deleteTrainingPlanForUser(uid, deletion, { db, nowMs: nowMs + 5 });
         expect(converted.convertedWorkoutIds).toHaveLength(400);
         expect((await deleteTrainingPlanForUser(uid, deletion, { db, nowMs: nowMs + 6 })).state.revision)
@@ -124,12 +138,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             currentWorkoutCount: 0, updatedAtMs: nowMs,
         });
         const workoutRef = user.collection('scheduledWorkouts').doc('recoverable');
+
         const original = { schemaVersion: 1, id: 'recoverable', planId: null,
             localDate: '2026-10-02', lifecycle: 'planned', title: 'Recoverable run',
             structure: { version: 1, sport: ActivityTypes.Running, nodes: [{
                 kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [],
             }] },
             revision: 1, createdAtMs: nowMs, updatedAtMs: nowMs };
+
         await workoutRef.set({ ...original, lifecycle: 'deleted', deletedAtMs: nowMs + 1, revision: 2 });
         await workoutRef.collection('revisions').doc('0000000001').set({
             schemaVersion: 1, revision: 1, mutationId: 'created', operationKind: 'create-workout',
@@ -141,6 +157,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             expectedRevisions: [{ scope: 'state', id: 'current', revision: 2 },
                 { scope: 'workout', id: 'recoverable', revision: 2 }],
         }, { db, nowMs: nowMs + 2 });
+
         expect(restored.mutation.state.currentWorkoutCount).toBe(1);
         const saved = (await workoutRef.get()).data();
         expect(saved).toMatchObject({ lifecycle: 'planned', revision: 3 });
@@ -153,37 +170,46 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         const stateRef = user.collection('trainingPlanState').doc('current');
         const planRef = user.collection('trainingPlans').doc('strength-plan');
         const workoutCount = 250;
+
         const plan = {
             schemaVersion: 1, id: 'strength-plan', name: 'Strength restore write budget', lifecycle: 'active',
             startLocalDate: '2026-10-01', endLocalDate: '2026-10-31', revision: 3,
             lastCheckpointRevision: 2, workoutCount, createdAtMs: nowMs, updatedAtMs: nowMs,
         };
+
         await user.set({ test: true });
         await stateRef.set({ schemaVersion: 1, activePlanId: plan.id, revision: 3,
             currentWorkoutCount: workoutCount, updatedAtMs: nowMs });
         await planRef.set(plan);
         const desired = [];
+
         for (let offset = 0; offset < workoutCount; offset += 50) {
             const batch = db.batch();
+
             for (let index = offset; index < offset + 50; index += 1) {
                 const id = `strength-${`${index}`.padStart(3, '0')}`;
+
                 const details = (load: number, revision: number) => ({
                     version: 1 as const, workoutId: id, revision,
                     exercises: [{ id: 'squat', name: 'Squat', sets: [{
                         id: 'set', ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: load,
                     }] }],
                 });
+
                 const workout = { schemaVersion: 1, id, planId: plan.id, localDate: '2026-10-02',
                     lifecycle: 'planned', title: `Strength workout ${index}`,
                     structure: projectStrengthWorkoutToV1(details(10, 3)), revision: 3,
                     createdAtMs: nowMs, updatedAtMs: nowMs };
+
                 const workoutRef = user.collection('scheduledWorkouts').doc(id);
                 batch.set(workoutRef, workout);
                 batch.set(workoutRef.collection('strengthDetails').doc('current'), details(10, 3));
                 desired.push({ workout: { ...workout, revision: 2 }, strength: details(20, 2) });
             }
+
             await batch.commit();
         }
+
         expect(Buffer.byteLength(JSON.stringify(desired), 'utf8')).toBeLessThan(7 * 1024 * 1024);
         const checkpointPlan = { ...plan, revision: 2 };
         const payload = gzipSync(Buffer.from(JSON.stringify(desired), 'utf8')).toString('base64');
@@ -197,6 +223,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             checkpoint: { plan: checkpointPlan, workoutCount, workoutChunkCount: chunkCount,
                 workoutEncoding: TRAINING_PLAN_REVISION_CHUNK_ENCODING },
         });
+
         for (let index = 0; index < chunkCount; index += 1) {
             await revisionRef.collection('chunks').doc(trainingPlanRevisionChunkDocumentId('checkpoint-workouts', index)).set({
                 schemaVersion: 1, revision: 2, kind: 'checkpoint-workouts', chunkIndex: index,
@@ -205,11 +232,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                     (index + 1) * TRAINING_PLAN_REVISION_CHUNK_MAX_BASE64_CHARACTERS),
             });
         }
+
         const request = { mutationId: 'strength-write-budget-restore', scope: { kind: 'plan' as const, id: plan.id },
             targetRevision: 2, expectedRevisions: [
                 { scope: 'state' as const, id: 'current', revision: 3 },
                 { scope: 'plan' as const, id: plan.id, revision: 3 },
             ] };
+
         const restored = await restoreTrainingScheduleRevisionForUser(uid, request, { db, nowMs: nowMs + 1 });
         expect(restored.mutation.workoutsDeferred).toBe(true);
         expect((await stateRef.get()).data()).toMatchObject({ revision: 4 });
@@ -239,12 +268,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             structure: { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'step', id: 'run',
                 purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [] }] },
             revision: 1, createdAtMs: nowMs, updatedAtMs: nowMs });
+
         const shift = { mutationId: 'auto-shift', expectedRevisions: [
             { scope: 'state' as const, id: 'current', revision: 1 },
             { scope: 'plan' as const, id: 'auto-plan', revision: 1 },
         ], operation: { kind: 'shift-plan' as const, planId: 'auto-plan', days: 1 } };
+
         const staged = planRef.collection('revisions').doc(trainingScheduleRevisionDocumentId(2));
         let interrupted = false;
+
         const interrupt = { collection: (id: string) => db.collection(id),
             runTransaction: async (handler: (transaction: FirebaseFirestore.Transaction) => Promise<unknown>) => {
                 const response = await db.runTransaction(handler);
@@ -254,23 +286,28 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 }
                 return response;
             } } as unknown as Firestore;
+
         await expect(stageLargeTrainingPlanShiftForUser(uid, shift, { db: interrupt, nowMs }))
             .rejects.toThrow('synthetic interrupted callable');
         expect((await workoutRef.get()).data()).toMatchObject({ localDate: '2026-10-02', revision: 1 });
         expect((await stateRef.get()).data()).toMatchObject({ revision: 1 });
         expect((await staged.get()).exists).toBe(false);
+
         const lockNextAttemptAtMs = (await stateRef.collection('planDeletionLocks').doc('_bulk_shift').get())
             .data()!.nextAttemptAtMs as number;
+
         expect(lockNextAttemptAtMs).toBeGreaterThanOrEqual(nowMs + BULK_SHIFT_LEASE_MS);
         expect(await reconcileTrainingBulkShifts(db, lockNextAttemptAtMs - 1))
             .toEqual({ scanned: 0, completed: 0, failed: 0 });
         const deletedAccountUid = `large-${randomUUID()}`; uids.push(deletedAccountUid);
         await db.collection('users').doc(deletedAccountUid).collection('trainingPlanState').doc('current')
             .collection('planDeletionLocks').doc('_bulk_shift').set({ nextAttemptAtMs: nowMs });
+
         const concurrent = await Promise.all([
             reconcileTrainingBulkShifts(db, lockNextAttemptAtMs + 1),
             reconcileTrainingBulkShifts(db, lockNextAttemptAtMs + 1),
         ]);
+
         expect(concurrent.reduce((count, result) => count + result.completed, 0)).toBe(1);
         expect(concurrent.every(result => result.failed === 0)).toBe(true);
         expect(concurrent.some(result => result.scanned >= 2)).toBe(true);
@@ -286,8 +323,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             { scope: 'state' as const, id: 'current', revision: 2 },
             { scope: 'plan' as const, id: 'auto-plan', revision: 2 },
         ], operation: { kind: 'shift-plan' as const, planId: 'auto-plan', days: 1 } };
+
         const nextReceipt = stateRef.collection('mutationReceipts').doc(nextShift.mutationId);
         let lostFinalResponse = false;
+
         const loseFinalResponse = { collection: (id: string) => db.collection(id),
             runTransaction: async (handler: (transaction: FirebaseFirestore.Transaction) => Promise<unknown>) => {
                 const response = await db.runTransaction(handler);
@@ -297,8 +336,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 }
                 return response;
             } } as unknown as Firestore;
+
         const committed = await stageLargeTrainingPlanShiftForUser(uid, nextShift,
             { db: loseFinalResponse, nowMs: nowMs + 1 });
+
         expect(lostFinalResponse).toBe(true);
         expect(committed.state.revision).toBe(3);
         expect((await workoutRef.get()).data()).toMatchObject({ localDate: '2026-10-04', revision: 3 });
@@ -308,8 +349,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             { scope: 'state' as const, id: 'current', revision: 3 },
             { scope: 'plan' as const, id: 'auto-plan', revision: 3 },
         ], operation: { kind: 'shift-plan' as const, planId: 'auto-plan', days: 1 } };
+
         const lockRef = stateRef.collection('planDeletionLocks').doc('_bulk_shift');
         let interruptedAfterLock = false;
+
         const interruptLock = { collection: (id: string) => db.collection(id),
             runTransaction: async (handler: (transaction: FirebaseFirestore.Transaction) => Promise<unknown>) => {
                 const response = await db.runTransaction(handler);
@@ -319,10 +362,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 }
                 return response;
             } } as unknown as Firestore;
+
         await expect(stageLargeTrainingPlanShiftForUser(uid, retryShift, { db: interruptLock, nowMs: nowMs + 2 }))
             .rejects.toThrow('synthetic lost lock response');
+
         const replacement = { ...retryShift, mutationId: 'reordered-third-shift',
             expectedRevisions: [...retryShift.expectedRevisions].reverse() };
+
         const resumed = await stageLargeTrainingPlanShiftForUser(uid, replacement, { db, nowMs: nowMs + 3 });
         expect(resumed.mutationId).toBe(retryShift.mutationId);
         expect(resumed.state.revision).toBe(4);
@@ -336,20 +382,25 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         await user.set({ test: true });
         const stateRef = user.collection('trainingPlanState').doc('current');
         const planRef = user.collection('trainingPlans').doc('large-plan');
+
         const plan = {
             schemaVersion: 1, id: 'large-plan', name: 'Synthetic restore safety test', lifecycle: 'active',
             startLocalDate: '2026-10-01', endLocalDate: '2026-10-31', revision: 3,
             lastCheckpointRevision: 2, workoutCount: 400, createdAtMs: nowMs, updatedAtMs: nowMs,
         };
+
         await stateRef.set({ schemaVersion: 1, activePlanId: plan.id, revision: 3,
             currentWorkoutCount: 400, updatedAtMs: nowMs });
         await planRef.set(plan);
 
         const desired = [];
+
         for (let offset = 0; offset < 400; offset += 100) {
             const batch = db.batch();
+
             for (let index = offset; index < offset + 100; index += 1) {
                 const id = `workout-${`${index}`.padStart(3, '0')}`;
+
                 const current = {
                     schemaVersion: 1, id, planId: plan.id, localDate: '2026-10-02', lifecycle: 'planned',
                     title: `Synthetic workout ${index}`,
@@ -358,6 +409,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                     }] },
                     revision: 3, createdAtMs: nowMs, updatedAtMs: nowMs,
                 };
+
                 batch.set(user.collection('scheduledWorkouts').doc(id), current);
                 desired.push({ ...current, revision: 2, structure: {
                     version: 1, sport: ActivityTypes.Running,
@@ -369,8 +421,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                     })),
                 } });
             }
+
             await batch.commit();
         }
+
         const checkpointPlan = { ...plan, revision: 2, lastCheckpointRevision: 2 };
         expect(Buffer.byteLength(JSON.stringify(desired), 'utf8')).toBeGreaterThan(7 * 1024 * 1024);
         const payload = gzipSync(Buffer.from(JSON.stringify(desired), 'utf8')).toString('base64');
@@ -385,8 +439,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             checkpoint: { plan: checkpointPlan, workoutCount: 400, workoutChunkCount: chunkCount,
                 workoutEncoding: TRAINING_PLAN_REVISION_CHUNK_ENCODING },
         });
+
         for (let offset = 0; offset < chunkCount; offset += 100) {
             const batch = db.batch();
+
             for (let index = offset; index < Math.min(offset + 100, chunkCount); index += 1) {
                 batch.set(revisionRef.collection('chunks').doc(trainingPlanRevisionChunkDocumentId('checkpoint-workouts', index)), {
                     schemaVersion: 1, revision: 2, kind: 'checkpoint-workouts', chunkIndex: index,
@@ -395,6 +451,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                         (index + 1) * TRAINING_PLAN_REVISION_CHUNK_MAX_BASE64_CHARACTERS),
                 });
             }
+
             await batch.commit();
         }
 
@@ -402,8 +459,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             targetRevision: 2,
             expectedRevisions: [{ scope: 'state' as const, id: 'current', revision: 3 },
                 { scope: 'plan' as const, id: plan.id, revision: 3 }] };
+
         const restoreLockRef = stateRef.collection('planDeletionLocks').doc('_bulk_restore');
         let lostLockResponse = false;
+
         const interruptBeforeStage = {
             collection: (id: string) => db.collection(id),
             getAll: (...refs: FirebaseFirestore.DocumentReference[]) => db.getAll(...refs),
@@ -416,6 +475,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 return result;
             },
         } as unknown as Firestore;
+
         await expect(restoreTrainingScheduleRevisionForUser(uid, request, { db: interruptBeforeStage, nowMs: nowMs + 1 }))
             .rejects.toThrow('synthetic lost restore lock response');
         expect(lostLockResponse).toBe(true);
@@ -423,6 +483,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         expect((await user.collection('scheduledWorkouts').doc('workout-000').get()).data())
             .toMatchObject({ revision: 3 });
         let interruptedRestore = false;
+
         const interruptRestore = {
             collection: (id: string) => db.collection(id),
             getAll: (...refs: FirebaseFirestore.DocumentReference[]) => db.getAll(...refs),
@@ -436,6 +497,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 return result;
             },
         } as unknown as Firestore;
+
         await expect(restoreTrainingScheduleRevisionForUser(uid, request, { db: interruptRestore, nowMs: nowMs + 1 }))
             .rejects.toThrow('synthetic lost restore chunk response');
         expect(interruptedRestore).toBe(true);
@@ -452,10 +514,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         expect(Buffer.byteLength(JSON.stringify(pendingResponse), 'utf8')).toBeLessThan(100_000);
         expect((await stateRef.collection('mutationReceipts').doc(request.mutationId).get()).exists).toBe(false);
         const resumeAt = (await restoreLockRef.get()).data()!.nextAttemptAtMs as number;
+
         const workers = await Promise.all([
             reconcileTrainingBulkShifts(db, resumeAt + 1),
             reconcileTrainingBulkShifts(db, resumeAt + 1),
         ]);
+
         expect(workers.reduce((total, result) => total + result.completed, 0)).toBe(1);
         const restored = await restoreTrainingScheduleRevisionForUser(uid, request, { db, nowMs: resumeAt + 2 });
         expect(restored.mutation.state.revision).toBe(4);
@@ -470,16 +534,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         expect((await stateRef.collection('mutationReceipts').doc(request.mutationId).get()).exists).toBe(true);
         expect((await restoreLockRef.get()).exists).toBe(false);
         expect((await stateRef.collection('availability').doc('restore').get()).exists).toBe(false);
+
         const replacementRestore = { ...request, mutationId: 'oversized-restore-retry',
             expectedRevisions: [...request.expectedRevisions].reverse() };
+
         expect(await restoreTrainingScheduleRevisionForUser(uid, replacementRestore, { db, nowMs: resumeAt + 3 }))
             .toEqual(restored);
+
         const shift = { mutationId: 'oversized-shift',
             expectedRevisions: [{ scope: 'state' as const, id: 'current', revision: 4 },
                 { scope: 'plan' as const, id: plan.id, revision: 4 }],
             operation: { kind: 'shift-plan' as const, planId: plan.id, days: 1 } };
+
         const pendingRevision = planRef.collection('revisions').doc(trainingScheduleRevisionDocumentId(5));
         let interrupted = false;
+
         const interruptAfterFirstChunk = {
             collection: (id: string) => db.collection(id),
             runTransaction: async (handler: (transaction: FirebaseFirestore.Transaction) => Promise<unknown>) => {
@@ -496,6 +565,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 return result;
             },
         } as unknown as Firestore;
+
         await expect(mutateTrainingScheduleForUser(uid, shift, { db: interruptAfterFirstChunk, nowMs: nowMs + 2 }))
             .rejects.toThrow('synthetic lost stage response');
         expect(interrupted).toBe(true);
@@ -505,10 +575,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
             mutationId: 'conflicting-rename', expectedRevisions: shift.expectedRevisions,
             operation: { kind: 'rename-plan', planId: plan.id, name: 'Must not overwrite staged shift' },
         }, { db, nowMs: nowMs + 3 })).rejects.toMatchObject({ code: 'failed-precondition' });
+
         // Equivalent revision order must not poison the persisted lock's alias validation.
         const resumedShift = { ...shift, mutationId: 'resumed-oversized-shift',
             expectedRevisions: [...shift.expectedRevisions].reverse() };
+
         let completedElsewhere = false;
+
         const finishDuringRetry = {
             collection: (id: string) => db.collection(id),
             runTransaction: async (handler: (transaction: FirebaseFirestore.Transaction) => Promise<unknown>) => {
@@ -522,6 +595,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
                 return result;
             },
         } as unknown as Firestore;
+
         const shifted = await mutateTrainingScheduleForUser(uid, resumedShift, { db: finishDuringRetry, nowMs: nowMs + 4 });
         expect(completedElsewhere).toBe(true);
         expect(shifted.mutationId).toBe(shift.mutationId);
@@ -536,8 +610,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('400-workout Training muta
         expect((await stateRef.collection('planDeletionLocks').doc('_bulk_shift').get()).exists).toBe(false);
         expect(await mutateTrainingScheduleForUser(uid, shift, { db, nowMs: nowMs + 3 })).toEqual(shifted);
         expect(await mutateTrainingScheduleForUser(uid, resumedShift, { db, nowMs: nowMs + 5 })).toEqual(shifted);
+
         const lateRetry = { ...shift, mutationId: 'late-oversized-shift',
             expectedRevisions: [...shift.expectedRevisions].reverse() };
+
         expect(await mutateTrainingScheduleForUser(uid, lateRetry, { db, nowMs: nowMs + 6 })).toEqual(shifted);
         expect((await stateRef.collection('mutationReceipts').doc(lateRetry.mutationId).get()).data())
             .toMatchObject({ response: shifted });

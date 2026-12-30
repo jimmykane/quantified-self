@@ -63,6 +63,7 @@ import {
 } from './subscription-state';
 
 const USER_DELETION_TOMBSTONES_COLLECTION = 'userDeletionTombstones';
+
 const SUBSCRIPTION_ENFORCED_SERVICE_NAMES: ReadonlyArray<ServiceNames> = [
     ServiceNames.SuuntoApp,
     ServiceNames.COROSAPI,
@@ -82,6 +83,7 @@ const clearPendingServiceDisconnectsForRestoredEntitlement = async (
             }
 
             const clearResult = await clearServiceDisconnectPending(uid, serviceName);
+
             if (clearResult !== 'cleared' && clearResult !== 'no_pending') {
                 logger.warn(`[onSubscriptionUpdated] Pending ${serviceName} disconnect was not cleared for ${uid}.`, {
                     uid,
@@ -89,8 +91,10 @@ const clearPendingServiceDisconnectsForRestoredEntitlement = async (
                     reason,
                     clearResult,
                 });
+
                 return;
             }
+
             logger.info(`[onSubscriptionUpdated] Cleared pending ${serviceName} disconnect for ${uid} because entitlement is restored.`, {
                 uid,
                 serviceName,
@@ -108,11 +112,13 @@ const hasActiveDeletionMarker = async (
     logContext: string
 ): Promise<boolean> => {
     const markerDoc = await deletionMarkerRef.get();
+
     if (!markerDoc.exists) {
         return false;
     }
 
     const expireAtMs = getTimestampMillis(markerDoc.data()?.expireAt);
+
     if (expireAtMs !== null && expireAtMs <= Date.now()) {
         try {
             await deletionMarkerRef.delete();
@@ -120,6 +126,7 @@ const hasActiveDeletionMarker = async (
         } catch (error) {
             logger.warn(`[${logContext}] Failed to remove expired user deletion marker for ${uid}. Continuing.`, error);
         }
+
         return false;
     }
 
@@ -201,18 +208,22 @@ export const onSubscriptionUpdated = onDocumentWritten({
     // This prevents creating orphaned subcollections when a user has been deleted
     if (await hasActiveDeletionMarker(deletionMarkerRef, uid, 'onSubscriptionUpdated')) {
         logger.info(`[onSubscriptionUpdated] User ${uid} is marked for deletion. Skipping subscription processing.`);
+
         return;
     }
 
     const userDoc = await userDocRef.get();
+
     if (!userDoc.exists) {
         logger.warn(`[onSubscriptionUpdated] User ${uid} no longer exists in Firestore. Skipping to prevent orphaned subcollections.`);
+
         return;
     }
 
     // A brief restored membership between daily scans must invalidate the old notice.
     if (event.data) {
         const changedAt = event.data.after.updateTime?.toMillis() ?? Date.parse(event.time);
+
         if (!Number.isFinite(changedAt)) throw new Error('subscription_event_time_unavailable');
         await invalidateInactivityWarning(firestore, uid, changedAt);
     }
@@ -234,19 +245,26 @@ export const onSubscriptionUpdated = onDocumentWritten({
     // Claims still reconcile against Stripe. The migration cancellation and
     // historical billing events cannot start a second grace period or email.
     const changed = afterSubscription ?? beforeSubscription;
+
     if (changed?.role === 'basic' || changed?.status === 'canceled') {
         const status = (await systemStatusRef.get()).data();
+
         if (typeof status?.complimentaryProUntil === 'number') {
             const retirement = await firestore.doc(basicRetirementPath(uid)).get();
+
             const canceledForMigration = changed.status === 'canceled'
                 && retirement.get('terms.subscriptionId') === event.params.subscriptionId;
+
             const endedAt = getTimestampMillis(changed.ended_at ?? changed.canceled_at);
+
             const historical = retirement.get('completed') === true
                 && (changed.role === 'basic' || endedAt !== null && endedAt <= retirement.get('startedAt'));
+
             if (canceledForMigration || historical) {
                 if (hasComplimentaryPro(status)) {
                     await clearPendingServiceDisconnectsForRestoredEntitlement(uid, 'complimentary_pro');
                 }
+
                 return;
             }
         }
@@ -256,10 +274,13 @@ export const onSubscriptionUpdated = onDocumentWritten({
     if (changed?.role === 'basic') return;
 
     const subscriptionsRef = firestore.collection(`customers/${uid}/subscriptions`);
+
     const activeSubscriptionsQuery = subscriptionsRef
         .where('status', 'in', ['active', 'trialing']);
+
     const eventCancellationSubscription = [afterSubscription, beforeSubscription]
         .find(subscription => subscription?.cancel_at_period_end === true);
+
     const fallbackGracePeriodUntil = getGracePeriodUntilFromSubscriptionPeriodEnd(
         eventCancellationSubscription,
     ) || Timestamp.fromDate(
@@ -272,6 +293,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
             transaction,
             uid,
         );
+
         const [deletionGuard, latestActiveSnapshot, systemDoc] = await Promise.all([
             deletionGuardPromise,
             transaction.get(activeSubscriptionsQuery),
@@ -286,10 +308,12 @@ export const onSubscriptionUpdated = onDocumentWritten({
 
         const currentSubscriptions = latestActiveSnapshot.empty
             ? [] : latestActiveSnapshot.docs.filter(doc => doc.data().role !== 'basic');
+
         if (currentSubscriptions.length > 0) {
             const scheduledGracePeriodUntil = getCanonicalEndingSubscription(
                 currentSubscriptions,
             )?.scheduledGracePeriodUntil || null;
+
             transaction.set(systemStatusRef, {
                 gracePeriodUntil: FieldValue.delete(),
                 scheduledGracePeriodUntil: scheduledGracePeriodUntil
@@ -304,6 +328,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
         }
 
         const existingGracePeriodUntil = systemDoc.data()?.gracePeriodUntil;
+
         if (existingGracePeriodUntil) {
             return {
                 status: 'already-set' as const,
@@ -312,6 +337,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
         }
 
         const scheduledGracePeriodUntilMs = getTimestampMillis(systemDoc.data()?.scheduledGracePeriodUntil);
+
         const gracePeriodUntil = scheduledGracePeriodUntilMs === null
             ? fallbackGracePeriodUntil
             : Timestamp.fromDate(new Date(scheduledGracePeriodUntilMs));
@@ -327,11 +353,13 @@ export const onSubscriptionUpdated = onDocumentWritten({
 
     if (gracePeriodResult.status === 'skip-deleted-user') {
         logger.warn(`[onSubscriptionUpdated] User ${uid} was marked for deletion before updating grace state. Skipping follow-up processing.`);
+
         return;
     }
 
     if (gracePeriodResult.status === 'skip-missing-user') {
         logger.warn(`[onSubscriptionUpdated] User ${uid} no longer exists before updating grace state. Skipping to prevent orphaned subcollections.`);
+
         return;
     }
 
@@ -344,6 +372,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
 
         const claimsResult = await reconcileClaims(uid);
         latestReconciledRole = typeof claimsResult?.role === 'string' ? claimsResult.role : latestReconciledRole;
+
         if (latestReconciledRole === 'pro') {
             await clearPendingServiceDisconnectsForRestoredEntitlement(uid, 'active_pro_subscription');
         }
@@ -355,6 +384,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
         }
 
         const gracePeriodUntilMs = getTimestampMillis(gracePeriodResult.gracePeriodUntil);
+
         if (gracePeriodUntilMs !== null && gracePeriodUntilMs > Date.now()) {
             await clearPendingServiceDisconnectsForRestoredEntitlement(uid, 'active_grace_period');
         }
@@ -365,6 +395,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
     if (event.data) {
         if (await hasActiveDeletionMarker(deletionMarkerRef, uid, 'onSubscriptionUpdated')) {
             logger.warn(`[onSubscriptionUpdated] User ${uid} was marked for deletion before email processing. Skipping email triggers.`);
+
             return;
         }
 

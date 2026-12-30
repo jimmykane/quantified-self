@@ -5,8 +5,11 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as api from './api';
 
 vi.mock('../../request-helper');
+
 vi.mock('./api');
+
 vi.mock('./auth', () => ({ SuuntoAPIAuth: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({
     firestore: () => ({
         collectionGroup: () => ({
@@ -43,6 +46,7 @@ describe('SuuntoAuthAdapter', () => {
                 Buffer.from(JSON.stringify({ user: 'jwt-user-123' })).toString('base64url'),
                 'signature',
             ].join('.');
+
             const token: any = { token: { access_token: accessToken } };
             const result = await adapter.processNewToken(token, 'u1');
             expect(result.uniqueId).toBe('jwt-user-123');
@@ -89,6 +93,7 @@ describe('SuuntoAuthAdapter', () => {
                 Buffer.from(JSON.stringify({ user: 'jwt-user' })).toString('base64url'),
                 'signature',
             ].join('.');
+
             const token: any = {
                 token: {
                     access_token: accessToken,

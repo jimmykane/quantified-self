@@ -4,28 +4,35 @@ import type { SleepSyncQueueItemInterface } from '../queue/queue-item.interface'
 import { getTokenCredentialSnapshot } from '../token-refresh-coordinator';
 import { clearRevisionProcessingLeaseUpdate } from '../queue/revision-processing-lease';
 import type { SuuntoWebhookWriteLifecycleGuards } from './health-webhook-binding-lifecycle';
+
 const mocks = vi.hoisted(() => ({ transaction: { get: vi.fn(), update: vi.fn() }, deletion: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({
   runTransaction: (fn: (transaction: typeof mocks.transaction) => unknown) => fn(mocks.transaction),
 }) }));
+
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: mocks.deletion }));
+
 import { checkpointSuuntoHealthProgress, isValidSuuntoHealthProgress, type SuuntoHealthProgress } from './health-progress';
 import { getSuuntoWebhookWriteLifecycleAuthorityDigest } from './health-webhook-binding-lifecycle';
 
 const day = 86_400_000;
 const ref = (path: string) => ({ path }) as admin.firestore.DocumentReference;
 const token = { accessToken: 'secret', tokenCredentialGeneration: 'generation' };
+
 const guards: SuuntoWebhookWriteLifecycleGuards = {
   requiredExistingDocumentRef: ref('token'), requiredExistingTokenCredential: getTokenCredentialSnapshot(token),
   requiredDocumentFieldValues: { documentRef: ref('binding'), expectedFields: { generation: 'one' } },
   additionalRequiredDocumentFieldValues: [{ documentRef: ref('meta'), expectedFields: { connected: true } }],
 };
+
 const queue = (): SleepSyncQueueItemInterface => ({
   id: 'queue', ref: ref('queue'), type: 'suunto_health_poll', provider: 'SuuntoApp', userID: 'owner',
   providerUserId: 'provider', rangeStartMs: day, rangeEndMs: 8 * day, dateCreated: 1,
   processed: false, retryCount: 7, queueRevision: 'original', processingOwner: 'worker',
   processingRevision: 'revision:original',
 });
+
 const progress = (): SuuntoHealthProgress => ({ nextStartMs: 2 * day, targetWindowMs: day,
   authorityDigest: getSuuntoWebhookWriteLifecycleAuthorityDigest(guards),
   recordsWritten: 1, recordsUnchanged: 0, recordsStale: 0, lastObservedAtMs: day,
@@ -53,20 +60,30 @@ describe('Suunto durable Health progress', () => {
   it.each(['deleted', 'missing', 'revision', 'lease', 'processed', 'cursor', 'range', 'owner', 'token', 'binding', 'meta'])(
     'does not advance after %s changes', async change => {
       const originalGet = mocks.transaction.get.getMockImplementation()!;
+
       if (change === 'deleted') mocks.deletion.mockResolvedValue({ shouldSkip: true });
       mocks.transaction.get.mockImplementation(async (document: { path: string }) => {
         const original = await originalGet(document);
         const data = original.data();
+
         if (document.path === 'queue') {
           if (change === 'missing') return { exists: false };
+
           if (change === 'revision') data.queueRevision = 'new';
+
           if (change === 'lease') data.processingOwner = 'other';
+
           if (change === 'processed') data.processed = true;
+
           if (change === 'cursor') data.suuntoHealthProgress = progress();
+
           if (change === 'range') data.rangeEndMs += day;
+
           if (change === 'owner') data.userID = 'other';
         }
+
         if (document.path === change) return { exists: true, data: () => ({}) };
+
         return { exists: true, data: () => data };
       });
       const result = await checkpointSuuntoHealthProgress(queue(), 'owner', guards, progress());

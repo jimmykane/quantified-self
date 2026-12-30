@@ -40,6 +40,7 @@ export const WORKOUT_STEP_PURPOSES = [
   'rest',
   'other',
 ] as const;
+
 export type WorkoutStepPurposeV1 = typeof WORKOUT_STEP_PURPOSES[number];
 
 export const WORKOUT_ENDING_KINDS = [
@@ -49,6 +50,7 @@ export const WORKOUT_ENDING_KINDS = [
   'repetitions',
   'manual',
 ] as const;
+
 export type WorkoutEndingKindV1 = typeof WORKOUT_ENDING_KINDS[number];
 
 export const WORKOUT_TARGET_KINDS = [
@@ -57,8 +59,11 @@ export const WORKOUT_TARGET_KINDS = [
   'speed',
   'cadence',
 ] as const;
+
 export type WorkoutTargetKindV1 = typeof WORKOUT_TARGET_KINDS[number];
+
 export type WorkoutTargetModeV1 = 'absolute' | 'relative' | 'garmin-zone';
+
 export type WorkoutSpeedPresentationV1 = 'pace' | 'speed';
 
 export interface WorkoutTimeEndingV1 {
@@ -124,6 +129,7 @@ export interface WorkoutRelativeHeartRateTargetV1 {
 }
 
 export const GARMIN_POWER_AVERAGING_SECONDS = [3, 10, 30] as const;
+
 export type GarminPowerAveragingSeconds = typeof GARMIN_POWER_AVERAGING_SECONDS[number];
 
 export interface WorkoutAbsolutePowerTargetV1 {
@@ -322,6 +328,7 @@ export const MANUAL_WORKOUT_EDITOR_RUNNING_SPORTS_V1 = [
   ActivityTypes.VirtualRunning,
   Refined.ObstacleRacing,
 ] as const;
+
 export const MANUAL_WORKOUT_EDITOR_CYCLING_SPORTS_V1 = [
   ActivityTypes.Cycling,
   ActivityTypes.MountainBiking,
@@ -347,10 +354,12 @@ export const MANUAL_WORKOUT_EDITOR_CYCLING_SPORTS_V1 = [
   ActivityTypes['Enduro MTB'],
   ActivityTypes.DownhillCycling,
 ] as const;
+
 export const MANUAL_WORKOUT_EDITOR_SWIMMING_SPORTS_V1 = [
   ActivityTypes.Swimming,
   ActivityTypes.OpenWaterSwimming,
 ] as const;
+
 export const MANUAL_WORKOUT_EDITOR_WALKING_SPORTS_V1 = [
   ActivityTypes.Walking,
   ActivityTypes.Hiking,
@@ -359,10 +368,12 @@ export const MANUAL_WORKOUT_EDITOR_WALKING_SPORTS_V1 = [
   Refined.IndoorWalking,
   ActivityTypes.Trekking,
 ] as const;
+
 export const MANUAL_WORKOUT_EDITOR_ROWING_SPORTS_V1 = [
   ActivityTypes.Rowing,
   ActivityTypes.IndoorRowing,
 ] as const;
+
 export const MANUAL_WORKOUT_EDITOR_SPORTS_V1 = [
   ...MANUAL_WORKOUT_EDITOR_RUNNING_SPORTS_V1,
   ...MANUAL_WORKOUT_EDITOR_CYCLING_SPORTS_V1,
@@ -370,6 +381,7 @@ export const MANUAL_WORKOUT_EDITOR_SPORTS_V1 = [
   ...MANUAL_WORKOUT_EDITOR_WALKING_SPORTS_V1,
   ...MANUAL_WORKOUT_EDITOR_ROWING_SPORTS_V1,
 ] as const;
+
 export type ManualWorkoutEditorSportV1 = typeof MANUAL_WORKOUT_EDITOR_SPORTS_V1[number];
 
 export function isSwimmingWorkoutSportV1(sport?: ActivityTypes): boolean {
@@ -425,8 +437,10 @@ function pushNodeLimitIssue(context: ParseContext, path: string): void {
 function readRecord(value: unknown, path: string, context: ParseContext): Record<string, unknown> | null {
   if (!isRecord(value)) {
     pushIssue(context, 'invalid_type', path, 'Expected an object.');
+
     return null;
   }
+
   return value;
 }
 
@@ -451,8 +465,10 @@ function readEnum<T extends string>(
 ): T | null {
   if (typeof value !== 'string' || !allowedValues.includes(value as T)) {
     pushIssue(context, 'unknown_discriminant', path, `Expected one of: ${allowedValues.join(', ')}.`);
+
     return null;
   }
+
   return value as T;
 }
 
@@ -465,8 +481,10 @@ function readPositiveNumber(
 ): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || validate?.(value) === false) {
     pushIssue(context, 'invalid_value', path, message);
+
     return null;
   }
+
   return value;
 }
 
@@ -478,8 +496,10 @@ function readNonNegativeNumber(
 ): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || validate?.(value) === false) {
     pushIssue(context, 'invalid_value', path, 'Expected a finite non-negative number.');
+
     return null;
   }
+
   return value;
 }
 
@@ -491,12 +511,16 @@ function readPositiveInteger(
 ): number | null {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
     pushIssue(context, 'invalid_value', path, 'Expected a positive integer.');
+
     return null;
   }
+
   if (maximum !== undefined && value > maximum) {
     pushIssue(context, 'limit_exceeded', path, `Must be at most ${maximum}.`);
+
     return null;
   }
+
   return value;
 }
 
@@ -506,6 +530,7 @@ function sportsLibScalarValidator<T extends { isValueTypeValid(value: unknown): 
   return candidate => {
     try {
       const instance = new DataType(candidate);
+
       return instance.isValueTypeValid(candidate);
     } catch {
       return false;
@@ -533,15 +558,18 @@ function readNodeId(value: unknown, path: string, context: ParseContext): string
       path,
       `Expected ${WORKOUT_NODE_ID_PATTERN.source} and at most ${WORKOUT_NODE_ID_MAX_LENGTH} characters.`,
     );
+
     return null;
   }
 
   if (context.ids.has(value)) {
     pushIssue(context, 'duplicate_id', path, `Duplicate node ID "${value}".`);
+
     return null;
   }
 
   context.ids.add(value);
+
   return value;
 }
 
@@ -555,6 +583,7 @@ function readRange(
   if (minimum === null || maximum === null) {
     return false;
   }
+
   if (minimum > maximum) {
     pushIssue(
       context,
@@ -562,49 +591,65 @@ function readRange(
       maximumPath,
       `Must be greater than or equal to ${minimumPath}.`,
     );
+
     return false;
   }
+
   return true;
 }
 
 function parseEarlyLap(record: Record<string, unknown>, path: string, context: ParseContext): { allowEarlyLap?: boolean } {
   if (!Object.prototype.hasOwnProperty.call(record, 'allowEarlyLap')) return {};
+
   if (typeof record.allowEarlyLap !== 'boolean') {
     pushIssue(context, 'invalid_value', `${path}.allowEarlyLap`, 'Early Lap permission must be a boolean.');
+
     return {};
   }
+
   return { allowEarlyLap: record.allowEarlyLap };
 }
 
 function parseEnding(value: unknown, path: string, context: ParseContext): WorkoutEndingV1 | null {
   const record = readRecord(value, path, context);
+
   if (!record) return null;
   const kind = readEnum(record.kind, WORKOUT_ENDING_KINDS, `${path}.kind`, context);
+
   if (!kind) return null;
 
   switch (kind) {
     case 'time': {
       rejectUnknownFields(record, ['kind', 'seconds', 'allowEarlyLap'], path, context);
       const seconds = readPositiveNumber(record.seconds, `${path}.seconds`, context, validDuration);
+
       return seconds === null ? null : { kind, seconds, ...parseEarlyLap(record, path, context) };
     }
+
     case 'distance': {
       rejectUnknownFields(record, ['kind', 'meters', 'allowEarlyLap'], path, context);
       const meters = readPositiveNumber(record.meters, `${path}.meters`, context, validDistance);
+
       return meters === null ? null : { kind, meters, ...parseEarlyLap(record, path, context) };
     }
+
     case 'kilojoules': {
       rejectUnknownFields(record, ['kind', 'kilojoules'], path, context);
       const kilojoules = readPositiveNumber(record.kilojoules, `${path}.kilojoules`, context, validPowerWork);
+
       return kilojoules === null ? null : { kind, kilojoules };
     }
+
     case 'repetitions': {
       rejectUnknownFields(record, ['kind', 'repetitions'], path, context);
       const repetitions = readPositiveInteger(record.repetitions, `${path}.repetitions`, context);
+
       return repetitions === null ? null : { kind, repetitions };
     }
+
     case 'manual':
       rejectUnknownFields(record, ['kind'], path, context);
+
       return { kind };
   }
 }
@@ -616,6 +661,7 @@ function parseRelativeRange(
 ): { minimumPercent: number; maximumPercent: number } | null {
   const minimumPercent = readNonNegativeNumber(record.minimumPercent, `${path}.minimumPercent`, context);
   const maximumPercent = readNonNegativeNumber(record.maximumPercent, `${path}.maximumPercent`, context);
+
   return readRange(
     minimumPercent,
     maximumPercent,
@@ -627,23 +673,30 @@ function parseRelativeRange(
 
 function parseTarget(value: unknown, path: string, context: ParseContext): WorkoutTargetV1 | null {
   const record = readRecord(value, path, context);
+
   if (!record) return null;
   const kind = readEnum(record.kind, WORKOUT_TARGET_KINDS, `${path}.kind`, context);
   const mode = readEnum(record.mode, ['absolute', 'relative', 'garmin-zone'], `${path}.mode`, context);
+
   if (!kind || !mode) return null;
 
   const averaging = record.garminPowerAveragingSeconds;
+
   if ('garminPowerAveragingSeconds' in record && (kind !== 'power'
     || !GARMIN_POWER_AVERAGING_SECONDS.includes(averaging as GarminPowerAveragingSeconds))) {
     pushIssue(context, 'invalid_value', `${path}.garminPowerAveragingSeconds`, 'Choose Garmin power averaging of 3, 10 or 30 seconds.');
+
     return null;
   }
+
   const garminAveraging = averaging === undefined ? {} : { garminPowerAveragingSeconds: averaging as GarminPowerAveragingSeconds };
 
   if (mode === 'garmin-zone') {
     rejectUnknownFields(record, ['kind', 'mode', 'zone', 'garminPowerAveragingSeconds'], path, context);
     const zone = readPositiveInteger(record.zone, `${path}.zone`, context, 7);
+
     if (kind !== 'power') pushIssue(context, 'invalid_value', `${path}.kind`, 'Garmin zones require a power target.');
+
     return kind === 'power' && zone !== null ? { kind, mode, zone, ...garminAveraging } : null;
   }
 
@@ -651,6 +704,7 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
     rejectUnknownFields(record, ['kind', 'mode', 'minimumBpm', 'maximumBpm'], path, context);
     const minimumBpm = readNonNegativeNumber(record.minimumBpm, `${path}.minimumBpm`, context, validHeartRate);
     const maximumBpm = readNonNegativeNumber(record.maximumBpm, `${path}.maximumBpm`, context, validHeartRate);
+
     return readRange(minimumBpm, maximumBpm, `${path}.minimumBpm`, `${path}.maximumBpm`, context)
       ? { kind, mode, minimumBpm: minimumBpm!, maximumBpm: maximumBpm! }
       : null;
@@ -660,6 +714,7 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
     rejectUnknownFields(record, ['kind', 'mode', 'minimumWatts', 'maximumWatts', 'garminPowerAveragingSeconds'], path, context);
     const minimumWatts = readNonNegativeNumber(record.minimumWatts, `${path}.minimumWatts`, context, validPower);
     const maximumWatts = readNonNegativeNumber(record.maximumWatts, `${path}.maximumWatts`, context, validPower);
+
     return readRange(minimumWatts, maximumWatts, `${path}.minimumWatts`, `${path}.maximumWatts`, context)
       ? { kind, mode, minimumWatts: minimumWatts!, maximumWatts: maximumWatts!, ...garminAveraging }
       : null;
@@ -672,19 +727,23 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
       path,
       context,
     );
+
     const minimumMetersPerSecond = readNonNegativeNumber(
       record.minimumMetersPerSecond,
       `${path}.minimumMetersPerSecond`,
       context,
       validSpeed,
     );
+
     const maximumMetersPerSecond = readNonNegativeNumber(
       record.maximumMetersPerSecond,
       `${path}.maximumMetersPerSecond`,
       context,
       validSpeed,
     );
+
     const presentation = readEnum(record.presentation, ['pace', 'speed'], `${path}.presentation`, context);
+
     const rangeIsValid = readRange(
       minimumMetersPerSecond,
       maximumMetersPerSecond,
@@ -692,10 +751,13 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
       `${path}.maximumMetersPerSecond`,
       context,
     );
+
     if (presentation === 'pace' && (minimumMetersPerSecond === 0 || maximumMetersPerSecond === 0)) {
       pushIssue(context, 'invalid_value', path, 'Pace targets require positive speed bounds.');
+
       return null;
     }
+
     return presentation && rangeIsValid
       ? { kind, mode, minimumMetersPerSecond: minimumMetersPerSecond!, maximumMetersPerSecond: maximumMetersPerSecond!, presentation }
       : null;
@@ -705,6 +767,7 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
     rejectUnknownFields(record, ['kind', 'mode', 'minimumRpm', 'maximumRpm'], path, context);
     const minimumRpm = readNonNegativeNumber(record.minimumRpm, `${path}.minimumRpm`, context, validCadence);
     const maximumRpm = readNonNegativeNumber(record.maximumRpm, `${path}.maximumRpm`, context, validCadence);
+
     return readRange(minimumRpm, maximumRpm, `${path}.minimumRpm`, `${path}.maximumRpm`, context)
       ? { kind, mode, minimumRpm: minimumRpm!, maximumRpm: maximumRpm! }
       : null;
@@ -712,18 +775,22 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
 
   const relativeRange = parseRelativeRange(record, path, context);
   const reference = readRecord(record.reference, `${path}.reference`, context);
+
   if (mode !== 'relative' || !relativeRange || !reference) return null;
 
   if (kind === 'heart-rate') {
     rejectUnknownFields(record, ['kind', 'mode', 'minimumPercent', 'maximumPercent', 'reference'], path, context);
     rejectUnknownFields(reference, ['kind', 'bpm'], `${path}.reference`, context);
+
     const referenceKind = readEnum(
       reference.kind,
       ['max-heart-rate', 'threshold-heart-rate'],
       `${path}.reference.kind`,
       context,
     );
+
     const bpm = readPositiveNumber(reference.bpm, `${path}.reference.bpm`, context, validHeartRate);
+
     return referenceKind && bpm !== null
       ? { kind, mode: 'relative', ...relativeRange, reference: { kind: referenceKind, bpm } }
       : null;
@@ -732,13 +799,16 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
   if (kind === 'power') {
     rejectUnknownFields(record, ['kind', 'mode', 'minimumPercent', 'maximumPercent', 'reference', 'garminPowerAveragingSeconds'], path, context);
     rejectUnknownFields(reference, ['kind', 'watts'], `${path}.reference`, context);
+
     const referenceKind = readEnum(
       reference.kind,
       ['functional-threshold-power', 'critical-power'],
       `${path}.reference.kind`,
       context,
     );
+
     const watts = readPositiveNumber(reference.watts, `${path}.reference.watts`, context, validPower);
+
     return referenceKind && watts !== null
       ? { kind, mode: 'relative', ...relativeRange, reference: { kind: referenceKind, watts }, ...garminAveraging }
       : null;
@@ -754,12 +824,14 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
     rejectUnknownFields(reference, ['kind', 'metersPerSecond'], `${path}.reference`, context);
     const presentation = readEnum(record.presentation, ['pace', 'speed'], `${path}.presentation`, context);
     const referenceKind = readEnum(reference.kind, ['threshold-speed'], `${path}.reference.kind`, context);
+
     const metersPerSecond = readPositiveNumber(
       reference.metersPerSecond,
       `${path}.reference.metersPerSecond`,
       context,
       validSpeed,
     );
+
     return presentation && referenceKind && metersPerSecond !== null
       ? { kind, mode: 'relative', ...relativeRange, presentation, reference: { kind: referenceKind, metersPerSecond } }
       : null;
@@ -769,6 +841,7 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
   rejectUnknownFields(reference, ['kind', 'rpm'], `${path}.reference`, context);
   const referenceKind = readEnum(reference.kind, ['preferred-cadence'], `${path}.reference.kind`, context);
   const rpm = readPositiveNumber(reference.rpm, `${path}.reference.rpm`, context, validCadence);
+
   return referenceKind && rpm !== null
     ? { kind, mode: 'relative', ...relativeRange, reference: { kind: referenceKind, rpm } }
     : null;
@@ -776,10 +849,13 @@ function parseTarget(value: unknown, path: string, context: ParseContext): Worko
 
 function parseStep(value: unknown, path: string, context: ParseContext): WorkoutStepV1 | null {
   const record = readRecord(value, path, context);
+
   if (!record) return null;
   rejectUnknownFields(record, ['kind', 'id', 'purpose', 'ending', 'targets', 'note'], path, context);
+
   if (record.kind !== 'step') {
     pushIssue(context, 'unknown_discriminant', `${path}.kind`, 'Expected step. Nested repeats are not supported.');
+
     return null;
   }
 
@@ -790,6 +866,7 @@ function parseStep(value: unknown, path: string, context: ParseContext): Workout
 
   let targets: WorkoutTargetV1[] | null = null;
   let expectedTargetCount: number | null = null;
+
   if (!Array.isArray(record.targets)) {
     pushIssue(context, 'invalid_type', `${path}.targets`, 'Expected an array.');
   } else if (record.targets.length > WORKOUT_STRUCTURE_MAX_TARGETS_PER_STEP) {
@@ -805,12 +882,14 @@ function parseStep(value: unknown, path: string, context: ParseContext): Workout
       .map((target, index) => parseTarget(target, `${path}.targets[${index}]`, context))
       .filter((target): target is WorkoutTargetV1 => target !== null);
     const uniqueKinds = new Set(targets.map(target => target.kind));
+
     if (uniqueKinds.size !== targets.length) {
       pushIssue(context, 'invalid_value', `${path}.targets`, 'Target kinds must be unique within a step.');
     }
   }
 
   let note: string | undefined;
+
   if (record.note !== undefined) {
     if (typeof record.note !== 'string' || record.note.trim().length === 0 || record.note.length > WORKOUT_NOTE_MAX_LENGTH) {
       pushIssue(
@@ -835,13 +914,16 @@ function parseStep(value: unknown, path: string, context: ParseContext): Workout
 
 function parseNode(value: unknown, path: string, context: ParseContext): WorkoutNodeV1 | null {
   const record = readRecord(value, path, context);
+
   if (!record) return null;
 
   if (record.kind === 'step') {
     return parseStep(record, path, context);
   }
+
   if (record.kind !== 'repeat') {
     pushIssue(context, 'unknown_discriminant', `${path}.kind`, 'Expected step or repeat.');
+
     return null;
   }
 
@@ -851,6 +933,7 @@ function parseNode(value: unknown, path: string, context: ParseContext): Workout
   const count = readPositiveInteger(record.count, `${path}.count`, context, WORKOUT_STRUCTURE_MAX_REPEAT_COUNT);
   let steps: WorkoutStepV1[] | null = null;
   let expectedStepCount: number | null = null;
+
   if (!Array.isArray(record.steps) || record.steps.length === 0) {
     pushIssue(context, 'invalid_type', `${path}.steps`, 'Expected a non-empty array of steps.');
   } else if (context.nodeCount + record.steps.length > WORKOUT_STRUCTURE_MAX_NODES) {
@@ -870,6 +953,7 @@ function parseNode(value: unknown, path: string, context: ParseContext): Workout
 export function parseWorkoutStructureV1(value: unknown): WorkoutStructureV1 {
   const context: ParseContext = { issues: [], ids: new Set(), nodeCount: 0, nodeLimitExceeded: false };
   const record = readRecord(value, '$', context);
+
   if (!record) throw new WorkoutStructureValidationError(context.issues);
   rejectUnknownFields(record, ['version', 'sport', 'poolLength', 'nodes'], '$', context);
 
@@ -883,29 +967,37 @@ export function parseWorkoutStructureV1(value: unknown): WorkoutStructureV1 {
   }
 
   const sport = resolveCompatibleActivityType(record.sport);
+
   if (!sport || sport === ActivityTypes.unknown) {
     pushIssue(context, 'invalid_value', '$.sport', 'Expected a supported canonical activity type or alias.');
   }
 
   let poolLength: WorkoutPoolLengthV1 | undefined;
+
   if (record.poolLength !== undefined) {
     const pool = readRecord(record.poolLength, '$.poolLength', context);
+
     if (pool) {
       rejectUnknownFields(pool, ['meters', 'presentation'], '$.poolLength', context);
+
       const meters = readPositiveNumber(pool.meters, '$.poolLength.meters', context,
         candidate => validDistance(candidate)
           && candidate >= WORKOUT_POOL_LENGTH_MIN_METERS && candidate <= WORKOUT_POOL_LENGTH_MAX_METERS,
         `Pool length must be between ${WORKOUT_POOL_LENGTH_MIN_METERS} and ${WORKOUT_POOL_LENGTH_MAX_METERS} metres.`);
+
       const presentation = readEnum(pool.presentation, ['meters', 'yards'], '$.poolLength.presentation', context);
+
       if (sport !== ActivityTypes.Swimming) {
         pushIssue(context, 'invalid_value', '$.poolLength', 'Pool length is only valid for pool swimming.');
       }
+
       if (meters !== null && presentation) poolLength = { meters, presentation };
     }
   }
 
   let nodes: WorkoutNodeV1[] = [];
   let expectedNodeCount: number | null = null;
+
   if (!Array.isArray(record.nodes) || record.nodes.length === 0) {
     pushIssue(context, 'invalid_type', '$.nodes', 'Expected a non-empty array.');
   } else if (record.nodes.length > WORKOUT_STRUCTURE_MAX_NODES) {
@@ -929,6 +1021,7 @@ export function parseWorkoutStructureV1(value: unknown): WorkoutStructureV1 {
       }
     });
   }
+
   if (context.issues.length > 0 || !sport || nodes.length !== expectedNodeCount) {
     throw new WorkoutStructureValidationError(context.issues);
   }
@@ -951,6 +1044,7 @@ export function serializeWorkoutStructureV1(value: unknown): string {
 
 export function deserializeWorkoutStructureV1(value: string): WorkoutStructureV1 {
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(value) as unknown;
   } catch {
@@ -960,6 +1054,7 @@ export function deserializeWorkoutStructureV1(value: string): WorkoutStructureV1
       message: 'Expected valid JSON.',
     }]);
   }
+
   return parseWorkoutStructureV1(parsed);
 }
 
@@ -1005,6 +1100,7 @@ export function evaluateWorkoutCompatibilityV1(
         message: `${step.ending.kind} endings are not supported by this capability profile.`,
       });
     }
+
     if (step.targets.length > maxTargetsPerStep) {
       issues.push({
         code: 'provider_limit_exceeded',
@@ -1012,6 +1108,7 @@ export function evaluateWorkoutCompatibilityV1(
         message: `This capability profile supports at most ${maxTargetsPerStep} targets per step.`,
       });
     }
+
     step.targets.forEach((target, targetIndex) => {
       if (!profile.targetKinds.includes(target.kind)) {
         issues.push({
@@ -1020,6 +1117,7 @@ export function evaluateWorkoutCompatibilityV1(
           message: `${target.kind} targets are not supported by this capability profile.`,
         });
       }
+
       if (target.mode === 'relative' && !profile.supportsRelativeTargets) {
         issues.push({
           code: 'unsupported_relative_target',
@@ -1032,13 +1130,17 @@ export function evaluateWorkoutCompatibilityV1(
 
   structure.nodes.forEach((node, nodeIndex) => {
     const path = `$.nodes[${nodeIndex}]`;
+
     if (node.kind === 'step') {
       checkStep(node, path);
+
       return;
     }
+
     if (!profile.supportsRepeats) {
       issues.push({ code: 'unsupported_repeat', path, message: 'Repeats are not supported by this capability profile.' });
     }
+
     if (node.count > maxRepeatCount) {
       issues.push({
         code: 'provider_limit_exceeded',
@@ -1046,6 +1148,7 @@ export function evaluateWorkoutCompatibilityV1(
         message: `This capability profile supports repeat counts up to ${maxRepeatCount}.`,
       });
     }
+
     node.steps.forEach((step, stepIndex) => checkStep(step, `${path}.steps[${stepIndex}]`));
   });
 
@@ -1061,9 +1164,11 @@ function formatDisplayRange(
   maximum: UnitAwareStatDisplay | null,
 ): string | null {
   if (!minimum || !maximum) return null;
+
   if (minimum.unit === maximum.unit) {
     return `${formatRange(minimum.value, maximum.value)}${minimum.unit ? ` ${minimum.unit}` : ''}`;
   }
+
   return formatRange(minimum.text, maximum.text);
 }
 
@@ -1074,17 +1179,23 @@ function formatSpeedValue(
   sport?: ActivityTypes,
 ): UnitAwareStatDisplay | null {
   const isSwim = isSwimmingWorkoutSportV1(sport);
+
   if (presentation === 'pace' && isRowingWorkoutSportV1(sport)) {
     const paceSeconds = Math.round((500 / metersPerSecond) * 1000) / 1000;
     const duration = resolveUnitAwareDisplayFromValue(DataDuration.type, paceSeconds, unitSettings);
+
     const distance = resolveUnitAwareDisplayFromValue(DataDistance.type, 500, {
       ...normalizeUserUnitSettings(unitSettings), distanceUnits: DistanceUnits.Kilometers,
     });
+
     if (!duration || !distance) return null;
     const unit = `/ ${distance.text}`;
+
     return { type: DataDuration.type, value: duration.text, unit, text: `${duration.text} ${unit}` };
   }
+
   const paceSeconds = Math.round(((isSwim ? 100 : 1000) / metersPerSecond) * 1000) / 1000;
+
   return presentation === 'pace'
     ? resolveUnitAwareDisplayFromValue(isSwim ? DataSwimPace.type : DataPace.type, paceSeconds, unitSettings)
     : resolveUnitAwareDisplayFromValue(DataSpeed.type, metersPerSecond, unitSettings);
@@ -1120,6 +1231,7 @@ export function formatWorkoutEndingV1(
 
 function formatPercentRange(minimum: number, maximum: number, locale?: string): string {
   const formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+
   return `${formatRange(formatter.format(minimum), formatter.format(maximum))}%`;
 }
 
@@ -1130,6 +1242,7 @@ function formatWorkoutTargetValueV1(
   sport?: ActivityTypes,
 ): string {
   if (target.mode === 'garmin-zone') return `Garmin power zone ${target.zone}`;
+
   if (target.mode === 'absolute') {
     switch (target.kind) {
       case 'heart-rate':
@@ -1166,27 +1279,37 @@ function formatWorkoutTargetValueV1(
   }
 
   const percent = formatPercentRange(target.minimumPercent, target.maximumPercent, locale);
+
   switch (target.kind) {
     case 'heart-rate': {
       const reference = resolveUnitAwareDisplayFromValue(DataHeartRate.type, target.reference.bpm, unitSettings)?.text
         ?? `${target.reference.bpm} bpm`;
+
       const label = target.reference.kind === 'max-heart-rate' ? 'max HR' : 'threshold HR';
+
       return `${percent} of ${reference} ${label}`;
     }
+
     case 'power': {
       const reference = resolveUnitAwareDisplayFromValue(DataPower.type, target.reference.watts, unitSettings)?.text
         ?? `${target.reference.watts} W`;
+
       const label = target.reference.kind === 'functional-threshold-power' ? 'FTP' : 'critical power';
+
       return `${percent} of ${reference} ${label}`;
     }
+
     case 'speed': {
       const reference = formatSpeedValue(target.reference.metersPerSecond, target.presentation, unitSettings, sport)?.text
         ?? `${target.reference.metersPerSecond} m/s`;
+
       return `${percent} of ${reference} threshold ${target.presentation}`;
     }
+
     case 'cadence': {
       const reference = resolveUnitAwareDisplayFromValue(DataCadence.type, target.reference.rpm, unitSettings)?.text
         ?? `${target.reference.rpm} rpm`;
+
       return `${percent} of ${reference} preferred cadence`;
     }
   }
@@ -1195,6 +1318,7 @@ function formatWorkoutTargetValueV1(
 export function formatWorkoutTargetV1(target: WorkoutTargetV1, unitSettings?: UserUnitSettingsInterface | null,
   locale?: string, sport?: ActivityTypes): string {
   const value = formatWorkoutTargetValueV1(target, unitSettings, locale, sport);
+
   return target.kind === 'power' && target.garminPowerAveragingSeconds !== undefined
     ? `${value} · Garmin ${target.garminPowerAveragingSeconds}-second average` : value;
 }
@@ -1208,7 +1332,9 @@ export function formatWorkoutStepV1(
   const purpose = step.purpose === 'other'
     ? 'Step'
     : `${step.purpose.charAt(0).toUpperCase()}${step.purpose.slice(1)}`;
+
   const ending = formatWorkoutEndingV1(step.ending, unitSettings, locale, sport);
   const targets = step.targets.map(target => formatWorkoutTargetV1(target, unitSettings, locale, sport));
+
   return [purpose, ending, ...targets].join(' · ');
 }

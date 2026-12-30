@@ -1,6 +1,6 @@
 import { withoutRetiredBasicRole } from '@shared/complimentary-pro';
 import { isAndroidBeta } from 'app/firebase/android-beta';
-import { Component, computed, inject, Injector, input } from '@angular/core';
+import { Component, computed, DOCUMENT, inject, Injector, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { EventInterface } from '@sports-alliance/sports-lib';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -27,6 +27,20 @@ import { getAssistantRequestLimitForRole } from '@shared/limits';
 export class SideNavComponent {
   readonly androidBeta = isAndroidBeta;
   readonly showAdminLink = input(false);
+
+  private readonly compareLink = { path: '/tools/compare', icon: 'compare_arrows', label: 'Compare & benchmark' };
+  protected readonly guestLinks = [
+    { path: '/', icon: 'home', label: 'Home' },
+    this.compareLink,
+    { path: '/pricing', icon: 'card_membership', label: 'Membership' },
+  ] as const;
+  protected readonly overviewLinks = [
+    { path: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
+    { path: '/calendar', icon: 'calendar_month', label: 'Calendar' },
+    { path: '/activities', icon: 'list_alt', label: 'Activities' },
+    this.compareLink,
+    { path: '/send-activities', icon: 'send', label: 'Send activities' },
+  ] as const;
 
   public events: EventInterface[] = [];
   public readonly appVersion = environment.appVersion;
@@ -150,8 +164,22 @@ export class SideNavComponent {
     this.sideNav.close();
   }
 
-  public openCompareFilesFromNav(): void {
-    this.analyticsService.logToolCompareEntry('side_nav', !!this.user);
+  public openNotifications(inSettings: boolean, alreadyActive: boolean): void {
+    this.sideNav.close();
+
+    // Shell navigation handles feedback for changes of path, but not a section change.
+    if (inSettings && !alreadyActive) this.selectionFeedback();
+
+    if (alreadyActive) {
+      this.injector.get(DOCUMENT).getElementById('settings-notifications-title')?.scrollIntoView?.({ block: 'start' });
+    }
+  }
+
+  protected onNavigationClick(path: string): void {
+    if (path === this.compareLink.path) {
+      this.analyticsService.logToolCompareEntry('side_nav', !!this.user);
+    }
+
     this.sideNav.close();
   }
 

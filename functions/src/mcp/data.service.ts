@@ -333,6 +333,7 @@ const MAX_NEARBY_ROUTE_DETAIL_LOADS = 12;
 const MAX_NEARBY_ROUTE_DETAIL_BYTES = 1024 * 1024;
 const MAX_NEARBY_ROUTE_DECODED_POINTS = 20_000;
 const MAX_NEARBY_ROUTE_RESPONSE_BYTES = 256 * 1024;
+
 const SAFE_SUMMARY_STAT_FIELDS = [
   new FieldPath('stats', DataDuration.type),
   new FieldPath('stats', DataDistance.type),
@@ -348,16 +349,19 @@ const SAFE_SUMMARY_STAT_FIELDS = [
   new FieldPath('stats', DataCadenceMax.type),
   new FieldPath('stats', DataEnergy.type),
 ] as const;
+
 const SAFE_ACTIVITY_SUMMARY_FIELDS = [
   ...SAFE_SUMMARY_STAT_FIELDS,
   new FieldPath('stats', 'Jump Count'),
 ] as const;
+
 export const SAFE_ACTIVITY_LOCATION_FIELDS = [
   new FieldPath('stats', DataStartPosition.type, 'latitudeDegrees'),
   new FieldPath('stats', DataStartPosition.type, 'longitudeDegrees'),
   new FieldPath('stats', DataEndPosition.type, 'latitudeDegrees'),
   new FieldPath('stats', DataEndPosition.type, 'longitudeDegrees'),
 ] as const;
+
 const SAFE_SLEEP_VITAL_KEYS = MCP_SLEEP_VITAL_TYPES;
 
 export type McpDataErrorCode =
@@ -423,7 +427,9 @@ interface ResolvedRouteListQuery {
 }
 
 type ActivityDetailKind = 'laps' | 'jumps' | 'swim_lengths';
+
 type RouteDocumentKind = 'geometry' | 'source';
+
 type OpaqueValueKind =
   | 'manual_measurement_ref'
   | 'manual_measurement_cursor'
@@ -469,6 +475,7 @@ export function resolveMcpRouteSourcePath(
 ): string {
   const path = `${sourceFile.path || ''}`.trim();
   const expectedPrefix = `users/${uid}/routes/${routeId}/`;
+
   if (
     !path.startsWith(expectedPrefix)
     || Buffer.byteLength(path, 'utf8') > 1_024
@@ -479,6 +486,7 @@ export function resolveMcpRouteSourcePath(
       'The saved route source is unavailable.',
     );
   }
+
   return path;
 }
 
@@ -492,6 +500,7 @@ export function resolveMcpActivitySourcePath(
   const expectedPrefix = `users/${uid}/events/${eventId}/`;
   const suffix = path.slice(expectedPrefix.length);
   const metadataBucket = `${sourceFile.bucket || ''}`.trim();
+
   if (
     !path.startsWith(expectedPrefix)
     || !suffix
@@ -503,6 +512,7 @@ export function resolveMcpActivitySourcePath(
       || segment.includes('\\')
       || [...segment].some((character) => {
         const code = character.charCodeAt(0);
+
         return code <= 31 || code === 127;
       })
     ))
@@ -517,6 +527,7 @@ export function resolveMcpActivitySourcePath(
       'The original activity source is unavailable.',
     );
   }
+
   return path;
 }
 
@@ -525,10 +536,12 @@ function resolveActivitySourceLocation(uid: string, eventId: string, sourceFile:
   const projectId = `${process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || ''}`.trim();
   const approvedBuckets = [defaultBucketName, ...(projectId ? [projectId, `${projectId}.appspot.com`] : [])];
   const path = resolveMcpActivitySourcePath(uid, eventId, sourceFile, approvedBuckets);
+
   return {path, bucketName: `${sourceFile.bucket || ''}`.trim() || defaultBucketName};
 }
 
 const activitySampleCache = new ActivitySampleCache();
+
 const defaultActivitySamplesReads: NonNullable<McpDataServiceDependencies['activitySamplesReads']> = {
   cache: activitySampleCache,
   activeOwner: async uid => !(await getUserDeletionGuardState(admin.firestore(), uid)).shouldSkip,
@@ -536,9 +549,11 @@ const defaultActivitySamplesReads: NonNullable<McpDataServiceDependencies['activ
     const {bucketName, path} = resolveActivitySourceLocation(uid, eventId, source);
     const [metadata] = await admin.storage().bucket(bucketName).file(path, source.generation ? {generation: source.generation} : undefined).getMetadata();
     const generation = `${metadata.generation || ''}`;
+
     if (!/^\d{1,40}$/.test(generation) || (source.generation && source.generation !== generation)) {
       throw new McpDataError('detail_not_available', 'The original activity revision is unavailable.');
     }
+
     return {...source, generation};
   })),
 };
@@ -716,29 +731,36 @@ async function readStorageFileWithinLimit(
     const chunks: Buffer[] = [];
     let byteLength = 0;
     let settled = false;
+
     const stream = admin.storage().bucket(bucketName).file(path, {
       ...(generation ? { generation } : {}),
     }).createReadStream();
+
     const fail = (error: unknown) => {
       if (!settled) {
         settled = true;
         reject(error);
       }
     };
+
     stream.on('data', (chunk: Buffer | Uint8Array) => {
       if (settled) {
         return;
       }
+
       const buffer = Buffer.from(chunk);
       byteLength += buffer.byteLength;
+
       if (byteLength > maximumBytes) {
         stream.destroy();
         fail(new McpDataError(
           'query_too_large',
           'The original activity sources exceed the raw size limit.',
         ));
+
         return;
       }
+
       chunks.push(buffer);
     });
     stream.once('error', fail);
@@ -802,6 +824,7 @@ const defaultDependencies: McpDataServiceDependencies = {
       .limit(limit)
       .select('stats', 'mergeType', 'isMerge')
       .get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -832,10 +855,13 @@ const defaultDependencies: McpDataServiceDependencies = {
           statType => new FieldPath('stats', statType),
         ),
       );
+
     if (cursor) {
       query = query.startAfter(cursor as admin.firestore.QueryDocumentSnapshot);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -863,10 +889,13 @@ const defaultDependencies: McpDataServiceDependencies = {
       // Snapshot cursors require every explicit orderBy field, even though the
       // calendar date is internal pagination state and never part of MCP output.
       .select('calendarDate', 'kind', 'endTimeMs', 'metrics');
+
     if (cursor) {
       query = query.startAfter(cursor as admin.firestore.QueryDocumentSnapshot);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -880,12 +909,14 @@ const defaultDependencies: McpDataServiceDependencies = {
       .collection('derivedMetrics')
       .doc(metricKind)
       .get();
+
     return snapshot.exists ? snapshot.data() as Record<string, unknown> : null;
   },
   fetchDerivedSnapshotMetadataDocuments: async (uid, metricKinds) => {
     if (metricKinds.length === 0) {
       return [];
     }
+
     const snapshot = await admin.firestore()
       .collection('users')
       .doc(uid)
@@ -901,6 +932,7 @@ const defaultDependencies: McpDataServiceDependencies = {
         'payload.intensityPolicyVersion',
       )
       .get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -935,10 +967,13 @@ const defaultDependencies: McpDataServiceDependencies = {
         new FieldPath('score', 'qualifier'),
         ...SAFE_SLEEP_VITAL_KEYS.map(key => new FieldPath('vitals', key)),
       );
+
     if (cursor) {
       query = query.startAfter(cursor.endTimeMs, cursor.id);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -964,6 +999,7 @@ const defaultDependencies: McpDataServiceDependencies = {
       .limit(limit)
       .select(...readinessSleepDocumentFields(includeDailyReportFields))
       .get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -997,11 +1033,13 @@ const defaultDependencies: McpDataServiceDependencies = {
       .collection('users')
       .doc(uid)
       .collection('activities') as admin.firestore.Query;
+
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
         .where('eventStartDate', '>=', new Date(startTimeMs))
         .where('eventStartDate', '<=', new Date(endTimeMs));
     }
+
     query = query
       .orderBy('eventStartDate', 'desc')
       .orderBy(FieldPath.documentId(), 'desc')
@@ -1017,10 +1055,13 @@ const defaultDependencies: McpDataServiceDependencies = {
         ...SAFE_ACTIVITY_SUMMARY_FIELDS,
         ...(includeLocation ? SAFE_ACTIVITY_LOCATION_FIELDS : []),
       );
+
     if (cursor) {
       query = query.startAfter(new Date(cursor.timeMs), cursor.id);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1038,11 +1079,13 @@ const defaultDependencies: McpDataServiceDependencies = {
       .collection('users')
       .doc(uid)
       .collection('activities') as admin.firestore.Query;
+
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
         .where('eventStartDate', '>=', new Date(startTimeMs))
         .where('eventStartDate', '<=', new Date(endTimeMs));
     }
+
     query = query
       .orderBy('eventStartDate', 'desc')
       .orderBy(FieldPath.documentId(), 'desc')
@@ -1058,10 +1101,13 @@ const defaultDependencies: McpDataServiceDependencies = {
         ...SAFE_ACTIVITY_SUMMARY_FIELDS,
         ...SAFE_ACTIVITY_LOCATION_FIELDS,
       );
+
     if (cursor) {
       query = query.startAfter(new Date(cursor.timeMs), cursor.id);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1073,6 +1119,7 @@ const defaultDependencies: McpDataServiceDependencies = {
       : detailKind === 'jumps'
         ? 'events'
         : 'laps';
+
     const snapshot = await admin.firestore()
       .collection('users')
       .doc(uid)
@@ -1086,7 +1133,9 @@ const defaultDependencies: McpDataServiceDependencies = {
         ...(detailKind === 'jumps' ? ['startDate'] : []),
       )
       .get();
+
     const doc = snapshot.docs[0];
+
     return doc ? {
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1094,6 +1143,7 @@ const defaultDependencies: McpDataServiceDependencies = {
   },
   fetchActivityMetricDocument: async (uid, activityId, metricTypes) => {
     const persistedMetricTypes = getPersistedSportsLibMetricReadTypes(metricTypes);
+
     const snapshot = await admin.firestore()
       .collection('users')
       .doc(uid)
@@ -1106,7 +1156,9 @@ const defaultDependencies: McpDataServiceDependencies = {
         ...persistedMetricTypes.map(metricType => new FieldPath('stats', metricType)),
       )
       .get();
+
     const doc = snapshot.docs[0];
+
     return doc ? {
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1129,7 +1181,9 @@ const defaultDependencies: McpDataServiceDependencies = {
         'swimLengths',
       )
       .get();
+
     const doc = snapshot.docs[0];
+
     return doc ? {
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1144,7 +1198,9 @@ const defaultDependencies: McpDataServiceDependencies = {
       .limit(1)
       .select('originalFile', 'originalFiles')
       .get();
+
     const doc = snapshot.docs[0];
+
     return Boolean(
       doc
       && extractActivityChartSourceFiles(
@@ -1162,10 +1218,12 @@ const defaultDependencies: McpDataServiceDependencies = {
     cursor,
   ) => {
     const persistedMetricTypes = getPersistedSportsLibMetricReadTypes([metricType]);
+
     let query = admin.firestore()
       .collection('users')
       .doc(uid)
       .collection('activities') as admin.firestore.Query;
+
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
         .where('eventStartDate', '>=', new Date(startTimeMs))
@@ -1181,6 +1239,7 @@ const defaultDependencies: McpDataServiceDependencies = {
         .orderBy('eventStartDate', 'desc')
         .orderBy(FieldPath.documentId(), 'desc');
     }
+
     query = query
       .limit(limit)
       .select(
@@ -1191,10 +1250,13 @@ const defaultDependencies: McpDataServiceDependencies = {
         'type',
         ...persistedMetricTypes.map(type => new FieldPath('stats', type)),
       );
+
     if (cursor) {
       query = query.startAfter(cursor as admin.firestore.QueryDocumentSnapshot);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1203,6 +1265,7 @@ const defaultDependencies: McpDataServiceDependencies = {
   },
   fetchActivityChartContext: async (uid, eventId) => {
     const db = admin.firestore();
+
     const [eventQuerySnapshot, activitiesSnapshot] = await Promise.all([
       db.collection('users')
         .doc(uid)
@@ -1228,10 +1291,13 @@ const defaultDependencies: McpDataServiceDependencies = {
         )
         .get(),
     ]);
+
     const eventSnapshot = eventQuerySnapshot.docs[0];
+
     if (!eventSnapshot || activitiesSnapshot.empty) {
       return null;
     }
+
     return {
       event: {
         id: eventSnapshot.id,
@@ -1250,6 +1316,7 @@ const defaultDependencies: McpDataServiceDependencies = {
     maxBytes,
   ) => {
     const {bucketName, path} = resolveActivitySourceLocation(uid, eventId, sourceFile);
+
     return readStorageFileWithinLimit(
       bucketName,
       path,
@@ -1279,10 +1346,13 @@ const defaultDependencies: McpDataServiceDependencies = {
         ...(includeLocation ? ['bounds'] : []),
         ...SAFE_SUMMARY_STAT_FIELDS,
       );
+
     if (cursor) {
       query = query.startAfter(new Date(cursor.timeMs), cursor.id);
     }
+
     const snapshot = await query.get();
+
     return snapshot.docs.map(doc => ({
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1292,6 +1362,7 @@ const defaultDependencies: McpDataServiceDependencies = {
     const fields = kind === 'geometry'
       ? ['preview']
       : ['srcFileType', 'originalFile', 'originalFiles'];
+
     const snapshot = await admin.firestore()
       .collection('users')
       .doc(uid)
@@ -1300,7 +1371,9 @@ const defaultDependencies: McpDataServiceDependencies = {
       .limit(1)
       .select(...fields)
       .get();
+
     const doc = snapshot.docs[0];
+
     return doc ? {
       id: doc.id,
       data: doc.data() as Record<string, unknown>,
@@ -1308,12 +1381,14 @@ const defaultDependencies: McpDataServiceDependencies = {
   },
   downloadRouteSource: async (uid, routeId, sourceFile, maxBytes) => {
     const defaultBucket = admin.storage().bucket();
+
     const path = resolveMcpRouteSourcePath(
       uid,
       routeId,
       sourceFile,
       defaultBucket.name,
     );
+
     const chunks: Buffer[] = [];
     let bytes = 0;
     await new Promise<void>((resolve, reject) => {
@@ -1321,21 +1396,26 @@ const defaultDependencies: McpDataServiceDependencies = {
         start: 0,
         end: maxBytes,
       });
+
       stream.on('data', (chunk: Buffer | Uint8Array) => {
         const data = Buffer.from(chunk);
         bytes += data.length;
+
         if (bytes > maxBytes) {
           stream.destroy(new McpDataError(
             'query_too_large',
             'The saved route source exceeds the MCP size limit.',
           ));
+
           return;
         }
+
         chunks.push(data);
       });
       stream.once('error', reject);
       stream.once('end', resolve);
     });
+
     return Buffer.concat(chunks);
   },
   parseRouteWaypoints: async (payload, resolvedExtension) => {
@@ -1347,7 +1427,9 @@ const defaultDependencies: McpDataServiceDependencies = {
         maxOutputLengthLabel: '8MB',
       },
     );
+
     const routeFile = await parseRoutePayload(decompressed, resolvedExtension);
+
     return routeFile.getWaypoints();
   },
   forwardGeocodeLocation: query => forwardGeocodeMapbox(query),
@@ -1364,12 +1446,15 @@ function asFiniteNumber(value: unknown): number | null {
   ) {
     return null;
   }
+
   const numeric = typeof value === 'number' ? value : Number(value.trim());
+
   return Number.isFinite(numeric) ? numeric : null;
 }
 
 function asSafeOperationalTimestampMs(value: unknown): number | null {
   const numeric = asFiniteNumber(value);
+
   return numeric !== null && Number.isSafeInteger(numeric) && numeric >= 0
     ? numeric
     : null;
@@ -1377,15 +1462,19 @@ function asSafeOperationalTimestampMs(value: unknown): number | null {
 
 function asNonNegativeNumber(value: unknown): number | null {
   const numeric = asFiniteNumber(value);
+
   return numeric !== null && numeric >= 0 ? numeric : null;
 }
 
 function normalizeCalendarDate(value: unknown): string | null {
   const normalized = typeof value === 'string' ? value.trim() : '';
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
     return null;
   }
+
   const dayMs = Date.parse(`${normalized}T00:00:00.000Z`);
+
   return Number.isFinite(dayMs) && new Date(dayMs).toISOString().slice(0, 10) === normalized
     ? normalized
     : null;
@@ -1409,6 +1498,7 @@ function validateBoundedRange(startTimeMs: number, endTimeMs: number): void {
   ) {
     throw new McpDataError('invalid_request', 'A valid start and end time are required.');
   }
+
   if (endTimeMs - startTimeMs > MAX_EVENT_QUERY_RANGE_MS) {
     throw new McpDataError('query_too_large', 'The requested date range exceeds 366 days.');
   }
@@ -1420,12 +1510,14 @@ function validateOptionalBoundedRange(
 ): void {
   const hasStartTime = startTimeMs !== undefined;
   const hasEndTime = endTimeMs !== undefined;
+
   if (hasStartTime !== hasEndTime) {
     throw new McpDataError(
       'invalid_request',
       'start and end must either both be provided or both be omitted.',
     );
   }
+
   if (hasStartTime && hasEndTime) {
     validateBoundedRange(startTimeMs, endTimeMs);
   }
@@ -1435,17 +1527,21 @@ export const MCP_ACTIVITY_RELATIVE_PERIODS = [
   'today',
   'yesterday',
 ] as const;
+
 export type McpActivityRelativePeriod =
   typeof MCP_ACTIVITY_RELATIVE_PERIODS[number];
 
 export const MCP_ACTIVITY_TAG_MATCHES = ['any', 'all'] as const;
+
 export type McpActivityTagMatch = typeof MCP_ACTIVITY_TAG_MATCHES[number];
 
 function requireTimeZone(timeZone: string): string {
   const normalized = `${timeZone || ''}`.trim();
+
   if (!isValidIanaTimeZone(normalized)) {
     throw new McpDataError('invalid_timezone', 'A valid IANA timezone is required.');
   }
+
   return normalized;
 }
 
@@ -1460,15 +1556,18 @@ function deriveSleepCursorKey(uid: string, connectionId: string): Buffer {
 
 function encodeCursor(cursor: SleepCursor, uid: string, connectionId: string): string {
   const nonce = randomBytes(SLEEP_CURSOR_NONCE_BYTES);
+
   const cipher = createCipheriv(
     'aes-256-gcm',
     deriveSleepCursorKey(uid, connectionId),
     nonce,
   );
+
   const ciphertext = Buffer.concat([
     cipher.update(JSON.stringify(cursor), 'utf8'),
     cipher.final(),
   ]);
+
   return Buffer.concat([
     Buffer.from([SLEEP_CURSOR_VERSION]),
     nonce,
@@ -1485,35 +1584,45 @@ function decodeCursor(
   if (!cursor) {
     return undefined;
   }
+
   try {
     if (!/^[A-Za-z0-9_-]+$/.test(cursor)) {
       throw new Error('invalid cursor encoding');
     }
+
     const encoded = Buffer.from(cursor, 'base64url');
     const minimumLength = 1 + SLEEP_CURSOR_NONCE_BYTES + SLEEP_CURSOR_AUTH_TAG_BYTES + 1;
+
     if (encoded.length < minimumLength || encoded[0] !== SLEEP_CURSOR_VERSION) {
       throw new Error('invalid cursor envelope');
     }
+
     const nonceStart = 1;
     const authTagStart = nonceStart + SLEEP_CURSOR_NONCE_BYTES;
     const ciphertextStart = authTagStart + SLEEP_CURSOR_AUTH_TAG_BYTES;
+
     const decipher = createDecipheriv(
       'aes-256-gcm',
       deriveSleepCursorKey(uid, connectionId),
       encoded.subarray(nonceStart, authTagStart),
     );
+
     decipher.setAuthTag(encoded.subarray(authTagStart, ciphertextStart));
+
     const plaintext = Buffer.concat([
       decipher.update(encoded.subarray(ciphertextStart)),
       decipher.final(),
     ]);
+
     const parsed = JSON.parse(plaintext.toString('utf8')) as Partial<SleepCursor>;
+
     if (
       !Number.isSafeInteger(parsed.endTimeMs)
       || !isValidFirestoreDocumentId(parsed.id)
     ) {
       throw new Error('invalid cursor');
     }
+
     return {
       endTimeMs: Number(parsed.endTimeMs),
       id: parsed.id,
@@ -1543,15 +1652,18 @@ export function encodeOpaqueValue(
   connectionId: string,
 ): string {
   const nonce = randomBytes(OPAQUE_VALUE_NONCE_BYTES);
+
   const cipher = createCipheriv(
     'aes-256-gcm',
     deriveOpaqueValueKey(kind, uid, connectionId),
     nonce,
   );
+
   const ciphertext = Buffer.concat([
     cipher.update(JSON.stringify(value), 'utf8'),
     cipher.final(),
   ]);
+
   return Buffer.concat([
     Buffer.from([OPAQUE_VALUE_VERSION]),
     nonce,
@@ -1571,28 +1683,37 @@ export function decodeOpaqueValue(
     if (!encodedValue || !/^[A-Za-z0-9_-]+$/.test(encodedValue)) {
       throw new Error('invalid encoding');
     }
+
     const encoded = Buffer.from(encodedValue, 'base64url');
     const minimumLength = 1 + OPAQUE_VALUE_NONCE_BYTES + OPAQUE_VALUE_AUTH_TAG_BYTES + 2;
+
     if (encoded.length < minimumLength || encoded[0] !== OPAQUE_VALUE_VERSION) {
       throw new Error('invalid envelope');
     }
+
     const nonceStart = 1;
     const authTagStart = nonceStart + OPAQUE_VALUE_NONCE_BYTES;
     const ciphertextStart = authTagStart + OPAQUE_VALUE_AUTH_TAG_BYTES;
+
     const decipher = createDecipheriv(
       'aes-256-gcm',
       deriveOpaqueValueKey(kind, uid, connectionId),
       encoded.subarray(nonceStart, authTagStart),
     );
+
     decipher.setAuthTag(encoded.subarray(authTagStart, ciphertextStart));
+
     const plaintext = Buffer.concat([
       decipher.update(encoded.subarray(ciphertextStart)),
       decipher.final(),
     ]);
+
     const parsed = JSON.parse(plaintext.toString('utf8')) as unknown;
+
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('invalid payload');
     }
+
     return parsed as Record<string, unknown>;
   } catch {
     throw new McpDataError('invalid_request', `The ${fieldLabel} is invalid.`);
@@ -1607,6 +1728,7 @@ function decodeRouteListCursor(
   if (!cursor) {
     return undefined;
   }
+
   const parsed = decodeOpaqueValue(
     'route_cursor',
     cursor,
@@ -1614,10 +1736,13 @@ function decodeRouteListCursor(
     input.connectionId,
     'pagination cursor',
   ) as unknown as Partial<RouteListCursor>;
+
   const cursorActivityTypesHash = parsed.activityTypesHash
     ?? buildActivityTypesHash([]);
+
   const cursorSearchHash = parsed.searchHash
     ?? buildRouteSearchHash(null);
+
   if (
     !Number.isSafeInteger(parsed.timeMs)
     || !isValidFirestoreDocumentId(parsed.id)
@@ -1628,6 +1753,7 @@ function decodeRouteListCursor(
   ) {
     throw new McpDataError('invalid_request', 'The pagination cursor is invalid.');
   }
+
   return {
     timeMs: Number(parsed.timeMs),
     id: parsed.id,
@@ -1656,6 +1782,7 @@ function decodeNearbyCursor(
   if (!cursor) {
     return undefined;
   }
+
   const parsed = decodeOpaqueValue(
     kind,
     cursor,
@@ -1663,6 +1790,7 @@ function decodeNearbyCursor(
     connectionId,
     'pagination cursor',
   ) as unknown as Partial<NearbyCursor>;
+
   if (
     !Number.isSafeInteger(parsed.timeMs)
     || !isValidFirestoreDocumentId(parsed.id)
@@ -1670,6 +1798,7 @@ function decodeNearbyCursor(
   ) {
     throw new McpDataError('invalid_request', 'The pagination cursor is invalid.');
   }
+
   return {
     timeMs: Number(parsed.timeMs),
     id: parsed.id,
@@ -1710,6 +1839,7 @@ function resolveActivityTagFilters(
   if (requestedTags === undefined) {
     return [];
   }
+
   if (
     !Array.isArray(requestedTags)
     || requestedTags.length === 0
@@ -1720,11 +1850,14 @@ function resolveActivityTagFilters(
       `Choose between 1 and ${EVENT_TAG_LIMIT} event tags when filtering activities.`,
     );
   }
+
   const normalizedTags = requestedTags.map((requestedTag) => {
     if (typeof requestedTag !== 'string') {
       throw new McpDataError('invalid_request', 'Each event tag must be text.');
     }
+
     const normalizedTag = requestedTag.trim().replace(/\s+/g, ' ');
+
     if (
       normalizedTag.length === 0
       || normalizedTag.length > EVENT_TAG_MAX_LENGTH
@@ -1734,8 +1867,10 @@ function resolveActivityTagFilters(
         `Each event tag must contain between 1 and ${EVENT_TAG_MAX_LENGTH} characters.`,
       );
     }
+
     return normalizedTag;
   });
+
   return [...new Map(normalizedTags.map(tag => [tag.toLowerCase(), tag])).values()];
 }
 
@@ -1743,9 +1878,11 @@ function resolveActivityTagMatch(
   requestedMatch: McpActivityTagMatch | undefined,
 ): McpActivityTagMatch {
   const match = requestedMatch ?? 'any';
+
   if (!MCP_ACTIVITY_TAG_MATCHES.includes(match)) {
     throw new McpDataError('invalid_request', 'Tag matching must be any or all.');
   }
+
   return match;
 }
 
@@ -1769,8 +1906,10 @@ function activityTagsMatch(
   if (requestedTags.length === 0) {
     return true;
   }
+
   const available = new Set(activityTags.map(tag => tag.toLowerCase()));
   const matches = requestedTags.map(tag => available.has(tag.toLowerCase()));
+
   return match === 'all' ? matches.every(Boolean) : matches.some(Boolean);
 }
 
@@ -1800,6 +1939,7 @@ function decodeActivityListCursor(
   if (!cursor) {
     return undefined;
   }
+
   const parsed = decodeOpaqueValue(
     binding.kind,
     cursor,
@@ -1807,15 +1947,19 @@ function decodeActivityListCursor(
     input.connectionId,
     'pagination cursor',
   ) as unknown as Partial<ActivityListCursor>;
+
   const cursorStartTimeMs = parsed.startTimeMs ?? null;
   const cursorEndTimeMs = parsed.endTimeMs ?? null;
+
   const cursorActivityTypesHash = parsed.activityTypesHash
     ?? buildActivityTypesHash([]);
+
   const cursorRelativePeriod = parsed.relativePeriod ?? null;
   const cursorTimeZone = parsed.timeZone ?? null;
   const requestedRelativePeriod = input.relativePeriod ?? null;
   const requestedTimeZone = input.timeZone ?? null;
   const relativeCursor = requestedRelativePeriod !== null;
+
   if (
     !Number.isSafeInteger(parsed.timeMs)
     || !isValidFirestoreDocumentId(parsed.id)
@@ -1850,6 +1994,7 @@ function decodeActivityListCursor(
   ) {
     throw new McpDataError('invalid_request', 'The pagination cursor is invalid.');
   }
+
   return {
     cursor: {
       timeMs: Number(parsed.timeMs),
@@ -1896,12 +2041,14 @@ function decodeActivityReference(
     connectionId,
     'activity reference',
   );
+
   if (
     !isValidFirestoreDocumentId(parsed.activityId)
     || !isValidFirestoreDocumentId(parsed.eventId)
   ) {
     throw new McpDataError('invalid_request', 'The activity reference is invalid.');
   }
+
   return {
     activityId: parsed.activityId,
     eventId: parsed.eventId,
@@ -1920,9 +2067,11 @@ function decodeRouteReference(
     connectionId,
     'route reference',
   );
+
   if (!isValidFirestoreDocumentId(parsed.routeId)) {
     throw new McpDataError('invalid_request', 'The route reference is invalid.');
   }
+
   return {
     routeId: parsed.routeId,
   };
@@ -1938,6 +2087,7 @@ function decodeActivityDetailOffset(
   if (!cursor) {
     return 0;
   }
+
   const parsed = decodeOpaqueValue(
     'activity_detail_cursor',
     cursor,
@@ -1945,6 +2095,7 @@ function decodeActivityDetailOffset(
     connectionId,
     'pagination cursor',
   ) as unknown as Partial<ActivityDetailCursor>;
+
   if (
     parsed.activityId !== reference.activityId
     || parsed.detailKind !== detailKind
@@ -1954,6 +2105,7 @@ function decodeActivityDetailOffset(
   ) {
     throw new McpDataError('invalid_request', 'The pagination cursor is invalid.');
   }
+
   return Number(parsed.offset);
 }
 
@@ -1974,16 +2126,20 @@ function encodeActivityDetailOffset(
 function asTimestampMs(value: unknown): number | null {
   if (value instanceof Date) {
     const time = value.getTime();
+
     return Number.isFinite(time) ? time : null;
   }
+
   if (
     value
     && typeof value === 'object'
     && typeof (value as { toMillis?: unknown }).toMillis === 'function'
   ) {
     const time = Number((value as { toMillis: () => unknown }).toMillis());
+
     return Number.isFinite(time) ? time : null;
   }
+
   return asFiniteNumber(value);
 }
 
@@ -1992,15 +2148,18 @@ function asActivityRelativeTimestampMs(
   activityStartTimeMs: number | null,
 ): number | null {
   const timestamp = asNonNegativeNumber(value);
+
   if (timestamp === null) {
     return null;
   }
+
   const elapsedTimeMs = timestamp < 1_000_000_000
     ? timestamp * 1_000
     : activityStartTimeMs === null
       ? null
       : (timestamp < 1_000_000_000_000 ? timestamp * 1_000 : timestamp)
         - activityStartTimeMs;
+
   return elapsedTimeMs !== null
     && elapsedTimeMs >= 0
     && Number.isSafeInteger(elapsedTimeMs)
@@ -2010,10 +2169,13 @@ function asActivityRelativeTimestampMs(
 
 function asIsoTimestamp(value: number): string | null {
   const date = new Date(value);
+
   if (!Number.isFinite(date.getTime())) {
     return null;
   }
+
   const isoTimestamp = date.toISOString();
+
   return isoTimestamp.length === 24 ? isoTimestamp : null;
 }
 
@@ -2023,6 +2185,7 @@ function asBoundedString(
   pattern?: RegExp,
 ): string | null {
   const normalized = typeof value === 'string' ? value.trim() : '';
+
   if (
     !normalized
     || normalized.length > maximumLength
@@ -2030,27 +2193,32 @@ function asBoundedString(
   ) {
     return null;
   }
+
   return normalized;
 }
 
 function asSafeInteger(value: unknown): number | null {
   const numeric = asNonNegativeNumber(value);
+
   return numeric !== null && Number.isSafeInteger(numeric) ? numeric : null;
 }
 
 function asLatitude(value: unknown): number | null {
   const numeric = asFiniteNumber(value);
+
   return numeric !== null && numeric >= -90 && numeric <= 90 ? numeric : null;
 }
 
 function asLongitude(value: unknown): number | null {
   const numeric = asFiniteNumber(value);
+
   return numeric !== null && numeric >= -180 && numeric <= 180 ? numeric : null;
 }
 
 function measureJsonBytes(value: unknown, message: string): number {
   try {
     const serialized = JSON.stringify(value);
+
     return Buffer.byteLength(typeof serialized === 'string' ? serialized : 'null', 'utf8');
   } catch {
     throw new McpDataError('query_too_large', message);
@@ -2088,15 +2256,19 @@ function projectActivityStats(value: unknown, activityType?: unknown): SafeActiv
   const rawStats = value && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
+
   const stats = canonicalizePersistedSportsLibStats(
     rawStats,
     activityType === undefined || activityType === null ? [] : [activityType],
   );
+
   const resolvedActivityType = typeof activityType === 'string'
     ? ActivityTypesHelper.resolveActivityType(activityType)
     : null;
+
   const usesStrokeRate = resolvedActivityType !== null
     && ActivityTypesHelper.usesStrokeRate(resolvedActivityType);
+
   return {
     durationSeconds: asNonNegativeNumber(stats[DataDuration.type]),
     distanceMeters: asNonNegativeNumber(stats[DataDistance.type]),
@@ -2122,9 +2294,11 @@ function projectPosition(value: unknown): SafePosition | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const position = value as Record<string, unknown>;
   const latitudeDegrees = asLatitude(position.latitudeDegrees);
   const longitudeDegrees = asLongitude(position.longitudeDegrees);
+
   return latitudeDegrees !== null && longitudeDegrees !== null
     ? { latitudeDegrees, longitudeDegrees }
     : null;
@@ -2132,9 +2306,11 @@ function projectPosition(value: unknown): SafePosition | null {
 
 function normalizeActivityType(value: unknown): string | null {
   const candidate = asBoundedString(value, 120);
+
   if (!candidate) {
     return null;
   }
+
   return ActivityTypesHelper.resolveActivityType(candidate) || null;
 }
 
@@ -2142,14 +2318,17 @@ function normalizeActivityTypes(value: unknown): string[] {
   if (!Array.isArray(value)) {
     return [];
   }
+
   return [...new Set(value.flatMap((candidate) => {
     const activityType = normalizeActivityType(candidate);
+
     return activityType ? [activityType] : [];
   }))].slice(0, 20);
 }
 
 function toAppUrl(baseUrl: string, path: string): string {
   const base = new URL(baseUrl);
+
   if (
     !['https:', 'http:'].includes(base.protocol)
     || base.username
@@ -2157,6 +2336,7 @@ function toAppUrl(baseUrl: string, path: string): string {
   ) {
     throw new Error('Invalid MCP application base URL.');
   }
+
   return new URL(path, `${base.origin}/`).toString();
 }
 
@@ -2164,11 +2344,13 @@ function projectBounds(value: unknown): RouteBounds | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const bounds = value as Record<string, unknown>;
   const minLatitudeDegrees = asLatitude(bounds.minLatitudeDegrees);
   const maxLatitudeDegrees = asLatitude(bounds.maxLatitudeDegrees);
   const minLongitudeDegrees = asLongitude(bounds.minLongitudeDegrees);
   const maxLongitudeDegrees = asLongitude(bounds.maxLongitudeDegrees);
+
   if (
     minLatitudeDegrees === null
     || maxLatitudeDegrees === null
@@ -2179,6 +2361,7 @@ function projectBounds(value: unknown): RouteBounds | null {
   ) {
     return null;
   }
+
   return {
     minLatitudeDegrees,
     maxLatitudeDegrees,
@@ -2191,9 +2374,11 @@ function projectLap(value: unknown, index: number, activityType?: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const lap = value as Record<string, unknown>;
   const startTimeMs = asTimestampMs(lap.startDate);
   const endTimeMs = asTimestampMs(lap.endDate);
+
   if (
     startTimeMs === null
     || endTimeMs === null
@@ -2201,6 +2386,7 @@ function projectLap(value: unknown, index: number, activityType?: unknown) {
   ) {
     return null;
   }
+
   return {
     index,
     lapNumber: asSafeInteger(lap.lapId),
@@ -2224,16 +2410,22 @@ function projectJump(
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const event = (value as Record<string, unknown>)[DataJumpEvent.type];
+
   if (!event || typeof event !== 'object' || Array.isArray(event)) {
     return null;
   }
+
   const rawEvent = event as Record<string, unknown>;
   const jumpData = rawEvent.jumpData;
+
   if (!jumpData || typeof jumpData !== 'object' || Array.isArray(jumpData)) {
     return null;
   }
+
   const rawJump = jumpData as Record<string, unknown>;
+
   // Current Sports Lib FIT imports persist elapsed seconds. Historical JSON
   // can also contain epoch seconds or milliseconds, so normalize every form
   // to one activity-relative millisecond offset at the MCP boundary.
@@ -2241,11 +2433,14 @@ function projectJump(
     rawEvent.timestamp,
     activityStartTimeMs,
   );
+
   const distanceMeters = asNonNegativeNumber(rawJump.distance);
   const score = asNonNegativeNumber(rawJump.score);
+
   if (timestampMs === null || distanceMeters === null || score === null) {
     return null;
   }
+
   return {
     index,
     timestampMs,
@@ -2267,9 +2462,11 @@ function projectSwimLength(value: unknown, index: number) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const length = value as Record<string, unknown>;
   const startTimeMs = asTimestampMs(length.startDate);
   const endTimeMs = asTimestampMs(length.endDate);
+
   if (
     startTimeMs === null
     || endTimeMs === null
@@ -2277,6 +2474,7 @@ function projectSwimLength(value: unknown, index: number) {
   ) {
     return null;
   }
+
   return {
     index,
     sourceIndex: asSafeInteger(length.index),
@@ -2306,10 +2504,12 @@ function projectRoutePreviewDetails(value: unknown) {
       'Route preview geometry is not available.',
     );
   }
+
   const preview = value as Record<string, unknown>;
   const sourcePointCount = asSafeInteger(preview.sourcePointCount);
   const pointCount = asSafeInteger(preview.pointCount);
   const segments = Array.isArray(preview.segments) ? preview.segments : [];
+
   if (
     preview.version !== 1
     || preview.encoding !== 'polyline5'
@@ -2330,22 +2530,28 @@ function projectRoutePreviewDetails(value: unknown) {
         : 'Route preview geometry is not available.',
     );
   }
+
   const declaredSegmentPointCount = segments.reduce((sum, candidate) => {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
       return Number.NaN;
     }
+
     const segmentPointCount = asSafeInteger(
       (candidate as Record<string, unknown>).pointCount,
     );
+
     return segmentPointCount === null ? Number.NaN : sum + segmentPointCount;
   }, 0);
+
   const declaredSegmentSourcePointCount = segments.reduce((sum, candidate) => {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
       return Number.NaN;
     }
+
     const segment = candidate as Record<string, unknown>;
     const segmentSourcePointCount = asSafeInteger(segment.sourcePointCount);
     const segmentPointCount = asSafeInteger(segment.pointCount);
+
     return (
       segmentSourcePointCount === null
       || segmentPointCount === null
@@ -2354,6 +2560,7 @@ function projectRoutePreviewDetails(value: unknown) {
       ? Number.NaN
       : sum + segmentSourcePointCount;
   }, 0);
+
   if (
     !Number.isSafeInteger(declaredSegmentPointCount)
     || declaredSegmentPointCount !== pointCount
@@ -2366,6 +2573,7 @@ function projectRoutePreviewDetails(value: unknown) {
       'Route preview geometry is not available.',
     );
   }
+
   const projectedSegments: Array<{
     segmentIndex: number;
     activityType: string | null;
@@ -2376,14 +2584,17 @@ function projectRoutePreviewDetails(value: unknown) {
     endPosition: SpatialPosition;
     encodedPolyline: string;
   }> = [];
+
   const decodedSegments: SpatialPosition[][] = [];
   segments.forEach((candidate, segmentIndex) => {
     if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
       return;
     }
+
     const segment = candidate as Record<string, unknown>;
     const segmentSourcePointCount = asSafeInteger(segment.sourcePointCount);
     const segmentPointCount = asSafeInteger(segment.pointCount);
+
     const encodedPolyline = segmentPointCount === null
       ? null
       : asBoundedString(
@@ -2391,15 +2602,18 @@ function projectRoutePreviewDetails(value: unknown) {
           Math.min(MAX_ROUTE_PREVIEW_BYTES, segmentPointCount * 12),
           /^[\x3f-\x7e]+$/,
         );
+
     const encodedPointCountMatches = encodedPolyline !== null
       && segmentPointCount !== null
       && hasExactEncodedPolylinePointCount(
         encodedPolyline,
         segmentPointCount,
       );
+
     const decoded = encodedPointCountMatches
       ? decodeRoutePolyline5(encodedPolyline)
       : [];
+
     if (
       !encodedPolyline
       || !encodedPointCountMatches
@@ -2411,6 +2625,7 @@ function projectRoutePreviewDetails(value: unknown) {
     ) {
       return;
     }
+
     projectedSegments.push({
       segmentIndex,
       activityType: normalizeActivityType(segment.activityType),
@@ -2423,12 +2638,14 @@ function projectRoutePreviewDetails(value: unknown) {
     });
     decodedSegments.push(decoded);
   });
+
   if (projectedSegments.length !== segments.length) {
     throw new McpDataError(
       'detail_not_available',
       'Route preview geometry is not available.',
     );
   }
+
   const projected = {
     version: 1 as const,
     encoding: 'polyline5' as const,
@@ -2438,11 +2655,13 @@ function projectRoutePreviewDetails(value: unknown) {
     bounds: projectBounds(preview.bounds),
     segments: projectedSegments,
   };
+
   requireJsonBudget(
     projected,
     MAX_ROUTE_PREVIEW_BYTES,
     'Route preview geometry exceeds the MCP response limit.',
   );
+
   return {
     geometry: projected,
     decodedSegments,
@@ -2456,30 +2675,39 @@ function hasExactEncodedPolylinePointCount(
   const expectedComponentCount = expectedPointCount * 2;
   let componentCount = 0;
   let index = 0;
+
   while (index < encodedPolyline.length) {
     let componentComplete = false;
+
     for (let chunkCount = 0; chunkCount < 6; chunkCount += 1) {
       if (index >= encodedPolyline.length) {
         return false;
       }
+
       const chunk = encodedPolyline.charCodeAt(index) - 63;
       index += 1;
+
       if (chunk < 0 || chunk > 63) {
         return false;
       }
+
       if (chunk < 0x20) {
         componentComplete = true;
         break;
       }
     }
+
     if (!componentComplete) {
       return false;
     }
+
     componentCount += 1;
+
     if (componentCount > expectedComponentCount) {
       return false;
     }
   }
+
   return componentCount === expectedComponentCount;
 }
 
@@ -2491,12 +2719,15 @@ function projectRouteWaypoint(value: unknown, index: number) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const waypoint = value as Record<string, unknown>;
   const latitudeDegrees = asLatitude(waypoint.latitudeDegrees);
   const longitudeDegrees = asLongitude(waypoint.longitudeDegrees);
+
   if (latitudeDegrees === null || longitudeDegrees === null) {
     return null;
   }
+
   return {
     index,
     latitudeDegrees,
@@ -2520,10 +2751,12 @@ function getPrimaryRouteSource(
       && typeof (candidate as { path?: unknown }).path === 'string'
       && Boolean((candidate as { path: string }).path.trim())
     ));
+
     if (source) {
       return source as OriginalRouteFileMetaData;
     }
   }
+
   if (
     data.originalFile
     && typeof data.originalFile === 'object'
@@ -2533,6 +2766,7 @@ function getPrimaryRouteSource(
   ) {
     return data.originalFile as OriginalRouteFileMetaData;
   }
+
   return null;
 }
 
@@ -2574,10 +2808,13 @@ function resolveTimeInterval(interval: string): TimeIntervals {
     semesterly: TimeIntervals.Semesterly,
     yearly: TimeIntervals.Yearly,
   };
+
   const resolved = intervals[`${interval || ''}`.toLowerCase()];
+
   if (resolved === undefined) {
     throw new McpDataError('invalid_request', 'Unsupported date interval.');
   }
+
   return resolved;
 }
 
@@ -2601,19 +2838,24 @@ function aggregateMeasurementBucket(
   aggregation: McpMeasurementAggregation,
 ): number {
   const values = measurements.map(measurement => measurement.value);
+
   switch (aggregation) {
     case 'median': {
       const sorted = [...values].sort((left, right) => left - right);
       const middle = Math.floor(sorted.length / 2);
+
       if (sorted.length % 2 !== 0) {
         return sorted[middle];
       }
+
       const lower = sorted[middle - 1];
       const upper = sorted[middle];
+
       return lower < 0 && upper > 0
         ? (lower + upper) / 2
         : lower + ((upper - lower) / 2);
     }
+
     case 'average':
       return values.reduce((average, value, index) => (
         average + ((value - average) / (index + 1))
@@ -2645,6 +2887,7 @@ function buildMeasurementPoints(
       timeInterval,
       timeZone,
     );
+
     const bucket = buckets.get(bucketStartTimeMs) || [];
     bucket.push(measurement);
     buckets.set(bucketStartTimeMs, bucket);
@@ -2666,11 +2909,14 @@ function resolveActivityTypes(activityTypes: readonly string[] | undefined): Act
       'At most 20 activity types can be requested.',
     );
   }
+
   return (activityTypes || []).map((activityType) => {
     const resolved = ActivityTypesHelper.resolveActivityType(activityType);
+
     if (!resolved) {
       throw new McpDataError('invalid_request', `Unknown activity type: ${activityType}`);
     }
+
     return resolved;
   });
 }
@@ -2690,12 +2936,15 @@ function resolveWorkflowActivityTypes(
 ): ActivityTypes[] {
   // Keep the explicit input validation even for internal callers.
   const explicit = resolveActivityTypes(explicitTypes);
+
   if (!discipline) return [...new Set(explicit)];
   const types = getTrainingSportDefinition(discipline)?.contexts.flatMap(context => context.activityTypes) ?? [];
   const canonical = [...new Set(types.flatMap(type => ActivityTypesHelper.resolveActivityType(type) || []))];
+
   if (!canonical.length) {
     throw new McpDataError('invalid_request', 'The workflow activity family has no supported canonical sports.');
   }
+
   return canonical;
 }
 
@@ -2704,44 +2953,54 @@ function resolveRankingActivityTypes(
   activityGroup: string | undefined,
 ): string[] {
   const resolved = resolveCanonicalActivityTypes(activityTypes);
+
   if (activityGroup === undefined) {
     return resolved;
   }
+
   const normalizedGroup = `${activityGroup}`.trim();
+
   const group = ActivityTypesHelper.getActivityTypeGroupsAsUniqueArray()
     .find(candidate => candidate === normalizedGroup);
+
   if (!group) {
     throw new McpDataError(
       'invalid_request',
       `Unknown activity group: ${normalizedGroup}`,
     );
   }
+
   const groupActivityTypes = ActivityTypesHelper
     .getActivityTypesForActivityGroup(group)
     .map(String);
+
   if (groupActivityTypes.length === 0) {
     throw new McpDataError(
       'invalid_request',
       `Activity group has no canonical activity types: ${normalizedGroup}`,
     );
   }
+
   const combined = [
     ...new Set([
       ...resolved,
       ...groupActivityTypes,
     ]),
   ].sort();
+
   return combined;
 }
 
 function normalizeRouteSearch(search: string | undefined): string | null {
   const normalized = `${search || ''}`.trim().toLowerCase();
+
   if (normalized.length > 120) {
     throw new McpDataError(
       'invalid_request',
       'Route search text must not exceed 120 characters.',
     );
   }
+
   return normalized || null;
 }
 
@@ -2753,6 +3012,7 @@ function resolveRouteListQuery(input: ListRoutesInput, discipline?: TrainingSpor
     activityTypes: resolveWorkflowActivityTypes(input.activityTypes, discipline).map(String).sort(),
     search: normalizeRouteSearch(input.search),
   };
+
   return {
     cursor: decodeRouteListCursor(input.cursor, input, query),
     query,
@@ -2773,27 +3033,32 @@ function resolveRelativeActivityRange(
       'The current activity date could not be resolved.',
     );
   }
+
   const todayStartTimeMs = resolveDateAggregationBucketStart(
     new Date(nowTimeMs),
     TimeIntervals.Daily,
     timeZone,
   );
+
   if (relativePeriod === 'yesterday') {
     const startTimeMs = resolveDateAggregationBucketStart(
       new Date(todayStartTimeMs - 1),
       TimeIntervals.Daily,
       timeZone,
     );
+
     return {
       startTimeMs,
       endTimeMs: todayStartTimeMs - 1,
     };
   }
+
   const nextDayStartTimeMs = resolveDateAggregationBucketStart(
     new Date(todayStartTimeMs + RELATIVE_DAY_FORWARD_PROBE_MS),
     TimeIntervals.Daily,
     timeZone,
   );
+
   return {
     startTimeMs: todayStartTimeMs,
     endTimeMs: nextDayStartTimeMs - 1,
@@ -2813,6 +3078,7 @@ function resolveActivityListQuery(
 } {
   const activityTypes = resolveCanonicalActivityTypes(input.activityTypes);
   const relativePeriod = input.relativePeriod ?? null;
+
   if (
     relativePeriod !== null
     && !MCP_ACTIVITY_RELATIVE_PERIODS.includes(relativePeriod)
@@ -2822,6 +3088,7 @@ function resolveActivityListQuery(
       'relativePeriod must be today or yesterday.',
     );
   }
+
   if (
     relativePeriod !== null
     && (input.startTimeMs !== undefined || input.endTimeMs !== undefined)
@@ -2831,15 +3098,18 @@ function resolveActivityListQuery(
       'relativePeriod cannot be combined with start or end.',
     );
   }
+
   if (relativePeriod === null && input.timeZone !== undefined) {
     throw new McpDataError(
       'invalid_request',
       'timeZone is allowed only with relativePeriod.',
     );
   }
+
   const timeZone = relativePeriod === null
     ? null
     : requireTimeZone(input.timeZone || '');
+
   if (relativePeriod === null) {
     validateOptionalBoundedRange(input.startTimeMs, input.endTimeMs);
   }
@@ -2854,9 +3124,11 @@ function resolveActivityListQuery(
     activityTypes,
     cursorBinding,
   );
+
   if (decoded) {
     return decoded;
   }
+
   if (relativePeriod !== null && timeZone !== null) {
     return {
       query: {
@@ -2871,6 +3143,7 @@ function resolveActivityListQuery(
       },
     };
   }
+
   return {
     query: {
       startTimeMs: input.startTimeMs,
@@ -2886,7 +3159,9 @@ function eventMatchesActivityFilter(event: EventStatAggregationEvent, activityTy
   if (!activityTypes.length) {
     return true;
   }
+
   const eventActivityTypes = event.getActivityTypesAsArray?.() || [];
+
   return activityTypes.some(activityType => eventActivityTypes.includes(activityType));
 }
 
@@ -2906,26 +3181,32 @@ function buildMetricAggregationEventJson(
   metricTypes: readonly string[],
 ): { json: EventJSONInterface; stats: ReadonlyMap<string, DataInterface> } {
   const instances = new Map<string, DataInterface>();
+
   const rawStats = data.stats && typeof data.stats === 'object' && !Array.isArray(data.stats)
     ? data.stats as Record<string, unknown>
     : {};
+
   const selectedStats = Object.fromEntries(
     [...new Set([
       ...getPersistedSportsLibMetricReadTypes(metricTypes),
       DataActivityTypes.type,
     ])].flatMap((type) => {
       const value = rawStats[type];
+
       if (value === undefined) {
         return [];
       }
+
       try {
         instances.set(type, DynamicDataLoader.getDataInstanceFromDataType(type, value));
+
         return [[type, value]];
       } catch {
         return [];
       }
     }),
   );
+
   const stats = canonicalizePersistedSportsLibStats(
     selectedStats,
     getPersistedEventActivityTypes(selectedStats),
@@ -2934,6 +3215,7 @@ function buildMetricAggregationEventJson(
   // Compatibility renames need their canonical class; ordinary selected instances are reused.
   const canonicalInstances = new Map(Object.entries(stats).map(([type, value]) => [type,
     instances.get(type) || DynamicDataLoader.getDataInstanceFromDataType(type, value)]));
+
   return { stats: canonicalInstances, json: {
     ...data, stats, activities: [], powerCurve: null,
   } as unknown as EventJSONInterface };
@@ -2946,6 +3228,7 @@ function measureStatsWork(data: Record<string, unknown>): {
 } {
   const stats = data.stats;
   let serialized: string;
+
   try {
     const encoded = JSON.stringify(stats ?? null);
     serialized = typeof encoded === 'string' ? encoded : 'null';
@@ -2955,6 +3238,7 @@ function measureStatsWork(data: Record<string, unknown>): {
       'The query contains event stats that cannot be processed safely.',
     );
   }
+
   return {
     byteLength: Buffer.byteLength(serialized, 'utf8'),
     entryCount: stats && typeof stats === 'object' && !Array.isArray(stats)
@@ -2978,6 +3262,7 @@ async function fetchBoundedEventDocuments(
       EVENT_QUERY_PAGE_SIZE,
       MAX_EVENT_QUERY_DOCUMENTS + 1 - documents.length,
     );
+
     const page = await dependencies.fetchEventDocuments(
       input.uid,
       input.startTimeMs,
@@ -2986,6 +3271,7 @@ async function fetchBoundedEventDocuments(
       pageLimit,
       cursor,
     );
+
     if (page.length > pageLimit) {
       throw new McpDataError(
         'query_too_large',
@@ -2997,6 +3283,7 @@ async function fetchBoundedEventDocuments(
       const work = measureStatsWork(document.data);
       statsBytes += work.byteLength;
       statEntries += work.entryCount;
+
       if (
         statsBytes > MAX_EVENT_QUERY_STATS_BYTES
         || statEntries > MAX_EVENT_QUERY_STAT_ENTRIES
@@ -3006,10 +3293,12 @@ async function fetchBoundedEventDocuments(
           'The query contains too much event metric data. Narrow the date range.',
         );
       }
+
       documents.push({
         id: document.id,
         data: document.data,
       });
+
       if (documents.length > MAX_EVENT_QUERY_DOCUMENTS) {
         throw new McpDataError(
           'query_too_large',
@@ -3021,7 +3310,9 @@ async function fetchBoundedEventDocuments(
     if (page.length < pageLimit) {
       return documents;
     }
+
     cursor = page[page.length - 1]?.cursor;
+
     if (cursor === undefined) {
       throw new Error('The MCP event query page did not provide a pagination cursor.');
     }
@@ -3051,6 +3342,7 @@ async function fetchBoundedHealthMeasurementDocuments(
       HEALTH_MEASUREMENT_QUERY_PAGE_SIZE,
       MAX_EVENT_QUERY_DOCUMENTS + 1 - documents.length,
     );
+
     const page = await dependencies.fetchHealthSourceRecordDocuments(
       input.uid,
       HEALTH_METRIC_IDS.BodyWeight,
@@ -3059,14 +3351,17 @@ async function fetchBoundedHealthMeasurementDocuments(
       pageLimit,
       cursor,
     );
+
     if (page.length > pageLimit) {
       throw new McpDataError(
         'query_too_large',
         `The query matches more than ${MAX_EVENT_QUERY_DOCUMENTS} measurements. Narrow the date range.`,
       );
     }
+
     for (const document of page) {
       let serializedMetrics: string;
+
       try {
         serializedMetrics = JSON.stringify(document.data.metrics ?? null) || 'null';
       } catch {
@@ -3075,14 +3370,18 @@ async function fetchBoundedHealthMeasurementDocuments(
           'The query contains Health measurements that cannot be processed safely.',
         );
       }
+
       metricBytes += Buffer.byteLength(serializedMetrics, 'utf8');
+
       if (metricBytes > MAX_HEALTH_MEASUREMENT_QUERY_BYTES) {
         throw new McpDataError(
           'query_too_large',
           'The query contains too much Health measurement data. Narrow the date range.',
         );
       }
+
       documents.push({ id: document.id, data: document.data });
+
       if (documents.length > MAX_EVENT_QUERY_DOCUMENTS) {
         throw new McpDataError(
           'query_too_large',
@@ -3090,10 +3389,13 @@ async function fetchBoundedHealthMeasurementDocuments(
         );
       }
     }
+
     if (page.length < pageLimit) {
       return documents;
     }
+
     cursor = page[page.length - 1]?.cursor;
+
     if (!cursor) {
       throw new McpDataError(
         'query_too_large',
@@ -3101,6 +3403,7 @@ async function fetchBoundedHealthMeasurementDocuments(
       );
     }
   }
+
   throw new McpDataError(
     'query_too_large',
     `The query matches more than ${MAX_EVENT_QUERY_DOCUMENTS} measurements. Narrow the date range.`,
@@ -3197,6 +3500,7 @@ function resolveMetricSelectors(
       `Choose between 1 and ${MAX_MULTI_METRIC_SELECTORS} metric selections.`,
     );
   }
+
   const resolved = selectors.map((selector) => {
     if (
       !selector
@@ -3208,19 +3512,24 @@ function resolveMetricSelectors(
         'Each metric selection must identify a supported numeric Sports Lib type.',
       );
     }
+
     const metric = resolveSportsLibNumericMetric(selector.metric);
+
     if (!metric || isFirstClassMcpMeasurementMetric(metric.type)) {
       throw new McpDataError(
         'invalid_metric',
         'Each metric selection must identify a supported numeric Sports Lib type.',
       );
     }
+
     resolveValueType(selector.aggregation);
+
     return {
       metric,
       aggregation: selector.aggregation,
     };
   });
+
   return [...new Map(resolved.map(selector => [
     `${selector.metric.type}\0${selector.aggregation}`,
     selector,
@@ -3236,9 +3545,11 @@ async function querySelectedMetrics(
   const timeZone = requireTimeZone(input.timeZone);
   const selectors = resolveMetricSelectors(input.metrics);
   const activityTypes = resolveWorkflowActivityTypes(input.activityTypes, discipline);
+
   const metricTypes = [...new Set(
     selectors.map(selector => selector.metric.type),
   )];
+
   const docs = await fetchBoundedEventDocuments(
     dependencies,
     input,
@@ -3247,19 +3558,24 @@ async function querySelectedMetrics(
       DataActivityTypes.type,
     ],
   );
+
   const events = docs.flatMap((doc) => {
     if (isBenchmarkEventForTrainingMetrics(doc.data)) {
       return [];
     }
+
     try {
       const selected = buildMetricAggregationEventJson(doc.data, metricTypes);
       const event = dependencies.importEvent(selected.json, doc.id, selected.stats);
+
       return eventMatchesActivityFilter(event, activityTypes) ? [event] : [];
     } catch {
       return [];
     }
   });
+
   const aggregationContext = new EventStatAggregationContext();
+
   const results = selectors.map(selector => ({
     metric: selector.metric,
     matchedEventCount: events.length,
@@ -3271,14 +3587,17 @@ async function querySelectedMetrics(
       timeZone,
     }, undefined, aggregationContext),
   }));
+
   const result = {
     results,
   };
+
   requireJsonBudget(
     result,
     MAX_MULTI_METRIC_RESPONSE_BYTES,
     'The multi-metric query exceeds the MCP response limit.',
   );
+
   return result;
 }
 
@@ -3329,8 +3648,10 @@ function selectPublicTrainingDisciplineRows<T extends { discipline: unknown }>(
 ): T[] | null {
   const selected = PUBLIC_TRAINING_DISCIPLINES.map((discipline) => {
     const matches = rows.filter(row => row.discipline === discipline);
+
     return matches.length === 1 ? matches[0] : null;
   });
+
   return selected.some(row => row === null) ? null : selected as T[];
 }
 
@@ -3351,13 +3672,17 @@ function projectTrainingSummaryWindowForMcp(
 
 function projectTrainingSummaryForMcp(payload: unknown): unknown {
   const source = payload as Partial<DerivedTrainingSummaryMetricPayload>;
+
   if (!Array.isArray(source.disciplines)) {
     return null;
   }
+
   const disciplines = selectPublicTrainingDisciplineRows(source.disciplines);
+
   if (!disciplines) {
     return null;
   }
+
   return {
     dayBoundary: source.dayBoundary,
     asOfDayMs: source.asOfDayMs,
@@ -3379,6 +3704,7 @@ function projectExplanationSportLoadsForMcp(
 ) {
   const internalOrder = [...TRAINING_DISCIPLINES, 'other', 'unclassified'] as const;
   const inputSports = new Set(loads.map(load => load.sport));
+
   if (
     inputSports.size !== loads.length
     || loads.some(load => !internalOrder.includes(load.sport))
@@ -3389,7 +3715,9 @@ function projectExplanationSportLoadsForMcp(
   ) {
     throw new Error('Invalid internal Training explanation sport rows.');
   }
+
   const order = [...PUBLIC_TRAINING_DISCIPLINES, 'other', 'unclassified'] as const;
+
   const labels: Record<typeof order[number], string> = {
     running: 'Running',
     cycling: 'Cycling',
@@ -3397,26 +3725,31 @@ function projectExplanationSportLoadsForMcp(
     other: 'Other',
     unclassified: 'Unclassified',
   };
+
   const accumulators = new Map(order.map(sport => [sport, {
     activityCount: 0,
     loadActivityCount: 0,
     trainingStressScore: 0,
   }]));
+
   loads.forEach((load) => {
     const sport = isPublicTrainingDiscipline(load.sport)
       ? load.sport
       : load.sport === 'unclassified'
         ? 'unclassified'
         : 'other';
+
     const accumulator = accumulators.get(sport)!;
     accumulator.activityCount += load.activityCount;
     accumulator.loadActivityCount += load.loadActivityCount;
     accumulator.trainingStressScore += load.trainingStressScore || 0;
   });
+
   const totalLoad = [...accumulators.values()].reduce(
     (sum, accumulator) => sum + accumulator.trainingStressScore,
     0,
   );
+
   return order.map((sport) => {
     const accumulator = accumulators.get(sport)!;
     return {
@@ -3450,9 +3783,11 @@ function projectExplanationWindowMetricsForMcp(
   window: DerivedTrainingExplanationWindowMetrics,
 ): Record<string, unknown> {
   const rhythms = selectPublicTrainingDisciplineRows(window.rhythms);
+
   if (!rhythms) {
     throw new Error('Invalid internal Training explanation rhythm rows.');
   }
+
   return {
     parentEventCount: window.parentEventCount,
     parentLoadEventCount: window.parentLoadEventCount,
@@ -3469,9 +3804,11 @@ function projectExplanationWindowMetricsForMcp(
 
 function projectTrainingExplanationForMcp(payload: unknown): unknown {
   const source = payload as Partial<DerivedTrainingExplanationMetricPayload>;
+
   if (!source.current || !Array.isArray(source.baselineBlocks) || !source.baselineMedian) {
     return null;
   }
+
   return {
     dayBoundary: source.dayBoundary,
     asOfDayMs: source.asOfDayMs,
@@ -3508,6 +3845,7 @@ function projectTrainingBuildWindowForMcp(window: DerivedTrainingBuildWindow | n
   if (!window) {
     return null;
   }
+
   return {
     periodWeeks: window.periodWeeks,
     windowStartDayMs: window.windowStartDayMs,
@@ -3534,13 +3872,17 @@ function projectTrainingBuildWindowForMcp(window: DerivedTrainingBuildWindow | n
 
 function projectTrainingBuildComparisonForMcp(payload: unknown): unknown {
   const source = payload as Partial<DerivedTrainingBuildComparisonMetricPayload>;
+
   if (!Array.isArray(source.disciplines)) {
     return null;
   }
+
   const disciplines = selectPublicTrainingDisciplineRows(source.disciplines);
+
   if (!disciplines) {
     return null;
   }
+
   return {
     recoveryVersion: source.recoveryVersion === DERIVED_TRAINING_BUILD_COMPARISON_RECOVERY_VERSION ? MCP_TRAINING_RECOVERY_VERSION : source.recoveryVersion,
     dayBoundary: source.dayBoundary,
@@ -3563,17 +3905,23 @@ function projectTrainingBuildComparisonForMcp(payload: unknown): unknown {
 
 function projectTrainingDurabilityForMcp(payload: unknown): unknown {
   const source = payload as Partial<DerivedTrainingDurabilityMetricPayload>;
+
   if (!Array.isArray(source.scopes)) {
     return null;
   }
+
   const publicScopeIds = ['running', 'cycling', 'pool-swimming', 'open-water-swimming'] as const;
+
   const scopes = publicScopeIds.map((scope) => {
     const matches = source.scopes!.filter(candidate => candidate.scope === scope);
+
     return matches.length === 1 ? matches[0] : null;
   });
+
   if (scopes.some(scope => scope === null)) {
     return null;
   }
+
   return {
     dayBoundary: source.dayBoundary,
     asOfDayMs: source.asOfDayMs,
@@ -3597,18 +3945,22 @@ function projectTrainingDurabilityForMcp(payload: unknown): unknown {
 
 function projectTrainingCapacityForMcp(payload: unknown): unknown {
   const source = payload as Partial<DerivedTrainingCapacityMetricPayload>;
+
   if (!Array.isArray(source.disciplines)) {
     return null;
   }
+
   const disciplines = source.disciplines.filter(discipline => (
     discipline?.discipline === 'running' || discipline?.discipline === 'cycling'
   ));
+
   if (
     disciplines.length !== source.disciplines.length
     || new Set(disciplines.map(discipline => discipline.discipline)).size !== disciplines.length
   ) {
     return null;
   }
+
   return {
     dayBoundary: source.dayBoundary,
     asOfDayMs: source.asOfDayMs,
@@ -3623,6 +3975,7 @@ function projectTrainingCapacityForMcp(payload: unknown): unknown {
 
 function projectBodyWeightTrendForMcp(payload: unknown): unknown {
   const source = payload as Partial<DerivedBodyWeightTrendMetricPayload>;
+
   return {
     dayBoundary: source.dayBoundary,
     asOfDayMs: source.asOfDayMs,
@@ -3645,9 +3998,11 @@ function projectBodyWeightTrendForMcp(payload: unknown): unknown {
 
 function projectFormForMcp(payload: unknown): unknown {
   const source = resolveDerivedFormMetricPayload(payload);
+
   if (!source) {
     return null;
   }
+
   return {
     dayBoundary: source.dayBoundary,
     rangeStartDayMs: source.rangeStartDayMs,
@@ -3666,28 +4021,35 @@ export function projectDerivedMetricPayloadForMcp(
     switch (metricKind) {
       case DERIVED_METRIC_KINDS.IntensityDistribution: {
         const source = payload as Partial<DerivedIntensityDistributionMetricPayload>;
+
         return { dayBoundary: source.dayBoundary,
           weeks: source.weeks?.map(week => ({ weekStartMs: week.weekStartMs, easySeconds: week.easySeconds,
             moderateSeconds: week.moderateSeconds, hardSeconds: week.hardSeconds, source: week.source })),
           latestWeekStartMs: source.latestWeekStartMs, latestEasyPercent: source.latestEasyPercent,
           latestModeratePercent: source.latestModeratePercent, latestHardPercent: source.latestHardPercent };
       }
+
       case DERIVED_METRIC_KINDS.EasyPercent:
       case DERIVED_METRIC_KINDS.HardPercent: {
         const source = payload as Partial<DerivedEasyPercentMetricPayload>;
+
         return { dayBoundary: source.dayBoundary, latestWeekStartMs: source.latestWeekStartMs,
           value: source.value, trend8Weeks: source.trend8Weeks?.map(point => ({ weekStartMs: point.weekStartMs, value: point.value })) };
       }
+
       case DERIVED_METRIC_KINDS.Form:
         return projectFormForMcp(payload);
       case DERIVED_METRIC_KINDS.TrainingReadiness: {
         const source = payload as DerivedTrainingReadinessMetricPayload;
+
         const legacy = (source.formulaVersion === 4 || source.formulaVersion === CURRENT_READINESS_FORMULA_VERSION)
           ? normalizeLegacyReadiness({ ...source, formulaVersion: 3,
             evidenceVersion: LEGACY_READINESS_EVIDENCE_VERSION, points: source.legacyPoints }) : source;
+
         return legacy ? { formulaVersion: legacy.formulaVersion, dayBoundary: legacy.dayBoundary,
           asOfDayMs: legacy.asOfDayMs, generatedAtMs: legacy.generatedAtMs, historyDays: legacy.historyDays, points: legacy.points } : null;
       }
+
       case DERIVED_METRIC_KINDS.TrainingSummary:
         return projectTrainingSummaryForMcp(payload);
       case DERIVED_METRIC_KINDS.TrainingExplanation:
@@ -3732,11 +4094,14 @@ function parseMcpTrainingMetricPayload(metricKind: DerivedMetricKind, payload: u
   if (!hasCurrentIntensityPolicy(metricKind, payload) || payload === null || payload === undefined) {
     return null;
   }
+
   const projectedPayload = MCP_PROJECTED_TRAINING_METRIC_KINDS.has(metricKind)
     ? projectDerivedMetricPayloadForMcp(metricKind, payload, legacyPowerSystemsPolicy1)
     : payload;
+
   const parsed = MCP_DERIVED_PAYLOAD_SCHEMAS[metricKind]
     .safeParse(redactDerivedPayload(projectedPayload));
+
   return parsed.success ? parsed.data : null;
 }
 
@@ -3756,6 +4121,7 @@ export function redactDerivedPayload(
       inheritedEventIdentityContext,
     ));
   }
+
   if (!value || typeof value !== 'object') {
     return value;
   }
@@ -3767,9 +4133,11 @@ export function redactDerivedPayload(
   const parentIsEventIdentity = /(?:event|activity)/i.test(parentKey);
   const objectHasEventIdentity = entries.some(([key]) => /(?:event|activity).*ids?$/i.test(key));
   const objectIsEventIdentity = entries.some(([key]) => /^(?:event|activity)Ids?$/i.test(key));
+
   const eventIdentityContext = inheritedEventIdentityContext
     || parentIsEventIdentity
     || objectIsEventIdentity;
+
   return Object.fromEntries(
     entries
       .filter(([key]) => (
@@ -3796,10 +4164,12 @@ function normalizeSleepVitals(value: unknown): McpSafeSleepVitals | null {
   if (!value || typeof value !== 'object') {
     return null;
   }
+
   const raw = value as Record<string, unknown>;
   const entries: Array<[typeof SAFE_SLEEP_VITAL_KEYS[number], number]> = [];
   SAFE_SLEEP_VITAL_KEYS.forEach((key) => {
     const numeric = asNonNegativeNumber(raw[key]);
+
     if (
       numeric !== null
       && (
@@ -3811,14 +4181,17 @@ function normalizeSleepVitals(value: unknown): McpSafeSleepVitals | null {
     }
   });
   const normalized = Object.fromEntries(entries) as McpSafeSleepVitals;
+
   return Object.keys(normalized).length ? normalized : null;
 }
 
 function normalizeStageDurations(value: unknown): Partial<Record<SleepStage, number>> {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+
   return Object.fromEntries(
     Object.values(SLEEP_STAGES).flatMap((stage) => {
       const duration = asNonNegativeNumber(raw[stage]);
+
       return duration === null ? [] : [[stage, duration]];
     }),
   );
@@ -3842,6 +4215,7 @@ export interface SafeSleepSession {
 
 function toSafeSleepSession(data: Record<string, unknown>): SafeSleepSession | null {
   let normalizedData: Record<string, unknown>;
+
   try {
     normalizedData = decodeSleepSessionSportsLibData(
       data as unknown as SleepSession,
@@ -3850,17 +4224,21 @@ function toSafeSleepSession(data: Record<string, unknown>): SafeSleepSession | n
     if (error instanceof SportsLibDataValidationError) return null;
     throw error;
   }
+
   const source = normalizedData.source && typeof normalizedData.source === 'object'
     ? normalizedData.source as Record<string, unknown>
     : {};
+
   const provider = normalizeSleepProvider(source.provider);
   const startTimeMs = asSafeOperationalTimestampMs(normalizedData.startTimeMs);
   const endTimeMs = asSafeOperationalTimestampMs(normalizedData.endTimeMs);
   const durationSeconds = asNonNegativeNumber(normalizedData.durationSeconds);
   const storedSleepDate = normalizeCalendarDate(normalizedData.sleepDate);
+
   const hasExplicitSleepDate = normalizedData.sleepDate !== undefined
     && normalizedData.sleepDate !== null
     && !(typeof normalizedData.sleepDate === 'string' && !normalizedData.sleepDate.trim());
+
   if (
     !provider
     || startTimeMs === null
@@ -3874,23 +4252,28 @@ function toSafeSleepSession(data: Record<string, unknown>): SafeSleepSession | n
   ) {
     return null;
   }
+
   const sleepDate = resolveSleepDisplayDate({
     ...(normalizedData as unknown as SleepSession),
     startTimeMs,
     endTimeMs,
     sleepDate: storedSleepDate || '',
   });
+
   if (sleepDate === null) return null;
 
   const rawScore = normalizedData.score && typeof normalizedData.score === 'object'
     ? normalizedData.score as Record<string, unknown>
     : null;
+
   const scoreValue = rawScore ? asNonNegativeNumber(rawScore.value) : null;
+
   const scoreQualifier = typeof rawScore?.qualifier === 'string'
     && rawScore.qualifier.trim()
     && rawScore.qualifier.trim().length <= 120
     ? rawScore.qualifier.trim()
     : null;
+
   const effectiveStartTimeMs = resolveSleepEffectiveStartTimeMs(
     normalizedData as unknown as SleepSession,
   );
@@ -3934,6 +4317,7 @@ function averageVital(values: readonly number[]): number | undefined {
 
 function unambiguousVital(values: readonly number[]): number | undefined {
   if (!values.length) return undefined;
+
   return new Set(values).size === 1 ? values[0] : undefined;
 }
 
@@ -3943,6 +4327,7 @@ function withoutCanonicalNightHrv(session: SafeSleepSession): SafeSleepSession {
   delete remainingVitals.averageHrvMs;
   delete remainingVitals.overnightHrvMs;
   delete remainingVitals.hrvSampleCount;
+
   return {
     ...session,
     vitals: Object.keys(remainingVitals).length ? remainingVitals : null,
@@ -3951,26 +4336,32 @@ function withoutCanonicalNightHrv(session: SafeSleepSession): SafeSleepSession {
 
 function aggregateSafeSleepDocumentGroup(group: readonly SafeSleepDocument[]): SafeSleepDocument {
   if (group.length === 1) return group[0];
+
   const sorted = [...group].sort((left, right) => left.session.startTimeMs - right.session.startTimeMs
     || left.session.endTimeMs - right.session.endTimeMs || left.id.localeCompare(right.id));
+
   const byRecency = [...sorted].sort((left, right) => left.session.endTimeMs - right.session.endTimeMs
     || left.session.startTimeMs - right.session.startTimeMs || left.id.localeCompare(right.id));
+
   const latest = byRecency[byRecency.length - 1];
   const sessions = sorted.map(entry => entry.session);
   const startTimeMs = Math.min(...sessions.map(session => session.startTimeMs));
   const endTimeMs = Math.max(...sessions.map(session => session.endTimeMs));
   const interruptionSeconds = sumSleepFragmentInterruptionSeconds(sessions);
   const inBedDurationValues = sessions.map(session => session.inBedDurationSeconds);
+
   const inBedDurationSeconds = inBedDurationValues.every(
     (value): value is number => typeof value === 'number',
   )
     ? inBedDurationValues.reduce((sum, value) => sum + value, 0)
     : null;
+
   const hrv = aggregateNightlyHrvEvidence(sessions.map(session => ({
     averageHrvMs: session.vitals?.averageHrvMs ?? null,
     hrvSampleCount: session.vitals?.hrvSampleCount ?? null,
     hrvSourceKey: JSON.stringify(['sleep', latest.sourceKey, 'average']),
   })), { requireEveryPoint: true });
+
   const stageDurationsSeconds = Object.fromEntries(Object.values(SLEEP_STAGES).flatMap(stage => {
     const values = sessions.map(session => session.stageDurationsSeconds[stage])
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0);
@@ -3978,12 +4369,14 @@ function aggregateSafeSleepDocumentGroup(group: readonly SafeSleepDocument[]): S
       + (stage === SLEEP_STAGES.Awake ? interruptionSeconds : 0);
     return total > 0 ? [[stage, total]] : [];
   })) as Partial<Record<SleepStage, number>>;
+
   const averageHeartRateBpm = averageVital(positiveVitalValues(sessions, 'averageHeartRateBpm'));
   const minimumHeartRateValues = positiveVitalValues(sessions, 'minimumHeartRateBpm');
   const restingHeartRateBpm = averageVital(positiveVitalValues(sessions, 'restingHeartRateBpm'));
   const overnightHrvMs = unambiguousVital(positiveVitalValues(sessions, 'overnightHrvMs'));
   const maxSpo2Values = positiveVitalValues(sessions, 'maxSpo2Percent');
   const averageRespirationBrpm = averageVital(positiveVitalValues(sessions, 'averageRespirationBrpm'));
+
   const vitals = Object.fromEntries([
     ['averageHeartRateBpm', averageHeartRateBpm],
     ['minimumHeartRateBpm', minimumHeartRateValues.length ? Math.min(...minimumHeartRateValues) : undefined],
@@ -3994,6 +4387,7 @@ function aggregateSafeSleepDocumentGroup(group: readonly SafeSleepDocument[]): S
     ['maxSpo2Percent', maxSpo2Values.length ? Math.max(...maxSpo2Values) : undefined],
     ['averageRespirationBrpm', averageRespirationBrpm],
   ].filter((entry): entry is [string, number] => typeof entry[1] === 'number')) as McpSafeSleepVitals;
+
   return {
     id: sorted.map(entry => entry.id).join('|'),
     sourceKey: latest.sourceKey,
@@ -4014,13 +4408,17 @@ function canonicalizeSafeSleepDocuments(
 ): SafeSleepDocument[] {
   const candidates = documents.flatMap(document => {
     const session = toSafeSleepSession(document.data);
+
     if (!session) return [];
+
     const rawSource = document.data.source && typeof document.data.source === 'object'
       ? document.data.source as Record<string, unknown>
       : {};
+
     const providerUserId = typeof rawSource.providerUserId === 'string'
       ? rawSource.providerUserId.trim() || null
       : null;
+
     const safeDocument = {
       id: document.id,
       sourceKey: sleepEvidenceSourceKey(document.data as unknown as SleepSession),
@@ -4029,6 +4427,7 @@ function canonicalizeSafeSleepDocuments(
         ? withoutCanonicalNightHrv(session)
         : session,
     };
+
     return [{
       safeDocument,
       provider: session.provider,
@@ -4039,6 +4438,7 @@ function canonicalizeSafeSleepDocuments(
       endTimeMs: session.endTimeMs,
     }];
   });
+
   return groupCanonicalSleepNightFragments(candidates)
     .map(group => aggregateSafeSleepDocumentGroup(group.map(candidate => candidate.safeDocument)));
 }
@@ -4128,6 +4528,7 @@ export interface GetTodayReadinessInput {
 }
 
 type TodayReadinessAvailability = 'available' | 'no_signal';
+
 type TodayReadinessMetricStatus =
   | 'available'
   | 'insufficient_baseline'
@@ -4312,6 +4713,7 @@ function projectDailyBriefingReadiness(
   nowTimeMs: number,
 ): DailyBriefingReadiness {
   const schemaVersion = asFiniteNumber(snapshot?.schemaVersion);
+
   if (
     !snapshot
     || snapshot.status !== 'ready'
@@ -4324,22 +4726,27 @@ function projectDailyBriefingReadiness(
   const parsed = MCP_DERIVED_PAYLOAD_SCHEMAS[
     DERIVED_METRIC_KINDS.TrainingReadiness
   ].safeParse(projectDerivedMetricPayloadForMcp(DERIVED_METRIC_KINDS.TrainingReadiness, snapshot.payload));
+
   if (!parsed.success) {
     return unavailableDailyBriefingReadiness('not_ready');
   }
+
   const payload = parsed.data as DerivedTrainingReadinessMetricPayload;
   const now = new Date(nowTimeMs);
+
   const currentUtcDayMs = Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth(),
     now.getUTCDate(),
   );
+
   const common = {
     dayBoundary: 'UTC' as const,
     asOfDayMs: payload.asOfDayMs,
     generatedAtMs: payload.generatedAtMs,
     updatedAtMs: asFiniteNumber(snapshot.updatedAtMs),
   };
+
   if (payload.asOfDayMs !== currentUtcDayMs) {
     return {
       status: 'stale',
@@ -4353,6 +4760,7 @@ function projectDailyBriefingReadiness(
   }
 
   const point = payload.points.find(candidate => candidate.dayMs === payload.asOfDayMs);
+
   if (
     !point
     || point.score === null
@@ -4420,6 +4828,7 @@ function projectDailyTrainingSummary(
   nowTimeMs: number,
 ): DailyTrainingSummary {
   const schemaVersion = asFiniteNumber(snapshot?.schemaVersion);
+
   if (
     !snapshot
     || snapshot.status !== 'ready'
@@ -4429,22 +4838,27 @@ function projectDailyTrainingSummary(
   ) {
     return unavailableDailyTrainingSummary('not_ready');
   }
+
   const parsed = MCP_DERIVED_PAYLOAD_SCHEMAS[
     DERIVED_METRIC_KINDS.TrainingSummary
   ].safeParse(projectDerivedMetricPayloadForMcp(
     DERIVED_METRIC_KINDS.TrainingSummary,
     snapshot.payload,
   ));
+
   if (!parsed.success) {
     return unavailableDailyTrainingSummary('not_ready');
   }
+
   const payload = parsed.data as DerivedTrainingSummaryMetricPayload;
   const now = new Date(nowTimeMs);
+
   const currentUtcDayMs = Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth(),
     now.getUTCDate(),
   );
+
   if (payload.asOfDayMs !== currentUtcDayMs) {
     return unavailableDailyTrainingSummary(
       'stale',
@@ -4452,14 +4866,17 @@ function projectDailyTrainingSummary(
       payload.asOfDayMs,
     );
   }
+
   const hasExpectedWindowContract = payload.excludesMergedEvents
     && payload.currentWindowDays === DAILY_TRAINING_SUMMARY_CURRENT_WINDOW_DAYS
     && payload.baselineWindowDays === DAILY_TRAINING_SUMMARY_BASELINE_WINDOW_DAYS;
+
   const publicDisciplines = payload.disciplines.filter(
     (discipline): discipline is typeof discipline & { discipline: PublicTrainingDiscipline } => (
       DAILY_TRAINING_SUMMARY_DISCIPLINES.includes(discipline.discipline as PublicTrainingDiscipline)
     ),
   );
+
   const hasExpectedDisciplines = publicDisciplines.length
     === DAILY_TRAINING_SUMMARY_DISCIPLINES.length
     && DAILY_TRAINING_SUMMARY_DISCIPLINES.every(expectedDiscipline => (
@@ -4471,16 +4888,20 @@ function projectDailyTrainingSummary(
       discipline.current28d.periodDays === DAILY_TRAINING_SUMMARY_CURRENT_WINDOW_DAYS
       && discipline.baseline28d.periodDays === DAILY_TRAINING_SUMMARY_CURRENT_WINDOW_DAYS
     ));
+
   if (!hasExpectedWindowContract || !hasExpectedDisciplines) {
     return unavailableDailyTrainingSummary('not_ready');
   }
+
   const disciplines = publicDisciplines.map(discipline => ({
     discipline: discipline.discipline,
     current28d: projectDailyTrainingSummaryWindow(discipline.current28d),
     usual28d: projectDailyTrainingSummaryWindow(discipline.baseline28d),
   }));
+
   const total = (window: 'current28d' | 'usual28d') => {
     const windows = disciplines.map(discipline => discipline[window]);
+
     return {
       equivalentPeriodDays: payload.currentWindowDays,
       activityCount: windows.reduce((sum, entry) => sum + entry.activityCount, 0),
@@ -4492,6 +4913,7 @@ function projectDailyTrainingSummary(
       },
     };
   };
+
   return {
     status: 'available',
     dayBoundary: 'UTC',
@@ -4518,52 +4940,66 @@ function resolveTodayReadinessLoadContext(
   nowTimeMs: number,
 ): TodayReadinessLoadContext {
   const asOfDayMs = resolveUtcDayStartTimeMs(nowTimeMs);
+
   const readyForm = parseReadyDerivedPayload<{ dailyLoads: DerivedFormDailyLoadEntry[] }>(
     formSnapshot,
     DERIVED_METRIC_KINDS.Form,
   );
+
   const readyFormNow = parseReadyDerivedPayload<DerivedFormNowMetricPayload>(
     formNowSnapshot,
     DERIVED_METRIC_KINDS.FormNow,
   );
+
   const readyRampRate = parseReadyDerivedPayload<DerivedRampRateMetricPayload>(
     rampRateSnapshot,
     DERIVED_METRIC_KINDS.RampRate,
   );
+
   const loadPoints = buildTrainingLoadPoints(
     (readyForm?.payload.dailyLoads || []).filter(load => load.dayMs <= asOfDayMs),
     asOfDayMs,
   );
+
   const currentPoint = loadPoints[loadPoints.length - 1] || null;
+
   const priorPoint = currentPoint
     ? loadPoints.find(point => point.dayMs === currentPoint.dayMs - (7 * 24 * 60 * 60 * 1000)) || null
     : null;
+
   const formFromSeries = currentPoint
     ? roundMetricValue(currentPoint.formSameDay)
     : null;
+
   const rampRateFromSeries = currentPoint && priorPoint
     ? roundMetricValue(currentPoint.ctl - priorPoint.ctl)
     : null;
+
   const fallbackForm = readyFormNow?.payload.asOfDayMs === asOfDayMs
     && readyFormNow.payload.latestDayMs === asOfDayMs
     ? asFiniteNumber(readyFormNow.payload.value)
     : null;
+
   const fallbackRampRate = readyRampRate?.payload.asOfDayMs === asOfDayMs
     && readyRampRate.payload.latestDayMs === asOfDayMs
     ? asFiniteNumber(readyRampRate.payload.rampRate)
     : null;
+
   const form = formFromSeries ?? fallbackForm;
   const rampRate = rampRateFromSeries ?? fallbackRampRate;
+
   const formSourceUpdatedAtMs = formFromSeries !== null
     ? readyForm?.updatedAtMs
     : fallbackForm !== null
       ? readyFormNow?.updatedAtMs
       : null;
+
   const rampRateSourceUpdatedAtMs = rampRateFromSeries !== null
     ? readyForm?.updatedAtMs
     : fallbackRampRate !== null
       ? readyRampRate?.updatedAtMs
       : null;
+
   const selectedSourceUpdatedAtMs = [
     formSourceUpdatedAtMs,
     rampRateSourceUpdatedAtMs,
@@ -4591,10 +5027,13 @@ function parseReadyDerivedPayload<T>(
   ) {
     return null;
   }
+
   const payload = metricKind === DERIVED_METRIC_KINDS.Form
     ? projectFormForMcp(snapshot.payload)
     : snapshot.payload;
+
   const parsed = MCP_DERIVED_PAYLOAD_SCHEMAS[metricKind].safeParse(payload);
+
   return parsed.success
     ? {
         payload: parsed.data as T,
@@ -4610,11 +5049,14 @@ function buildTodayReadinessSleepNights(
     session: SafeSleepSession;
     evidence: ReadinessSleepEvidencePoint;
   }>>();
+
   for (const candidate of canonicalizeSafeSleepDocuments(documents)) {
     const { session } = candidate;
+
     if (session.isNap) {
       continue;
     }
+
     const evidence: ReadinessSleepEvidencePoint = {
       id: candidate.id,
       sleepDate: session.sleepDate,
@@ -4638,12 +5080,15 @@ function buildTodayReadinessSleepNights(
       averageHeartRateSourceKey: candidate.averageHeartRateSourceKey,
       minimumHeartRateSourceKey: candidate.minimumHeartRateSourceKey,
     };
+
     evidence.hrvObservations = readinessHrvObservations(evidence);
+
     const key = JSON.stringify([
       evidence.sleepDate,
       evidence.sourceKey,
       session.provider === SLEEP_PROVIDERS.SuuntoApp ? candidate.id : null,
     ]);
+
     grouped.set(key, [
       ...(grouped.get(key) || []),
       {
@@ -4659,35 +5104,46 @@ function buildTodayReadinessSleepNights(
       || (left.evidence.startTimeMs || 0) - (right.evidence.startTimeMs || 0)
       || left.evidence.id.localeCompare(right.evidence.id)
     ));
+
     const latest = sorted[sorted.length - 1];
+
     const averageHrvValues = positiveValues(
       entries.map(entry => entry.session.vitals?.averageHrvMs ?? null),
     );
+
     const overnightHrvValues = positiveValues(
       entries.map(entry => entry.session.vitals?.overnightHrvMs ?? null),
     );
+
     const averageHeartRateValues = positiveValues(
       entries.filter(entry => entry.evidence.averageHeartRateSourceKey === latest.evidence.averageHeartRateSourceKey)
         .map(entry => entry.session.vitals?.averageHeartRateBpm ?? null),
     );
+
     const minimumHeartRateValues = positiveValues(
       entries.filter(entry => entry.evidence.minimumHeartRateSourceKey === latest.evidence.minimumHeartRateSourceKey)
         .map(entry => entry.session.vitals?.minimumHeartRateBpm ?? null),
     );
+
     const inBedDurationValues = entries
       .map(entry => entry.session.inBedDurationSeconds)
       .filter((value): value is number => value !== null);
+
     const id = sorted.map(entry => entry.evidence.id).join('|');
+
     const startTimeMs = Math.min(
       ...entries.map(entry => entry.evidence.startTimeMs as number),
     );
+
     const endTimeMs = Math.max(
       ...entries.map(entry => entry.evidence.endTimeMs as number),
     );
+
     const durationSeconds = entries.reduce(
       (total, entry) => total + Math.max(0, entry.evidence.totalSeconds || 0),
       0,
     );
+
     const evidence: ReadinessSleepEvidencePoint = {
       ...latest.evidence,
       id,
@@ -4701,7 +5157,9 @@ function buildTodayReadinessSleepNights(
         ? Math.min(...minimumHeartRateValues)
         : null,
     };
+
     evidence.hrvObservations = readinessHrvObservations(evidence);
+
     return {
       id,
       provider: latest.session.provider,
@@ -4747,6 +5205,7 @@ function projectTodayReadinessMetric(
     : evidence.ratio === null
       ? 'insufficient_baseline'
       : 'available';
+
   if (unit === 'hrv') {
     return {
       status,
@@ -4757,6 +5216,7 @@ function projectTodayReadinessMetric(
       ratio: evidence.ratio,
     };
   }
+
   return {
     status,
     latestBpm: evidence.latestValue,
@@ -4779,18 +5239,23 @@ function projectTodayReadiness(
   const signals = input.evaluation?.signals ?? null;
   const latestSleep = input.evaluation?.latestSleep ?? null;
   const hrv = input.evaluation?.hrv ?? emptyReadinessRatioEvidence();
+
   const averageHeartRate = input.evaluation?.averageHeartRate
     ?? emptyReadinessRatioEvidence();
+
   const minimumHeartRate = input.evaluation?.minimumHeartRate
     ?? emptyReadinessRatioEvidence();
+
   const averageHeartRateDriver = projectTodayReadinessMetric(
     averageHeartRate,
     'heart_rate',
   ) as TodayReadinessHeartRateDriver;
+
   const minimumHeartRateDriver = projectTodayReadinessMetric(
     minimumHeartRate,
     'heart_rate',
   ) as TodayReadinessHeartRateDriver;
+
   const combinedHeartRateStatus: TodayReadinessMetricStatus =
     signals?.overnightHeartRateRatio !== null
     && signals?.overnightHeartRateRatio !== undefined
@@ -4798,9 +5263,11 @@ function projectTodayReadiness(
       : averageHeartRate.latestValue !== null || minimumHeartRate.latestValue !== null
         ? 'insufficient_baseline'
         : 'not_recorded';
+
   const recordedScore = latestSleep
     ? asFiniteNumber(latestSleep.score)
     : null;
+
   const availableWeightPercent = (
     input.load.form !== null || input.load.rampRate !== null ? 40 : 0
   ) + (latestSleep ? 25 : 0)
@@ -4865,7 +5332,9 @@ function projectTodayReadiness(
 function projectCurrentReadiness(input: Parameters<typeof projectTodayReadiness>[0] & { current: CurrentReadinessEvaluation | null }) {
   const previous = projectTodayReadiness({ ...input, evaluation: input.current
     ? { ...input.current, hrv: input.evaluation?.hrv ?? emptyReadinessRatioEvidence() } : null });
+
   const signals = input.current?.signals ?? null;
+
   return {
     ...previous,
     formulaVersion: CURRENT_READINESS_FORMULA_VERSION,
@@ -4931,6 +5400,7 @@ async function loadTodayReadiness(
 ): Promise<LoadedTodayReadiness> {
   const timeZone = requireTimeZone(input.timeZone);
   const nowTimeMs = dependencies.now();
+
   const localDay = resolveRelativeActivityRange(
     'today',
     timeZone,
@@ -4965,12 +5435,14 @@ async function loadTodayReadiness(
       DERIVED_METRIC_KINDS.RampRate,
     ),
   ]);
+
   if (sleepDocuments.length > MAX_LIVE_READINESS_SLEEP_DOCUMENTS) {
     throw new McpDataError(
       'query_too_large',
       `The readiness query matches more than ${MAX_LIVE_READINESS_SLEEP_DOCUMENTS} sleep sessions.`,
     );
   }
+
   const load = resolveTodayReadinessLoadContext(
     formSnapshot,
     formNowSnapshot,
@@ -4999,6 +5471,7 @@ async function loadTodayReadiness(
       minimumHeartRateBpm: evidence.minimumHeartRateSourceKey ? null : evidence.minimumHeartRateBpm })),
     nowMs: nowTimeMs,
   });
+
   return {
     result: projectTodayReadiness({
       nowTimeMs,
@@ -5021,6 +5494,7 @@ function projectDailyReportSleep(
   sleepNights: readonly DailyReportSleepNight[],
 ) {
   const latestNight = sleepNights[0] || null;
+
   const baseline = latestNight
     ? sleepNights.filter(night => (
       night.provider === latestNight.provider
@@ -5029,10 +5503,12 @@ function projectDailyReportSleep(
       && night.endTimeMs < latestNight.endTimeMs
     )).slice(0, MAX_DAILY_REPORT_BASELINE_NIGHTS)
     : [];
+
   const averageDurationSeconds = baseline.length >= MIN_DAILY_REPORT_BASELINE_NIGHTS
     ? baseline.reduce((total, night) => total + night.durationSeconds, 0)
       / baseline.length
     : null;
+
   return {
     status: latestNight ? 'available' as const : 'no_completed_session' as const,
     latestSession: latestNight?.session ?? null,
@@ -5057,6 +5533,7 @@ function emptyReadinessRatioEvidence(): ReadinessRatioEvidence {
 
 function resolveUtcDayStartTimeMs(timeMs: number): number {
   const date = new Date(timeMs);
+
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
@@ -5214,8 +5691,10 @@ function buildSleepVitalAvailability(
       }
     });
   });
+
   return MCP_SLEEP_VITAL_DESCRIPTORS.flatMap((descriptor) => {
     const sessionCount = vitalSessionCounts.get(descriptor.type);
+
     return sessionCount
       ? [{ ...descriptor, sessionCount }]
       : [];
@@ -5232,6 +5711,7 @@ function buildSleepSummaryResult(
     : groupBy === 'week'
       ? TimeIntervals.Weekly
       : TimeIntervals.Monthly;
+
   const buckets = new Map<number, SleepSummaryAccumulator>();
 
   sessions.forEach((session) => {
@@ -5240,6 +5720,7 @@ function buildSleepSummaryResult(
       interval,
       timeZone,
     );
+
     const accumulator = buckets.get(bucketStartMs) || {
       bucketStartMs,
       sessionCount: 0,
@@ -5253,19 +5734,24 @@ function buildSleepSummaryResult(
       vitalSums: {},
       vitalCounts: {},
     };
+
     accumulator.sessionCount += 1;
     accumulator.providers.add(session.provider);
     accumulator.durationSeconds += session.durationSeconds;
+
     if (session.inBedDurationSeconds !== null) {
       accumulator.inBedDurationSeconds += session.inBedDurationSeconds;
       accumulator.inBedCount += 1;
     }
+
     if (session.score?.value !== null && session.score?.value !== undefined) {
       accumulator.score += session.score.value;
       accumulator.scoreCount += 1;
     }
+
     Object.values(SLEEP_STAGES).forEach((stage) => {
       const duration = session.stageDurationsSeconds[stage];
+
       if (duration !== undefined) {
         accumulator.stageDurationsSeconds[stage] =
           (accumulator.stageDurationsSeconds[stage] || 0) + duration;
@@ -5273,6 +5759,7 @@ function buildSleepSummaryResult(
     });
     MCP_SLEEP_VITAL_TYPES.forEach((type) => {
       const numeric = asNonNegativeNumber(session.vitals?.[type]);
+
       if (numeric !== null) {
         accumulator.vitalSums[type] =
           (accumulator.vitalSums[type] || 0) + numeric;
@@ -5371,6 +5858,7 @@ interface ResolvedNearbyLocation {
 
 function validateNearbyRadius(value: number | undefined): number {
   const radiusMeters = value ?? 25_000;
+
   if (
     !Number.isFinite(radiusMeters)
     || radiusMeters < 100
@@ -5381,6 +5869,7 @@ function validateNearbyRadius(value: number | undefined): number {
       'radiusMeters must be between 100 and 500000.',
     );
   }
+
   return radiusMeters;
 }
 
@@ -5398,16 +5887,20 @@ async function resolveNearbyLocation(
       'Provide either a place query or a latitude/longitude pair.',
     );
   }
+
   const rawLocation = input.location as unknown as Record<string, unknown>;
   const hasQuery = Object.prototype.hasOwnProperty.call(rawLocation, 'query');
+
   const hasLatitude = Object.prototype.hasOwnProperty.call(
     rawLocation,
     'latitudeDegrees',
   );
+
   const hasLongitude = Object.prototype.hasOwnProperty.call(
     rawLocation,
     'longitudeDegrees',
   );
+
   if (
     (hasQuery && (hasLatitude || hasLongitude))
     || (!hasQuery && (!hasLatitude || !hasLongitude))
@@ -5417,23 +5910,27 @@ async function resolveNearbyLocation(
       'Provide either a place query or a latitude/longitude pair.',
     );
   }
+
   if (hasLatitude && hasLongitude) {
     const position = {
       latitudeDegrees: rawLocation.latitudeDegrees,
       longitudeDegrees: rawLocation.longitudeDegrees,
     };
+
     if (!isValidSpatialPosition(position)) {
       throw new McpDataError(
         'invalid_request',
         'A valid latitude and longitude are required.',
       );
     }
+
     return {
       source: 'coordinates',
       resolvedLabel: null,
       position,
     };
   }
+
   if (typeof rawLocation.query !== 'string') {
     throw new McpDataError(
       'invalid_request',
@@ -5447,16 +5944,20 @@ async function resolveNearbyLocation(
       input.uid,
       input.connectionId,
     );
+
     const resolved = await dependencies.forwardGeocodeLocation(
       normalizedQuery,
     );
+
     const resolvedLabel = asBoundedString(resolved.resolvedLabel, 240);
+
     if (!resolvedLabel || !isValidSpatialPosition(resolved.center)) {
       throw new McpDataError(
         'temporarily_unavailable',
         'Location lookup is temporarily unavailable.',
       );
     }
+
     return {
       source: 'mapbox',
       resolvedLabel,
@@ -5469,18 +5970,22 @@ async function resolveNearbyLocation(
     if (error instanceof McpGeocodingRateLimitError) {
       throw new McpDataError('temporarily_unavailable', error.message);
     }
+
     if (error instanceof MapboxGeocodingError) {
       if (error.code === 'invalid_query' || error.code === 'not_found') {
         throw new McpDataError('invalid_request', error.message);
       }
+
       throw new McpDataError(
         'temporarily_unavailable',
         'Location lookup is temporarily unavailable.',
       );
     }
+
     if (error instanceof McpDataError) {
       throw error;
     }
+
     throw new McpDataError(
       'temporarily_unavailable',
       'Location lookup is temporarily unavailable.',
@@ -5534,6 +6039,7 @@ function projectActivityListEntry(
   const sortTimeMs = asTimestampMs(document.data.eventStartDate);
   const startTimeMs = asTimestampMs(document.data.startDate);
   const endTimeMs = asTimestampMs(document.data.endDate);
+
   if (
     !isValidFirestoreDocumentId(document.id)
     || !isValidFirestoreDocumentId(eventId)
@@ -5544,12 +6050,15 @@ function projectActivityListEntry(
   ) {
     return null;
   }
+
   const stats = projectActivityStats(document.data.stats, document.data.type);
+
   const rawStats = document.data.stats
     && typeof document.data.stats === 'object'
     && !Array.isArray(document.data.stats)
     ? document.data.stats as Record<string, unknown>
     : {};
+
   return {
     id: document.id,
     eventId,
@@ -5592,6 +6101,7 @@ function projectRouteListEntry(
 ): SafeRouteListEntry | null {
   const importedAtMs = asTimestampMs(document.data.importedAt);
   const name = asBoundedString(document.data.name, 120);
+
   if (
     !isValidFirestoreDocumentId(document.id)
     || importedAtMs === null
@@ -5599,6 +6109,7 @@ function projectRouteListEntry(
   ) {
     return null;
   }
+
   return {
     id: document.id,
     sortTimeMs: importedAtMs,
@@ -5637,6 +6148,7 @@ async function listActivityDetail(
     input.uid,
     input.connectionId,
   );
+
   const offset = decodeActivityDetailOffset(
     input.cursor,
     reference,
@@ -5644,12 +6156,14 @@ async function listActivityDetail(
     input.uid,
     input.connectionId,
   );
+
   const document = await dependencies.fetchActivityDetailDocument(
     input.uid,
     reference.activityId,
     detailKind,
     input.includeLocation,
   );
+
   if (
     !document
     || document.id !== reference.activityId
@@ -5660,33 +6174,41 @@ async function listActivityDetail(
       'The requested activity detail is not available.',
     );
   }
+
   const field = detailKind === 'swim_lengths'
     ? 'swimLengths'
     : detailKind === 'jumps'
       ? 'events'
       : 'laps';
+
   const rawItems = document.data[field];
+
   if (rawItems !== undefined && !Array.isArray(rawItems)) {
     throw new McpDataError(
       'detail_not_available',
       'The requested activity detail is not available.',
     );
   }
+
   const candidates = Array.isArray(rawItems) ? rawItems : [];
+
   if (candidates.length > MAX_ACTIVITY_DETAIL_ENTRIES) {
     throw new McpDataError(
       'query_too_large',
       'The activity contains too many detail records for MCP.',
     );
   }
+
   requireJsonBudget(
     candidates,
     MAX_ACTIVITY_DETAIL_BYTES,
     'The activity detail exceeds the MCP processing limit.',
   );
+
   const activityStartTimeMs = detailKind === 'jumps'
     ? asTimestampMs(document.data.startDate)
     : null;
+
   const projected = candidates.flatMap((candidate, index) => {
     const item = detailKind === 'laps'
       ? projectLap(candidate, index, document.data.type)
@@ -5698,17 +6220,22 @@ async function listActivityDetail(
             activityStartTimeMs,
           )
         : projectSwimLength(candidate, index);
+
     return item ? [item] : [];
   });
+
   if (offset > projected.length) {
     throw new McpDataError('invalid_request', 'The pagination cursor is invalid.');
   }
+
   const limit = Math.min(
     MAX_ACTIVITY_DETAIL_PAGE_SIZE,
     Math.max(1, Math.floor(input.limit || 50)),
   );
+
   const page = projected.slice(offset, offset + limit);
   const nextOffset = offset + page.length;
+
   const result = {
     items: page,
     nextCursor: nextOffset < projected.length
@@ -5721,11 +6248,13 @@ async function listActivityDetail(
         )
       : null,
   };
+
   requireJsonBudget(
     result,
     MAX_ACTIVITY_DETAIL_RESPONSE_BYTES,
     'The activity detail exceeds the MCP response limit.',
   );
+
   return result;
 }
 
@@ -5743,6 +6272,7 @@ async function getActivityMetrics(
       `Choose between 1 and ${MAX_ACTIVITY_METRICS_PER_REQUEST} activity metrics.`,
     );
   }
+
   const metrics = [...new Map(input.metrics.map((requestedType) => {
     if (
       typeof requestedType !== 'string'
@@ -5754,25 +6284,31 @@ async function getActivityMetrics(
         'Each activity metric must be a supported numeric Sports Lib type.',
       );
     }
+
     const metric = resolveSportsLibNumericMetric(requestedType);
+
     if (!metric || isFirstClassMcpMeasurementMetric(metric.type)) {
       throw new McpDataError(
         'invalid_metric',
         'Each activity metric must be a supported numeric Sports Lib type.',
       );
     }
+
     return [metric.type, metric] as const;
   })).values()];
+
   const reference = decodeActivityReference(
     input.activityRef,
     input.uid,
     input.connectionId,
   );
+
   const document = await dependencies.fetchActivityMetricDocument(
     input.uid,
     reference.activityId,
     metrics.map(metric => metric.type),
   );
+
   if (
     !document
     || document.id !== reference.activityId
@@ -5783,12 +6319,14 @@ async function getActivityMetrics(
       'The requested activity metrics are not available.',
     );
   }
+
   requireJsonBudget(
     document.data,
     MAX_ACTIVITY_METRIC_DOCUMENT_BYTES,
     'The selected activity metrics exceed the MCP processing limit.',
   );
   const stats = document.data.stats;
+
   if (
     stats !== undefined
     && (
@@ -5802,31 +6340,37 @@ async function getActivityMetrics(
       'The requested activity metrics are not available.',
     );
   }
+
   const persistedStats = canonicalizePersistedSportsLibStats(
     stats as Record<string, unknown> | undefined,
     [document.data.type],
   );
+
   const projectedMetrics = metrics.map(metric => {
     const value = projectSportsLibNumericMetricValue(
       metric.type,
       persistedStats[metric.type],
     );
+
     return {
       ...metric,
       value,
       available: value !== null,
     };
   });
+
   const result = {
     selectedMetricCount: projectedMetrics.length,
     availableMetricCount: projectedMetrics.filter(metric => metric.available).length,
     metrics: projectedMetrics,
   };
+
   requireJsonBudget(
     result,
     MAX_ACTIVITY_METRIC_RESPONSE_BYTES,
     'The selected activity metrics exceed the MCP response limit.',
   );
+
   return result;
 }
 
@@ -5846,20 +6390,24 @@ function projectActivityOverviewDetailAvailability(
       count: null,
     };
   }
+
   if (value.length === 0) {
     return {
       status: 'empty',
       count: 0,
     };
   }
+
   const count = value.reduce((total, candidate, index) => {
     const projected = detailKind === 'laps'
       ? projectLap(candidate, index)
       : detailKind === 'jumps'
         ? projectJump(candidate, index, false, activityStartTimeMs)
         : projectSwimLength(candidate, index);
+
     return total + (projected ? 1 : 0);
   }, 0);
+
   return count > 0
     ? {
         status: 'available',
@@ -5880,10 +6428,12 @@ async function getActivityOverview(
     input.uid,
     input.connectionId,
   );
+
   const document = await dependencies.fetchActivityOverviewDocument(
     input.uid,
     reference.activityId,
   );
+
   if (
     !document
     || document.id !== reference.activityId
@@ -5894,7 +6444,9 @@ async function getActivityOverview(
       'The requested activity overview is not available.',
     );
   }
+
   const rawStats = document.data.stats;
+
   if (
     rawStats !== undefined
     && (
@@ -5908,35 +6460,42 @@ async function getActivityOverview(
       'The requested activity metrics are not available.',
     );
   }
+
   requireJsonBudget(
     rawStats,
     MAX_ACTIVITY_OVERVIEW_STATS_BYTES,
     'The activity metrics exceed the MCP overview processing limit.',
   );
+
   const detailValues = {
     laps: document.data.laps,
     jumps: document.data.events,
     swimLengths: document.data.swimLengths,
   };
+
   const detailEntryCount = Object.values(detailValues).reduce<number>(
     (total, value) => total + (Array.isArray(value) ? value.length : 0),
     0,
   );
+
   if (detailEntryCount > MAX_ACTIVITY_OVERVIEW_DETAIL_ENTRIES) {
     throw new McpDataError(
       'query_too_large',
       'The activity contains too many detail records for an MCP overview.',
     );
   }
+
   requireJsonBudget(
     detailValues,
     MAX_ACTIVITY_OVERVIEW_DETAIL_BYTES,
     'The activity details exceed the MCP overview processing limit.',
   );
+
   const safeStats = canonicalizePersistedSportsLibStats(
     rawStats as Record<string, unknown> | undefined,
     [document.data.type],
   );
+
   const availableMetrics = resolveAvailableSportsLibMetrics([
     safeStats,
   ]).filter(metric => (
@@ -5946,15 +6505,19 @@ async function getActivityOverview(
       safeStats[metric.type],
     ) !== null
   ));
+
   const activityType = normalizeActivityType(document.data.type);
   const activityStartTimeMs = asTimestampMs(document.data.startDate);
+
   const chartSourceDeclared = await dependencies.hasActivityChartSource(
     input.uid,
     reference.eventId,
   );
+
   const chartMetrics = activityType
     ? listActivityChartMetrics(activityType).metrics
     : [];
+
   const result = {
     activityType,
     locationRedacted: true as const,
@@ -5990,11 +6553,13 @@ async function getActivityOverview(
       candidateMetrics: chartMetrics.map(metric => metric.metric),
     },
   };
+
   requireJsonBudget(
     result,
     MAX_ACTIVITY_OVERVIEW_RESPONSE_BYTES,
     'The activity overview exceeds the MCP response limit.',
   );
+
   return result;
 }
 
@@ -6009,6 +6574,7 @@ async function fetchBoundedActivityRankingDocuments(
   const documents: RawDocument[] = [];
   let cumulativeBytes = 0;
   const activityTypes = input.activityTypes || [];
+
   // The public list stays bounded at 20; a catalog group can be larger. Query
   // disjoint type batches with one cumulative budget instead of clipping the
   // family or falling back to scanning unrelated history. Date-range queries
@@ -6021,11 +6587,13 @@ async function fetchBoundedActivityRankingDocuments(
 
   for (const typeBatch of typeBatches) {
     let cursor: unknown;
+
     while (documents.length <= MAX_ACTIVITY_RANKING_DOCUMENTS) {
       const pageLimit = Math.min(
         ACTIVITY_RANKING_PAGE_SIZE,
         MAX_ACTIVITY_RANKING_DOCUMENTS + 1 - documents.length,
       );
+
       const page = await dependencies.fetchActivityRankingDocuments(
         input.uid,
         input.startTimeMs,
@@ -6035,27 +6603,32 @@ async function fetchBoundedActivityRankingDocuments(
         pageLimit,
         cursor,
       );
+
       if (page.length > pageLimit) {
         throw new McpDataError(
           'query_too_large',
           `The ranking query matches more than ${MAX_ACTIVITY_RANKING_DOCUMENTS} activities. Narrow the requested period or activity set.`,
         );
       }
+
       for (const document of page) {
         cumulativeBytes += measureJsonBytes(
           document.data,
           'The ranking query contains activity data that cannot be processed safely.',
         );
+
         if (cumulativeBytes > MAX_ACTIVITY_RANKING_DOCUMENT_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The ranking query contains too much activity metric data. Narrow the requested period or activity set.',
           );
         }
+
         documents.push({
           id: document.id,
           data: document.data,
         });
+
         if (documents.length > MAX_ACTIVITY_RANKING_DOCUMENTS) {
           throw new McpDataError(
             'query_too_large',
@@ -6063,10 +6636,13 @@ async function fetchBoundedActivityRankingDocuments(
           );
         }
       }
+
       if (page.length < pageLimit) {
         break;
       }
+
       cursor = page[page.length - 1]?.cursor;
+
       if (cursor === undefined) {
         throw new Error(
           'The MCP activity ranking page did not provide a pagination cursor.',
@@ -6074,6 +6650,7 @@ async function fetchBoundedActivityRankingDocuments(
       }
     }
   }
+
   return documents;
 }
 
@@ -6084,19 +6661,23 @@ async function rankActivitiesByMetric(
   const { query } = resolveActivityListQuery(dependencies, input);
   query.activityTypes = resolveRankingActivityTypes(input.activityTypes, input.activityGroup);
   const metric = resolveSportsLibNumericMetric(input.metric);
+
   if (!metric || isFirstClassMcpMeasurementMetric(metric.type)) {
     throw new McpDataError(
       'invalid_metric',
       'The ranking metric is not a supported numeric Sports Lib type.',
     );
   }
+
   if (input.order !== 'highest' && input.order !== 'lowest') {
     throw new McpDataError(
       'invalid_request',
       'Ranking order must be highest or lowest.',
     );
   }
+
   const limit = Math.min(25, Math.max(1, Math.floor(input.limit || 10)));
+
   const documents = await fetchBoundedActivityRankingDocuments(
     dependencies,
     {
@@ -6107,6 +6688,7 @@ async function rankActivitiesByMetric(
     },
     metric.type,
   );
+
   const candidates = documents.flatMap((document) => {
     const eventId = document.data.eventID;
     const sortTimeMs = asTimestampMs(document.data.eventStartDate);
@@ -6115,18 +6697,21 @@ async function rankActivitiesByMetric(
     const startTime = startTimeMs === null ? null : asIsoTimestamp(startTimeMs);
     const activityType = normalizeActivityType(document.data.type);
     const rawStats = document.data.stats;
+
     const canonicalStats = rawStats && typeof rawStats === 'object' && !Array.isArray(rawStats)
       ? canonicalizePersistedSportsLibStats(
           rawStats as Record<string, unknown>,
           [document.data.type],
         )
       : null;
+
     const value = canonicalStats
       ? projectSportsLibNumericMetricValue(
           metric.type,
           canonicalStats[metric.type],
         )
       : null;
+
     if (
       !isValidFirestoreDocumentId(document.id)
       || !isValidFirestoreDocumentId(eventId)
@@ -6142,6 +6727,7 @@ async function rankActivitiesByMetric(
     ) {
       return [];
     }
+
     return [{
       id: document.id,
       activityRef: encodeOpaqueValue('activity_ref', {
@@ -6155,14 +6741,17 @@ async function rankActivitiesByMetric(
       value,
     }];
   });
+
   candidates.sort((left, right) => {
     const valueOrder = input.order === 'highest'
       ? right.value - left.value
       : left.value - right.value;
+
     return valueOrder
       || right.startTimeMs - left.startTimeMs
       || left.id.localeCompare(right.id);
   });
+
   const result = {
     activities: candidates.slice(0, limit).map((candidate, index) => ({
       rank: index + 1,
@@ -6176,11 +6765,13 @@ async function rankActivitiesByMetric(
     scannedActivityCount: documents.length,
     matchedActivityCount: candidates.length,
   };
+
   requireJsonBudget(
     result,
     MAX_ACTIVITY_RANKING_RESPONSE_BYTES,
     'The activity ranking exceeds the MCP response limit.',
   );
+
   return result;
 }
 
@@ -6195,22 +6786,28 @@ function extractActivityChartSourceFiles(
     : eventData.originalFile
       ? [eventData.originalFile]
       : [];
+
   const sources = values.flatMap((value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return [];
     }
+
     const source = value as Record<string, unknown>;
     const path = asBoundedString(source.path, 1_024);
+
     const bucket = source.bucket === undefined
       ? undefined
       : asBoundedString(source.bucket, 200, /^[A-Za-z0-9._-]+$/);
+
     const generation = source.generation === undefined
       ? undefined
       : asBoundedString(source.generation, 40, /^\d+$/);
+
     if (!path || (source.bucket !== undefined && !bucket)
       || (source.generation !== undefined && !generation)) {
       return [];
     }
+
     return [{
       path,
       ...(bucket ? { bucket } : {}),
@@ -6221,9 +6818,11 @@ function extractActivityChartSourceFiles(
         : {}),
     }];
   });
+
   if (sources.length !== values.length) {
     throw new McpDataError('detail_not_available', 'The original activity source metadata is incomplete.');
   }
+
   return sources;
 }
 
@@ -6233,6 +6832,7 @@ function toActivityChartIdentity(document: RawDocument): ActivityIdentityLike {
     && !Array.isArray(document.data.stats)
     ? document.data.stats as Record<string, unknown>
     : {};
+
   return {
     getID: () => document.id,
     startDate: document.data.startDate,
@@ -6246,6 +6846,7 @@ function toActivityChartIdentity(document: RawDocument): ActivityIdentityLike {
     ) || undefined,
     getStat: (type: string) => {
       const value = asFiniteNumber(stats[type]);
+
       return value === null ? null : { getValue: () => value };
     },
   };
@@ -6258,6 +6859,7 @@ async function resolveActivityStreamContext(
     uid,
     reference.eventId,
   );
+
   if (
     !context
     || context.event.id !== reference.eventId
@@ -6269,25 +6871,30 @@ async function resolveActivityStreamContext(
       'The original activity source is not available for detailed reading.',
     );
   }
+
   const targetExistingIndex = context.activities.findIndex(document => (
     document.id === reference.activityId
     && document.data.eventID === reference.eventId
   ));
+
   if (targetExistingIndex < 0) {
     throw new McpDataError(
       'detail_not_available',
       'The referenced activity is not available for detailed reading.',
     );
   }
+
   const targetActivityType = normalizeActivityType(
     context.activities[targetExistingIndex].data.type,
   );
+
   if (!targetActivityType) {
     throw new McpDataError(
       'detail_not_available',
       'The referenced activity type is not available for detailed reading.',
     );
   }
+
   if (
     getUnsupportedActivityChartMetrics(metrics, targetActivityType)
       .length > 0
@@ -6297,7 +6904,9 @@ async function resolveActivityStreamContext(
       'One or more activity metrics are not supported for this activity type.',
     );
   }
+
   const sourceFiles = extractActivityChartSourceFiles(context.event.data);
+
   if (
     sourceFiles.length === 0
     || sourceFiles.length > MCP_ACTIVITY_CHART_MAX_SOURCE_FILES
@@ -6309,6 +6918,7 @@ async function resolveActivityStreamContext(
   }
 
   const existingActivities = context.activities.map(toActivityChartIdentity);
+
   // Hash only the bounded identity/source inputs used by the parser. Never serialize whole documents.
   const identities = existingActivities.map((activity, index) => [
     asBoundedString(context.activities[index].id, 1_500),
@@ -6319,6 +6929,7 @@ async function resolveActivityStreamContext(
     activity.getStat?.(DataDuration.type)?.getValue?.() ?? null,
     activity.getStat?.(DataDistance.type)?.getValue?.() ?? null,
   ]);
+
   return {
     sourceFiles, existingActivities, targetExistingIndex,
     identityFingerprint: createHash('sha256').update(JSON.stringify([identities, sourceFiles])).digest('hex'),
@@ -6334,6 +6945,7 @@ async function getActivityChartData(
     input.uid,
     input.connectionId,
   );
+
   const context = await resolveActivityStreamContext(dependencies, input.uid, reference, input.metrics);
 
   try {
@@ -6341,6 +6953,7 @@ async function getActivityChartData(
       input.uid,
       input.connectionId,
     );
+
     return await dependencies.buildActivityChartData(context, input, {
       loadSource: (sourceFile, maximumBytes) => dependencies.downloadActivityChartSource(
         input.uid,
@@ -6353,19 +6966,23 @@ async function getActivityChartData(
     if (error instanceof McpDataError) {
       throw error;
     }
+
     if (error instanceof McpActivityChartRateLimitError) {
       throw new McpDataError(
         'temporarily_unavailable',
         'Activity chart parsing is temporarily rate limited. Retry later.',
       );
     }
+
     const message = error instanceof Error ? error.message : '';
+
     if (/limit|exceed|bounded/i.test(message)) {
       throw new McpDataError(
         'query_too_large',
         'The activity chart request exceeds a processing limit.',
       );
     }
+
     throw new McpDataError(
       'detail_not_available',
       'The original activity could not be charted.',
@@ -6378,15 +6995,19 @@ async function supplementAuthorizedSleep(
   includeCalculatedHeartRate = false,
 ): Promise<RawDocument[]> {
   if (!input.scopes?.includes('health:read') || !input.scopes.includes('sleep:read')) return docs;
+
   const supplement = includeCalculatedHeartRate
     ? dependencies.supplementReadinessDocuments ?? dependencies.supplementSleepDocuments
     : dependencies.supplementSleepDocuments;
+
   if (!supplement) return docs;
+
   try { return await supplement(input.uid, docs); }
   catch (error) {
     if (error instanceof Error && /limit|bounded|page|cursor/i.test(error.message)) {
       throw new McpDataError('query_too_large', 'Nightly Health evidence exceeds the complete-read limit.');
     }
+
     throw new McpDataError('temporarily_unavailable', 'Nightly Health evidence is temporarily unavailable.');
   }
 }
@@ -6405,6 +7026,7 @@ export function createMcpDataService(
     decodeEditCursor: (value: string, uid: string, connectionId: string) =>
       decodeOpaqueValue('timeline_notes_edit_cursor', value, uid, connectionId, 'pagination cursor'),
   };
+
   const runMcpContentWrite = async <T>(
     input: McpContentWriteInput,
     operation: (
@@ -6416,7 +7038,9 @@ export function createMcpDataService(
   ): Promise<T> => {
     const deps = dependencies.contentWriteDependencies
       ?? (dependencies === defaultDependencies ? defaultMcpContentWriteDependencies() : null);
+
     if (!deps) throw new McpDataError('temporarily_unavailable', 'MCP content changes are unavailable.');
+
     try {
       return await operation(input, contentWriteCodec, deps);
     } catch (error) {
@@ -6424,6 +7048,7 @@ export function createMcpDataService(
       throw new McpDataError('temporarily_unavailable', fallbackMessage);
     }
   };
+
   const fetchBoundedSafeSleepSessions = async (
     input: ListSleepVitalsInput,
   ): Promise<SafeSleepSession[]> => {
@@ -6433,12 +7058,14 @@ export function createMcpDataService(
       input.endTimeMs,
       MAX_SLEEP_QUERY_DOCUMENTS + 1,
     );
+
     if (docs.length > MAX_SLEEP_QUERY_DOCUMENTS) {
       throw new McpDataError(
         'query_too_large',
         `The query matches more than ${MAX_SLEEP_QUERY_DOCUMENTS} sleep sessions. Narrow the date range.`,
       );
     }
+
     return canonicalizeSafeSleepDocuments(
       await supplementAuthorizedSleep(dependencies, input, docs),
     ).flatMap(({ session }) => {
@@ -6449,6 +7076,7 @@ export function createMcpDataService(
         : [];
     });
   };
+
   const loadSleepSummary = async (
     input: QuerySleepSummaryInput,
   ): Promise<{
@@ -6458,6 +7086,7 @@ export function createMcpDataService(
     validateBoundedRange(input.startTimeMs, input.endTimeMs);
     const timeZone = requireTimeZone(input.timeZone);
     const sessions = await fetchBoundedSafeSleepSessions(input);
+
     return {
       sessions,
       summary: buildSleepSummaryResult(
@@ -6474,6 +7103,7 @@ export function createMcpDataService(
         .getActivityTypesAsUniqueArray()
         .flatMap((activityType) => {
           const resolved = ActivityTypesHelper.resolveActivityType(activityType);
+
           return resolved
             ? [{
                 activityType: resolved,
@@ -6484,6 +7114,7 @@ export function createMcpDataService(
               }]
             : [];
         });
+
       return {
         activityTypeCount: activityTypes.length,
         activityTypes,
@@ -6495,28 +7126,35 @@ export function createMcpDataService(
     async listMetrics(input: ListMetricsInput): Promise<ListMetricsResult> {
       const rawLimit = Math.floor(input.limit || 50);
       const limit = Math.min(100, Math.max(1, rawLimit));
+
       const docs = await dependencies.fetchMetricDiscoveryDocuments(
         input.uid,
         METRIC_DISCOVERY_EVENT_LIMIT + 1,
       );
+
       const eventScanTruncated = docs.length > METRIC_DISCOVERY_EVENT_LIMIT;
       const scannedDocs = docs.slice(0, METRIC_DISCOVERY_EVENT_LIMIT);
+
       const available = resolveAvailableSportsLibMetrics(
         scannedDocs
           .filter(doc => !isBenchmarkEventForTrainingMetrics(doc.data))
           .map((doc) => {
             const stats = doc.data.stats as Record<string, unknown> | undefined;
+
             return canonicalizePersistedSportsLibStats(
               stats,
               getPersistedEventActivityTypes(stats),
             );
           }),
       ).filter(metric => !isFirstClassMcpMeasurementMetric(metric.type));
+
       const search = `${input.search || ''}`.trim().toLowerCase();
+
       const filtered = available.filter(metric => (
         (!search || `${metric.type} ${metric.displayType} ${metric.unit}`.toLowerCase().includes(search))
         && (!input.cursor || metric.type.localeCompare(input.cursor) > 0)
       ));
+
       const page = filtered.slice(0, limit);
 
       return {
@@ -6537,12 +7175,14 @@ export function createMcpDataService(
       input: ListTrainingMetricsInput,
     ): Promise<ListTrainingMetricsResult> {
       const descriptors = getMcpTrainingMetricDescriptors(input.search);
+
       const snapshots = new Map(
         (await dependencies.fetchDerivedSnapshotMetadataDocuments(
           input.uid,
           descriptors.map(descriptor => descriptor.metricKind),
         )).map(document => [document.id, document.data]),
       );
+
       const metrics = descriptors.map(descriptor => {
         const snapshot = snapshots.get(descriptor.metricKind);
         const schemaVersion = asFiniteNumber(snapshot?.schemaVersion);
@@ -6550,6 +7190,7 @@ export function createMcpDataService(
         const snapshotMetricKind = snapshot?.metricKind;
         const rawStatus = snapshot?.status;
         let status: McpTrainingMetricAvailability;
+
         if (!snapshot) {
           status = 'missing';
         } else if (
@@ -6570,6 +7211,7 @@ export function createMcpDataService(
         } else {
           status = 'schema_mismatch';
         }
+
         return {
           ...descriptor,
           status,
@@ -6577,14 +7219,17 @@ export function createMcpDataService(
           sourceEventCount: asSafeInteger(snapshot?.sourceEventCount),
         };
       });
+
       const result = {
         metrics,
       };
+
       requireJsonBudget(
         result,
         MAX_TRAINING_METRIC_CATALOG_RESPONSE_BYTES,
         'The Training metric catalog exceeds the MCP response limit.',
       );
+
       return result;
     },
 
@@ -6596,6 +7241,7 @@ export function createMcpDataService(
           aggregation: input.aggregation,
         }],
       }, discipline);
+
       return result.results[0];
     },
 
@@ -6611,36 +7257,49 @@ export function createMcpDataService(
       if (!input.scopes.includes('activity-details:read') || !input.scopes.includes('activity-descriptions:read')) {
         throw new McpDataError('invalid_request', 'Individual activity details and Activity descriptions permissions are required. Reauthorize to enable them.');
       }
+
       const reference = decodeActivityReference(input.activityRef, input.uid, input.connectionId);
+
       const reads = dependencies.activityDescriptionReads
         ?? (dependencies === defaultDependencies ? firestoreActivityDescriptionReads : null);
+
       if (!reads) throw new McpDataError('temporarily_unavailable', 'Activity description reads are unavailable.');
+
       try {
         const assertOwner = async () => {
           if (!await reads.activeOwner(input.uid)) {
             throw new McpDataError('invalid_request', 'Activity descriptions are unavailable for this account.');
           }
         };
+
         await assertOwner();
         const activity = await reads.fetchActivity(input.uid, reference.activityId);
+
         if (!activity || activity.id !== reference.activityId || activity.data.eventID !== reference.eventId) {
           throw new McpDataError('detail_not_available', 'The activity description is unavailable.');
         }
+
         const event = await reads.fetchEvent(input.uid, reference.eventId);
+
         if (!event || event.id !== reference.eventId) {
           throw new McpDataError('detail_not_available', 'The activity description is unavailable.');
         }
+
         const description = event.data.description ?? null;
+
         if (description !== null && typeof description !== 'string') {
           throw new McpDataError('detail_not_available', 'The activity description is unavailable.');
         }
+
         if (description !== null && (description.length > MCP_ACTIVITY_DESCRIPTION_MAX_LENGTH
           || Buffer.byteLength(description, 'utf8') > MCP_ACTIVITY_DESCRIPTION_MAX_BYTES)) {
           throw new McpDataError('query_too_large', 'The activity description exceeds the 64 KiB text limit. Read it in Quantified Self.');
         }
+
         const result = { activityRef: input.activityRef, description };
         requireJsonBudget(result, MCP_ACTIVITY_DESCRIPTION_MAX_RESULT_BYTES, 'The activity description exceeds the MCP response limit. Read it in Quantified Self.');
         await assertOwner();
+
         return result;
       } catch (error) {
         if (error instanceof McpDataError) throw error;
@@ -6651,7 +7310,9 @@ export function createMcpDataService(
     async readTrainingPlans(input: import('./training-plans.service').TrainingReadInput) {
       const { readTrainingPlans, firestoreTrainingReads, TrainingReadError } = await import('./training-plans.service');
       const reads = dependencies.trainingReads ?? (dependencies === defaultDependencies ? firestoreTrainingReads : null);
+
       if (!reads) throw new McpDataError('temporarily_unavailable', 'Training reads are unavailable.');
+
       try {
         return await readTrainingPlans(input, reads, {
           encode: (value, uid, connectionId) => encodeOpaqueValue('training_read', value, uid, connectionId),
@@ -6667,108 +7328,133 @@ export function createMcpDataService(
     async planTemplateTool(tool: typeof import('./plan-templates.schemas').TEMPLATE_TOOLS[number],
       input: import('./training-plans-write.service').TrainingWriteInput) {
       const { handleTemplateTool } = await import('./plan-templates.service');
+
       return handleTemplateTool(tool, input);
     },
     async readTrainingGoals(input: import('./training-plans-write.service').TrainingWriteInput & {
       tool: typeof import('./training-goals.schemas').GOAL_READ_TOOLS[number];
     }) {
       const { readTrainingGoals } = await import('./training-goals.service');
+
       return readTrainingGoals(input);
     },
     async previewTrainingGoalChange(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewTrainingGoalChange } = await import('./training-goals.service');
+
       return previewTrainingGoalChange(input);
     },
     async applyTrainingGoalChange(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { applyTrainingGoalChange } = await import('./training-goals.service');
+
       return applyTrainingGoalChange(input);
     },
     async previewTrainingChanges(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewTrainingChanges } = await import('./training-plans-write.service');
+
       return previewTrainingChanges(input);
     },
     async previewTrainingPlanPhases(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewTrainingPlanPhases } = await import('./training-plans-write.service');
+
       return previewTrainingPlanPhases(input);
     },
     async previewTrainingCalendarRestDay(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewTrainingCalendarRestDay } = await import('./training-plans-write.service');
+
       return previewTrainingCalendarRestDay(input);
     },
     async previewTrainingRestDays(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewTrainingRestDays } = await import('./training-plans-write.service');
+
       return previewTrainingRestDays(input);
     },
     async previewGarminWorkoutReplacement(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewGarminWorkoutReplacement } = await import('./training-plans-write.service');
+
       return previewGarminWorkoutReplacement(input);
     },
     async previewTrainingDeletion(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewTrainingDeletion } = await import('./training-plans-write.service');
+
       return previewTrainingDeletion(input);
     },
     async previewStrengthWorkoutChange(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewStrengthWorkoutChange } = await import('./training-plans-write.service');
+
       return previewStrengthWorkoutChange(input);
     },
     async previewPlannedWorkoutV2Change(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewPlannedWorkoutV2Change } = await import('./training-plans-write.service');
+
       return previewPlannedWorkoutV2Change(input);
     },
 
     async previewCreatePlannedWorkout(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewCreatePlannedWorkout } = await import('./training-plans-write.service');
+
       return previewCreatePlannedWorkout(input);
     },
 
     async previewPlannedWorkoutV3Change(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewPlannedWorkoutV3Change } = await import('./training-plans-write.service');
+
       return previewPlannedWorkoutV3Change(input);
     },
     async previewPlannedWorkoutV4Change(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewPlannedWorkoutV4Change } = await import('./training-plans-write.service');
+
       return previewPlannedWorkoutV4Change(input);
     },
     async previewPlannedWorkoutV3Changes(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewPlannedWorkoutV3Changes } = await import('./training-plans-write.service');
+
       return previewPlannedWorkoutV3Changes(input);
     },
     async previewPlannedWorkoutV4Changes(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewPlannedWorkoutV4Changes } = await import('./training-plans-write.service');
+
       return previewPlannedWorkoutV4Changes(input);
     },
     async previewSavedWorkoutV2Change(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewSavedWorkoutChange } = await import('./workout-library-write.service');
+
       return previewSavedWorkoutChange(input, undefined, 'v2');
     },
     async previewSavedWorkoutV3Change(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewSavedWorkoutChange } = await import('./workout-library-write.service');
+
       return previewSavedWorkoutChange(input, undefined, 'v3');
     },
     async previewSavedWorkoutChange(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { previewSavedWorkoutChange } = await import('./workout-library-write.service');
+
       return previewSavedWorkoutChange(input);
     },
 
     async applyTrainingChanges(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { applyTrainingChanges } = await import('./training-plans-write.service');
+
       return applyTrainingChanges(input);
     },
 
     async getTrainingChangeStatus(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { getTrainingChangeStatus } = await import('./training-plans-write.service');
+
       return getTrainingChangeStatus(input);
     },
 
     async applySavedWorkoutChange(input: import('./training-plans-write.service').TrainingWriteInput) {
       const { applySavedWorkoutChange } = await import('./workout-library-write.service');
+
       return applySavedWorkoutChange(input);
     },
 
     async queryTimelineNotes(input: McpTimelineNotesInput) {
       const reads = dependencies.timelineNotesReads
         ?? (dependencies === defaultDependencies ? firestoreTimelineNotesReads : null);
+
       if (!reads) throw new McpDataError('temporarily_unavailable', 'Timeline notes reads are unavailable.');
+
       try {
         return await queryMcpTimelineNotes(input, reads, {
           encode: (value, uid, connectionId) => encodeOpaqueValue('timeline_notes_cursor', value, uid, connectionId),
@@ -6819,10 +7505,12 @@ export function createMcpDataService(
 
     async trainingThresholds(tool: import('./training-thresholds.schemas').TrainingThresholdTool, input: McpContentWriteInput) {
       const { runMcpTrainingThresholds } = await import('./training-thresholds.service');
+
       try {
         return await runMcpTrainingThresholds(tool, input, dependencies.trainingThresholdDependencies);
       } catch (error) {
         if (error instanceof McpDataError) throw error;
+
         if (error instanceof McpContentWriteError) throw new McpDataError(error.code, error.message);
         throw new McpDataError('temporarily_unavailable', 'Training thresholds could not be managed safely.');
       }
@@ -6831,7 +7519,9 @@ export function createMcpDataService(
     async manualMeasurement(tool: McpManualMeasurementTool, input: McpContentWriteInput) {
       const deps = dependencies.manualMeasurementDependencies
         ?? (dependencies === defaultDependencies ? defaultManualMeasurementDependencies() : null);
+
       if (!deps) throw new McpDataError('temporarily_unavailable', 'Manual measurement management is unavailable.');
+
       try {
         return await runMcpManualMeasurement(tool, input, {
           encode: (kind, value, uid, connectionId) => encodeOpaqueValue(
@@ -6856,7 +7546,9 @@ export function createMcpDataService(
     async queryHealthMetric(input: McpHealthInput) {
       const healthReads = dependencies.healthReads
         ?? (dependencies === defaultDependencies ? firestoreHealthReads : null);
+
       if (!healthReads) throw new McpDataError('temporarily_unavailable', 'Health reads are unavailable.');
+
       try {
         return await queryMcpHealth(input, healthReads);
       } catch (error) {
@@ -6886,18 +7578,21 @@ export function createMcpDataService(
       validateBoundedRange(input.startTimeMs, input.endTimeMs);
       const timeZone = requireTimeZone(input.timeZone);
       const definition = resolveMcpMeasurementDefinition(input.measurementType);
+
       if (!definition) {
         throw new McpDataError(
           'invalid_metric',
           'The measurement type is not supported.',
         );
       }
+
       if (!definition.supportedAggregations.includes(input.aggregation)) {
         throw new McpDataError(
           'invalid_request',
           'The aggregation is not supported for this measurement type.',
         );
       }
+
       if (!definition.supportedIntervals.includes(input.interval)) {
         throw new McpDataError(
           'invalid_request',
@@ -6907,6 +7602,7 @@ export function createMcpDataService(
 
       const measurementType = getMcpMeasurementCatalog()
         .find(candidate => candidate.id === definition.id);
+
       if (!measurementType) {
         throw new McpDataError(
           'invalid_metric',
@@ -6915,9 +7611,11 @@ export function createMcpDataService(
       }
 
       const documents = await fetchBoundedHealthMeasurementDocuments(dependencies, input);
+
       const measurements = documents.flatMap((document) => {
         const record = document.data as Partial<HealthSourceRecord>;
         const recordedAtMs = asTimestampMs(record.endTimeMs);
+
         if (
           record.kind !== HEALTH_SOURCE_RECORD_KINDS.PointMeasurement
           || recordedAtMs === null
@@ -6927,14 +7625,17 @@ export function createMcpDataService(
         ) {
           return [];
         }
+
         return record.metrics.flatMap((storedMetric) => {
           let metric;
+
           try {
             metric = decodeHealthMetricSportsLibData(storedMetric);
           } catch (error) {
             if (error instanceof SportsLibDataValidationError) return [];
             throw error;
           }
+
           const value = metric.kind === 'value'
             && metric.metricId === HEALTH_METRIC_IDS.BodyWeight
             && metric.aggregation === 'measurement'
@@ -6942,19 +7643,23 @@ export function createMcpDataService(
             && typeof metric.canonical?.value === 'number'
             ? metric.canonical.value
             : null;
+
           return value !== null && isMcpMeasurementValueAllowed(definition, value)
             ? [{ recordedAtMs, value }]
             : [];
         });
       });
+
       const points = buildMeasurementPoints(
         measurements,
         input.interval,
         input.aggregation,
         timeZone,
       );
+
       const firstPoint = points[0];
       const latestPoint = points[points.length - 1];
+
       const result: QueryMeasurementsResult = {
         measurementType,
         startTimeMs: input.startTimeMs,
@@ -6972,11 +7677,13 @@ export function createMcpDataService(
           }
           : null,
       };
+
       requireJsonBudget(
         result,
         MAX_MEASUREMENT_RESPONSE_BYTES,
         'The measurement query exceeds the MCP response limit.',
       );
+
       return result;
     },
 
@@ -6984,8 +7691,10 @@ export function createMcpDataService(
       if (!isDerivedMetricKind(metricKind)) {
         throw new McpDataError('invalid_metric', 'Unknown Training-derived metric kind.');
       }
+
       const snapshot = await dependencies.fetchDerivedSnapshot(uid, metricKind);
       const schemaVersion = asFiniteNumber(snapshot?.schemaVersion);
+
       if (
         !snapshot
         || snapshot.status !== 'ready'
@@ -6997,6 +7706,7 @@ export function createMcpDataService(
       }
 
       const safePayload = parseMcpTrainingMetricPayload(metricKind, snapshot.payload, snapshot.legacyPowerSystemsPolicy1);
+
       if (safePayload === null) {
         throw new McpDataError('metric_not_ready', 'The requested Training-derived metric is not ready.');
       }
@@ -7013,11 +7723,13 @@ export function createMcpDataService(
     async getTrainingImpact(input: GetTrainingImpactInput) {
       const sessionMode = input.mode === 'session';
       const dayMode = input.mode === 'day';
+
       const rawReferences = sessionMode && typeof input.activityRef === 'string'
         ? [input.activityRef]
         : dayMode && Array.isArray(input.activityRefs)
           ? [...input.activityRefs]
           : [];
+
       if (
         (!sessionMode && !dayMode)
         || (sessionMode && (
@@ -7039,19 +7751,23 @@ export function createMcpDataService(
           'Choose either one session activityRef or a bounded local day activityRefs selection.',
         );
       }
+
       const references = rawReferences.map(activityRef => decodeActivityReference(
         activityRef,
         input.uid,
         input.connectionId,
       ));
+
       const reads = dependencies.trainingImpactReads
         ?? (dependencies === defaultDependencies ? firestoreTrainingImpactReads : null);
+
       if (!reads) {
         throw new McpDataError(
           'temporarily_unavailable',
           'Training impact reads are unavailable.',
         );
       }
+
       try {
         return await getMcpTrainingImpact({
           uid: input.uid,
@@ -7065,6 +7781,7 @@ export function createMcpDataService(
         if (error instanceof McpTrainingImpactError) {
           throw new McpDataError(error.code, error.message);
         }
+
         throw new McpDataError(
           'temporarily_unavailable',
           'Training impact could not be read safely. Try again later.',
@@ -7081,12 +7798,14 @@ export function createMcpDataService(
         MAX_TODAY_READINESS_RESPONSE_BYTES,
         'The current readiness response exceeds the MCP response limit.',
       );
+
       return result;
     },
 
     async getCurrentReadiness(input: GetTodayReadinessInput) {
       const { currentResult } = await loadTodayReadiness(dependencies, input, { currentFormula: true });
       requireJsonBudget(currentResult, MAX_TODAY_READINESS_RESPONSE_BYTES, 'The current readiness response exceeds the MCP response limit.');
+
       return currentResult;
     },
 
@@ -7096,19 +7815,26 @@ export function createMcpDataService(
       if (!['metrics:read', 'sleep:read', 'health:read'].every(scope => input.scopes.includes(scope))) {
         throw new McpDataError('invalid_request', 'Readiness history requires Activity and Training metrics, Sleep and Health access.');
       }
+
       const snapshot = await dependencies.fetchDerivedSnapshot(input.uid, DERIVED_METRIC_KINDS.TrainingReadiness);
+
       const history = snapshot?.status === 'ready' && snapshot.schemaVersion === DERIVED_METRIC_SCHEMA_VERSION
         ? normalizeCurrentReadiness(snapshot.payload) : null;
+
       if (!history) throw new McpDataError('metric_not_ready', 'Readiness history is not ready.');
+
       const result = { formulaVersion: history.formulaVersion, dayBoundary: history.dayBoundary,
         asOfDayMs: history.asOfDayMs, generatedAtMs: history.generatedAtMs,
         historyDays: history.historyDays, points: history.points };
+
       requireJsonBudget(result, MAX_DAILY_REPORT_RESPONSE_BYTES, 'The readiness history exceeds the MCP response limit.');
+
       return result;
     },
 
     async getDailyReport(input: GetDailyReportInput) {
       const timeZone = requireTimeZone(input.timeZone);
+
       const [
         readiness,
         trainingSummarySnapshot,
@@ -7125,6 +7851,7 @@ export function createMcpDataService(
           DERIVED_METRIC_KINDS.TrainingSummary,
         ),
       ]);
+
       const result = {
         sleep: projectDailyReportSleep(readiness.sleepNights.filter(night =>
           night.endTimeMs >= readiness.result.asOfTimeMs - READINESS_SLEEP_LOOKBACK_MS)),
@@ -7134,46 +7861,55 @@ export function createMcpDataService(
           readiness.result.asOfTimeMs,
         ),
       };
+
       requireJsonBudget(
         result,
         MAX_DAILY_REPORT_RESPONSE_BYTES,
         'The daily report exceeds the MCP response limit.',
       );
+
       return result;
     },
 
     async getDailyBriefing(input: GetDailyBriefingInput) {
       const timeZone = requireTimeZone(input.timeZone);
       const nowTimeMs = dependencies.now();
+
       const localDay = resolveRelativeActivityRange(
         'today',
         timeZone,
         nowTimeMs,
       );
+
       const docs = await dependencies.fetchSleepDocuments(
         input.uid,
         nowTimeMs - DAILY_BRIEFING_SLEEP_LOOKBACK_MS,
         nowTimeMs,
         MAX_DAILY_BRIEFING_SLEEP_SESSIONS + 1,
       );
+
       if (docs.length > MAX_DAILY_BRIEFING_SLEEP_SESSIONS + 1) {
         throw new McpDataError(
           'query_too_large',
           'The daily briefing sleep query returned more data than requested.',
         );
       }
+
       const sessions = canonicalizeSafeSleepDocuments(docs)
         .flatMap(candidate => {
           const { session } = candidate;
+
           return !session.isNap && session.endTimeMs <= nowTimeMs
             ? [session]
             : [];
         })
         .sort((left, right) => right.endTimeMs - left.endTimeMs)
         .slice(0, MAX_DAILY_BRIEFING_SLEEP_SESSIONS);
+
       const latestSession = sessions[0] || null;
       const baseline: SafeSleepSession[] = [];
       const baselineSleepDates = new Set<string>();
+
       if (latestSession) {
         for (const session of sessions) {
           if (
@@ -7184,16 +7920,20 @@ export function createMcpDataService(
           ) {
             continue;
           }
+
           baseline.push(session);
           baselineSleepDates.add(session.sleepDate);
+
           if (baseline.length === MAX_DAILY_BRIEFING_BASELINE_NIGHTS) {
             break;
           }
         }
       }
+
       const baselineDurationSeconds = baseline.length >= MIN_DAILY_BRIEFING_BASELINE_NIGHTS
         ? baseline.reduce((total, session) => total + session.durationSeconds, 0) / baseline.length
         : null;
+
       const [trainingReadinessSnapshot, trainingSummarySnapshot] = await Promise.all([
         dependencies.fetchDerivedSnapshot(
           input.uid,
@@ -7204,6 +7944,7 @@ export function createMcpDataService(
           DERIVED_METRIC_KINDS.TrainingSummary,
         ),
       ]);
+
       const result = {
         asOfTimeMs: nowTimeMs,
         timeZone,
@@ -7231,11 +7972,13 @@ export function createMcpDataService(
           nowTimeMs,
         ),
       };
+
       requireJsonBudget(
         result,
         MAX_DAILY_BRIEFING_RESPONSE_BYTES,
         'The daily briefing exceeds the MCP response limit.',
       );
+
       return result;
     },
 
@@ -7244,13 +7987,16 @@ export function createMcpDataService(
         cursor,
         query,
       } = resolveActivityListQuery(dependencies, input);
+
       const limit = Math.min(
         MAX_ACTIVITY_PAGE_SIZE,
         Math.max(1, Math.floor(input.limit || 25)),
       );
+
       const scanLimit = query.activityTypes.length
         ? MAX_ACTIVITY_LIST_SCAN_DOCUMENTS
         : limit;
+
       const documents = await dependencies.fetchActivityDocuments(
         input.uid,
         query.startTimeMs,
@@ -7259,6 +8005,7 @@ export function createMcpDataService(
         cursor,
         input.includeLocation,
       );
+
       if (documents.length > scanLimit + 1) {
         throw new McpDataError(
           'query_too_large',
@@ -7271,20 +8018,24 @@ export function createMcpDataService(
       let skippedActivityCount = 0;
       let cumulativeBytes = 0;
       let lastScannedDocument: RawDocument | undefined;
+
       for (const document of documents.slice(0, scanLimit)) {
         cumulativeBytes += measureJsonBytes(
           document.data,
           'The activity list contains data that cannot be processed safely.',
         );
+
         if (cumulativeBytes > MAX_ACTIVITY_LIST_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The activity list exceeds the MCP processing limit.',
           );
         }
+
         scannedActivityCount += 1;
         lastScannedDocument = document;
         const entry = projectActivityListEntry(document, input);
+
         if (
           !entry
           || !activityTypeMatches(entry.summary.activityType, query.activityTypes)
@@ -7292,13 +8043,17 @@ export function createMcpDataService(
           skippedActivityCount += 1;
           continue;
         }
+
         activities.push(entry.summary);
+
         if (activities.length >= limit) {
           break;
         }
       }
+
       const hasMore = scannedActivityCount < documents.length;
       const lastScannedTimeMs = asTimestampMs(lastScannedDocument?.data.eventStartDate);
+
       if (
         hasMore
         && (
@@ -7312,6 +8067,7 @@ export function createMcpDataService(
           'The activity query could not be paginated safely.',
         );
       }
+
       const nextCursor = hasMore && lastScannedDocument && lastScannedTimeMs !== null
         ? encodeActivityListCursor({
             timeMs: lastScannedTimeMs,
@@ -7331,21 +8087,26 @@ export function createMcpDataService(
     async queryActivitiesWithTags(input: QueryActivitiesWithTagsInput) {
       const requestedTags = resolveActivityTagFilters(input.tags);
       const tagMatch = resolveActivityTagMatch(input.tagMatch);
+
       const cursorBinding: ActivityListCursorBinding = {
         kind: 'activity_tags_cursor',
         tagQueryHash: buildActivityTagQueryHash(requestedTags, tagMatch),
       };
+
       const {
         cursor,
         query,
       } = resolveActivityListQuery(dependencies, input, cursorBinding);
+
       const limit = Math.min(
         MAX_ACTIVITY_PAGE_SIZE,
         Math.max(1, Math.floor(input.limit || 25)),
       );
+
       const scanLimit = query.activityTypes.length || requestedTags.length
         ? MAX_ACTIVITY_LIST_SCAN_DOCUMENTS
         : limit;
+
       const documents = await dependencies.fetchActivityDocuments(
         input.uid,
         query.startTimeMs,
@@ -7354,6 +8115,7 @@ export function createMcpDataService(
         cursor,
         false,
       );
+
       if (documents.length > scanLimit + 1) {
         throw new McpDataError(
           'query_too_large',
@@ -7365,43 +8127,53 @@ export function createMcpDataService(
         document: RawDocument;
         entry: SafeActivityListEntry | null;
       }> = [];
+
       let cumulativeBytes = 0;
       let eligibleActivityCount = 0;
+
       for (const document of documents.slice(0, scanLimit)) {
         cumulativeBytes += measureJsonBytes(
           document.data,
           'The tagged activity query contains data that cannot be processed safely.',
         );
+
         if (cumulativeBytes > MAX_ACTIVITY_LIST_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The tagged activity query exceeds the MCP processing limit.',
           );
         }
+
         const entry = projectActivityListEntry(document, {
           uid: input.uid,
           connectionId: input.connectionId,
           appBaseUrl: input.appBaseUrl,
           includeLocation: false,
         });
+
         projectedEntries.push({ document, entry });
+
         if (
           entry
           && activityTypeMatches(entry.summary.activityType, query.activityTypes)
         ) {
           eligibleActivityCount += 1;
+
           if (requestedTags.length === 0 && eligibleActivityCount >= limit) {
             break;
           }
         }
       }
+
       const eventIds = [...new Set(projectedEntries.flatMap(({ entry }) => (
         entry
         && activityTypeMatches(entry.summary.activityType, query.activityTypes)
           ? [entry.eventId]
           : []
       )))];
+
       let tagDocuments: McpActivityTagDocument[];
+
       try {
         tagDocuments = await dependencies.fetchActivityEventTagDocuments(
           input.uid,
@@ -7413,19 +8185,23 @@ export function createMcpDataService(
           'Activity tags could not be read safely. Try again later.',
         );
       }
+
       const requestedEventIds = new Set(eventIds);
       const tagsByEventId = new Map<string, string[]>();
+
       for (const document of tagDocuments) {
         cumulativeBytes += measureJsonBytes(
           document.data,
           'The tagged activity query contains data that cannot be processed safely.',
         );
+
         if (cumulativeBytes > MAX_ACTIVITY_LIST_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The tagged activity query exceeds the MCP processing limit.',
           );
         }
+
         if (
           requestedEventIds.has(document.id)
           && isValidFirestoreDocumentId(document.id)
@@ -7438,9 +8214,11 @@ export function createMcpDataService(
       let scannedActivityCount = 0;
       let skippedActivityCount = 0;
       let lastScannedDocument: RawDocument | undefined;
+
       for (const { document, entry } of projectedEntries) {
         scannedActivityCount += 1;
         lastScannedDocument = document;
+
         if (
           !entry
           || !activityTypeMatches(entry.summary.activityType, query.activityTypes)
@@ -7448,27 +8226,35 @@ export function createMcpDataService(
           skippedActivityCount += 1;
           continue;
         }
+
         const tags = tagsByEventId.get(entry.eventId);
+
         if (tags === undefined) {
           skippedActivityCount += 1;
           continue;
         }
+
         if (!activityTagsMatch(tags, requestedTags, tagMatch)) {
           skippedActivityCount += 1;
           continue;
         }
+
         activities.push({
           ...entry.summary,
           tags,
         });
+
         if (activities.length >= limit) {
           break;
         }
       }
+
       const hasMore = scannedActivityCount < documents.length;
+
       const lastScannedTimeMs = asTimestampMs(
         lastScannedDocument?.data.eventStartDate,
       );
+
       if (
         hasMore
         && (
@@ -7482,12 +8268,14 @@ export function createMcpDataService(
           'The tagged activity query could not be paginated safely.',
         );
       }
+
       const nextCursor = hasMore && lastScannedDocument && lastScannedTimeMs !== null
         ? encodeActivityListCursor({
             timeMs: lastScannedTimeMs,
             id: lastScannedDocument.id,
           }, input, query, cursorBinding)
         : null;
+
       const result = {
         scannedActivityCount,
         skippedActivityCount,
@@ -7495,31 +8283,39 @@ export function createMcpDataService(
         nextCursor,
         scanComplete: nextCursor === null,
       };
+
       requireJsonBudget(
         result,
         MAX_ACTIVITY_TAG_RESPONSE_BYTES,
         'The tagged activity results exceed the MCP response limit.',
       );
+
       return result;
     },
 
     async findActivitiesNearLocation(input: FindNearbyActivitiesInput) {
       const hasStartTime = input.startTimeMs !== undefined;
       const hasEndTime = input.endTimeMs !== undefined;
+
       if (hasStartTime !== hasEndTime) {
         throw new McpDataError(
           'invalid_request',
           'start and end must either both be provided or both be omitted.',
         );
       }
+
       if (hasStartTime && hasEndTime) {
         validateBoundedRange(input.startTimeMs!, input.endTimeMs!);
       }
+
       const radiusMeters = validateNearbyRadius(input.radiusMeters);
+
       const activityTypes = [
         ...new Set(resolveActivityTypes(input.activityTypes).map(String)),
       ];
+
       const location = await resolveNearbyLocation(dependencies, input);
+
       const queryHash = buildNearbyQueryHash({
         location,
         radiusMeters,
@@ -7527,6 +8323,7 @@ export function createMcpDataService(
         startTimeMs: input.startTimeMs,
         endTimeMs: input.endTimeMs,
       });
+
       const cursor = decodeNearbyCursor(
         'activity_nearby_cursor',
         input.cursor,
@@ -7534,7 +8331,9 @@ export function createMcpDataService(
         input.connectionId,
         queryHash,
       );
+
       const limit = Math.min(25, Math.max(1, Math.floor(input.limit || 10)));
+
       const documents = await dependencies.fetchNearbyActivityDocuments(
         input.uid,
         input.startTimeMs,
@@ -7542,6 +8341,7 @@ export function createMcpDataService(
         MAX_NEARBY_ACTIVITY_SCAN_DOCUMENTS + 1,
         cursor,
       );
+
       if (documents.length > MAX_NEARBY_ACTIVITY_SCAN_DOCUMENTS + 1) {
         throw new McpDataError(
           'query_too_large',
@@ -7554,23 +8354,28 @@ export function createMcpDataService(
       let skippedActivityCount = 0;
       let cumulativeBytes = 0;
       let lastProcessedDocument: RawDocument | undefined;
+
       for (const document of documents.slice(0, MAX_NEARBY_ACTIVITY_SCAN_DOCUMENTS)) {
         cumulativeBytes += measureJsonBytes(
           document.data,
           'The nearby activity query contains data that cannot be processed safely.',
         );
+
         if (cumulativeBytes > MAX_ACTIVITY_LIST_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The nearby activity query exceeds the MCP processing limit.',
           );
         }
+
         processedDocumentCount += 1;
         lastProcessedDocument = document;
+
         const entry = projectActivityListEntry(document, {
           ...input,
           includeLocation: true,
         });
+
         if (
           !entry
           || !activityTypeMatches(entry.summary.activityType, activityTypes)
@@ -7578,6 +8383,7 @@ export function createMcpDataService(
           skippedActivityCount += 1;
           continue;
         }
+
         const positioned = [
           entry.summary.startPosition
             ? {
@@ -7602,16 +8408,20 @@ export function createMcpDataService(
         ].filter((candidate): candidate is NonNullable<typeof candidate> => (
           candidate !== null
         ));
+
         const nearbyPositions = positioned.filter(candidate => (
           candidate.distanceMeters <= radiusMeters
         ));
+
         if (nearbyPositions.length === 0) {
           skippedActivityCount += 1;
           continue;
         }
+
         const nearest = nearbyPositions.reduce((current, candidate) => (
           candidate.distanceMeters < current.distanceMeters ? candidate : current
         ));
+
         matches.push({
           ...entry.summary,
           nearestDistanceMeters: nearest.distanceMeters,
@@ -7619,15 +8429,18 @@ export function createMcpDataService(
           nearestPositionKind: nearest.kind,
           matchedPositionKinds: nearbyPositions.map(candidate => candidate.kind),
         });
+
         if (matches.length >= limit) {
           break;
         }
       }
 
       const hasMore = processedDocumentCount < documents.length;
+
       const lastProcessedTimeMs = asTimestampMs(
         lastProcessedDocument?.data.eventStartDate,
       );
+
       const nextCursor = hasMore
         && lastProcessedDocument
         && lastProcessedTimeMs !== null
@@ -7643,6 +8456,7 @@ export function createMcpDataService(
             queryHash,
           )
         : null;
+
       const result = {
         location: {
           source: location.source,
@@ -7656,11 +8470,13 @@ export function createMcpDataService(
         nextCursor,
         scanComplete: nextCursor === null,
       };
+
       requireJsonBudget(
         result,
         MAX_NEARBY_ACTIVITY_RESPONSE_BYTES,
         'The nearby activity results exceed the MCP response limit.',
       );
+
       return result;
     },
 
@@ -7691,7 +8507,9 @@ export function createMcpDataService(
     async getActivitySamples(input: ActivitySamplesInput) {
       const reads = dependencies.activitySamplesReads
         ?? (dependencies === defaultDependencies ? defaultActivitySamplesReads : null);
+
       if (!reads) throw new McpDataError('temporarily_unavailable', 'Activity sample reads are unavailable.');
+
       try {
         return await queryActivitySamples(input, {
           ...reads, now: dependencies.now,
@@ -7705,10 +8523,13 @@ export function createMcpDataService(
         });
       } catch (error) {
         if (error instanceof McpDataError) throw error;
+
         if (error instanceof ActivitySamplesError) throw new McpDataError(error.code, error.message);
+
         if (error instanceof McpActivityChartRateLimitError) {
           throw new McpDataError('temporarily_unavailable', 'Activity parsing is temporarily rate limited. Retry later.');
         }
+
         throw new McpDataError('detail_not_available', 'The original activity samples could not be read safely.');
       }
     },
@@ -7722,44 +8543,53 @@ export function createMcpDataService(
         cursor,
         query,
       } = resolveRouteListQuery(input, discipline);
+
       const limit = Math.min(
         MAX_ROUTE_PAGE_SIZE,
         Math.max(1, Math.floor(input.limit || 25)),
       );
+
       const scanLimit = query.activityTypes.length || query.search !== null
         ? MAX_ROUTE_LIST_SCAN_DOCUMENTS
         : limit;
+
       const documents = await dependencies.fetchRouteDocuments(
         input.uid,
         scanLimit + 1,
         cursor,
         input.includeLocation,
       );
+
       if (documents.length > scanLimit + 1) {
         throw new McpDataError(
           'query_too_large',
           'The route query returned more data than requested.',
         );
       }
+
       const routes: SafeRouteListEntry['summary'][] = [];
       let scannedRouteCount = 0;
       let skippedRouteCount = 0;
       let cumulativeBytes = 0;
       let lastScannedDocument: RawDocument | undefined;
+
       for (const document of documents.slice(0, scanLimit)) {
         cumulativeBytes += measureJsonBytes(
           document.data,
           'The route list contains data that cannot be processed safely.',
         );
+
         if (cumulativeBytes > MAX_ROUTE_LIST_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The route list exceeds the MCP processing limit.',
           );
         }
+
         scannedRouteCount += 1;
         lastScannedDocument = document;
         const entry = projectRouteListEntry(document, input);
+
         if (
           !entry
           || !routeActivityTypesMatch(entry.summary.activityTypes, query.activityTypes)
@@ -7768,13 +8598,17 @@ export function createMcpDataService(
           skippedRouteCount += 1;
           continue;
         }
+
         routes.push(entry.summary);
+
         if (routes.length >= limit) {
           break;
         }
       }
+
       const hasMore = scannedRouteCount < documents.length;
       const lastScannedTimeMs = asTimestampMs(lastScannedDocument?.data.importedAt);
+
       if (
         hasMore
         && (
@@ -7788,6 +8622,7 @@ export function createMcpDataService(
           'The route query could not be paginated safely.',
         );
       }
+
       const nextCursor = hasMore && lastScannedDocument && lastScannedTimeMs !== null
         ? encodeRouteListCursor({
             timeMs: lastScannedTimeMs,
@@ -7806,15 +8641,19 @@ export function createMcpDataService(
 
     async findRoutesNearLocation(input: FindNearbyRoutesInput) {
       const radiusMeters = validateNearbyRadius(input.radiusMeters);
+
       const activityTypes = [
         ...new Set(resolveActivityTypes(input.activityTypes).map(String)),
       ];
+
       const location = await resolveNearbyLocation(dependencies, input);
+
       const queryHash = buildNearbyQueryHash({
         location,
         radiusMeters,
         activityTypes,
       });
+
       const cursor = decodeNearbyCursor(
         'route_nearby_cursor',
         input.cursor,
@@ -7822,13 +8661,16 @@ export function createMcpDataService(
         input.connectionId,
         queryHash,
       );
+
       const limit = Math.min(10, Math.max(1, Math.floor(input.limit || 10)));
+
       const documents = await dependencies.fetchRouteDocuments(
         input.uid,
         MAX_NEARBY_ROUTE_SCAN_DOCUMENTS + 1,
         cursor,
         true,
       );
+
       if (documents.length > MAX_NEARBY_ROUTE_SCAN_DOCUMENTS + 1) {
         throw new McpDataError(
           'query_too_large',
@@ -7846,21 +8688,25 @@ export function createMcpDataService(
       let summaryBytes = 0;
       let stoppedForDetailBudget = false;
       let lastProcessedDocument: RawDocument | undefined;
+
       for (const document of documents.slice(0, MAX_NEARBY_ROUTE_SCAN_DOCUMENTS)) {
         summaryBytes += measureJsonBytes(
           document.data,
           'The nearby route query contains data that cannot be processed safely.',
         );
+
         if (summaryBytes > MAX_ROUTE_LIST_BYTES) {
           throw new McpDataError(
             'query_too_large',
             'The nearby route query exceeds the MCP summary processing limit.',
           );
         }
+
         const entry = projectRouteListEntry(document, {
           ...input,
           includeLocation: true,
         });
+
         if (
           !entry
           || !routeActivityTypesMatch(entry.summary.activityTypes, activityTypes)
@@ -7878,6 +8724,7 @@ export function createMcpDataService(
           skippedRouteCount += 1;
           continue;
         }
+
         if (routeDetailLoadCount >= MAX_NEARBY_ROUTE_DETAIL_LOADS) {
           stoppedForDetailBudget = true;
           break;
@@ -7888,23 +8735,28 @@ export function createMcpDataService(
           document.id,
           'geometry',
         );
+
         routeDetailLoadCount += 1;
+
         if (!detail || detail.id !== document.id) {
           processedDocumentCount += 1;
           lastProcessedDocument = document;
           skippedRouteCount += 1;
           continue;
         }
+
         const currentDetailBytes = measureJsonBytes(
           detail.data.preview,
           'The nearby route previews cannot be processed safely.',
         );
+
         if (currentDetailBytes > MAX_NEARBY_ROUTE_DETAIL_BYTES) {
           processedDocumentCount += 1;
           lastProcessedDocument = document;
           skippedRouteCount += 1;
           continue;
         }
+
         if (
           routeDetailBytes + currentDetailBytes
           > MAX_NEARBY_ROUTE_DETAIL_BYTES
@@ -7912,12 +8764,15 @@ export function createMcpDataService(
           stoppedForDetailBudget = true;
           break;
         }
+
         const rawPreview = detail.data.preview
           && typeof detail.data.preview === 'object'
           && !Array.isArray(detail.data.preview)
           ? detail.data.preview as Record<string, unknown>
           : null;
+
         const declaredPreviewPointCount = asSafeInteger(rawPreview?.pointCount);
+
         if (
           declaredPreviewPointCount !== null
           && declaredPreviewPointCount > 0
@@ -7928,7 +8783,9 @@ export function createMcpDataService(
           stoppedForDetailBudget = true;
           break;
         }
+
         routeDetailBytes += currentDetailBytes;
+
         if (
           declaredPreviewPointCount !== null
           && declaredPreviewPointCount > 0
@@ -7938,6 +8795,7 @@ export function createMcpDataService(
         }
 
         let preview: ReturnType<typeof projectRoutePreviewDetails>;
+
         try {
           preview = projectRoutePreviewDetails(detail.data.preview);
         } catch {
@@ -7946,10 +8804,12 @@ export function createMcpDataService(
           skippedRouteCount += 1;
           continue;
         }
+
         const previewPointCount = preview.decodedSegments.reduce(
           (sum, segment) => sum + segment.length,
           0,
         );
+
         decodedPointCount += previewPointCount;
         processedDocumentCount += 1;
         lastProcessedDocument = document;
@@ -7957,6 +8817,7 @@ export function createMcpDataService(
         const nearestBySegment = preview.decodedSegments.flatMap(
           (points, segmentIndex) => {
             const nearest = findNearestPointOnPolyline(location.position, points);
+
             return nearest ? [{
               ...nearest,
               segmentIndex,
@@ -7965,17 +8826,21 @@ export function createMcpDataService(
             }] : [];
           },
         );
+
         if (nearestBySegment.length === 0) {
           skippedRouteCount += 1;
           continue;
         }
+
         const nearest = nearestBySegment.reduce((current, candidate) => (
           candidate.distanceMeters < current.distanceMeters ? candidate : current
         ));
+
         if (nearest.distanceMeters > radiusMeters) {
           skippedRouteCount += 1;
           continue;
         }
+
         matches.push({
           ...entry.summary,
           nearestDistanceMeters: nearest.distanceMeters,
@@ -7984,6 +8849,7 @@ export function createMcpDataService(
           matchingSegmentStartPosition: nearest.startPosition,
           matchingSegmentEndPosition: nearest.endPosition,
         });
+
         if (matches.length >= limit) {
           break;
         }
@@ -7991,9 +8857,11 @@ export function createMcpDataService(
 
       const hasMore = stoppedForDetailBudget
         || processedDocumentCount < documents.length;
+
       const lastProcessedTimeMs = asTimestampMs(
         lastProcessedDocument?.data.importedAt,
       );
+
       const nextCursor = hasMore
         && lastProcessedDocument
         && lastProcessedTimeMs !== null
@@ -8009,6 +8877,7 @@ export function createMcpDataService(
             queryHash,
           )
         : null;
+
       const result = {
         location: {
           source: location.source,
@@ -8024,11 +8893,13 @@ export function createMcpDataService(
         nextCursor,
         scanComplete: nextCursor === null,
       };
+
       requireJsonBudget(
         result,
         MAX_NEARBY_ROUTE_RESPONSE_BYTES,
         'The nearby route results exceed the MCP response limit.',
       );
+
       return result;
     },
 
@@ -8038,17 +8909,20 @@ export function createMcpDataService(
         input.uid,
         input.connectionId,
       );
+
       const document = await dependencies.fetchRouteDocument(
         input.uid,
         reference.routeId,
         'geometry',
       );
+
       if (!document || document.id !== reference.routeId) {
         throw new McpDataError(
           'detail_not_available',
           'Route preview geometry is not available.',
         );
       }
+
       return {
         geometry: projectRoutePreview(document.data.preview),
       };
@@ -8060,14 +8934,17 @@ export function createMcpDataService(
         input.uid,
         input.connectionId,
       );
+
       const document = await dependencies.fetchRouteDocument(
         input.uid,
         reference.routeId,
         'source',
       );
+
       const sourceFile = document && document.id === reference.routeId
         ? getPrimaryRouteSource(document.data)
         : null;
+
       if (!document || !sourceFile) {
         throw new McpDataError(
           'detail_not_available',
@@ -8076,6 +8953,7 @@ export function createMcpDataService(
       }
 
       let resolvedExtension: string;
+
       try {
         resolvedExtension = resolveRouteSourceExtension(
           sourceFile,
@@ -8089,6 +8967,7 @@ export function createMcpDataService(
       }
 
       let payload: Buffer;
+
       try {
         payload = await dependencies.downloadRouteSource(
           input.uid,
@@ -8100,11 +8979,13 @@ export function createMcpDataService(
         if (error instanceof McpDataError) {
           throw error;
         }
+
         throw new McpDataError(
           'detail_not_available',
           'Saved route waypoints are not available.',
         );
       }
+
       if (payload.length > MAX_ROUTE_SOURCE_BYTES) {
         throw new McpDataError(
           'query_too_large',
@@ -8113,6 +8994,7 @@ export function createMcpDataService(
       }
 
       let rawWaypoints: RouteWaypointJSONInterface[];
+
       try {
         rawWaypoints = await dependencies.parseRouteWaypoints(
           payload,
@@ -8122,6 +9004,7 @@ export function createMcpDataService(
         if (error instanceof McpDataError) {
           throw error;
         }
+
         if (
           error instanceof RouteProcessingHttpStatusError
           && error.message.toLowerCase().includes('too large')
@@ -8131,36 +9014,44 @@ export function createMcpDataService(
             'The saved route source exceeds the MCP parsing limit.',
           );
         }
+
         throw new McpDataError(
           'detail_not_available',
           'Saved route waypoints are not available.',
         );
       }
+
       if (!Array.isArray(rawWaypoints)) {
         throw new McpDataError(
           'detail_not_available',
           'Saved route waypoints are not available.',
         );
       }
+
       if (rawWaypoints.length > MAX_ROUTE_WAYPOINTS) {
         throw new McpDataError(
           'query_too_large',
           'The saved route contains more than 500 waypoints.',
         );
       }
+
       const waypoints = rawWaypoints.flatMap((waypoint, index) => {
         const projected = projectRouteWaypoint(waypoint, index);
+
         return projected ? [projected] : [];
       });
+
       const result = {
         waypoints,
         waypointCount: waypoints.length,
       };
+
       requireJsonBudget(
         result,
         MAX_ROUTE_WAYPOINT_BYTES,
         'The saved route waypoints exceed the MCP response limit.',
       );
+
       return result;
     },
 
@@ -8169,6 +9060,7 @@ export function createMcpDataService(
       const limit = Math.min(MAX_SLEEP_PAGE_SIZE, Math.max(1, Math.floor(input.limit || 25)));
       const cursor = decodeCursor(input.cursor, input.uid, input.connectionId);
       const scanLimit = Math.min(MAX_SLEEP_QUERY_DOCUMENTS, limit * 5);
+
       const docs = await dependencies.fetchSleepDocuments(
         input.uid,
         input.startTimeMs,
@@ -8176,9 +9068,12 @@ export function createMcpDataService(
         scanLimit + 1,
         cursor,
       );
+
       const scannedDocs = await supplementAuthorizedSleep(dependencies, input, docs.slice(0, scanLimit));
+
       const matches = scannedDocs.flatMap((doc) => {
         const session = toSafeSleepSession(doc.data);
+
         if (
           !session
           || (!input.includeNaps && session.isNap)
@@ -8186,13 +9081,16 @@ export function createMcpDataService(
         ) {
           return [];
         }
+
         return [{ id: doc.id, session }];
       });
+
       const page = matches.slice(0, limit);
       const lastPageEntry = page[page.length - 1];
       const rawScanTruncated = docs.length > scanLimit;
       const lastScannedDoc = scannedDocs[scannedDocs.length - 1];
       const lastScannedEndTimeMs = asFiniteNumber(lastScannedDoc?.data.endTimeMs);
+
       const nextCursor = matches.length > page.length && lastPageEntry
         ? encodeCursor({
             endTimeMs: lastPageEntry.session.endTimeMs,
@@ -8214,6 +9112,7 @@ export function createMcpDataService(
     async listSleepVitals(input: ListSleepVitalsInput): Promise<ListSleepVitalsResult> {
       validateBoundedRange(input.startTimeMs, input.endTimeMs);
       const sessions = await fetchBoundedSafeSleepSessions(input);
+
       return {
         matchedSessionCount: sessions.length,
         vitals: buildSleepVitalAvailability(sessions),
@@ -8225,6 +9124,7 @@ export function createMcpDataService(
         sessions,
         summary,
       } = await loadSleepSummary(input);
+
       return {
         rangeStartTimeMs: input.startTimeMs,
         rangeEndTimeMs: input.endTimeMs,

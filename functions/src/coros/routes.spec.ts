@@ -22,9 +22,11 @@ vi.mock('../request-helper', () => ({
   default: { post: (...args: unknown[]) => mocks.post(...args) },
   post: (...args: unknown[]) => mocks.post(...args),
 }));
+
 vi.mock('../tokens', () => ({
   getTokenData: (...args: unknown[]) => mocks.getTokenData(...args),
 }));
+
 vi.mock('./account', () => ({
   getActiveCOROSTokenSnapshot: (...args: unknown[]) => mocks.getActiveCOROSTokenSnapshot(...args),
   normalizeCOROSOpenId: (value: unknown) => {
@@ -39,27 +41,34 @@ vi.mock('./account', () => ({
       : null;
   },
 }));
+
 vi.mock('../service-disconnect-pending', () => ({
   isServiceDisconnectPendingForUser: (...args: unknown[]) => mocks.isServiceDisconnectPendingForUser(...args),
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: (...args: unknown[]) => mocks.getUserDeletionGuardState(...args),
   UserDeletionGuardReadError: class UserDeletionGuardReadError extends Error {},
 }));
+
 vi.mock('../routes/manual-route-upload', () => ({
   decodeManualRouteUpload: (...args: unknown[]) => mocks.decodeManualRouteUpload(...args),
   getManualRouteInputFormat: (...args: unknown[]) => mocks.getManualRouteInputFormat(...args),
   parseManualRouteUpload: (...args: unknown[]) => mocks.parseManualRouteUpload(...args),
   exportManualRouteAsGPX: (...args: unknown[]) => mocks.exportManualRouteAsGPX(...args),
 }));
+
 vi.mock('../utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils')>();
   return { ...actual, hasProAccess: (...args: unknown[]) => mocks.hasProAccess(...args) };
 });
+
 vi.mock('../../../shared/coros-rollout', () => ({
   isCOROSRouteUploadUIDAllowlisted: (...args: unknown[]) => mocks.isCOROSRouteUploadUIDAllowlisted(...args),
 }));
+
 vi.mock('firebase-admin', () => ({ firestore: () => ({}) }));
+
 vi.mock('firebase-functions/v2/https', () => ({
   onCall: (options: unknown, handler: unknown) => {
     mocks.onCallOptions = options;
@@ -87,13 +96,16 @@ import {
 } from './routes';
 
 type COROSRouteFile = Parameters<typeof resolveCOROSRouteType>[0];
+
 type COROSRouteUploadParams = Parameters<typeof uploadGPXRouteToCOROS>[0];
+
 type COROSRouteCallableRequest = Parameters<typeof importRouteToCOROSAPI>[0];
 
 const activeGuard = { userExists: true, shouldSkip: false };
 
 function tokenSnapshot(providerUserId = 'coros-user-1') {
   const current = { exists: true, id: providerUserId, data: () => ({ openId: providerUserId }) };
+
   return {
     ...current,
     ref: { get: vi.fn().mockResolvedValue(current) },
@@ -106,6 +118,7 @@ function routeFile(activityType: unknown = 'cycling', overrides: Record<string, 
     [DataAscent.type, 321.236],
     [DataDuration.type, 600.4],
   ]);
+
   return {
     name: 'Morning route\r\nunsafe',
     createdAt: new Date('2026-05-27T12:00:00.000Z'),

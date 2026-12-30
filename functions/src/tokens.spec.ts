@@ -296,6 +296,7 @@ describe('tokens', () => {
                 get?: ReturnType<typeof vi.fn>;
                 __snapshot: typeof mockDoc;
             };
+
             const get = tokenRef.get || vi.fn();
             tokenRef.get = get;
             get.mockResolvedValue({
@@ -307,6 +308,7 @@ describe('tokens', () => {
                 }),
                 ref: tokenRef,
             });
+
             return {
                 kind: 'owner',
                 leaseOwner: 'refresh-lease',
@@ -316,6 +318,7 @@ describe('tokens', () => {
         });
         hoisted.persistTokenRefresh.mockImplementation(async (ref: any, _leaseOwner: string, _credential: any, tokenData: any) => {
             await ref.update(tokenData);
+
             return { kind: 'persisted' };
         });
         hoisted.releaseTokenRefreshClaim.mockResolvedValue(undefined);
@@ -675,11 +678,13 @@ describe('tokens', () => {
 
         it('persists Suunto identity from the refreshed access-token claim when raw user is absent', async () => {
             mockToken.expired.mockReturnValue(false);
+
             const accessToken = [
                 Buffer.from('{}').toString('base64url'),
                 Buffer.from(JSON.stringify({ user: 'suunto-user' })).toString('base64url'),
                 'signature',
             ].join('.');
+
             mockToken.refresh.mockResolvedValue({
                 token: {
                     access_token: accessToken,
@@ -701,11 +706,13 @@ describe('tokens', () => {
 
         it('does not persist a refreshed Suunto token when raw and claim identities disagree', async () => {
             mockToken.expired.mockReturnValue(false);
+
             const accessToken = [
                 Buffer.from('{}').toString('base64url'),
                 Buffer.from(JSON.stringify({ user: 'suunto-user' })).toString('base64url'),
                 'signature',
             ].join('.');
+
             mockToken.refresh.mockResolvedValue({
                 token: {
                     access_token: accessToken,
@@ -882,6 +889,7 @@ describe('tokens', () => {
                 }),
                 ref: { parent: { parent: { id: 'firebase-user-123' } } },
             } as any;
+
             mockToken.expired.mockReturnValueOnce(true).mockReturnValue(false);
             hoisted.persistTokenRefresh.mockResolvedValueOnce({
                 kind: 'superseded',
@@ -907,9 +915,11 @@ describe('tokens', () => {
             });
             mockToken.expired.mockReturnValue(true);
             const providerError = Object.assign(new Error('Bad request'), { statusCode: 400 });
+
             const recoveryError = Object.assign(new Error('Wahoo token refresh is temporarily paused.'), {
                 name: 'WahooRefreshBackoffError',
             });
+
             mockToken.refresh.mockRejectedValueOnce(providerError);
             hoisted.isOpaqueWahooRefreshFailure.mockReturnValueOnce(true);
             hoisted.toWahooRefreshFailureError.mockResolvedValueOnce(recoveryError);
@@ -1008,6 +1018,7 @@ describe('tokens', () => {
                 dateCreated: 500,
                 dateRefreshed: 750,
             };
+
             mockDoc.data.mockReturnValue(storedToken);
 
             mockToken.expired.mockReturnValue(true);
@@ -1209,11 +1220,13 @@ describe('tokens', () => {
                 error,
                 { opaqueTelemetry: true },
             );
+
             const serializedLogs = JSON.stringify([
                 ...hoisted.logger.info.mock.calls,
                 ...hoisted.logger.warn.mock.calls,
                 ...hoisted.logger.error.mock.calls,
             ]);
+
             expect(serializedLogs).not.toContain('raw-provider-account-id');
             expect(serializedLogs).not.toContain('sensitive provider response');
         });
@@ -1282,6 +1295,7 @@ describe('tokens', () => {
                     parent: { parent: { id: 'firebase-user-123' } },
                 },
             };
+
             (replacementDoc.ref as any).__snapshot = replacementDoc;
 
             mockToken.refresh

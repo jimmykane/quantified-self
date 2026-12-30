@@ -45,6 +45,7 @@ export const sendRoutesToService = onCall({
   const userID = request.auth.uid;
   const payload = normalizeSendRoutesRequest(request.data as Partial<SendRoutesToServiceRequest> | undefined);
   const adapter = getRouteSendAdapter(payload.destinationServiceName);
+
   if (!adapter) {
     throw new HttpsError('failed-precondition', `Sending saved routes to ${payload.destinationServiceName} is not supported yet.`);
   }
@@ -58,6 +59,7 @@ export const sendRoutesToService = onCall({
     await assertRouteSendUserActive(userID, 'before_destination_context');
     const results: SendRouteToServiceItemResult[] = [];
     let context: unknown;
+
     try {
       context = await adapter.createContext(userID);
     } catch (error) {
@@ -67,6 +69,7 @@ export const sendRoutesToService = onCall({
         affectedRouteCount: payload.routeIds.length,
         error,
       });
+
       return buildSendRoutesResponse(
         adapter.destinationServiceName,
         buildTerminalRouteSendResults(payload.routeIds, adapter.destinationServiceName, error),
@@ -75,11 +78,13 @@ export const sendRoutesToService = onCall({
 
     for (let index = 0; index < payload.routeIds.length; index++) {
       const routeId = payload.routeIds[index];
+
       try {
         await assertRouteSendUserActive(userID, 'before_route_prepare');
         const preparedRoute = await prepareSavedRouteForSending(userID, routeId);
         await assertRouteSendUserActive(userID, 'before_provider_upload');
         let acceptancePersistedDuringSend = false;
+
         const persistAcceptedDelivery = async (acceptedResult: {
           providerRouteId?: string;
           deliveries?: Array<{
@@ -97,6 +102,7 @@ export const sendRoutesToService = onCall({
           });
           acceptancePersistedDuringSend = true;
         };
+
         const providerResult = await sendPreparedRouteToDestination(
           userID,
           preparedRoute,
@@ -105,9 +111,11 @@ export const sendRoutesToService = onCall({
           persistAcceptedDelivery,
           { skipPreviouslyAcceptedDestinationAccounts: payload.forceCopy !== true },
         );
+
         if (!providerResult.alreadyAccepted && !acceptancePersistedDuringSend) {
           await persistAcceptedDelivery(providerResult);
         }
+
         results.push({
           routeId,
           destinationServiceName: adapter.destinationServiceName,
@@ -124,6 +132,7 @@ export const sendRoutesToService = onCall({
             : 1,
           error,
         });
+
         if (isAccountDeletionSkipError(error) || isUserDeletionGuardReadError(error)) {
           results.push(...buildTerminalRouteSendResults(
             payload.routeIds.slice(index),
@@ -132,6 +141,7 @@ export const sendRoutesToService = onCall({
           ));
           break;
         }
+
         if (isDestinationAuthRequiredError(error)) {
           results.push(...buildTerminalRouteSendResults(
             payload.routeIds.slice(index),
@@ -140,6 +150,7 @@ export const sendRoutesToService = onCall({
           ));
           break;
         }
+
         if (isDestinationPermissionRequiredError(error)) {
           results.push(...buildTerminalRouteSendResults(
             payload.routeIds.slice(index),
@@ -148,6 +159,7 @@ export const sendRoutesToService = onCall({
           ));
           break;
         }
+
         if (isDeliveryMetadataPersistenceError(error)) {
           results.push(buildRouteSendFailureResult(routeId, adapter.destinationServiceName, error));
           results.push(...buildUnattemptedRouteSendResultsAfterDeliveryMetadataFailure(
@@ -156,6 +168,7 @@ export const sendRoutesToService = onCall({
           ));
           break;
         }
+
         results.push(buildRouteSendFailureResult(routeId, adapter.destinationServiceName, error));
       }
     }
@@ -165,6 +178,7 @@ export const sendRoutesToService = onCall({
     if (error instanceof HttpsError) {
       throw error;
     }
+
     if (isUserDeletionGuardReadError(error)) {
       logger.error('[sendRoutesToService] Could not verify account deletion state', {
         userID,
@@ -173,6 +187,7 @@ export const sendRoutesToService = onCall({
       });
       throw new HttpsError('unavailable', 'Could not verify account state. Please retry.');
     }
+
     if (isAccountDeletionSkipError(error)) {
       throw new HttpsError('failed-precondition', 'Account is being deleted or no longer exists.');
     }
@@ -211,6 +226,7 @@ function logInBandProviderFailure(params: {
 
 function normalizeSendRoutesRequest(payload: Partial<SendRoutesToServiceRequest> | undefined): SendRoutesToServiceRequest {
   const destinationServiceName = payload?.destinationServiceName;
+
   if (!destinationServiceName) {
     throw new HttpsError('invalid-argument', 'destinationServiceName is required.');
   }

@@ -29,6 +29,7 @@ export function getActivityFileBaseExtension(extensionOrPath: string): string {
     const lower = extensionOrPath.toLowerCase();
     const withoutGz = lower.endsWith('.gz') ? lower.slice(0, -3) : lower;
     const parts = withoutGz.split('.');
+
     return parts.pop() || '';
 }
 
@@ -54,14 +55,17 @@ export async function parseOriginalActivityFile(
     }
 
     const text = decodeText(payload);
+
     if (baseExtension === 'gpx') {
         return EventImporterGPX.getFromString(text, XmlDOMParser, options);
     }
+
     if (baseExtension === 'tcx') {
         const xml = new XmlDOMParser().parseFromString(text, 'application/xml');
 
         return EventImporterTCX.getFromXML(prepareOriginalTcx(xml, file), options);
     }
+
     if (baseExtension === 'json') {
         try {
             return await EventImporterSuuntoJSON.getFromJSONString(text, options);
@@ -75,6 +79,7 @@ export async function parseOriginalActivityFile(
             }
         }
     }
+
     if (baseExtension === 'sml') {
         return EventImporterSuuntoSML.getFromXML(text, options);
     }

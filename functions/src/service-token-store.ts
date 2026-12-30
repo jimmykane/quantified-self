@@ -29,6 +29,7 @@ function normalizeGeneration(value: unknown): string {
 
 function normalizeLeaseExpiry(value: unknown): number {
   const expiresAt = Number(value);
+
   return Number.isFinite(expiresAt) ? expiresAt : 0;
 }
 
@@ -36,6 +37,7 @@ export function getServiceDisconnectOperationGeneration(
   data: object | null | undefined,
 ): string | null {
   const rootData = data as Record<string, unknown> | null | undefined;
+
   return normalizeGeneration(rootData?.[SERVICE_DISCONNECT_OPERATION_GENERATION_FIELD]) || null;
 }
 
@@ -46,6 +48,7 @@ export function getActiveServiceDisconnectOperationGeneration(
   const rootData = data as Record<string, unknown> | null | undefined;
   const generation = getServiceDisconnectOperationGeneration(rootData);
   const expiresAt = normalizeLeaseExpiry(rootData?.[SERVICE_DISCONNECT_OPERATION_LEASE_EXPIRES_AT_FIELD]);
+
   return generation && expiresAt > nowMs ? generation : null;
 }
 
@@ -63,7 +66,9 @@ export function doesServiceDisconnectOperationPermitTokenUse(
   nowMs = Date.now(),
 ): boolean {
   const expected = normalizeGeneration(expectedGeneration);
+
   if (!expected) return getServiceDisconnectOperationGeneration(data) === null;
+
   return getActiveServiceDisconnectOperationGeneration(data, nowMs) === expected;
 }
 
@@ -75,9 +80,11 @@ function hasPendingOAuthFlowContext(snapshot: admin.firestore.DocumentSnapshot):
   const data = snapshot.data() as Record<string, unknown> | undefined;
   const state = typeof data?.state === 'string' ? data.state.trim() : '';
   const codeVerifier = typeof data?.codeVerifier === 'string' ? data.codeVerifier.trim() : '';
+
   const oauthFlowGeneration = typeof data?.[OAUTH_FLOW_GENERATION_FIELD] === 'string'
     ? data[OAUTH_FLOW_GENERATION_FIELD].trim()
     : '';
+
   return state.length > 0 || codeVerifier.length > 0 || oauthFlowGeneration.length > 0;
 }
 
@@ -95,6 +102,7 @@ export function getServiceTokenRootDocumentRef(
   serviceName: ServiceNames,
 ): admin.firestore.DocumentReference {
   const adapter = getServiceAdapter(serviceName);
+
   return admin.firestore().collection(adapter.tokenCollectionName).doc(userID);
 }
 
@@ -136,9 +144,11 @@ export async function deleteLocalServiceToken(
 
     const tokenRootSnapshot = await transaction.get(userDocRef);
     const tokenQuerySnapshot = await transaction.get(tokenCollectionRef);
+
     const suuntoProviderUserId = serviceName === ServiceNames.SuuntoApp
       ? tokenID.trim()
       : '';
+
     const suuntoBindingRef = suuntoProviderUserId
       ? getSuuntoHealthWebhookAccountBindingRef(
         admin.firestore(),
@@ -146,17 +156,21 @@ export async function deleteLocalServiceToken(
         userID,
       )
       : null;
+
     const suuntoBindingSnapshot = suuntoBindingRef
       ? await transaction.get(suuntoBindingRef)
       : null;
+
     const remainingTokenCount = tokenQuerySnapshot.docs.filter((doc) => doc.id !== tokenID).length;
     const shouldPreserveOAuthFlowContext = options.preserveOAuthFlowContext !== false;
+
     const tokenRootPreservedForOAuthFlow = shouldPreserveOAuthFlowContext
       && remainingTokenCount === 0
       && hasPendingOAuthFlowContext(tokenRootSnapshot);
 
     options.onDeleteInTransaction?.(transaction);
     transaction.delete(tokenDocRef);
+
     if (suuntoBindingRef
       && parseSuuntoHealthWebhookAccountBinding(suuntoBindingSnapshot?.data())?.userID === userID) {
       // Suunto webhook bindings are permanent leaf documents: clients cannot
@@ -174,6 +188,7 @@ export async function deleteLocalServiceToken(
     }
 
     logger.info(`Remaining tokens for ${userID}: ${remainingTokenCount}`);
+
     if (tokenRootPreservedForOAuthFlow) {
       logger.info(`Preserving ${serviceName} token root for ${userID} because an OAuth reconnect flow is already in progress.`);
     }

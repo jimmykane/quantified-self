@@ -1,0 +1,31 @@
+// Shared presentation for ordinary content surfaces. Individual features keep
+// their existing shape and surface level; a theme may override the perimeter.
+@function panel-color($fallback: var(--mat-sys-outline-variant)) {
+  @return var(--qs-panel-outline-color, #{$fallback});
+}
+
+@mixin panel-outline($color: var(--mat-sys-outline-variant), $width: 1px) {
+  border: $width solid panel-color($color);
+}
+
+@mixin panel-frame($radius: var(--radius-md), $color: var(--mat-sys-outline-variant), $width: 1px) {
+  @include panel-outline($color, $width);
+  border-radius: $radius;
+}
+
+@mixin panel-surface($radius: var(--radius-md), $background: var(--mat-sys-surface-container-low), $color: var(--mat-sys-outline-variant), $width: 1px) {
+  @include panel-frame($radius, $color, $width);
+  background: $background;
+}
+
+// Match the existing Material card theme while keeping the outline option in
+// the same place as the regular content panels.
+@mixin material-card-presentation($outline) {
+  --mat-card-elevated-container-color: var(--qs-glass-panel-bg);
+  --mat-card-filled-container-color: var(--qs-glass-panel-bg);
+  --mat-card-outlined-container-color: var(--qs-glass-panel-bg);
+  --mat-card-outlined-outline-color: #{panel-color($outline)};
+  --mat-card-elevated-container-elevation: var(--qs-card-shadow);
+  --mat-card-filled-container-elevation: var(--qs-card-shadow);
+  --mat-card-outlined-container-elevation: var(--qs-card-shadow);
+}

@@ -54,6 +54,7 @@ describe('privacy-safe recorded import telemetry', () => {
   });
   it('a late empty read cannot turn a timed-out observation into zero backlog', async () => {
     vi.useFakeTimers();
+
     try {
       let release!: (value: { docs: []; size: number }) => void;
       const pendingRead = new Promise<{ docs: []; size: number }>(resolve => { release = resolve; });
@@ -69,6 +70,7 @@ describe('privacy-safe recorded import telemetry', () => {
   });
   it('stops token lookups and later candidates when a read-only snapshot finishes after the deadline', async () => {
     vi.useFakeTimers();
+
     try {
       let release!: (snapshots: unknown[]) => void;
       const pendingSnapshot = new Promise<unknown[]>(resolve => { release = resolve; });
@@ -76,11 +78,15 @@ describe('privacy-safe recorded import telemetry', () => {
       const updateTime = { isEqual: () => true, toMillis: () => 1 };
       const data = { firebaseUserID: 'qa', userID: 'account', dateCreated: 1, retryCount: 0, processed: false, dispatchedToCloudTask: null };
       const candidate = { ref: reference, updateTime, data: () => data };
+
       const chain = { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
         get: vi.fn().mockResolvedValue({ docs: [candidate, candidate], size: 2 }) };
+
       const transaction = { getAll: vi.fn().mockReturnValue(pendingSnapshot), get: vi.fn() };
+
       const db = { collection: (name: string) => name === 'garminAPIActivityQueue' ? chain : reference,
         runTransaction: vi.fn(async (callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction)) };
+
       const observing = observeImportQueue(db as unknown as FirebaseFirestore.Firestore, ServiceNames.GarminAPI, 10);
       await vi.advanceTimersByTimeAsync(5_000);
       await observing;

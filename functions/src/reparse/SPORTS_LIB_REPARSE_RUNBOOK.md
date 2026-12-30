@@ -1,5 +1,14 @@
 # Sports-Lib Reparse Runbook
 
+## Synthetic Admin seasons
+
+Activity and saved-route discovery skip server-marked synthetic sources. Workers discard a stale job for a
+marked account through the existing guarded skip and recursive job cleanup. This is an expected lifecycle
+skip. Parser upgrades must leave the document versions and original file generations in the
+[demo manifest](../../../docs/demo-accounts.md) intact. Use Admin verification to check the retained originals
+against the current parser, or confirm a reset for a newly imported season. Queue settings, alerts and
+parser targets are unchanged.
+
 ## Private Google Health TCX recordings
 
 Both packages use Sports Lib 23.14.0. Keep the reparse target unchanged. This pilot requires no historical reparse.

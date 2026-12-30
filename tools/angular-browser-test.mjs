@@ -236,6 +236,20 @@ export async function waitForChromePort(browser, stopped, profile) {
   }
 }
 
+export function chromeLaunchArguments(profile) {
+  return [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    '--password-store=basic',
+    '--use-mock-keychain',
+    '--disable-background-networking',
+    '--no-first-run',
+    '--no-default-browser-check',
+    'about:blank',
+  ];
+}
+
 async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes } = {}) {
   const server = serveBrowserBuild(directory, { appOrigins, spaRoutes });
   let browser;
@@ -254,15 +268,7 @@ async function withChrome(executable, directory, profile, verify, { appOrigins, 
     const host = appOrigins ? 'localhost' : LOOPBACK;
     const url = `http://${host}:${server.address().port}/`;
 
-    browser = spawn(executable, [
-      '--headless=new',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profile}`,
-      '--disable-background-networking',
-      '--no-first-run',
-      '--no-default-browser-check',
-      'about:blank',
-    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    browser = spawn(executable, chromeLaunchArguments(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
     stopped = once(browser, 'exit').catch(error => { throw new Error('Could not launch Chrome', { cause: error }); });
 
     const port = await waitForChromePort(browser, stopped, profile);

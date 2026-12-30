@@ -56,6 +56,7 @@ export interface ProviderOperationalCleanupResult {
 
 function asNonEmptyString(value: unknown): string | null {
   const normalized = `${value || ''}`.trim();
+
   return normalized.length > 0 ? normalized : null;
 }
 
@@ -82,6 +83,7 @@ export function getProviderOperationalCleanupConfig(
   tokenData: Record<string, unknown>,
 ): ProviderOperationalCleanupConfig | null {
   const providerUserId = providerUserIdFromTokenData(serviceName, tokenData);
+
   if (!providerUserId) {
     return null;
   }
@@ -126,6 +128,7 @@ export function getProviderOperationalCleanupConfig(
 
 function serviceNameFromSleepProvider(provider: unknown): ServiceNames | null {
   const providerValue = asNonEmptyString(provider);
+
   switch (providerValue) {
     case SLEEP_PROVIDERS.SuuntoApp:
     case ServiceNames.SuuntoApp:
@@ -158,11 +161,13 @@ export function getExplicitFirebaseUidAssociation(
   data: Record<string, unknown>,
 ): string | null {
   const firebaseUserID = asNonEmptyString(data.firebaseUserID);
+
   if (firebaseUserID) {
     return firebaseUserID;
   }
 
   const uid = asNonEmptyString(data.uid);
+
   if (uid) {
     return uid;
   }
@@ -182,6 +187,7 @@ export function getExplicitFirebaseUidAssociation(
   }
 
   const originalCollection = asNonEmptyString(data.originalCollection);
+
   if (
     originalCollection === CONNECTION_HISTORY_COLLECTION ||
     originalCollection === ACTIVITY_SYNC_QUEUE_COLLECTION_NAME ||
@@ -196,6 +202,7 @@ export function getExplicitFirebaseUidAssociation(
 
 function failedJobSourceCollection(data: Record<string, unknown>): string | null {
   const originalCollection = asNonEmptyString(data.originalCollection);
+
   if (originalCollection && CLOUD_TASK_SOURCE_QUEUE_COLLECTIONS.has(originalCollection)) {
     return originalCollection;
   }
@@ -203,15 +210,19 @@ function failedJobSourceCollection(data: Record<string, unknown>): string | null
   if (serviceNameFromSleepProvider(data.provider) && asNonEmptyString(data.providerUserId)) {
     return SLEEP_SYNC_QUEUE_COLLECTION_NAME;
   }
+
   if (asNonEmptyString(data.userName)) {
     return SUUNTOAPP_WORKOUT_QUEUE_COLLECTION_NAME;
   }
+
   if (asNonEmptyString(data.openId)) {
     return COROSAPI_WORKOUT_QUEUE_COLLECTION_NAME;
   }
+
   if (looksLikeLegacyGarminWorkoutQueueData(data)) {
     return GARMIN_API_WORKOUT_QUEUE_COLLECTION_NAME;
   }
+
   if (asNonEmptyString(data.wahooUserID)) {
     return WAHOO_API_WORKOUT_QUEUE_COLLECTION_NAME;
   }
@@ -238,6 +249,7 @@ function shouldDeleteOperationalDoc(
   hasActiveConnection: boolean,
 ): boolean {
   const explicitUid = getExplicitFirebaseUidAssociation(collectionName, data);
+
   if (explicitUid) {
     return explicitUid === userID;
   }
@@ -248,14 +260,18 @@ function shouldDeleteOperationalDoc(
 export function buildOperationalCleanupQueries(config: ProviderOperationalCleanupConfig): OperationalCleanupQuery[] {
   const isSleepDocForProvider = (data: Record<string, unknown>) =>
     serviceNameFromSleepProvider(data.provider) === config.serviceName;
+
   const isWorkoutDocForProvider = (data: Record<string, unknown>) =>
     asNonEmptyString(data[config.providerUserIdField]) === config.providerUserId;
+
   const isRouteDeliverySourceDocForProvider = (data: Record<string, unknown>) =>
     asNonEmptyString(data.sourceServiceName) === config.serviceName
     && asNonEmptyString(data.sourceProviderUserId) === config.providerUserId;
+
   const isRouteSyncSourceDocForProvider = (data: Record<string, unknown>) =>
     asNonEmptyString(data.sourceServiceName) === config.serviceName
     && asNonEmptyString(data.providerUserId) === config.providerUserId;
+
   const isSuuntoHealthIngressForProvider = (data: Record<string, unknown>) =>
     config.serviceName === ServiceNames.SuuntoApp
     && asNonEmptyString(data.providerUserId) === config.providerUserId;
@@ -327,15 +343,18 @@ async function deleteProviderOperationalDocsForQuery(
   const snapshot = await db.collection(query.collectionName)
     .where(query.fieldName, '==', providerUserId)
     .get();
+
   let deletedDocCount = 0;
 
   for (const doc of snapshot.docs) {
     const refKey = `${doc.ref.path || doc.id}`;
+
     if (deletedRefKeys.has(refKey)) {
       continue;
     }
 
     const data = doc.data() as Record<string, unknown>;
+
     if (!query.matches(data) || !shouldDeleteOperationalDoc(userID, query.collectionName, data, hasActiveConnection)) {
       continue;
     }
@@ -343,15 +362,18 @@ async function deleteProviderOperationalDocsForQuery(
     const sourceCollectionName = typeof query.sourceCollectionName === 'function'
       ? query.sourceCollectionName(data)
       : query.sourceCollectionName;
+
     if (query.collectionName === 'failed_jobs' && !sourceCollectionName) {
       continue;
     }
+
     if (sourceCollectionName) {
       const tombstoneWritten = await markQueueItemDeletedForUserCleanup(
         sourceCollectionName,
         doc.id,
         QUEUE_CLEANUP_TOMBSTONE_REASONS.ServiceDisconnectCleanup,
       );
+
       if (!tombstoneWritten) {
         logger.error(
           `[ServiceOperationalCleanup] Failed to write cleanup tombstone for ${query.collectionName}/${doc.id}; preserving document to avoid missing-doc Cloud Task retries.`,
@@ -359,6 +381,7 @@ async function deleteProviderOperationalDocsForQuery(
         continue;
       }
     }
+
     await db.recursiveDelete(doc.ref);
     deletedRefKeys.add(refKey);
     deletedDocCount += 1;
@@ -373,6 +396,7 @@ export async function cleanupProviderOperationalDocsForServiceToken(
   tokenData: Auth2ServiceTokenInterface | Record<string, unknown>,
 ): Promise<ProviderOperationalCleanupResult> {
   const config = getProviderOperationalCleanupConfig(serviceName, tokenData as Record<string, unknown>);
+
   if (!config) {
     return {
       providerUserId: null,
@@ -383,6 +407,7 @@ export async function cleanupProviderOperationalDocsForServiceToken(
 
   const db = admin.firestore();
   let hasActiveConnection = false;
+
   try {
     hasActiveConnection = await hasConnectedTokenForProviderUser(db, config);
   } catch (error) {
@@ -395,6 +420,7 @@ export async function cleanupProviderOperationalDocsForServiceToken(
 
   let deletedDocCount = 0;
   const deletedRefKeys = new Set<string>();
+
   for (const query of buildOperationalCleanupQueries(config)) {
     try {
       deletedDocCount += await deleteProviderOperationalDocsForQuery(

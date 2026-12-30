@@ -1,32 +1,24 @@
+@use '../../../styles/public-layout' as publicLayout;
+
 :host {
-  display: block;
-  color: var(--mat-sys-on-surface);
-  background: var(--mat-sys-surface);
+  @include publicLayout.page-host;
 }
 
 .integrations-hub-page {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0.5rem 1rem 2rem;
+  @include publicLayout.page-shell(0.5rem 1rem 2rem);
 }
 
 .hero-section,
 .content-section {
-  padding: 1.25rem 0;
+  @include publicLayout.section-spacing(1.25rem 0);
 }
 
 .hero-section {
-  display: grid;
-  gap: 0.75rem;
+  @include publicLayout.hero-layout(0.75rem);
 }
 
 .eyebrow {
-  margin: 0;
-  color: var(--mat-sys-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  @include publicLayout.eyebrow;
 }
 
 h1,
@@ -55,21 +47,15 @@ h2 {
 .section-heading p,
 .integration-card p,
 .integration-card li {
-  color: var(--mat-sys-on-surface-variant);
-  line-height: 1.65;
+  @include publicLayout.supporting-copy;
 }
 
 .hero-copy {
-  max-width: 50rem;
-  margin-bottom: 0;
-  font-size: 1.12rem;
+  @include publicLayout.hero-copy(50rem);
 }
 
 .hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
+  @include publicLayout.action-row;
 }
 
 .section-heading {

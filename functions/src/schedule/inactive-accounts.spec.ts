@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 const { run, info, error } = vi.hoisted(() => ({ run: vi.fn(), info: vi.fn(), error: vi.fn() }));
+
 vi.mock('../users/inactivity', () => ({ runInactivitySweep: run }));
+
 vi.mock('firebase-functions/logger', () => ({ info, error }));
+
 vi.mock('firebase-functions/v2/scheduler', () => ({ onSchedule: (options: unknown, handler: () => Promise<void>) => Object.assign(handler, { options }) }));
+
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentCreated: (options: unknown, handler: () => Promise<void>) => Object.assign(handler, { options }) }));
+
 import { continueInactiveAccounts, processInactiveAccounts } from './inactive-accounts';
+
 const handler = processInactiveAccounts as unknown as (() => Promise<void>) & { options: Record<string, unknown> };
+
 describe('daily inactivity owner', () => {
     beforeEach(() => vi.clearAllMocks());
     it('pins daily execution, bounded concurrency and no automatic destructive retry', () => {

@@ -21,18 +21,23 @@ const {
   mockTokenRootRef,
 } = vi.hoisted(() => {
   const capturedOnDocumentDeletedOptions: unknown[] = [];
+
   const mockOnDocumentDeleted = vi.fn((options: unknown, handler: unknown) => {
     capturedOnDocumentDeletedOptions.push(options);
+
     return handler;
   });
+
   const mockMetaGet = vi.fn();
   const mockSettingsGet = vi.fn();
   const mockSettingsSet = vi.fn().mockResolvedValue(undefined);
+
   const mockGetUserDeletionGuardStateInTransaction = vi.fn().mockResolvedValue({
     userExists: true,
     deletionInProgress: false,
     shouldSkip: false,
   });
+
   const mockRunTransaction = vi.fn();
   const mockTokenRootGet = vi.fn();
   const mockTokenRootRef = { __mockType: 'tokenRoot' };
@@ -445,6 +450,7 @@ describe('activity-sync/disconnect-routes', () => {
       mockGetUserDeletionGuardStateInTransaction.mockResolvedValueOnce({
         userExists: false, deletionInProgress, shouldSkip: true,
       });
+
       if (action === 'disable') await disableActivitySyncRoutesForDisconnectedService('missing-user', ServiceNames.SuuntoApp);
       else await restoreActivitySyncRoutesForPendingDisconnectClear('missing-user', ServiceNames.SuuntoApp);
 
@@ -603,7 +609,9 @@ describe('activity-sync/disconnect-routes', () => {
         )),
         set: mockSettingsSet,
       };
+
       await runner(transaction);
+
       return runner(transaction);
     });
     mockSettingsGet

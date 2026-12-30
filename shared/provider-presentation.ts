@@ -91,6 +91,7 @@ export function normalizeProviderServiceName(serviceName: unknown): ServiceNames
 
 export function getUnknownProviderDisplayName(serviceName: unknown): string {
     const normalized = normalizeNonEmptyString(serviceName);
+
     if (!normalized) {
         return 'service';
     }
@@ -107,6 +108,7 @@ export function getProviderDisplayName(
     mode: ProviderPresentationMode = 'source',
 ): string {
     const normalizedServiceName = normalizeProviderServiceName(serviceName);
+
     if (!normalizedServiceName) {
         return getUnknownProviderDisplayName(serviceName);
     }
@@ -118,6 +120,7 @@ export function getProviderDisplayName(
 
 export function getProviderIconKey(serviceName: ServiceNames | string | null | undefined): ProviderIconKey | null {
     const normalizedServiceName = normalizeProviderServiceName(serviceName);
+
     return normalizedServiceName ? PROVIDER_ICON_KEYS[normalizedServiceName] : null;
 }
 
@@ -126,6 +129,7 @@ export function getProviderBrandingVariant(
     mode: ProviderPresentationMode = 'source',
 ): ProviderBrandingVariant | null {
     const normalizedServiceName = normalizeProviderServiceName(serviceName);
+
     if (!normalizedServiceName) {
         return null;
     }
@@ -137,16 +141,20 @@ export function getProviderBrandingVariant(
 
 export function buildProviderPresentation(params: BuildProviderPresentationParams): ProviderPresentation | null {
     const normalizedServiceName = normalizeProviderServiceName(params.serviceName);
+
     if (!normalizedServiceName) {
         return null;
     }
 
     const displayLabel = normalizeNonEmptyString(params.displayLabel)
         || getProviderDisplayName(normalizedServiceName, params.mode);
+
     const tooltipLabel = normalizeNonEmptyString(params.tooltipLabel)
         || displayLabel;
+
     const exportLabel = normalizeNonEmptyString(params.exportLabel)
         || displayLabel;
+
     const iconKey = getProviderIconKey(normalizedServiceName);
     const brandingVariant = getProviderBrandingVariant(normalizedServiceName, params.mode);
 

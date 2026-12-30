@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
   const assertWahooActiveAccountGuardCurrent = vi.fn();
   const tokenRef = { get: tokenRefGet };
   let onCallOptions: unknown = null;
+
   const WahooAPIRequestError = class WahooAPIRequestError extends Error {
     constructor(
       _message: string,
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => {
       super(_message);
     }
   };
+
   return {
     requestWahooAPI,
     getTokenData,
@@ -74,9 +76,11 @@ vi.mock('firebase-admin', () => ({
 }));
 
 vi.mock('../tokens', () => ({ getTokenData: mocks.getTokenData }));
+
 vi.mock('../service-disconnect-pending', () => ({
   isServiceDisconnectPendingForUser: mocks.isDisconnectPendingForUser,
 }));
+
 vi.mock('./refresh-recovery', () => ({
   assertWahooConnectionAvailable: mocks.assertWahooConnectionAvailable,
   isWahooReconnectRequiredError: (error: unknown) => (error as { name?: string } | null)?.name === 'WahooReconnectRequiredError',
@@ -89,15 +93,18 @@ vi.mock('./refresh-recovery', () => ({
     )
   ),
 }));
+
 vi.mock('../shared/user-deletion-guard', () => ({
   getUserDeletionGuardState: mocks.getUserDeletionGuardState,
   UserDeletionGuardReadError: class UserDeletionGuardReadError extends Error {},
 }));
+
 vi.mock('../routes/route-processing', () => ({
   parseRoutePayload: mocks.parseRoutePayload,
   getRouteParsingFailureMessage: (error: unknown, fileType: string) => error instanceof Error ? error.message : `Could not read this ${fileType.toUpperCase()} route file.`,
   RouteProcessingHttpStatusError: class RouteProcessingHttpStatusError extends Error {},
 }));
+
 vi.mock('@sports-alliance/sports-lib', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@sports-alliance/sports-lib')>();
   return {
@@ -105,12 +112,15 @@ vi.mock('@sports-alliance/sports-lib', async (importOriginal) => {
     SportsLib: { exportRoutesToFit: mocks.exportRoutesToFit },
   };
 });
+
 vi.mock('firebase-functions/logger', () => ({ warn: mocks.loggerWarn }));
+
 vi.mock('./auth/api', () => ({
   requestWahooAPI: mocks.requestWahooAPI,
   WahooAPIRequestError: mocks.WahooAPIRequestError,
   WahooAPITransportError: class WahooAPITransportError extends Error {},
 }));
+
 vi.mock('./account', () => ({
   getActiveWahooTokenSnapshot: mocks.getActiveWahooTokenSnapshot,
   captureWahooActiveAccountGuard: mocks.captureWahooActiveAccountGuard,
@@ -132,6 +142,7 @@ function routeFile(overrides: Partial<Record<string, unknown>> = {}) {
     [DataAscent.type, 321],
     [DataDescent.type, 275],
   ]);
+
   return {
     hasRoutes: () => true,
     name: 'Morning ride',
@@ -254,6 +265,7 @@ describe('Wahoo route uploads', () => {
       activityType: sport,
       getPointData: () => [{ latitudeDegrees: 60.1699, longitudeDegrees: 24.9384 }],
     }] });
+
     mocks.parseRoutePayload.mockResolvedValue(file);
     mocks.requestWahooAPI
       .mockResolvedValueOnce({ data: [] })
@@ -374,6 +386,7 @@ describe('Wahoo route uploads', () => {
   it('does not call Wahoo when account deletion starts while the FIT route is parsed', async () => {
     mocks.parseRoutePayload.mockImplementation(async () => {
       mocks.getUserDeletionGuardState.mockResolvedValue({ shouldSkip: true });
+
       return routeFile();
     });
 
@@ -385,6 +398,7 @@ describe('Wahoo route uploads', () => {
   it('does not call Wahoo when disconnect begins while the FIT route is parsed', async () => {
     mocks.parseRoutePayload.mockImplementation(async () => {
       mocks.isDisconnectPendingForUser.mockResolvedValue(true);
+
       return routeFile();
     });
 
@@ -396,6 +410,7 @@ describe('Wahoo route uploads', () => {
   it('does not create a route when account deletion starts after the Wahoo lookup', async () => {
     mocks.requestWahooAPI.mockImplementationOnce(async () => {
       mocks.getUserDeletionGuardState.mockResolvedValue({ shouldSkip: true });
+
       return { data: [] };
     });
 
@@ -407,6 +422,7 @@ describe('Wahoo route uploads', () => {
   it('does not create a route when disconnect begins after the Wahoo lookup', async () => {
     mocks.requestWahooAPI.mockImplementationOnce(async () => {
       mocks.isDisconnectPendingForUser.mockResolvedValue(true);
+
       return { data: [] };
     });
 

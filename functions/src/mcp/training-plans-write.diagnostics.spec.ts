@@ -59,6 +59,7 @@ describe('Training MCP apply diagnostics', () => {
     const monotonicNow = vi.fn()
       .mockReturnValueOnce(100)
       .mockReturnValueOnce(260);
+
     const deps = {
       db: {} as TrainingWriteDependencies['db'],
       runtime: {} as TrainingWriteDependencies['runtime'],

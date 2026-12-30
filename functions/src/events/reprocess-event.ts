@@ -1,3 +1,4 @@
+import { requireRegularAccount } from '../shared/demo-access';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -36,29 +37,40 @@ export const reprocessEvent = onCall({
     throw new HttpsError('invalid-argument', 'eventId is required.');
   }
 
+  await requireRegularAccount(userID);
+
   if (mode === 'correct_ascent' || mode === 'correct_elevation') {
     const data = request.data as ReprocessEventRequest;
+
     if (data.expectedOwner !== userID) throw new HttpsError('permission-denied', 'The recording owner changed. Sign in again.');
+
     if (Object.keys(data).some(key => !['eventId', 'mode', 'edit', 'expectedOwner'].includes(key)))
       throw new HttpsError('invalid-argument', 'Unexpected elevation correction fields.');
+
     if (mode === 'correct_elevation') {
       const elevation = await updateActivityElevation(userID, eventId, data.edit);
+
       return { eventId, mode, status: 'completed', elevation };
     }
+
     const ascent = await updateActivityAscent(userID, eventId, data.edit);
+
     return { eventId, mode, status: 'completed', ascent };
   }
+
   if (mode !== 'reimport' && mode !== 'regenerate') {
     throw new HttpsError('invalid-argument', 'mode must be either "reimport" or "regenerate".');
   }
 
   const eventSnapshot = await admin.firestore().doc(`users/${userID}/events/${eventId}`).get();
+
   if (!eventSnapshot.exists) {
     throw new HttpsError('not-found', `Event ${eventId} was not found for this user.`);
   }
 
   try {
     const result = await reparseEventFromOriginalFiles(userID, eventId, { mode });
+
     return {
       eventId,
       mode,

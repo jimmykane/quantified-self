@@ -36,6 +36,7 @@ function toFileExtension(path?: string): string {
     }
 
     const lastDotIndex = path.lastIndexOf('.');
+
     if (lastDotIndex < 0 || lastDotIndex === path.length - 1) {
         return '';
     }
@@ -50,6 +51,7 @@ function toStartDateEpochMs(value: unknown): number | undefined {
 
     if (value && typeof value === 'object' && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
         const timestampMs = ((value as { toMillis: () => unknown }).toMillis)();
+
         return Number.isFinite(Number(timestampMs)) ? Number(timestampMs) : undefined;
     }
 
@@ -63,15 +65,19 @@ function toOriginalFileForQueue(sourceFile: EnqueueActivitySyncOriginalFileMetad
         path: `${sourceFile.path || ''}`,
         extension,
     };
+
     if (sourceFile.bucket) {
         queueFile.bucket = sourceFile.bucket;
     }
+
     if (startDateEpochMs !== undefined) {
         queueFile.startDate = startDateEpochMs;
     }
+
     if (sourceFile.originalFilename) {
         queueFile.originalFilename = sourceFile.originalFilename;
     }
+
     return queueFile;
 }
 
@@ -81,6 +87,7 @@ function getRoutesForSource(
 ): ActivitySyncRoute[] {
     if (routeIdFilter) {
         const route = ACTIVITY_SYNC_ROUTES[routeIdFilter];
+
         return route ? [route] : [];
     }
 
@@ -131,6 +138,7 @@ export async function enqueueActivitySyncJobsForImportedEvent(
 
     for (const route of routes) {
         const allowlistConfigError = getActivitySyncRouteAllowlistConfigError(route.id);
+
         if (allowlistConfigError) {
             incrementSkippedReason(skippedByReason, 'allowlist_misconfigured');
             await setActivitySyncSkippedMetadata({
@@ -177,6 +185,7 @@ export async function enqueueActivitySyncJobsForImportedEvent(
         }
 
         const shouldEnqueue = await shouldEnqueueRoute(params.userID, route.id, respectRouteEnabled);
+
         if (!shouldEnqueue) {
             incrementSkippedReason(skippedByReason, 'route_disabled');
             await setActivitySyncSkippedMetadata({
@@ -193,6 +202,7 @@ export async function enqueueActivitySyncJobsForImportedEvent(
         }
 
         const matchingFile = originalFiles.find((file) => route.supportedFileExtensions.includes(toFileExtension(file.path)));
+
         if (!matchingFile) {
             incrementSkippedReason(skippedByReason, 'unsupported_original_file');
             await setActivitySyncSkippedMetadata({
@@ -209,6 +219,7 @@ export async function enqueueActivitySyncJobsForImportedEvent(
         }
 
         const extension = toFileExtension(matchingFile.path);
+
         const queueResult = await enqueueActivitySyncQueueItem({
             routeId: route.id,
             sourceServiceName: route.sourceServiceName,
@@ -222,6 +233,7 @@ export async function enqueueActivitySyncJobsForImportedEvent(
 
         if (queueResult.enqueued || queueResult.redispatched === true) {
             queued += 1;
+
             if (queueResult.redispatched === true) {
                 await setActivitySyncRequeuedMetadata({
                     routeId: route.id,
@@ -241,6 +253,7 @@ export async function enqueueActivitySyncJobsForImportedEvent(
                     manual: params.manual === true,
                 });
             }
+
             continue;
         }
 

@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 @use '../../../styles/breakpoints' as bp;
 
 .settings-container {
@@ -22,8 +26,7 @@
     --mat-expansion-container-elevation-shadow: none;
 
     margin-bottom: 20px;
-    border: 1px solid var(--services-surface-border);
-    border-radius: 12px;
+    @include surfaces.panel-frame(var(--radius-md), $color: var(--services-surface-border));
     box-shadow: none;
 }
 
@@ -209,7 +212,7 @@
 .service-sync-summary {
     --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
     --mat-card-outlined-container-elevation: none;
-    --mat-card-outlined-outline-color: var(--services-surface-border);
+    --mat-card-outlined-outline-color: var(--qs-panel-outline-color, var(--services-surface-border));
 
     margin-top: 12px;
 }
@@ -248,10 +251,10 @@
 }
 
 .service-sync-summary__group h2 mat-icon {
-    width: 18px;
-    height: 18px;
+    width: var(--qs-icon-size-md);
+    height: var(--qs-icon-size-md);
     color: var(--mat-sys-primary);
-    font-size: 18px;
+    font-size: var(--qs-icon-size-md);
 }
 
 .service-sync-summary__group ul {
@@ -277,9 +280,7 @@
     align-items: center;
     gap: 16px;
     padding: 16px 18px;
-    border: 1px solid var(--services-surface-border);
-    border-radius: 12px;
-    background: var(--mat-sys-surface-container-lowest);
+    @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-lowest), $color: var(--services-surface-border));
 }
 
 .service-overview-card__icon {
@@ -333,9 +334,7 @@
 }
 
 .service-overview-card__action mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
+    @include icons.size(var(--qs-icon-size-md));
 }
 
 .service-overview-status {

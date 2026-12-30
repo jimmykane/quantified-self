@@ -16,6 +16,7 @@ describe('deletion guard read diagnostics', () => {
         const original = Object.assign(new Error('private payload, token and document path'), {
             code, details: 'private-health-data', metadata: { authorization: 'private-secret' },
         });
+
         const error = new UserDeletionGuardReadError('private-user', 'private-phase', original);
         expect(error).toMatchObject({ name: 'UserDeletionGuardReadError', code: 'unavailable', statusCode: 503,
             uid: 'private-user', phase: 'private-phase', originalError: original });
@@ -81,6 +82,7 @@ describe('batched transaction deletion guard', () => {
             .mockResolvedValueOnce([snapshot(true), snapshot(false), snapshot(true, { revision: 1 })])
             .mockResolvedValueOnce([snapshot(true), snapshot(true, {}), snapshot(true, { revision: 2 })])
             .mockRejectedValueOnce(new Error('read unavailable'));
+
         const read = () => getUserDeletionGuardedDocumentsInTransaction(db as unknown as Firestore, { getAll } as unknown as Transaction, 'owner', [source] as DocumentReference[]);
         expect((await read()).guard.shouldSkip).toBe(false);
         const retried = await read();

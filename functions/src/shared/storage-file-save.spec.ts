@@ -37,6 +37,14 @@ describe('saveChecksummedStorageFile', () => {
         });
     });
 
+    it('reserves an absent object when the importer requires a create-only upload', async () => {
+        const save = vi.fn().mockResolvedValue(undefined);
+        await saveChecksummedStorageFile({ save }, '123456789', true);
+        expect(save).toHaveBeenCalledExactlyOnceWith(Buffer.from('123456789'), {
+            validation: 'crc32c', metadata: { crc32c: '4waSgw==' }, preconditionOpts: { ifGenerationMatch: 0 },
+        });
+    });
+
     it('preserves already compressed bytes and hashes the stored representation', async () => {
         const bytes = gzipSync(Buffer.from('<gpx>Δ</gpx>'));
         const checksum = new CRC32C();
@@ -80,9 +88,11 @@ describe('saveChecksummedStorageFile', () => {
         let storedBytes: Buffer | undefined;
         const requests: string[] = [];
         const source = Buffer.from('<gpx>Δ</gpx>');
+
         const server = createServer(async (request, response) => {
             requests.push(request.method || '');
             const chunks: Buffer[] = [];
+
             for await (const chunk of request) chunks.push(Buffer.from(chunk));
             const body = Buffer.concat(chunks);
 
@@ -91,20 +101,27 @@ describe('saveChecksummedStorageFile', () => {
                 response.writeHead(200, {
                     Location: `http://127.0.0.1:${(server.address() as AddressInfo).port}/session`,
                 }).end();
+
                 return;
             }
+
             if (request.method === 'PUT' && request.url === '/session') {
                 uploadedBytes = body;
                 const received = Buffer.from(body);
+
                 if (scenario === 'corrupt-payload') received[0] ^= 1;
                 const checksum = new CRC32C();
                 checksum.update(received);
+
                 if (checksum.toString() !== suppliedChecksum) {
                     response.writeHead(400, { 'Content-Type': 'application/json' })
                         .end(JSON.stringify({ error: { code: 400, message: 'CRC32C mismatch' } }));
+
                     return;
                 }
+
                 storedBytes = received;
+
                 const metadata = {
                     name: 'original.gpx',
                     size: received.length.toString(),
@@ -112,26 +129,35 @@ describe('saveChecksummedStorageFile', () => {
                     crc32c: scenario === 'missing-response' ? undefined
                         : scenario === 'mismatch-response' ? 'AAAAAA==' : suppliedChecksum,
                 };
+
                 response.writeHead(200, { 'Content-Type': 'application/json' })
                     .end(JSON.stringify(metadata));
+
                 return;
             }
+
             if (request.method === 'DELETE'
                 && new URL(request.url || '', 'http://127.0.0.1').pathname === '/storage/v1/b/test-bucket/o/original.gpx') {
                 storedBytes = undefined;
                 response.writeHead(204).end();
+
                 return;
             }
+
             response.writeHead(500).end('Unexpected SDK request');
         });
+
         await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+
         try {
             const storage = new Storage({
                 projectId: 'test-project',
                 apiEndpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
                 retryOptions: { autoRetry: false, maxRetries: 0 },
             });
+
             const upload = saveChecksummedStorageFile(storage.bucket('test-bucket').file('original.gpx'), source);
+
             if (scenario === 'valid') {
                 await expect(upload).resolves.toBeUndefined();
                 expect(storedBytes).toEqual(source);
@@ -141,6 +167,7 @@ describe('saveChecksummedStorageFile', () => {
                 });
                 expect(storedBytes).toBeUndefined();
             }
+
             const expectedChecksum = new CRC32C();
             expectedChecksum.update(source);
             expect(suppliedChecksum).toBe(expectedChecksum.toString());

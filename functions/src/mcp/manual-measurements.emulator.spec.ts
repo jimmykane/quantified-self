@@ -12,25 +12,31 @@ import { saveManualHealthMeasurement, deleteManualHealthMeasurement } from '../h
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP real transactions', { timeout: 30000 }, () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
   const db = new Firestore({ projectId: 'demo-mcp-manual-measurements' });
   const owners: string[] = [];
   const now = () => Date.parse('2026-10-01T12:00:00Z');
   let uid: string;
   const deps = { db, now };
+
   const codec: ManualMeasurementCodec = {
     encode: (kind, payload, owner, connection) => encodeOpaqueValue(
       kind === 'ref' ? 'manual_measurement_ref' : 'manual_measurement_cursor', payload, owner, connection),
     decode: (kind, value, owner, connection) => decodeOpaqueValue(
       kind === 'ref' ? 'manual_measurement_ref' : 'manual_measurement_cursor', value, owner, connection, 'measurement'),
   };
+
   const input = (args: unknown): McpContentWriteInput => ({ uid, connectionId: 'connection',
     grantId: 'grant-1', scopes: ['measurements:write'], arguments: args });
+
   const call = (tool: keyof typeof MCP_MANUAL_MEASUREMENT_OUTPUTS, args: unknown, override?: Partial<McpContentWriteInput>) =>
     runMcpManualMeasurement(tool, { ...input(args), ...override }, codec, deps);
+
   const create = (args: Record<string, unknown> = {}) => call('create_manual_measurement', {
     mutationId: randomUUID(), metricId: 'body_weight', value: 80, unit: 'kg',
     observedAt: '2026-10-01T11:00:12.123+03:00', ...args });
+
   const connection = () => db.doc(`users/${uid}/mcpConnections/connection`);
   const measurement = (result: unknown) => MCP_MANUAL_MEASUREMENT_OUTPUTS.get_manual_measurement.parse(result).measurement;
   beforeEach(async () => {
@@ -41,11 +47,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
   });
   afterAll(async () => {
     vi.restoreAllMocks();
+
     // Exact generated fixture owners on an explicitly loopback demo project only.
     for (const owner of owners) {
       await db.recursiveDelete(db.doc(`users/${owner}`));
       await db.doc(`userDeletionTombstones/${owner}`).delete();
     }
+
     await db.terminate();
   });
   it.each([
@@ -78,6 +86,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     const server = createMcpServer({ ...input({}), clientId: 'https://client.example' }, 'https://quantified-self.io', service);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'manual-test', version: '1' });
+
     try {
       await server.connect(serverTransport); await client.connect(clientTransport);
       const catalog = await client.callTool({ name: 'list_manual_measurement_types', arguments: {} });
@@ -85,8 +94,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
       const types = MCP_MANUAL_MEASUREMENT_OUTPUTS.list_manual_measurement_types.parse(catalog.structuredContent);
       expect(types.types).toHaveLength(8);
       expect(types.types[0].defaultInputUnit).toBe('lb');
+
       const result = await client.callTool({ name: 'create_manual_measurement', arguments: {
         mutationId: randomUUID(), metricId: 'body_weight', value: 176.36980975, unit: 'lb', observedAt: types.serverTime } });
+
       expect(result.isError).not.toBe(true);
       const entry = measurement(result.structuredContent);
       expect(entry.canonicalValue).toBeCloseTo(80, 5); expect(entry.displayUnit).toMatch(/lb/);
@@ -107,8 +118,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     const entries = await Promise.all(Array.from({ length: 4 }, () => create(args)));
     expect(new Set(entries.map(entry => codec.decode('ref', measurement(entry).measurementRef, uid, 'connection').id)).size).toBe(1);
     const entry = measurement(entries[0]);
+
     const results = await Promise.allSettled([81, 82].map(value => call('update_manual_measurement', {
       measurementRef: entry.measurementRef, expectedRevision: 1, value, unit: 'kg' })));
+
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter(result => result.status === 'rejected')).toHaveLength(1);
     expect((await db.collection(`users/${uid}/healthSourceRecords`).get()).size).toBe(1);
@@ -120,6 +133,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     await doc.update({ privateSecret: 'CANARY_PRIVATE', 'source.device': { secret: 'CANARY_DEVICE' } });
     expect(JSON.stringify(await call('get_manual_measurement', { measurementRef: entry.measurementRef }))).not.toContain('CANARY');
     const batch = db.batch();
+
     for (let i = 0; i < 500; i++) batch.set(db.doc(`users/${uid}/healthSourceRecords/${i.toString(16).padStart(64, '0')}`), {
       startTimeMs: now(), source: { sourceRecordType: 'manual_measurement' }, metrics: [] });
     await batch.commit();
@@ -131,6 +145,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
   it('continues past malformed record identities without exposing them or losing valid entries', async () => {
     await create();
     const batch = db.batch();
+
     for (let i = 0; i < 500; i++) batch.set(db.doc(`users/${uid}/healthSourceRecords/${`invalid-${i}`.padEnd(128, 'x')}`), {
       startTimeMs: now(), source: { sourceRecordType: 'manual_measurement' }, metrics: [] });
     await batch.commit();
@@ -143,6 +158,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
   it('charges all fetched lookahead data against the selected-input byte bound', async () => {
     await create();
     const batch = db.batch();
+
     for (let i = 0; i < 2; i++) batch.set(db.doc(`users/${uid}/healthSourceRecords/${i.toString(16).padStart(64, '0')}`), {
       startTimeMs: now() - i, source: { sourceRecordType: 'manual_measurement' },
       metrics: [{ malformed: 'x'.repeat(700 * 1024) }] });
@@ -155,14 +171,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     const updated = measurement(await call('update_manual_measurement', update));
     const original = db.runTransaction.bind(db);
     vi.spyOn(db, 'runTransaction').mockImplementationOnce(async fn => {
-      await connection().update({ revokedAtMs: now() }); return original(fn);
+      await connection().update({ revokedAtMs: now() });
+
+      return original(fn);
     });
     await expect(call('update_manual_measurement', update)).rejects.toThrow('permission');
     await connection().update({ revokedAtMs: null });
     const remove = { measurementRef: updated.measurementRef, expectedRevision: 2 };
     await call('delete_manual_measurement', remove);
     vi.spyOn(db, 'runTransaction').mockImplementationOnce(async fn => {
-      await connection().update({ revokedAtMs: now() }); return original(fn);
+      await connection().update({ revokedAtMs: now() });
+
+      return original(fn);
     });
     await expect(call('delete_manual_measurement', remove)).rejects.toThrow('permission');
   });
@@ -170,6 +190,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     const original = db.runTransaction.bind(db);
     vi.spyOn(db, 'runTransaction').mockImplementationOnce(async fn => {
       await connection().update({ revokedAtMs: now() });
+
       return original(fn);
     });
     await expect(create()).rejects.toThrow('permission');
@@ -184,6 +205,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     const original = db.runTransaction.bind(db);
     vi.spyOn(db, 'runTransaction').mockImplementationOnce(async fn => {
       await db.doc(`userDeletionTombstones/${uid}`).set({ expireAt: Timestamp.fromMillis(now() + 100000) });
+
       return original(fn);
     });
     await expect(create()).rejects.toThrow('deleted');
@@ -226,8 +248,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('manual measurement MCP re
     const entry = measurement(await create());
     const id = String(codec.decode('ref', entry.measurementRef, uid, 'connection').id);
     const record = await db.doc(`users/${uid}/healthSourceRecords/${id}`).get();
+
     const uiUpdate = { mode: 'update', sourceRecordId: id, expectedRevisionOrder: 1, metricId: 'body_weight',
       canonicalValue: 81, observedAtMs: record.data()!.startTimeMs, timezoneOffsetSeconds: 10800 };
+
     await saveManualHealthMeasurement(uid, uiUpdate, deps);
     await expect(call('delete_manual_measurement', { measurementRef: entry.measurementRef, expectedRevision: 1 })).rejects.toThrow('changed');
     await saveManualHealthMeasurement(uid, { ...uiUpdate, expectedRevisionOrder: 2, canonicalValue: 82 }, deps);

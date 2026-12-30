@@ -13,9 +13,13 @@ import * as logger from 'firebase-functions/logger';
 // Real Firestore transactions and recursiveDelete; only provider I/O is mocked.
 // Run with npm run test:disconnect. Never use ADC or production Firestore.
 vi.unmock('firebase-admin');
+
 vi.unmock('@sports-alliance/sports-lib');
+
 vi.unmock('./tokens');
+
 vi.mock('./request-helper', () => ({ get: vi.fn(async () => ({})), post: vi.fn(async () => ({})), delete: vi.fn(async () => ({})) }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 import * as providerRequests from './request-helper';
@@ -35,6 +39,7 @@ import { QueueResult } from './queue-utils';
 import type { SleepSyncQueueItemInterface, SuuntoAppWorkoutQueueItemInterface } from './queue/queue-item.interface';
 
 const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
+
 describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulator)', () => {
   let db: admin.firestore.Firestore;
   let uid: string;
@@ -76,12 +81,14 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
   async function expectRoutesDisabled(provider = service): Promise<void> {
     const data = (await settings().get()).data()!;
     expect(data.unrelatedPreference).toBe(true);
+
     for (const [key, routes] of [['activitySyncRoutes', ACTIVITY_SYNC_ROUTES], ['routeDeliverySyncRoutes', ROUTE_DELIVERY_SYNC_ROUTES]] as const) {
       for (const route of Object.values(routes)) {
         const affected = route.sourceServiceName === provider || route.destinationServiceName === provider;
         expect(data.serviceSyncSettings[key][route.id].enabled).toBe(!affected);
       }
     }
+
     if (provider === service) expect(data.serviceSyncSettings.pendingDisconnectRouteRestore).toEqual({});
   }
 
@@ -95,8 +102,10 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
       const remove = transaction.delete.bind(transaction);
       transaction.delete = ref => {
         if (ref.path === token().path) throw new Error('interrupted after revocation');
+
         return remove(ref);
       };
+
       return callback(transaction);
     }));
   }
@@ -105,9 +114,14 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     'atomically disables every affected direction before provider I/O: %s', async provider => {
       const providerRoot = getServiceTokenRootDocumentRef(uid, provider);
       await providerRoot.set({ activeOAuthCredentialGeneration: 'original-credential' });
+
       // Empty roots still need the explicit disable; do not rely on a delete trigger.
       if (provider !== service) await token().delete();
-      vi.spyOn(providerRequests, 'get').mockImplementation(async () => { await expectRoutesDisabled(provider); return {}; });
+      vi.spyOn(providerRequests, 'get').mockImplementation(async () => {
+        await expectRoutesDisabled(provider);
+
+        return {};
+      });
       await deauthorizeServiceForUser(uid, provider, { missingTokensBehavior: 'ignore' });
       await expectRoutesDisabled(provider);
       expect((await providerRoot.get()).exists).toBe(false);
@@ -261,6 +275,7 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
         if (ref.parent.id === SERVICE_DISCONNECT_CLEANUP_COLLECTION) throw new Error('cleanup intent unavailable');
         return options ? set(ref, data, options) : set(ref, data);
       }) as typeof transaction.set;
+
       return callback(transaction);
     }));
     await expect(deauthorizeServiceForUser(uid, service)).rejects.toThrow();
@@ -271,15 +286,18 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
 
   it('pages operational cleanup, recursively deletes descendants, and resumes after failure', async () => {
     const batch = db.batch();
+
     for (let i = 0; i < 31; i++) batch.set(queue().doc(`${uid}-${i.toString().padStart(2, '0')}`), { userName: providerID, firebaseUserID: uid });
     const descendant = queue().doc(`${uid}-00`).collection('details').doc('nested');
     batch.set(descendant, { test: true });
     await batch.commit();
     await deauthorizeServiceForUser(uid, service);
     const taskRef = (await tasks().get()).docs[0].ref;
+
     const remove = vi.spyOn(db, 'recursiveDelete').mockRejectedValueOnce(
       Object.assign(new Error(`private failure: ${uid} ${providerID} test-access`), { code: 14 }),
     );
+
     await processServiceDisconnectCleanup(taskRef);
     expect((await taskRef.get()).exists).toBe(true);
     expect(logger.warn).toHaveBeenCalledWith('[ExplicitDisconnectCleanup] Cleanup page outcome.', {
@@ -365,10 +383,12 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     await getServiceTokenRootDocumentRef(`other-${uid}`, service).collection('tokens').doc(providerID)
       .set({ userName: providerID, serviceName: service });
     const ref = (await tasks().get()).docs[0].ref;
+
     if (deleting) {
       await db.doc(`userDeletionTombstones/${uid}`).set({ requestedAt: Date.now() });
       await db.recursiveDelete(db.doc(`users/${uid}`));
     }
+
     await processServiceDisconnectCleanup(ref);
     expect((await shared.get()).exists).toBe(true);
     expect((await other.get()).exists).toBe(true);
@@ -384,6 +404,7 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     const recursive = db.recursiveDelete.bind(db);
     vi.spyOn(db, 'recursiveDelete').mockImplementationOnce(async (target, writer) => {
       await root().set({ activeOAuthCredentialGeneration: 'replacement', oauthFlowGeneration: 'new-flow' });
+
       return recursive(target, writer);
     });
     await processServiceDisconnectCleanup(ref);
@@ -427,6 +448,7 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
         await db.doc(`userDeletionTombstones/${uid}`).set({ requestedAt: Date.now() });
         await token().set({ serviceName: service, userName: providerID });
       }
+
       return transact(callback);
     });
     await processServiceDisconnectCleanup(ref);
@@ -465,6 +487,7 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
       dateCreated: Date.now(), queueRevision: 'original-revision', processed: false, retryCount: 0,
       dispatchedToCloudTask: null, rangeStartMs: Date.UTC(2024, 0, 1), rangeEndMs: Date.UTC(2024, 0, 2),
     });
+
     return ref;
   }
 
@@ -478,14 +501,17 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     });
     batch.set(meta(), { connectionState: 'connected', connectionStateGeneration: 'replacement-connection' });
     await batch.commit();
+
     return replacementToken;
   }
 
   it('reproduces 700 old sleep polls and one workout entering DLQ after switching Suunto accounts', async () => {
     const sleepRefs: admin.firestore.DocumentReference[] = [];
+
     // Match the production count without importing any private payload or UID.
     for (let page = 0; page < 2; page++) {
       const batch = db.batch();
+
       for (let index = 0; index < 350; index++) {
         const ref = db.collection('sleepSyncQueue').doc(`${uid}-old-${page}-${index}`);
         sleepRefs.push(ref);
@@ -496,8 +522,10 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
           rangeEndMs: Date.UTC(2024, 0, 2) + (page * 350 + index) * 86_400_000,
         });
       }
+
       await batch.commit();
     }
+
     const workout = queue().doc(`${uid}-old-workout`);
     await workout.set({
       id: workout.id, firebaseUserID: uid, userName: providerID, workoutID: 'test-old-workout',
@@ -527,12 +555,15 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     const providerPost = vi.spyOn(providerRequests, 'post').mockImplementation(unexpectedProviderCall);
     const providerDelete = vi.spyOn(providerRequests, 'delete').mockImplementation(unexpectedProviderCall);
     const sleepSnapshots = await db.getAll(...sleepRefs);
+
     for (let offset = 0; offset < sleepSnapshots.length; offset += 8) {
       const outcomes = await Promise.all(sleepSnapshots.slice(offset, offset + 8).map(snapshot =>
         processSleepSyncQueueItem({ ...snapshot.data(), ref: snapshot.ref } as SleepSyncQueueItemInterface)));
+
       expect(logger.error).not.toHaveBeenCalled();
       expect(outcomes).toEqual(Array(outcomes.length).fill(QueueResult.MovedToDLQ));
     }
+
     const workoutSnapshot = await workout.get();
     expect(await parseWorkoutQueueItemForServiceName(service, {
       ...workoutSnapshot.data(), ref: workout,
@@ -686,6 +717,7 @@ describe.skipIf(!emulatorHost)('explicit disconnect durability (Firestore emulat
     vi.spyOn(db, 'recursiveDelete').mockImplementationOnce(async (target, writer) => {
       await db.doc(`userDeletionTombstones/${uid}`).set({ requestedAt: Date.now() });
       await recursive(db.doc(`users/${uid}`));
+
       return recursive(target, writer);
     });
     await processServiceDisconnectCleanup(ref);

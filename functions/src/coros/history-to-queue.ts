@@ -40,28 +40,36 @@ function toHistoryCallableError(error: unknown): functions.https.HttpsError {
   if (error instanceof HistoryLifecycleChangedError) {
     return new functions.https.HttpsError('failed-precondition', 'History import is no longer active. Please retry.');
   }
+
   const code = `${(error as { code?: unknown } | null)?.code || ''}`.replace(/^functions\//, '');
+
   if (error instanceof functions.https.HttpsError && code === 'already-exists') {
     return new functions.https.HttpsError('already-exists', 'Another history import is running.');
   }
+
   if (code === 'unauthenticated') {
     return new functions.https.HttpsError('unauthenticated', 'Reconnect COROS before importing history.');
   }
+
   if (code === 'failed-precondition') {
     return new functions.https.HttpsError('failed-precondition', 'COROS history import cannot continue for this account.');
   }
+
   if (code === 'unavailable' || code === 'resource-exhausted') {
     return new functions.https.HttpsError('unavailable', 'COROS history is temporarily unavailable. Please retry.');
   }
+
   return new functions.https.HttpsError('internal', 'Could not import COROS history. Please retry.');
 }
 
 async function assertCOROSHistoryAllowed(userID: string, phase: string): Promise<void> {
   try {
     const deletionGuard = await getUserDeletionGuardState(admin.firestore(), userID);
+
     if (deletionGuard.shouldSkip) {
       throw new HistoryImportAdmissionError('failed-precondition', 'Account is being deleted or no longer exists.');
     }
+
     if (await isServiceUnavailableForSyncForUser(userID, SERVICE_NAME)) {
       throw new HistoryImportAdmissionError('failed-precondition', 'Reconnect COROS before importing history.');
     }
@@ -107,6 +115,7 @@ export const addCOROSAPIHistoryToQueue = functions
 
     let startDate = parseCOROSCalendarDate(data?.startDate);
     const endDate = parseCOROSCalendarDate(data?.endDate);
+
     if (data?.background !== undefined && typeof data.background !== 'boolean') {
       throw new functions.https.HttpsError('invalid-argument', 'background must be a boolean.');
     }
@@ -125,9 +134,11 @@ export const addCOROSAPIHistoryToQueue = functions
     // day beyond UTC for users whose local calendar has already rolled over,
     // while keeping the number of provider windows strictly bounded.
     const latestAllowedEndDate = addUTCCalendarDays(todayUTC, 1);
+
     if (endDate > latestAllowedEndDate) {
       throw new functions.https.HttpsError('invalid-argument', 'End date is too far in the future.');
     }
+
     const threeMonthsAgo = subtractUTCMonthsClamped(todayUTC, COROS_HISTORY_IMPORT_LIMIT_MONTHS);
 
     if (endDate < threeMonthsAgo) {
@@ -144,12 +155,16 @@ export const addCOROSAPIHistoryToQueue = functions
     }
 
     const notification = readHistoryNotificationConsent(data?.notification, context.rawRequest?.get?.('origin'), context.auth.token?.impersonatedBy);
+
     if (notification && data?.background !== true) throw new functions.https.HttpsError('invalid-argument', 'Notifications require a background import.');
+
     if (data?.background === true) {
       const { startManualActivityHistory } = await import('../connection-history/manual-activity');
+
       // COROS accepts inclusive calendar dates, including the entire end day.
       const historyImport = await startManualActivityHistory(userID, SERVICE_NAME, startDate,
         new Date(addUTCCalendarDays(endDate, 1).getTime() - 1), ...(notification ? [notification] as const : [] as const));
+
       return { result: 'History import accepted', historyImport };
     }
 
@@ -161,9 +176,11 @@ export const addCOROSAPIHistoryToQueue = functions
       processedBatches: 0,
       failedBatches: 0,
     };
+
     return withActivityHistoryImportReservation(userID, SERVICE_NAME, async importWindow => {
       await assertCOROSHistoryAllowed(userID, 'before_account_lookup');
       let expectedProviderUserId: string;
+
       try {
         expectedProviderUserId = (await getActiveCOROSTokenSnapshot(userID)).id;
       } catch (error) {
@@ -180,6 +197,7 @@ export const addCOROSAPIHistoryToQueue = functions
 
         try {
           await assertCOROSHistoryAllowed(userID, 'before_provider_request');
+
           const stats = await importWindow(batchStartDate, batchEndDate, {
             expectedProviderUserId,
             cumulativeMetadata: {
@@ -203,10 +221,12 @@ export const addCOROSAPIHistoryToQueue = functions
           }
         } catch (e: any) {
           if (e instanceof HistoryImportAdmissionError) throw e;
+
           if (e instanceof HistoryLifecycleChangedError
             || (e instanceof functions.https.HttpsError && e.code === 'already-exists')) {
             throw toHistoryCallableError(e);
           }
+
           logger.error('[COROSHistoryImport] Failed to queue a history window.', {
             userID,
             providerUserId: expectedProviderUserId,
@@ -218,6 +238,7 @@ export const addCOROSAPIHistoryToQueue = functions
           throw toHistoryCallableError(e);
         }
       }
+
       return { result: 'History items added to queue', stats: totalStats };
     }).catch(error => {
       if (error instanceof HistoryLifecycleChangedError) throw toHistoryCallableError(error);

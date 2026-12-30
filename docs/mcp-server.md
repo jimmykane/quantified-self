@@ -1112,12 +1112,40 @@ cannot use the legacy approval path that omits the selection. The consent screen
 grants, including location and write permissions, before approving. Refreshing existing credentials cannot widen
 grants. Keep the two scope lists aligned with `MCP_OAUTH_SCOPES`; the OAuth service tests check the full set, the
 pending approval boundary, client authentication, and issuance of only the explicitly selected scopes.
-Use the public manifest, skills, icon and review metadata for the submission ZIP and omit the generated account-bound
-`.app.json`. If the public configuration changes, upload the revised ZIP to the existing draft and reconnect for tool
-discovery. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi` under the separately
-approved Functions release. This order ensures that fallback requests require an explicit selection as soon as the
-HTTP endpoint starts accepting them. Both deployments must complete before reconnecting. Registered tool schemas, scope names and the repository-local plugin
-build remain unchanged.
+The public ZIP is built from the same manifest template, seven skills and source icon as the local package. The
+separate [`submission.metadata.json`](../plugins/quantified-self/submission.metadata.json) owns the review cases,
+commerce declaration, release notes and country targeting. The build uses the portable `plugin.json` and `mcp.json`
+layout, with the verified publisher identity selected in OpenAI Platform. Account bindings and reviewer login details
+stay outside the public package. Deploy `decideMcpAuthorization` first and verify its readiness, then deploy `mcpApi`
+under the separately approved Functions release when both change. Complete both deployments before reconnecting.
+
+### Public submission releases
+
+Run `npm run plugin:submission` to build and validate `tmp/plugin-submission/quantified-self-<version>-submission.zip`.
+The command uses the isolated pinned plugin tooling and the `zip` and `unzip` command-line utilities. It validates
+source skills, portable listing and review metadata, the hosted MCP configuration, complete PNG icon structure and
+image data, and the final ZIP's inventory and content. It does not configure or install a local ChatGPT account. The same source produces the same
+archive on repeated builds. The demo recording URL and reviewer login details are managed in the private review
+fields in OpenAI Platform. An existing saved demo URL is preserved when the scalar field is omitted. For a local
+archive that needs to supply a new recording URL, provide `QS_PLUGIN_DEMO_RECORDING_URL` through the local environment.
+Review the recording and verify access before using it. Keep reviewer credentials in the secure portal fields.
+
+The [Public plugin submission ZIP workflow](../.github/workflows/publicPluginSubmission.yml) builds and tests candidate
+archives on plugin-related PRs to `develop` or `main` and after corresponding pushes to `main`. You can also run it
+manually from GitHub Actions. CI installs the isolated plugin tools and invokes the tracked public packager directly.
+Download the ZIP from the successful run's artifact. The plugin version comes from
+`plugin.template.json` independently of the web app version. Update its semantic version and the release notes when
+changing public package content. The workflow checks that the version increases against the previous `main` package
+on release PRs and pushes when the package sources, icon, public generator, icon validator or shared plugin registry
+module change.
+The workflow does not contact the OpenAI portal or deploy any Functions or Hosting.
+
+For metadata, icon or skill updates, use the existing plugin listing in OpenAI Platform to upload the new ZIP,
+verify the preserved reviewer access, demo, connection and review information, and submit for review. Wait for
+approval before publishing. Only one review can be active per plugin. Hosted tool changes at the same endpoint and
+authentication configuration use OpenAI's automatic scan after publication, or a separately requested rescan. A
+server URL or authentication change requires a staged MCP update. The artifact is package-validated; live scans and
+review attestations remain the publisher's responsibility. See the [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission).
 
 The bundled skills divide ownership deliberately:
 
@@ -1183,6 +1211,7 @@ marketplace name or repository-root collision and fails instead of rewriting ano
 | `npm run plugin:tools` | Installs the isolated pinned CLI package |
 | `npm run plugin:build` | Generates the account-bound local bundle with one fresh `+codex.local-<UTC timestamp>` suffix |
 | `npm run plugin:validate` | Installs the pinned CLI, then rebuilds, discovers, installs, and inspects the plugin using a temporary `CODEX_HOME` |
+| `npm run plugin:submission` | Validates and packages the portable public ZIP using the committed plugin version |
 | `npm run plugin:sync` | Installs the pinned CLI, then explicitly rebuilds, validates, and reinstalls the configured local plugin |
 
 Ordinary Angular and Functions builds do not run any of these commands and never change a developer's installed
@@ -1196,8 +1225,8 @@ marketplace discovery/install check. It never reads or writes a contributor's Co
 | --- | --- |
 | Server implementation or bug fix that preserves public tools, schemas, scopes, and instructions | Deploy through the separately approved release workflow; no local plugin rebuild |
 | Tool name, description, input/output schema, scope, or server instruction | Run MCP contract tests, deploy separately, rescan the registered ChatGPT developer app, and test in a new conversation |
-| Plugin-only metadata, starter prompt, marketplace entry, or bundled skill | Review affected focused and cross-domain skills, update registry/fixtures when membership changes, run the official skill validators, plugin unit suite, and `plugin:validate`, then run `plugin:sync` locally |
-| Shared MCP/plugin icon or branding | Run the focused MCP/frontend and plugin tests, validate and sync the local plugin, and update the registered ChatGPT developer app's uploaded icon separately; local tooling cannot change that registration |
+| Plugin-only metadata, starter prompt, marketplace entry, or bundled skill | Review affected focused and cross-domain skills, update registry/fixtures when membership changes, run the official skill validators, plugin unit suite, and `plugin:validate`. For public package changes, bump its version, build `plugin:submission`, and upload and review the new version separately. Refresh the local installation with `plugin:sync` when requested. |
+| Shared MCP/plugin icon or branding | Run the focused MCP/frontend and plugin tests, validate the local plugin and new public ZIP, then update the existing listing through review. Sync the local plugin and update the developer app icon separately when requested. |
 | Replacement registered ChatGPT technical app ID | Set the new ID in `QS_CHATGPT_APP_ID`, rerun `plugin:configure`, then run `plugin:sync`; never hand-edit or commit `.app.json` |
 | External Codex CLI dependency | Review the isolated dependency-update PR and pass the full plugin validation workflow |
 
@@ -1223,6 +1252,13 @@ When adding or changing a bundled workflow:
    Git. Install into a real profile only through a later explicit `npm run plugin:sync`.
 
 ## OAuth and authorization
+
+[Admin demo accounts](demo-accounts.md) can authorize a subset of `metrics:read` and `sleep:read` while ready
+and unexpired. Authorization, code exchange, refresh and bearer validation check the current owner. Expiry,
+reset and removal revoke grants. A new authorization is needed after revocation. A demo can retain up to
+400 distinct client identities, including pending and revoked connections, to keep revocation atomic.
+At capacity, existing clients can still reauthorize. Tool definitions, discovery,
+issuer and response contracts stay the same. Readiness calculations can still write internal projections.
 
 ### Android client handoff
 
@@ -1251,6 +1287,7 @@ The server implements OAuth authorization code with PKCE S256 and refresh-token 
   additionally requires `measurements:read`, while Weight and normalized Sleep keep their existing contracts;
 - `sleep:read` for redacted sleep sessions and sleep summaries;
 - `training-plans:read` for current authored plans/workouts, complete instructions and existing sanitized service sync summaries;
+- `private-plan-templates:read`, dependent on `training-plans:read`, for the user's saved whole-plan templates;
 - `training-plans:write`, dependent on `training-plans:read`, for previewed, native-approval-gated safe plan/workout lifecycle changes;
 - `training-delivery:write`, dependent on `training-plans:read`, for previewed, native-approval-gated plan/workout provider delivery controls;
 - `timeline-notes:read` for full private Timeline note titles/details, category, fixed calendar dates and captured timezone;
@@ -1303,8 +1340,10 @@ rejections, or ERROR for server failures. Fields are limited to a coarse
 `elapsedMs`, HTTP status and, on failure, the OAuth error code and a fixed internal reason. Refresh reuse has the
 explicit `refresh_token_reuse` reason and `connectionRevoked: true` only after the revocation transaction commits;
 false is not a statement that the connection is currently active, and unexpected failures use null for unknown state.
-Private assertion failures retain their fixed
-authentication stage in this same event rather than producing a duplicate warning.
+Private assertion failures retain their fixed authentication stage in this same event rather than producing a duplicate
+warning. At the `parameters` stage, `assertionParameters` contains only Boolean indicators of the presence and correctness
+of the assertion type, the presence, string type, emptiness and length-bound violation of the assertion, and whether a
+client secret parameter is present. The response remains the same generic `invalid_client` error.
 Firebase's logger attaches the request trace automatically. Compare handler duration with the correlated Cloud Run
 request latency and instance-start logs to distinguish OAuth work from cold-start delay; handler duration alone does
 not include container startup. Never log tokens, codes, assertions, parameter values, error descriptions, raw user
@@ -1312,14 +1351,24 @@ agents, client/account/connection identifiers or request bodies. These diagnosti
 rotation/replay protection, scopes, consent, tools or the registered contract; no app rescan or plugin sync is needed.
 
 Token-endpoint discovery advertises both `none` and `private_key_jwt`, while PKCE S256 remains mandatory for every
-authorization-code client. Public CIMD clients such as Claude use `none`. Confidential CIMD clients such as ChatGPT
-may select `private_key_jwt`; their metadata must publish `token_endpoint_auth_method: "private_key_jwt"`,
-`token_endpoint_auth_signing_alg: "RS256"`, and a public HTTPS `jwks_uri`. The selected method and key location are
-bound into the authorization request, code, connection, and rotating refresh family. A later metadata change therefore
-cannot downgrade a newly issued confidential grant to public-client authentication. For a pre-binding code or refresh
-record, its first token exchange performs one authoritative CIMD lookup before any authentication decision: a current
-public client remains public, while a current confidential client must supply its private assertion and its rotated
-replacement is upgraded to the private binding. Malformed legacy bindings fail closed.
+authorization-code client. Public CIMD clients such as Claude use `none`. For private-key clients, the legacy singular
+metadata preference is `token_endpoint_auth_method: "private_key_jwt"` with `token_endpoint_auth_signing_alg: "RS256"`
+and a public HTTPS `jwks_uri`. It remains binding for clients without an explicitly allowed alternate method.
+When a client publishes the plural methods list, its legacy or default method must also be advertised.
+
+ChatGPT's current CIMD metadata advertises `token_endpoint_auth_methods_supported: ["none", "private_key_jwt"]` and
+the singular private-key preference. For a freshly created request from an exact verified ChatGPT client/callback pair
+with both methods explicitly advertised and the expected RS256 JWKS binding, the server records the permitted public
+PKCE exchange alongside the private preference in the authorization request and code. The user must explicitly select
+the scopes. At token exchange, an otherwise valid approved code can use `none` if both assertion parameters and the
+client secret are absent. A supplied assertion parameter requires successful private-key authentication; a partial,
+invalid or replayed assertion is rejected. The selected method is stored on the active connection and each rotating
+refresh family. A newly approved, current logical authorization code can replace a grant and select either advertised
+method; the previous grant is superseded. A fresh verified ChatGPT authorization requiring `private_key_jwt` can also
+replace a public grant when `none` is no longer advertised. Earlier private codes without this permission and existing
+private refresh grants continue to require their recorded signed binding, even when client metadata changes. For a pre-binding code or refresh
+record, the first exchange resolves the authoritative CIMD legacy preference; malformed legacy bindings fail closed.
+Deploy `decideMcpAuthorization` before `mcpApi` so the approved code preserves the recorded method choice.
 
 Private assertions use the RFC 7523 client-assertion parameters. The server verifies an RS256 signature using only the
 bound JWKS URI, requires `iss` and `sub` to equal the exact CIMD client ID, accepts only the advertised issuer or exact
@@ -1577,8 +1626,9 @@ The analytics and map entries follow the
 | `create_timeline_note` | `timeline-notes:read` + `timeline-notes:write`; native client approval gate | Idempotently creates one explicitly authored private note from a stable mutation UUID |
 | `update_timeline_note` | `timeline-notes:read` + `timeline-notes:write`; native client approval gate | Replaces one note at its expected revision; stale changes conflict |
 | `delete_timeline_note` | `timeline-notes:read` + `timeline-notes:write`; native client approval gate | Permanently removes one note at its expected revision and leaves a content-free deletion receipt |
-| `list_activities` | `activity-details:read`; locations add `activity-location:read` | Bounded newest-first activity scans; preferred across MCP hosts, including for today's completed workouts |
-| `query_activities` | `activity-details:read`; locations add `activity-location:read` | Equivalent activity query with structurally exclusive explicit, relative, and unbounded date modes for clients that support its `oneOf` schema |
+| `list_activities` | `activity-details:read` | Bounded coordinate-free newest-first activity scans; preferred across MCP hosts, including for today's completed workouts |
+| `list_activities_with_location` | `activity-details:read` + `activity-location:read` | Explicitly requested activity start/end positions with the same bounded filters |
+| `query_activities` | `activity-details:read` | Equivalent activity query with structurally exclusive explicit, relative, and unbounded date modes for clients that support its `oneOf` schema |
 | `query_activities_with_tags` | `activity-details:read` | Coordinate-free activity summaries with their parent event tags and optional exact case-insensitive `any`/`all` tag filtering |
 | `update_event_tags` | `activity-details:read` + `events:write`; host-controlled approval | Replaces the complete parent-event tag list after an exact current-tag precondition; sibling activities share the result and benchmark events are excluded |
 | `get_event_title` | `activity-details:read` + `events:write` | Reads one editable parent-event title for an opaque activity reference before a rename; no internal event ID |
@@ -1587,12 +1637,14 @@ The analytics and map entries follow the
 | `find_activities_near_location` | `activity-details:read` + `activity-location:read` | Frozen compatibility tool for nearby activity scans |
 | `search_activities_near_location` | `activity-details:read` + `activity-location:read` | Preferred closed-world nearby activity search with structurally paired optional dates |
 | `list_activity_laps` | `activity-details:read` | Paginated allowlisted lap timing and performance fields |
-| `list_activity_jumps` | `activity-details:read` | Paginated MTB jump measurements; coordinates are present only with `activity-location:read` |
+| `list_activity_jumps` | `activity-details:read` | Coordinate-free paginated MTB jump measurements |
+| `list_activity_jumps_with_location` | `activity-details:read` + `activity-location:read` | Jump indexes, elapsed timestamps and coordinates for an explicitly requested jump-location workflow |
 | `list_activity_swim_lengths` | `activity-details:read` | Paginated allowlisted pool-length and stroke fields |
 | `list_activity_chart_metrics` | `activity-details:read` | Static chart metric, unit, axis, and point-limit catalog; no activity or source read |
 | `get_activity_samples` | `activity-details:read` | Paginated selected canonical samples on an elapsed-second grid, without chart downsampling |
 | `get_activity_chart_data` | `activity-details:read`; add `activity-location:read` when `includeLocation` is true | On-demand bounded chart series and optional breadcrumb trace |
-| `list_routes` | `routes:read` | Bounded newest-first scans with optional activity-type and case-insensitive name filters, opaque references, and signed-in app links; exact bounds require `route-location:read` |
+| `list_routes` | `routes:read` | Bounded newest-first scans with optional activity-type and case-insensitive name filters, opaque references, and signed-in app links; coordinate-free |
+| `list_routes_with_location` | `routes:read` + `route-location:read` | Explicitly requested route bounds with the same bounded filters |
 | `find_routes_near_location` | `routes:read` + `route-location:read` | Frozen compatibility tool for nearby saved-route scans |
 | `search_routes_near_location` | `routes:read` + `route-location:read` | Preferred closed-world nearby saved-route search against persisted route previews |
 | `get_route_geometry` | `routes:read` + `route-location:read` | Bounded persisted `polyline5` preview geometry with explicit segment endpoints |
@@ -1941,7 +1993,7 @@ jump pagination. `jumpCount` is availability and volume evidence only; it never 
 
 For a recent or latest jump detail request, use newest-first `list_activities`, choose the first returned activity with
 `jumpCount > 0`, then pass that opaque reference to `list_activity_jumps`. Continue the same query cursor only when the
-page contains no activity with jumps. With `activity-location:read`, only a jump-record coordinate may represent a jump
+page contains no activity with jumps. For an explicit jump location, call the location-bearing jump listing and match its index against the selected jump measurement. Only a jump-record coordinate may represent a jump
 on a map or in prose: an activity's start and end positions are distinct summary locations and must never be substituted.
 
 ## Manual Health measurement management
@@ -2056,7 +2108,7 @@ events, privacy filtering, query bounds, and the MCP transport.
 `activity-details:read` reads flat `users/{uid}/activities` documents through Firestore field masks. Non-location list
 queries select only timestamps, activity type, power/trainer flags, the parent event reference needed to construct a
 signed-in app link, and a fixed set of numeric summary stats. The four persisted `Start Position`/`End Position`
-coordinate leaves enter the query only when `activity-location:read` is present. Detail calls select exactly one
+coordinate leaves enter the query only for an explicitly location-bearing operation with `activity-location:read`. Detail calls select exactly one
 persisted array: `laps`, `events` for jumps, or `swimLengths`.
 Per-activity metric calls select only `eventID` plus the requested canonical `stats.<type>` leaves. They never hydrate a
 whole activity document or position map.
@@ -2080,9 +2132,14 @@ fields remain `null`, and measured zero remains zero. The typing correction alon
 For swimming, the frozen `averageCadenceRpm` wire field contains the source stroke rate; its compatibility name cannot be
 renamed without a registered-contract transition. Jump records expose timestamp, distance,
 height, hang time, speed, rotations, and score. The jump `timestampMs` is an activity-relative elapsed offset in
-milliseconds, not an epoch timestamp. With `activity-location:read`, jump records may also expose latitude/longitude,
-and activity summaries may expose validated `startPosition` and `endPosition` coordinates. Without that scope,
-coordinate fields are omitted and `locationRedacted` is true. Per-activity metric requests expose only selected finite numeric values
+milliseconds, not an epoch timestamp. External MCP activity and jump listings are coordinate-free even with the location grant. For an explicit location
+request, use `list_activities_with_location` or `list_activity_jumps_with_location`, which require both the parent
+and activity-location scope. The registered `list_activities`, `list_activity_jumps`, and `list_routes`
+location-granted schemas retain nullable coordinate/bounds fields and the frozen `locationRedacted: false`
+literal to preserve compatibility; the fields are always null in ordinary external calls. That legacy literal
+reflects the granted scope, not the presence of coordinates. Parent-only profiles omit the fields and return
+`locationRedacted: true`. External `query_activities` always uses the coordinate-free schema. The built-in
+Assistant's separately gated per-conversation location access continues to serve explicit activity-location turns. Per-activity metric requests expose only selected finite numeric values
 from the canonical Sports Lib catalog. Activity names and notes remain excluded from these metric/detail projections. Only the separately authorized description tool below reads parent event text. Raw streams, precise-position metrics, nonnumeric and
 unrequested stats, internal ID fields, device/provider creator data, source keys, original files, nested position
 metadata, and parser extensions are excluded.
@@ -2298,7 +2355,7 @@ Sports Lib activity types and/or a normalized case-insensitive substring of the 
 selected documents and reports scanned/skipped counts, `nextCursor`, and `scanComplete`. Clients repeat the original
 filters until a match is found or the scan completes. The encrypted cursor binds the canonical activity-type set and
 normalized search text to the connection through fixed SHA-256 digests, keeping the cursor within its length limit.
-Bounds enter the field mask only with `route-location:read`; otherwise they are omitted and `locationRedacted` is true.
+Bounds enter the field mask only for the explicit `list_routes_with_location` operation with `route-location:read`. Ordinary listings never fetch bounds. When the legacy location-granted schema requires the bounds field it is null; parent-only listings omit it.
 The projection excludes source/delivery provenance, provider IDs, Storage metadata, creator data, route
 comments/descriptions/links/extensions, streams, and arbitrary stats. Route references and cursors use the same
 UID-and-connection-bound authenticated-encryption design as activity references.
@@ -3333,6 +3390,6 @@ existing pending MCP contract.
 
 Licensed catalog and private-template summaries and details carry optional public attribution: original title and author, source and licence links, adaptation description, retained publisher notice, and an indicator for personal copies. Use `get_training_plan_attribution` with a dated plan reference when presenting licensed plan content. It returns the snapshot or null and requires current Training read consent. The read checks the owner, connection, and plan creation time and does not grant access to the originating private template. The existing enrolled-plan schema stays frozen. Show credit with the content in Assistant and external clients. Percentage cues in the Tredict edition are coaching notes; the example athlete's bpm values are never used.
 
-With `training-plans:read`, use `list_training_plan_templates` with `source: catalog` and follow `nextCursor`. Use `get_training_plan_template` and follow `nextOffset` to inspect a specific edition, zero-based days, canonical prescriptions, explicit rest days and phases. Template details include authored phase descriptions. The summary identifies the scheduling mode for catalog and private editions. Fixed schedules need only the anchor and date. The optional long-session weekday and training-day pattern apply to flexible schedules. Selecting `source: private` additionally requires the independent `private-plan-templates:read` grant. OAuth initially leaves that permission unchecked. Assistant has a separate switch for its current conversation.
+With `training-plans:read`, use `list_training_plan_templates` with `source: catalog` and follow `nextCursor`. Use `get_training_plan_template` and follow `nextOffset` to inspect a specific edition, zero-based days, canonical prescriptions, explicit rest days and phases. Template details include authored phase descriptions. The summary identifies the scheduling mode for catalog and private editions. Fixed schedules need only the anchor and date. The optional long-session weekday and training-day pattern apply to flexible schedules. Selecting `source: private` also requires `private-plan-templates:read`. When requested, this permission starts checked on the MCP approval screen. Users can uncheck it and keep Training plan access. The built-in Assistant has a separate switch for the current conversation.
 
 With Training changes access, `preview_training_plan_enrollment` fits the exact edition to a start or finish date. Show the dates, overlaps and paused lifecycle, then obtain approval before `apply_training_plan_enrollment`. The result includes a plan reference for existing plan reads, adjustment and activation. Activation has its own review identifying the active plan it will pause. The Assistant model can prepare the preview. Only the app’s Apply action can confirm it. Date changes, access changes and expired reviews require a fresh preview. See [Training implementation](training-workspace.md#whole-plan-templates-and-enrollment).

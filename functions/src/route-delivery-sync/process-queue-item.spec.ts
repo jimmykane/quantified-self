@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import * as logger from 'firebase-functions/logger';
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS, ROUTE_DELIVERY_SYNC_ROUTES } from '../../../shared/route-delivery-sync-routes';
+
 vi.unmock('@sports-alliance/sports-lib');
 
 const {
@@ -150,6 +151,7 @@ vi.mock('../queue-utils', () => ({
     );
   },
 }));
+
 vi.mock('../queue/sync-route-eligibility', () => ({
   DisabledSyncRouteTransitionResult: {
     Enabled: 'enabled',
@@ -226,6 +228,7 @@ import { ProviderOperationError } from '../shared/provider-operation-error';
 import { processRouteDeliverySyncQueueItem } from './process-queue-item';
 
 type QueueItemRefMock = RouteDeliverySyncQueueItemInterface['ref'];
+
 const suuntoToGarminRoute = ROUTE_DELIVERY_SYNC_ROUTES[ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI];
 const CURRENT_SOURCE_REVISION_KEY = `${suuntoToGarminRoute.sourceServiceName}:provider-route-1:1710000000000`;
 const STALE_SOURCE_REVISION_KEY = `${suuntoToGarminRoute.sourceServiceName}:provider-route-1:1700000000000`;
@@ -385,15 +388,19 @@ describe('route-delivery-sync/process-queue-item', () => {
         destinationProviderRouteId: 'garmin-course-1',
       }),
     }));
+
     const claim = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_route_delivery_destination_provider_operation');
+
     const receipt = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_route_delivery_provider_acceptance_persist');
+
     const finalization = mockUpdateQueueItemIfUserActive.mock.calls
       .map(([params]) => params)
       .find(params => params.phase === 'before_route_delivery_success_finalize');
+
     const acceptedAt = receipt?.updateData.destinationDeliveryAcceptedAt;
     const providerOperationStartedAt = claim?.updateData.providerOperationStartedAt;
     expect(acceptedAt).toEqual(expect.any(Number));
@@ -485,6 +492,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       message: 'A later provider account is temporarily unavailable.',
       dlqContext: 'GARMIN_ROUTE_UPDATE_RETRY_EXHAUSTED',
     });
+
     mockSendPreparedRoute.mockImplementationOnce(async (...args: unknown[]) => {
       const onProviderAccepted = args[4] as (result: unknown) => Promise<void>;
       await onProviderAccepted({
@@ -735,6 +743,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       'DELIVERY_METADATA_PERSIST_FAILED',
       'Could not save delivery metadata.',
     );
+
     mockPersistRouteDeliveryMetadata.mockRejectedValueOnce(metadataError);
     mockIsDeliveryMetadataPersistenceError.mockImplementation(error => error === metadataError);
 
@@ -756,6 +765,7 @@ describe('route-delivery-sync/process-queue-item', () => {
     mockPersistRouteDeliveryMetadata.mockResolvedValueOnce(undefined);
     mockIncreaseRetryCount.mockClear();
     mockUpdateToProcessed.mockClear();
+
     const retryResult = await processRouteDeliverySyncQueueItem({
       ...baseQueueItem,
       destinationDeliveryAcceptedAt: 1710000001000,
@@ -938,8 +948,10 @@ describe('route-delivery-sync/process-queue-item', () => {
     mockUpdateQueueItemIfUserActive.mockImplementation(async params => {
       if (params.phase === 'before_route_delivery_destination_provider_operation') {
         const authorized = await params.isAuthorizedInTransaction({}, {});
+
         return authorized ? 'updated' : 'not_current';
       }
+
       return 'updated';
     });
 
@@ -1005,6 +1017,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       routeId: ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI,
       destinationServiceName: ServiceNames.WahooAPI,
     };
+
     mockIsRouteEnabled.mockResolvedValue(false);
     mockFinalizeDisabledSyncRouteIfCurrent.mockResolvedValueOnce({
       result: 'reconnect_required',
@@ -1080,6 +1093,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       code: 'unauthenticated',
       name: 'WahooReconnectRequiredError',
     });
+
     mockGetServiceConnectionMeta.mockResolvedValue(null);
     mockGetRouteSendAdapter.mockReturnValue({
       destinationServiceName: ServiceNames.WahooAPI,
@@ -1088,6 +1102,7 @@ describe('route-delivery-sync/process-queue-item', () => {
     });
     mockIsWahooReconnectRequiredError.mockImplementation(error => error === reconnectError);
     mockIsDestinationAuthRequiredError.mockImplementation(error => error === reconnectError);
+
     const wahooQueueItem: RouteDeliverySyncQueueItemInterface = {
       ...baseQueueItem,
       routeId: ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI,
@@ -1114,6 +1129,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       name: 'TokenUseSkippedForPendingDisconnectError',
       serviceName: suuntoToGarminRoute.destinationServiceName,
     });
+
     mockCreateContext.mockRejectedValue(pendingDisconnectError);
 
     const result = await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
@@ -1142,6 +1158,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       name: 'TokenUseSkippedForPendingDisconnectError',
       serviceName: suuntoToGarminRoute.destinationServiceName,
     });
+
     mockSendPreparedRoute.mockRejectedValue(pendingDisconnectError);
 
     const result = await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
@@ -1167,6 +1184,7 @@ describe('route-delivery-sync/process-queue-item', () => {
     const authError = Object.assign(new Error('Reconnect Garmin before sending routes.'), {
       code: 'unauthenticated',
     });
+
     mockSendPreparedRoute.mockRejectedValue(authError);
     mockIsDestinationAuthRequiredError.mockImplementation(error => error === authError);
 
@@ -1268,6 +1286,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       statusCode: 503,
       dlqContext: 'GARMIN_ROUTE_CREATE_RETRY_EXHAUSTED',
     });
+
     mockSendPreparedRoute.mockRejectedValue(providerError);
 
     const result = await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
@@ -1294,6 +1313,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       statusCode: 400,
       dlqContext: 'GARMIN_ROUTE_CREATE_REJECTED',
     });
+
     mockSendPreparedRoute.mockRejectedValue(providerError);
 
     const result = await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
@@ -1314,9 +1334,11 @@ describe('route-delivery-sync/process-queue-item', () => {
         providerMessage: 'Garmin rejected the route.',
       }),
     );
+
     const providerFailureLog = vi.mocked(logger.error).mock.calls.find(
       ([summary]) => summary === '[RouteDeliverySync] Destination provider failure moved to DLQ.',
     );
+
     expect(providerFailureLog?.[1]).not.toHaveProperty('message');
   });
 
@@ -1330,6 +1352,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       providerUserId: 'garmin-destination-account',
       dlqContext: 'GARMIN_ROUTE_CREATE_AMBIGUOUS',
     });
+
     mockSendPreparedRoute.mockRejectedValue(providerError);
 
     const result = await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
@@ -1363,6 +1386,7 @@ describe('route-delivery-sync/process-queue-item', () => {
       message: 'Metadata write failed after provider success.',
       dlqContext: 'SHOULD_NOT_RETRY_PROVIDER_SEND',
     });
+
     mockPersistRouteDeliveryMetadata.mockRejectedValue(metadataError);
 
     const result = await processRouteDeliverySyncQueueItem({ ...baseQueueItem });

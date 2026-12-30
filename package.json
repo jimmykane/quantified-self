@@ -1,6 +1,6 @@
 {
   "name": "quantified-self",
-  "version": "10.28.1",
+  "version": "10.30.0",
   "license": "AGPL-3.0-only",
   "scripts": {
     "ng": "ng",
@@ -62,11 +62,15 @@
     "plugin:tools": "npm --prefix tools/quantified-self-plugin ci",
     "plugin:configure": "node tools/quantified-self-plugin/plugin-tool.mjs configure",
     "plugin:build": "npm run plugin:tools && node tools/quantified-self-plugin/plugin-tool.mjs build",
+    "plugin:submission": "npm run plugin:tools && node tools/quantified-self-plugin/submission-tool.mjs",
     "plugin:validate": "npm run plugin:tools && node tools/quantified-self-plugin/plugin-tool.mjs validate",
     "plugin:setup": "npm run plugin:tools && node tools/quantified-self-plugin/plugin-tool.mjs setup",
     "plugin:sync": "npm run plugin:tools && node tools/quantified-self-plugin/plugin-tool.mjs sync",
     "sentry:upload-sourcemaps": "sentry-cli sourcemaps upload --org dimitrios-kanellopoulos --project quantified-self --release $(node -p 'require(\"./package.json\").version') dist/browser --url-prefix '~/'",
     "e2e": "ng e2e",
+    "demo:session": "node tools/test-web-e2e.mjs --pilot --session",
+    "demo:account": "node tools/demo-account.mjs --pilot",
+    "test:demo-account": "node tools/test-web-e2e.mjs --pilot",
     "test:e2e:web": "node tools/test-web-e2e.mjs",
     "test:stripe-billing-tools": "node --test tools/stripe-billing/*.test.mjs tools/stripe-billing-monitoring/*.test.mjs",
     "billing:local": "node tools/stripe-billing/local.mjs",

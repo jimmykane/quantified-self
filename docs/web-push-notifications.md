@@ -80,8 +80,9 @@ The browser and FCM messages share text, tag, lifetime and default destination. 
 category's allowlisted local path after checking the signed-in installation. Existing activity alerts keep
 their installed APK format so that a single workout opens under the active user without putting a UID in FCM.
 
-The existing `activitySync: true` field identifies Android registrations enabled for category alerts.
-Older test-only registrations require explicit opt-in. Category switches and limits are shared across devices.
+Android and web each have one enable or disable action per device. Category switches and limits are shared.
+When the updated APK opens, it [checks older registrations](android-development.md#android-notification-registration)
+and completes enrollment for enabled installations missing the `activitySync: true` marker.
 The Android activity rollout switch controls the Dashboard invitation and New activities synced.
 Users can register a device in Settings for the other categories while activity alerts are paused.
 Other categories use the same operational switches on both transports. No additional device preferences,
@@ -559,8 +560,7 @@ Android and web share admission, grouping, the account-wide category, the cooldo
 When both transports have eligible devices, selection reserves one place for Android, then fills from web and
 remaining Android devices. The first entry in a batch captures the recipient installation IDs and generations.
 Each delivery rechecks the owner, category revision, deletion guard, activity and current registration. Matching
-FCM tokens are deduplicated within the batch. An Android registration without category consent stays eligible
-for self-tests. An FCM token reported as unregistered is removed only if its attempted generation
+FCM tokens are deduplicated within the batch. Only enrolled Android registrations receive account notifications. An FCM token reported as unregistered is removed only if its attempted generation
 and token still match. No token, activity title or training metric is included in logs or in the displayed alert.
 
 Deploy the revised Firestore Rules and activity sender plus the workers that admit live events, with

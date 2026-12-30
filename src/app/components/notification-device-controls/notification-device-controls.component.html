@@ -1,31 +1,52 @@
-<p role="status" aria-live="polite">{{ status() }}</p>
+@let enabled = switchState();
+<div class="notification-device">
+  @if (changing()) {
+    <mat-spinner diameter="24" [attr.aria-label]="operation() === 'enable' ? 'Enabling notifications' : 'Disabling notifications'" />
+  } @else {
+    <mat-icon aria-hidden="true">{{ android ? 'smartphone' : 'web' }}</mat-icon>
+  }
+  <div class="notification-device-copy">
+    <strong>{{ android ? 'This Android device' : 'This browser' }}</strong>
+    <div role="status" aria-live="polite" [class.notification-enabled]="enabled && !changing()">
+      @if (changing()) {
+        {{ operation() === 'enable' ? 'Enabling notifications…' : 'Disabling notifications…' }}
+      } @else if (enabled !== null) {
+        <mat-icon aria-hidden="true">{{ enabled ? 'check_circle' : 'notifications_off' }}</mat-icon>
+        {{ enabled ? 'Notifications on' : 'Notifications off' }}
+      } @else {
+        {{ status() }}
+      }
+    </div>
+  </div>
+  @if (enabled !== null) {
+    <mat-slide-toggle aria-label="Notifications on this device" [checked]="enabled"
+      [disabled]="busy() || (enabled ? !push.canDisable() : !push.canEnable())"
+      (toggleChange)="act(enabled ? 'disable' : 'enable')" />
+  }
+</div>
 <div class="notification-actions">
-  @if (showEnable()) {
-    <button mat-stroked-button type="button" [disabled]="!push.canEnable() || busy()" (click)="act('enable')">
-      <span class="notification-button-content">@if (operation() === 'enable') { <mat-spinner diameter="20" aria-label="Enabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications</mat-icon> }<span>Enable on this device</span></span>
-    </button>
-  }
-  @if (showDisable()) {
-    <button mat-stroked-button type="button" [disabled]="!push.canDisable() || busy()" (click)="act('disable')">
-      <span class="notification-button-content">@if (operation() === 'disable') { <mat-spinner diameter="20" aria-label="Disabling notifications" /> } @else { <mat-icon aria-hidden="true">notifications_off</mat-icon> }<span>Disable on this device</span></span>
-    </button>
-  }
-  @if (canEnableCategoryAlerts() || operation() === 'categories') {
-    <button mat-stroked-button type="button" [disabled]="busy()" (click)="act('categories')">
-      <span class="notification-button-content">
-        @if (operation() === 'categories') { <mat-spinner diameter="20" aria-label="Enabling category alerts" /> }
-        @else { <mat-icon aria-hidden="true">notifications</mat-icon> }
-        <span>Enable category alerts</span>
-      </span>
-    </button>
-  }
-  <button mat-stroked-button type="button" [disabled]="!push.canTest() || busy()" (click)="act('test')">
-    <span class="notification-button-content">@if (operation() === 'test') { <mat-spinner diameter="20" aria-label="Sending test notification" /> } @else { <mat-icon aria-hidden="true">send</mat-icon> }<span>Send test notification</span></span>
+  <button mat-button type="button" aria-label="Send test notification" [disabled]="!push.canTest() || busy()" (click)="act('test')">
+    <span class="notification-button-content">
+      @if (operation() === 'test') {
+        <mat-spinner diameter="20" aria-label="Sending test notification" />
+      } @else {
+        <mat-icon aria-hidden="true">send</mat-icon>
+      }
+      <span>Send test</span>
+    </span>
   </button>
-  @if (canRefresh() || operation() === 'refresh') {
+  <ng-content />
+  @if (enabled === null && (push.canEnable() || operation() === 'enable')) {
+    <button mat-button type="button" [disabled]="busy()" (click)="act('enable')">Enable on this device</button>
+  }
+  @if (enabled === null && showDisable()) {
+    <button mat-button type="button" [disabled]="!push.canDisable() || busy()" (click)="act('disable')">Disable on this device</button>
+  }
+  @if ((canRefresh() && !changing()) || operation() === 'refresh') {
     <button mat-button type="button" [disabled]="busy()" (click)="act('refresh')">
       {{ operation() === 'refresh' ? 'Checking…' : 'Retry' }}
     </button>
   }
 </div>
+@if (changing() && push.state() === 'denied') { <p>{{ status() }}</p> }
 @if (push.message() && push.message() !== status()) { <p role="status" aria-live="polite">{{ push.message() }}</p> }

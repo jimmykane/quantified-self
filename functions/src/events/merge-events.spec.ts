@@ -5,6 +5,7 @@ import { TTL_CONFIG } from '../shared/ttl-config';
 
 const hoisted = vi.hoisted(() => {
   let onCallOptions: unknown = null;
+
   const state = {
     eventCount: 0,
     eventDocs: new Map<string, Record<string, unknown>>(),
@@ -30,9 +31,11 @@ const hoisted = vi.hoisted(() => {
   const mockGenerateMergeEventID = vi.fn(() => 'merged-event-id');
   const mockSportsLibVersionToCode = vi.fn(() => 9001004);
   const mockServerTimestamp = vi.fn(() => 'SERVER_TIMESTAMP');
+
   const mockTimestampFromDate = vi.fn((date: Date) => ({
     toMillis: () => date.getTime(),
   }));
+
   const mockStorageSave = vi.fn();
   const mockStorageGetMetadata = vi.fn();
 
@@ -50,6 +53,7 @@ const hoisted = vi.hoisted(() => {
       getID: vi.fn(() => eventState.id),
       setID: vi.fn((id: string) => {
         eventState.id = id;
+
         return event;
       }),
       getStat: vi.fn(() => undefined),
@@ -72,12 +76,14 @@ const hoisted = vi.hoisted(() => {
 
   function makeActivity(json: Record<string, unknown>) {
     let activityID = `${json.id || ''}`;
+
     const activity: any = {
       ...json,
       creator: json.creator || { name: 'Garmin' },
       getID: vi.fn(() => activityID),
       setID: vi.fn((id: string) => {
         activityID = id;
+
         return activity;
       }),
     };
@@ -95,6 +101,7 @@ const hoisted = vi.hoisted(() => {
     const mergedActivities = events.flatMap((event) => event.getActivities());
     mergedEvent.clearActivities();
     mergedEvent.addActivities(mergedActivities);
+
     return mergedEvent;
   });
 
@@ -253,6 +260,7 @@ vi.mock('@sports-alliance/sports-lib', () => ({
 }));
 
 vi.mock('./merge-recorded-events', () => ({ mergeRecordedEvents: (...args: unknown[]) => hoisted.mockMergeEvents(...args) }));
+
 vi.mock('./merge-training-load', () => ({ prepareMergedTrainingLoad: (...args: unknown[]) => hoisted.mockPrepareTrainingLoad(...args) }));
 
 vi.mock('../utils', () => ({
@@ -316,10 +324,12 @@ function hasNestedStreamsKey(value: unknown, isRoot: boolean = true): boolean {
   }
 
   const record = value as Record<string, unknown>;
+
   for (const [key, child] of Object.entries(record)) {
     if (key === 'streams' && !isRoot) {
       return true;
     }
+
     if (hasNestedStreamsKey(child, false)) {
       return true;
     }
@@ -410,12 +420,16 @@ describe('mergeEvents', () => {
       ) => {
         if (docRef.path?.includes('/eventMergeOperations/')) {
           const existingData = hoisted.state.eventDocs.get(docRef.path) || null;
+
           const resolvedData = transformExistingData
             ? transformExistingData(data, existingData)
             : data;
+
           hoisted.state.eventDocs.set(docRef.path, resolvedData as Record<string, unknown>);
+
           return hoisted.mockOperationSet(resolvedData, options);
         }
+
         return hoisted.mockDocSet(data, options);
       },
     );
@@ -728,6 +742,7 @@ describe('mergeEvents', () => {
 
     const operationEntries = [...hoisted.state.eventDocs.entries()]
       .filter(([path]) => path.includes('/eventMergeOperations/'));
+
     expect(operationEntries).toHaveLength(1);
     expect(operationEntries[0][1]).toMatchObject({
       status: 'completed',
@@ -742,6 +757,7 @@ describe('mergeEvents', () => {
     const nowMs = Date.parse('2026-07-28T08:00:00.000Z');
     vi.useFakeTimers();
     vi.setSystemTime(nowMs);
+
     const request = {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
@@ -753,11 +769,14 @@ describe('mergeEvents', () => {
 
       const operationEntry = [...hoisted.state.eventDocs.entries()]
         .find(([path]) => path.includes('/eventMergeOperations/'));
+
       expect(operationEntry).toBeDefined();
       expect(operationEntry![1]).toMatchObject({ status: 'completed' });
+
       const originalExpireAtMs = (
         operationEntry![1].expireAt as { toMillis: () => number }
       ).toMillis();
+
       expect(originalExpireAtMs).toBe(
         nowMs + (TTL_CONFIG.EVENT_MERGE_OPERATION_IN_DAYS * 24 * 60 * 60 * 1000),
       );
@@ -788,6 +807,7 @@ describe('mergeEvents', () => {
 
       const operationEntry = [...hoisted.state.eventDocs.entries()]
         .find(([path]) => path.includes('/eventMergeOperations/'));
+
       expect(operationEntry).toBeDefined();
       expect(operationEntry![1]).toMatchObject({ status: 'retryable' });
       expect((operationEntry![1].expireAt as { toMillis: () => number }).toMillis()).toBe(
@@ -803,8 +823,10 @@ describe('mergeEvents', () => {
       async (userID: string, event: { getID: () => string }) => {
         const eventID = event.getID();
         hoisted.state.eventDocs.set(`users/${userID}/events/${eventID}`, { id: eventID });
+
         const operationEntry = [...hoisted.state.eventDocs.entries()]
           .find(([path]) => path.includes('/eventMergeOperations/'));
+
         expect(operationEntry).toBeDefined();
         hoisted.state.eventDocs.set(operationEntry![0], {
           ...operationEntry![1],
@@ -874,8 +896,10 @@ describe('mergeEvents', () => {
     };
 
     await mergeEvents(request as any);
+
     const operationEntry = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'));
+
     expect(operationEntry).toBeDefined();
     hoisted.state.eventDocs.set(operationEntry![0], {
       ...operationEntry![1],
@@ -894,8 +918,10 @@ describe('mergeEvents', () => {
     };
 
     await mergeEvents(request as any);
+
     const operationEntry = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'));
+
     expect(operationEntry).toBeDefined();
     hoisted.state.eventDocs.set(operationEntry![0], {
       ...operationEntry![1],
@@ -914,8 +940,10 @@ describe('mergeEvents', () => {
     };
 
     await mergeEvents(request as any);
+
     const operationEntry = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'));
+
     expect(operationEntry).toBeDefined();
     hoisted.state.eventDocs.set(operationEntry![0], {
       ...operationEntry![1],
@@ -932,6 +960,7 @@ describe('mergeEvents', () => {
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     } as any);
+
     const replayedResult = await mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
@@ -944,9 +973,11 @@ describe('mergeEvents', () => {
 
   it('should reject a concurrent duplicate while the first merge owns the lease', async () => {
     let releaseWrite: (() => void) | undefined;
+
     const blockedWrite = new Promise<void>((resolve) => {
       releaseWrite = resolve;
     });
+
     hoisted.mockWriteAllEventData.mockImplementationOnce(async () => blockedWrite);
 
     const request = {
@@ -954,6 +985,7 @@ describe('mergeEvents', () => {
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
+
     const firstMerge = mergeEvents(request as any);
     await vi.waitFor(() => {
       expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
@@ -961,6 +993,7 @@ describe('mergeEvents', () => {
 
     const processingOperation = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'))?.[1];
+
     const retentionMs = TTL_CONFIG.EVENT_MERGE_OPERATION_IN_DAYS * 24 * 60 * 60 * 1000;
     expect(processingOperation).toMatchObject({ status: 'processing' });
     expect((processingOperation?.expireAt as { toMillis: () => number }).toMillis())
@@ -975,9 +1008,11 @@ describe('mergeEvents', () => {
 
   it('should keep the operation lease active for the callable runtime', async () => {
     let releaseWrite: (() => void) | undefined;
+
     const blockedWrite = new Promise<void>((resolve) => {
       releaseWrite = resolve;
     });
+
     hoisted.mockWriteAllEventData.mockImplementationOnce(async () => blockedWrite);
 
     const request = {
@@ -985,6 +1020,7 @@ describe('mergeEvents', () => {
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
+
     const mergeStartedAtMs = Date.now();
     const firstMerge = mergeEvents(request as any);
     let nowSpy: ReturnType<typeof vi.spyOn> | undefined;
@@ -1019,6 +1055,7 @@ describe('mergeEvents', () => {
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
+
     await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
     await expect(mergeEvents(request as any)).resolves.toMatchObject({ eventId: 'merge-result-1' });
 
@@ -1034,6 +1071,7 @@ describe('mergeEvents', () => {
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
+
     await mergeEvents(request as any);
     hoisted.state.eventDocs.delete('users/u1/events/merged-event-id');
 
@@ -1307,6 +1345,7 @@ describe('mergeEvents', () => {
       delete (mergedEvent as any).setDescription;
       mergedEvent.clearActivities();
       mergedEvent.addActivities(events.flatMap((event) => event.getActivities()));
+
       return mergedEvent;
     });
 

@@ -65,16 +65,20 @@ function getStrokeRatePersistenceMappings(): readonly MetricSemanticCompatibilit
  */
 export function getPersistedSportsLibMetricReadTypes(metricTypes: readonly string[]): string[] {
   const readTypes: string[] = [];
+
   const mappingByCanonicalType = new Map(
     getStrokeRatePersistenceMappings().map(mapping => [mapping.canonicalType, mapping]),
   );
+
   metricTypes.forEach((metricType) => {
     appendUnique(readTypes, metricType);
     const mapping = mappingByCanonicalType.get(metricType);
+
     if (mapping) {
       appendUnique(readTypes, mapping.persistedCompatibilityType);
     }
   });
+
   return readTypes;
 }
 
@@ -88,14 +92,17 @@ export function canonicalizePersistedSportsLibStats(
   activityTypes: readonly unknown[],
 ): Record<string, unknown> {
   const canonicalStats = { ...(stats || {}) };
+
   if (usesStrokeRateSemantics(activityTypes)) {
     getStrokeRatePersistenceMappings().forEach((mapping) => {
       if (!Object.prototype.hasOwnProperty.call(canonicalStats, mapping.persistedCompatibilityType)) {
         return;
       }
+
       if (!Object.prototype.hasOwnProperty.call(canonicalStats, mapping.canonicalType)) {
         canonicalStats[mapping.canonicalType] = canonicalStats[mapping.persistedCompatibilityType];
       }
+
       delete canonicalStats[mapping.persistedCompatibilityType];
     });
   }
@@ -113,6 +120,7 @@ export function getPersistedEventActivityTypes(
   stats: Record<string, unknown> | null | undefined,
 ): readonly unknown[] {
   const activityTypes = stats?.[PERSISTED_ACTIVITY_TYPES_STAT_TYPE];
+
   return Array.isArray(activityTypes) ? activityTypes : [];
 }
 
@@ -126,13 +134,16 @@ export function normalizePersistedEventMetricSemantics(
 ): EventInterface {
   const activityTypesStat = event.getStat<unknown>(PERSISTED_ACTIVITY_TYPES_STAT_TYPE);
   const activityTypes = activityTypesStat ? activityTypesStat.getValue() : [];
+
   if (!Array.isArray(activityTypes) || activityTypes.length === 0) {
     return event;
   }
+
   normalizeActivityMetricSemanticsForStats(
     event,
     activityTypes,
   );
+
   return event;
 }
 
@@ -140,9 +151,11 @@ function usesStrokeRateSemantics(activityTypes: readonly unknown[]): boolean {
   if (!Array.isArray(activityTypes) || activityTypes.length === 0) {
     return false;
   }
+
   const resolvedTypes = activityTypes.map(activityType => (
     ActivityTypesHelper.resolveActivityType(activityType)
   ));
+
   return resolvedTypes.every(activityType => (
     activityType !== null && ActivityTypesHelper.usesStrokeRate(activityType)
   ));
@@ -152,9 +165,11 @@ function usesDivingTerrainExclusionSemantics(activityTypes: readonly unknown[]):
   if (!Array.isArray(activityTypes) || activityTypes.length === 0) {
     return false;
   }
+
   const resolvedTypes = activityTypes.map(activityType => (
     ActivityTypesHelper.resolveActivityType(activityType)
   ));
+
   return resolvedTypes.every(activityType => (
     activityType !== null && ActivityTypesHelper.shouldExcludeTerrainSummaryMetrics(activityType)
   ));

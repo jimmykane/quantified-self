@@ -1,3 +1,7 @@
+@use '../../../../styles/icon-primitives' as icons;
+
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
 }
@@ -23,9 +27,7 @@ h2 {
 }
 
 .route-detail-summary {
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-lowest));
 }
 
 .route-detail-summary {
@@ -113,9 +115,7 @@ h2 {
 .route-data-table-wrap {
   --qs-route-table-header-bg: #ffffff;
 
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
   overflow: auto;
 }
 
@@ -135,7 +135,7 @@ h2 {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-family: 'Barlow Condensed', 'Inter', sans-serif;
+  font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;
   table-layout: fixed;
 }
 
@@ -307,11 +307,9 @@ h2 {
 }
 
 .waypoint-marker-icon {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
+  @include icons.size(var(--qs-icon-size-sm));
   font-variation-settings: 'FILL' 1, 'wght' 600, 'GRAD' 0, 'opsz' 20;
-  line-height: 16px;
+  line-height: var(--qs-icon-size-sm);
 }
 
 .waypoint-turn-icon {
