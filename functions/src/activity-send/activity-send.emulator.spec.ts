@@ -613,13 +613,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     expect((await batchRef(uid, id).collection('rows').doc('row-one').get()).data()?.status).toBe('processing');
     expect(state.files.size).toBe(1);
   });
-  it('resumes an unclaimed skipped send after Pro returns without reserving another copy', async () => {
-    const queue = await confirm(); await queue.ref.update({ processed: true, resultStatus: 'skipped', skippedReason: 'no_pro_access' });
+  it.each([0, 2])('resumes an unclaimed skipped send after Pro returns and retires generation %s', async previousGeneration => {
+    const queue = await confirm(); await queue.ref.update({ processed: true, resultStatus: 'skipped', skippedReason: 'no_pro_access', dispatchRecoveryGeneration: previousGeneration, activitySyncActiveTaskTimestamp: 100 });
     const visible = batchRef(uid, id).collection('rows').doc('row-one');
     await projectSendDelivery(queue.ref); expect((await visible.get()).data()?.attempts).toBe(0);
+    state.enqueue.mockClear();
     await runSendCommand(uid, { version: 1, action: 'retry', batchId: id, rowId: 'row-one' });
     await projectSendDelivery(queue.ref); expect((await visible.get()).data()?.attempts).toBe(0);
-    expect((await queue.ref.get()).data()).toMatchObject({ processed: false, skippedReason: null });
+    const reopened = (await queue.ref.get()).data()!;
+    expect(reopened).toMatchObject({ processed: false, skippedReason: null, dispatchRecoveryGeneration: previousGeneration + 1, activitySyncActiveTaskTimestamp: null });
+    expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queue.id, reopened.dateCreated, undefined, { queueDateCreated: reopened.dateCreated, dispatchRecoveryGeneration: previousGeneration + 1 });
     await queue.ref.update({ providerOperationStartedAt: 1 }); await projectSendDelivery(queue.ref);
     expect((await visible.get()).data()?.attempts).toBe(1);
     expect(state.files.size).toBe(1);
@@ -1107,6 +1110,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await operationRef(uid, id).update({ expiresAt: 1 });
     await runSendCommand(uid, { version: 1, action: 'check', batchId: id, rowId: 'row-one' });
     expect((await queue.ref.get()).data()).toMatchObject({ processed: false, destinationUploadID: 'accepted-canary', destinationWorkoutKey: 'accepted-key', providerOperationStartedAt: 1 });
+  });
+  it.each([0, 2])('advances recovery generation %s when reopening an accepted status check', async previousGeneration => {
+    const queue = await confirm();
+    await queue.ref.update({ processed: true, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: previousGeneration, activitySyncActiveTaskTimestamp: 100 });
+    const before = (await queue.ref.get()).data()!;
+    state.enqueue.mockClear();
+    await runSendCommand(uid, { version: 1, action: 'check', batchId: id, rowId: 'row-one' });
+    const after = (await queue.ref.get()).data()!;
+    expect(after).toMatchObject({ processed: false, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: previousGeneration + 1, activitySyncActiveTaskTimestamp: null });
+    expect(after.dateCreated).toBeGreaterThan(before.dateCreated);
+    expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queue.id, after.dateCreated, undefined, {
+      queueDateCreated: after.dateCreated, dispatchRecoveryGeneration: previousGeneration + 1,
+    });
   });
   it('allows a lapsed user to check an accepted operation without changing its ID', async () => {
     const queue = await confirm(); await queue.ref.update({ processed: true, destinationUploadID: 'accepted-canary' }); state.pro = false;

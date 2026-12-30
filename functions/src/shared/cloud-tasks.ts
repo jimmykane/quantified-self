@@ -514,18 +514,39 @@ export async function markWorkoutTaskDispatchedWithRetry(
 }
 
 /** Shared identity for enqueue deduplication and activity-worker handoffs. */
-export function getActivitySyncTaskId(queueItemId: string, dateCreated: number): string {
+export function getActivitySyncTaskId(queueItemId: string, dateCreated: number, recoveryGeneration = 0): string {
     const safeQueueItemId = `${queueItemId}`.replace(/[^a-zA-Z0-9-_]/g, '-');
     const safeDateCreated = Number.isFinite(dateCreated) ? Math.max(0, Math.floor(dateCreated)) : 0;
+    const recoverySuffix = recoveryGeneration > 0 ? `-recovery-${recoveryGeneration}` : '';
 
-    return `activity-sync-${safeQueueItemId}-${safeDateCreated}`;
+    return `activity-sync-${safeQueueItemId}-${safeDateCreated}${recoverySuffix}`;
 }
 
-/** Enqueue an activity sync processing task with its existing deterministic identity. */
+export interface ActivitySyncTaskRecovery {
+    queueDateCreated: number;
+    dispatchRecoveryGeneration: number;
+}
+
+/** A lookup is needed only for reconciliation of pending/overdue activity jobs. */
+export async function activitySyncTaskExists(queueItemId: string, taskTimestamp: number, recoveryGeneration = 0): Promise<boolean> {
+    const { projectId, location, activitySyncQueue } = config.cloudtasks;
+
+    if (!projectId) throw new Error('Project ID is not defined in config');
+
+    // Unlike duplicate enqueue handling, there is no evidence of an existing task
+    // when the emulator cannot perform a lookup. The queue generation still guards recovery.
+    if (getCloudTasksEmulatorHost()) return false;
+
+    return cloudTaskExists(getCloudTaskName(projectId, location, activitySyncQueue,
+        getActivitySyncTaskId(queueItemId, taskTimestamp, recoveryGeneration)));
+}
+
+/** Enqueue an activity sync task, preserving the legacy identity before recovery. */
 export async function enqueueActivitySyncTask(
     queueItemId: string,
     dateCreated: number,
     scheduleDelaySeconds?: number,
+    recovery?: ActivitySyncTaskRecovery,
 ): Promise<boolean> {
     const { projectId, location, activitySyncQueue } = config.cloudtasks;
 
@@ -533,8 +554,8 @@ export async function enqueueActivitySyncTask(
         throw new Error('Project ID is not defined in config');
     }
 
-    const taskId = getActivitySyncTaskId(queueItemId, dateCreated);
-    const payload = { queueItemId };
+    const taskId = getActivitySyncTaskId(queueItemId, dateCreated, recovery?.dispatchRecoveryGeneration);
+    const payload = { queueItemId, ...recovery };
 
     return enqueueTaskWithRetry({
         projectId,

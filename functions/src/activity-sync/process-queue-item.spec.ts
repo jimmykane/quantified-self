@@ -389,6 +389,7 @@ describe('activity-sync/process-queue-item', () => {
     baseQueueItem.ref = createMockActivitySyncQueueItemRef();
     baseQueueItem.dispatchedToCloudTask = null;
     delete baseQueueItem.providerOperationStartedAt;
+    delete baseQueueItem.dispatchRecoveryGeneration;
     delete baseQueueItem.destinationUploadID;
     delete baseQueueItem.destinationProviderUserID;
     delete baseQueueItem.destinationWorkoutKey;
@@ -841,6 +842,28 @@ describe('activity-sync/process-queue-item', () => {
     await expect(processActivitySyncQueueItem(baseQueueItem)).resolves.toBe(QueueResult.AcknowledgedStale);
 
     expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges a worker superseded after its initial read without claiming or calling the provider', async () => {
+    delete baseQueueItem.outboundFingerprintID;
+    const current = { ...baseQueueItem, dispatchRecoveryGeneration: 1 };
+    baseQueueItem.ref = createMockActivitySyncQueueItemRef(current);
+    mockUpdateQueueItemIfUserActive.mockImplementationOnce(async params => params.isCurrent(current) ? 'updated' : 'not_current');
+    await expect(processActivitySyncQueueItem(baseQueueItem)).resolves.toBe(QueueResult.AcknowledgedStale);
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledOnce();
+    expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();
+    expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
+  });
+
+  it('does not commit an early skip from a superseded recovery dispatch', async () => {
+    baseQueueItem.dispatchRecoveryGeneration = 1;
+    const current = { ...baseQueueItem, dispatchRecoveryGeneration: 2 };
+    baseQueueItem.ref = createMockActivitySyncQueueItemRef(current);
+    mockGetActivitySyncRouteAllowlistConfigError.mockReturnValue('allowlist misconfigured');
+    mockUpdateQueueItemIfUserActive.mockImplementationOnce(async params => params.isCurrent(current) ? 'updated' : 'not_current');
+    await expect(processActivitySyncQueueItem(baseQueueItem)).resolves.toBe(QueueResult.AcknowledgedStale);
+    expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();
+    expect(mockIncreaseRetryCountForQueueItem).not.toHaveBeenCalled();
   });
 
   it('does not treat an in-flight marker without a claim timestamp as a durable claim', async () => {
@@ -3694,6 +3717,35 @@ describe('activity-sync/process-queue-item', () => {
     })).toBe(false);
   });
 
+  it.each([ServiceNames.COROSAPI, ServiceNames.WahooAPI])('retains the active %s task timestamp in the transaction clearing a transient poll retry deadline', async destinationServiceName => {
+    const due = Date.now() - 60_000;
+    const isCOROS = destinationServiceName === ServiceNames.COROSAPI;
+
+    const item: ActivitySyncQueueItemInterface = {
+      ...baseQueueItem,
+      ref: createMockActivitySyncQueueItemRef(),
+      routeId: isCOROS ? ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI : ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
+      destinationServiceName, destinationUploadID: 'accepted-upload', destinationProviderUserID: 'provider-user',
+      dispatchedToCloudTask: due, dispatchRecoveryGeneration: 2,
+    };
+
+    const status = isCOROS ? mockGetCOROSActivityUploadStatus : mockGetWahooActivityUploadStatus;
+    status.mockRejectedValueOnce(new ProviderOperationError({ serviceName: destinationServiceName,
+      operation: 'activity_upload_status', disposition: 'retryable', retryMode: 'resume', code: 'unavailable',
+      message: 'Synthetic transient status failure', providerOperationId: 'accepted-upload', providerUserId: 'provider-user' }));
+
+    await expect(processActivitySyncQueueItem(item, undefined, due)).resolves.toBe(QueueResult.RetryIncremented);
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({
+      phase: 'before_activity_sync_destination_provider_operation', updateData: expect.objectContaining({ activitySyncActiveTaskTimestamp: due }),
+    }));
+    expect(mockIncreaseRetryCountIfCurrentParams).toHaveBeenCalledWith(expect.objectContaining({
+      additionalRetryData: { activitySyncActiveTaskTimestamp: due },
+    }));
+    expect(item).toMatchObject({ dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: due, destinationUploadID: 'accepted-upload' });
+    expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
+    expect(mockUploadActivityFileToWahoo).not.toHaveBeenCalled();
+  });
+
   it('restarts a provider-confirmed failed Wahoo upload instead of requiring manual reconciliation', async () => {
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,
@@ -4299,9 +4351,8 @@ describe('activity-sync/process-queue-item', () => {
     expect(mockSetActivitySyncSkippedMetadata).toHaveBeenCalledWith(expect.objectContaining({
       skippedReason: 'user_not_allowlisted',
     }));
-    expect(mockUpdateToProcessed).toHaveBeenCalledWith(expect.any(Object), undefined, expect.objectContaining({
-      skippedReason: 'user_not_allowlisted',
-      resultStatus: 'skipped',
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({
+      updateData: expect.objectContaining({ processed: true, skippedReason: 'user_not_allowlisted', resultStatus: 'skipped' }),
     }));
     expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();
   });
@@ -4317,8 +4368,8 @@ describe('activity-sync/process-queue-item', () => {
       skippedReason: 'allowlist_misconfigured',
       detail: 'allowlist misconfigured',
     }));
-    expect(mockUpdateToProcessed).toHaveBeenCalledWith(expect.any(Object), undefined, expect.objectContaining({
-      skippedReason: 'allowlist_misconfigured',
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({
+      updateData: expect.objectContaining({ processed: true, skippedReason: 'allowlist_misconfigured' }),
     }));
     expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();
   });
@@ -4456,9 +4507,8 @@ describe('activity-sync/process-queue-item', () => {
       skippedReason: 'destination_not_connected',
       detail: 'Destination account is not connected.',
     }));
-    expect(mockUpdateToProcessed).toHaveBeenCalledWith(expect.any(Object), undefined, expect.objectContaining({
-      skippedReason: 'destination_not_connected',
-      resultStatus: 'skipped',
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({
+      updateData: expect.objectContaining({ processed: true, skippedReason: 'destination_not_connected', resultStatus: 'skipped' }),
     }));
     expect(mockUploadActivityFileToSuunto).not.toHaveBeenCalled();
   });

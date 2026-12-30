@@ -5,6 +5,8 @@ interface TaskRequestMock {
   id?: string;
   data: {
     queueItemId: string;
+    queueDateCreated?: number;
+    dispatchRecoveryGeneration?: number;
   };
 }
 
@@ -353,6 +355,120 @@ describe('processActivitySyncTask', () => {
     } finally {
       vi.mocked(Date.now).mockRestore();
     }
+  });
+
+  it.each([
+    {},
+    { queueDateCreated: 101, dispatchRecoveryGeneration: 1 },
+    { queueDateCreated: 100, dispatchRecoveryGeneration: 2 },
+    { dispatchRecoveryGeneration: 2 },
+  ])('acknowledges superseded tasks before any provider or poll work: %j', async payload => {
+    mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+      processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2,
+      destinationServiceName: 'wahooAPI', destinationUploadID: 'accepted', dispatchedToCloudTask: Date.now() + 60_000,
+    }) });
+    await invokeWorker({ data: { queueItemId: 'queue-item-1', ...payload } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ outcome: 'stale' }));
+  });
+
+  it.each(['corosAPI', 'wahooAPI'])('keeps the generation and original due time when restoring a %s poll', async destinationServiceName => {
+    const nowMs = 1_700_000_000_000;
+    const due = nowMs + 60_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+
+    try {
+      mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+        processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, userID: 'user-1',
+        destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchedToCloudTask: due,
+      }) });
+      mockEnqueueActivitySyncTask.mockResolvedValueOnce(true);
+      await invokeWorker({ id: 'activity-sync-queue-item-1-101-recovery-2', data: { queueItemId: 'queue-item-1', queueDateCreated: 101, dispatchRecoveryGeneration: 2 } });
+      expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+      expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('queue-item-1', due, 60, { queueDateCreated: 101, dispatchRecoveryGeneration: 2 });
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each(['corosAPI', 'wahooAPI'])('the current %s scheduled recovery task performs its due poll and schedules the next generation-bound poll', async destinationServiceName => {
+    const nowMs = 1_700_000_000_000;
+    const due = nowMs + 2_000;
+    const nextDue = nowMs + 15 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+
+    try {
+      mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+        processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, userID: 'user-1', activitySyncActiveTaskTimestamp: due - 15 * 60_000,
+        destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchedToCloudTask: due,
+      }) });
+      mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
+        item.dispatchedToCloudTask = nextDue;
+
+        return 'PROVIDER_STATUS_PENDING';
+      });
+      mockEnqueueActivitySyncTask.mockResolvedValueOnce(true);
+      await invokeWorker({ id: `activity-sync-queue-item-1-${due}-recovery-2`, data: { queueItemId: 'queue-item-1', queueDateCreated: 101, dispatchRecoveryGeneration: 2 } });
+      expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledOnce();
+      expect(mockEnqueueActivitySyncTask).toHaveBeenCalledExactlyOnceWith('queue-item-1', nextDue, 900, { queueDateCreated: 101, dispatchRecoveryGeneration: 2 });
+    } finally { clock.mockRestore(); }
+  });
+
+  it.each(['corosAPI', 'wahooAPI'])('passes the current recovered %s delayed task identity even when its deadline was cleared', async destinationServiceName => {
+    const due = Date.now() - 15 * 60_000;
+    mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+      processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: due,
+      destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchedToCloudTask: null,
+    }) });
+    mockProcessActivitySyncQueueItem.mockResolvedValueOnce('RETRY_INCREMENTED');
+    const payload = { queueItemId: 'queue-item-1', queueDateCreated: 101, dispatchRecoveryGeneration: 2 };
+
+    await expect(invokeWorker({ id: `activity-sync-queue-item-1-${due}-recovery-2`, data: payload })).rejects.toThrow('scheduled for retry');
+    expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ activitySyncActiveTaskTimestamp: due }), undefined, due);
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
+  it.each([199, 300])('cannot let a generation-zero poll (%s) claim a reopened row before its new task runs', async oldDue => {
+    const reopenedAt = 200;
+
+    const row = { processed: false, dateCreated: reopenedAt, dispatchRecoveryGeneration: 1, activitySyncActiveTaskTimestamp: null,
+      dispatchedToCloudTask: null, destinationServiceName: 'wahooAPI', destinationUploadID: 'accepted' };
+
+    const snapshot = { exists: true, id: 'queue-item-1', data: () => ({ ...row }) };
+    mockQueueGet.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(snapshot);
+    mockProcessActivitySyncQueueItem.mockResolvedValueOnce('PROCESSED');
+
+    await invokeWorker({ id: `activity-sync-queue-item-1-${oldDue}`, data: { queueItemId: 'queue-item-1' } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ outcome: 'stale' }));
+
+    await invokeWorker({ id: `activity-sync-queue-item-1-${reopenedAt}-recovery-1`, data: {
+      queueItemId: 'queue-item-1', queueDateCreated: reopenedAt, dispatchRecoveryGeneration: 1,
+    } });
+    expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(row));
+  });
+
+  it('does not process a canonical legacy task timestamp older than an existing generation-zero row', async () => {
+    const dateCreated = 200;
+    const snapshot = { exists: true, id: 'queue-item-1', data: () => ({ processed: false, dateCreated, dispatchedToCloudTask: null }) };
+    mockQueueGet.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(snapshot);
+    mockProcessActivitySyncQueueItem.mockResolvedValueOnce('PROCESSED');
+    await invokeWorker({ id: 'activity-sync-queue-item-1-199', data: { queueItemId: 'queue-item-1' } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    await invokeWorker({ id: 'activity-sync-queue-item-1-200', data: { queueItemId: 'queue-item-1' } });
+    expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledOnce();
+  });
+
+  it('acknowledges an older same-generation task while the delayed task owns native retry backoff', async () => {
+    const due = Date.now() - 60_000;
+    mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+      processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: due,
+      destinationServiceName: 'wahooAPI', destinationUploadID: 'accepted', dispatchedToCloudTask: null,
+    }) });
+    await invokeWorker({ id: 'activity-sync-queue-item-1-101-recovery-2', data: { queueItemId: 'queue-item-1', queueDateCreated: 101, dispatchRecoveryGeneration: 2 } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ outcome: 'stale' }));
   });
 
   it('schedules a pending COROS status poll and completes at info level', async () => {
