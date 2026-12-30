@@ -67,18 +67,18 @@ describe('Training delivery lifecycle triggers', () => {
   it('allocates 512 MiB to the connection and entitlement reconciliation triggers', () => {
     expect(connection.options).toEqual({
       document: 'users/{uid}/meta/{service}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     });
     expect(entitlement.options).toEqual({
       document: 'users/{uid}/system/status',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     });
     expect(guideSettings.options).toEqual({ document: 'users/{uid}/config/settings',
-      region: 'europe-west2', memory: '512MiB', retry: true });
+      region: 'europe-west3', memory: '512MiB', retry: true });
   });
 
   it('wakes same-identity reconciliation on changed Guide preferences, including their first save', async () => {
@@ -108,7 +108,7 @@ describe('Training delivery lifecycle triggers', () => {
   });
 
   it('wakes for effective owner unit changes without scanning on other profile writes', async () => {
-    expect(ownerUnits.options).toEqual({ document: 'users/{uid}', region: 'europe-west2', memory: '512MiB', retry: true });
+    expect(ownerUnits.options).toEqual({ document: 'users/{uid}', region: 'europe-west3', memory: '512MiB', retry: true });
     await ownerUnits.handler(settingsEvent({}, { displayName: 'Changed' }));
     await ownerUnits.handler(settingsEvent({}, undefined));
     expect(productionDeliveryRuntime).not.toHaveBeenCalled();

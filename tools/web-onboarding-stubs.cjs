@@ -7,7 +7,7 @@ assert.equal(process.env.FUNCTIONS_EMULATOR, 'true');
 
 assert.equal(process.env.GCLOUD_PROJECT, 'demo-qs-mobile');
 
-const options = { region: 'europe-west2' };
+const options = { region: 'europe-west3' };
 
 exports.linkExistingStripeCustomer = onCall(options, () => ({ linked: false }));
 

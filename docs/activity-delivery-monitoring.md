@@ -377,7 +377,7 @@ is required: the existing `processed`/`dateCreated` query is reused.
 `tools/activity-delivery-monitoring/definitions.mjs` owns one **QS Activity Delivery**
 dashboard, 18 log metrics and 12 enabled-policy definitions. The table preserves the
 nine initial policies from the October workspace extension. The native
-charts select only `processActivitySyncTask` in `europe-west2`: depth, HTTP attempts
+charts select only `processActivitySyncTask` in `europe-west3`: depth, HTTP attempts
 and dispatch delay. Other charts distinguish fixed source/destination/mode outcomes,
 whole-worker latency, actual failures, new DLQ/manual cases and bounded observations.
 The sample distributions are presented as hourly means of lower-bound observations,

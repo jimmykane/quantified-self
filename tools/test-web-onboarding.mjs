@@ -138,7 +138,7 @@ async function checkExpiredSend({ db, uid, send, url, awaitUi, visibleText, eval
 async function uploadRecording(account, name, start) {
   const credential = await demoIdToken(account);
 
-  const result = await fetchDemoJson('functions', '/' + demoProject + '/europe-west2/uploadActivity', {
+  const result = await fetchDemoJson('functions', '/' + demoProject + '/europe-west3/uploadActivity', {
     method: 'POST',
     headers: {
       Authorization: 'Bearer ' + credential, 'Content-Type': 'application/octet-stream',

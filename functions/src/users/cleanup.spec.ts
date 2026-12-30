@@ -38,6 +38,7 @@ const {
     cleanupSendUploadReservationsMock,
 } = vi.hoisted(() => {
     const dataCleanupMocks = {
+        ACCOUNT_DELETION_CLEANUP_TIMEOUT_SECONDS: 540,
         beginAccountDataCleanup: vi.fn().mockResolvedValue({ attemptId: 'synthetic-attempt', suuntoUserNames: [], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [] }),
         checkpointAccountDeletionIdentifiers: vi.fn().mockResolvedValue(undefined),
         deleteAccountOperationalTree: vi.fn(),
@@ -369,6 +370,8 @@ describe('cleanupUserAccounts', () => {
         global.console = { ...global.console, log: vi.fn(), error: vi.fn() };
 
         for (const [key, mock] of Object.entries(dataCleanupMocks)) {
+            if (!vi.isMockFunction(mock)) continue;
+
             mock.mockReset().mockResolvedValue(key === 'beginAccountDataCleanup'
                 ? { attemptId: 'synthetic-attempt', suuntoUserNames: [], corosOpenIds: [], garminUserIDs: [], wahooUserIDs: [] } : key === 'checkpointAccountDeletionTarget' ? { delete: vi.fn().mockResolvedValue(undefined) } : undefined);
         }
@@ -430,6 +433,15 @@ describe('cleanupUserAccounts', () => {
         expect(whereMock).toHaveBeenCalledWith('uid', '==', 'testUser123');
         expect(whereMock).not.toHaveBeenCalledWith('to', '==', 'deleted@example.invalid');
         expect(dataCleanupMocks.completeAccountDataCleanup).toHaveBeenCalledWith(expect.anything(), 'testUser123', 'synthetic-attempt');
+    });
+
+    it('acknowledges a completed deletion without repeating provider or Storage effects', async () => {
+        dataCleanupMocks.beginAccountDataCleanup.mockResolvedValueOnce(null);
+        // SAFETY: Duplicate recognition uses only the deleted user and optional event timing.
+        await cleanupUserAccounts(testEnv.auth.makeUserRecord({ uid: 'testUser123' }), {} as functions.EventContext);
+        expect(cleanupServiceConnectionForUserMock).not.toHaveBeenCalled();
+        expect(dataCleanupMocks.deleteAccountStorageFiles).not.toHaveBeenCalled();
+        expect(dataCleanupMocks.completeAccountDataCleanup).not.toHaveBeenCalled();
     });
 
     it('ignores tenant users even when their UID matches a default-project account', async () => {
@@ -575,7 +587,7 @@ describe('cleanupUserAccounts', () => {
         expect(ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS.memory).toBe('1GB');
         expect(ACCOUNT_DELETION_CLEANUP_RUNTIME_OPTIONS.secrets.map(secret => secret.name)).toEqual(expectedSecretNames);
         expect(cleanupUserAccountsHandler.__endpoint).toMatchObject({
-            platform: 'gcfv1', region: ['europe-west2'], availableMemoryMb: 1024,
+            platform: 'gcfv1', region: ['europe-west3'], availableMemoryMb: 1024,
             timeoutSeconds: 540,
             eventTrigger: { eventType: 'providers/firebase.auth/eventTypes/user.delete', retry: true },
         });

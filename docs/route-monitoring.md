@@ -149,7 +149,7 @@ refresh tokens, call providers, or authorize processing.
 `processRouteDeliverySyncTask` and `cleanupRejectedRouteOriginalFile` now use isolated
 owner-module loaders, joining already-isolated `processRouteSyncTask` and
 `redriveRejectedRouteOriginalCleanup`. The deployed dispatcher follow-up loads directly
-from `route-delivery-sync/dispatcher`, retaining Gen 1, `europe-west2`, 256 MiB,
+from `route-delivery-sync/dispatcher`, retaining Gen 1, `europe-west3`, 256 MiB,
 300 seconds, maximum one instance, no secrets and its unchanged 30-minute cron.
 Full Firebase discovery still exports 168 endpoints; 82 targets now have isolated loaders.
 Both workers retain Gen 2, 1 GiB, 540 seconds, their original secrets and Cloud Tasks
@@ -165,7 +165,7 @@ separate worker-load evidence.
 
 The dashboard has 19 charts plus a semantics/runbook panel. Native task depth,
 HTTP attempts and p95 dispatch delay cover exactly `processRouteSyncTask` and
-`processRouteDeliverySyncTask` in `europe-west2`, separately by queue. These charts
+`processRouteDeliverySyncTask` in `europe-west3`, separately by queue. These charts
 include normal retries and are diagnostic, not proof of provider success. Worker
 commits, attempts, latency, failures, new permanent/manual-review transitions and
 original cleanup are Gen 2 signals. Dispatch failures cover both Gen 1 and Gen 2:

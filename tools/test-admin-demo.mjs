@@ -4,6 +4,15 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createDemoAccount, demoIdToken, demoProject, demoUrl } from './android/demo-fixtures.mjs';
 
+function dispatchDemoTask(job) {
+  return fetch(demoUrl('functions', '/' + demoProject + '/europe-west3/processDemoAccount'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CloudTasks-TaskName': job.run,
+      'X-CloudTasks-TaskRetryCount': '0', 'X-CloudTasks-QueueName': 'processDemoAccount' },
+    body: JSON.stringify({ data: job }),
+  });
+}
+
 export async function rehearseAdmin(directory, browser) {
   const local = createRequire(join(directory, 'functions/index.cjs'));
   const admin = local('firebase-admin');
@@ -20,7 +29,7 @@ export async function rehearseAdmin(directory, browser) {
     await admin.auth().setCustomUserClaims(operator.userId, { admin: true });
 
     const token = await demoIdToken(athlete);
-    const endpoint = demoUrl('functions', '/' + demoProject + '/europe-west2/manageDemoAccounts');
+    const endpoint = demoUrl('functions', '/' + demoProject + '/europe-west3/manageDemoAccounts');
 
     for (const [headers, expected] of [[{}, 401], [{ Authorization: 'Bearer ' + token }, 403]]) {
       const denied = await fetch(endpoint, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
@@ -40,12 +49,7 @@ export async function rehearseAdmin(directory, browser) {
 
       const unsubscribe = marker(uid).onSnapshot(snapshot => {
         if (snapshot.get('state') !== 'queued' || task) return;
-        task = fetch(demoUrl('functions', '/' + demoProject + '/europe-west2/processDemoAccount'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-CloudTasks-TaskName': snapshot.get('run'),
-            'X-CloudTasks-TaskRetryCount': '0', 'X-CloudTasks-QueueName': 'processDemoAccount' },
-          body: JSON.stringify({ data: { uid, run: snapshot.get('run') } }),
-        });
+        task = dispatchDemoTask({ uid, run: snapshot.get('run') });
       });
 
       try {
@@ -80,13 +84,19 @@ export async function rehearseAdmin(directory, browser) {
       mode: 'preview', selection: { uid, config: action === 'reset' ? resetConfig : config, duration: 30, action, retryAction },
     });
 
-    async function apply(action, retryAction) {
+    async function confirmAction(action, retryAction, dispatch) {
       const request = plan(action, retryAction);
       const preview = await submit(request);
       const confirm = { ...request, mode: 'confirm', token: preview.token };
       await assert.rejects(submit({ ...confirm, selection: { ...confirm.selection, duration: 14 } }));
-      await submit(confirm);
+      const result = dispatch ? await manage(operator.userId, confirm, dispatch, now) : await submit(confirm);
       await assert.rejects(submit(confirm));
+
+      return result;
+    }
+
+    async function apply(action, retryAction) {
+      await confirmAction(action, retryAction);
 
       if (jobs.length) {
         const job = jobs.shift();
@@ -115,12 +125,51 @@ export async function rehearseAdmin(directory, browser) {
     await tombstone.create({ synthetic: true });
     await assert.rejects(submit(plan('populate')), /dedicated/);
     await tombstone.delete();
-    await apply('populate');
+
+    // Exercise the same enqueue-error handling used by the callable and the scheduler's actual due-job scan.
+    // Only the transport is injected: the recovery dispatch runs the real Frankfurt loopback task handler.
+    const { dispatchDemoJob, recoverDueDemoAccounts } = src('demo/handlers');
+    const initialAttempts = [];
+
+    const confirmed = await confirmAction('populate', undefined, job => dispatchDemoJob(job, async data => {
+      initialAttempts.push(data);
+      throw new Error('Synthetic enqueue failure');
+    }));
+
+    assert.equal(confirmed.demo.state, 'queued');
+    assert.equal(initialAttempts.length, 1);
+    const originalJob = initialAttempts[0];
+    const queued = await owner(uid).get();
+    const queuedMarker = await marker(uid).get();
+    assert.equal(queued.get('demoAccount.state'), 'queued');
+    assert.equal(queuedMarker.get('state'), 'queued');
+    assert.equal(queuedMarker.get('run'), originalJob.run);
+    assert.equal(queued.get('demoWakeAt'), now + 300000);
+    assert.equal(jobs.length, 0);
+
+    const recovered = [];
+    const recoveryTime = Date.now();
+    assert.ok(queued.get('demoWakeAt') <= recoveryTime);
+    await recoverDueDemoAccounts(async job => {
+      recovered.push(job);
+      assert.equal((await owner(uid).get()).get('demoWakeAt'), recoveryTime + 300000);
+      assert.equal((await dispatchDemoTask(job)).status, 204);
+    }, recoveryTime);
+    assert.deepEqual(recovered, [originalJob]);
+    const ready = await owner(uid).get();
+    assert.equal(ready.get('demoAccount.state'), 'ready');
+    assert.equal((await marker(uid).get()).get('state'), 'ready');
+    assert.equal((await marker(uid).get()).get('run'), originalJob.run);
+    assert.equal(ready.get('demoWakeAt'), ready.get('demoAccount.expires'));
+    await recoverDueDemoAccounts(async job => { recovered.push(job); }, recoveryTime + 300000);
+    assert.deepEqual(recovered, [originalJob]);
+    console.log('Demo failed enqueue recovered to ready through the regional task handler without another confirmation.');
+
     const { requireRegularAccount } = src('shared/demo-access');
     await assert.rejects(requireRegularAccount(uid), { code: 'permission-denied' });
     await requireRegularAccount(operator.userId);
 
-    const upload = await fetch(demoUrl('functions', '/' + demoProject + '/europe-west2/uploadActivity'), {
+    const upload = await fetch(demoUrl('functions', '/' + demoProject + '/europe-west3/uploadActivity'), {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream',
         'X-File-Extension': 'fit' }, body: Buffer.from('invalid'),
     });

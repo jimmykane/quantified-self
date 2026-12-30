@@ -189,7 +189,7 @@ The approved native-timeout correction keeps those counts and extends the existi
 scanner policy to two conditions (eight conditions overall); it was applied and
 verified on 19 October 2026.
 Native depth, HTTP-attempt and dispatch-delay charts are scoped to the three exact task
-queues in `europe-west2`. Heavy depth alone is diagnostic, never critical.
+queues in `europe-west3`. Heavy depth alone is diagnostic, never critical.
 
 | Policy | Initial condition | Severity |
 | --- | --- | --- |
@@ -216,7 +216,7 @@ expressions, following [Monitoring filter syntax](https://docs.cloud.google.com/
 The scanner policy's native-timeout correction uses the built-in
 `run.googleapis.com/request_count` metric with `response_code_class="5xx"`, scoped
 to the exact `schedulesportslibreparsescan` and `schedulesportslibroutereparsescan`
-services, this project and `europe-west2`. It includes HTTP 504 timeouts even when
+services, this project and `europe-west3`. It includes HTTP 504 timeouts even when
 application code subsequently logs an ACK: Cloud Run can return 504 without terminating
 the container's work ([request timeout behavior](https://docs.cloud.google.com/run/docs/configuring/request-timeout)).
 The existing structured condition/name/identity remains intact. The new native condition

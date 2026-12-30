@@ -1,3 +1,4 @@
+import { Timestamp } from 'firebase-admin/firestore';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -182,10 +183,11 @@ const TOKEN_GENERATION = 'credential-generation-1';
 const PROVIDER_ACCOUNT_DIGEST = createHash('sha256').update('suunto-account-1').digest('hex');
 const ROOT_GENERATION = 'root-credential-generation-2';
 const CONNECTION_GENERATION = 'connection-generation-1';
-const CREATE_TIME = { isEqual: (other: unknown) => other === CREATE_TIME };
-const RECREATED_CREATE_TIME = { isEqual: (other: unknown) => other === RECREATED_CREATE_TIME };
-const UPDATE_TIME = { isEqual: (other: unknown) => other === UPDATE_TIME };
-const RECREATED_UPDATE_TIME = { isEqual: (other: unknown) => other === RECREATED_UPDATE_TIME };
+const CREATE_TIME = Timestamp.fromMillis(RECEIVED_AT_MS + 0);
+const RECREATED_CREATE_TIME = Timestamp.fromMillis(RECEIVED_AT_MS + 100);
+const UPDATE_TIME = Timestamp.fromMillis(RECEIVED_AT_MS + 200);
+const CLAIM_TIME = Timestamp.fromMillis(RECEIVED_AT_MS + 300);
+const RECREATED_UPDATE_TIME = Timestamp.fromMillis(RECEIVED_AT_MS + 400);
 
 function snapshot(
   data?: Record<string, unknown>,
@@ -219,7 +221,7 @@ function ingressData(overrides: Record<string, unknown> = {}) {
 function ingressSnapshot(data = ingressData(), id = INGRESS_ID) {
   const ref = {
     get: vi.fn().mockResolvedValue(snapshot(data)),
-    update: vi.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue({ writeTime: CLAIM_TIME }),
     delete: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -292,7 +294,7 @@ describe('Suunto Health webhook ingress', () => {
     expect(fanOutSuuntoHealthWebhookIngress).toBeTypeOf('function');
     expect(hoisted.getRegisteredTriggerOptions()).toEqual(expect.objectContaining({
       document: 'suuntoHealthWebhookIngress/{ingressID}',
-      region: 'europe-west2',
+      region: 'europe-west3',
       memory: '512MiB',
       retry: true,
     }));
@@ -458,7 +460,7 @@ describe('Suunto Health webhook ingress', () => {
       resultStatus: 'queued',
       windowsQueued: 2,
     }, {
-      lastUpdateTime: UPDATE_TIME,
+      lastUpdateTime: CLAIM_TIME,
     });
     expect(hoisted.recursiveDelete).not.toHaveBeenCalled();
   });
@@ -500,6 +502,32 @@ describe('Suunto Health webhook ingress', () => {
       activeDependencies({ nowMs: vi.fn(() => PROCESSED_AT_MS + 300_000) }) as any,
     );
     expect(hoisted.addQueueItem.mock.calls[4][0].dedupeKey).not.toBe(first.dedupeKey);
+  });
+
+  it('serializes competing deliveries and reuses the saved bucket after ownership expires', async () => {
+    const delivery = ingressSnapshot();
+    const savedBucket = PROCESSED_AT_MS - 300_000;
+
+    const claimed = {
+      fanOutOriginUpdateTime: UPDATE_TIME,
+      fanOutDispatchAfterMs: savedBucket,
+      fanOutLeaseUntilMs: PROCESSED_AT_MS + 1_000,
+    };
+
+    delivery.ref.get.mockResolvedValue(snapshot(ingressData(claimed), true, CREATE_TIME, CLAIM_TIME));
+    await expect(processSuuntoHealthWebhookIngressDocument(delivery.snapshot, activeDependencies()))
+      .rejects.toThrow('already in progress');
+    expect(hoisted.addQueueItem).not.toHaveBeenCalled();
+
+    await processSuuntoHealthWebhookIngressDocument(delivery.snapshot,
+      activeDependencies({ nowMs: () => PROCESSED_AT_MS + 300_000 }));
+    expect(hoisted.addQueueItem).toHaveBeenCalledTimes(2);
+    expect(hoisted.addQueueItem).toHaveBeenCalledWith(expect.objectContaining({
+      dispatchAfterMs: savedBucket,
+      lateArrivalKey: INGRESS_ID,
+    }));
+    expect(delivery.ref.update).toHaveBeenNthCalledWith(1,
+      expect.objectContaining({ fanOutDispatchAfterMs: savedBucket }), { lastUpdateTime: CLAIM_TIME });
   });
 
   it('uses admission time when lifecycle validation crosses a bucket boundary', async () => {
@@ -574,8 +602,8 @@ describe('Suunto Health webhook ingress', () => {
     hoisted.isQueueSkip.mockReturnValueOnce(true);
 
     await processSuuntoHealthWebhookIngressDocument(eventSnapshot, activeDependencies() as any);
-    expect(ref.delete).toHaveBeenCalledWith({ lastUpdateTime: UPDATE_TIME });
-    expect(ref.update).not.toHaveBeenCalled();
+    expect(ref.delete).toHaveBeenCalledWith({ lastUpdateTime: CLAIM_TIME });
+    expect(ref.update).toHaveBeenCalledTimes(1);
   });
 
   it('propagates transient fan-out and conditional-delete failures for Eventarc retry', async () => {
@@ -585,7 +613,7 @@ describe('Suunto Health webhook ingress', () => {
       transient.snapshot,
       activeDependencies() as any,
     )).rejects.toThrow('Cloud Tasks unavailable');
-    expect(transient.ref.update).not.toHaveBeenCalled();
+    expect(transient.ref.update).toHaveBeenLastCalledWith({ fanOutLeaseUntilMs: 0 }, { lastUpdateTime: CLAIM_TIME });
 
     const malformed = ingressSnapshot(ingressData({ windows: [] }));
     malformed.ref.delete.mockRejectedValueOnce(new Error('Firestore unavailable'));
@@ -639,7 +667,7 @@ describe('Suunto Health webhook ingress', () => {
 
   it('does not complete or delete an ingress incarnation replaced during processing', async () => {
     const completing = ingressSnapshot();
-    completing.ref.update.mockRejectedValueOnce(Object.assign(
+    completing.ref.update.mockResolvedValueOnce({ writeTime: CLAIM_TIME }).mockRejectedValueOnce(Object.assign(
       new Error('new ingress occupies this path'),
       { code: 9 },
     ));
@@ -650,7 +678,7 @@ describe('Suunto Health webhook ingress', () => {
     )).resolves.toBeUndefined();
     expect(completing.ref.update).toHaveBeenCalledWith(
       expect.objectContaining({ processed: true }),
-      { lastUpdateTime: UPDATE_TIME },
+      { lastUpdateTime: CLAIM_TIME },
     );
 
     const discarding = ingressSnapshot();

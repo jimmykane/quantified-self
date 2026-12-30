@@ -100,7 +100,7 @@ cleanup trigger has no retry policy. An observed timeout left a large nested
 user tree after other account-cleanup stages had returned successfully.
 This document contains no incident account identifiers or exports.
 
-`cleanupUserAccounts` remains a Gen 1 Auth deletion trigger in `europe-west2`,
+`cleanupUserAccounts` is a Gen 1 Auth deletion trigger configured in `europe-west3`,
 using Firebase's existing `auth.user().onDelete` API. It has 1 GB memory,
 a 540-second timeout and retries enabled. The existing eight provider secrets
 and Gen 1 runtime identity are retained; verify the deployed identity is
@@ -484,7 +484,7 @@ emulators or claim live Auth trigger delivery.
    ```
 
    Read back the deployed source revision, Gen 1 Auth deletion trigger,
-   `europe-west2`, 1 GB memory, 540-second timeout, retries, existing runtime
+   `europe-west3`, 1 GB memory, 540-second timeout, retries, existing runtime
    identity and eight provider secret bindings. Allow executions of the previous
    revision to finish before validating the replacement. Keep the existing
    account-cleanup failure/native-error monitoring active. A deployment ACK or

@@ -34,7 +34,7 @@ test('fixed dimensions, committed semantics and exact native queue scope', () =>
 
     if (native.has(type(filter))) {
       assert.match(filter, /resource.type="cloud_tasks_queue"/); assert.match(filter, /resource.labels.queue_id="processActivitySyncTask"/);
-      assert.match(filter, /resource.labels.location="europe-west2"/);
+      assert.match(filter, /resource.labels.location="europe-west3"/);
     }
   }
 

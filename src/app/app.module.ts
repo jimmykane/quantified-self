@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '@shared/functions-manifest';
 import { DeferredLoadErrorComponent } from './components/shared/deferred-load-error/deferred-load-error.component';
 import { connectFirestoreEmulator } from 'firebase/firestore';
 import { connectStorageEmulator } from 'firebase/storage';
@@ -163,7 +164,8 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       return storage;
     }),
     provideFunctions(() => {
-      const functions = getFunctions(undefined, 'europe-west2');
+      const functions = getFunctions(undefined, FUNCTIONS_REGION);
+
       if (environment.localhost) {
         // connectFunctionsEmulator(functions, 'localhost', 5001); // Temp disable for now
       }

@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 import { readComplimentaryProStatus } from '../stripe/complimentary-pro';
 import { observeActivityDeliveryReview } from './review-probe';
@@ -437,7 +438,7 @@ export async function reconcileActivitySyncQueueDispatches(
     };
 }
 
-export const dispatchActivitySyncQueue = functions.region('europe-west2').runWith({
+export const dispatchActivitySyncQueue = functions.region(FUNCTIONS_REGION).runWith({
     timeoutSeconds: 300,
     memory: '256MB',
     maxInstances: 1,

@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
 import { readComplimentaryProStatus } from '../stripe/complimentary-pro';
 import * as functions from 'firebase-functions/v1';
@@ -278,7 +279,7 @@ export async function reconcileRouteDeliverySyncQueueDispatches(nowMs = Date.now
     };
 }
 
-export const dispatchRouteDeliverySyncQueue = functions.region('europe-west2').runWith({
+export const dispatchRouteDeliverySyncQueue = functions.region(FUNCTIONS_REGION).runWith({
     timeoutSeconds: 300,
     memory: '256MB',
     maxInstances: 1,

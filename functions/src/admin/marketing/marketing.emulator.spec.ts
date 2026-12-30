@@ -152,7 +152,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
 
     try {
       await selection;
-      const attempt = await beginAccountDataCleanup(db, user.uid);
+      const attempt = (await beginAccountDataCleanup(db, user.uid))!;
 
       if (status === 'complete') {
         await admin.auth().deleteUser(user.uid);
@@ -471,7 +471,7 @@ describe.skipIf(!enabled)('marketing campaign durability (emulators)', { timeout
 
     try {
       await entering;
-      const attempt = await beginAccountDataCleanup(db, recipient.uid);
+      const attempt = (await beginAccountDataCleanup(db, recipient.uid))!;
       await admin.auth().deleteUser(recipient.uid);
       await db.recursiveDelete(db.doc(`users/${recipient.uid}`));
       await completeAccountDataCleanup(db, recipient.uid, attempt.attemptId);

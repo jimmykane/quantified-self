@@ -49,7 +49,7 @@ if (values.smoke) {
   const profilePath = demoUserDocument(account.userId);
   await fetchDemoJson('firestore', profilePath, { headers: auth });
 
-  const upload = await fetchDemoJson('functions', '/' + demoProject + '/europe-west2/uploadActivity', {
+  const upload = await fetchDemoJson('functions', '/' + demoProject + '/europe-west3/uploadActivity', {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/octet-stream', 'X-File-Extension': 'gpx', 'X-Original-Filename': 'amsterdam-demo.gpx' },
     body: buildDemoGpx(),

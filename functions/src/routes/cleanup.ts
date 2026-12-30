@@ -1,16 +1,19 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   getUserDeletionGuardStateInTransaction,
   UserDeletionGuardReadError,
 } from '../shared/user-deletion-guard';
 
-const REGION = 'europe-west2';
+const REGION = FUNCTIONS_REGION;
+const ROUTE_CLEANUP_TIMEOUT_SECONDS = 540;
+const ROUTE_CLEANUP_LEASE_MS = (ROUTE_CLEANUP_TIMEOUT_SECONDS + 60) * 1000;
 
-type RouteCleanupFailurePhase = 'quota' | 'metadata' | 'storage';
+type RouteCleanupFailurePhase = 'quota' | 'metadata' | 'storage' | 'receipt';
 
 interface RouteCleanupFailure {
   phase: RouteCleanupFailurePhase;
@@ -40,9 +43,13 @@ function normalizeRouteCount(value: unknown): number {
   return Math.max(0, Math.floor(value));
 }
 
-function getDeleteMarkerID(userId: string, routeId: string, eventId?: string, eventTime?: string): string {
+function getDeleteMarkerID(userId: string, routeId: string, eventId?: string, eventTime?: string, version?: admin.firestore.Timestamp): string {
+  // Use the deleted document revision even if two triggers assign different event IDs.
+  const identity = version ? `${userId}:${routeId}:${version.seconds}:${version.nanoseconds}`
+    : eventId || `${userId}:${routeId}:${eventTime || 'unknown-delete-event'}`;
+
   return createHash('sha256')
-    .update(eventId || `${userId}:${routeId}:${eventTime || 'unknown-delete-event'}`)
+    .update(identity)
     .digest('hex');
 }
 
@@ -55,7 +62,44 @@ async function getRouteCountForUser(userId: string): Promise<number> {
   return normalizeRouteCount(countSnapshot.data().count);
 }
 
+type CleanupClaim = { state: 'owned'; id: string } | { state: 'complete' | 'account-cleanup' };
+
+async function claimRouteCleanup(db: admin.firestore.Firestore, marker: admin.firestore.DocumentReference, userId: string): Promise<CleanupClaim> {
+  const id = randomUUID();
+
+  return db.runTransaction(async tx => {
+    const guard = await getUserDeletionGuardStateInTransaction(db, tx, userId);
+
+    if (guard.shouldSkip) return { state: 'account-cleanup' };
+
+    const data = (await tx.get(marker)).data();
+
+    if (data?.fileCleanupComplete === true) return { state: 'complete' };
+    const now = Date.now();
+
+    if (data?.fileCleanupLeaseUntilMs > now) throw new Error('Route file cleanup is already in progress.');
+
+    tx.set(marker, { fileCleanupLeaseId: id, fileCleanupLeaseUntilMs: now + ROUTE_CLEANUP_LEASE_MS }, { merge: true });
+
+    return { state: 'owned', id };
+  });
+}
+
+async function settleRouteCleanup(db: admin.firestore.Firestore, marker: admin.firestore.DocumentReference, userId: string, id: string, complete: boolean): Promise<void> {
+  await db.runTransaction(async tx => {
+    const guard = await getUserDeletionGuardStateInTransaction(db, tx, userId);
+
+    if (guard.shouldSkip) return;
+
+    const data = (await tx.get(marker)).data();
+
+    if (data?.fileCleanupLeaseId !== id) return;
+    tx.set(marker, { fileCleanupComplete: complete, fileCleanupLeaseUntilMs: 0 }, { merge: true });
+  });
+}
+
 async function reconcileRouteQuotaCounterAfterDelete(
+  deleteMarkerRef: admin.firestore.DocumentReference,
   userId: string,
   routeId: string,
   eventId?: string,
@@ -63,7 +107,6 @@ async function reconcileRouteQuotaCounterAfterDelete(
 ): Promise<{ skippedForDeletedUser: boolean }> {
   const db = admin.firestore();
   const counterRef = db.doc(`users/${userId}/metaData/routeQuota`);
-  const deleteMarkerRef = db.doc(`users/${userId}/metaData/routeQuota/deletions/${getDeleteMarkerID(userId, routeId, eventId, eventTime)}`);
 
   return db.runTransaction(async (transaction) => {
     let deletionGuard;
@@ -92,7 +135,7 @@ async function reconcileRouteQuotaCounterAfterDelete(
       transaction.get(deleteMarkerRef),
     ]);
 
-    if (deleteMarkerSnapshot.exists) {
+    if (deleteMarkerSnapshot.data()?.processedAt) {
       return { skippedForDeletedUser: false };
     }
 
@@ -124,7 +167,7 @@ async function reconcileRouteQuotaCounterAfterDelete(
       eventId: eventId || null,
       eventTime: eventTime || null,
       processedAt: serverTimestamp,
-    });
+    }, { merge: true });
 
     return { skippedForDeletedUser: false };
   });
@@ -133,7 +176,7 @@ async function reconcileRouteQuotaCounterAfterDelete(
 export const cleanupRouteFiles = onDocumentDeleted({
   document: 'users/{userId}/routes/{routeId}',
   region: REGION,
-  timeoutSeconds: 540,
+  timeoutSeconds: ROUTE_CLEANUP_TIMEOUT_SECONDS,
   memory: '1GiB',
   maxInstances: 10,
   concurrency: 5,
@@ -160,11 +203,14 @@ export const cleanupRouteFiles = onDocumentDeleted({
   const storagePrefix = `users/${userId}/routes/${routeId}/`;
   const eventId = typeof event.id === 'string' ? event.id : undefined;
   const eventTime = typeof event.time === 'string' ? event.time : undefined;
+  const markerId = getDeleteMarkerID(userId, routeId, eventId, eventTime, event.data.updateTime);
+  const marker = db.doc(`users/${userId}/metaData/routeQuota/deletions/${markerId}`);
+  const claim = await claimRouteCleanup(db, marker, userId);
   const cleanupFailures: RouteCleanupFailure[] = [];
-  let skipFirestoreCleanup = false;
+  let skipFirestoreCleanup = claim.state === 'account-cleanup';
 
   try {
-    const reconciliationResult = await reconcileRouteQuotaCounterAfterDelete(userId, routeId, eventId, eventTime);
+    const reconciliationResult = await reconcileRouteQuotaCounterAfterDelete(marker, userId, routeId, eventId, eventTime);
     skipFirestoreCleanup = reconciliationResult.skippedForDeletedUser;
 
     if (skipFirestoreCleanup) {
@@ -177,7 +223,16 @@ export const cleanupRouteFiles = onDocumentDeleted({
     logger.error('Failed to reconcile route quota counter after delete', { userId, routeId, eventId, error });
   }
 
-  if (!skipFirestoreCleanup) {
+  if (claim.state === 'complete') {
+    if (cleanupFailures.length > 0) throw new RouteCleanupError(cleanupFailures);
+
+    return;
+  }
+
+  const routeRef = db.doc(`users/${userId}/routes/${routeId}`);
+  const routeRecreated = (await routeRef.get()).exists;
+
+  if (!routeRecreated && !skipFirestoreCleanup) {
     try {
       await db.recursiveDelete(db.collection(`users/${userId}/routes/${routeId}/metaData`));
       logger.info('Route metadata cleaned up', { userId, routeId });
@@ -185,16 +240,27 @@ export const cleanupRouteFiles = onDocumentDeleted({
       cleanupFailures.push({ phase: 'metadata', error });
       logger.error('Failed to clean up route metadata', { userId, routeId, error });
     }
-  } else {
+  } else if (skipFirestoreCleanup) {
     logger.info('Route metadata cleanup skipped because account deletion owns Firestore cleanup', { userId, routeId });
   }
 
-  try {
-    await admin.storage().bucket().deleteFiles({ prefix: storagePrefix, force: true });
-    logger.info('Route original files cleaned up', { userId, routeId, storagePrefix });
-  } catch (error) {
-    cleanupFailures.push({ phase: 'storage', error });
-    logger.error('Failed to clean up route original files', { userId, routeId, storagePrefix, error });
+  if (!routeRecreated) {
+    try {
+      await admin.storage().bucket().deleteFiles({ prefix: storagePrefix, force: true });
+      logger.info('Route original files cleaned up', { userId, routeId, storagePrefix });
+    } catch (error) {
+      cleanupFailures.push({ phase: 'storage', error });
+      logger.error('Failed to clean up route original files', { userId, routeId, storagePrefix, error });
+    }
+  }
+
+  if (claim.state === 'owned') {
+    try {
+      const filesComplete = !cleanupFailures.some(failure => failure.phase === 'metadata' || failure.phase === 'storage');
+      await settleRouteCleanup(db, marker, userId, claim.id, filesComplete);
+    } catch (error) {
+      cleanupFailures.push({ phase: 'receipt', error });
+    }
   }
 
   logger.info('Route cleanup finished', { userId, routeId, storagePrefix });

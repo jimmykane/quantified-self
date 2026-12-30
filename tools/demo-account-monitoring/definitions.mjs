@@ -8,7 +8,7 @@ const metricName = key => 'qs_demo_account_' + key + '_v1';
 
 export function buildDemoAccountMonitoring(project, channel) {
   validateTarget(project, channel);
-  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const runtime = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const services = SERVICES.map(s => '"' + s + '"');
   const base = runtime + ' resource.labels.service_name=(' + services.join(' OR ') + ') jsonPayload.component="demo_account"';
 
