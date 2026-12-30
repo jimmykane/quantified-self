@@ -285,6 +285,17 @@ export const processActivitySyncTask = onTaskDispatched<ActivitySyncTaskPayload>
                 ref: queueDoc.ref,
             }, queueItem) as ActivitySyncQueueItemInterface;
 
+            const taskTimestamp = getActivitySyncWorkerTaskTimestamp(processingQueueItem, request.id);
+
+            // Older legacy tasks may lack the creation timestamp in their payload.
+            // A canonical task name from before this row existed cannot own it.
+            if (taskTimestamp !== undefined && taskTimestamp < processingQueueItem.dateCreated) {
+                outcome = 'stale';
+                logger.info(`[ActivitySyncTaskWorker] Acknowledged task from an older queue incarnation for item ${queueItemId}.`);
+
+                return;
+            }
+
             const scheduledProviderStatusPollAtMs = getScheduledExpectedProviderStatusPollAtMs(processingQueueItem, Date.now(), request.id);
 
             if (scheduledProviderStatusPollAtMs !== null) {
@@ -302,7 +313,6 @@ export const processActivitySyncTask = onTaskDispatched<ActivitySyncTaskPayload>
                 return;
             }
 
-            const taskTimestamp = getActivitySyncWorkerTaskTimestamp(processingQueueItem, request.id);
             const activeTaskTimestamp = processingQueueItem.activitySyncActiveTaskTimestamp;
 
             // Older same-generation deliveries must not bypass the transport backoff

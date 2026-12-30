@@ -427,6 +427,38 @@ describe('processActivitySyncTask', () => {
     expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
   });
 
+  it.each([199, 300])('cannot let a generation-zero poll (%s) claim a reopened row before its new task runs', async oldDue => {
+    const reopenedAt = 200;
+
+    const row = { processed: false, dateCreated: reopenedAt, dispatchRecoveryGeneration: 1, activitySyncActiveTaskTimestamp: null,
+      dispatchedToCloudTask: null, destinationServiceName: 'wahooAPI', destinationUploadID: 'accepted' };
+
+    const snapshot = { exists: true, id: 'queue-item-1', data: () => ({ ...row }) };
+    mockQueueGet.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(snapshot);
+    mockProcessActivitySyncQueueItem.mockResolvedValueOnce('PROCESSED');
+
+    await invokeWorker({ id: `activity-sync-queue-item-1-${oldDue}`, data: { queueItemId: 'queue-item-1' } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ outcome: 'stale' }));
+
+    await invokeWorker({ id: `activity-sync-queue-item-1-${reopenedAt}-recovery-1`, data: {
+      queueItemId: 'queue-item-1', queueDateCreated: reopenedAt, dispatchRecoveryGeneration: 1,
+    } });
+    expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(row));
+  });
+
+  it('does not process a canonical legacy task timestamp older than an existing generation-zero row', async () => {
+    const dateCreated = 200;
+    const snapshot = { exists: true, id: 'queue-item-1', data: () => ({ processed: false, dateCreated, dispatchedToCloudTask: null }) };
+    mockQueueGet.mockResolvedValueOnce(snapshot).mockResolvedValueOnce(snapshot);
+    mockProcessActivitySyncQueueItem.mockResolvedValueOnce('PROCESSED');
+    await invokeWorker({ id: 'activity-sync-queue-item-1-199', data: { queueItemId: 'queue-item-1' } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    await invokeWorker({ id: 'activity-sync-queue-item-1-200', data: { queueItemId: 'queue-item-1' } });
+    expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledOnce();
+  });
+
   it('acknowledges an older same-generation task while the delayed task owns native retry backoff', async () => {
     const due = Date.now() - 60_000;
     mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({

@@ -117,7 +117,7 @@ async function markActivitySyncQueueItemDispatchedIfUserActive(
         queueItemId,
         userID,
         phase,
-        dispatchedAtMs: Date.now(),
+        dispatchedAtMs: Math.max(Date.now(), expectedDateCreated),
         logPrefix: 'ActivitySync',
         isCurrent: currentQueueItem => currentQueueItem.processed !== true
             && Number(currentQueueItem.dateCreated) === expectedDateCreated
@@ -233,7 +233,10 @@ export async function enqueueActivitySyncQueueItem(
             ? Math.max(Date.now(), previousDateCreated + 1)
             : Date.now();
 
-        const recoveryGeneration = Number(existingSnapshot.exists ? existingSnapshot.data()?.dispatchRecoveryGeneration : 0) || 0;
+        // Even a legacy replacement must retire deliveries whose payload has no queue creation timestamp.
+        const recoveryGeneration = existingSnapshot.exists
+            ? (Number(existingSnapshot.data()?.dispatchRecoveryGeneration) || 0) + 1
+            : 0;
 
         const queueItem: ActivitySyncQueueItemInterface = {
             id: queueItemId,

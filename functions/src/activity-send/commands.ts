@@ -173,6 +173,7 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
       if (request.action === 'check' && !queue.processed) return null;
       const notificationBatch = operation?.deliveryNotification ? await tx.get(batchRef(uid, id)) : undefined;
       const dateCreated = Math.max(Date.now(), Number(queue.dateCreated) + 1);
+      const recoveryGeneration = (Number(queue.dispatchRecoveryGeneration) || 0) + 1;
 
       if (request.action === 'retry') {
         const currentSource = await tx.get(sourceRef);
@@ -188,7 +189,8 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
       }
 
       const queueUpdate = {
-        dateCreated, processed: false, resultStatus: null, skippedReason: null, deferredReason: null, dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: null,
+        dateCreated, processed: false, resultStatus: null, skippedReason: null, deferredReason: null, dispatchedToCloudTask: null,
+        dispatchRecoveryGeneration: recoveryGeneration, activitySyncActiveTaskTimestamp: null, activitySyncRecoveryAttemptAt: null,
       };
 
       if (request.action === 'retry') {
@@ -217,17 +219,13 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
         updatedAt: Math.max(dateCreated, Number(notificationBatch.data()?.updatedAt || 0) + 1),
       });
 
-      return { dateCreated, recoveryGeneration: Number(queue.dispatchRecoveryGeneration) || 0 };
+      return { dateCreated, recoveryGeneration };
     });
 
     if (dispatch !== null) {
-      if (dispatch.recoveryGeneration) {
-        await enqueueActivitySyncTask(source.queueId, dispatch.dateCreated, undefined, {
-          queueDateCreated: dispatch.dateCreated, dispatchRecoveryGeneration: dispatch.recoveryGeneration,
-        });
-      } else {
-        await enqueueActivitySyncTask(source.queueId, dispatch.dateCreated);
-      }
+      await enqueueActivitySyncTask(source.queueId, dispatch.dateCreated, undefined, {
+        queueDateCreated: dispatch.dateCreated, dispatchRecoveryGeneration: dispatch.recoveryGeneration,
+      });
     }
 
     return { batchId: id, revision: 0 };
