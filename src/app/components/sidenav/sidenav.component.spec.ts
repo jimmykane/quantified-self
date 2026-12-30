@@ -175,10 +175,11 @@ describe('SideNavComponent', () => {
         expect(fixture.debugElement.queryAll(By.directive(RouterLink)).some(link => link.injector.get(RouterLink).urlTree?.toString() === '/activities')).toBe(false);
         mockUserService.user.mockReturnValue(new User('tags-owner'));
         fixture.detectChanges();
-        const link = fixture.nativeElement.querySelector('a[routerlink="/activities"]') as HTMLAnchorElement;
-        expect(link?.getAttribute('href')).toBe('/activities');
+        const navigation: HTMLElement = fixture.nativeElement;
+        const link = navigation.querySelector<HTMLAnchorElement>('a[href="/activities"]')!;
+        expect(link.querySelector('span')?.textContent).toBe('Activities');
         expect(link.parentElement?.getAttribute('aria-labelledby')).toBe('sidenav-overview-heading');
-        expect(link.previousElementSibling?.getAttribute('routerlink')).toBe('/calendar');
+        expect(link.previousElementSibling?.getAttribute('href')).toBe('/calendar');
         expect(link.querySelector('mat-icon')?.textContent).toBe('list_alt');
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
     });
@@ -190,11 +191,13 @@ describe('SideNavComponent', () => {
         const router = TestBed.inject(Router);
         await router.navigateByUrl('/dashboard');
         fixture.detectChanges();
-        const link = fixture.nativeElement.querySelector('a[routerlink="/activities"]') as HTMLAnchorElement;
+        const navigation: HTMLElement = fixture.nativeElement;
+        const link = navigation.querySelector<HTMLAnchorElement>('a[href="/activities"]')!;
         link.click();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(router.url).toBe('/activities');
+        expect(mockAnalyticsService.logToolCompareEntry).not.toHaveBeenCalled();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
         await router.navigateByUrl('/activities?tag=Endurance&sport=Running#table');
@@ -215,7 +218,7 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
         const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
         const overview = navigation.querySelector('[aria-labelledby="sidenav-overview-heading"]')!;
-        expect(Array.from(overview.querySelectorAll('[routerlink]'), link => link.getAttribute('routerlink')))
+        expect(Array.from(overview.querySelectorAll('a[href]'), link => link.getAttribute('href')))
             .toEqual(['/dashboard', '/calendar', '/activities', '/tools/compare', '/send-activities']);
         expect(overview.querySelector('.sidenav-route-link[href="/activities"]')?.getAttribute('aria-current')).toBe('page');
 
@@ -540,7 +543,7 @@ describe('SideNavComponent', () => {
         currentUser.set(null);
         fixture.detectChanges();
         expect(view.querySelector('.sidenav-profile, .sidenav-pro-badge, .sidenav-basic-badge')).toBeNull();
-        expect(view.querySelector('[routerlink="/dashboard"], [routerlink="/health"], [routerlink="/send-activities"]')).toBeNull();
+        expect(view.querySelector('[href="/dashboard"], [href="/health"], [href="/send-activities"]')).toBeNull();
         expect(view.textContent).not.toContain('basic@example.test');
         expect(view.textContent).toContain('Login');
         await fixture.whenStable();
@@ -841,6 +844,9 @@ describe('SideNavComponent', () => {
 
             if (!signedIn) {
                 expect(compare.previousElementSibling?.textContent).toContain('Home');
+                expect(compare.previousElementSibling?.getAttribute('href')).toBe('/');
+                expect(compare.nextElementSibling?.getAttribute('href')).toBe('/pricing');
+                expect(compare.nextElementSibling?.textContent).toContain('Membership');
             }
 
             mockAnalyticsService.logToolCompareEntry.mockClear();
@@ -850,6 +856,7 @@ describe('SideNavComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(router.url).toBe('/tools/compare');
+            expect(navigation.querySelector('mat-nav-list a[href="/"][aria-current]')).toBeNull();
             expect(compare.getAttribute('aria-current')).toBe('page');
             expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenCalledExactlyOnceWith('side_nav', signedIn);
             expect(mockSideNavService.close).toHaveBeenCalledOnce();
