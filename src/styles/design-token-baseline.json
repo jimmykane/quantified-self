@@ -252,8 +252,8 @@
     "colours": 0
   },
   "src/app/components/history-import-form/history-import.form.component.css": {
-    "tokens": 23,
-    "colours": 14
+    "tokens": 20,
+    "colours": 4
   },
   "src/app/components/history-import-progress/history-import-cards.component.scss": {
     "tokens": 11,
