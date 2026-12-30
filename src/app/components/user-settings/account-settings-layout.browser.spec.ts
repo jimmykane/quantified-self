@@ -2,16 +2,13 @@ import assert from 'node:assert/strict';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
-it('keeps the profile overview and a direct Notifications link in the account menu', async () => {
+it('opens the settings overview and the adjacent notification bell independently', async () => {
   const root = 'app-account-settings-layout-browser';
   await withAngularBrowser(new URL('./account-settings-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
     for (const [width, dark] of [[320, true], [1280, false]] as const) {
       const touch = width < 500;
       await send('Emulation.setDeviceMetricsOverride', { width, height: 804, mobile: touch, deviceScaleFactor: 1 });
       await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 1 });
-      await send('Page.navigate', { url: `${url}?width=${width}` });
-      await waitFor(() => evaluate('!!document.querySelector(".sidenav-profile")'), 'account navigation');
-      await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
 
       const activate = async (selector: string) => {
         await evaluate(`(() => {
@@ -37,11 +34,47 @@ it('keeps the profile overview and a direct Notifications link in the account me
         }
       };
 
-      await activate('.sidenav-profile');
-      await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings"]')`), 'account menu');
-      await waitFor(() => evaluate(`document.querySelector('[role=menu]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'account menu animation to finish');
-      assert.equal(await evaluate(`document.querySelectorAll('[role=menu] a[href^="/settings"]').length`), 2);
-      assert.ok(await evaluate(`document.querySelector('[role=menu] a[href="/settings?section=notifications"]').textContent.includes('Notifications')`));
+      const openAccountMenu = async () => {
+        await send('Page.navigate', { url: `${url}?width=${width}` });
+        await waitFor(() => evaluate('!!document.querySelector(".sidenav-profile")'), 'account navigation');
+        await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
+        await activate('.sidenav-profile');
+        await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings"]')`), 'account menu');
+        await waitFor(() => evaluate(`document.querySelector('[role=menu]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'account menu animation to finish');
+      };
+
+      await openAccountMenu();
+      const bell = '[role=menu] a[href="/settings?section=notifications"]';
+
+      const row = await evaluate(`(() => {
+        const account = document.querySelector('[role=menu] a[href="/settings"]').getBoundingClientRect();
+        const shortcut = document.querySelector('${bell}').getBoundingClientRect();
+        return {
+          aligned: account.top === shortcut.top && account.right <= shortcut.left,
+          fits: account.left >= 0 && shortcut.right <= innerWidth,
+          target: shortcut.width >= 48 && shortcut.height >= 48,
+        };
+      })()`);
+
+      assert.deepEqual(row, { aligned: true, fits: true, target: true }, `Separate settings targets at ${width}px`);
+
+      if (touch) {
+        await activate(bell);
+      } else {
+        await evaluate(`document.querySelector('[role=menu] a[href="/settings"]').focus(); true`);
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', windowsVirtualKeyCode: 40 });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', windowsVirtualKeyCode: 40 });
+        assert.ok(await evaluate(`document.activeElement.matches('${bell}')`));
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', windowsVirtualKeyCode: 13 });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', windowsVirtualKeyCode: 13 });
+      }
+
+      await waitFor(() => evaluate(`location.pathname + location.search === '/settings?section=notifications'
+        && document.querySelector('#settings-notifications-title')?.getAttribute('aria-expanded') === 'true'
+        && document.querySelector('#notification-devices-title')
+        && !document.querySelector('.sidenav-profile')`), 'bell opens Notifications and closes the drawer');
+
+      await openAccountMenu();
       assert.ok(await evaluate(`document.querySelector('[role=menu] a[href="/settings"]').textContent.includes('Account & settings')`));
       await activate('[role=menu] a[href="/settings"]');
       await waitFor(() => evaluate('!!document.querySelector("app-user-settings .settings-overview")'), 'Settings route');

@@ -515,7 +515,8 @@ describe('help.content', () => {
     expect(copy).toContain('**Send activities** in Overview when signed in');
     expect(copy).toContain('**Help & support** for Help, Release Notes');
     expect(copy).toContain('the installed app version at the bottom of **Help & support**');
-    expect(copy).toContain('**Account & settings**, **Notifications**, **Connectivity**, **Subscription**, **Appearance**');
+    expect(copy).toContain('**Account & settings**, **Connectivity**, **Subscription**, **Appearance**');
+    expect(copy).toContain('**Notification settings** bell beside **Account & settings**');
     expect(copy).toContain('When signed out, **Appearance** has its own row.');
   });
 

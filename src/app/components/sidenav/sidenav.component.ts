@@ -28,6 +28,20 @@ export class SideNavComponent {
   readonly androidBeta = isAndroidBeta;
   readonly showAdminLink = input(false);
 
+  private readonly compareLink = { path: '/tools/compare', icon: 'compare_arrows', label: 'Compare & benchmark' };
+  protected readonly guestLinks = [
+    { path: '/', icon: 'home', label: 'Home' },
+    this.compareLink,
+    { path: '/pricing', icon: 'card_membership', label: 'Membership' },
+  ] as const;
+  protected readonly overviewLinks = [
+    { path: '/dashboard', icon: 'dashboard', label: 'Dashboard' },
+    { path: '/calendar', icon: 'calendar_month', label: 'Calendar' },
+    { path: '/activities', icon: 'list_alt', label: 'Activities' },
+    this.compareLink,
+    { path: '/send-activities', icon: 'send', label: 'Send activities' },
+  ] as const;
+
   public events: EventInterface[] = [];
   public readonly appVersion = environment.appVersion;
   public readonly supportMailtoHref = `mailto:${environment.supportEmail}`;
@@ -161,8 +175,11 @@ export class SideNavComponent {
     }
   }
 
-  public openCompareFilesFromNav(): void {
-    this.analyticsService.logToolCompareEntry('side_nav', !!this.user);
+  protected onNavigationClick(path: string): void {
+    if (path === this.compareLink.path) {
+      this.analyticsService.logToolCompareEntry('side_nav', !!this.user);
+    }
+
     this.sideNav.close();
   }
 
