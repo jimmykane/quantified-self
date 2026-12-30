@@ -179,7 +179,7 @@ describe('activity-sync/queue', () => {
       .mockResolvedValueOnce({ exists: false })
       .mockResolvedValueOnce({
         exists: true,
-        data: () => ({ processed: false, dispatchedToCloudTask: null, dateCreated: 1700000000000 }),
+        data: () => ({ processed: false, dispatchedToCloudTask: null, dateCreated: 1700000000000, dispatchRecoveryGeneration: 1 }),
       });
 
     const result = await enqueueActivitySyncQueueItem({
@@ -203,6 +203,7 @@ describe('activity-sync/queue', () => {
     expect(mockTransactionSet).toHaveBeenCalledWith(expect.any(Object), expect.objectContaining({
       id: 'activitySync__GarminAPI_to_SuuntoApp__user-1__event-1',
       processed: false,
+      dispatchRecoveryGeneration: 1,
       routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
       sourceServiceName: ServiceNames.GarminAPI,
       destinationServiceName: ServiceNames.SuuntoApp,
@@ -214,7 +215,9 @@ describe('activity-sync/queue', () => {
     }));
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith(
       'activitySync__GarminAPI_to_SuuntoApp__user-1__event-1',
-      expect.any(Number),
+      1700000000000,
+      undefined,
+      { queueDateCreated: 1700000000000, dispatchRecoveryGeneration: 1 },
     );
     expect(mockUpdate).toHaveBeenCalledWith({ dispatchedToCloudTask: expect.any(Number) });
   });
@@ -274,7 +277,7 @@ describe('activity-sync/queue', () => {
     expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
   });
 
-  it('promotes an unaccepted automatic row to a fresh historical task generation', async () => {
+  it.each([0, 2])('promotes an unaccepted automatic row with generation %s to a fresh historical task generation', async previousGeneration => {
     vi.useFakeTimers();
     vi.setSystemTime(1700000000000);
     mockTransactionGet
@@ -284,6 +287,7 @@ describe('activity-sync/queue', () => {
           processed: false,
           dateCreated: 1700000000000,
           dispatchedToCloudTask: 123,
+          dispatchRecoveryGeneration: previousGeneration,
           resultStatus: 'deferred',
           deferredReason: 'service_reconnect_required',
           routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
@@ -295,7 +299,7 @@ describe('activity-sync/queue', () => {
       })
       .mockResolvedValueOnce({
         exists: true,
-        data: () => ({ processed: false, dateCreated: 1700000000001, dispatchedToCloudTask: null }),
+        data: () => ({ processed: false, dateCreated: 1700000000001, dispatchedToCloudTask: null, dispatchRecoveryGeneration: previousGeneration + 1 }),
       });
 
     const result = await enqueueActivitySyncQueueItem({
@@ -317,13 +321,17 @@ describe('activity-sync/queue', () => {
       manual: true,
       originalFile: { generation: '42' },
       dispatchedToCloudTask: null,
+      dispatchRecoveryGeneration: previousGeneration + 1,
     });
     expect(promoted).not.toHaveProperty('deferredReason');
     expect(promoted).not.toHaveProperty('resultStatus');
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith(
       'activitySync__GarminAPI_to_SuuntoApp__user-1__event-1',
       1700000000001,
+      undefined,
+      { queueDateCreated: 1700000000001, dispatchRecoveryGeneration: previousGeneration + 1 },
     );
+    expect(mockUpdate).toHaveBeenCalledWith({ dispatchedToCloudTask: 1700000000001 });
   });
 
   it.each([
@@ -544,6 +552,8 @@ describe('activity-sync/queue', () => {
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith(
       'activitySync__GarminAPI_to_SuuntoApp__user-1__event-1',
       expect.any(Number),
+      undefined,
+      { queueDateCreated: expect.any(Number), dispatchRecoveryGeneration: 1 },
     );
     expect(mockUpdate).not.toHaveBeenCalled();
   });
@@ -673,6 +683,8 @@ describe('activity-sync/queue', () => {
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith(
       'activitySync__GarminAPI_to_SuuntoApp__user-1__event-1',
       expect.any(Number),
+      undefined,
+      { queueDateCreated: expect.any(Number), dispatchRecoveryGeneration: 1 },
     );
     expect(mockRecursiveDelete).toHaveBeenCalledWith(expect.any(Object));
     expect(mockUpdate).not.toHaveBeenCalled();
