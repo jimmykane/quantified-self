@@ -1,28 +1,25 @@
-<mat-chip-listbox class="activity-chips" [multiple]="true" [hideSingleSelectionIndicator]="true"
-  aria-label="Activity selection">
+<mat-chip-listbox class="activity-chips" [multiple]="true" aria-label="Activity selection">
   @for (row of activityDisplayRows(); track row.trackKey) {
-  <mat-chip-option [selected]="isSelected(row.activity)"
-    [disabled]="isOnlySelectedActivity(row.activity)"
-    [style.--chip-accent-color]="row.color" (selectionChange)="$event.isUserInput && toggleActivity(row.activity)"
-    class="activity-chip">
-    <div class="chip-content">
-      <span class="chip-type">{{ row.primaryLabel }}</span>
-      <span class="chip-stats">
-        {{ row.duration }} • {{ row.distance }}
+    <mat-chip-option class="activity-chip" [selected]="isSelected(row.activity)"
+      [disabled]="isOnlySelectedActivity(row.activity)" [style.--chip-accent-color]="row.color"
+      (selectionChange)="$event.isUserInput && toggleActivity(row.activity)">
+      <span class="chip-content">
+        <span class="chip-title-row">
+          <span class="chip-swatch" aria-hidden="true"></span>
+          <span class="chip-type">{{ row.primaryLabel }}</span>
+        </span>
+        <span class="chip-stats">{{ row.duration }} • {{ row.distance }}</span>
       </span>
-      @if (shouldShowDeviceNames() && isOwner()) {
-      <span class="chip-device-row">
-        <button
-          mat-icon-button
-          class="chip-device-edit-button"
-          aria-label="Rename device"
-          matTooltip="Rename this activity device"
-          (click)="$event.stopPropagation(); renameDevice(row.activity)">
-          <mat-icon>edit</mat-icon>
-        </button>
-      </span>
-      }
-    </div>
-  </mat-chip-option>
+    </mat-chip-option>
   }
 </mat-chip-listbox>
+@if (shouldShowDeviceNames() && isOwner()) {
+  <div class="device-edit-actions" role="group" aria-label="Rename activity devices">
+    @for (row of activityDisplayRows(); track row.trackKey) {
+      <button mat-button type="button" class="chip-device-edit-button"
+        [attr.aria-label]="'Rename device ' + row.primaryLabel" (click)="renameDevice(row.activity)">
+        <mat-icon aria-hidden="true">edit</mat-icon>{{ row.primaryLabel }}
+      </button>
+    }
+  </div>
+}

@@ -156,8 +156,8 @@ mat-card-actions.mcp-authorization__actions {
 
 .mcp-authorization__button-content {
   align-items: center;
-  display: inline-flex;
-  gap: 8px;
+  display: flex;
+  gap: var(--space-2);
   justify-content: center;
   min-width: 72px;
 }

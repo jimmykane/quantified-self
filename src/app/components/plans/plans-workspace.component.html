@@ -371,18 +371,10 @@
           <mat-form-field><mat-label>Search saved workouts</mat-label>
             <input matInput type="search" maxlength="120" [ngModel]="librarySearch()" (ngModelChange)="librarySearch.set($event)">
           </mat-form-field>
-          <mat-form-field><mat-label>Sport</mat-label>
-            <mat-select [value]="librarySport() ?? 'all'" (selectionChange)="setLibrarySport($event.value)">
-              <mat-option value="all">All sports</mat-option>
-              @for (sport of librarySports(); track sport) { <mat-option [value]="sport">{{ sport }}</mat-option> }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field><mat-label>Saved workout status</mat-label>
-            <mat-select [value]="libraryStatus()" (selectionChange)="setLibraryStatusFilter($event.value)">
-              <mat-option value="active">Active</mat-option><mat-option value="archived">Archived</mat-option>
-              <mat-option value="all">All</mat-option>
-            </mat-select>
-          </mat-form-field>
+          <app-activity-filter-picker label="Sport" allLabel="All sports" searchLabel="Search sports" [multiple]="false"
+            [options]="librarySportOptions()" [selectedValues]="[librarySport() ?? 'all']" (selectionChange)="selectLibrarySport($event)" />
+          <app-compact-select label="Saved workout status" [options]="libraryStatusOptions" [value]="libraryStatus()"
+            (selectionChange)="setLibraryStatusFilter($event)" />
         </div>
         @if (libraryState().status === 'loading') {
           <div class="workout-empty-state" role="status">
@@ -573,20 +565,9 @@
               <mat-error>Choose a valid date.</mat-error>
             </mat-form-field>
             }
-            <mat-form-field subscriptSizing="dynamic">
-              <mat-label>Sport</mat-label>
-              <mat-select [value]="session.value.sport" [disabled]="busyAction() !== null"
-                (selectionChange)="updateEditorField('sport', $event.value)">
-                @for (group of sportOptionGroups; track group.label) {
-                  <mat-optgroup [label]="group.label">
-                    @for (sport of group.options; track sport.value) {
-                      <mat-option [value]="sport.value"
-                        [disabled]="session.mode === 'edit' && (group.strength || editorIsStrength()) && sport.value !== session.value.sport">{{ sport.label }}</mat-option>
-                    }
-                  </mat-optgroup>
-                }
-              </mat-select>
-            </mat-form-field>
+            <app-activity-filter-picker label="Sport" allLabel="Choose sport" searchLabel="Search sports"
+              [multiple]="false" [selectedValues]="[session.value.sport]" [options]="editorSportOptions()"
+              [disabled]="busyAction() !== null" (selectionChange)="selectEditorSport($event)" />
             @if (editorIsPoolSwimming()) {
             <div class="workout-pool-fields">
               <mat-form-field subscriptSizing="dynamic">

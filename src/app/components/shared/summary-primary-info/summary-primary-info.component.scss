@@ -69,24 +69,6 @@
   right: -4px;
 }
 
-.summary-icon-badge .privacy-mini-wrapper {
-  background: var(--mat-sys-surface);
-  border-radius: var(--radius-circle);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.summary-icon-badge .privacy-mini-wrapper ::ng-deep mat-icon {
-  font-size: var(--qs-icon-size-xs);
-  width: var(--qs-icon-size-xs);
-  height: var(--qs-icon-size-xs);
-  line-height: var(--qs-icon-size-xs);
-}
-
 .summary-icon-badge:empty {
   display: none;
 }

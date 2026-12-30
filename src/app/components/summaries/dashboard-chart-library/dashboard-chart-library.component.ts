@@ -329,6 +329,10 @@ export class DashboardChartLibraryComponent {
       || (preferred.available ? preferred.lane : this.sections().find(section => section.available)?.lane || preferred.lane) : this.lane();
     await this.openSection(lane, this.allSections());
   }
+  readonly sectionOptions = computed(() => this.sections().map(section => ({
+    value: section.lane, label: section.label + (section.unseen.length ? ' · New' : ''),
+  })));
+
   async openSection(lane: DashboardTileLaneKey, browseAll = false): Promise<void> {
     if (this.state.busy() || this.expanded() && this.browseLane() === lane) return;
     if (!browseAll && lane === 'section:activityOverview' && !getAvailableDashboardCharts(lane, this.seed().tiles).length) {
@@ -366,7 +370,8 @@ export class DashboardChartLibraryComponent {
       this.focusContent(() => {
         const browser = this.browser()?.nativeElement;
         // Focus the section selector without outlining the entire list or opening a phone keyboard.
-        return this.allSections() ? browser?.querySelector<HTMLElement>('mat-select') || browser : browser;
+
+        return this.allSections() ? browser?.querySelector<HTMLElement>('app-compact-select button') || browser : browser;
       });
       return;
     }

@@ -279,12 +279,7 @@
 .peek-header-wrapper {
   display: block;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-/* Target the inner component styles */
-::ng-deep .peek-header-wrapper .bottom-sheet-header {
-  padding: 16px 16px 8px 16px !important;
-  margin-bottom: 0 !important;
+  --bottom-sheet-header-padding: var(--space-4) var(--space-4) var(--space-2);
 }
 
 .bottom-sheet-content {
@@ -298,7 +293,8 @@
 .peek-body {
   min-height: 0;
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: var(--peek-body-overflow-x, auto);
 }
 
 @media (prefers-reduced-motion: reduce) {

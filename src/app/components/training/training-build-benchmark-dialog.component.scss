@@ -247,7 +247,7 @@ mat-dialog-actions mat-spinner {
 }
 
 .dialog-action-content {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);

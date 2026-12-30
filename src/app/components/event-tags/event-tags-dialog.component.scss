@@ -34,5 +34,5 @@
   display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: center; justify-content: space-between;
   color: var(--mat-sys-on-surface-variant); font-size: 0.82rem;
 }
-.dialog-action-content { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; line-height: 1; }
+.dialog-action-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); line-height: 1; }
 .dialog-action-content mat-progress-spinner { display: inline-block; flex: 0 0 auto; }

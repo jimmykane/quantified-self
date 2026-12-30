@@ -53,10 +53,6 @@
   background: var(--mat-sys-primary-container);
 }
 
-:host ::ng-deep .device-color-device-option .mdc-list-item__content {
-  min-width: 0;
-}
-
 .device-color-device-row {
   display: inline-flex;
   align-items: center;

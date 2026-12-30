@@ -64,8 +64,8 @@ describe('RoutesPageComponent', () => {
         expect(template).toContain('class="comparison-table-controls"');
         expect(template).toContain('Filter loaded routes');
         expect(template).toContain('(input)="updateRouteFilter($any($event.target).value)"');
-        expect(template).toContain('(selectionChange)="updateRouteFileTypeFilter($event.value)"');
-        expect(template).toContain('(selectionChange)="updateRouteActivityTypeFilter($event.value)"');
+        expect(template).toContain("(selectionChange)=\"updateRouteFileTypeFilter($event ?? '')\"");
+        expect(template).toContain("(selectionChange)=\"updateRouteActivityTypeFilter($event[0] ?? '')\"");
         expect(template).toContain('{{ routeResultSummary() }}');
         expect(template).toContain('{{ loadedRouteCount() }}');
         expect(template).toContain('class="routes-map-panel"');

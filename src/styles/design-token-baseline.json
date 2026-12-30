@@ -20,8 +20,8 @@
     "colours": 0
   },
   "src/app/components/admin/admin-changelog/admin-changelog.component.scss": {
-    "tokens": 13,
-    "colours": 1
+    "tokens": 10,
+    "colours": 0
   },
   "src/app/components/admin/admin-dashboard/admin-dashboard.component.scss": {
     "tokens": 3,
@@ -33,7 +33,7 @@
   },
   "src/app/components/admin/admin-financials/admin-financials.component.scss": {
     "tokens": 2,
-    "colours": 1
+    "colours": 0
   },
   "src/app/components/admin/admin-inactive-accounts/admin-inactive-accounts.component.scss": {
     "tokens": 20,
@@ -53,7 +53,7 @@
   },
   "src/app/components/admin/admin-queue-stats/admin-queue-stats.component.scss": {
     "tokens": 18,
-    "colours": 7
+    "colours": 6
   },
   "src/app/components/admin/admin-user-table/admin-user-table.component.scss": {
     "tokens": 1,
@@ -72,7 +72,7 @@
     "colours": 0
   },
   "src/app/components/assistant/assistant-page.component.scss": {
-    "tokens": 33,
+    "tokens": 30,
     "colours": 0
   },
   "src/app/components/assistant/assistant-visual-detail.component.scss": {
@@ -248,8 +248,8 @@
     "colours": 0
   },
   "src/app/components/history-import-form/history-import.form.component.css": {
-    "tokens": 19,
-    "colours": 4
+    "tokens": 5,
+    "colours": 0
   },
   "src/app/components/history-import-progress/history-import-cards.component.scss": {
     "tokens": 11,
@@ -296,7 +296,7 @@
     "colours": 1
   },
   "src/app/components/mcp-authorization/mcp-authorization.component.scss": {
-    "tokens": 22,
+    "tokens": 21,
     "colours": 0
   },
   "src/app/components/mcp-connections/mcp-connections.component.scss": {
@@ -392,7 +392,7 @@
     "colours": 0
   },
   "src/app/components/services/activity-sync-route-control/activity-sync-route-control.component.css": {
-    "tokens": 5,
+    "tokens": 4,
     "colours": 0
   },
   "src/app/components/services/connection-history/connection-history.component.scss": {
@@ -408,7 +408,7 @@
     "colours": 0
   },
   "src/app/components/services/services-abstract-component.directive.scss": {
-    "tokens": 24,
+    "tokens": 23,
     "colours": 0
   },
   "src/app/components/services/services.component.scss": {
@@ -476,7 +476,7 @@
     "colours": 0
   },
   "src/app/components/shared/peek-panel/peek-panel.component.css": {
-    "tokens": 8,
+    "tokens": 4,
     "colours": 0
   },
   "src/app/components/shared/provider-data-flow-matrix/provider-data-flow-matrix.component.scss": {
@@ -486,10 +486,6 @@
   "src/app/components/shared/reviewer-benchmark-preview/reviewer-benchmark-preview.component.scss": {
     "tokens": 4,
     "colours": 2
-  },
-  "src/app/components/shared/summary-primary-info/summary-primary-info.component.scss": {
-    "tokens": 0,
-    "colours": 1
   },
   "src/app/components/shared/table-date-filter/table-date-filter.component.scss": {
     "tokens": 3,
@@ -588,7 +584,7 @@
     "colours": 0
   },
   "src/app/components/upload/upload-activities-to-service/upload-activities-to-service.component.css": {
-    "tokens": 12,
+    "tokens": 11,
     "colours": 0
   },
   "src/app/components/upload/upload-activities/upload-activities.component.css": {

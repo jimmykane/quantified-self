@@ -1,6 +1,7 @@
 @use '../../../../styles/icon-primitives' as icons;
 
 @use '../../../../styles/breakpoints' as bp;
+@use '@angular/material' as mat;
 
 :host {
   display: block;
@@ -9,6 +10,7 @@
 .summary-metric-tabs {
   --header-stats-padding: var(--space-2) 0 0;
   width: 100%;
+  @include mat.tabs-overrides((container-height: var(--qs-tap-min)));
 }
 
 .rr-recording-summary { overflow-wrap: anywhere; }
@@ -28,20 +30,13 @@
   @include icons.size(var(--qs-icon-size-md));
 }
 
-:host ::ng-deep .summary-metric-tabs .mat-mdc-tab {
-  height: var(--qs-tap-min);
-}
-
-:host ::ng-deep .summary-metric-tabs .mat-mdc-tab .mdc-tab__content {
-  height: 100%;
-  align-items: center;
-}
-
+// Scroll restoration measures the active Material tab body; Material has no public minimum-height hook.
 :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-body-wrapper {
   min-height: var(--summary-tabs-body-min-height, 0px);
   transition: none !important;
 }
 
+// Keep the body's native scrollbar width stable while restoring the saved position.
 :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-body-content {
   scrollbar-gutter: stable;
 }
@@ -55,28 +50,6 @@
     display: none;
   }
 
-  :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-header {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-header::-webkit-scrollbar {
-    display: none;
-  }
-
-  :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-label-container {
-    min-width: max-content;
-  }
-
-  :host ::ng-deep .summary-metric-tabs .mat-mdc-tab {
-    min-width: var(--qs-tap-min);
-    padding-inline: var(--space-2);
-  }
-
-  :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-header-pagination {
-    display: none;
-  }
 }
 
 .comparison-toolbar, .device-name {

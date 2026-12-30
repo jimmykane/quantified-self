@@ -108,9 +108,6 @@ th.mat-header-cell {
     font: var(--mat-sys-label-medium);
     text-transform: uppercase;
 
-    :host-context(.dark-theme) & {
-        background: rgba(255, 255, 255, 0.05);
-    }
 }
 
 td.mat-cell {
@@ -159,25 +156,15 @@ td.mat-cell {
 
 // Editor & Preview Tabs
 .description-tabs {
-    margin-top: 8px;
-    border-radius: 12px;
-    overflow: visible;
+    margin-top: var(--space-2);
+}
 
-    ::ng-deep {
-        .mat-mdc-tab-body-wrapper {
-            // Ensure wrapper allows visible overflow if possible, but crucial part is spacing
-            overflow: visible;
-        }
+.description-tab-content {
+    padding: var(--space-6);
+    min-width: 0;
 
-        .mat-mdc-tab-body-content {
-            // Add significant padding to push content away from clipping edges
-            padding: 24px;
-            overflow: visible !important;
-        }
-
-        .mat-mdc-tab-header {
-            margin-bottom: 0; // Spacing handled by padding now
-        }
+    .editor-field {
+        width: 100%;
     }
 }
 
@@ -204,10 +191,6 @@ td.mat-cell {
 }
 
 @include bp.xsmall {
-    .header-container .header-content {
-        align-items: flex-start;
-    }
-
     .section-title {
         margin-top: 1.5rem;
     }

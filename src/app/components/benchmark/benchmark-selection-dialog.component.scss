@@ -14,12 +14,8 @@
 
 .benchmark-selection-overlay {
   --benchmark-overlay-min-height: 160px;
-}
-
-::ng-deep .benchmark-selection-overlay .loading-overlay-container {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  --loading-overlay-display: flex;
+  --loading-overlay-direction: column;
 }
 
 .selection-list {
@@ -29,15 +25,9 @@
   min-height: 0;
 }
 
-::ng-deep .selection-list .mat-mdc-list-item,
-::ng-deep .selection-list .mdc-list-item {
-  height: auto !important;
+.selection-list mat-list-option {
+  height: auto;
   min-height: 56px;
-}
-
-::ng-deep .selection-list .mdc-list-item__content {
-  align-items: stretch;
-  white-space: normal;
 }
 
 .empty-state {
@@ -195,7 +185,7 @@ mat-list-option {
   opacity: 0.8;
 }
 
-::ng-deep .auto-align-checkbox .mdc-label {
+.auto-align-checkbox {
   white-space: normal;
   line-height: 1.2;
 }

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppUserService } from '../../services/app.user.service';
 import { AppFunctionsService } from '../../services/app.functions.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { PlanCatalogComponent } from './plan-catalog.component';
 
 describe('whole-plan library', () => {
@@ -13,10 +14,11 @@ describe('whole-plan library', () => {
     const owner = { uid: 'athlete' }, user = signal(owner);
     const auth = { currentUser: owner };
     const request = vi.fn();
-    const haptics = { selection: vi.fn(), error: vi.fn() };
+    const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({ imports: [PlanCatalogComponent], providers: [
       provideRouter([]), { provide: AppHapticsService, useValue: haptics }, { provide: Auth, useValue: auth }, { provide: AppUserService, useValue: { user } },
       { provide: AppFunctionsService, useValue: { call: request } },
+      { provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } },
     ] });
     const fixture = TestBed.createComponent(PlanCatalogComponent);
     fixture.detectChanges(); await fixture.whenStable();
@@ -91,7 +93,7 @@ describe('whole-plan library', () => {
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.preview()).toBeNull();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[role=alert]'));
-    expect(haptics.error).toHaveBeenCalledTimes(1);
+    expect(haptics.error).toHaveBeenCalledTimes(2);
     await component.confirm();
     expect(request).toHaveBeenCalledTimes(3);
   });

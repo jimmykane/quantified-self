@@ -39,7 +39,6 @@
 .assistant-explore-trigger,
 .message-role,
 .thinking-content,
-.evidence-panel summary,
 .evidence-links a {
   display: flex;
   align-items: center;
@@ -310,104 +309,21 @@ p {
 }
 
 .evidence-panel {
-  margin-top: 15px;
-  padding-top: 13px;
+  display: block;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--mat-sys-outline-variant);
-}
-
-.evidence-panel summary {
-  gap: 7px;
-  width: fit-content;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 16px;
-  color: var(--mat-sys-primary);
-  background: var(--mat-sys-surface-container);
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 600;
-  list-style: none;
-}
-
-.evidence-panel summary::-webkit-details-marker {
-  display: none;
-}
-
-.evidence-panel summary:focus-visible {
-  outline: 2px solid var(--mat-sys-primary);
-  outline-offset: 2px;
-}
-
-.evidence-panel summary mat-icon {
-  @include icons.size(var(--qs-icon-size-md));
-}
-
-.evidence-count {
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 10px;
-  box-sizing: border-box;
-  color: var(--mat-sys-on-primary-container);
-  background: var(--mat-sys-primary-container);
-  font-size: 0.72rem;
-  line-height: 1;
 }
 
 .evidence-list {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
-.evidence-item {
-  background: var(--mat-sys-surface-container-lowest);
-}
-
-.evidence-item mat-card-content {
-  padding: 14px;
-}
-
-.evidence-item-header {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-}
-
-.evidence-source-icon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  color: var(--mat-sys-primary);
-  background: var(--mat-sys-primary-container);
-}
-
-.evidence-source-icon mat-icon {
-  @include icons.size(var(--qs-icon-size-md));
-}
-
-.evidence-source-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.evidence-source-copy strong {
-  font: var(--mat-sys-title-small);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.evidence-source-copy > span,
 .evidence-item dt {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.74rem;
-  line-height: 1.35;
+  font: var(--mat-sys-body-small);
 }
 
 .evidence-item dl {

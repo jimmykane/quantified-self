@@ -65,6 +65,8 @@ import {
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { ConfirmationDialogComponent, ConfirmationDialogData } from '../confirmation-dialog/confirmation-dialog.component';
 import { SharedModule } from '../../modules/shared.module';
+import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
+import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppFileService } from '../../services/app.file.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
@@ -195,7 +197,7 @@ const PASSIVE_ROUTE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover:
 @Component({
     selector: 'app-routes-page',
     standalone: true,
-    imports: [SharedModule, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
+    imports: [SharedModule, CompactSelectComponent, ActivityFilterPickerComponent, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
     templateUrl: './routes-page.component.html',
     styleUrls: ['./routes-page.component.scss'],
 })
@@ -256,7 +258,9 @@ export class RoutesPageComponent implements OnInit {
     readonly routeFileTypeFilter = signal('');
     readonly routeActivityTypeFilter = signal('');
     readonly routeFileTypeFilterOptions = signal<RouteFilterOption[]>([]);
+  readonly routeFileTypeFilterChoices = computed(() => [{ value: '', label: 'All sources' }, ...this.routeFileTypeFilterOptions()]);
     readonly routeActivityTypeFilterOptions = signal<RouteFilterOption[]>([]);
+  readonly routeActivityTypeFilterChoices = computed(() => [{ value: '', label: 'All types' }, ...this.routeActivityTypeFilterOptions()]);
     readonly routeSortActive = signal<RouteSortColumn>('date');
     readonly routeSortDirection = signal<SortDirection>('desc');
     readonly selectedRouteIDs = signal<string[]>([]);

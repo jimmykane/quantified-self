@@ -82,10 +82,10 @@
 }
 
 .activity-sync-route-control__action-content {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   line-height: 1;
 }
 

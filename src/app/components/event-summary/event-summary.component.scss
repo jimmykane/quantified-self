@@ -41,6 +41,7 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 }
 
 .privacy-mini-wrapper {
+  --qs-privacy-icon-size: var(--qs-icon-size-xs);
   background: var(--mat-sys-surface);
   border-radius: var(--radius-circle);
   display: flex;
@@ -49,13 +50,6 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   width: 18px;
   height: 18px;
   box-shadow: 0 2px 4px color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
-}
-
-.privacy-mini-wrapper ::ng-deep mat-icon {
-  font-size: var(--qs-icon-size-xs);
-  width: var(--qs-icon-size-xs);
-  height: var(--qs-icon-size-xs);
-  line-height: var(--qs-icon-size-xs);
 }
 
 .feeling-chip {
@@ -126,16 +120,15 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   }
 }
 
-.event-summary-actions ::ng-deep .mat-mdc-icon-button {
-  --mdc-icon-button-state-layer-size: 36px;
-  width: 36px;
-  height: 36px;
-  padding: 6px;
+// Material's public icon-button tokens inherit into the action components.
+.event-summary-actions {
+  @include mat.icon-button-overrides((state-layer-size: 36px, icon-size: var(--qs-icon-size-lg)));
 }
 
-.event-summary-actions ::ng-deep .mat-mdc-icon-button .mat-icon {
-  @include icons.size(var(--qs-icon-size-lg));
-  line-height: var(--qs-icon-size-lg);
+@media (pointer: coarse) {
+  .event-summary-actions {
+    @include mat.icon-button-overrides((state-layer-size: var(--qs-tap-min), touch-target-size: var(--qs-tap-min)));
+  }
 }
 
 .summary-stats-area {

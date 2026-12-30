@@ -44,6 +44,8 @@ import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { TrainingWorkoutAddedService } from '../../services/training-workout-added.service';
 import type { AppUserInterface } from '../../models/app-user.interface';
 import { SharedModule } from '../../modules/shared.module';
+import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
+import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppUserService } from '../../services/app.user.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
@@ -197,7 +199,7 @@ const EMPTY_SCHEDULE: CurrentTrainingScheduleV1 = {
 @Component({
   selector: 'app-plans-workspace',
   standalone: true,
-  imports: [SharedModule, DragDropModule, CompactRowComponent, PlanAttributionComponent, PlanScheduleCalendarComponent, TrainingDeliveryButtonComponent, WorkoutTimeInputComponent, WorkoutProfileComponent, WorkoutTargetsEditorComponent],
+  imports: [SharedModule, CompactSelectComponent, ActivityFilterPickerComponent, DragDropModule, CompactRowComponent, PlanAttributionComponent, PlanScheduleCalendarComponent, TrainingDeliveryButtonComponent, WorkoutTimeInputComponent, WorkoutProfileComponent, WorkoutTargetsEditorComponent],
   templateUrl: './plans-workspace.component.html',
   styleUrls: ['./plans-workspace.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -293,6 +295,38 @@ export class PlansWorkspaceComponent {
     },
     { label: 'Strength', strength: true, options: [ActivityTypes.StrengthTraining, ...STRENGTH_WORKOUT_SPORT_ALIASES_V1].map(value => ({ value, label: value })) },
   ];
+  readonly editorSportOptions = computed(() => {
+    const session = this.editor();
+
+    return this.sportOptionGroups.flatMap(group => group.options.map(sport => ({
+      ...sport, activityType: sport.value, description: group.label,
+      disabled: session?.mode === 'edit' && (!!group.strength || this.editorIsStrength()) && sport.value !== session.value.sport,
+    })));
+  });
+  readonly librarySportOptions = computed(() => [{ value: 'all', label: 'All sports' },
+    ...this.librarySports().map(sport => ({ value: sport, label: sport, activityType: sport }))]);
+  readonly libraryStatusOptions = [
+    { value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }, { value: 'all', label: 'All' },
+  ] as const;
+
+  selectEditorSport(values: readonly string[]): void {
+    const option = this.editorSportOptions().find(sport => sport.value === values[0] && !sport.disabled);
+
+    if (option) this.updateEditorField('sport', option.value);
+  }
+
+  selectLibrarySport(values: readonly string[]): void {
+    if (values[0] === 'all') {
+      this.setLibrarySport('all');
+
+      return;
+    }
+
+    const sport = this.librarySports().find(option => option === values[0]);
+
+    if (sport) this.setLibrarySport(sport);
+  }
+
   readonly purposeOptions = ['warmup', 'work', 'recovery', 'cooldown', 'rest', 'other'] as const;
   readonly endingOptions: ReadonlyArray<{ value: ManualWorkoutEnding; label: string }> = [
     { value: 'time', label: 'Time' },

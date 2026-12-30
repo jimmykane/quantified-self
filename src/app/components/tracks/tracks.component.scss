@@ -29,6 +29,7 @@ app-peek-panel.tracks-search-peek {
   transform: translateX(-50%);
   width: min(600px, 100%);
   z-index: 1100;
+  --peek-body-overflow-x: hidden;
 }
 
 app-peek-panel.tracks-search-peek app-event-search {
@@ -37,10 +38,6 @@ app-peek-panel.tracks-search-peek app-event-search {
   height: auto;
   max-width: 100%;
   padding: 4px 8px;
-}
-
-:host ::ng-deep app-peek-panel.tracks-search-peek .peek-body {
-  overflow-x: hidden;
 }
 
 

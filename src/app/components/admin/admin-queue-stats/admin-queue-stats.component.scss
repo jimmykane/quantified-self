@@ -139,7 +139,7 @@
     min-height: 48px;
 
     .reparse-settings-save-content {
-        display: inline-flex;
+        display: flex;
         align-items: center;
         justify-content: center;
         gap: 0.5rem;
@@ -321,9 +321,6 @@
     font-size: 0.8rem;
     color: var(--mat-sys-on-surface-variant);
 
-    :host-context(.dark-theme) & {
-        color: rgba(255, 255, 255, 0.5);
-    }
 }
 
 // Chart Header

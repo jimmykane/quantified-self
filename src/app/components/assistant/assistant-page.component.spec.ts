@@ -2049,13 +2049,13 @@ describe('AssistantPageComponent', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Your readiness is 72 today.');
     expect(text).toContain('Data used');
-    expect(fixture.nativeElement.querySelector('.evidence-count')?.textContent.trim()).toBe('1');
+    expect(fixture.nativeElement.querySelector('.evidence-panel .summary-disclosure-title')?.textContent.trim()).toBe('Data used · 1');
     expect(text).toContain('Get daily report');
     const evidenceCard = fixture.nativeElement.querySelector('.evidence-item') as HTMLElement;
-    expect(evidenceCard.tagName).toBe('MAT-CARD');
-    expect(evidenceCard.querySelector('.evidence-source-copy strong')?.textContent)
+    expect(evidenceCard.tagName).toBe('APP-COMPACT-ROW');
+    expect(evidenceCard.querySelector('.compact-row__title')?.textContent)
       .toContain('Get daily report');
-    expect(evidenceCard.querySelector('.evidence-source-copy > span')?.textContent)
+    expect(evidenceCard.querySelector('.compact-row__summary')?.textContent)
       .toContain('Grounded in Get daily report.');
     expect(text).toContain('19 of 20 remaining');
     expect(hapticsService.selection).toHaveBeenCalledOnce();

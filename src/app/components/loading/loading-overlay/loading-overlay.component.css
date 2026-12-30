@@ -4,7 +4,12 @@
 
 .loading-overlay-container {
     position: relative;
-    display: block;
+    display: var(--loading-overlay-display, block);
+    flex-direction: var(--loading-overlay-direction, row);
+    flex-wrap: var(--loading-overlay-wrap, nowrap);
+    align-content: var(--loading-overlay-align-content, normal);
+    align-items: var(--loading-overlay-align-items, stretch);
+    gap: var(--loading-overlay-gap, 0);
 }
 
 .loading-indicators {
