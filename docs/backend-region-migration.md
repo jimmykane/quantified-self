@@ -141,13 +141,20 @@ Provider QA after the change needs a consenting owned test account and a fresh p
 
    - Prepare a London deployment build in an isolated checkout of the approved signed migration revision. Set `FUNCTIONS_REGION` to `europe-west2` in [`shared/functions-manifest.ts`](../shared/functions-manifest.ts) as the sole source change. Record the signed source revision and tree, the reviewed one-line patch, and the compiled package digest together. Pin that London package for the deployment. Keep the approved migration checkout for the Frankfurt package.
    - Build Functions and inspect the compiled Firebase discovery manifest for each package. Require the exact three exports above to declare only `europe-west2` in the London package and only `europe-west3` in the Frankfurt package. Compare the trigger generation, event filters, retry settings, runtime options, and secret bindings against the captured deployment metadata. Run the local duplicate-delivery and recovery tests before releasing either package.
-   - From the verified London package, dry-run and then apply only the three approved updates using the pinned Firebase CLI:
+   - From the verified London package, use the [scoped London command](../tools/deploy-london-event-guards.mjs). It uses the pinned Firebase CLI, the exact three-function filter and [`firebase.london-event-guards.json`](../firebase.london-event-guards.json). The predeploy hooks build Functions, check upload files and secret bindings, and verify the three guarded exports target London. Require this exact dry run to pass before applying:
 
      ```bash
-     npm run firebase -- deploy --only functions:cleanupUserAccounts,functions:cleanupRouteFiles,functions:fanOutSuuntoHealthWebhookIngress --project quantified-self-io
+     node tools/deploy-london-event-guards.mjs --dry-run
+     node tools/deploy-london-event-guards.mjs --deploy
      ```
 
-     Add `--dry-run` for the preview. Decline any deletion prompt. Read back the three active London versions, confirm the deployed guard code matches the pinned package, and verify event routing and active Cloud Run traffic where applicable. Allow the previous versions' maximum configured invocation time to elapse after the guarded versions take over and confirm old invocations have drained. Hold the Frankfurt triggers until this evidence is recorded. Then dry-run and apply the same three-function filter from the verified Frankfurt package, decline deletion of the London copies, and verify Frankfurt source, runtime and event routing.
+     Decline any deletion prompt. Read back the three active London versions, confirm the deployed guard code matches the pinned package, and verify event routing and active Cloud Run traffic where applicable. Allow the previous versions' maximum configured invocation time to elapse after the guarded versions take over and confirm old invocations have drained. Hold the Frankfurt triggers until this evidence is recorded.
+   - From the verified Frankfurt package, dry-run and apply the same three-function filter with the default Frankfurt predeploy configuration. In the interactive Firebase prompt, decline deletion of the London copies. Verify Frankfurt source, runtime and event routing.
+
+     ```bash
+     npm run firebase -- deploy --only functions:cleanupUserAccounts,functions:cleanupRouteFiles,functions:fanOutSuuntoHealthWebhookIngress --project quantified-self-io --dry-run
+     npm run firebase -- deploy --only functions:cleanupUserAccounts,functions:cleanupRouteFiles,functions:fanOutSuuntoHealthWebhookIngress --project quantified-self-io
+     ```
 
 4. Switch only the dedicated webhook Hosting site's reviewed rewrites to `europe-west3` after the destination receivers, task queues and required consumers are active. Existing partner-facing URLs remain identical. Preserve the active Google Health pilot configuration, including its exact runtime subscription name and credentials. If the subscriber has yet to be registered, handle registration as a separately approved activation after route verification. Publish the Frankfurt-targeted site from the approved migration revision:
 

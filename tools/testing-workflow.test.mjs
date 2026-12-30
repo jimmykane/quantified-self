@@ -1042,6 +1042,19 @@ test('developer portal deploys only its static site from a tested main commit', 
   assert.ok(![...targets.production, ...targets.beta].includes(targets.developers[0]));
 });
 
+test('the London event guard deployment preserves upload and secret checks with its scoped manifest hook', () => {
+  const standard = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8')).functions;
+  const london = JSON.parse(readFileSync(resolve(root, 'firebase.london-event-guards.json'), 'utf8'));
+  const { predeploy, ...sourceSettings } = standard;
+
+  assert.ok(predeploy[2].includes('check-entrypoint-loading.js'));
+  assert.deepEqual(london, { functions: { ...sourceSettings, predeploy: [
+    predeploy[0], predeploy[1],
+    'node "$PROJECT_DIR/tools/deploy-london-event-guards.mjs" --verify-manifest "$RESOURCE_DIR"',
+    predeploy[3],
+  ] } });
+});
+
 test('provider webhooks have a dedicated manual Hosting target and exact current-region rewrites', () => {
   const config = JSON.parse(readFileSync(resolve(root, 'firebase.webhooks.json'), 'utf8'));
   const appConfig = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8'));
