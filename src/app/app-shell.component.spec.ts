@@ -1055,6 +1055,33 @@ describe('AppShellComponent', () => {
         expect(component.isHomeRoute).toBe(false);
     });
 
+    it('starts activity delivery tracking on sign-in and reuses it across account changes', async () => {
+        const users = new Subject<{ uid: string } | null>();
+        mockAppAuthService.user$ = users;
+        const startTracking = vi.fn(() => ({}));
+        TestBed.overrideProvider(ActivitySendService, { useFactory: startTracking });
+        renderShellFixture();
+        users.next(null);
+        await vi.dynamicImportSettled();
+        expect(startTracking).not.toHaveBeenCalled();
+
+        users.next({ uid: 'first' });
+        await vi.waitFor(() => expect(startTracking).toHaveBeenCalledTimes(1));
+        users.next(null);
+        users.next({ uid: 'second' });
+        await vi.dynamicImportSettled();
+        expect(startTracking).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips activity delivery tracking if the user signs out while it loads', async () => {
+        mockAppAuthService.user$ = of({ uid: 'first' }, null);
+        const startTracking = vi.fn(() => ({}));
+        TestBed.overrideProvider(ActivitySendService, { useFactory: startTracking });
+        renderShellFixture();
+        await vi.dynamicImportSettled();
+        expect(startTracking).not.toHaveBeenCalled();
+    });
+
     it('should expose showUploadActivities only on dashboard with user', () => {
         renderShellFixture();
         syncRoute('/dashboard');

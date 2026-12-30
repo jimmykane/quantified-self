@@ -1,9 +1,9 @@
-import { ActivitySendService } from './services/activity-send.service';
 import {
   Component,
   computed,
   DestroyRef,
   ElementRef,
+  EnvironmentInjector,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
@@ -66,8 +66,6 @@ const APP_STARTUP_TIMEOUT_MS = 15_000;
 })
 
 export class AppShellComponent implements OnInit, OnDestroy {
-  readonly activitySends = inject(ActivitySendService);
-
   @ViewChild(MatSidenavContainer) set sidenavContainer(container: MatSidenavContainer | undefined) {
     if (!container) {
       this.currentSidenavContainer = null;
@@ -110,6 +108,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private readonly isAdminRouteComputed = computed(() => this.currentUrlSignal().includes('/admin'));
   private readonly isHomeRouteComputed = computed(() => this.currentUrlSignal().split(/[?#]/, 1)[0] === '/');
   private destroyRef = inject(DestroyRef);
+  private readonly injector = inject(EnvironmentInjector);
   private shellNavigationEffectsService = inject(ShellNavigationEffectsService);
   private readonly onboardingCompletedSignal = signal(true); // Default to true to avoid hiding chrome of non-authenticated users prematurely
   private readonly currentUserSignal = signal<AppUserInterface | null>(null);
@@ -402,6 +401,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
           const adminLookupVersion = ++this.adminLookupVersion;
           if (user?.uid !== this.currentUser?.uid) {
+            if (user?.uid) void this.startActivitySendTracking(user.uid);
             this.isAdminUser.set(false);
             this.whatsNewService.setAdminMode(false);
           }
@@ -814,6 +814,19 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private shouldUseAuthSensitivePublicStartupState(): boolean {
     return isAuthSensitivePublicStartupDocument(this.documentRef);
+  }
+
+  private async startActivitySendTracking(uid: string): Promise<void> {
+    try {
+      // The root service watches account changes and restores active deliveries on every route.
+      const { ActivitySendService } = await import('./services/activity-send.service');
+
+      if (this.destroyRef.destroyed || this.currentUser?.uid !== uid) return;
+
+      this.injector.get(ActivitySendService);
+    } catch (error) {
+      this.logger.error('[AppShellComponent] Failed to start activity delivery tracking', error);
+    }
   }
 
   public async openWhatsNew(): Promise<void> {

@@ -101,6 +101,12 @@ assertNoHomeStartupSource(
   'unused event data runtime',
   /^src\/app\/services\/app\.event\.service\.ts$/,
 );
+
+assertNoHomeStartupSource(
+  'signed-in activity delivery tracking',
+  /^src\/app\/services\/activity-send\.service\.ts$/,
+);
+
 assertNoHomeStartupSource(
   'route-only legal policy content',
   /^src\/app\/shared\/policies\.content\.ts$/,
