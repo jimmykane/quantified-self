@@ -76,7 +76,7 @@ describe('AppRouteUploadService', () => {
     expect(authMock.currentUser.getIdToken).toHaveBeenCalledWith(true);
     expect(appCheckReadinessMock.getToken).toHaveBeenCalledWith();
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost:5001/quantified-self-io/europe-west2/uploadRoute',
+      'http://localhost:5001/quantified-self-io/europe-west3/uploadRoute',
       expect.objectContaining({
         method: 'POST',
         body: payload,

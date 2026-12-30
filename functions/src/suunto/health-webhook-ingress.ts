@@ -1,7 +1,9 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as admin from 'firebase-admin';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { SLEEP_PROVIDERS } from '../../../shared/sleep';
 import { isServiceUnavailableForSyncConnection } from '../../../shared/service-connection';
@@ -39,6 +41,8 @@ import {
 } from './health-webhook-binding';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const FAN_OUT_TIMEOUT_SECONDS = 120;
+const FAN_OUT_LEASE_MS = (FAN_OUT_TIMEOUT_SECONDS + 30) * 1000;
 const FIREBASE_UID_MAX_LENGTH = 128;
 const SUUNTO_HEALTH_WEBHOOK_INGRESS_SCHEMA_VERSION = 5;
 export const SUUNTO_HEALTH_WEBHOOK_MAX_WINDOWS = 16;
@@ -524,22 +528,31 @@ export async function processSuuntoHealthWebhookIngressDocument(
 
   if (!currentSnapshot.exists) return;
 
+  const currentData = currentSnapshot.data();
+  const originUpdateTime = eventSnapshot.updateTime;
+  const continuation = currentData?.fanOutOriginUpdateTime;
+
+  const sameVersion = timestampsEqual(originUpdateTime, currentSnapshot.updateTime)
+    || (continuation instanceof Timestamp && timestampsEqual(originUpdateTime, continuation));
+
   if (!timestampsEqual(eventSnapshot.createTime, currentSnapshot.createTime)
-    || !timestampsEqual(eventSnapshot.updateTime, currentSnapshot.updateTime)) {
+    || !sameVersion) {
     logger.info('[HealthSync][Suunto] Ignoring a stale webhook ingress create event.');
 
     return;
   }
 
-  const expectedUpdateTime = eventSnapshot.updateTime;
+  const expectedUpdateTime = currentSnapshot.updateTime;
 
-  if (!expectedUpdateTime) {
-    throw new Error('Suunto Health webhook ingress version is unavailable.');
-  }
-
-  const currentData = currentSnapshot.data() as Record<string, unknown> | undefined;
+  if (!originUpdateTime || !expectedUpdateTime) throw new Error('Suunto Health webhook ingress version is unavailable.');
 
   if (currentData?.processed === true) return;
+
+  const leaseUntilMs = currentData?.fanOutLeaseUntilMs;
+
+  if (Number.isSafeInteger(leaseUntilMs) && leaseUntilMs > nowMs) {
+    throw new Error('Suunto Health webhook fan-out is already in progress.');
+  }
 
   let ingress: SuuntoHealthWebhookIngressRecord;
 
@@ -593,57 +606,81 @@ export async function processSuuntoHealthWebhookIngressDocument(
   const coalescingBucketMs = 5 * 60 * 1000;
   const queueAdmissionMs = (dependencies.nowMs || Date.now)();
 
-  const dispatchAfterMs = (Math.floor(queueAdmissionMs / coalescingBucketMs) + 1)
-    * coalescingBucketMs + 1_000;
+  const storedDispatchAfterMs = currentData?.fanOutDispatchAfterMs;
 
-  try {
-    await Promise.all(ingress.windows.map(window => addQueueItem({
-      type: 'suunto_health_poll',
-      provider: SLEEP_PROVIDERS.SuuntoApp,
-      userID: ingress.userID,
-      providerUserId: ingress.providerUserId,
-      rangeStartMs: window.startMs,
-      rangeEndMs: window.endMs,
-      healthTrigger: 'webhook',
-      suuntoHealthWebhookFeedMask: ingress.notificationType === 'SUUNTO_247_ACTIVITY_CREATED' ? 1 : 2,
-      dedupeKey: `suunto-health-webhook:${ingress.userID}:${ingress.providerUserId}:${window.startMs}:${window.endMs}:${ingress.tokenCredentialGeneration}:${ingress.rootOAuthCredentialGeneration}:${ingress.connectionStateGeneration}:${dispatchAfterMs}`,
-      dispatchImmediately: true,
-      dispatchAfterMs,
-      lateArrivalKey: eventSnapshot.id,
-      suuntoHealthTokenCredentialGeneration: ingress.tokenCredentialGeneration,
-      suuntoHealthRootOAuthCredentialGeneration:
-        ingress.rootOAuthCredentialGeneration,
-      suuntoHealthConnectionStateGeneration: ingress.connectionStateGeneration,
-      requiredDocumentFieldValues: [
-        {
-          documentRef: activeBinding.bindingRef,
-          expectedFields: activeBinding.bindingExpectedFields,
-        },
-        {
-          documentRef: activeBinding.tokenRef,
-          expectedFields: activeBinding.tokenExpectedFields,
-        },
-        {
-          documentRef: activeBinding.tokenRootRef,
-          expectedFields: activeBinding.tokenRootExpectedFields,
-        },
-        {
-          documentRef: activeBinding.serviceMetaRef,
-          expectedFields: activeBinding.serviceMetaExpectedFields,
-        },
-      ],
-    })));
-  } catch (error) {
-    if (!isProviderQueueSkippedWithoutRetryError(error)) throw error;
+  const dispatchAfterMs = Number.isSafeInteger(storedDispatchAfterMs)
+    ? Number(storedDispatchAfterMs) : (Math.floor(queueAdmissionMs / coalescingBucketMs) + 1) * coalescingBucketMs + 1_000;
+
+  // Conditional writes give concurrent deliveries one owner and keep the original
+  // coalescing bucket after a crash. A stale claim is retryable so the event cannot be lost.
+  const claim = await eventSnapshot.ref.update({
+    fanOutOriginUpdateTime: originUpdateTime,
+    fanOutDispatchAfterMs: dispatchAfterMs,
+    fanOutLeaseUntilMs: queueAdmissionMs + FAN_OUT_LEASE_MS,
+  }, { lastUpdateTime: expectedUpdateTime });
+
+  const attempts = await Promise.allSettled(ingress.windows.map(async window => addQueueItem({
+    type: 'suunto_health_poll',
+    provider: SLEEP_PROVIDERS.SuuntoApp,
+    userID: ingress.userID,
+    providerUserId: ingress.providerUserId,
+    rangeStartMs: window.startMs,
+    rangeEndMs: window.endMs,
+    healthTrigger: 'webhook',
+    suuntoHealthWebhookFeedMask: ingress.notificationType === 'SUUNTO_247_ACTIVITY_CREATED' ? 1 : 2,
+    dedupeKey: `suunto-health-webhook:${ingress.userID}:${ingress.providerUserId}:${window.startMs}:${window.endMs}:${ingress.tokenCredentialGeneration}:${ingress.rootOAuthCredentialGeneration}:${ingress.connectionStateGeneration}:${dispatchAfterMs}`,
+    dispatchImmediately: true,
+    dispatchAfterMs,
+    lateArrivalKey: eventSnapshot.id,
+    suuntoHealthTokenCredentialGeneration: ingress.tokenCredentialGeneration,
+    suuntoHealthRootOAuthCredentialGeneration:
+      ingress.rootOAuthCredentialGeneration,
+    suuntoHealthConnectionStateGeneration: ingress.connectionStateGeneration,
+    requiredDocumentFieldValues: [
+      {
+        documentRef: activeBinding.bindingRef,
+        expectedFields: activeBinding.bindingExpectedFields,
+      },
+      {
+        documentRef: activeBinding.tokenRef,
+        expectedFields: activeBinding.tokenExpectedFields,
+      },
+      {
+        documentRef: activeBinding.tokenRootRef,
+        expectedFields: activeBinding.tokenRootExpectedFields,
+      },
+      {
+        documentRef: activeBinding.serviceMetaRef,
+        expectedFields: activeBinding.serviceMetaExpectedFields,
+      },
+    ],
+  })));
+
+  const failures = attempts.filter(result => result.status === 'rejected');
+  const retryable = failures.find(result => !isProviderQueueSkippedWithoutRetryError(result.reason));
+
+  if (retryable) {
+    try {
+      await eventSnapshot.ref.update({ fanOutLeaseUntilMs: 0 }, { lastUpdateTime: claim.writeTime });
+    } catch (releaseError) {
+      if (!isStaleIngressMutationError(releaseError)) {
+        logger.warn('[HealthSync][Suunto] Webhook ingress claim will expire before another attempt.');
+      }
+    }
+
+    throw retryable.reason;
+  }
+
+  if (failures.length > 0) {
     logger.info('[HealthSync][Suunto] Webhook ingress fan-out skipped by account lifecycle.');
-    await discardIngressIfCurrent(eventSnapshot.ref, expectedUpdateTime, 'queue_skipped');
+    await discardIngressIfCurrent(eventSnapshot.ref, claim.writeTime, 'queue_skipped');
 
     return;
   }
 
   const processed = await markIngressProcessed(
     eventSnapshot.ref,
-    expectedUpdateTime,
+    claim.writeTime,
     nowMs,
     ingress.windows.length,
   );
@@ -657,8 +694,8 @@ export async function processSuuntoHealthWebhookIngressDocument(
 
 export const fanOutSuuntoHealthWebhookIngress = onDocumentCreated({
   document: `${SUUNTO_HEALTH_WEBHOOK_INGRESS_COLLECTION_NAME}/{ingressID}`,
-  region: 'europe-west2',
-  timeoutSeconds: 120,
+  region: FUNCTIONS_REGION,
+  timeoutSeconds: FAN_OUT_TIMEOUT_SECONDS,
   memory: '512MiB',
   maxInstances: 50,
   concurrency: 1,

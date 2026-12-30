@@ -1,6 +1,6 @@
 /** Category failures retain the existing channel; shared worker health is monitored once. */
 export function appendTrainingPushMonitoring(bundle, project, channel, owner, runbook) {
-  const base = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west2"`;
+  const base = `resource.type="cloud_run_revision" resource.labels.project_id="${project}" resource.labels.location="europe-west3"`;
   const name = 'qs_training_sync_push_outcomes_v1';
   const filter = `metric.type="logging.googleapis.com/user/${name}" ${base}`;
   const aggregate = { alignmentPeriod: '900s', perSeriesAligner: 'ALIGN_SUM', crossSeriesReducer: 'REDUCE_SUM', groupByFields: [] };

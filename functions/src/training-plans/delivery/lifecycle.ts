@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../../shared/functions-manifest';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import * as logger from 'firebase-functions/logger';
@@ -74,7 +75,7 @@ export async function reconcileTrainingDeliveryLifecycle(uid: string, event?: Li
 }
 // Existing connection and entitlement lifecycle paths remain authoritative. Events only wake current-state scans.
 export const onTrainingDeliveryConnectionChanged = onDocumentWritten({
-  document: 'users/{uid}/meta/{service}', region: 'europe-west2', memory: '512MiB', retry: true,
+  document: 'users/{uid}/meta/{service}', region: FUNCTIONS_REGION, memory: '512MiB', retry: true,
 }, async event => {
   if (!Object.values(DELIVERY_SERVICES).some(service => service.name === event.params.service)) return;
   // Activity ingestion and history progress do not change Training authority.
@@ -91,13 +92,13 @@ export const onTrainingDeliveryConnectionChanged = onDocumentWritten({
   await reconcileTrainingDeliveryLifecycle(event.params.uid, { id: event.id, trigger: 'connection' });
 });
 export const onTrainingDeliveryEntitlementChanged = onDocumentWritten({
-  document: 'users/{uid}/system/status', region: 'europe-west2', memory: '512MiB', retry: true,
+  document: 'users/{uid}/system/status', region: FUNCTIONS_REGION, memory: '512MiB', retry: true,
 }, async event => { await reconcileTrainingDeliveryLifecycle(event.params.uid, { id: event.id, trigger: 'entitlement' }); });
 
 // Only wake existing delivery consent; the worker rereads current settings and retains Guide identities.
 // Never use the event's preference snapshot to upload a stale Guide.
 export const onTrainingDeliveryGuideSettingsChanged = onDocumentWritten({
-  document: 'users/{uid}/config/settings', region: 'europe-west2', memory: '512MiB', retry: true,
+  document: 'users/{uid}/config/settings', region: FUNCTIONS_REGION, memory: '512MiB', retry: true,
 }, async event => {
   if (!event.data) return;
   const before = normalizeSuuntoSwimmingGuideSettings(event.data.before.data()?.suuntoSwimmingGuide);
@@ -107,7 +108,7 @@ export const onTrainingDeliveryGuideSettingsChanged = onDocumentWritten({
 });
 
 export const onTrainingDeliveryOwnerUnitsChanged = onDocumentWritten({
-  document: 'users/{uid}', region: 'europe-west2', memory: '512MiB', retry: true,
+  document: 'users/{uid}', region: FUNCTIONS_REGION, memory: '512MiB', retry: true,
 }, async event => {
   if (!event.data?.after.exists) return;
   const before = normalizeUserUnitSettings(event.data.before.data()?.settings?.unitSettings);

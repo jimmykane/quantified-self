@@ -21,10 +21,6 @@ vi.mock('firebase-functions/logger', () => ({
     error: hoisted.loggerError,
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: { queryHealthRange: { region: 'europe-west2' } },
-}));
-
 vi.mock('../utils', () => ({ enforceAppCheck: hoisted.enforceAppCheck }));
 
 vi.mock('./query', () => ({ readHealthRange: hoisted.readHealthRange }));

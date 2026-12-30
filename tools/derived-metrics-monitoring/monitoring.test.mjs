@@ -92,7 +92,7 @@ function matches(filter, entry) {
 }
 
 const entry = (event, fields = {}, service = SERVICES[1]) => ({
-  resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west2', service_name: service } },
+  resource: { type: 'cloud_run_revision', labels: { project_id: project, location: 'europe-west3', service_name: service } },
   jsonPayload: { message: '[DerivedMetrics]', telemetryVersion: 1, metricKind: 'form', event, ...fields },
 });
 
@@ -130,7 +130,7 @@ test('bounded canonical dimensions, exact native queue scopes and independent ow
 
     if (native.has(filterType(filter.filter))) {
       nativeCount++;
-      assert.match(filter.filter, /resource\.labels\.location="europe-west2"/);
+      assert.match(filter.filter, /resource\.labels\.location="europe-west3"/);
       assert.match(filter.filter, /resource\.labels\.queue_id="processDerivedMetrics(?:Ingress)?Task"/);
     }
   }

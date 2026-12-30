@@ -63,10 +63,6 @@ vi.mock('../secrets', () => ({
   FUNCTION_SECRET_BINDINGS: { processGarminHealthBackfillTask: [] },
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-  FUNCTIONS_MANIFEST: { processGarminHealthBackfillTask: { region: 'europe-west2' } },
-}));
-
 import { processGarminHealthBackfillTask } from './garmin-health-backfill-worker';
 
 const invokeWorker = (request: TaskRequestMock): Promise<void> =>

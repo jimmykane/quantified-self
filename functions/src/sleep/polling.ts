@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
 import { FieldPath } from 'firebase-admin/firestore';
@@ -561,7 +562,7 @@ async function enqueueSuuntoHealthPolls(nowMs = Date.now()): Promise<number> {
 }
 
 export const scheduleSuuntoSleepSync = onSchedule({
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     // A keyset page is advanced every invocation until the canonical account
     // sweep completes, then the maintenance cursor pauses for 24 hours.
     schedule: 'every 30 minutes',
@@ -574,7 +575,7 @@ export const scheduleSuuntoSleepSync = onSchedule({
 });
 
 export const scheduleCOROSSleepSync = onSchedule({
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     schedule: 'every 60 minutes',
     timeoutSeconds: 300,
     memory: '512MiB',
@@ -594,7 +595,7 @@ export const scheduleCOROSSleepSync = onSchedule({
 });
 
 export const scheduleSuuntoHealthSync = onSchedule({
-    region: 'europe-west2',
+    region: FUNCTIONS_REGION,
     // Advance bounded retained-account pages promptly, then pause for 24h
     // once the production-wide Health sweep completes.
     schedule: 'every 30 minutes',

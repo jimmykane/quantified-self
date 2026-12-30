@@ -1,3 +1,4 @@
+import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { error as logError } from 'firebase-functions/logger';
@@ -36,7 +37,7 @@ export async function admitAndroidEnrollment(request: EnrollmentAdmission,
 }
 
 export const enrollAndroidNotificationDevice = onCall({
-  region: 'europe-west2', cors: [ANDROID_PUSH_ORIGIN], memory: '256MiB', timeoutSeconds: 15,
+  region: FUNCTIONS_REGION, cors: [ANDROID_PUSH_ORIGIN], memory: '256MiB', timeoutSeconds: 15,
   minInstances: 0, maxInstances: 2, concurrency: 20,
 }, request => admitAndroidEnrollment({
   auth: request.auth, app: request.app, origin: request.rawRequest.get('origin'), data: request.data,

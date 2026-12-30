@@ -12,14 +12,20 @@ test('fixed private-data-free metrics separate removed and committed outcomes an
 
   for (const metric of b.metrics) {
     assert.deepEqual(metric.metricDescriptor.labels, []); assert.deepEqual(metric.labelExtractors, {});
-    assert.match(metric.filter, /europe-west2/); assert.ok(metric.description.startsWith(`[${OWNER}]`));
+    assert.match(metric.filter, /europe-west3/); assert.ok(metric.description.startsWith(`[${OWNER}]`));
 
     for (const service of SERVICES) assert.ok(metric.filter.includes(`"${service}"`));
   }
 
   assert.ok(b.metrics.some(m => m.filter.includes('jsonPayload.outcome="ready"')));
   assert.ok(b.metrics.some(m => m.filter.includes('jsonPayload.outcome="removed"')));
-  assert.equal(b.policies.find(p => p.userLabels.policy_id === 'heartbeat').conditions[0].conditionAbsent.duration, '1800s');
+  const heartbeat = b.policies.find(p => p.userLabels.policy_id === 'heartbeat');
+  const dispatchFailure = b.policies.find(p => p.userLabels.policy_id === 'dispatch_failed');
+  assert.equal(heartbeat.conditions[0].conditionAbsent.duration, '1800s');
+  assert.match(heartbeat.conditions[0].conditionAbsent.filter, /qs_demo_account_heartbeat_v1.*europe-west3/);
+  assert.match(dispatchFailure.conditions[0].conditionThreshold.filter, /qs_demo_account_dispatch_failed_v1.*europe-west3/);
+  assert.ok(b.policies.every(policy => policy.enabled && policy.notificationChannels.length === 1
+    && policy.notificationChannels[0] === `projects/${project}/notificationChannels/123`));
   assert.ok(b.policies.every(p => !JSON.stringify(p.conditions).includes('skipped')));
 });
 

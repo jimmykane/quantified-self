@@ -53,11 +53,6 @@ vi.mock('firebase-admin/firestore', () => ({
     },
 }));
 
-vi.mock('../../../shared/functions-manifest', () => ({
-    FUNCTIONS_MANIFEST: {
-        processSportsLibRouteReparseTask: { name: 'processSportsLibRouteReparseTask', region: 'europe-west2' },
-    },
-}));
 
 vi.mock('../shared/user-deletion-guard', () => {
     class MockUserDeletionGuardReadError extends Error {

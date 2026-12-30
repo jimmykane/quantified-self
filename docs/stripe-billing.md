@@ -47,13 +47,13 @@ All native billing handlers, both portal names, customer linking, admin billing/
 
 | Supporting Function | Owner module | Preserved runtime |
 | --- | --- | --- |
-| `restoreUserClaims` | `stripe/claims` | Gen 2 callable, europe-west2, default memory |
-| `getUpcomingRenewalAmount` | `stripe/get-upcoming-renewal-amount` | Gen 2 callable, europe-west2, 512 MiB |
-| `cleanupStripeCustomer` | `stripe/cleanup` | Gen 2 callable, europe-west2, default memory, 0–10 instances |
+| `restoreUserClaims` | `stripe/claims` | Gen 2 callable, europe-west3, default memory |
+| `getUpcomingRenewalAmount` | `stripe/get-upcoming-renewal-amount` | Gen 2 callable, europe-west3, 512 MiB |
+| `cleanupStripeCustomer` | `stripe/cleanup` | Gen 2 callable, europe-west3, default memory, 0–10 instances |
 | `onSubscriptionUpdated` | `stripe/subscriptions` | Gen 2 Firestore write, europe-west3, 512 MiB, concurrency 5, retries enabled |
-| `enforceSubscriptionLimits` | `schedule/enforce-subscription-limits` | Gen 2 daily schedule, europe-west2, 1 GiB, 540 seconds |
-| `checkSubscriptionNotifications` | `schedule/notifications` | Gen 2 daily schedule, europe-west2, 512 MiB |
-| `cleanupUserAccounts` | `users/cleanup` | Gen 1 Auth deletion, europe-west2, 1 GiB, 540 seconds, retries enabled |
+| `enforceSubscriptionLimits` | `schedule/enforce-subscription-limits` | Gen 2 daily schedule, europe-west3, 1 GiB, 540 seconds |
+| `checkSubscriptionNotifications` | `schedule/notifications` | Gen 2 daily schedule, europe-west3, 512 MiB |
+| `cleanupUserAccounts` | `users/cleanup` | Gen 1 Auth deletion, europe-west3, 1 GiB, 540 seconds, retries enabled |
 
 Renewal and stale-customer callables use the same lightweight CORS/App Check policy as linking and claim restoration. Subscription updates and enforcement retain their existing provider lifecycle dependencies. Account cleanup retains its provider dependencies, OAuth grant revocation and marketing-recipient removal; the import check permits only the three required MCP/marketing implementation modules. Its existing 1 GiB allocation remains unchanged. Isolation removes full-backend discovery from these runtime imports; it does not make every owner module equally small or change handler execution.
 

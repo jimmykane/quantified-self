@@ -173,7 +173,7 @@ export async function testPartner({ local, src, db, a, b }) {
     assert.ok(!changed.has(workoutKey));
     const auth = { Authorization: 'Bearer ' + await demoIdToken(a.account) };
 
-    const upload = await fetchDemoJson('functions', '/' + demoProject + '/europe-west2/uploadActivity', {
+    const upload = await fetchDemoJson('functions', '/' + demoProject + '/europe-west3/uploadActivity', {
       method: 'POST', headers: { ...auth, 'Content-Type': 'application/octet-stream',
         'X-File-Extension': 'gpx', 'X-Original-Filename': 'Demo recording.gpx' },
       body: buildDemoGpx(rest + 36000000),
