@@ -233,10 +233,8 @@ export async function enqueueActivitySyncQueueItem(
             ? Math.max(Date.now(), previousDateCreated + 1)
             : Date.now();
 
-        // Even a legacy replacement must retire deliveries whose payload has no queue creation timestamp.
-        const recoveryGeneration = existingSnapshot.exists
-            ? (Number(existingSnapshot.data()?.dispatchRecoveryGeneration) || 0) + 1
-            : 0;
+        // Bind all new incarnations, including recreation after the previous row was removed.
+        const recoveryGeneration = (Number(existingSnapshot.exists ? existingSnapshot.data()?.dispatchRecoveryGeneration : 0) || 0) + 1;
 
         const queueItem: ActivitySyncQueueItemInterface = {
             id: queueItemId,
@@ -246,6 +244,7 @@ export async function enqueueActivitySyncQueueItem(
             totalRetryCount: 0,
             errors: [],
             dispatchedToCloudTask: null,
+            dispatchRecoveryGeneration: recoveryGeneration,
             expireAt: getExpireAtTimestamp(params.sendBatchID ? TTL_CONFIG.ACTIVITY_SEND_QUEUE_IN_DAYS : TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
             routeId: params.routeId,
             sourceServiceName: params.sourceServiceName,
@@ -259,8 +258,6 @@ export async function enqueueActivitySyncQueueItem(
             outboundFingerprintID: null,
             ...(params.sendBatchID ? { sendBatchID: params.sendBatchID, sendRowID: params.sendRowID, destinationPinnedProviderUserID: params.destinationPinnedProviderUserID } : {}),
         };
-
-        if (recoveryGeneration) queueItem.dispatchRecoveryGeneration = recoveryGeneration;
 
         transaction.set(queueDocRef, queueItem);
 

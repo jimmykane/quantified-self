@@ -414,9 +414,9 @@ A genuine live task retains its retry chain. The generation guards stale deliver
 is carried through COROS and Wahoo delayed polls. The executing delayed task timestamp
 is recorded in existing guarded provider and retry transitions, independently of its
 next poll deadline. Reconciliation checks this identity when a transient error clears
-the deadline and leaves the task on native transport backoff. Explicit Send reopening and
-queue replacement advance the generation along with the new creation timestamp, fencing
-legacy task deliveries. Failed recovery enqueues restore the
+the deadline and leaves the task on native transport backoff. New queue admissions bind
+the creation timestamp and an initial generation. Explicit Send reopening and queue
+replacement advance the generation, fencing legacy task deliveries even after recreation. Failed recovery enqueues restore the
 prior dispatch eligibility while preserving the newer generation and provider claim.
 The existing 30-minute schedule, two-hour stale threshold, retry budgets and monitoring
 metrics cover the recovery path. The `Recovered missing task` operational log identifies
