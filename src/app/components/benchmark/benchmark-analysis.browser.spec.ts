@@ -411,3 +411,134 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     expect(await evaluate(`document.querySelector('app-benchmark-report') === null`)).toBe(true);
   }, { spaRoutes: true });
 }, 120_000);
+
+
+it('returns from analysis and benchmark routes to their comparison before the list, including Android Back and reload', async () => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    const eventPath = '/user/synthetic-owner/event/synthetic-comparison';
+    const reportPath = eventPath + '/benchmark';
+    const analysisPath = reportPath + '/analysis';
+    const listPath = '/activities';
+
+    async function expectRoute(path: string) {
+      await waitFor(async () => await evaluate('location.pathname') === path, `route ${path}`);
+    }
+
+    async function click(selector: string) {
+      const target = await waitFor(() => evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element) return null;
+        element.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const bounds = element.getBoundingClientRect();
+        return bounds.width && bounds.height ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 } : null;
+      })()`), selector);
+
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
+    }
+
+    async function androidBack() {
+      // Match the native committed Back callback: give the overlay the first opportunity to consume it.
+      await evaluate(`(() => {
+        if (window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))) history.back();
+      })()`);
+    }
+
+    async function loadAnalysis() {
+      await waitFor(() => evaluate(`document.body.dataset.analysisStage === 'load'`), 'initial analysis load');
+      await evaluate(`document.dispatchEvent(new CustomEvent('benchmark-fixture-continue', { detail: 'ok' }))`);
+      await waitFor(() => evaluate(`!!document.querySelector('.analysis-controls mat-select')`), 'analysis recording selector');
+    }
+
+    async function previousRoute(expected: string) {
+      const history = await send('Page.getNavigationHistory');
+      expect(new URL(history.entries[history.currentIndex - 1].url).pathname).toBe(expected);
+    }
+
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await expectRoute(listPath);
+    await click('#open-event');
+    await expectRoute(eventPath);
+    await click('.event-ai-analysis-mobile button');
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await previousRoute(eventPath);
+    await click('.analysis-controls mat-select');
+    await waitFor(() => evaluate(`!!document.querySelector('[role="listbox"]')`), 'Android recording overlay');
+    await androidBack();
+    await waitFor(() => evaluate(`!document.querySelector('[role="listbox"]')`), 'Android Back dismisses overlay');
+    await expectRoute(analysisPath);
+    await androidBack();
+    await expectRoute(eventPath);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // A slow activated shortcut must retain its event parent even after transient activation expires.
+    await evaluate(`document.body.dataset.delayReportNavigation = 'true'`);
+    await click('#open-analysis');
+    await expectRoute(analysisPath);
+    expect(await evaluate('document.body.dataset.reportActivationStarted')).toBe('true');
+    expect(await evaluate('document.body.dataset.reportActivationFinished')).toBe('false');
+    await loadAnalysis();
+    await previousRoute(eventPath);
+    await click('a[mat-tab-link]:first-child');
+    await expectRoute(reportPath);
+    await androidBack();
+    await expectRoute(analysisPath);
+    await click('a[mat-tab-link]:first-child');
+    await expectRoute(reportPath);
+    await click('a[mat-tab-link]:last-child');
+    await expectRoute(analysisPath);
+    await click('app-page-header a[pageHeaderContext]');
+    await expectRoute(eventPath);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // A direct link loads a fresh document. Without user activation its real referring entry must
+    // remain the immediate predecessor, so Chromium's browser UI has no injected entry to skip.
+    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await expectRoute(listPath);
+    const referrer = await send('Page.getNavigationHistory');
+    await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
+    await previousRoute(listPath);
+    const beforeReload = await send('Page.getNavigationHistory');
+    expect(beforeReload.currentIndex).toBe(referrer.currentIndex + 1);
+    await send('Page.reload');
+    await loadAnalysis();
+    expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
+    await previousRoute(listPath);
+    const afterReload = await send('Page.getNavigationHistory');
+    expect(afterReload.currentIndex).toBe(beforeReload.currentIndex);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // A programmatic, unactivated shortcut also preserves the real referring entry.
+    await send('Page.navigate', { url: new URL(listPath.slice(1), url).href });
+    await waitFor(() => evaluate(`!!document.querySelector('#open-analysis')`), 'fresh comparison list');
+    expect(await evaluate('navigator.userActivation.hasBeenActive')).toBe(false);
+    await evaluate(`document.querySelector('#open-analysis').click()`);
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await previousRoute(listPath);
+    await androidBack();
+    await expectRoute(listPath);
+
+    // Event details remains a direct parent action from a fresh link even after viewing both tabs.
+    await send('Page.navigate', { url: new URL(analysisPath.slice(1), url).href });
+    await expectRoute(analysisPath);
+    await loadAnalysis();
+    await click('a[mat-tab-link]:first-child');
+    await expectRoute(reportPath);
+    await click('a[mat-tab-link]:last-child');
+    await expectRoute(analysisPath);
+    await click('app-page-header a[pageHeaderContext]');
+    await expectRoute(eventPath);
+    await androidBack();
+    await expectRoute(listPath);
+    expect(await evaluate('document.body.dataset.generations')).toBe('0');
+  }, { spaRoutes: true });
+}, 90_000);

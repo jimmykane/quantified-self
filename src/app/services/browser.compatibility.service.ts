@@ -6,6 +6,10 @@ import { AppWindowService } from './app.window.service';
     providedIn: 'root'
 })
 export class BrowserCompatibilityService {
+    public static hasTransientUserActivation(): boolean {
+        return globalThis.navigator?.userActivation?.isActive === true;
+    }
+
     public static checkAbortControllerSupport(): boolean {
         return typeof AbortController === 'function';
     }

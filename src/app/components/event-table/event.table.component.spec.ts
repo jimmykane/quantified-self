@@ -15,6 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
+import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppEventMergeService, EventMergeError } from '../../services/app.event-merge.service';
 import { AppUserService } from '../../services/app.user.service';
@@ -371,10 +372,16 @@ describe('EventTableComponent', () => {
         const selection = vi.spyOn(flow, 'openBenchmarkSelectionDialog').mockResolvedValue(undefined);
         const report = vi.spyOn(flow, 'openBenchmarkReport').mockResolvedValue(undefined);
         const event = { toJSON: () => ({}), getActivities: () => [], benchmarkResults: saved ? { pair: { referenceId: 'ref', testId: 'test' } } : {} } as any;
-        await component.openBenchmarkFlow({ stopPropagation: vi.fn(), preventDefault: vi.fn() } as any, event);
-        expect(saved ? report : selection).toHaveBeenCalledWith(expect.objectContaining({
-            event, hydrateStreamsForGeneration: true,
-        }));
+        const activation = vi.spyOn(BrowserCompatibilityService, 'hasTransientUserActivation').mockReturnValue(true);
+        // SAFETY: this test click only uses stopPropagation and preventDefault.
+        const work = component.openBenchmarkFlow({ stopPropagation: vi.fn(), preventDefault: vi.fn() } as any, event);
+        activation.mockReturnValue(false);
+        await work;
+
+        const config = expect.objectContaining({ event, hydrateStreamsForGeneration: true });
+
+        if (saved) expect(report).toHaveBeenCalledWith(config, true);
+        else expect(selection).toHaveBeenCalledWith(config);
     });
 
     it.each(['owner', 'account'])('abandons a summary benchmark read after its %s changes', async changed => {
