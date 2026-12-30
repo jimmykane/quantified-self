@@ -141,6 +141,8 @@ interface RecoveryCandidate {
     recoveryGeneration: number;
     recoveryAttemptAt: number | null;
     activeTaskTimestamp: number | null;
+    retryCount: number;
+    totalRetryCount: number;
 }
 
 function isCurrentRecoveryCandidate(current: admin.firestore.DocumentData, candidate: RecoveryCandidate): boolean {
@@ -150,7 +152,9 @@ function isCurrentRecoveryCandidate(current: admin.firestore.DocumentData, candi
         && toDispatchTimestamp(current.providerOperationStartedAt) === candidate.providerOperationStartedAt
         && (current.dispatchRecoveryGeneration ?? 0) === candidate.recoveryGeneration
         && toDispatchTimestamp(current.activitySyncRecoveryAttemptAt) === candidate.recoveryAttemptAt
-        && toDispatchTimestamp(current.activitySyncActiveTaskTimestamp) === candidate.activeTaskTimestamp;
+        && toDispatchTimestamp(current.activitySyncActiveTaskTimestamp) === candidate.activeTaskTimestamp
+        && Number(current.retryCount ?? 0) === candidate.retryCount
+        && Number(current.totalRetryCount ?? 0) === candidate.totalRetryCount;
 }
 
 interface ActivitySyncDispatchTransport {
@@ -355,6 +359,8 @@ export async function reconcileActivitySyncQueueDispatches(
                 recoveryGeneration,
                 recoveryAttemptAt,
                 activeTaskTimestamp,
+                retryCount: Number(data.retryCount ?? 0),
+                totalRetryCount: Number(data.totalRetryCount ?? 0),
                 dateCreated: toDateCreatedTimestamp(data.dateCreated),
                 userID: toUserID(data.userID),
             };

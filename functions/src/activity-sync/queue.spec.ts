@@ -252,6 +252,33 @@ describe('activity-sync/queue', () => {
     expect(mockTransactionGet).toHaveBeenCalledTimes(2);
   });
 
+  it('does not stamp a dispatch marker after an initial task commits a retry', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1700000000000);
+    mockTransactionGet
+      .mockResolvedValueOnce({ exists: false })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ processed: false, dispatchedToCloudTask: null, dateCreated: 1700000000000,
+          dispatchRecoveryGeneration: 1, retryCount: 1, totalRetryCount: 1 }),
+      });
+
+    const result = await enqueueActivitySyncQueueItem({
+      routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
+      sourceServiceName: ServiceNames.GarminAPI,
+      destinationServiceName: ServiceNames.SuuntoApp,
+      userID: 'user-1',
+      eventID: 'event-1',
+      originalFile: { path: 'p.fit', extension: 'fit' },
+      manual: false,
+    });
+
+    expect(result.enqueued).toBe(true);
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledOnce();
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockTransactionGet).toHaveBeenCalledTimes(2);
+  });
+
   it('returns already_pending when queue item exists and is not processed', async () => {
     mockTransactionGet.mockResolvedValueOnce({
       exists: true,

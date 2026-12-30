@@ -416,8 +416,11 @@ is recorded in existing guarded provider and retry transitions, independently of
 next poll deadline. Reconciliation checks this identity when a transient error clears
 the deadline and leaves the task on native transport backoff. New queue admissions bind
 the creation timestamp and an initial generation. Explicit Send reopening and queue
-replacement advance the generation, fencing legacy task deliveries even after recreation. Failed recovery enqueues restore the
-prior dispatch eligibility while preserving the newer generation and provider claim.
+replacement advance the generation, fencing legacy task deliveries even after recreation.
+Recovery reservations and dispatch markers also compare both observed retry counters,
+so an initial task that commits a retry during a liveness lookup or before the marker
+is written retains its native backoff. Failed recovery enqueues restore the prior dispatch
+eligibility while preserving the newer generation and provider claim.
 The existing 30-minute schedule, two-hour stale threshold, retry budgets and monitoring
 metrics cover the recovery path. The `Recovered missing task` operational log identifies
 successful recovery enqueues; a recovery enqueue with no live task contributes to the

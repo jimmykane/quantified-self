@@ -192,6 +192,39 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         expect(state.upload).not.toHaveBeenCalled();
     });
 
+    it('does not supersede an initial task that commits a retry while reconciliation is checking liveness', async () => {
+        const now = Date.now();
+
+        const original = await seed(false, { dateCreated: now - 60_000, dispatchedToCloudTask: null,
+            dispatchRecoveryGeneration: 1, retryCount: 0, totalRetryCount: 0, errors: [] });
+
+        await cooldownRef().update({ notBeforeMs: now - 1 });
+        state.download.mockRejectedValueOnce(Object.assign(new Error('Synthetic transient source read failure'), { code: 'unavailable' }));
+        let retryResult: QueueResult | undefined;
+
+        state.taskExists.mockImplementationOnce(async () => {
+            retryResult = await processActivitySyncQueueItem(original);
+
+            return false;
+        });
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 1 };
+
+        await expect(reconcileActivitySyncQueueDispatches(now, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect(retryResult).toBe(QueueResult.RetryIncremented);
+        const retrying = await readItem();
+
+        expect(retrying).toMatchObject({ processed: false, dispatchedToCloudTask: null, providerOperationStartedAt: null,
+            dispatchRecoveryGeneration: 1, retryCount: 1, totalRetryCount: 1 });
+        expect(retrying.activitySyncActiveTaskTimestamp).toBeUndefined();
+        state.taskExists.mockResolvedValueOnce(true);
+        await expect(reconcileActivitySyncQueueDispatches(now + 30 * 60_000, undefined, transport)).resolves.toMatchObject({ dispatched: 0 });
+        expect(state.taskExists).toHaveBeenCalledTimes(2);
+        expect(state.taskExists).toHaveBeenLastCalledWith(queueId, original.dateCreated, 1);
+        expect(state.enqueue).not.toHaveBeenCalled();
+        expect(state.upload).not.toHaveBeenCalled();
+    });
+
     it('converges ten concurrent deliveries on one saved deadline and deterministic task identity', async () => {
         const item = await seed(true);
         const results = await Promise.allSettled(Array.from({ length: 10 }, () => processActivitySyncQueueItem({ ...item })));

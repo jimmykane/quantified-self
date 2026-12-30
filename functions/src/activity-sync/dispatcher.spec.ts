@@ -545,6 +545,25 @@ describe('activity-sync/dispatcher', () => {
     expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
   });
 
+  it.each([{ retryCount: 1, totalRetryCount: 1 }, { retryCount: 0, totalRetryCount: 1 }])('does not replace an initial task that commits retry state during its missing-task lookup: %j', async retryState => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData, update } = recoveryRow(nowMs, { dispatchedToCloudTask: null, dispatchRecoveryGeneration: 1, retryCount: 0, totalRetryCount: 0 });
+    mockActivitySyncTaskExists.mockImplementationOnce(async () => {
+      Object.assign(currentData, retryState);
+
+      return false;
+    });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(currentData).toMatchObject({ dispatchRecoveryGeneration: 1, dispatchedToCloudTask: null, ...retryState });
+
+    mockActivitySyncTaskExists.mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 30 * 60 * 1000)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenLastCalledWith('recovery-item', 101, 1);
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
   it('reserves only one generation for concurrent dispatchers reading the same stale snapshot', async () => {
     const nowMs = 1_700_000_000_000;
     const { doc, currentData, update } = recoveryRow(nowMs);

@@ -52,6 +52,8 @@ interface QueueInsertDecision {
     dateCreated?: number;
     shouldDispatchExisting?: boolean;
     recoveryGeneration?: number;
+    retryCount?: number;
+    totalRetryCount?: number;
 }
 
 async function deleteQueueDocAfterDeletionGuard(
@@ -109,19 +111,20 @@ async function markActivitySyncQueueItemDispatchedIfUserActive(
     queueItemId: string,
     userID: string,
     phase: string,
-    expectedDateCreated: number,
-    expectedRecoveryGeneration = 0,
+    decision: QueueInsertDecision,
 ): Promise<QueueDispatchMarkerResult> {
     return markQueueItemDispatchedIfUserActive({
         queueItemDocument: queueDocRef,
         queueItemId,
         userID,
         phase,
-        dispatchedAtMs: Math.max(Date.now(), expectedDateCreated),
+        dispatchedAtMs: Math.max(Date.now(), decision.dateCreated || 0),
         logPrefix: 'ActivitySync',
         isCurrent: currentQueueItem => currentQueueItem.processed !== true
-            && Number(currentQueueItem.dateCreated) === expectedDateCreated
-            && (currentQueueItem.dispatchRecoveryGeneration ?? 0) === expectedRecoveryGeneration
+            && Number(currentQueueItem.dateCreated) === decision.dateCreated
+            && (currentQueueItem.dispatchRecoveryGeneration ?? 0) === (decision.recoveryGeneration ?? 0)
+            && Number(currentQueueItem.retryCount ?? 0) === (decision.retryCount ?? 0)
+            && Number(currentQueueItem.totalRetryCount ?? 0) === (decision.totalRetryCount ?? 0)
             && currentQueueItem.activitySyncActiveTaskTimestamp == null
             && (currentQueueItem.dispatchedToCloudTask === null
                 || currentQueueItem.dispatchedToCloudTask === undefined),
@@ -201,6 +204,8 @@ export async function enqueueActivitySyncQueueItem(
                         dateCreated: Number(existingData.dateCreated) || Date.now(),
                         shouldDispatchExisting: existingData.dispatchedToCloudTask == null && existingData.activitySyncActiveTaskTimestamp == null,
                         recoveryGeneration: existingData.dispatchRecoveryGeneration,
+                        retryCount: Number(existingData.retryCount ?? 0),
+                        totalRetryCount: Number(existingData.totalRetryCount ?? 0),
                     };
                 }
             }
@@ -300,8 +305,7 @@ export async function enqueueActivitySyncQueueItem(
                 queueItemId,
                 params.userID,
                 'activity_sync_queue_mark_new_dispatched',
-                decision.dateCreated || 0,
-                decision.recoveryGeneration,
+                decision,
             );
 
             if (markerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {
@@ -338,8 +342,7 @@ export async function enqueueActivitySyncQueueItem(
                 queueItemId,
                 params.userID,
                 'activity_sync_queue_mark_existing_dispatched',
-                decision.dateCreated || 0,
-                decision.recoveryGeneration,
+                decision,
             );
 
             if (markerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {
