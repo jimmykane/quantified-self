@@ -93,6 +93,23 @@ describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Stora
         });
     }
 
+    it('limits private demo originals to the ready owner before expiry', async () => {
+        await seedEventPrivacy('private');
+        await seedFile(filePath, 'private');
+        const original = storageForUser(userId).ref(filePath);
+
+        const set = (state: string, expires: number) => testEnv.withSecurityRulesDisabled(context =>
+            context.firestore().doc('users/' + userId).set({ demoAccount: { state, expires } }));
+
+        await set('ready', Date.now() + 60000);
+        await assertSucceeds(original.getMetadata());
+        await assertFails(storageForUser('someone-else').ref(filePath).getMetadata());
+        await set('writing', Date.now() + 60000);
+        await assertFails(original.getMetadata());
+        await set('ready', Date.now() - 1);
+        await assertFails(original.getMetadata());
+    });
+
     it('allows owners to read their own event source files', async () => {
         await seedFile(filePath, 'private');
 

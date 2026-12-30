@@ -5,9 +5,24 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.admin == true;
     }
 
+    function isRegularAccount(uid) {
+      let path = /databases/$(database)/documents/users/$(uid);
+      return !exists(path) || !('demoAccount' in get(path).data);
+    }
+
+    function hasDemoAccess(uid) {
+      let path = /databases/$(database)/documents/users/$(uid);
+      return isRegularAccount(uid) || (get(path).data.demoAccount.expires > request.time.toMillis()
+        && get(path).data.demoAccount.state == 'ready');
+    }
+
     // Existing client sessions can outlive the deletion request. Fence every
     // owner write until the server's retained deletion marker expires.
     function mayWriteAccount(userID) {
+      return mayUpdateAccount(userID) && isRegularAccount(userID);
+    }
+
+    function mayUpdateAccount(userID) {
       let tombstonePath = /databases/$(database)/documents/userDeletionTombstones/$(userID);
       return request.auth != null && request.auth.uid == userID
         && (!exists(tombstonePath)
@@ -22,6 +37,12 @@ service cloud.firestore {
       function isOwner() {
         return request.auth != null && request.auth.uid == userID;
       }
+
+      function canReadSources() {
+        return isOwner() && hasDemoAccess(userID);
+      }
+
+      match /demoProvisioning/{document=**} { allow read, write: if false; }
 
       function isValidEventTagName(tag) {
         return tag is string
@@ -38,14 +59,14 @@ service cloud.firestore {
 
       allow read: if isOwner();
       allow create: if mayWriteAccount(userID)
-        && !request.resource.data.keys().hasAny(['complimentaryProUntil', 'basicRetirementCompleted'])
+        && !request.resource.data.keys().hasAny(['complimentaryProUntil', 'basicRetirementCompleted', 'demoAccount', 'demoWakeAt'])
         && (
           !('creationDate' in request.resource.data)
           || request.resource.data.creationDate is timestamp
         );
       allow update: if mayWriteAccount(userID)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'creationDate', 'complimentaryProUntil', 'basicRetirementCompleted'
+          'creationDate', 'complimentaryProUntil', 'basicRetirementCompleted', 'demoAccount', 'demoWakeAt'
         ]);
       allow delete: if false;
       
@@ -169,6 +190,12 @@ service cloud.firestore {
         }
 
         allow create: if mayWriteAccount(userID) && isValidLegalAgreement();
+
+        // Demo owners can still withdraw optional consents without changing the required agreements.
+        allow update: if mayUpdateAccount(userID) && !isRegularAccount(userID)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedTrackingPolicy', 'acceptedMarketingPolicy'])
+          && request.resource.data.get('acceptedTrackingPolicy', false) == false
+          && request.resource.data.get('acceptedMarketingPolicy', false) == false;
         
         allow update: if mayWriteAccount(userID)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -367,6 +394,7 @@ service cloud.firestore {
 
           function serverOwnedEventFields() {
             return [
+              'syntheticDemo',
               'originalFile',
               'originalFiles',
               'isMerge',
@@ -417,8 +445,8 @@ service cloud.firestore {
                 || isValidEventTagList(request.resource.data.benchmarkReviewTags));
           }
 
-          allow get: if isOwner() || isPublicEvent();
-          allow list: if isOwner();
+          allow get: if canReadSources() || isPublicEvent();
+          allow list: if canReadSources();
           allow create: if false;
           allow update: if mayWriteAccount(userID)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOwnedEventFields())
@@ -459,7 +487,7 @@ service cloud.firestore {
                       && (!(key in data.controls) || validControl(key, data.controls[key], legs, !('legs' in before))))
                     || (key == null && data.controls == oldControls));
               }
-              allow read: if isOwner();
+              allow read: if canReadSources();
               allow create: if isOwner() && mayCreateEventTagCatalogEntry()
                 && exists(/databases/$(database)/documents/users/$(userID)/events/$(eventID))
                 && request.resource.data.keys().hasOnly(['version', 'revision', 'excluded', 'controls', 'updatedAt', 'editedLegKey', 'resetUnmatched'])
@@ -476,12 +504,12 @@ service cloud.firestore {
               allow read, write: if false;
             }
             match /metaData/processing {
-              allow read: if request.auth.uid == userID;
+              allow read: if canReadSources();
               // Processing metadata is server-owned (Cloud Functions/Admin SDK only).
               allow write: if false;
             }
             match /metaData/{document=**} {
-              allow read: if request.auth.uid == userID;
+              allow read: if canReadSources();
             }
 
           }
@@ -489,6 +517,7 @@ service cloud.firestore {
         match /routes/{routeID} {
           function serverOwnedRouteFields() {
             return [
+              'syntheticDemo',
               'id',
               'userID',
               'originalFile',
@@ -521,7 +550,7 @@ service cloud.firestore {
               && request.resource.data.name.size() <= 120;
           }
 
-          allow read: if request.auth.uid == userID;
+          allow read: if canReadSources();
           allow create: if false;
           allow update: if mayWriteAccount(userID)
             && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOwnedRouteFields())
@@ -529,11 +558,11 @@ service cloud.firestore {
           allow delete: if mayWriteAccount(userID);
 
           match /metaData/processing {
-            allow read: if request.auth.uid == userID;
+            allow read: if canReadSources();
             allow write: if false;
           }
           match /metaData/{document=**} {
-            allow read: if request.auth.uid == userID;
+            allow read: if canReadSources();
           }
         }
           
@@ -555,7 +584,7 @@ service cloud.firestore {
               );
             }
 
-            allow read: if request.auth.uid == userID || parentEventIsPublic(resource.data);
+            allow read: if canReadSources() || parentEventIsPublic(resource.data);
             allow create: if false;
             allow delete: if false;
             allow update: if mayWriteAccount(userID)
@@ -564,11 +593,11 @@ service cloud.firestore {
           }
 
         match /meta/{document=**} {
-          allow read: if request.auth.uid == userID;
+          allow read: if canReadSources();
         }
 
         match /derivedMetrics/{document=**} {
-          allow read: if request.auth.uid == userID;
+          allow read: if canReadSources();
           allow write: if false;
         }
 
@@ -589,7 +618,7 @@ service cloud.firestore {
             : {'revision': 0, 'goalCount': 0};
         }
         match /trainingGoalState/{stateID} {
-          allow read: if isOwner() && stateID == 'current';
+          allow read: if canReadSources() && stateID == 'current';
           allow create, update: if isOwner() && stateID == 'current' && mayWriteAccount(userID)
             && exists(/databases/$(database)/documents/users/$(userID))
             && request.resource.data.keys().hasAll(['schemaVersion', 'revision', 'goalCount', 'lastGoalId'])
@@ -639,8 +668,8 @@ service cloud.firestore {
             let state = getAfter(/databases/$(database)/documents/users/$(userID)/trainingGoalState/current).data;
             return state.revision == goalStateBefore().revision + 1 && state.lastGoalId == goalID;
           }
-          allow get: if isOwner();
-          allow list: if isOwner() && request.query.limit != null && request.query.limit <= 201;
+          allow get: if canReadSources();
+          allow list: if canReadSources() && request.query.limit != null && request.query.limit <= 201;
           allow create: if isOwner() && mayWriteAccount(userID) && exists(/databases/$(database)/documents/users/$(userID))
             && validGoal() && stateChanged() && request.resource.data.revision == 1
             && (request.resource.data.planId == null || exists(/databases/$(database)/documents/users/$(userID)/trainingPlans/$(request.resource.data.planId)));
@@ -668,8 +697,8 @@ service cloud.firestore {
               && value.schemaVersion == 1 && value.localDate == localDate && value.isRestDay is bool
               && value.revision is int && value.revision > 0 && value.revision <= 9007199254740991;
           }
-          allow get: if isOwner();
-          allow list: if isOwner() && request.query.limit != null && request.query.limit <= 367;
+          allow get: if canReadSources();
+          allow list: if canReadSources() && request.query.limit != null && request.query.limit <= 367;
           allow create: if isOwner() && exists(/databases/$(database)/documents/users/$(userID)) && mayWriteAccount(userID) && validRestDay()
             && request.resource.data.revision == 1;
           allow update: if isOwner() && exists(/databases/$(database)/documents/users/$(userID)) && mayWriteAccount(userID) && validRestDay()
@@ -682,14 +711,14 @@ service cloud.firestore {
         // but every mutation is fenced and validated by App Check callables.
         // Nested revisions, receipts, and deletion locks remain server-only.
         match /trainingPlanState/{stateID} {
-          allow read: if isOwner() && stateID == 'current';
+          allow read: if canReadSources() && stateID == 'current';
           allow write: if false;
 
           // A staged full-prescription restore temporarily hides workout roots.
           // This leaf lets current clients pause and restart their listeners
           // without exposing the internal lock, request, or history payloads.
           match /availability/{availabilityID} {
-            allow get: if isOwner() && stateID == 'current' && availabilityID == 'restore';
+            allow get: if canReadSources() && stateID == 'current' && availabilityID == 'restore';
             allow list, write: if false;
           }
 
@@ -699,7 +728,7 @@ service cloud.firestore {
         }
 
         match /trainingPlans/{planID} {
-          allow read: if isOwner();
+          allow read: if canReadSources();
           allow write: if false;
 
           match /{document=**} {
@@ -708,7 +737,7 @@ service cloud.firestore {
         }
 
         match /workoutLibrary/{itemID} {
-          allow read: if isOwner();
+          allow read: if canReadSources();
           allow write: if false;
 
           match /{document=**} {
@@ -717,13 +746,13 @@ service cloud.firestore {
         }
 
         match /scheduledWorkouts/{workoutID} {
-          allow read: if isOwner() && !exists(/databases/$(database)/documents/users/$(userID)/trainingPlanState/current/planDeletionLocks/_bulk_restore);
+          allow read: if canReadSources() && !exists(/databases/$(database)/documents/users/$(userID)/trainingPlanState/current/planDeletionLocks/_bulk_restore);
           allow write: if false;
 
           // Full strength prescription is owner-readable. Only the server may
           // derive and persist its V1 workout projection and companion together.
           match /strengthDetails/{detailsID} {
-            allow read: if isOwner() && detailsID == 'current'
+            allow read: if canReadSources() && detailsID == 'current'
               && !exists(/databases/$(database)/documents/users/$(userID)/trainingPlanState/current/planDeletionLocks/_bulk_restore);
             allow write: if false;
           }
@@ -736,7 +765,7 @@ service cloud.firestore {
         // Safe activity-link projections are owner-readable. Source identifiers,
         // account bindings, evidence and reverse uniqueness records stay private.
         match /trainingWorkoutCompletions/{workoutID} {
-          allow read: if isOwner();
+          allow read: if canReadSources();
           allow write: if false;
         }
         match /trainingActivityCompletionLinks/{document=**} {
@@ -745,15 +774,15 @@ service cloud.firestore {
 
         // Owner-visible delivery projections only; consent and all writes require the focused callables.
         match /trainingDeliverySettings/{settingID} {
-          allow read: if isOwner();
+          allow read: if canReadSources();
           allow write: if false;
         }
         match /trainingDeliveryStatuses/{deliveryID} {
-          allow read: if isOwner();
+          allow read: if canReadSources();
           allow write: if false;
         }
         match /trainingDeliveryVerifications/{deliveryID} {
-          allow read: if isOwner();
+          allow read: if canReadSources();
           allow write: if false;
         }
         match /trainingProviderCapacity/{document=**} { allow read, write: if false; }
@@ -764,12 +793,12 @@ service cloud.firestore {
         match /trainingMcpLibraryProposals/{document=**} { allow read, write: if false; }
 
         match /sleepSessions/{sleepSessionID} {
-          allow read: if request.auth.uid == userID;
+          allow read: if canReadSources();
           allow write: if false;
         }
 
         match /sleepSyncState/{providerID} {
-          allow read: if request.auth.uid == userID;
+          allow read: if canReadSources();
           allow write: if false;
         }
 
@@ -781,8 +810,8 @@ service cloud.firestore {
 
         // Private calendar context. Permanent leaves; all mutations use guarded callables.
         match /timelineNotes/{noteID} {
-          allow get: if isOwner();
-          allow list: if isOwner() && request.query.limit != null && request.query.limit <= 65;
+          allow get: if canReadSources();
+          allow list: if canReadSources() && request.query.limit != null && request.query.limit <= 65;
           allow write: if false;
         }
         match /timelineNoteDeletions/{document=**} {
@@ -792,8 +821,8 @@ service cloud.firestore {
         // Unified health source records are private owner-readable, server-written data.
         // List reads must carry the public page limit plus one look-ahead document.
         match /healthSourceRecords/{sourceRecordID} {
-          allow get: if isOwner();
-          allow list: if isOwner()
+          allow get: if canReadSources();
+          allow list: if canReadSources()
             && request.query.limit != null
             && request.query.limit <= 33;
           allow write: if false;
@@ -802,16 +831,16 @@ service cloud.firestore {
         // Sample chunks are permanent leaf documents. Nested documents are not
         // matched, preserving the writer's document-only stale-chunk delete invariant.
         match /healthSampleChunks/{chunkID} {
-          allow get: if isOwner();
-          allow list: if isOwner()
+          allow get: if canReadSources();
+          allow list: if canReadSources()
             && request.query.limit != null
             && request.query.limit <= 9;
           allow write: if false;
         }
 
         match /healthSyncState/{providerID} {
-          allow get: if isOwner();
-          allow list: if isOwner()
+          allow get: if canReadSources();
+          allow list: if canReadSources()
             && request.query.limit != null
             && request.query.limit <= 6;
           allow write: if false;
@@ -972,7 +1001,7 @@ service cloud.firestore {
           let price = get(/databases/$(database)/documents/stripeBillingPrices/$(data.price)).data;
           let product = get(/databases/$(database)/documents/products/$(price.product)).data;
           let tombstone = /databases/$(database)/documents/userDeletionTombstones/$(userID);
-          return control.requestsEnabled == true
+          return control.requestsEnabled == true && isRegularAccount(userID)
             && exists(/databases/$(database)/documents/users/$(userID))
             && (!exists(tombstone) || (get(tombstone).data.get('expireAt', null) is timestamp
               && get(tombstone).data.expireAt <= request.time))

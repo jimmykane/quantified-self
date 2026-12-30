@@ -16,6 +16,7 @@ export function getContentAddressedOriginalPath(path: string, data: Buffer | Uin
 export async function saveChecksummedStorageFile(
     file: Pick<File, 'save'>,
     data: Buffer | Uint8Array | string,
+    createOnly = false,
 ): Promise<void> {
     // Keep Storage lazy: shared callers also serve functions which never upload.
     const { CRC32C } = await import('@google-cloud/storage');
@@ -27,8 +28,12 @@ export async function saveChecksummedStorageFile(
     const checksum = new CRC32C();
     checksum.update(bytes);
 
-    await file.save(bytes, {
+    const options: import('@google-cloud/storage').SaveOptions = {
         validation: 'crc32c',
         metadata: { crc32c: checksum.toString() },
-    });
+    };
+
+    if (createOnly) options.preconditionOpts = { ifGenerationMatch: 0 };
+
+    await file.save(bytes, options);
 }

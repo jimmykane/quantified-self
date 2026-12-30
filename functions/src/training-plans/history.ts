@@ -1,3 +1,4 @@
+import { canReadDemoSources } from '../../../shared/admin-demo';
 import * as admin from 'firebase-admin';
 import { gunzipSync } from 'node:zlib';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
@@ -386,7 +387,7 @@ function parseStandaloneRevision(value: unknown): StandaloneWorkoutRevisionDocum
 async function requireAvailableUser(db: admin.firestore.Firestore, uid: string): Promise<void> {
     const deletionGuard = await getUserDeletionGuardState(db, uid);
 
-    if (deletionGuard.shouldSkip) {
+    if (deletionGuard.shouldSkip || !canReadDemoSources(deletionGuard.demo)) {
         throw new TrainingScheduleMutationError(
             'failed-precondition',
             'This account is being deleted or is no longer available.',

@@ -18,6 +18,15 @@ const workflow = file => load(readFileSync(resolve(root, '.github/workflows', fi
 const testing = workflow('testing.yaml');
 const shared = workflow('_run-tests.yml');
 
+test('checks demo monitoring and runs the isolated Admin lifecycle once', () => {
+  const tests = Object.values(shared.jobs).flatMap(job => job.steps.filter(step => step.run?.includes('test:demo-account')));
+  assert.equal(tests.length, 1);
+  assert.ok(shared.jobs.rules_tests.steps.includes(tests[0]));
+  assert.ok(shared.jobs.rules_tests.steps.some(step => step.run === 'npm --prefix functions ci'));
+  assert.equal(tests[0].run, 'npm run test:demo-account -- --admin --core');
+  assert.ok(shared.jobs.unit_tests.steps.some(step => step.run === 'node --test tools/demo-account-monitoring/monitoring.test.mjs'));
+});
+
 test('paid model evaluation is manual and only exposes the evaluation key to the paid step', () => {
   const modelEvaluation = workflow('model-evaluation.yml');
   assert.deepEqual(Object.keys(modelEvaluation.on), ['workflow_dispatch']);

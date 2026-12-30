@@ -139,6 +139,27 @@ mat-action-list {
   font-size: var(--space-4);
 }
 
+.sidenav-settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto var(--qs-tap-min);
+}
+
+.sidenav-settings-row mat-divider {
+  align-self: center;
+  height: var(--space-6);
+}
+
+.sidenav-notifications {
+  --mat-menu-item-with-icon-leading-spacing: var(--space-3);
+  --mat-menu-item-with-icon-trailing-spacing: var(--space-3);
+  --mat-menu-item-spacing: 0;
+  min-height: var(--qs-tap-min);
+}
+
+.sidenav-notifications.active {
+  --mat-menu-item-icon-color: var(--mat-sys-primary);
+}
+
 [mat-menu-item].active {
   color: var(--mat-sys-primary);
   font-weight: 500;

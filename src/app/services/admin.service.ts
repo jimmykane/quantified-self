@@ -1,3 +1,4 @@
+import type { DemoAccount, DemoRequest, DemoResponse } from '@shared/admin-demo';
 import { inject, Injectable, EnvironmentInjector } from '@angular/core';
 import { Firestore } from 'app/firebase/firestore';
 import { from, Observable } from 'rxjs';
@@ -125,6 +126,7 @@ export interface GetTotalUserCountOptions {
 }
 
 export interface AdminUser {
+    demo?: DemoAccount;
     uid: string;
     email: string;
     displayName?: string;
@@ -163,7 +165,7 @@ export interface ListUsersParams {
     searchTerm?: string;
     sortField?: string;
     sortDirection?: 'asc' | 'desc';
-    filterService?: 'garmin' | 'suunto' | 'coros' | 'wahoo';
+    filterService?: 'garmin' | 'suunto' | 'coros' | 'wahoo' | 'demo';
 }
 
 export interface ListUsersResponse {
@@ -308,6 +310,10 @@ export class AdminService {
     private functionsService = inject(AppFunctionsService);
     private firestore = inject(Firestore);
     private injector = inject(EnvironmentInjector);
+
+    async demoAccounts(request: DemoRequest): Promise<DemoResponse> {
+        return (await this.functionsService.call<DemoRequest, DemoResponse>('manageDemoAccounts', request)).data;
+    }
 
     getUsers(params: ListUsersParams = {}): Observable<ListUsersResponse> {
         return from(this.functionsService.call<ListUsersParams, ListUsersResponse>('listUsers', {

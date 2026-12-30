@@ -1,3 +1,4 @@
+import { requireRegularAccount } from '../shared/demo-access';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -35,6 +36,8 @@ export const reprocessEvent = onCall({
   if (!eventId) {
     throw new HttpsError('invalid-argument', 'eventId is required.');
   }
+
+  await requireRegularAccount(userID);
 
   if (mode === 'correct_ascent' || mode === 'correct_elevation') {
     const data = request.data as ReprocessEventRequest;

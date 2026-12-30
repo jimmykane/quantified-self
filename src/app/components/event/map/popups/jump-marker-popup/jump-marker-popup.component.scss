@@ -11,7 +11,7 @@
 
 /* Override the broad host selector for value cells only */
 :host .value {
-    font-family: 'Barlow Condensed', 'Inter', sans-serif !important;
+    font-family: var(--qs-font-numeric-face), 'Inter', sans-serif !important;
 }
 
 .popup-container {
@@ -66,9 +66,9 @@
 }
 
 .close-btn mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
+    font-size: var(--qs-icon-size-lg);
+    width: var(--qs-icon-size-lg);
+    height: var(--qs-icon-size-lg);
 }
 
 .stats-grid {

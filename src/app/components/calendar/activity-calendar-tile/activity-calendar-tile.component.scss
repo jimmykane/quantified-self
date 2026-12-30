@@ -178,14 +178,14 @@ app-activity-calendar-grid {
 
 .calendar-period-totals-strip dt mat-icon {
   flex: none;
-  font-size: 16px;
-  height: 16px;
-  width: 16px;
+  font-size: var(--qs-icon-size-sm);
+  height: var(--qs-icon-size-sm);
+  width: var(--qs-icon-size-sm);
 }
 
 .calendar-period-totals-strip dd {
   margin: 3px 0 0;
-  font: 600 20px/23px 'Barlow Condensed', sans-serif;
+  font: 600 20px/23px var(--qs-font-numeric);
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
@@ -209,9 +209,9 @@ app-activity-calendar-grid {
   }
 
   .calendar-period-totals-strip dt mat-icon {
-    font-size: 14px;
-    height: 14px;
-    width: 14px;
+    font-size: var(--qs-icon-size-xs);
+    height: var(--qs-icon-size-xs);
+    width: var(--qs-icon-size-xs);
   }
 
   .calendar-period-totals-strip dd {

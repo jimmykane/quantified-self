@@ -340,6 +340,18 @@ describe('Assistant quota', () => {
     expect(fakeDb.getWriteCount()).toBe(writesAfterFirstRelease);
   });
 
+  it('blocks both new reservations and finalization when an account becomes a demo', async () => {
+    const reservation = await reserveAssistantQuotaForRequest('user-1');
+    const writes = fakeDb.getWriteCount();
+    fakeDb.seedDocument('users/user-1', { demoAccount: { state: 'ready' } });
+
+    await expect(reserveAssistantQuotaForRequest('user-1'))
+      .rejects.toMatchObject<HttpsError>({ code: 'permission-denied' });
+    await expect(finalizeAssistantQuotaReservation(reservation))
+      .rejects.toMatchObject<HttpsError>({ code: 'permission-denied' });
+    expect(fakeDb.getWriteCount()).toBe(writes);
+  });
+
   it('does not create or update quota state after account deletion starts', async () => {
     fakeDb.seedDocument('userDeletionTombstones/user-1', {
       expireAt: new Date('2026-03-20T12:00:00.000Z'),

@@ -10,6 +10,7 @@ import { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 import { ACTIVITY_SYNC_QUEUE_COLLECTION_NAME } from './constants';
 import { config } from '../config';
 import { enqueueActivitySyncTask, getCloudTaskQueueDepthForQueue } from '../utils';
+import { activitySyncTaskExists } from '../shared/cloud-tasks';
 import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
 import {
     PENDING_DISCONNECT_QUEUE_DISPATCH_MARKER,
@@ -18,6 +19,8 @@ import {
 import {
     markQueueItemDispatchedIfUserActive,
     QueueDispatchMarkerResult,
+    updateQueueItemIfUserActive,
+    QueueItemUserGuardedUpdateResult,
 } from '../queue/dispatch-marker';
 import {
     markQueueItemDeletedForUserCleanup,
@@ -128,13 +131,123 @@ async function shouldDispatchActivitySyncCandidate(
     }
 }
 
-export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), reportTaskDepth?: (depth: number) => void): Promise<{
+interface RecoveryCandidate {
+    doc: admin.firestore.QueryDocumentSnapshot;
+    dateCreated: number;
+    userID: string | null;
+    dispatchedToCloudTask: number | null;
+    isProviderOperationClaim: boolean;
+    providerOperationStartedAt: number | null;
+    recoveryGeneration: number;
+    recoveryAttemptAt: number | null;
+    activeTaskTimestamp: number | null;
+    retryCount: number;
+    totalRetryCount: number;
+}
+
+function isCurrentRecoveryCandidate(current: admin.firestore.DocumentData, candidate: RecoveryCandidate): boolean {
+    return current.processed !== true
+        && toDateCreatedTimestamp(current.dateCreated) === candidate.dateCreated
+        && toDispatchTimestamp(current.dispatchedToCloudTask) === candidate.dispatchedToCloudTask
+        && toDispatchTimestamp(current.providerOperationStartedAt) === candidate.providerOperationStartedAt
+        && (current.dispatchRecoveryGeneration ?? 0) === candidate.recoveryGeneration
+        && toDispatchTimestamp(current.activitySyncRecoveryAttemptAt) === candidate.recoveryAttemptAt
+        && toDispatchTimestamp(current.activitySyncActiveTaskTimestamp) === candidate.activeTaskTimestamp
+        && Number(current.retryCount ?? 0) === candidate.retryCount
+        && Number(current.totalRetryCount ?? 0) === candidate.totalRetryCount;
+}
+
+interface ActivitySyncDispatchTransport {
+    enqueue: typeof enqueueActivitySyncTask;
+    taskExists: typeof activitySyncTaskExists;
+    queueDepth: typeof getCloudTaskQueueDepthForQueue;
+}
+
+async function recoverActivitySyncDispatch(candidate: RecoveryCandidate, nowMs: number, transport: ActivitySyncDispatchTransport): Promise<boolean> {
+    if (!candidate.userID) return false;
+
+    const { doc, dateCreated, recoveryGeneration, dispatchedToCloudTask } = candidate;
+
+    // A native retry may clear the scheduling marker while its current delayed
+    // task still owns transport backoff. Check the executing task as well as
+    // the initial task and any separately scheduled follow-up poll.
+    const taskTimestamps = new Set([dateCreated]);
+
+    if (candidate.activeTaskTimestamp !== null) taskTimestamps.add(candidate.activeTaskTimestamp);
+
+    if (dispatchedToCloudTask !== null && !candidate.isProviderOperationClaim
+        && dispatchedToCloudTask !== PENDING_DISCONNECT_QUEUE_DISPATCH_MARKER) taskTimestamps.add(dispatchedToCloudTask);
+
+    for (const timestamp of taskTimestamps) {
+        if (await transport.taskExists(doc.id, timestamp, recoveryGeneration)) return false;
+    }
+
+    const dispatchRecoveryGeneration = recoveryGeneration + 1;
+    const nextMarker = candidate.isProviderOperationClaim ? dispatchedToCloudTask : nowMs;
+
+    const updateParams = {
+        queueItemDocument: doc.ref,
+        queueItemId: doc.id,
+        userID: candidate.userID,
+        logPrefix: 'ActivitySyncDispatcher',
+    };
+
+    // Reserve before enqueueing. Concurrent dispatchers and a worker that has
+    // already claimed the provider operation cannot both advance this snapshot.
+    const reserved = await updateQueueItemIfUserActive({
+        ...updateParams,
+        phase: 'activity_sync_dispatch_recovery',
+        actionDescription: 'activity sync recovery reservation',
+        updateData: { dispatchRecoveryGeneration, activitySyncRecoveryAttemptAt: nowMs, activitySyncActiveTaskTimestamp: null, dispatchedToCloudTask: nextMarker },
+        isCurrent: current => isCurrentRecoveryCandidate(current, candidate),
+    });
+
+    if (reserved !== QueueItemUserGuardedUpdateResult.Updated) return false;
+
+    let enqueued = false;
+
+    try {
+        enqueued = await transport.enqueue(doc.id, dateCreated, undefined, { queueDateCreated: dateCreated, dispatchRecoveryGeneration });
+
+        // A transport retry can observe a duplicate after its first create succeeded.
+        if (!enqueued) enqueued = await transport.taskExists(doc.id, dateCreated, dispatchRecoveryGeneration);
+
+        if (enqueued) {
+            logger.info(`[ActivitySyncDispatcher] Recovered missing task for ${doc.id}.`);
+        } else {
+            recordActivityDeliveryDispatch('failed');
+            logger.warn(`[ActivitySyncDispatcher] Recovery task for ${doc.id} is missing; leaving item eligible for reconciliation.`);
+        }
+
+        return enqueued;
+    } finally {
+        if (!enqueued) {
+            // Restore eligibility without reviving an older generation or overwriting
+            // a worker that received the task despite an uncertain enqueue result.
+            await updateQueueItemIfUserActive({
+                ...updateParams,
+                phase: 'activity_sync_dispatch_recovery_failed',
+                actionDescription: 'activity sync recovery marker rollback',
+                updateData: { dispatchedToCloudTask, activitySyncRecoveryAttemptAt: candidate.recoveryAttemptAt },
+                isCurrent: current => isCurrentRecoveryCandidate(current, {
+                    ...candidate, dispatchedToCloudTask: nextMarker, recoveryGeneration: dispatchRecoveryGeneration, recoveryAttemptAt: nowMs, activeTaskTimestamp: null,
+                }),
+            });
+        }
+    }
+}
+
+export async function reconcileActivitySyncQueueDispatches(
+    nowMs = Date.now(),
+    reportTaskDepth?: (depth: number) => void,
+    transport: ActivitySyncDispatchTransport = { enqueue: enqueueActivitySyncTask, taskExists: activitySyncTaskExists, queueDepth: getCloudTaskQueueDepthForQueue },
+): Promise<{
     inspected: number;
     dispatched: number;
     skippedRecent: number;
 }> {
     const cloudTaskQueueId = config.cloudtasks.activitySyncQueue;
-    const pendingCloudTasks = await getCloudTaskQueueDepthForQueue(cloudTaskQueueId, true);
+    const pendingCloudTasks = await transport.queueDepth(cloudTaskQueueId, true);
     reportTaskDepth?.(pendingCloudTasks);
 
     if (pendingCloudTasks >= MAX_PENDING_TASKS) {
@@ -219,12 +332,15 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
             const isUndispatched = dispatchedToCloudTask === null;
             const isProviderOperationClaim = dispatchedToCloudTask === PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER;
             const providerOperationStartedAt = toDispatchTimestamp(data.providerOperationStartedAt);
+            const recoveryGeneration = data.dispatchRecoveryGeneration ?? 0;
+            const recoveryAttemptAt = toDispatchTimestamp(data.activitySyncRecoveryAttemptAt);
+            const activeTaskTimestamp = toDispatchTimestamp(data.activitySyncActiveTaskTimestamp);
 
             // An acknowledged asynchronous provider poll stores its planned
             // dispatch time in this marker. A future timestamp therefore
             // remains recent until the delayed task is genuinely overdue.
             const dispatchAgeTimestamp = isProviderOperationClaim
-                ? providerOperationStartedAt
+                ? Math.max(providerOperationStartedAt ?? 0, recoveryAttemptAt ?? 0) || null
                 : dispatchedToCloudTask;
 
             const isStale = !isUndispatched && (
@@ -239,6 +355,12 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
                 isProviderOperationClaim,
                 dispatchedToCloudTask,
                 dispatchAgeTimestamp,
+                providerOperationStartedAt,
+                recoveryGeneration,
+                recoveryAttemptAt,
+                activeTaskTimestamp,
+                retryCount: Number(data.retryCount ?? 0),
+                totalRetryCount: Number(data.totalRetryCount ?? 0),
                 dateCreated: toDateCreatedTimestamp(data.dateCreated),
                 userID: toUserID(data.userID),
             };
@@ -273,26 +395,19 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
                 continue;
             }
 
-            const wasTaskEnqueued = await enqueueActivitySyncTask(candidate.doc.id, candidate.dateCreated);
+            if (candidate.isStale || candidate.recoveryGeneration > 0 || candidate.activeTaskTimestamp !== null) {
+                if (await recoverActivitySyncDispatch(candidate, nowMs, transport)) dispatched += 1;
+                continue;
+            }
+
+            const wasTaskEnqueued = await transport.enqueue(candidate.doc.id, candidate.dateCreated);
 
             if (!wasTaskEnqueued) {
-                // The enqueue helper returns false only for deterministic task
-                // deduplication. Transport failures throw and are recorded below.
-                logger.info(`[ActivitySyncDispatcher] Task not enqueued for ${candidate.doc.id}; leaving dispatch marker unchanged.`);
+                if (await recoverActivitySyncDispatch(candidate, nowMs, transport)) dispatched += 1;
                 continue;
             }
 
-            if (!candidate.userID) {
-                continue;
-            }
-
-            if (candidate.isProviderOperationClaim) {
-                // Preserve the claim so the worker resumes persisted provider
-                // state or fails closed; replacing it with a dispatch timestamp
-                // would allow the provider create/upload to run again.
-                dispatched += 1;
-                continue;
-            }
+            if (!candidate.userID) continue;
 
             const markerResult = await markQueueItemDispatchedIfUserActive({
                 queueItemDocument: candidate.doc.ref,
@@ -301,9 +416,7 @@ export async function reconcileActivitySyncQueueDispatches(nowMs = Date.now(), r
                 phase: 'activity_sync_dispatch_marker',
                 dispatchedAtMs: nowMs,
                 logPrefix: 'ActivitySyncDispatcher',
-                isCurrent: currentQueueItem => currentQueueItem.processed !== true
-                    && toDateCreatedTimestamp(currentQueueItem.dateCreated) === candidate.dateCreated
-                    && toDispatchTimestamp(currentQueueItem.dispatchedToCloudTask) === candidate.dispatchedToCloudTask,
+                isCurrent: currentQueueItem => isCurrentRecoveryCandidate(currentQueueItem, candidate),
             });
 
             if (markerResult !== QueueDispatchMarkerResult.Marked) {

@@ -551,7 +551,7 @@ async function withQuotaDocumentInTransaction<T>(
   const now = dependencies.now();
   const deletionGuard = await dependencies.getDeletionGuard(db, transaction, userID, now.getTime());
 
-  if (deletionGuard.shouldSkip) {
+  if (deletionGuard.shouldSkip || deletionGuard.demo) {
     throw new HttpsError('permission-denied', 'Assistant request quota is unavailable for this account.');
   }
 

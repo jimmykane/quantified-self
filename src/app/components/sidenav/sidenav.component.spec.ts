@@ -175,10 +175,11 @@ describe('SideNavComponent', () => {
         expect(fixture.debugElement.queryAll(By.directive(RouterLink)).some(link => link.injector.get(RouterLink).urlTree?.toString() === '/activities')).toBe(false);
         mockUserService.user.mockReturnValue(new User('tags-owner'));
         fixture.detectChanges();
-        const link = fixture.nativeElement.querySelector('a[routerlink="/activities"]') as HTMLAnchorElement;
-        expect(link?.getAttribute('href')).toBe('/activities');
+        const navigation: HTMLElement = fixture.nativeElement;
+        const link = navigation.querySelector<HTMLAnchorElement>('a[href="/activities"]')!;
+        expect(link.querySelector('span')?.textContent).toBe('Activities');
         expect(link.parentElement?.getAttribute('aria-labelledby')).toBe('sidenav-overview-heading');
-        expect(link.previousElementSibling?.getAttribute('routerlink')).toBe('/calendar');
+        expect(link.previousElementSibling?.getAttribute('href')).toBe('/calendar');
         expect(link.querySelector('mat-icon')?.textContent).toBe('list_alt');
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
     });
@@ -190,11 +191,13 @@ describe('SideNavComponent', () => {
         const router = TestBed.inject(Router);
         await router.navigateByUrl('/dashboard');
         fixture.detectChanges();
-        const link = fixture.nativeElement.querySelector('a[routerlink="/activities"]') as HTMLAnchorElement;
+        const navigation: HTMLElement = fixture.nativeElement;
+        const link = navigation.querySelector<HTMLAnchorElement>('a[href="/activities"]')!;
         link.click();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(router.url).toBe('/activities');
+        expect(mockAnalyticsService.logToolCompareEntry).not.toHaveBeenCalled();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
         await router.navigateByUrl('/activities?tag=Endurance&sport=Running#table');
@@ -215,7 +218,7 @@ describe('SideNavComponent', () => {
         fixture.detectChanges();
         const navigation: HTMLElement = fixture.nativeElement.querySelector('mat-nav-list');
         const overview = navigation.querySelector('[aria-labelledby="sidenav-overview-heading"]')!;
-        expect(Array.from(overview.querySelectorAll('[routerlink]'), link => link.getAttribute('routerlink')))
+        expect(Array.from(overview.querySelectorAll('a[href]'), link => link.getAttribute('href')))
             .toEqual(['/dashboard', '/calendar', '/activities', '/tools/compare', '/send-activities']);
         expect(overview.querySelector('.sidenav-route-link[href="/activities"]')?.getAttribute('aria-current')).toBe('page');
 
@@ -540,7 +543,7 @@ describe('SideNavComponent', () => {
         currentUser.set(null);
         fixture.detectChanges();
         expect(view.querySelector('.sidenav-profile, .sidenav-pro-badge, .sidenav-basic-badge')).toBeNull();
-        expect(view.querySelector('[routerlink="/dashboard"], [routerlink="/health"], [routerlink="/send-activities"]')).toBeNull();
+        expect(view.querySelector('[href="/dashboard"], [href="/health"], [href="/send-activities"]')).toBeNull();
         expect(view.textContent).not.toContain('basic@example.test');
         expect(view.textContent).toContain('Login');
         await fixture.whenStable();
@@ -657,13 +660,18 @@ describe('SideNavComponent', () => {
         expect(plansItem?.nativeElement.textContent).not.toMatch(/beta/i);
     });
 
-    it('opens Account & settings as the sole settings destination through the Account menu', async () => {
+    it('places a separate notification settings bell beside the settings overview in the Account menu', async () => {
         mockUserService.user.mockReturnValue({ uid: 'user-1', displayName: 'Athlete', email: 'athlete@example.com' });
         const router = await setupNavigation();
         fixture.detectChanges();
         const accountMenu = await openMenu('Account:');
         const settingsLinks = accountMenu.querySelectorAll<HTMLAnchorElement>('a[href^="/settings"]');
-        expect(settingsLinks).toHaveLength(1);
+        expect(settingsLinks).toHaveLength(2);
+        expect(settingsLinks[1].getAttribute('href')).toBe('/settings?section=notifications');
+        expect(settingsLinks[1].parentElement).toBe(settingsLinks[0].parentElement);
+        expect(settingsLinks[1].getAttribute('role')).toBe('menuitem');
+        expect(settingsLinks[1].querySelector('mat-icon')?.textContent).toBe('notification_settings');
+        expect(settingsLinks[1].querySelector('.cdk-visually-hidden')?.textContent).toBe('Notification settings');
         expect(settingsLinks[0].textContent).toContain('Account & settings');
         mockHapticsService.selection.mockClear();
         settingsLinks[0].click();
@@ -672,6 +680,25 @@ describe('SideNavComponent', () => {
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
     });
+
+    it.each(['/dashboard', '/settings?section=privacy', '/settings?section=notifications'])(
+        'opens Notifications from %s with one selection on change and none on reselect', async from => {
+            mockUserService.user.mockReturnValue(new User('owner'));
+            const router = await setupNavigation();
+
+            await router.navigateByUrl(from);
+            fixture.detectChanges();
+            const menu = await openMenu('Account:');
+            const notifications = menu.querySelector<HTMLAnchorElement>('a[href="/settings?section=notifications"]')!;
+
+            mockHapticsService.selection.mockClear();
+            notifications.click();
+            await fixture.whenStable();
+            expect(router.url).toBe('/settings?section=notifications');
+            expect(mockHapticsService.selection).toHaveBeenCalledTimes(from === router.url ? 0 : 1);
+            expect(mockSideNavService.close).toHaveBeenCalledOnce();
+        },
+    );
 
     it('returns to the profile summary when reopening Account & settings from a Settings subsection', async () => {
         mockUserService.user.mockReturnValue(new User('settings-owner'));
@@ -689,16 +716,18 @@ describe('SideNavComponent', () => {
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
     });
 
-    it('marks Account & settings current for all settings links including legacy profile links', async () => {
+    it('marks only the matching settings shortcut current, including legacy profile links', async () => {
         mockUserService.user.mockReturnValue(new User('settings-owner'));
         const router = await setupNavigation();
         fixture.detectChanges();
 
-        for (const [url, current] of [
+        for (const [url, current, notificationsCurrent = false] of [
             ['/settings', true],
             ['/settings?section=profile', true],
             ['/settings?section=account&view=details#account', true],
             ['/settings?section=privacy', true],
+            ['/settings?section=notifications', false, true],
+            ['/settings?extra=1&section=notifications#devices', false, true],
             ['/health?section=profile', false],
         ] as const) {
             await router.navigateByUrl(url);
@@ -709,7 +738,11 @@ describe('SideNavComponent', () => {
             const settings = accountMenu.querySelector('a[href="/settings"]');
             expect(settings?.getAttribute('aria-current')).toBe(current ? 'page' : null);
             expect(settings?.classList.contains('active')).toBe(current);
-            expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(current);
+            const notifications = accountMenu.querySelector('a[href="/settings?section=notifications"]');
+
+            expect(notifications?.getAttribute('aria-current')).toBe(notificationsCurrent ? 'page' : null);
+            expect(notifications?.classList.contains('active')).toBe(notificationsCurrent);
+            expect(trigger('Account:')?.nativeElement.classList.contains('active')).toBe(current || notificationsCurrent);
             await closeMenu('Account:');
         }
     });
@@ -811,6 +844,9 @@ describe('SideNavComponent', () => {
 
             if (!signedIn) {
                 expect(compare.previousElementSibling?.textContent).toContain('Home');
+                expect(compare.previousElementSibling?.getAttribute('href')).toBe('/');
+                expect(compare.nextElementSibling?.getAttribute('href')).toBe('/pricing');
+                expect(compare.nextElementSibling?.textContent).toContain('Membership');
             }
 
             mockAnalyticsService.logToolCompareEntry.mockClear();
@@ -820,6 +856,7 @@ describe('SideNavComponent', () => {
             await fixture.whenStable();
             fixture.detectChanges();
             expect(router.url).toBe('/tools/compare');
+            expect(navigation.querySelector('mat-nav-list a[href="/"][aria-current]')).toBeNull();
             expect(compare.getAttribute('aria-current')).toBe('page');
             expect(mockAnalyticsService.logToolCompareEntry).toHaveBeenCalledExactlyOnceWith('side_nav', signedIn);
             expect(mockSideNavService.close).toHaveBeenCalledOnce();

@@ -8,6 +8,9 @@ const loadGoogleHealthWebhook = (): typeof import('./google-health/webhook') =>
 const loadGoogleHealthAuth = (): typeof import('./google-health/auth/wrapper') =>
   module.require('./google-health/auth/wrapper');
 
+const loadDemoHandlers = (): typeof import('./demo/handlers') =>
+  module.require('./demo/handlers');
+
 const loadMarketingHandlers = (): FunctionModule =>
   module.require('./admin/marketing/handlers') as FunctionModule;
 
@@ -154,6 +157,9 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
     () => module.require('./routes/rejected-original-cleanup') as FunctionModule,
   retryPendingServiceDisconnects:
     () => module.require('./schedule/retry-pending-service-disconnects') as FunctionModule,
+  manageDemoAccounts: loadDemoHandlers,
+  processDemoAccount: loadDemoHandlers,
+  recoverDemoAccounts: loadDemoHandlers,
   listUsers: loadAdminUsersHandlers,
   getUserCount: loadAdminUsersHandlers,
   getQueueStats: loadAdminQueuesHandlers,

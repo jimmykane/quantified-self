@@ -36,7 +36,8 @@ export function createDailyWorkoutSuggestionStore(db = () => admin.firestore(), 
     return database.runTransaction(async tx => {
       const now = clock();
       const guard = await getUserDeletionGuardStateInTransaction(database, tx, uid, now.getTime());
-      if (guard.shouldSkip) throw new HttpsError('permission-denied', 'Daily suggestions are unavailable.');
+
+      if (guard.shouldSkip || guard.demo) throw new HttpsError('permission-denied', 'Daily suggestions are unavailable.');
       const ref = database.doc(`users/${uid}/assistantConversations/daily-workout-suggestion`);
       const [settings, snapshot] = await Promise.all([tx.get(database.doc(`users/${uid}/config/settings`)), tx.get(ref)]);
       let preferences: DailyWorkoutSuggestionPreferences | null = null;

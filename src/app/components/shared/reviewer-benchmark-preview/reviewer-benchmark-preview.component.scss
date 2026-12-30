@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host {
   --compact-row-gap: 0.75rem;
   --compact-row-padding: 0.75rem 0;
@@ -36,9 +38,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface));
 
   mat-icon {
     width: 1.1rem;
@@ -99,9 +99,7 @@
   justify-content: center;
   height: 16rem;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface));
 }
 
 .quality-preview {
@@ -117,7 +115,7 @@
 .quality-verdict,
 .quality-row,
 .stat-preview {
-  border: 1px solid var(--mat-sys-outline-variant);
+  @include surfaces.panel-outline();
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -230,7 +228,7 @@
 .rr-preview__statistics th, .rr-preview__statistics td { padding: 0.75rem 0.375rem; border-bottom: 1px solid var(--mat-sys-outline-variant); overflow-wrap: anywhere; }
 .rr-preview__statistics th { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .rr-preview__statistics thead th { font: var(--mat-sys-label-medium); }
-.rr-preview__statistics td { font: 600 1rem 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.rr-preview__statistics td { font: 600 1rem var(--qs-font-numeric); font-variant-numeric: tabular-nums; }
 .rr-preview__note { margin: 0.5rem 0 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 @media (max-width: 599px) {
   .rr-preview { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }

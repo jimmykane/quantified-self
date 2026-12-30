@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 @use '../../../../styles/breakpoints' as bp;
 
 :host {
@@ -16,8 +18,7 @@ h2 { font: var(--mat-sys-title-medium); font-weight: 600; margin: var(--space-5)
 
 .directory, .issue {
   background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--services-surface-border);
-  border-radius: var(--radius-lg);
+  @include surfaces.panel-frame(var(--radius-lg), $color: var(--services-surface-border));
   overflow: clip;
 }
 .issue {
@@ -63,7 +64,7 @@ h2 { font: var(--mat-sys-title-medium); font-weight: 600; margin: var(--space-5)
 }
 .account span { font: var(--mat-sys-label-medium); }
 .connected { color: color-mix(in srgb, var(--qs-theme-success) 60%, var(--mat-sys-on-surface)); }
-.account mat-icon, .manage mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; }
+.account mat-icon, .manage mat-icon { font-size: var(--qs-icon-size-md); width: var(--qs-icon-size-md); height: var(--qs-icon-size-md); flex-shrink: 0; }
 .manage {
   grid-column: 5;
   grid-row: 1;

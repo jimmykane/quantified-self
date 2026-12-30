@@ -73,9 +73,14 @@ export const REFRESHED_EMAIL_TEMPLATE_CATALOG: readonly EmailTemplateCatalogEntr
         htmlFile: 'account_inactivity_warning.hbs',
         textFile: 'account_inactivity_warning.txt.hbs',
         partials: TRANSACTIONAL_PARTIALS,
-        previewCases: [{ name: 'inactive-free-account', data: {
-            login_url: 'https://quantified-self.io/login', support_email: 'support@quantified-self.io',
-        } }],
+        previewCases: [
+            { name: 'inactive-free-account', data: {
+                login_url: 'https://quantified-self.io/login', support_email: 'support@quantified-self.io', inactivity_months: 12,
+            } },
+            { name: 'legacy-inactive-free-account', data: {
+                login_url: 'https://quantified-self.io/login', support_email: 'support@quantified-self.io',
+            } },
+        ],
     },
     {
         id: 'account_inactivity_final_reminder',

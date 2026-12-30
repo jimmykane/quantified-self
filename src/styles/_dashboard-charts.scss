@@ -99,3 +99,12 @@
 @media (max-width: 859px) {
   app-dashboard-tile-cell.dashboard-chart-cell { grid-row: span 1 !important; }
 }
+
+@mixin dashboard-title {
+  .qs-dashboard-chart-title {
+    font-family: var(--qs-dashboard-chart-title-font-family);
+    font-size: var(--qs-dashboard-chart-title-font-size);
+    font-weight: var(--qs-dashboard-chart-title-font-weight);
+    line-height: var(--qs-dashboard-chart-title-line-height);
+  }
+}

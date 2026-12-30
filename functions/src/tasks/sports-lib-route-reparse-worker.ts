@@ -85,7 +85,7 @@ async function deleteJobForUserDeletion(
     phase: string,
 ): Promise<void> {
     await admin.firestore().recursiveDelete(jobRef);
-    logger.info('[sports-lib-route-reparse-worker] Deleted reparse job because user is missing or deletion is in progress.', {
+    logger.info('[sports-lib-route-reparse-worker] Deleted reparse job because the account is unavailable for reprocessing.', {
         jobId,
         uid: job.uid,
         routeId: job.routeId,
@@ -104,7 +104,7 @@ async function writeWorkerRouteReparseStatus(
         return true;
     } catch (error) {
         if (isRouteReparsePersistenceSkippedForUserDeletionError(error)) {
-            logger.info('[sports-lib-route-reparse-worker] Skipping status write because user is missing or deletion is in progress.', {
+            logger.info('[sports-lib-route-reparse-worker] Skipping status write because the account is unavailable for reprocessing.', {
                 jobId,
                 uid: job.uid,
                 routeId: job.routeId,
@@ -121,11 +121,11 @@ async function assertUserDeletionAllowed(job: SportsLibRouteReparseJob, jobId: s
     try {
         const deletionGuard = await getUserDeletionGuardState(admin.firestore(), job.uid);
 
-        if (!deletionGuard.shouldSkip) {
+        if (!deletionGuard.shouldSkip && !deletionGuard.demo) {
             return;
         }
 
-        logger.info('[sports-lib-route-reparse-worker] Skipping job because user is missing or deletion is in progress.', {
+        logger.info('[sports-lib-route-reparse-worker] Skipping job because the account is unavailable for reprocessing.', {
             jobId,
             uid: job.uid,
             routeId: job.routeId,

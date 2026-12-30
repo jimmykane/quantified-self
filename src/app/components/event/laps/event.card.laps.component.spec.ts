@@ -2351,7 +2351,7 @@ describe('EventCardLapsComponent source contracts', () => {
         expect(styles).toContain('width: 100%;');
         expect(styles).toContain('.lap-column-availability-summary');
         expect(styles).toContain(".lap-selected-summary-row .mat-mdc-footer-cell");
-        expect(styles).toContain("font-family: 'Barlow Condensed', 'Inter', sans-serif;");
+        expect(styles).toContain("font-family: var(--qs-font-numeric-face), 'Inter', sans-serif;");
     });
 
     it('renders checkbox-only lap selection and a sticky selected-summary footer', () => {

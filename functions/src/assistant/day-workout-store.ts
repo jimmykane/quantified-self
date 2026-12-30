@@ -30,7 +30,8 @@ export function createDayWorkoutStore(db: () => FirebaseFirestore.Firestore = ()
     return database.runTransaction(async tx => {
       const now = clock();
       const guard = await getUserDeletionGuardStateInTransaction(database, tx, uid, now);
-      if (guard.shouldSkip) throw new HttpsError('permission-denied', 'Workout generation is unavailable for this account.');
+
+      if (guard.shouldSkip || guard.demo) throw new HttpsError('permission-denied', 'Workout generation is unavailable for this account.');
       const ref = database.doc(`users/${uid}/assistantConversations/day-workout`);
       const snapshot = await tx.get(ref);
       const data = snapshot.data() as State | undefined;

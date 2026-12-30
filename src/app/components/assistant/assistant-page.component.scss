@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
   height: calc(100vh - var(--qs-effective-top-offset, 0px));
@@ -57,10 +61,10 @@ p {
 }
 
 .assistant-explore-trigger mat-icon {
-  width: 18px;
-  height: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   color: var(--mat-sys-primary);
-  font-size: 18px;
+  font-size: var(--qs-icon-size-md);
 }
 
 .assistant-access-status {
@@ -74,10 +78,10 @@ p {
 }
 
 .assistant-access-status mat-icon {
-  width: 14px;
-  height: 14px;
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
   color: currentColor;
-  font-size: 14px;
+  font-size: var(--qs-icon-size-xs);
 }
 
 .assistant-chat {
@@ -145,10 +149,7 @@ p {
 }
 
 .assistant-empty-state > mat-icon {
-  width: 32px;
-  height: 32px;
-  color: var(--mat-sys-primary);
-  font-size: 32px;
+  @include icons.status-glyph;
 }
 
 .assistant-empty-state h2 {
@@ -188,8 +189,7 @@ p {
 .message {
   width: min(78%, 700px);
   padding: 16px 18px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 20px;
+  @include surfaces.panel-frame(20px);
   box-sizing: border-box;
 }
 
@@ -239,9 +239,7 @@ p {
   min-width: 0;
   padding: 11px;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-lowest));
 }
 
 .assistant-visual-card > header,
@@ -341,9 +339,7 @@ p {
 }
 
 .evidence-panel summary mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 .evidence-count {
@@ -392,9 +388,7 @@ p {
 }
 
 .evidence-source-icon mat-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 .evidence-source-copy {
@@ -523,11 +517,11 @@ p {
 
 .composer-submit-content > mat-icon {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: var(--qs-icon-size-xl);
+  height: var(--qs-icon-size-xl);
   margin: 0;
-  font-size: 24px;
-  line-height: 24px;
+  font-size: var(--qs-icon-size-xl);
+  line-height: var(--qs-icon-size-xl);
 }
 
 .assistant-icon-action {
@@ -574,9 +568,7 @@ p {
 }
 
 .assistant-error > mat-icon {
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
+  @include icons.size(var(--qs-icon-size-lg));
 }
 
 .training-proposal,
@@ -585,9 +577,7 @@ p {
   gap: 12px;
   margin: 10px 0 18px;
   padding: 14px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-low));
 }
 
 .training-proposal-heading,
@@ -614,7 +604,7 @@ p {
 .training-phase-review p { font: var(--mat-sys-body-small); }
 .training-phase-description { white-space: pre-wrap; }
 .training-proposal-row { padding: 9px 0; border-top: 1px solid var(--mat-sys-outline-variant); font-size: 0.88rem; }
-.training-proposal-row mat-icon { width: 20px; height: 20px; font-size: 20px; color: var(--mat-sys-primary); }
+.training-proposal-row mat-icon { @include icons.size(var(--qs-icon-size-lg)); color: var(--mat-sys-primary); }
 .training-proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .training-proposal-actions button mat-spinner { display: inline-block; margin-right: 8px; }
 .training-proposal-result { padding: 10px 2px; color: var(--mat-sys-on-surface-variant); font-size: 0.85rem; }

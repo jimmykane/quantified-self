@@ -28,7 +28,7 @@
 }
 
 .calendar-family-volume-stat-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 16px;
   font-weight: 500;
   line-height: 1;

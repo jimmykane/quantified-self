@@ -136,6 +136,9 @@ export async function handleDerivedMetricsSourceWrite(
         : [];
 
     const deletionGuard = await getUserDeletionGuardState(admin.firestore(), uid);
+    // Admin provisioning owns a single generation after the final guarded source commit.
+
+    if (deletionGuard.demo) return;
 
     if (deletionGuard.shouldSkip) {
         logger.info('[derived-metrics] Skipping ingress enqueue because user deletion is in progress or user root is missing.', {

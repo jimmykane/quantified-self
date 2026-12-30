@@ -1,3 +1,5 @@
+@use '../../../styles/icon-primitives' as icons;
+
 :host { display: flex; flex-direction: column; min-height: 0; }
 .preferences-title { display: flex; align-items: center; justify-content: space-between; padding-right: 16px; }
 .preferences-title h2 { margin: 0; }
@@ -17,5 +19,5 @@ h3 { font: var(--mat-sys-title-small); color: var(--mat-sys-on-surface); }
 .preferences-appearance { display: grid; gap: 12px; padding: 8px 0; }
 .preferences-error { color: var(--mat-sys-error); font: var(--mat-sys-body-medium); }
 .preferences-button-content { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 20px; }
-.preferences-button-content mat-icon, .preferences-button-content mat-spinner { flex: 0 0 18px; width: 18px; height: 18px; font-size: 18px; }
+.preferences-button-content mat-icon, .preferences-button-content mat-spinner { flex: 0 0 18px; @include icons.size(var(--qs-icon-size-md)); }
 @media (max-width: 380px) { .preferences-row { flex-wrap: wrap; } .preferences-custom { grid-template-columns: minmax(0, 1fr); } }

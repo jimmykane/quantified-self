@@ -7,6 +7,9 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 export const demoProject = 'demo-qs-mobile';
 export const demoConfig = JSON.parse(readFileSync(new URL('../../firebase.android-demo.json', import.meta.url), 'utf8'));
 
+// The partner rehearsal must never attach to an existing mobile demo database.
+if (process.argv.includes('--pilot')) demoConfig.emulators.firestore.port = 28081;
+
 export function demoAddress(service) {
   const { host, port } = demoConfig.emulators[service];
 
@@ -46,7 +49,7 @@ function seedDemoHrv(batch, db, profilePath, userId, now) {
   addNights('COROSAPI', [2, 4], index => index === 0 ? 46 : 52);
 }
 
-export async function createDemoAccount() {
+export async function createDemoAccount({ pilot = false } = {}) {
   const hosts = {
     FIREBASE_AUTH_EMULATOR_HOST: demoAddress('auth'),
     FIRESTORE_EMULATOR_HOST: demoAddress('firestore'),
@@ -58,10 +61,10 @@ export async function createDemoAccount() {
 
   Object.assign(process.env, hosts);
 
-  const userId = randomUUID();
+  const userId = (pilot ? 'pilot-' : '') + randomUUID();
   const email = 'demo-' + userId.slice(0, 8) + '@example.test';
   const password = 'Demo-' + randomUUID();
-  const displayName = 'Android Map Demo';
+  const displayName = pilot ? 'Alex · Synthetic Demo' : 'Android Map Demo';
   const app = initializeApp({ projectId: demoProject }, userId);
 
   try {
@@ -81,7 +84,8 @@ export async function createDemoAccount() {
         }],
       },
     });
-    seedDemoHrv(batch, db, profilePath, userId, new Date());
+
+    if (!pilot) seedDemoHrv(batch, db, profilePath, userId, new Date());
     batch.set(db.doc(profilePath + '/legal/agreements'), {
       acceptedPrivacyPolicy: true,
       acceptedDataPolicy: true,

@@ -549,7 +549,7 @@ describe('ChartsFormComponent', () => {
 
 describe('ChartsFormComponent styles', () => {
   it('should keep the mobile stat header compact above the two-pane chart', () => {
-    const stylesPath = resolve(process.cwd(), 'src/app/components/charts/form/charts.form.component.css');
+    const stylesPath = resolve(process.cwd(), 'src/app/components/charts/form/charts.form.component.scss');
     const styles = readFileSync(stylesPath, 'utf8');
 
     expect(styles).toContain('@media (max-width: 640px)');

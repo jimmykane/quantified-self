@@ -5,7 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
-import { cleanupChrome, serveBrowserBuild, waitForChromePort } from './angular-browser-test.mjs';
+import { chromeLaunchArguments, cleanupChrome, serveBrowserBuild, waitForChromePort } from './angular-browser-test.mjs';
+
+test('uses a disposable profile and mock credential storage for headless Chrome', () => {
+  const profile = '/synthetic-chrome-profile';
+  const argumentsForChrome = chromeLaunchArguments(profile);
+  assert.ok(argumentsForChrome.includes('--headless=new'));
+  assert.ok(argumentsForChrome.includes(`--user-data-dir=${profile}`));
+  assert.ok(argumentsForChrome.includes('--password-store=basic'));
+  assert.ok(argumentsForChrome.includes('--use-mock-keychain'));
+});
 
 test('serves direct Angular navigations with loopback connections while missing assets stay missing', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'qs-browser-routing-test-'));

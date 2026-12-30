@@ -1,3 +1,7 @@
+@use '../../../styles/icon-primitives' as icons;
+
+@use '../../../styles/surface-primitives' as surfaces;
+
 @use '../../../styles/breakpoints' as bp;
 @use '@angular/material' as mat;
 
@@ -78,9 +82,9 @@
 }
 
 .table-toolbar-main .qs-search-field mat-icon {
-  font-size: 20px;
-  height: 20px;
-  width: 20px;
+  font-size: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
+  width: var(--qs-icon-size-lg);
 }
 
 .table-search-clear {
@@ -119,8 +123,7 @@
 .table-selection-toolbar {
   align-items: center;
   background: var(--mat-sys-surface-container);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-sm);
+  @include surfaces.panel-frame(var(--radius-sm));
   color: var(--mat-sys-on-surface);
   display: flex;
   gap: var(--space-3);
@@ -142,9 +145,9 @@
 
 .selection-summary mat-icon {
   color: var(--mat-sys-primary);
-  font-size: 20px;
-  height: 20px;
-  width: 20px;
+  font-size: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
+  width: var(--qs-icon-size-lg);
 }
 
 .selection-actions {
@@ -181,9 +184,9 @@
 }
 
 .bulk-action-button-content mat-icon {
-  font-size: 20px;
-  height: 20px;
-  width: 20px;
+  font-size: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
+  width: var(--qs-icon-size-lg);
 }
 
 /* Allow columns to size naturally or use flex */
@@ -204,10 +207,8 @@
 }
 
 .shared-state-cell mat-icon {
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
-  line-height: 16px;
+  @include icons.size(var(--qs-icon-size-sm));
+  line-height: var(--qs-icon-size-sm);
 }
 
 .shared-state-cell--empty {
@@ -357,7 +358,7 @@
 
 .mat-mdc-header-cell,
 .mat-mdc-cell {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   white-space: nowrap !important;
   padding: 0 var(--space-4) !important;
   border-bottom-color: var(--mat-sys-outline-variant) !important;
@@ -485,9 +486,9 @@
 
   .event-tags-mobile-summary mat-icon,
   .event-tags-add-label mat-icon {
-    font-size: 20px;
-    height: 20px;
-    width: 20px;
+    font-size: var(--qs-icon-size-lg);
+    height: var(--qs-icon-size-lg);
+    width: var(--qs-icon-size-lg);
   }
 
   .event-tags-mobile-summary > span {
@@ -516,7 +517,7 @@ mat-icon {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
+  @include surfaces.panel-outline();
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
   overflow: hidden;
   width: 100%;
@@ -633,9 +634,7 @@ mat-icon {
 
 .activity-table-empty-main > mat-icon {
   flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
+  @include icons.size(var(--qs-icon-size-lg));
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -772,9 +771,9 @@ mat-paginator {
 }
 
 .excluded-icon {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
+  font-size: var(--qs-icon-size-xs);
+  width: var(--qs-icon-size-xs);
+  height: var(--qs-icon-size-xs);
   opacity: 0.6;
   cursor: help;
 }

@@ -7,7 +7,7 @@ import {
     PROVIDER_CLOUD_TASK_RETRY_CONFIG,
     getCloudTaskRetryBackoffSeconds,
 } from '../shared/queue-config';
-import { enqueueActivitySyncTask, getActivitySyncTaskId } from '../shared/cloud-tasks';
+import { enqueueActivitySyncTask, getActivitySyncTaskId, type ActivitySyncTaskRecovery } from '../shared/cloud-tasks';
 import { QueueResult } from '../queue-utils';
 import { ACTIVITY_SYNC_QUEUE_COLLECTION_NAME, isPendingCOROSGenericActivityUpload } from '../activity-sync/constants';
 import { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
@@ -18,7 +18,7 @@ import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 import { activityDeliveryFailureOutcome, recordActivityDeliveryAttempt, type ActivityDeliveryAttempt } from '../activity-sync/monitoring';
 import { WAHOO_RATE_LIMIT_MAX_RESET_SECONDS } from '../wahoo/rate-limit';
 
-interface ActivitySyncTaskPayload {
+interface ActivitySyncTaskPayload extends Partial<ActivitySyncTaskRecovery> {
     queueItemId: string;
 }
 
@@ -94,7 +94,7 @@ function getScheduledExpectedProviderStatusPollAtMs(
         // A different delivery can safely restore even a near-due quota task.
         // The scheduled task itself must process, never deduplicate against
         // its own active name and acknowledge away its only remaining work.
-        return currentTaskId === getActivitySyncTaskId(queueItem.id, scheduledAtMs) ? null : scheduledAtMs;
+        return currentTaskId === getActivitySyncTaskId(queueItem.id, scheduledAtMs, queueItem.dispatchRecoveryGeneration) ? null : scheduledAtMs;
     }
 
     // A Cloud Task that is at (or very close to) its due time must perform the
@@ -154,16 +154,21 @@ async function enqueuePendingProviderStatusPoll(
     const genericRestart = isPendingCOROSGenericActivityUpload(queueItem);
 
     if ((queueItem.destinationServiceName === ServiceNames.WahooAPI || genericRestart)
-        && options.currentTaskId === getActivitySyncTaskId(queueItemId, scheduledAtMs ?? nowMs)) {
+        && options.currentTaskId === getActivitySyncTaskId(queueItemId, scheduledAtMs ?? nowMs, queueItem.dispatchRecoveryGeneration)) {
         // A duplicate of this active task is not a durable follow-up. Retain
         // transport recovery, including when expiry clamps the next deadline.
         throw new Error(`${providerLabel} activity handoff cannot acknowledge its own active task.`);
     }
 
+    const recovery = queueItem.dispatchRecoveryGeneration
+        ? { queueDateCreated: queueItem.dateCreated, dispatchRecoveryGeneration: queueItem.dispatchRecoveryGeneration }
+        : null;
+
     const taskEnqueued = await enqueueActivitySyncTask(
         queueItemId,
         scheduledAtMs ?? nowMs,
         pollDelaySeconds,
+        ...(recovery ? [recovery] as const : []),
     );
 
     if (genericRestart) {
@@ -185,6 +190,14 @@ async function enqueuePendingProviderStatusPoll(
     });
 }
 
+function getActivitySyncWorkerTaskTimestamp(queueItem: ActivitySyncQueueItemInterface, taskId?: string): number | undefined {
+    const match = taskId?.match(/-(\d+)(?:-recovery-\d+)?$/);
+    const timestamp = Number(match?.[1]);
+
+    return Number.isSafeInteger(timestamp) && timestamp >= 0
+        && getActivitySyncTaskId(queueItem.id, timestamp, queueItem.dispatchRecoveryGeneration) === taskId ? timestamp : undefined;
+}
+
 function getSafeRetryReason(queueItem: ActivitySyncQueueItemInterface): string | undefined {
     const errors = Array.isArray(queueItem.errors) ? queueItem.errors : [];
     const latestError = errors[errors.length - 1];
@@ -204,7 +217,7 @@ function getSafeRetryReason(queueItem: ActivitySyncQueueItemInterface): string |
         .slice(0, MAX_RETRY_REASON_LENGTH);
 }
 
-export const processActivitySyncTask = onTaskDispatched({
+export const processActivitySyncTask = onTaskDispatched<ActivitySyncTaskPayload>({
     retryConfig: PROVIDER_CLOUD_TASK_RETRY_CONFIG,
     rateLimits: ACTIVITY_SYNC_TASK_RATE_LIMITS,
     secrets: FUNCTION_SECRET_BINDINGS.processActivitySyncTask,
@@ -218,7 +231,7 @@ export const processActivitySyncTask = onTaskDispatched({
     let committedRetry = false;
 
     try {
-        const { queueItemId } = request.data as ActivitySyncTaskPayload;
+        const { queueItemId, queueDateCreated, dispatchRecoveryGeneration } = request.data;
         logger.info(`[ActivitySyncTaskWorker] Starting task for queue item ${queueItemId}`);
 
         const queueRef = admin.firestore().collection(ACTIVITY_SYNC_QUEUE_COLLECTION_NAME).doc(queueItemId);
@@ -258,11 +271,30 @@ export const processActivitySyncTask = onTaskDispatched({
             return;
         }
 
+        if ((dispatchRecoveryGeneration ?? 0) !== (queueItem.dispatchRecoveryGeneration ?? 0)
+            || ((dispatchRecoveryGeneration || queueDateCreated !== undefined) && queueDateCreated !== queueItem.dateCreated)) {
+            outcome = 'stale';
+            logger.info(`[ActivitySyncTaskWorker] Acknowledged superseded dispatch for item ${queueItemId}.`);
+
+            return;
+        }
+
         try {
             const processingQueueItem = Object.assign({
                 id: queueDoc.id,
                 ref: queueDoc.ref,
             }, queueItem) as ActivitySyncQueueItemInterface;
+
+            const taskTimestamp = getActivitySyncWorkerTaskTimestamp(processingQueueItem, request.id);
+
+            // Older legacy tasks may lack the creation timestamp in their payload.
+            // A canonical task name from before this row existed cannot own it.
+            if (taskTimestamp !== undefined && taskTimestamp < processingQueueItem.dateCreated) {
+                outcome = 'stale';
+                logger.info(`[ActivitySyncTaskWorker] Acknowledged task from an older queue incarnation for item ${queueItemId}.`);
+
+                return;
+            }
 
             const scheduledProviderStatusPollAtMs = getScheduledExpectedProviderStatusPollAtMs(processingQueueItem, Date.now(), request.id);
 
@@ -281,7 +313,21 @@ export const processActivitySyncTask = onTaskDispatched({
                 return;
             }
 
-            const result = await processActivitySyncQueueItem(processingQueueItem);
+            const activeTaskTimestamp = processingQueueItem.activitySyncActiveTaskTimestamp;
+
+            // Older same-generation deliveries must not bypass the transport backoff
+            // of a delayed task. The next scheduled poll is still allowed to take over.
+            if (activeTaskTimestamp != null && processingQueueItem.dispatchedToCloudTask == null
+                && taskTimestamp !== activeTaskTimestamp) {
+                outcome = 'stale';
+                logger.info(`[ActivitySyncTaskWorker] Acknowledged superseded active task for item ${queueItemId}.`);
+
+                return;
+            }
+
+            const result = taskTimestamp !== undefined && taskTimestamp !== processingQueueItem.dateCreated
+                ? await processActivitySyncQueueItem(processingQueueItem, undefined, taskTimestamp)
+                : await processActivitySyncQueueItem(processingQueueItem);
 
             switch (result) {
                 case QueueResult.Processed:

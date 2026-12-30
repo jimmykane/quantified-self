@@ -235,7 +235,7 @@ describe('EventCardComponent', () => {
 
         };
 
-        mockRouter = { navigate: vi.fn() };
+        mockRouter = { navigate: vi.fn().mockResolvedValue(true) };
         mockLoggerService = { log: vi.fn(), error: vi.fn() };
         mockPerformanceCurveDataService = {
             getAvailability: vi.fn().mockReturnValue({
@@ -781,7 +781,7 @@ describe('EventCardComponent', () => {
         expect(mockEventService.getEventDetailsLive).toHaveBeenCalledTimes(1);
     });
 
-    it('should auto-open benchmark flow once when benchmark query param is present', () => {
+    it('should consume the benchmark query once and then open the owned report from event details', async () => {
         routeBenchmarkQuery = '1';
         const comparisonEvent = createEvent('evt1', [
             createActivity('act-a'),
@@ -792,7 +792,12 @@ describe('EventCardComponent', () => {
         routeData$.next({ event: comparisonEvent });
         routeData$.next({ event: comparisonEvent });
 
-        expect(mockBenchmarkFlowService.openBenchmarkEntry).toHaveBeenCalledTimes(1);
+        expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith([], {
+            relativeTo: mockActivatedRoute, queryParams: { benchmark: null }, queryParamsHandling: 'merge',
+            preserveFragment: true, replaceUrl: true,
+        });
+        expect(mockBenchmarkFlowService.openBenchmarkEntry).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(mockBenchmarkFlowService.openBenchmarkEntry).toHaveBeenCalledTimes(1));
         expect(mockBenchmarkFlowService.openBenchmarkEntry).toHaveBeenCalledWith(expect.objectContaining({
             event: comparisonEvent,
             user: mockUser,
@@ -801,7 +806,19 @@ describe('EventCardComponent', () => {
         }));
     });
 
-    it('should not pass a 3+ activity initial selection when auto-opening benchmark flow', () => {
+    it('does not open a report when the one-shot query navigation is cancelled', async () => {
+        routeBenchmarkQuery = '1';
+        mockRouter.navigate.mockResolvedValueOnce(false);
+        const comparisonEvent = createEvent('evt1', [createActivity('act-a'), createActivity('act-b')], 'Comparison');
+
+        routeData$.next({ event: comparisonEvent });
+        await fixture.whenStable();
+
+        expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+        expect(mockBenchmarkFlowService.openBenchmarkEntry).not.toHaveBeenCalled();
+    });
+
+    it('should not pass a 3+ activity initial selection when auto-opening benchmark flow', async () => {
         routeBenchmarkQuery = '1';
         const comparisonEvent = createEvent('evt1', [
             createActivity('act-a'),
@@ -811,7 +828,7 @@ describe('EventCardComponent', () => {
 
         routeData$.next({ event: comparisonEvent });
 
-        expect(mockBenchmarkFlowService.openBenchmarkEntry).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(mockBenchmarkFlowService.openBenchmarkEntry).toHaveBeenCalledTimes(1));
         const config = mockBenchmarkFlowService.openBenchmarkEntry.mock.calls[0][0];
         expect(config).not.toHaveProperty('initialSelection');
         expect(config.event).toBe(comparisonEvent);

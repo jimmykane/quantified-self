@@ -1,0 +1,163 @@
+:host {
+  display: block;
+  padding-top: var(--space-6);
+}
+
+header, h2, .tools, .summary mat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+h2, h3, p {
+  margin: 0;
+}
+
+h2 {
+  font: var(--mat-sys-headline-small);
+}
+
+p, small, .summary span, .mobile-label, th {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+p, small, mat-progress-bar {
+  margin-top: var(--space-1);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+
+  mat-card {
+    flex-direction: row;
+    padding: var(--space-4);
+  }
+
+  strong {
+    display: block;
+    font: var(--mat-sys-headline-small);
+  }
+}
+
+.summary mat-icon, h2 mat-icon, .empty mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+.tools, [role=alert]:is(p) {
+  padding: var(--space-4);
+}
+
+mat-form-field {
+  min-width: 0;
+  flex: 1;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+
+th, td {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding: var(--space-4);
+  vertical-align: middle;
+}
+
+th, .state {
+  font: var(--mat-sys-label-large);
+}
+
+td, .summary span {
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+}
+
+small {
+  display: block;
+  font: var(--mat-sys-body-small);
+}
+
+.state {
+  display: inline-block;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+
+  &[data-state=ready] {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  &[data-state=failed] {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+  }
+}
+
+.actions, th:last-child, .empty {
+  text-align: center;
+}
+
+.empty {
+  padding: var(--space-8) var(--space-4);
+}
+
+.mobile-label {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    mat-card {
+      padding: var(--space-3);
+      gap: var(--space-2);
+    }
+  }
+
+  table, tbody, .mobile-label {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  td {
+    border: 0;
+    padding: 0;
+  }
+
+  td:first-child {
+    grid-area: 1 / 1 / 2 / 3;
+    padding-right: var(--space-12);
+  }
+
+  td:nth-child(2) {
+    grid-column: span 2;
+  }
+
+  .actions {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+}

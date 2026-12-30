@@ -3,6 +3,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
+import { requireSourceAccess } from '../shared/demo-access';
 import { enforceAppCheck } from '../utils';
 import {
     DERIVED_METRIC_SCHEMA_VERSION,
@@ -343,7 +344,7 @@ export interface DerivedMetricsProbe {
     scheduledMetricKinds: DerivedMetricKind[];
 }
 
-async function readDerivedMetricsProbe(uid: string, metricKinds: DerivedMetricKind[]): Promise<DerivedMetricsProbe> {
+export async function readDerivedMetricsProbe(uid: string, metricKinds: DerivedMetricKind[]): Promise<DerivedMetricsProbe> {
     const coordinatorRef = admin.firestore().doc(
         `users/${uid}/${DERIVED_METRICS_COLLECTION_ID}/${DERIVED_METRICS_COORDINATOR_DOC_ID}`,
     );
@@ -551,6 +552,7 @@ export const ensureDerivedMetrics = onCall({
         const payload = (request.data || {}) as EnsureDerivedMetricsRequest;
         const metricKinds = normalizeDerivedMetricKinds(payload.metricKinds);
         stage = 'freshness_check';
+        await requireSourceAccess(uid);
 
         return await ensureDerivedMetricsForUser(uid, metricKinds);
     } catch (error) {

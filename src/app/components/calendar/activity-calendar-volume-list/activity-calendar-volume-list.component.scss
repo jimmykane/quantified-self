@@ -73,7 +73,7 @@
 }
 
 .calendar-family-volume-count-value {
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
@@ -83,7 +83,7 @@
   grid-row: 1;
   overflow: hidden;
   color: var(--mat-sys-on-surface);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
   font-size: 21px;
   font-weight: 600;
   line-height: 1.15;

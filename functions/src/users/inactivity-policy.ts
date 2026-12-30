@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { UserRecord } from 'firebase-admin/auth';
+import { INACTIVITY_MONTHS, LEGACY_INACTIVITY_MONTHS, type InactivityMonths, type InactivityMode } from '../../../shared/admin-inactivity';
 
 export const INACTIVITY_DAY_MS = 86_400_000;
 export const INACTIVITY_NOTICE_MS = 30 * INACTIVITY_DAY_MS;
@@ -14,18 +15,25 @@ export const INACTIVITY_BUDGET_MS = 240_000;
 
 export type { InactivityMode } from '../../../shared/admin-inactivity';
 
-import type { InactivityMode } from '../../../shared/admin-inactivity';
-
 export function inactivityMode(value: unknown): InactivityMode {
     return value === 'dry-run' || value === 'warnings-only' || value === 'enforce' ? value : 'off';
 }
 
-/** Calendar months in UTC, clamping August 31 -> February's last day. */
-export function sixMonthsAfter(time: number): number {
+/** Preserve existing notices whose original six-month policy predates the stored field. */
+export function parseNoticeInactivityMonths(record: { inactivityMonths?: unknown }): InactivityMonths | null {
+    const value = record.inactivityMonths;
+
+    if (value === undefined) return LEGACY_INACTIVITY_MONTHS;
+
+    return value === LEGACY_INACTIVITY_MONTHS || value === INACTIVITY_MONTHS ? value : null;
+}
+
+/** Calendar months in UTC, clamping to the destination month's last day. */
+export function monthsAfter(time: number, months: InactivityMonths): number {
     const date = new Date(time);
     const day = date.getUTCDate();
     date.setUTCDate(1);
-    date.setUTCMonth(date.getUTCMonth() + 6);
+    date.setUTCMonth(date.getUTCMonth() + months);
     const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
     date.setUTCDate(Math.min(day, lastDay));
 
@@ -71,8 +79,8 @@ export function emailFingerprint(email: string): string {
 export interface InactiveIdentity { activityAt: number; createdAt: number; email: string; emailHash: string }
 
 /** Unknown/malformed dates are never evidence of inactivity. Creation is not a login. */
-export function inactiveIdentity(user: UserRecord, now: number): InactiveIdentity | null {
-    if (user.disabled || user.tenantId || user.customClaims?.admin === true
+export function inactiveIdentity(user: UserRecord, now: number, months: InactivityMonths | null = INACTIVITY_MONTHS): InactiveIdentity | null {
+    if (months === null || user.disabled || user.tenantId || user.customClaims?.admin === true
         || !user.email || !/^[^\s@]+@[^\s@]+$/.test(user.email)
         || ![undefined, null, 'free'].includes(user.customClaims?.stripeRole)) return null;
     const grace = user.customClaims?.gracePeriodUntil;
@@ -89,7 +97,7 @@ export function inactiveIdentity(user: UserRecord, now: number): InactiveIdentit
     if (parsed.some(value => !Number.isFinite(value) || value < createdAt || value > now)) return null;
     const activityAt = Math.max(...parsed);
 
-    if (sixMonthsAfter(activityAt) >= now) return null;
+    if (monthsAfter(activityAt, months) >= now) return null;
 
     return { activityAt, createdAt, email: user.email, emailHash: emailFingerprint(user.email) };
 }

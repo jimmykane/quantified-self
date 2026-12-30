@@ -23,8 +23,12 @@ function activeDevice(doc: DocumentSnapshot): doc is QueryDocumentSnapshot {
   return isPushId(doc.id) && isAndroidPushRegistration(data) && data.activitySync === true;
 }
 
-export async function listAndroidDevices(db: Firestore, tx: Transaction, uid: string): Promise<QueryDocumentSnapshot[] | null> {
-  const ids = readAndroidDeviceList((await tx.get(db.doc(androidDeviceListPath(uid)))).data());
+export async function listAndroidDevices(db: Firestore, tx: Transaction, uid: string): Promise<QueryDocumentSnapshot[] | null | undefined> {
+  const list = (await tx.get(db.doc(androidDeviceListPath(uid)))).data();
+
+  if (list === undefined) return undefined;
+
+  const ids = readAndroidDeviceList(list);
 
   if (!ids) return null;
 

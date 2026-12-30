@@ -1,0 +1,61 @@
+@use '../../../../styles/chart-chrome' as chrome;
+
+:host {
+  @include chrome.dashboard-host;
+}
+
+.forecast-layout {
+  @include chrome.dashboard-layout;
+}
+
+.forecast-header {
+  @include chrome.dashboard-header(4px);
+}
+
+.title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.forecast-title {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.title-info-button {
+  @include chrome.info-button;
+  line-height: var(--qs-icon-size-lg);
+}
+
+.title-info-button mat-icon {
+  @include chrome.info-glyph;
+}
+
+.forecast-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.forecast-stat-value {
+  font-family: var(--qs-font-numeric);
+  font-size: var(--qs-dashboard-chart-stat-font-size, 1.24rem);
+  line-height: 1;
+  font-weight: 700;
+  color: var(--mat-sys-on-surface);
+}
+
+.forecast-stat-label {
+  margin-top: 2px;
+  font-size: 0.68rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.forecast-chart {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 86px;
+  min-width: 0;
+}

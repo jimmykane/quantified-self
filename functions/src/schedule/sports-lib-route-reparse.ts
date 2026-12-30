@@ -249,8 +249,9 @@ async function processRouteDocument(
     },
 ): Promise<{ enqueuedCount: number; enqueueAttemptSequence: number }> {
     const parsed = parseUidAndRouteIdFromRoutePath(routeRef.path);
+    // A reparse would invalidate the version ledger for an Admin-managed season.
 
-    if (!parsed) {
+    if (!parsed || routeData.syntheticDemo === true) {
         return {
             enqueuedCount: options.enqueuedCount,
             enqueueAttemptSequence: options.enqueueAttemptSequence,

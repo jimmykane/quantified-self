@@ -78,7 +78,7 @@ export async function mutateWorkoutLibraryForUser(
         await options.transactionPrecondition?.(transaction);
         const guard = await getUserDeletionGuardStateInTransaction(db, transaction, uid, nowMs);
 
-        if (guard.shouldSkip) throw new TrainingScheduleMutationError('failed-precondition', 'This account is unavailable.');
+        if (guard.shouldSkip || guard.demo) throw new TrainingScheduleMutationError('failed-precondition', 'This account is unavailable.');
         const receipt = await transaction.get(receiptRef);
 
         if (receipt.exists) {
@@ -226,7 +226,7 @@ export async function placeWorkoutLibraryForUser(
     const requestHash = hash(request);
     const guard = await getUserDeletionGuardState(db, uid, nowMs);
 
-    if (guard.shouldSkip) throw new TrainingScheduleMutationError('failed-precondition', 'This account is unavailable.');
+    if (guard.shouldSkip || guard.demo) throw new TrainingScheduleMutationError('failed-precondition', 'This account is unavailable.');
     const previousReceipt = await receiptRef.get();
 
     if (previousReceipt.exists) {

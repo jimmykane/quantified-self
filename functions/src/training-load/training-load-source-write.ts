@@ -17,7 +17,8 @@ export class TrainingLoadSourceWrite {
   private reservation?: { eventId: string; sourceWriteId: string };
 
   constructor(private readonly uid: string,
-    private readonly prepare: (event: EventInterface) => Promise<PreparedTrainingLoadWrite>) {}
+    private readonly prepare: (event: EventInterface) => Promise<PreparedTrainingLoadWrite>,
+    private readonly authorize?: (db: admin.firestore.Firestore, tx: admin.firestore.Transaction) => Promise<void>) {}
 
   prepareTrainingLoad = async (event: EventInterface): Promise<PreparedTrainingLoadWrite> => {
     const finish = await this.prepare(event);
@@ -27,6 +28,7 @@ export class TrainingLoadSourceWrite {
   };
 
   assertCurrent = async (db: admin.firestore.Firestore, transaction: admin.firestore.Transaction): Promise<void> => {
+    await this.authorize?.(db, transaction);
     const reservation = this.reservation;
 
     if (!reservation?.eventId || !reservation.sourceWriteId) throw new Error('Training load source write was not prepared.');

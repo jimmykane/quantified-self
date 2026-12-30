@@ -1,3 +1,5 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 @use '../../../../styles/breakpoints' as bp;
 
 :host {
@@ -23,9 +25,7 @@
 }
 
 .summary-tab-icon {
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  @include icons.size(var(--qs-icon-size-md));
 }
 
 :host ::ng-deep .summary-metric-tabs .mat-mdc-tab {

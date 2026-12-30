@@ -11,7 +11,7 @@ beta/main builds and approved manual deployment workflows. Independent jobs run 
 | `functions_entrypoint_isolated` | Separate Functions build and a fresh-process check of every isolated entrypoint |
 | `frontend_plan` | Frontend allocation/policy/shard guards and one automatically balanced plan for the tested commit |
 | `frontend_tests` | Two runners covering the complete suite across all three projects |
-| `rules_tests` | Firestore and Storage Rules tests with Java/Firebase emulators |
+| `rules_tests` | Firestore and Storage Rules tests with Java/Firebase emulators and the [Admin demo rehearsal](demo-accounts.md#isolated-admin-rehearsal) |
 | `functions_emulators` | Complete lifecycle, completion and MCP/data emulator groups |
 | `delivery_plan` | Registry/discovery validation and one automatically balanced delivery plan for the tested commit |
 | `delivery_emulators` | Two isolated emulator runners covering every delivery spec exactly once |
@@ -522,7 +522,9 @@ npm run firebase:tools
 npm run test:e2e:web
 ```
 
-Set `CHROME_BIN` if the runner cannot find Chrome. Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
+Set `CHROME_BIN` if the runner cannot find Chrome. The shared browser runner uses a disposable profile and
+mock credential storage so headless Chrome does not need access to the user's macOS Keychain.
+Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
 first because the browser smoke uses the same `demo-qs-mobile` ports. Each run builds the Angular demo and Functions,
 starts fresh Auth, Firestore, Storage, and Functions emulators, and creates synthetic accounts. The baseline journey
 checks a rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.

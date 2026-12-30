@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host { display: block; min-width: 0; }
 
 .mcp-flow {
@@ -5,9 +7,7 @@
   grid-template-columns: minmax(8rem, 0.65fr) 3rem minmax(0, 1.35fr);
   align-items: stretch;
   padding: 0.75rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-lowest));
 }
 
 .mcp-flow__clients,

@@ -1,5 +1,9 @@
 # Frontend UI Composition
 
+## Shared styles
+
+Use the [shared presentation recipes](design-system.md#shared-presentation-recipes) for recurring panels, chart headers, table controls, icon dimensions, public layouts and supporting text. Reuse shared Angular components when they already provide the same interaction and accessibility contract. Keep layout and responsive differences in each feature's component stylesheet and theme values in the shared styles.
+
 ## App header navigation
 
 The app's location labels come from static `shellHeader` arrays on the activated routes. The last label is the current
@@ -537,8 +541,9 @@ Signed-in navigation uses twelve direct links in flat, labelled sections: **Over
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
 Below these, **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions. The installed version appears below those actions in the support menu.
-A compact account row opens Account & settings, Connectivity,
-Subscription, eligible Admin, Appearance and Sign out. The unread release count remains visible on Help & support.
+The account menu lists Account & settings, Connectivity, Subscription, eligible Admin, Appearance and Sign out.
+The bell beside Account & settings is a separate menu item named Notification settings. It opens
+`/settings?section=notifications` and brings the expanded section into view. Only the matching link is marked current. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
 after Home. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
 The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
@@ -606,10 +611,13 @@ app use 12 px of top and inline padding at widths up to 720 px and in landscape 
 480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
 alongside the route-specific class and keep outer spacing in the shared stylesheet.
 Settings uses a centered 800 px overview in one column on desktop and phones. The profile summary at the top shows the
-account identity and plan, with an **Edit profile** disclosure for the name field and copying the user ID. Theme is directly editable below the
+account identity and plan, with an **Edit profile** pencil button for the name field and copying the user ID. Theme is directly editable below the
 profile summary, above **Preferences** and **Privacy & data**. The remaining disclosures are Units & formatting, Dashboard,
 Training load, Workout power, Charts, Maps, Notifications, Privacy & emails, and Data management. Each section uses a surface-free Material button disclosure with
-`aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one section is open.
+`aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one top-level section is open.
+Opening a section brings its heading into view and replaces the summary with inline controls. Maps, Charts and notification categories put
+switches on the trailing edge. Notification categories save immediately. The local device switch reflects the
+confirmed registration state. **Devices** expands the list inline, keeping the local controls available.
 An absent or invalid `section` query parameter shows the collapsed overview, and valid section links open their
 panel; legacy `profile` links open Account, `delete-account` opens Data management, and `app` shows the inline Theme control. Closing a panel removes the section parameter.
 The Account disclosure edits the profile name. Data management is the final section and contains the account-deletion action;

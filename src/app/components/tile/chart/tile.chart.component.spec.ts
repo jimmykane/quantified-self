@@ -1167,9 +1167,9 @@ describe('TileChartComponent', () => {
     expect(buttonRule).toContain('width: 24px;');
     expect(buttonRule).toContain('height: 24px;');
     expect(buttonRule).toContain('--mat-icon-button-state-layer-size: 24px;');
-    expect(iconRule).toContain('width: 18px;');
-    expect(iconRule).toContain('height: 18px;');
-    expect(iconRule).toContain('font-size: 18px;');
+    expect(iconRule).toContain('width: var(--qs-icon-size-md);');
+    expect(iconRule).toContain('height: var(--qs-icon-size-md);');
+    expect(iconRule).toContain('font-size: var(--qs-icon-size-md);');
   });
 
   it('should render a visible drag handle button for desktop drag mode', () => {
