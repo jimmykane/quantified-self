@@ -71,7 +71,7 @@ app-map-layers-actions {
 }
 
 .map-tracks-trigger-content, .map-track-item {
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .map-tracks-trigger-content mat-icon {
@@ -91,7 +91,7 @@ app-map-layers-actions {
 }
 
 .map-tracks-menu-heading {
-  padding: 6px var(--space-4) var(--space-0-5);
+  padding: var(--space-2) var(--space-4) var(--space-0-5);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
 }
@@ -103,7 +103,7 @@ app-map-layers-actions {
 .map-track-swatch {
   flex: 0 0 14px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .map-track-label {

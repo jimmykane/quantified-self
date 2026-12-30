@@ -35,7 +35,7 @@
 .activity-total-summary-count { padding-inline-start: var(--space-4); }
 .activity-total-label, .activity-total-coverage { display: block; white-space: normal; }
 .activity-total-label { font: var(--mat-sys-label-medium); }
-.activity-total-sport { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.activity-total-sport { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .activity-total-sport app-activity-type-icon { display: flex; flex-shrink: 0; }
 .activity-total-copy { min-width: 0; white-space: normal; }
 .activity-total-name { display: block; font: inherit; font-weight: 500; }
@@ -44,7 +44,7 @@
 .activity-total-row td { border-top: 1px solid var(--mat-sys-outline-variant); }
 // The date cell carries the sport identity when its optional column is hidden.
 // Give that label room inside the existing horizontal table scroll on phones.
-.activity-total-row .activity-total-fallback-cell { min-width: 10rem !important; width: auto !important; max-width: none !important; }
+.activity-total-row .activity-total-fallback-cell { min-width: 10rem; width: auto; max-width: none; }
 
 /* Consolidated and cleaned up styles for event table */
 
@@ -60,7 +60,7 @@
 .table-toolbar {
   --qs-table-filter-height: var(--qs-control-height);
   --qs-table-filter-text-size: var(--qs-text-caption);
-  --qs-table-filter-padding: 6px;
+  --qs-table-filter-padding: var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -136,7 +136,7 @@
   justify-content: space-between;
   min-height: 48px;
   min-width: 0;
-  padding: 6px var(--space-2) 6px var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
 }
 
 .selection-summary {
@@ -184,7 +184,7 @@
 .bulk-action-button-content {
   align-items: center;
   display: flex;
-  gap: 6px;
+  gap: var(--space-2);
   justify-content: center;
   min-width: 0;
 }
@@ -248,7 +248,7 @@
 .event-tags-add-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .event-tags-mobile-summary {
@@ -282,7 +282,7 @@
 @include bp.handset-or-tablet-portrait {
 
   .table-toolbar {
-    padding: 10px var(--space-3);
+    padding: var(--space-3) var(--space-3);
   }
 
   .table-toolbar-main { gap: var(--space-2); }
@@ -323,9 +323,9 @@
   .cdk-column-Start-Date,
   .mat-column-start-date,
   .cdk-column-start-date {
-    min-width: 60px !important;
-    width: 84px !important;
-    max-width: 84px !important;
+    min-width: 60px;
+    width: 84px;
+    max-width: 84px;
   }
 
   // Fit the summary in the same Date column as the activity rows.
@@ -347,8 +347,8 @@
   .cdk-column-Start-Date,
   .mat-column-start-date,
   .cdk-column-start-date {
-    min-width: 120px !important;
-    width: 120px !important;
+    min-width: 120px;
+    width: 120px;
   }
 }
 
@@ -365,8 +365,8 @@
 .mat-mdc-header-cell,
 .mat-mdc-cell {
   font-family: var(--qs-font-numeric);
-  white-space: nowrap !important;
-  border-bottom-color: var(--mat-sys-outline-variant) !important;
+  white-space: nowrap;
+  border-bottom-color: var(--mat-sys-outline-variant);
 }
 
 .mat-mdc-row {
@@ -374,7 +374,7 @@
 }
 
 .mat-mdc-row:hover {
-  background-color: var(--mat-sys-surface-container-low) !important;
+  background-color: var(--mat-sys-surface-container-low);
 }
 
 
@@ -439,15 +439,15 @@
   .mat-column-Checkbox,
   .mat-column-Privacy,
   .mat-column-Actions {
-    width: 44px !important;
-    min-width: 44px !important;
+    width: 44px;
+    min-width: 44px;
   }
 
   .mat-column-Tags,
   .cdk-column-Tags {
-    min-width: 72px !important;
-    width: 72px !important;
-    max-width: 72px !important;
+    min-width: 72px;
+    width: 72px;
+    max-width: 72px;
   }
 
   .event-tags-cell-button {
@@ -579,7 +579,7 @@ mat-icon {
   height: 10px;
   width: 72%;
   min-width: 38px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--mat-sys-surface-container-highest);
 }
 .activity-table-skeleton--icon { width: 16px; min-width: 16px; }
@@ -625,7 +625,6 @@ mat-icon {
 .activity-table-empty-copy p { margin: var(--space-1) 0 0; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .activity-table-empty-actions { display: flex; align-items: center; }
 .activity-table-empty-actions:empty { display: none; }
-mat-paginator[hidden] { display: none !important; }
 
 @include bp.xsmall {
   .activity-table-empty { padding: var(--space-4) var(--space-3); }
@@ -634,32 +633,9 @@ mat-paginator[hidden] { display: none !important; }
 
 /* Paginator styling to match glass theme */
 mat-paginator {
-  background: transparent !important;
-  color: var(--mat-sys-on-surface-variant) !important;
+  @include mat.paginator-overrides((container-background-color: transparent, container-text-color: var(--mat-sys-on-surface-variant)));
 }
 
-
-/* Compact icon buttons for table actions */
-.buttons button[mat-icon-button] {
-  width: 40px !important;
-  height: 40px !important;
-  padding: var(--space-2) !important;
-  border-radius: 10px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-.buttons button[mat-icon-button] mat-icon {
-  font-size: 24px !important;
-  width: 24px !important;
-  height: 24px !important;
-  line-height: 24px !important;
-}
-
-.action-icon-button {
-  overflow: visible;
-}
 
 /* Align activity type icon and text */
 .data-cell {
@@ -715,7 +691,7 @@ mat-paginator {
   display: flex;
   align-items: center;
   flex: 1 1 auto;
-  gap: var(--space-1) 6px;
+  gap: var(--space-1) var(--space-2);
   line-height: 1.25rem;
   min-width: 0;
   overflow: hidden;
@@ -782,17 +758,6 @@ mat-paginator {
   flex: 0 0 auto;
 }
 
-.benchmark-icon {
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-}
-
 .benchmark-icon.is-muted mat-icon {
   color: var(--mat-sys-on-surface-variant);
-  opacity: 0.4;
-}
-
-.benchmark-icon:hover mat-icon {
-  opacity: 0.85;
 }

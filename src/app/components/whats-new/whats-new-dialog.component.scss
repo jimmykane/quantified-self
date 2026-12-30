@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-6) !important;
+  --mat-dialog-headline-padding: var(--space-4) var(--space-6);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 
   .header-icon {
@@ -26,9 +26,10 @@
   width: 100%;
   min-width: 0;
   max-width: none;
-  padding: 0 !important;
-  overflow: auto !important;
-  overflow-x: hidden !important;
+  --mat-dialog-content-padding: 0;
+  --mat-dialog-with-actions-content-padding: 0;
+  overflow: auto;
+  overflow-x: hidden;
   scrollbar-gutter: stable both-edges;
 }
 

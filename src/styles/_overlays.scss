@@ -10,10 +10,10 @@
     @extend .qs-glass-card-panel;
     --qs-glass-panel-blur: 16px;
     --mat-bottom-sheet-container-background-color: var(--qs-overlay-surface);
-    --mat-bottom-sheet-container-shape: 20px;
+    --mat-bottom-sheet-container-shape: var(--qs-glass-panel-radius);
     background: var(--qs-overlay-surface) !important;
     /* Keep only the top corners rounded; bottom edge stays flush with viewport */
-    border-radius: 20px 20px 0 0 !important;
+    border-radius: var(--qs-glass-panel-radius) var(--qs-glass-panel-radius) 0 0 !important;
     border: 1px solid var(--qs-overlay-surface-border);
     box-shadow: var(--qs-overlay-shadow) !important;
     padding: var(--space-4) !important;
@@ -81,7 +81,7 @@
     --qs-overlay-section-bg: var(--mat-sys-surface-container-high);
     --qs-overlay-section-border: var(--mat-sys-outline-variant);
     --qs-overlay-section-shadow: none;
-    --qs-overlay-section-radius: 12px;
+    --qs-overlay-section-radius: var(--radius-md);
     --mat-autocomplete-background-color: var(--qs-overlay-surface);
     --mat-bottom-sheet-container-background-color: var(--qs-overlay-surface);
     --mat-datepicker-calendar-container-background-color: var(--qs-overlay-surface);
@@ -98,7 +98,7 @@
     --qs-overlay-section-bg: var(--mat-sys-surface-container-high);
     --qs-overlay-section-border: var(--mat-sys-outline-variant);
     --qs-overlay-section-shadow: none;
-    --qs-overlay-section-radius: 12px;
+    --qs-overlay-section-radius: var(--radius-md);
   }
 
   .qs-overlay-section {
@@ -205,7 +205,7 @@
   .mat-mdc-menu-panel.qs-menu-panel .mat-mdc-menu-content {
     overflow: visible;
     max-height: none;
-    padding: 6px 0;
+    padding: var(--space-2) 0;
   }
 
   /* Datepicker overlays do not inherit MAT_MENU_DEFAULT_OPTIONS, so align their
@@ -261,9 +261,9 @@
 
     .qs-labeled-action-menu-trigger .mat-icon {
       margin: 0;
-      width: 24px;
-      height: 24px;
-      font-size: 24px;
+      width: var(--qs-icon-size-xl);
+      height: var(--qs-icon-size-xl);
+      font-size: var(--qs-icon-size-xl);
     }
   }
 
@@ -283,7 +283,7 @@
     width: var(--qs-icon-action-size, var(--qs-control-height));
     height: var(--qs-icon-action-size, var(--qs-control-height));
     padding: var(--space-2);
-    border-radius: 10px !important;
+    border-radius: var(--radius-md) !important;
   }
 
   .qs-action-menu-icon-button .mat-icon {

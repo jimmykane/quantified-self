@@ -163,7 +163,7 @@
             [class.qs-numeric-sort-header]="numericStatColumns.has(column)"
             [arrowPosition]="numericStatColumns.has(column) ? 'before' : 'after'">
             <span class="event-table-column-heading">
-              <app-data-type-icon [dataType]="column" size="18px" aria-hidden="true"></app-data-type-icon>
+              <app-data-type-icon [dataType]="column" size="var(--qs-icon-size-md)" aria-hidden="true"></app-data-type-icon>
               <span [matTooltip]="column" [matTooltipDisabled]="!columnLabels[column]">{{ isLibraryPresentation && column === 'Name' ? 'Activity' : columnLabels[column] || column }}</span>
             </span>
           </th>
@@ -186,7 +186,7 @@
                 <span class="activity-total-name">All sports</span>
               } @else if (column === totalSportColumn) {
                 <span class="activity-total-sport" matTooltip="Period totals across all matching activities and pages; merged comparisons are excluded.">
-                  <app-activity-type-icon [activityType]="row['Total Sport']" size="20px" aria-hidden="true"></app-activity-type-icon>
+                  <app-activity-type-icon [activityType]="row['Total Sport']" size="var(--qs-icon-size-lg)" aria-hidden="true"></app-activity-type-icon>
                   <span class="activity-total-copy">
                     <span class="activity-total-name">{{ row['Total Sport'] }}</span>
                     @if (column === 'Start Date') {
@@ -212,13 +212,13 @@
                 [attr.aria-label]="row['Library Activity Label']" (click)="$event.stopPropagation()" appHapticTap>
                 @if (row['Library Activity Name']) { {{ row['Library Activity Name'] }} }
                 @else {
-                  <app-activity-type-icon [activityType]="row['Activity Types']" [event]="row.Event" size="18px" vAlign="middle"></app-activity-type-icon>
+                  <app-activity-type-icon [activityType]="row['Activity Types']" [event]="row.Event" size="var(--qs-icon-size-md)" vAlign="middle"></app-activity-type-icon>
                   <span class="activity-type-text">{{ row['Activity Types'] || 'Untitled activity' }}</span>
                 }
               </a>
               @if (row['Library Activity Name']) {
               <span class="event-activity-type activity-type-cell" [matTooltip]="row['Activity Types']">
-                <app-activity-type-icon [activityType]="row['Activity Types']" [event]="row.Event" size="18px" vAlign="middle"></app-activity-type-icon>
+                <app-activity-type-icon [activityType]="row['Activity Types']" [event]="row.Event" size="var(--qs-icon-size-md)" vAlign="middle"></app-activity-type-icon>
                 <span class="activity-type-text">{{ row['Activity Types'] }}</span>
               </span>
               }
@@ -240,14 +240,17 @@
             @if (column === 'Activity Types') {
             <span class="activity-type-cell" [matTooltip]="row[column]">
               @if (row['Merged Event']) {
-                <span class="benchmark-icon" [class.is-muted]="!row['Has Benchmark']"
+                <button mat-icon-button type="button" class="benchmark-icon" [class.is-muted]="!row['Has Benchmark']"
+                  [disabled]="tableIsLoading"
+                  [matTooltip]="row['Has Benchmark'] ? 'View Benchmark Analysis' : 'Generate Benchmark Analysis'"
+                  [attr.aria-label]="row['Has Benchmark'] ? 'View Benchmark Analysis' : 'Generate Benchmark Analysis'"
                   (click)="openBenchmarkFlow($event, row.Event)">
-                  <mat-icon [matTooltip]="row['Has Benchmark'] ? 'View Benchmark Analysis' : 'Generate Benchmark Analysis'"
+                  <mat-icon aria-hidden="true"
                     [style.color]="row['Has Benchmark'] ? getBenchmarkColor(row.Event) : ''">analytics</mat-icon>
-                </span>
+                </button>
               }
               @if (!row['Merged Event'] && row[column]) {
-              <app-activity-type-icon [activityType]="row[column]" [event]="row.Event" size="18px" vAlign="middle"></app-activity-type-icon>
+              <app-activity-type-icon [activityType]="row[column]" [event]="row.Event" size="var(--qs-icon-size-md)" vAlign="middle"></app-activity-type-icon>
               }
               <span class="activity-type-text">{{ row[column] }}</span>
             </span>

@@ -57,7 +57,7 @@ h3 {
 
 .hero-access-note {
   display: block;
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
   font: var(--mat-sys-body-medium);
 }
 
@@ -75,7 +75,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   min-height: 2rem;
-  padding: 0 0.75rem;
+  padding: 0 var(--space-3);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container-low);
@@ -88,7 +88,7 @@ h3 {
 
 .section-heading {
   max-width: 48rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-5);
 }
 
 .compact-row-stack {
@@ -98,12 +98,12 @@ h3 {
 .section-preview {
   display: block;
   max-width: 64rem;
-  margin-top: 1.25rem;
+  margin-top: var(--space-5);
 }
 
 .faq-list {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .how-to-list {
@@ -111,16 +111,16 @@ h3 {
   max-width: 48rem;
   margin: 0;
   padding: 0;
-  gap: 0.75rem;
+  gap: var(--space-3);
   list-style: none;
 }
 
 .how-to-list li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: start;
-  padding: 1rem;
+  padding: var(--space-4);
   @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
   color: var(--mat-sys-on-surface-variant);
   line-height: 1.55;
@@ -138,7 +138,7 @@ h3 {
 }
 
 .faq-item {
-  padding: 1rem 0;
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -149,7 +149,7 @@ h3 {
 .closing-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2rem;
+  gap: var(--space-8);
   align-items: center;
 }
 
@@ -177,7 +177,7 @@ h3 {
 
 @media (max-width: 560px) {
   .public-seo-page {
-    padding: 1rem 1rem 2rem;
+    padding: var(--space-4) var(--space-4) var(--space-8);
   }
 
   h1 {
@@ -187,7 +187,7 @@ h3 {
 
 .sample-week:not([hidden]) {
   flex-basis: 100%;
-  margin-block-start: 0.75rem;
-  padding-inline-start: 1rem;
+  margin-block-start: var(--space-3);
+  padding-inline-start: var(--space-4);
   border-inline-start: 2px solid var(--mat-sys-outline-variant);
 }

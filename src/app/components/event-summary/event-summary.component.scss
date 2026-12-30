@@ -10,11 +10,11 @@
 }
 
 .event-summary-content {
-  display: flex !important;
+  display: flex;
   flex-direction: column;
-  padding: 0 !important;
-  overflow: visible !important;
-  align-items: stretch !important;
+  padding: 0;
+  overflow: visible;
+  align-items: stretch;
 }
 
 app-summary-primary-info {
@@ -27,7 +27,7 @@ app-summary-primary-info {
 }
 
 app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
-  --summary-primary-info-padding-bottom: 4px;
+  --summary-primary-info-padding-bottom: var(--space-1);
   --summary-primary-info-metrics-padding-bottom: 0;
 }
 
@@ -57,7 +57,7 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-0-5) 6px;
+  padding: var(--space-0-5) var(--space-2);
   cursor: help;
 }
 
@@ -204,7 +204,7 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
   white-space: normal;
 }
@@ -231,7 +231,7 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 .device-info-banner-primary {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 

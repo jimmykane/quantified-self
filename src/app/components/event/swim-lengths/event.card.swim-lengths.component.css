@@ -47,7 +47,7 @@
 .swim-length-summary {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 10px;
+  column-gap: var(--space-3);
   row-gap: var(--space-0-5);
   min-width: 0;
   max-width: 100%;

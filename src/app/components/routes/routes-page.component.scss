@@ -14,12 +14,12 @@
 .routes-workspace {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
   min-width: 0;
 }
 
 .routes-header {
-  padding: 0.75rem 0 0.25rem;
+  padding: var(--space-3) 0 var(--space-1);
 }
 
 .routes-header-actions {
@@ -37,9 +37,9 @@
   @include surfaces.panel-frame(var(--radius-sm));
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-4);
 }
 
 .route-table-shell,
@@ -49,7 +49,7 @@
 
 .summary-item {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--space-0-5);
   min-width: 8rem;
 }
 
@@ -69,13 +69,13 @@
 
 .routes-table-panel {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .routes-map-panel {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -83,7 +83,7 @@
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: var(--space-2) var(--space-4);
   justify-content: space-between;
 }
 
@@ -96,7 +96,7 @@
 .routes-map-result-count {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  margin: 0.2rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 .routes-map-result-count {
@@ -153,7 +153,7 @@
 
 .route-selection-actions {
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--space-1);
   justify-content: flex-start;
 }
 
@@ -162,7 +162,7 @@
 }
 
 .route-bulk-action-content {
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .route-bulk-action-content mat-icon {
@@ -186,8 +186,8 @@
   font-family: var(--qs-font-numeric);
   font-size: 0.95rem;
   line-height: 1.25rem;
-  padding-bottom: 10px;
-  padding-top: 10px;
+  padding-bottom: var(--space-3);
+  padding-top: var(--space-3);
 }
 
 .route-table-row {
@@ -352,7 +352,7 @@
   align-items: center;
   color: var(--mat-sys-on-surface, inherit);
   display: inline-flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
   max-width: 100%;
   min-width: 0;
   vertical-align: middle;
@@ -385,7 +385,7 @@
 .route-type-line {
   align-items: center;
   display: flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 

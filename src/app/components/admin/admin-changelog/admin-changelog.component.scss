@@ -17,12 +17,12 @@
 
 .editor-card {
     margin-block-start: var(--space-4);
-    padding: 1.5rem;
-    margin-bottom: 2rem;
+    padding: var(--space-6);
+    margin-bottom: var(--space-8);
 
     @include bp.xsmall {
-        padding: 1rem;
-        margin-bottom: 1.5rem;
+        padding: var(--space-4);
+        margin-bottom: var(--space-6);
     }
 }
 
@@ -30,8 +30,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
-    margin-top: 2rem;
+    margin-bottom: var(--space-6);
+    margin-top: var(--space-8);
 
     h2 {
         font: var(--mat-sys-headline-small);
@@ -94,14 +94,14 @@
 }
 
 .empty-table-state {
-    padding: 2rem;
+    padding: var(--space-8);
     text-align: center;
     color: var(--mat-sys-on-surface-variant);
 }
 
 table {
     width: 100%;
-    background: transparent !important;
+    --mat-table-background-color: transparent;
 }
 
 th.mat-header-cell {
@@ -116,8 +116,8 @@ td.mat-cell {
 }
 
 .type-badge {
-    padding: var(--space-1) 10px;
-    border-radius: 20px;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--qs-glass-panel-radius);
     font: var(--mat-sys-label-small);
     text-transform: uppercase;
     display: inline-block;
@@ -139,8 +139,8 @@ td.mat-cell {
 }
 
 .status-badge {
-    padding: var(--space-1) 10px;
-    border-radius: 20px;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--qs-glass-panel-radius);
     font: var(--mat-sys-label-small);
     display: inline-block;
 
@@ -193,7 +193,7 @@ td.mat-cell {
 
 @include bp.xsmall {
     .section-title {
-        margin-top: 1.5rem;
+        margin-top: var(--space-6);
     }
 
     .section-title h2 {

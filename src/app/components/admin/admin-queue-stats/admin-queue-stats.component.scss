@@ -5,12 +5,12 @@
 @use '../../../../styles/breakpoints' as bp;
 
 .dashboard-section {
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-8);
     animation: fadeIn 0.5s ease-out;
 }
 
 .pipeline-section {
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-8);
 }
 
 .training-delivery-note,
@@ -20,21 +20,21 @@
 }
 
 .training-delivery-warning {
-    padding: 0.75rem 1rem;
-    @include surfaces.panel-frame(0.75rem);
+    padding: var(--space-3) var(--space-4);
+    @include surfaces.panel-frame(var(--radius-md));
 }
 
 .training-delivery-breakdown,
 .training-delivery-provider-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
-    padding: 0.75rem 0;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-3) 0;
     border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
 .training-delivery-providers {
-    margin-top: 1.5rem;
+    margin-top: var(--space-6);
 }
 
 .training-delivery-provider-row strong {
@@ -42,33 +42,33 @@
 }
 
 .activity-sync-breakdown {
-    margin-bottom: 1.5rem;
-    padding: 1.25rem;
+    margin-bottom: var(--space-6);
+    padding: var(--space-5);
 
     h4 {
-        margin: 0 0 0.35rem;
+        margin: 0 0 var(--space-1);
         color: var(--mat-sys-on-surface);
     }
 
     p {
-        margin: 0 0 0.75rem;
+        margin: 0 0 var(--space-3);
         color: var(--mat-sys-on-surface-variant);
     }
 }
 
 .activity-sync-breakdown-row {
-    padding: 0.75rem 0;
+    padding: var(--space-3) 0;
     border-top: 1px solid var(--mat-sys-outline-variant);
 
     strong {
         display: block;
-        margin-bottom: 0.5rem;
+        margin-bottom: var(--space-2);
     }
 
     dl {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-        gap: 0.75rem;
+        gap: var(--space-3);
         margin: 0;
     }
 
@@ -87,8 +87,8 @@
 }
 
 .reparse-settings-card {
-    margin-bottom: 1.5rem;
-    padding: 1.25rem;
+    margin-bottom: var(--space-6);
+    padding: var(--space-5);
     background: var(--mat-sys-surface-container-low, transparent);
 }
 
@@ -96,10 +96,10 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1.5rem;
+    gap: var(--space-6);
 
     h4 {
-        margin: 0 0 0.35rem;
+        margin: 0 0 var(--space-1);
         color: var(--mat-sys-on-surface);
         font-size: 1rem;
         font-weight: 600;
@@ -114,7 +114,7 @@
 
     @include bp.xsmall {
         flex-direction: column;
-        gap: 1rem;
+        gap: var(--space-4);
     }
 }
 
@@ -122,8 +122,8 @@
     display: grid;
     grid-template-columns: minmax(280px, 1fr) auto;
     align-items: start;
-    gap: 1rem;
-    margin-top: 1.25rem;
+    gap: var(--space-4);
+    margin-top: var(--space-5);
 
     mat-form-field {
         width: 100%;
@@ -142,7 +142,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 0.5rem;
+        gap: var(--space-2);
     }
 
     mat-icon,
@@ -154,8 +154,8 @@
     }
 
     mat-icon {
-        font-size: 18px;
-        line-height: 18px;
+        font-size: var(--qs-icon-size-md);
+        line-height: var(--qs-icon-size-md);
     }
 
     @include bp.xsmall {
@@ -166,8 +166,8 @@
 .reparse-settings-error {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin: 1rem 0 0;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
     color: var(--mat-sys-error);
     font-size: 0.875rem;
 
@@ -180,19 +180,19 @@
 .reparse-settings-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1.25rem;
-    margin-top: 1rem;
+    gap: var(--space-2) var(--space-5);
+    margin-top: var(--space-4);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.8rem;
 }
 
 .pipeline-title {
-    margin: 0 0 1rem;
+    margin: 0 0 var(--space-4);
     font-size: 1.1rem;
     font-weight: 500;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
 
     :host-context(.dark-theme) & {
         color: var(--mat-sys-on-surface);
@@ -215,7 +215,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--space-6);
 
     h2 {
         font-size: 1.5rem;
@@ -234,75 +234,19 @@
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1.5rem;
-    margin-bottom: 3rem;
+    gap: var(--space-6);
+    margin-bottom: var(--space-12);
 
     @include bp.xsmall {
-        gap: 1rem;
-        margin-bottom: 2rem;
+        gap: var(--space-4);
+        margin-bottom: var(--space-8);
         grid-template-columns: 1fr;
     }
 }
 
 .app-stat-card {
-    display: flex;
-    flex-direction: column;
     justify-content: space-between;
     min-height: 140px;
-    border-left: 4px solid transparent;
-
-    &.status-success {
-        border-left-color: var(--mat-sys-primary);
-    }
-
-    &.status-pending {
-        border-left-color: var(--mat-sys-tertiary);
-    }
-
-    &.status-error {
-        border-left-color: var(--mat-sys-error);
-    }
-
-    &.status-info {
-        border-left-color: var(--mat-sys-secondary);
-    }
-
-    &.status-dlq {
-        border-left-color: var(--mat-sys-errorContainer);
-    }
-}
-
-.app-stat-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--mat-sys-on-surface-variant);
-    font-size: 0.9rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 0.5rem;
-
-    mat-icon {
-        font-size: var(--qs-icon-size-lg);
-        width: var(--qs-icon-size-lg);
-        height: var(--qs-icon-size-lg);
-    }
-
-    :host-context(.dark-theme) & {
-        color: var(--mat-sys-on-surface-variant);
-    }
-}
-
-.app-stat-value {
-    font-size: 2rem;
-    font-weight: 300;
-    color: var(--mat-sys-on-surface);
-    margin: 0.5rem 0;
-
-    :host-context(.dark-theme) & {
-        color: var(--mat-sys-on-surface);
-    }
 }
 
 .stat-value-sm {
@@ -311,21 +255,9 @@
     word-break: break-word;
 }
 
-.app-spinner-mini {
-    display: flex;
-    justify-content: center;
-    padding: 1rem;
-}
-
-.stat-subtitle {
-    font-size: 0.8rem;
-    color: var(--mat-sys-on-surface-variant);
-
-}
-
 // Chart Header
 .chart-header {
-    padding: 1.5rem 1.5rem 0.5rem 1.5rem;
+    padding: var(--space-6) var(--space-6) var(--space-2) var(--space-6);
     margin: 0;
     color: var(--mat-sys-on-surface);
     font-size: 1.1rem;
@@ -341,12 +273,12 @@
     min-height: 320px;
     display: block;
     position: relative;
-    padding: 0 1.5rem 1.75rem;
+    padding: 0 var(--space-6) var(--space-6);
     box-sizing: border-box;
     touch-action: pan-y;
 
     @include bp.xsmall {
-        padding: 0 1rem 1rem;
+        padding: 0 var(--space-4) var(--space-4);
         min-height: 280px;
     }
 
@@ -379,7 +311,7 @@
 
 // DLQ Breakdown Styles
 .card-title {
-    padding: 1.5rem 1.5rem 0.5rem 1.5rem;
+    padding: var(--space-6) var(--space-6) var(--space-2) var(--space-6);
     font-size: 1.1rem;
     font-weight: 400;
     color: var(--mat-sys-on-surface);
@@ -422,6 +354,7 @@
 .analysis-item {
     display: flex;
     justify-content: space-between;
+    gap: var(--space-2);
     padding: var(--space-2) 0;
     border-bottom: 1px solid var(--mat-sys-outline-variant);
 
@@ -452,6 +385,7 @@
 }
 
 .status-badge.disabled {
+    flex-shrink: 0;
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-lg);
     font-size: 0.75rem;
@@ -476,10 +410,10 @@
     border-radius: var(--radius-md);
     box-shadow: var(--qs-card-shadow);
     overflow: hidden;
-    margin-bottom: 3rem;
+    margin-bottom: var(--space-12);
 
     @include bp.xsmall {
-        margin-bottom: 2rem;
+        margin-bottom: var(--space-8);
         border-radius: var(--radius-sm);
     }
 }
@@ -492,7 +426,7 @@
 
 table {
     width: 100%;
-    background: transparent !important;
+    --mat-table-background-color: transparent;
 }
 
 th.mat-header-cell {
@@ -513,23 +447,15 @@ td.mat-cell {
 }
 
 .status-dot {
-    height: 8px;
-    width: 8px;
+    height: var(--space-2);
+    width: var(--space-2);
+    flex-shrink: 0;
     border-radius: var(--radius-circle);
     background-color: var(--mat-sys-outline-variant);
     display: inline-block;
 
     &.active {
-        background-color: var(--mat-sys-tertiary);
-        box-shadow: 0 0 8px color-mix(in srgb, var(--mat-sys-tertiary) 40%, transparent);
-    }
-
-    :host-context(.dark-theme) & {
-        background-color: var(--mat-sys-outline-variant);
-
-        &.active {
-            background-color: var(--mat-sys-tertiary);
-        }
+        background-color: var(--qs-status-caution);
     }
 }
 
@@ -544,13 +470,13 @@ td.mat-cell {
 
     mat-icon,
     mat-spinner {
-        margin-right: 6px;
+        margin-right: var(--space-2);
         @include icons.size(var(--qs-icon-size-md));
     }
 }
 
 .empty-table-state {
-    padding: 1rem 1.5rem 1.5rem;
+    padding: var(--space-4) var(--space-6) var(--space-6);
     color: var(--mat-sys-on-surface-variant);
     font-style: italic;
 
@@ -567,3 +493,27 @@ td.mat-cell {
         transform: translateY(0);
     }
 }
+
+.queue-chart-loading {
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.table-container.queue-final-card { margin-bottom: 0; }
+.table-container.queue-failure-card { margin-bottom: var(--space-6); }
+
+.queue-provider-cell,
+.queue-status-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.queue-provider-cell { gap: var(--space-3); }
+.queue-provider-logo { @include icons.size(var(--qs-icon-size-xl)); }
+.queue-provider-name { font-weight: 500; }
+.queue-success-value { color: var(--qs-status-positive); }
+.queue-warning-value { color: var(--qs-status-caution); font-weight: 500; }
+.queue-error-value { color: var(--mat-sys-error); font-weight: 500; }

@@ -1,7 +1,7 @@
-:host { display: block; min-width: 0; margin-block: 18px var(--space-2); }
+:host { display: block; min-width: 0; margin-block: var(--space-5) var(--space-2); }
 .comparison-meta { display: block; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); margin-block-start: var(--space-1); overflow-wrap: anywhere; }
 .comparison-changes { margin: var(--space-2) 0 0; }
-.comparison-change { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 0.8fr); gap: var(--space-3); padding-block: 10px; border-top: 1px solid var(--mat-sys-outline-variant); }
+.comparison-change { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 0.8fr); gap: var(--space-3); padding-block: var(--space-3); border-top: 1px solid var(--mat-sys-outline-variant); }
 .comparison-change dt { min-width: 0; }
 .comparison-change dt > strong { display: block; font: var(--mat-sys-label-large); }
 .comparison-change dd { margin: 0; text-align: end; }
@@ -15,8 +15,8 @@
 @media (max-width: 620px) {
   .comparison-table, .comparison-table tbody { display: block; }
   .comparison-table thead { display: none; }
-  .comparison-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--mat-sys-outline-variant); padding-block: 14px; }
+  .comparison-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--mat-sys-outline-variant); padding-block: var(--space-4); }
   .comparison-table tbody th { grid-column: 1 / -1; border: 0; padding: 0 0 var(--space-3); }
-  .comparison-table td { border: 0; padding: 0 5px 0 0; }
-  .comparison-table td::before { content: attr(data-label); display: block; min-block-size: 2lh; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin-block-end: 6px; }
+  .comparison-table td { border: 0; padding: 0 var(--space-1) 0 0; }
+  .comparison-table td::before { content: attr(data-label); display: block; min-block-size: 2lh; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin-block-end: var(--space-2); }
 }

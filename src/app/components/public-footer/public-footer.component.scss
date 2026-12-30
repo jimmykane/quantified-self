@@ -5,7 +5,7 @@
 }
 
 .public-footer {
-  margin-top: 3rem;
+  margin-top: var(--space-12);
   border-top: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -22,7 +22,7 @@
   display: grid;
   grid-template-columns: minmax(15rem, 1.6fr) repeat(3, minmax(9rem, 1fr));
   gap: clamp(1.75rem, 4vw, 3.5rem);
-  padding-block: 3rem 2.5rem;
+  padding-block: var(--space-12) var(--space-8);
 }
 
 .public-footer__brand,
@@ -54,11 +54,11 @@ address,
 
 .public-footer__brand p {
   max-width: 21rem;
-  margin-block: 0.75rem 1rem;
+  margin-block: var(--space-3) var(--space-4);
 }
 
 .public-footer__column h2 {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-3);
   font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -66,7 +66,7 @@ address,
 
 .public-footer__column ul {
   display: grid;
-  gap: 0.55rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -88,11 +88,11 @@ address,
 .public-footer__company {
   display: grid;
   align-content: start;
-  gap: 0.55rem;
+  gap: var(--space-2);
 }
 
 .public-footer__company h2 {
-  margin-bottom: 0.2rem;
+  margin-bottom: var(--space-1);
 }
 
 address {
@@ -104,7 +104,7 @@ address {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   min-height: 4rem;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
@@ -112,7 +112,7 @@ address {
 .public-footer__bottom nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 @media (max-width: bp.$bp-max-900) {
@@ -127,13 +127,13 @@ address {
 
 @media (max-width: 600px) {
   .public-footer {
-    margin-top: 2rem;
+    margin-top: var(--space-8);
   }
 
   .public-footer__content {
     grid-template-columns: 1fr;
-    gap: 1.75rem;
-    padding-block: 2.25rem 2rem;
+    gap: var(--space-6);
+    padding-block: var(--space-8) var(--space-8);
   }
 
   .public-footer__company {
@@ -143,6 +143,6 @@ address {
   .public-footer__bottom {
     align-items: flex-start;
     flex-direction: column;
-    padding-block: 1rem;
+    padding-block: var(--space-4);
   }
 }

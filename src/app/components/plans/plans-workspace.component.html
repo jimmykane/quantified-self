@@ -401,7 +401,7 @@
           <app-compact-row class="workout-row" layout="stacked" density="compact" [mobileActionFullWidth]="true" [title]="row.item.title"
             [titleId]="'saved-workout-' + row.item.id" [headingLevel]="3" [showDivider]="!last">
             <div class="workout-row-meta">
-              <app-activity-type-icon [activityType]="row.item.structure.sport" size="18px" aria-hidden="true"></app-activity-type-icon>
+              <app-activity-type-icon [activityType]="row.item.structure.sport" size="var(--qs-icon-size-md)" aria-hidden="true"></app-activity-type-icon>
               <span>{{ row.item.structure.sport }}</span>
               @if (row.item.status === 'archived') { <span> · Archived</span> }
             </div>
@@ -1020,7 +1020,7 @@
               [title]="row.workout.title" [titleId]="'scheduled-workout-' + row.workout.id"
               [headingLevel]="view() === 'plans' ? 4 : 3" [showDivider]="!lastWorkout">
               <div class="workout-row-meta">
-                <app-activity-type-icon [activityType]="row.workout.structure.sport" size="18px"
+                <app-activity-type-icon [activityType]="row.workout.structure.sport" size="var(--qs-icon-size-md)"
                   aria-hidden="true"></app-activity-type-icon>
                 <span>{{ row.workout.structure.sport }}@if (view() === 'standalone') { · {{ row.workout.localDate | date:'mediumDate' }} }</span>
                 @if (row.workout.lifecycle === 'skipped') {
@@ -1130,7 +1130,7 @@
                   [titleId]="'deleted-workout-' + row.workout.id" [headingLevel]="3"
                   layout="stacked" density="compact" [mobileActionFullWidth]="true" [showDivider]="!last">
                   <app-activity-type-icon compactRowTitlePrefix [activityType]="row.workout.structure.sport"
-                    size="24px" aria-hidden="true"></app-activity-type-icon>
+                    size="var(--qs-icon-size-xl)" aria-hidden="true"></app-activity-type-icon>
                   <p class="deleted-workout-details">
                     {{ row.workout.structure.sport }} · {{ row.workout.localDate | date:'mediumDate' }}
                   </p>

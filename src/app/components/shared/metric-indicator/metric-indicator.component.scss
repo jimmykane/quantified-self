@@ -32,7 +32,7 @@
 .metric-indicator-range.compact .metric-indicator-range-marker { width: 8px; height: 8px; }
 .metric-indicator-range-marker[data-tone='positive'] { background: var(--qs-metric-indicator-color, var(--mat-sys-primary)); }
 .metric-indicator-range-marker[data-tone='negative'] { background: var(--qs-metric-indicator-color, var(--mat-sys-error)); }
-.metric-indicator-status { display: inline-flex; align-items: center; min-height: 24px; width: fit-content; padding: 0 9px; border-radius: var(--radius-pill); color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-high); font: var(--mat-sys-label-medium); }
+.metric-indicator-status { display: inline-flex; align-items: center; min-height: 24px; width: fit-content; padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--mat-sys-on-surface-variant); background: var(--mat-sys-surface-container-high); font: var(--mat-sys-label-medium); }
 .metric-indicator-status[data-tone='ready'], .metric-indicator-status[data-tone='positive'] { color: var(--mat-sys-on-primary-container); background: var(--mat-sys-primary-container); }
 .metric-indicator-status[data-tone='mixed'] { color: var(--mat-sys-on-secondary-container); background: var(--mat-sys-secondary-container); }
 .metric-indicator-status[data-tone='recover'], .metric-indicator-status[data-tone='negative'] { color: var(--mat-sys-on-error-container); background: var(--mat-sys-error-container); }

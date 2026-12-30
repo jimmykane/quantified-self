@@ -21,7 +21,7 @@
   gap: var(--space-2);
   grid-template-columns: minmax(0, 1fr) 94px;
   grid-template-rows: minmax(0, 1fr);
-  padding: 6px var(--qs-dashboard-chart-content-inset, var(--space-3));
+  padding: var(--space-2) var(--qs-dashboard-chart-content-inset, var(--space-3));
 }
 
 .kpi-layout.kpi-layout-row.kpi-layout-reserve-actions {
@@ -47,7 +47,7 @@
 .kpi-header {
   display: grid;
   gap: var(--space-1);
-  padding: 0 var(--qs-dashboard-chart-content-inset, 10px);
+  padding: 0 var(--qs-dashboard-chart-content-inset, var(--space-3));
   min-width: 0;
 }
 
@@ -268,10 +268,10 @@
 .kpi-details-content {
   box-sizing: border-box;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   max-width: min(340px, calc(100vw - 32px));
   min-width: min(280px, calc(100vw - 32px));
-  padding: var(--space-3) 14px;
+  padding: var(--space-3) var(--space-4);
 }
 
 .kpi-details-dialog-content .kpi-details-content {
@@ -297,7 +297,7 @@
 
 .kpi-details-list {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
   margin: 0;
 }
 
@@ -363,13 +363,13 @@
 
 @media (max-width: 767px) {
   .kpi-layout.kpi-layout-row {
-    gap: 6px;
+    gap: var(--space-2);
     grid-template-columns: minmax(0, 1fr) 58px;
-    padding: 6px var(--space-2);
+    padding: var(--space-2) var(--space-2);
   }
 
   .kpi-layout.kpi-layout-row.kpi-layout-reserve-actions {
-    padding-right: 38px;
+    padding-right: var(--space-8);
   }
 
   .kpi-layout.kpi-layout-row.kpi-layout-empty {
@@ -394,7 +394,7 @@
   }
 
   .kpi-layout-row .kpi-subtitle-row {
-    gap: 3px;
+    gap: var(--space-1);
   }
 
   .kpi-layout-row .kpi-subtitle-separator,

@@ -45,5 +45,5 @@
     <span>{{ upgradeLabel || 'Upgrade to Pro' }}</span>
   </span>
 </a>
-<input #inputFile type="file" accept=".json, .tcx, .fit, .gpx, .sml" multiple style="display: none;"
+<input #inputFile type="file" accept=".json, .tcx, .fit, .gpx, .sml" multiple hidden
   (change)="getFiles($event, pickerTapFeedback)" />

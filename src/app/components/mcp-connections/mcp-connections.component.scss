@@ -55,7 +55,7 @@
   width: 40px;
   height: 40px;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
@@ -153,7 +153,7 @@
   width: 40px;
   height: 40px;
   place-items: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
@@ -165,7 +165,7 @@
 .mcp-connections__authorization-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px var(--space-5);
+  gap: var(--space-3) var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -281,7 +281,7 @@
 
 .mcp-connections__authorization-help {
   font: var(--mat-sys-body-small);
-  margin-top: var(--space-3) !important;
+  margin-top: var(--space-3);
 }
 
 .mcp-connections__dates {
@@ -290,7 +290,7 @@
 
 .mcp-connections__button-content {
   align-items: center;
-  display: inline-flex;
+  display: flex;
   gap: var(--space-2);
   justify-content: center;
   min-width: 112px;

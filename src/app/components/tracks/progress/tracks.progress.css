@@ -39,8 +39,7 @@
 }
 
 .custom-progress-bar {
+  --mat-progress-bar-track-height: var(--space-1);
+  --mat-progress-bar-active-indicator-height: var(--space-1);
   border-radius: var(--radius-xs);
-  /* Soften edges */
-  height: 6px !important;
-  /* Slightly thicker */
 }

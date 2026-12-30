@@ -32,7 +32,7 @@ app-loading-overlay {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  padding: 0 var(--qs-dashboard-chart-content-inset, 10px);
+  padding: 0 var(--qs-dashboard-chart-content-inset, var(--space-3));
 }
 
 .intensity-header.intensity-header-reserve-actions {

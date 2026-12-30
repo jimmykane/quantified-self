@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -23,6 +24,13 @@ const RADIUS_PROPERTY = /^border(?:-(?:top|bottom|start|end)-(?:left|right|start
 const DECLARATION = /(?<![-\w$])([a-z-]+)\s*:\s*([^;{}]+)(?=[;}\n])/g;
 const PX = /(?<![-\w.$#])(\d+)px\b/g;
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d/g;
+const LENGTH = /(?<![-\w.$#])(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem)\b/g;
+const COMPUTED_LENGTH = /(?<![\w-])(?:calc|min|max|clamp|env)\(|math\.|#\{|\$/;
+const SPACING_ALIAS = /--[\w-]*(?:gap|padding|margin|inset|spacing)(?:-[\w-]+)?$/;
+const RADIUS_ALIAS = /--[\w-]*(?:radius|shape)(?:-[\w-]+)?$/;
+const ALIAS_DECLARATION = /(--[\w-]+)\s*:\s*([^;{}]+)(?=[;}\n])/g;
+const PANEL_RADIUS = /@include\s+(?:surfaces\.)?panel-(?:frame|surface)\(\s*((?:\d+(?:\.\d+)?|\.\d+)(?:px|rem))(?=\s*[,)])/g;
+const INLINE_STYLE_ATTRIBUTE = /\sstyle\s*=\s*["']/g;
 
 interface LiteralCounts {
   tokens: number;
@@ -49,12 +57,103 @@ function countLiterals(source: string): LiteralCounts {
   return { tokens, colours };
 }
 
-function stylesheets(dir: string): string[] {
+function filesMatching(dir: string, extension: RegExp): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return stylesheets(path);
-    return /\.(scss|css)$/.test(entry.name) ? [relative(root, path)] : [];
+
+    if (entry.isDirectory()) return filesMatching(path, extension);
+
+    return extension.test(entry.name) ? [relative(root, path)] : [];
   });
+}
+
+function stylesheets(dir: string): string[] {
+  return filesMatching(dir, /\.(scss|css)$/);
+}
+
+function inlinePresentation(file: string, source: string) {
+  const parsed = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const templates: string[] = [];
+  const styles: string[] = [];
+
+  for (const statement of parsed.statements) {
+    if (!ts.isClassDeclaration(statement)) continue;
+
+    for (const decorator of ts.getDecorators(statement) ?? []) {
+      const call = decorator.expression;
+
+      if (!ts.isCallExpression(call) || call.expression.getText(parsed) !== 'Component') continue;
+
+      const metadata = call.arguments[0];
+
+      if (!metadata || !ts.isObjectLiteralExpression(metadata)) continue;
+
+      for (const property of metadata.properties) {
+        if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) continue;
+
+        const value = property.initializer;
+
+        if (property.name.text === 'template' && ts.isStringLiteralLike(value)) templates.push(value.text);
+
+        if (property.name.text === 'styles') {
+          const entries = ts.isArrayLiteralExpression(value) ? value.elements : [value];
+
+          for (const entry of entries) {
+            if (ts.isStringLiteralLike(entry)) styles.push(entry.text);
+          }
+        }
+      }
+    }
+  }
+
+  return { templates, styles };
+}
+
+function componentPresentation() {
+  const app = resolve(root, 'src/app');
+  const templates = filesMatching(app, /\.html$/).map(file => ({ file, source: readFileSync(resolve(root, file), 'utf8') }));
+  const styles = [...scannedFiles, ...scannedRoots.flatMap(dir => stylesheets(resolve(root, dir)))].map(file => ({ file, source: readFileSync(resolve(root, file), 'utf8') }));
+
+  for (const file of filesMatching(app, /\.component\.ts$/)) {
+    const component = inlinePresentation(file, readFileSync(resolve(root, file), 'utf8'));
+
+    templates.push(...component.templates.map(source => ({ file, source })));
+    styles.push(...component.styles.map(source => ({ file, source })));
+  }
+
+  return { templates, styles };
+}
+
+function pixelLength(length: string): number {
+  return length.endsWith('rem') ? Number.parseFloat(length) * 16 : Number.parseFloat(length);
+}
+
+function unmatchedRegularValues(file: string, source: string): string[] {
+  const css = stripComments(source);
+  const violations: string[] = [];
+
+  for (const [, property, value] of [...css.matchAll(DECLARATION), ...css.matchAll(ALIAS_DECLARATION)]) {
+    const radius = RADIUS_PROPERTY.test(property) || RADIUS_ALIAS.test(property);
+    const spacing = SPACING_PROPERTY.test(property) || SPACING_ALIAS.test(property);
+
+    if ((!radius && !spacing) || COMPUTED_LENGTH.test(value)) continue;
+
+    if (file === 'src/styles/_tokens.scss' && /^--radius-/.test(property)) continue;
+
+    if (file === 'src/styles/_panels.scss' && property === '--qs-glass-panel-radius') continue;
+
+    for (const [length] of value.matchAll(LENGTH)) {
+      const pixels = pixelLength(length);
+
+      if (radius ? (pixels >= 1 && pixels <= 48) || pixels === 999 : pixels >= 2 && pixels <= 48) {
+        violations.push(`${file}: ${property}: ${length}`);
+      }
+    }
+  }
+
+  for (const [, length] of css.matchAll(PANEL_RADIUS)) violations.push(`${file}: panel recipe radius: ${length}`);
+
+  return violations;
 }
 
 function currentCounts(): Record<string, LiteralCounts> {
@@ -67,6 +166,8 @@ function currentCounts(): Record<string, LiteralCounts> {
 }
 
 describe('design token guardrail', () => {
+  const presentation = componentPresentation();
+
   it('counts token-covered literals and colours, ignoring comments, tokens and Sass math', () => {
     expect(countLiterals('.a { gap: 8px; padding: 12px 6px; border-radius: 999px; }')).toEqual({ tokens: 3, colours: 0 });
     expect(countLiterals('.a { margin: -8px; padding: var(--space-2); width: 16px; --gap: 12px; }')).toEqual({ tokens: 0, colours: 0 });
@@ -126,5 +227,68 @@ describe('design token guardrail', () => {
         .map(width => `${file}: ${width}`));
 
     expect(matches, 'Use variables or mixins from src/styles/_breakpoints.scss').toEqual([]);
+  });
+
+  it('keeps static component templates free of inline style declarations and literal bound colours', () => {
+    const { templates } = presentation;
+    const violations: string[] = [];
+
+    for (const { file, source } of templates) {
+      const markup = source.replace(/<!--[\s\S]*?-->/g, '');
+      const inline = markup.match(INLINE_STYLE_ATTRIBUTE) ?? [];
+      const literalColour = markup.match(/\[style\.[\w.-]+\]\s*=\s*"[^"]*#[0-9a-fA-F]{3,8}\b[^"]*"/g) ?? [];
+
+      if (inline.length || literalColour.length) violations.push(`${file}: ${inline.length} inline styles, ${literalColour.length} literal style colours`);
+    }
+
+    expect(violations).toEqual([]);
+  });
+
+  it('uses shared icon dimensions for matching component inputs', () => {
+    const { templates } = presentation;
+
+    const violations = templates.flatMap(({ file, source }) => (source.match(/\bsize="(?:14|16|18|20|22|24)px"/g) ?? [])
+      .map(value => `${file}: ${value}`));
+
+    expect(violations).toEqual([]);
+  });
+
+  it('reuses spacing and radius tokens for regular content values and aliases', () => {
+    const { styles } = presentation;
+    const violations = styles.flatMap(({ file, source }) => unmatchedRegularValues(file, source));
+
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps component-level styles free of important overrides', () => {
+    const { styles } = presentation;
+
+    const actual = styles.filter(({ file }) => file.startsWith('src/app/')).flatMap(({ file, source }) => {
+      const matches = stripComments(source).match(/[^\s{};]+\s*:\s*[^;{}]*!important\b/g) ?? [];
+
+      return matches.map(match => `${file}: ${match.trim()}`);
+    });
+
+    expect(actual).toEqual([]);
+  });
+
+  it('keeps custom property declarations free of direct self-reference', () => {
+    const { styles } = presentation;
+
+    const violations = styles.flatMap(({ file, source }) => [...stripComments(source).matchAll(/(--[\w-]+)\s*:\s*var\(\1\)/g)]
+      .map(([, property]) => `${file}: ${property}`));
+
+    expect(violations).toEqual([]);
+  });
+
+  it('audits both inline template literals and quoted component styles', () => {
+    const source = `@Component({ template: '<div style="gap: 6px"></div>', styles: ['div { gap: 6px; }', \`p { margin: 0.5rem; }\`] }) class Example {}`;
+    const result = inlinePresentation('example.component.ts', source);
+
+    expect(result.templates.join('').match(INLINE_STYLE_ATTRIBUTE)).toHaveLength(1);
+    expect(result.styles.flatMap(style => unmatchedRegularValues('example.component.ts', style))).toEqual([
+      'example.component.ts: gap: 6px',
+      'example.component.ts: margin: 0.5rem',
+    ]);
   });
 });

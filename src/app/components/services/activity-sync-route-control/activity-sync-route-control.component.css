@@ -7,7 +7,7 @@
 .activity-sync-route-control {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -27,7 +27,7 @@
 .activity-sync-route-control__title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
   color: var(--mat-sys-on-surface);
   font-size: 0.95rem;
@@ -39,7 +39,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .activity-sync-route-control__provider-icons mat-icon {

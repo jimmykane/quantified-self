@@ -33,7 +33,7 @@
   display: inline-flex;
   max-width: 100%;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-small);
   letter-spacing: 0;
@@ -79,7 +79,7 @@
 .calendar-totals-caption:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 1px; }
 
 @media (max-width: bp.$bp-max-900) {
-  .calendar-period-summary-label { gap: 3px; }
+  .calendar-period-summary-label { gap: var(--space-1); }
   .calendar-period-summary-label mat-icon { width: 15px; height: 15px; font-size: 15px; }
   .calendar-period-summary-metric + .calendar-period-summary-metric::before { height: 32px; }
 }

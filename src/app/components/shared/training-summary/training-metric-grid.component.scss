@@ -50,7 +50,7 @@
 }
 
 .training-metric-grid dd {
-  margin: 5px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--training-card-stat-font-size, 1.25rem);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -62,7 +62,7 @@
 }
 
 .training-metric-grid small {
-  margin-top: .25rem;
+  margin-top: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font-size: .7rem;
   line-height: 1.3;
@@ -75,7 +75,7 @@
 
 .training-metric-grid--preview-load > div,
 .training-metric-grid--preview-context > div {
-  padding: .9rem 1rem;
+  padding: var(--space-4) var(--space-4);
 }
 
 .training-metric-grid--preview-load > div:nth-child(n + 5) {
@@ -94,7 +94,7 @@
 
 .training-metric-grid--preview-load dd,
 .training-metric-grid--preview-context dd {
-  margin-top: .3rem;
+  margin-top: var(--space-1);
   font-size: 1.35rem;
   font-weight: 650;
   line-height: 1.1;

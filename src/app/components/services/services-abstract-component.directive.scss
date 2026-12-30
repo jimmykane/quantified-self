@@ -9,7 +9,7 @@ mat-form-field {
 }
 
 button {
-    margin-right: 0.75rem;
+    margin-right: var(--space-3);
 }
 
 button:last-child {
@@ -22,7 +22,7 @@ button.margin-left {
 
 button.big {
     width: 100%;
-    margin-top: 1rem;
+    margin-top: var(--space-4);
     margin-right: 0;
 }
 
@@ -110,7 +110,7 @@ mat-icon {
 .connection-details {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-3);
     min-width: 0;
     max-width: 100%;
 }
@@ -119,7 +119,7 @@ mat-icon {
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr);
     gap: var(--space-3);
-    padding: var(--space-3) 14px;
+    padding: var(--space-3) var(--space-4);
     @include surfaces.panel-surface(var(--radius-lg), color-mix(in srgb, var(--mat-sys-error-container) 58%, transparent));
     color: var(--mat-sys-on-surface);
 }
@@ -172,7 +172,7 @@ mat-icon {
 
 .connected-account-list {
     display: grid;
-    gap: 14px;
+    gap: var(--space-4);
     width: 100%;
     min-width: 0;
     max-width: 100%;
@@ -313,7 +313,7 @@ mat-icon {
     display: inline-flex;
     align-items: center;
     align-self: flex-start;
-    gap: 6px;
+    gap: var(--space-2);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.85rem;
     line-height: 1.3;
@@ -329,10 +329,10 @@ mat-icon {
 .active-sync-usage {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     width: fit-content;
     max-width: 100%;
-    padding: 6px 10px;
+    padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-pill);
     background: var(--mat-sys-surface-container-high);
     color: var(--mat-sys-on-surface-variant);
@@ -349,7 +349,7 @@ mat-icon {
 
 .permissions-list,
 .backfill-summary-list {
-    margin: 6px 0 0 18px;
+    margin: var(--space-2) 0 0 var(--space-5);
     padding: 0;
 }
 

@@ -11,7 +11,7 @@
 }
 
 .calendar-page-header {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-5);
 }
 
 .calendar-day-toolbar {
@@ -37,7 +37,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   white-space: nowrap;
 }
 
@@ -107,7 +107,7 @@
   display: inline-flex;
   max-width: 100%;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   overflow: hidden;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-small);
@@ -169,7 +169,7 @@
   min-height: 48px;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: var(--space-3);
   margin-bottom: var(--space-3);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
@@ -180,7 +180,7 @@
   justify-content: flex-start;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--mat-sys-error);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
 }
@@ -282,11 +282,11 @@
 
   .calendar-period-summary-metric {
     gap: 1px;
-    padding: 6px var(--space-1);
+    padding: var(--space-2) var(--space-1);
   }
 
   .calendar-period-summary-label {
-    gap: 3px;
+    gap: var(--space-1);
   }
 
   .calendar-period-summary-label mat-icon {
@@ -342,11 +342,11 @@
 }
 @media (max-width: bp.$bp-max-900) {
   .calendar-day-layout { grid-template-columns: minmax(0, 1fr); }
-  .calendar-selected-day { padding: 14px; }
+  .calendar-selected-day { padding: var(--space-4); }
 }
 
 .calendar-page--calm-month {
-  .calendar-main-surface { display: flex; flex-direction: column; padding: 14px 14px 0; }
+  .calendar-main-surface { display: flex; flex-direction: column; padding: var(--space-4) var(--space-4) 0; }
   .calendar-period-navigation { order: 0; }
   .calendar-progress-slot, .calendar-status, .calendar-status-announcement { order: 1; }
   .calendar-day-layout { order: 2; }
@@ -364,9 +364,9 @@
 
 @media (max-width: bp.$bp-max-900) {
   .calendar-page--calm-month {
-    .calendar-main-surface { padding: 10px 10px 0; }
-    .calendar-day-layout { grid-template-columns: minmax(0, 1fr); gap: 13px; }
-    .calendar-selected-day { position: static; grid-column: 1; grid-row: 2; height: auto; padding: 13px 0 0; border-top: 1px solid var(--mat-sys-outline-variant); border-left: 0; }
+    .calendar-main-surface { padding: var(--space-3) var(--space-3) 0; }
+    .calendar-day-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+    .calendar-selected-day { position: static; grid-column: 1; grid-row: 2; height: auto; padding: var(--space-3) 0 0; border-top: 1px solid var(--mat-sys-outline-variant); border-left: 0; }
   }
 }
 

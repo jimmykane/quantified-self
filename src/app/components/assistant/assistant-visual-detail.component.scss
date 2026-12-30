@@ -8,7 +8,7 @@
 
 .assistant-visual-detail {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
   width: min(820px, calc(100vw - 48px));
   max-height: min(86vh, 760px);
   padding: var(--space-5);
@@ -28,7 +28,7 @@ header {
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   color: var(--mat-sys-primary);
   background: var(--mat-sys-primary-container);
 }
@@ -57,7 +57,7 @@ header p {
 .map-disclosure {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78rem;
   line-height: 1.4;

@@ -24,12 +24,12 @@
 .preview-header,
 .selected-day-heading {
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: var(--space-3) var(--space-6);
 }
 
 .preview-header {
   flex-wrap: wrap;
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .preview-header mat-button-toggle-group {
@@ -42,14 +42,14 @@
 }
 
 .workout-profile-preview h4 {
-  margin: 1rem 0 0;
+  margin: var(--space-4) 0 0;
   font: var(--mat-sys-title-medium);
   overflow-wrap: anywhere;
 }
 
 .profile-preview-hint,
 .profile-preview-totals {
-  margin: 0.5rem 0 1rem;
+  margin: var(--space-2) 0 var(--space-4);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   overflow-wrap: anywhere;
@@ -78,7 +78,7 @@
 }
 
 .preview-eyebrow {
-  gap: 0.4rem;
+  gap: var(--space-2);
   color: var(--preview-plan-color);
   font: var(--mat-sys-label-medium);
   font-weight: 700;
@@ -96,8 +96,8 @@
 }
 
 .selected-day {
-  margin-top: 1rem;
-  padding-top: 1rem;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -107,20 +107,20 @@
 
 .selected-workouts {
   display: grid;
-  margin-top: 0.75rem;
-  gap: 0.75rem;
+  margin-top: var(--space-3);
+  gap: var(--space-3);
 }
 
 .selected-workout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.75rem;
-  padding-inline-start: 0.75rem;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-3);
   border-inline-start: 3px solid var(--preview-plan-color);
 }
 
 .selected-workout > mat-icon {
-  margin-top: 0.15rem;
+  margin-top: var(--space-0-5);
   color: var(--preview-plan-color);
 }
 
@@ -130,23 +130,23 @@
 
 .selected-workout ul {
   display: grid;
-  margin: 0.4rem 0 0;
-  padding-inline-start: 1rem;
-  gap: 0.2rem;
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-4);
+  gap: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
 
 .empty-day {
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding-inline-start: 0.75rem;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-inline-start: var(--space-3);
   border-inline-start: 3px solid var(--mat-sys-outline-variant);
 }
 
 @media (max-width: 520px) {
   .training-plans-preview {
-    padding: 0.75rem;
+    padding: var(--space-3);
     border-radius: var(--radius-md);
   }
 

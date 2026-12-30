@@ -174,7 +174,7 @@ mat-button-toggle {
 
 
 :host(.compact-filter-layout) mat-icon {
-  font-size: 20px;
+  font-size: var(--qs-icon-size-lg);
 }
 
 :host(.compact-filter-layout) .date-range-field :is(input[matStartDate], input[matEndDate]) {

@@ -7,12 +7,12 @@
 h3 { font: var(--mat-sys-title-small); color: var(--mat-sys-on-surface); }
 .preferences-presets { display: flex; width: 100%; box-sizing: border-box; }
 .preferences-presets mat-button-toggle { flex: 1; }
-.preferences-hint { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); margin: 10px 0 var(--space-4); overflow-wrap: anywhere; }
+.preferences-hint { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); margin: var(--space-3) 0 var(--space-4); overflow-wrap: anywhere; }
 .preferences-disclosure { max-width: 100%; height: auto; min-height: 40px; text-align: start; }
 .preferences-custom { display: grid; gap: var(--space-4); margin: var(--space-4) 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .preferences-custom[hidden], .preferences-appearance[hidden] { display: none; }
 .preferences-custom mat-form-field { min-width: 0; }
-.preferences-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 14px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+.preferences-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) 0; border-top: 1px solid var(--mat-sys-outline-variant); }
 .preferences-row > span { display: flex; gap: var(--space-3); align-items: center; font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface); }
 .preferences-row mat-icon { color: var(--mat-sys-on-surface-variant); flex-shrink: 0; }
 .preferences-more { padding: var(--space-3) 0 0; border-top: 1px solid var(--mat-sys-outline-variant); }

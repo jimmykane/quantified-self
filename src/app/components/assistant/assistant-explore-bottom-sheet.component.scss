@@ -37,7 +37,7 @@
 
 .assistant-training-access {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .assistant-training-options {
@@ -50,13 +50,13 @@
 
 .assistant-training-dependency {
   margin: 0;
-  padding: var(--space-0-5) 0 6px 40px;
+  padding: var(--space-0-5) 0 var(--space-2) var(--space-8);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
 
 h3 {
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-3);
   font-size: 0.9rem;
   font-weight: 700;
 }
@@ -87,7 +87,7 @@ h3 {
 
 .assistant-data-access {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .assistant-location-access {
@@ -95,8 +95,8 @@ h3 {
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-3);
-  padding: 14px;
-  @include surfaces.panel-surface(18px, var(--mat-sys-surface-container-low));
+  padding: var(--space-4);
+  @include surfaces.panel-surface(var(--qs-glass-panel-radius), var(--mat-sys-surface-container-low));
 }
 
 .assistant-location-icon {
@@ -131,7 +131,7 @@ h3 {
 }
 
 .assistant-location-copy .assistant-location-note {
-  margin-top: 7px;
+  margin-top: var(--space-2);
   font-size: 0.76rem;
 }
 
@@ -142,7 +142,7 @@ h3 {
 .assistant-data-access div {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--space-3);
   align-items: start;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.88rem;
@@ -163,7 +163,7 @@ h3 {
 .assistant-mcp-link a {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
@@ -178,7 +178,7 @@ h3 {
 
   .assistant-location-access {
     grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 10px;
+    gap: var(--space-3);
     padding: var(--space-3);
   }
 

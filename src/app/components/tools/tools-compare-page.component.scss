@@ -14,8 +14,8 @@
 
 .hero-section {
   display: grid;
-  gap: 1.25rem;
-  padding: 2rem 0;
+  gap: var(--space-5);
+  padding: var(--space-8) 0;
 }
 
 .eyebrow {
@@ -52,18 +52,18 @@ h2 {
 }
 
 .guest-sign-in-panel {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }
 
 .guest-workflow-panel {
   display: grid;
-  gap: 1rem;
-  margin-top: 1.5rem;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 .comparison-preview {
   min-width: 0;
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }
 
 .comparison-placeholder {
@@ -74,7 +74,7 @@ h2 {
 
 .section-heading {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .section-heading h2 {
@@ -92,7 +92,7 @@ h2 {
 .guest-workflow-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .workflow-card {
@@ -119,21 +119,21 @@ h2 {
 .guest-workflow-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .auth-check-panel {
-  padding: 1rem 0;
+  padding: var(--space-4) 0;
 }
 
 .signed-in-workspace {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .workspace-header {
-  padding: 0.75rem 0 0.25rem;
+  padding: var(--space-3) 0 var(--space-1);
 }
 
 .workspace-header-actions {
@@ -141,7 +141,7 @@ h2 {
   justify-content: flex-end;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .comparison-panel {
@@ -172,7 +172,7 @@ h2 {
 }
 
 .compact-upload-card .compact-upload-header {
-  padding: 0.75rem 1rem 0.25rem;
+  padding: var(--space-3) var(--space-4) var(--space-1);
 }
 
 .compact-upload-card .compact-upload-header mat-card-title {
@@ -200,13 +200,13 @@ h2 {
 .comparison-tool-card mat-card-content,
 .guest-auth-card mat-card-content {
   display: grid;
-  gap: 1rem;
-  padding-top: 1rem;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
 }
 
 .compact-upload-card mat-card-content {
-  gap: 0.65rem;
-  padding: 0.5rem 1rem 0.9rem;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-4);
 }
 
 .tool-avatar {
@@ -220,14 +220,14 @@ h2 {
 .upload-composer {
   display: grid;
   grid-template-columns: minmax(14rem, 24rem) auto;
-  gap: 0.6rem;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .upload-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -246,7 +246,7 @@ h2 {
   width: 100%;
   height: 42px;
   min-width: 0;
-  padding: 0 0.8rem;
+  padding: 0 var(--space-3);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-xs);
   background: transparent;
@@ -279,7 +279,7 @@ h2 {
 .state-card mat-card-content {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .auth-state-card mat-card-content {
@@ -293,7 +293,7 @@ h2 {
 
 .empty-selection {
   min-height: 2.25rem;
-  padding: 0 0.75rem;
+  padding: 0 var(--space-3);
   border: 1px dashed var(--mat-sys-outline-variant);
   border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
@@ -331,14 +331,14 @@ h2 {
 .comparison-tool-card mat-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .button-content {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   line-height: 1;
 }
 
@@ -361,7 +361,7 @@ h2 {
 @include tableControls.comparisonTableControlsLayout();
 
 .comparison-table-controls {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .device-colors-button {
@@ -399,7 +399,7 @@ h2 {
 .comparison-selection-actions {
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .comparison-bulk-action-button {
@@ -407,7 +407,7 @@ h2 {
 }
 
 .comparison-bulk-action-content {
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .comparison-bulk-action-content mat-icon {
@@ -434,7 +434,7 @@ h2 {
 .comparison-header-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
   line-height: 1;
   vertical-align: middle;
@@ -461,8 +461,8 @@ h2 {
 
 .comparison-table .mat-column-select {
   width: 3.25rem;
-  padding-right: 0.25rem;
-  padding-left: 0.5rem;
+  padding-right: var(--space-1);
+  padding-left: var(--space-2);
   text-align: center;
 }
 
@@ -518,21 +518,21 @@ h2 {
 
 .comparison-table .mat-column-actions {
   width: 8.5rem;
-  padding-right: 0.5rem;
+  padding-right: var(--space-2);
   text-align: right;
 }
 
 .comparison-table td,
 .comparison-table th {
-  padding-right: 0.75rem;
+  padding-right: var(--space-3);
 }
 
 .comparison-table td {
   font-family: var(--qs-font-numeric);
   font-size: 0.95rem;
   line-height: 1.25rem;
-  padding-top: 0.55rem;
-  padding-bottom: 0.55rem;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
   vertical-align: middle;
 }
 
@@ -561,7 +561,7 @@ h2 {
 
 .summary-stack {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--space-1);
   min-height: 2.75rem;
   align-content: center;
   min-width: 0;
@@ -585,7 +585,7 @@ h2 {
 .device-summary-line {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   line-height: 1.25rem;
   max-width: 100%;
   vertical-align: middle;
@@ -638,7 +638,7 @@ h2 {
 .summary-type-line {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -675,7 +675,7 @@ h2 {
   box-sizing: border-box;
   width: 100%;
   max-width: 8.35rem;
-  padding: 0.15rem 0.35rem;
+  padding: var(--space-0-5) var(--space-1);
   border-left: 3px solid transparent;
   border-radius: var(--radius-xs);
   font-variant-numeric: tabular-nums;
@@ -715,7 +715,7 @@ button.benchmark-summary-stack:disabled {
 .benchmark-rerun-hint {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   color: var(--mat-sys-primary);
   font-size: 0.78rem;
   font-weight: 600;
@@ -732,7 +732,7 @@ button.benchmark-summary-stack:disabled {
 .benchmark-loading-state {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: 2.5rem;
   color: var(--mat-sys-on-surface-variant);
   line-height: 1;
@@ -755,7 +755,7 @@ button.benchmark-summary-stack:disabled {
 .benchmark-metric-line {
   display: grid;
   grid-template-columns: max-content minmax(4.5rem, 1fr);
-  gap: 0.45rem;
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -822,7 +822,7 @@ button.benchmark-summary-stack:disabled {
 }
 
 .description-note-button {
-  --mdc-text-button-container-shape: 4px;
+  --mat-button-text-container-shape: var(--radius-xs);
 
   box-sizing: border-box;
   justify-content: flex-start;
@@ -831,7 +831,7 @@ button.benchmark-summary-stack:disabled {
   max-width: 100%;
   height: 2rem;
   border-radius: var(--radius-xs);
-  padding: 0 0.35rem;
+  padding: 0 var(--space-1);
   overflow: hidden;
   font-family: inherit;
   font-size: inherit;
@@ -857,7 +857,7 @@ button.benchmark-summary-stack:disabled {
 .description-editor {
   display: grid;
   grid-template-columns: minmax(0, 12rem) auto;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
   min-height: 2rem;
   min-width: 0;
@@ -868,7 +868,7 @@ button.benchmark-summary-stack:disabled {
   width: min(100%, 12rem);
   height: 2rem;
   min-width: 0;
-  padding: 0 0.5rem;
+  padding: 0 var(--space-2);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-xs);
   background: transparent;
@@ -895,19 +895,19 @@ button.benchmark-summary-stack:disabled {
 }
 
 .tags-summary-button {
-  --mdc-text-button-container-shape: 4px;
+  --mat-button-text-container-shape: var(--radius-xs);
 
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--space-1);
   justify-content: flex-start;
   width: fit-content;
   min-width: 0;
   max-width: 100%;
   height: 2rem;
   border-radius: var(--radius-xs);
-  padding: 0 0.35rem;
+  padding: 0 var(--space-1);
   overflow: hidden;
   font-family: inherit;
   font-size: inherit;
@@ -918,7 +918,7 @@ button.benchmark-summary-stack:disabled {
 
 .tag-pill-list {
   display: flex;
-  gap: 0.25rem;
+  gap: var(--space-1);
   align-items: center;
   min-width: 0;
   max-width: 100%;
@@ -929,7 +929,7 @@ button.benchmark-summary-stack:disabled {
   display: block;
   max-width: 5rem;
   min-width: 0;
-  padding: 0.05rem 0.4rem;
+  padding: 0.05rem var(--space-2);
   border-radius: var(--radius-xs);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
@@ -968,7 +968,7 @@ button.benchmark-summary-stack:disabled {
 
 .status-cell,
 .sharing-cell {
-  gap: 0.35rem;
+  gap: var(--space-1);
   line-height: 1.25rem;
   white-space: nowrap;
 }
@@ -1018,7 +1018,7 @@ button.benchmark-summary-stack:disabled {
 }
 
 .row-actions {
-  gap: 0.25rem;
+  gap: var(--space-1);
   justify-content: flex-end;
   width: 100%;
 }

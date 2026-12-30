@@ -20,7 +20,7 @@
 .table-date-filter-button.is-open { background: color-mix(in srgb, var(--mat-sys-primary) 9%, transparent); }
 .table-date-clear {
   @include mat.icon-button-overrides((icon-size: 16px, state-layer-size: 28px, touch-target-size: 28px));
-  width: 28px; height: 28px; padding: 6px; flex: 0 0 auto;
+  width: 28px; height: 28px; padding: var(--space-2); flex: 0 0 auto;
   color: color-mix(in srgb, var(--mat-sys-on-surface) 70%, var(--mat-sys-primary));
   mat-icon { @include icons.size(var(--qs-icon-size-sm)); }
   @media (pointer: coarse) {

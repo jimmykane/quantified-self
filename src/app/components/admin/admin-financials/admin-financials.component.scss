@@ -1,7 +1,9 @@
+@use '../../../../styles/icon-primitives' as icons;
+
 @use '../../../../styles/breakpoints' as bp;
 
 .dashboard-section {
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-8);
     animation: fadeIn 0.5s ease-out;
 }
 
@@ -9,7 +11,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--space-6);
 
     h2 {
         font-size: 1.5rem;
@@ -28,83 +30,19 @@
 .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1.5rem;
-    margin-bottom: 3rem;
+    gap: var(--space-6);
+    margin-bottom: var(--space-12);
 
     @include bp.xsmall {
-        gap: 1rem;
-        margin-bottom: 2rem;
+        gap: var(--space-4);
+        margin-bottom: var(--space-8);
         grid-template-columns: 1fr;
     }
 }
 
 .app-stat-card {
-    display: flex;
-    flex-direction: column;
     justify-content: space-between;
     min-height: 140px;
-    border-left: 4px solid transparent;
-
-    &.status-success {
-        border-left-color: var(--mat-sys-primary);
-    }
-
-    &.status-pending {
-        border-left-color: var(--mat-sys-tertiary);
-    }
-
-    &.status-error {
-        border-left-color: var(--mat-sys-error);
-    }
-
-    &.status-info {
-        border-left-color: var(--mat-sys-secondary);
-    }
-}
-
-.app-stat-header {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    color: var(--mat-sys-on-surface-variant);
-    font-size: 0.9rem;
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 0.5rem;
-
-    mat-icon {
-        font-size: var(--qs-icon-size-lg);
-        width: var(--qs-icon-size-lg);
-        height: var(--qs-icon-size-lg);
-    }
-
-    :host-context(.dark-theme) & {
-        color: var(--mat-sys-on-surface-variant);
-    }
-}
-
-.app-stat-value {
-    font-size: 2rem;
-    font-weight: 300;
-    color: var(--mat-sys-on-surface);
-    margin: 0.5rem 0;
-
-    :host-context(.dark-theme) & {
-        color: var(--mat-sys-on-surface);
-    }
-}
-
-.app-spinner-mini {
-    display: flex;
-    justify-content: center;
-    padding: 1rem;
-}
-
-.stat-subtitle {
-    font-size: 0.8rem;
-    color: var(--mat-sys-on-surface-variant);
-
 }
 
 @keyframes fadeIn {
@@ -118,3 +56,27 @@
         transform: translateY(0);
     }
 }
+.billing-report-card { cursor: pointer; }
+.billing-report-card:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 2px; }
+
+.billing-report-value {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    font: var(--mat-sys-headline-small);
+
+    mat-icon { @include icons.size(var(--qs-icon-size-xl)); }
+}
+
+.billing-metadata {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+}
+
+.billing-budget { font-weight: 500; }
+.billing-advice { color: var(--mat-sys-primary); }
+.billing-updated { color: var(--mat-sys-on-surface-variant); }
+.billing-unconfigured { font: var(--mat-sys-title-large); }

@@ -2,30 +2,30 @@
 
 :host {
     display: block;
-    padding-top: 1.5rem;
+    padding-top: var(--space-6);
 }
 
 .overview-section {
-    margin-bottom: 2rem;
+    margin-bottom: var(--space-8);
 }
 
 .section-heading-row {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
 
     h2 {
         display: flex;
         align-items: center;
-        gap: 0.65rem;
+        gap: var(--space-3);
         margin: 0;
         font: var(--mat-sys-headline-small);
     }
 
     p {
-        margin: 0.4rem 0 0;
+        margin: var(--space-2) 0 0;
         color: var(--mat-sys-on-surface-variant);
         max-width: 78ch;
     }
@@ -34,15 +34,15 @@
 .section-warning {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
     color: var(--mat-sys-tertiary);
 }
 
 .chart-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 1rem;
+    gap: var(--space-4);
 }
 
 @media (max-width: bp.$bp-max-900) {

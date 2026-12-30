@@ -40,16 +40,7 @@ const CONNECTION_QUESTION_GROUPS = [
       </div>
     }
   `,
-  styles: `
-    :host { display: block; }
-    .prompt { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; padding-block: 1rem; }
-    .prompt + .prompt { border-top: 1px solid var(--mat-sys-outline-variant); }
-    h4 { margin: 0 0 .35rem; font: var(--mat-sys-title-medium); }
-    p { margin: 0; line-height: 1.55; max-width: 64ch; }
-    button { flex-shrink: 0; }
-    :host(.example-question) .prompt { flex-direction: column; align-items: flex-start; gap: .75rem; padding: 0; }
-    @media (max-width: 640px) { .prompt { align-items: flex-start; flex-direction: column; gap: .65rem; } }
-  `,
+  styleUrls: ['./mcp-starter-prompts.component.scss'],
 })
 export class McpStarterPromptsComponent {
   readonly question = input<McpStarterQuestionId>();

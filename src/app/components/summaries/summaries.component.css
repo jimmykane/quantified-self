@@ -4,7 +4,7 @@
 }
 
 .dashboard-summary-heading {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-3);
 }
 
 .dashboard-summary-heading--with-recovery {
@@ -23,7 +23,7 @@
   font-weight: 500;
   gap: var(--space-2);
   line-height: 1.5;
-  margin: 0.35rem 0 0;
+  margin: var(--space-1) 0 0;
   min-height: 1.5em;
 }
 
@@ -79,21 +79,21 @@
 }
 
 .dashboard-kpi-section {
-  margin: 0 0 0.85rem;
+  margin: 0 0 var(--space-3);
 }
 
-.dashboard-derived-metrics-retry { margin-right: 0.5rem; }
+.dashboard-derived-metrics-retry { margin-right: var(--space-2); }
 
 @media (max-width: 600px) {
   .dashboard-summary-heading {
-    margin-bottom: 0.65rem;
+    margin-bottom: var(--space-3);
   }
 
   .dashboard-summary-header .dashboard-derived-metrics-retry {
     align-items: center;
     display: inline-flex;
     justify-content: center;
-    margin-right: 0.25rem;
+    margin-right: var(--space-1);
     min-width: 48px;
     padding-inline: 0;
     width: 48px;
@@ -110,7 +110,7 @@
 
 .dashboard-main-sections {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--space-4);
 }
 
 .dashboard-main-section {
@@ -119,7 +119,7 @@
 
 .dashboard-section-header.dashboard-main-section-header {
   min-height: 40px;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 .dashboard-main-section-header > app-dashboard-chart-library {
@@ -136,9 +136,9 @@
   align-items: center;
   color: var(--mat-sys-on-surface);
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   justify-content: space-between;
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-3);
   min-width: 0;
 }
 
@@ -186,7 +186,7 @@
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -219,7 +219,7 @@
 }
 
 .dashboard-section-divider {
-  margin: 0 0 1.25rem;
+  margin: 0 0 var(--space-5);
 }
 
 .dashboard-kpi-lane {
@@ -276,14 +276,14 @@
 .dashboard-empty-section-guidance {
   color: var(--mat-sys-on-surface);
   display: grid;
-  gap: 0.9rem;
-  padding: 1rem;
+  gap: var(--space-4);
+  padding: var(--space-4);
 }
 
 .dashboard-empty-section-guidance-header {
   align-items: flex-start;
   display: flex;
-  gap: 0.65rem;
+  gap: var(--space-3);
 }
 
 .dashboard-empty-section-guidance-header > mat-icon {
@@ -295,7 +295,7 @@
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.2;
-  margin: 0 0 0.2rem;
+  margin: 0 0 var(--space-1);
 }
 
 .dashboard-empty-section-guidance-header p {
@@ -330,8 +330,8 @@ app-tile-map {
 }
 
 section {
-  margin-bottom: 1.25rem;
-  margin-top: 0.75rem;
+  margin-bottom: var(--space-5);
+  margin-top: var(--space-3);
 }
 
 .desktop-tile-drop-list.cdk-drop-list-dragging .desktop-draggable-tile:not(.cdk-drag-placeholder) {
@@ -358,7 +358,7 @@ section {
   }
 
   .dashboard-section-header {
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
 

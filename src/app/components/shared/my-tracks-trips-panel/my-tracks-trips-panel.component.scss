@@ -20,7 +20,7 @@ app-peek-panel.tracks-trips-peek {
 .detected-trips-summary-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   margin-inline-start: auto;
 }
 
@@ -32,7 +32,7 @@ app-peek-panel.tracks-trips-peek {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--mat-sys-on-primary-container);
   background: color-mix(in srgb, var(--mat-sys-primary-container) 88%, transparent);
   font-weight: 600;
@@ -57,10 +57,10 @@ app-peek-panel.tracks-trips-peek {
 
 .detected-trips-list {
   list-style: none;
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   max-height: min(32vh, 220px);
   overflow-y: auto;
 }
@@ -72,7 +72,7 @@ app-peek-panel.tracks-trips-peek {
 .detected-trip-button {
   width: 100%;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: var(--space-2);
   display: grid;
   gap: var(--space-0-5);
@@ -142,7 +142,7 @@ app-peek-panel.tracks-trips-peek {
 
 .trip-count {
   display: inline-block;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font-size: 11px;
   line-height: 1.25;
@@ -156,7 +156,7 @@ app-peek-panel.tracks-trips-peek {
 
   .detected-trips-badge {
     min-height: 22px;
-    padding-inline: 7px;
+    padding-inline: var(--space-2);
   }
 
   .detected-trips-badge-count {

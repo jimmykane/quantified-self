@@ -14,7 +14,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-6) 40px;
+    padding: var(--space-6) var(--space-8);
     background: var(--mat-sys-surface);
     border-radius: var(--radius-md);
     box-shadow: var(--qs-header-card-shadow);
@@ -114,7 +114,7 @@
      ========================================================================== */
 
   .app-stat-card {
-    padding: 1.25rem;
+    padding: var(--space-5);
     border-radius: var(--radius-md);
     // Glass background handled by .qs-glass-card-panel if combined, or inherit transparency
     background: transparent;
@@ -123,7 +123,7 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
     transition: transform 0.2s;
     color: var(--mat-sys-on-surface, inherit);
     min-height: 100px; // Ensure consistent height
@@ -144,9 +144,9 @@
     margin-bottom: var(--space-2);
 
     mat-icon {
-      width: 24px;
-      height: 24px;
-      font-size: 24px;
+      width: var(--qs-icon-size-xl);
+      height: var(--qs-icon-size-xl);
+      font-size: var(--qs-icon-size-xl);
     }
 
     span {
@@ -165,6 +165,11 @@
     line-height: 1;
   }
 
+  .app-stat-card .stat-subtitle {
+    font: var(--mat-sys-body-small);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
   .app-spinner-mini {
     height: 32px; // Matches 2rem font size
     margin-top: var(--space-1);
@@ -181,7 +186,8 @@
   .app-stat-card.status-dlq { --app-stat-status-color: var(--mat-sys-error); }
 
   .app-stat-card:is(.status-pending, .status-info, .status-success, .status-error, .status-dlq) {
-    border-bottom: var(--space-1) solid var(--app-stat-status-color);
+    --qs-card-bottom-border: var(--space-1) solid var(--app-stat-status-color);
+    border-bottom: var(--qs-card-bottom-border);
 
     .app-stat-value,
     mat-icon { color: var(--app-stat-status-color); }
@@ -189,5 +195,10 @@
 
   .app-stat-card.status-dlq {
     background: color-mix(in srgb, var(--mat-sys-error) 5%, transparent);
+
+    .app-stat-header span {
+      color: var(--mat-sys-error);
+      opacity: 1;
+    }
   }
 }

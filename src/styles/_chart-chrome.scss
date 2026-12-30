@@ -14,7 +14,7 @@
   min-height: 0;
   min-width: 0;
   box-sizing: border-box;
-  padding: var(--space-2) var(--qs-dashboard-chart-outer-inset, 10px) var(--space-2);
+  padding: var(--space-2) var(--qs-dashboard-chart-outer-inset, var(--space-3)) var(--space-2);
   overflow: hidden;
 }
 

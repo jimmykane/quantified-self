@@ -12,14 +12,14 @@
 }
 
 .benchmark-container {
-  padding: 1.5rem;
+  padding: var(--space-6);
   color: var(--mat-sys-on-surface);
   border-radius: var(--radius-md);
 }
 
 /* Verdict Card */
 .verdict-card {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--space-6);
   border-radius: var(--radius-md);
   border: 2px solid transparent;
 }
@@ -80,11 +80,11 @@
 .verdict-list {
   list-style: none;
   padding: 0;
-  margin: 0.5rem 0 0 0;
+  margin: var(--space-2) 0 0 0;
 }
 
 .reviewer-summary-card {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
   @include surfaces.panel-outline();
 }
 
@@ -126,14 +126,14 @@
 .at-a-glance-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .at-a-glance-item {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--space-0-5);
   min-width: 0;
-  padding: 0.55rem 0.65rem;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
@@ -175,8 +175,8 @@
 .verdict-list li {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
   font-size: 0.875rem;
 }
 
@@ -240,12 +240,12 @@ li {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .diff-chips-section {
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-5);
 }
 
 .diff-chips-title {
@@ -254,20 +254,20 @@ li {
   text-transform: uppercase;
   color: var(--mat-sys-on-surface-variant);
   opacity: 0.8;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 .diff-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .diff-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.6rem;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
   line-height: 1.1;
@@ -305,8 +305,8 @@ li {
 .device-pill {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   font-weight: 500;
   font-size: 0.875rem;
@@ -325,8 +325,8 @@ li {
 .align-chip {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   font-weight: 500;
   font-size: 0.875rem;
@@ -346,14 +346,14 @@ li {
 }
 
 .metric-card {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
   border-radius: var(--radius-md);
 }
 
 .metric-card-header {
   display: flex;
   align-items: center;
-  padding: 1rem 1rem 0.5rem;
+  padding: var(--space-4) var(--space-4) var(--space-2);
 }
 
 .metric-card-heading {
@@ -373,7 +373,7 @@ li {
 }
 
 .metric-card-content {
-  padding: 0 1rem 1rem;
+  padding: 0 var(--space-4) var(--space-4);
 }
 
 .metric-card .grade-avatar {
@@ -418,7 +418,7 @@ li {
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  gap: var(--space-4);
   text-align: center;
 }
 
@@ -456,7 +456,7 @@ li {
 
 .rr-summary-table th,
 .rr-summary-table td {
-  padding: 0.75rem 0.5rem;
+  padding: var(--space-3) var(--space-2);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   vertical-align: top;
 }
@@ -496,12 +496,12 @@ li {
 .streams-container {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .correlation-meter {
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-2);
 }
 
 .correlation-meter .bar-bg {
@@ -509,7 +509,7 @@ li {
   background: var(--mat-sys-surface-variant);
   border-radius: var(--radius-xs);
   overflow: hidden;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 .correlation-meter .bar-fill {
@@ -543,12 +543,12 @@ li {
   }
 
   .benchmark-container {
-    padding: 1rem;
+    padding: var(--space-4);
   }
 
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   :host-context(.report-page) {
@@ -566,7 +566,7 @@ li {
 
   .report-header {
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .stat-item .value {
@@ -575,7 +575,7 @@ li {
 }
 
 .benchmark-container.benchmark-export {
-  padding: 1.5rem;
+  padding: var(--space-6);
 }
 
 .benchmark-container.benchmark-export .rr-scroll-hint {
@@ -584,12 +584,12 @@ li {
 
 .benchmark-container.benchmark-export .stats-grid {
   grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .benchmark-container.benchmark-export .report-header {
   flex-direction: row;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .benchmark-container.benchmark-export .stat-item .value {
@@ -599,11 +599,11 @@ li {
 .quality-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
+  gap: var(--space-3);
+  padding: var(--space-3);
   color: var(--mat-sys-on-secondary-container);
   border-radius: var(--radius-sm);
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .info-icon {
@@ -614,16 +614,16 @@ li {
 
 .issues-title {
   font-weight: 500;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   font-size: 0.9rem;
 }
 
 .quality-issues-list {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }
 
 .quality-issue-group {
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .issue-group-header {
@@ -631,9 +631,9 @@ li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.65rem 0.75rem;
-  border-radius: 10px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-md);
   color: var(--mat-sys-on-surface);
   text-align: left;
   cursor: pointer;
@@ -644,7 +644,7 @@ li {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   font-weight: 500;
   font-size: 0.85rem;
 }
@@ -652,7 +652,7 @@ li {
 .issue-group-meta {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   font-size: 0.7rem;
   opacity: 0.75;
   white-space: nowrap;
@@ -663,26 +663,26 @@ li {
 }
 
 .issue-group-chevron {
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
 }
 
 .issue-group-details {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }
 
 .issue-group-device {
-  margin-left: 0.2rem;
+  margin-left: var(--space-1);
 }
 
 .quality-issue {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem;
+  gap: var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-sm);
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   margin-right: var(--space-1);
 }
 
@@ -712,7 +712,7 @@ li {
 .issue-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
   align-items: center;
   font-size: 0.75rem;
   opacity: 0.7;
@@ -721,8 +721,8 @@ li {
 .issue-device-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.1rem 0.4rem;
+  gap: var(--space-1);
+  padding: 0.1rem var(--space-2);
   border-radius: var(--radius-pill);
   font-size: 0.6rem;
   font-weight: 600;

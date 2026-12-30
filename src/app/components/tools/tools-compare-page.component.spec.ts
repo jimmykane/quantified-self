@@ -1861,7 +1861,7 @@ describe('ToolsComparePageComponent', () => {
     const activityTypeIcons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line app-activity-type-icon'));
     expect(activityTypeIcons.length).toBeGreaterThanOrEqual(4);
     const firstActivityTypeIconStyle = activityTypeIcons[0].querySelector('mat-icon')?.getAttribute('style') || '';
-    expect(firstActivityTypeIconStyle).toContain('16px');
+    expect(firstActivityTypeIconStyle).toContain('var(--qs-icon-size-sm)');
     expect(firstActivityTypeIconStyle.toLowerCase()).toMatch(/#16b4ea|rgb\(22,\s*180,\s*234\)/);
     expect(eventColorServiceMock.getColorForActivityTypeByActivityTypeGroup).toHaveBeenCalled();
     expect(longCourse?.activityTypesTitle).toBe('Cycling');

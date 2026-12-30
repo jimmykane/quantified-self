@@ -18,7 +18,6 @@ mat-checkbox { display: block; margin-block: var(--space-2); }
 .review app-summary-disclosure { margin-top: var(--space-3); }
 .sets { list-style: none; margin: 0; }
 .review-actions { margin-top: var(--space-2); }
-[hidden] { display: none !important; }
 p, li, h3, h4 { overflow-wrap: anywhere; }
 .saved-workout h3 { display: flex; align-items: center; gap: var(--space-2); }
 .saved-workout h3 mat-icon { flex: 0 0 auto; color: var(--qs-status-positive); }
@@ -28,7 +27,7 @@ ul.sets { padding: 0; }
 li { margin-block: var(--space-1); }
 mat-dialog-actions { gap: var(--space-1); }
 .daily-delivery { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--mat-sys-outline-variant); }
-.daily-delivery .hint { margin-block: 6px; }
+.daily-delivery .hint { margin-block: var(--space-2); }
 #daily-delivery-services { display: grid; gap: var(--space-1); margin-block: var(--space-2); }
 .daily-delivery-provider { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .daily-delivery-provider small { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }

@@ -41,8 +41,8 @@
 .durability-summary-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 6px;
-  padding: var(--space-1) var(--space-0-5) 6px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-0-5) var(--space-2);
 }
 
 .durability-summary-toggle {
@@ -51,7 +51,7 @@
 
 .durability-summary {
   min-width: 0;
-  padding: 7px 9px;
+  padding: var(--space-2) var(--space-2);
   border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
   border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
@@ -75,7 +75,7 @@
 
 .durability-summary small {
   display: block;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   font-size: 9px;
 }
 

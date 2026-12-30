@@ -85,7 +85,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
   color: var(--mat-sys-on-surface);
   font-size: 1.1rem;
@@ -123,9 +123,9 @@
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-  padding: var(--space-0-5) 10px;
+  padding: var(--space-0-5) var(--space-3);
   min-height: 22px;
-  border-radius: 20px;
+  border-radius: var(--qs-glass-panel-radius);
   font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -237,8 +237,8 @@ app-hero-metrics {
 @include bp.max-900 {
   app-hero-metrics {
     gap: var(--space-4);
-    padding: var(--qs-hero-metrics-padding, 0 10px);
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 10px));
+    padding: var(--qs-hero-metrics-padding, 0 var(--space-3));
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
   }
 }
 

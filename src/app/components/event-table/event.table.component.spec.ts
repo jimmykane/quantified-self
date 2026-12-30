@@ -1131,6 +1131,16 @@ describe('EventTableComponent', () => {
         ]);
     });
 
+    it('renders the merged activity benchmark action as a named native Material button', () => {
+        const template = readFileSync(join(process.cwd(), 'src/app/components/event-table/event.table.component.html'), 'utf8');
+        const button = template.match(/<button mat-icon-button type="button" class="benchmark-icon"[\s\S]*?<\/button>/)?.[0];
+
+        expect(button).toBeTruthy();
+        expect(button).toContain('[attr.aria-label]="row[\'Has Benchmark\'] ? \'View Benchmark Analysis\' : \'Generate Benchmark Analysis\'"');
+        expect(button).toContain('[disabled]="tableIsLoading"');
+        expect(button).toContain('(click)="openBenchmarkFlow($event, row.Event)"');
+    });
+
     it('should derive shared row display and sorting state from event privacy', () => {
         const publicEvent = new MockEvent('public-event') as any;
         publicEvent.privacy = 'public';
@@ -1659,7 +1669,7 @@ describe('EventTableComponent', () => {
         expect(template).toContain("[attr.aria-label]=\"row['Tags Accessible Label']\"");
         expect(styles).toMatch(/\.table-toolbar-filters\s*{[^}]*flex-wrap:\s*wrap;/);
         expect(styles).toMatch(/@include bp\.handset-or-tablet-portrait[\s\S]*?\.table-toolbar-main \.qs-search-field\s*{\s*flex-basis:\s*100%;/);
-        expect(styles).toMatch(/@include bp\.xsmall[\s\S]*\.mat-column-Tags[\s\S]*width:\s*72px !important;/);
+        expect(styles).toMatch(/@include bp\.xsmall[\s\S]*\.mat-column-Tags[\s\S]*width:\s*72px;/);
     });
 
     it('should save tags from a row dialog without navigating the row', async () => {

@@ -40,7 +40,7 @@ app-loading-overlay {
 
 .events-map-empty-state__panel {
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
   justify-items: center;
   width: min(320px, 100%);
   box-sizing: border-box;

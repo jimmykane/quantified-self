@@ -1,7 +1,7 @@
 :host { display:block; width:100%; height:100%; min-width:0; }
-.health-tile { display:flex; flex-direction:column; height:100%; min-height:0; box-sizing:border-box; padding:var(--space-2) 0; gap:6px; }
+.health-tile { display:flex; flex-direction:column; height:100%; min-height:0; box-sizing:border-box; padding:var(--space-2) 0; gap:var(--space-2); }
 .health-tile-header { min-height:30px; display:flex; align-items:center; color:var(--mat-sys-on-surface-variant); }
-.health-tile-header,.health-tile-controls,.health-tile-summary,.health-source-empty,.health-preview-source,.health-notice,.health-sleep-attribution { padding-inline:var(--qs-dashboard-chart-content-inset, 10px); }
+.health-tile-header,.health-tile-controls,.health-tile-summary,.health-source-empty,.health-preview-source,.health-notice,.health-sleep-attribution { padding-inline:var(--qs-dashboard-chart-content-inset, var(--space-3)); }
 .reserve-actions { padding-inline-end:70px; }
 .health-tile-controls { position:relative; display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); min-width:0; }
 .health-tile-window { font-size:0.65rem; color:var(--mat-sys-on-surface-variant); }
@@ -19,10 +19,10 @@
 .health-value-row strong { white-space:nowrap; }
 .health-value-row app-chart-source-picker { flex:0 1 auto; max-width:75%; min-width:0; }
 .health-status,.health-status-detail { flex-basis:100%; color:var(--mat-sys-on-surface-variant); }
-.health-status-dot { display:inline-block; width:6px; height:6px; margin-inline-end:6px; border-radius:var(--radius-circle); }
+.health-status-dot { display:inline-block; width:6px; height:6px; margin-inline-end:var(--space-2); border-radius:var(--radius-circle); }
 .health-notice { margin:0; font-size:0.7rem; color:var(--mat-sys-on-surface-variant); }
-.health-tile-empty { flex:1; display:grid; place-content:center; text-align:center; color:var(--mat-sys-on-surface-variant); font-size:0.75rem; padding:var(--space-3) var(--qs-dashboard-chart-content-inset, 10px); }
-.health-tile > button { align-self:flex-start; margin-inline:var(--qs-dashboard-chart-content-inset, 10px); }
+.health-tile-empty { flex:1; display:grid; place-content:center; text-align:center; color:var(--mat-sys-on-surface-variant); font-size:0.75rem; padding:var(--space-3) var(--qs-dashboard-chart-content-inset, var(--space-3)); }
+.health-tile > button { align-self:flex-start; margin-inline:var(--qs-dashboard-chart-content-inset, var(--space-3)); }
 app-health-metric-series-chart, app-sleep-trend-chart { flex:1; min-height:120px; min-width:0; }
 .health-thumbnail { padding:0; gap:0; pointer-events:none; height:42px; }
 .health-thumbnail app-health-metric-series-chart { min-height:0; }

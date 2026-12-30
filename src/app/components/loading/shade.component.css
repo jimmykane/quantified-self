@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: var(--space-4);
   border-radius: var(--loading-shade-border-radius, 0.5em);
   pointer-events: auto;
 }
@@ -37,7 +37,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 14px 18px;
+  padding: var(--space-4) var(--space-5);
   background: transparent;
   border-radius: 0;
   backdrop-filter: none;

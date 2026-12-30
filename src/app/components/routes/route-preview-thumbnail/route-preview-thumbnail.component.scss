@@ -8,7 +8,7 @@
 .route-preview-thumbnail {
   align-items: center;
   background: var(--mat-sys-surface-container-low);
-  @include surfaces.panel-frame(6px);
+  @include surfaces.panel-frame(var(--radius-sm));
   box-sizing: border-box;
   display: inline-flex;
   height: 44px;

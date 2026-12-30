@@ -47,12 +47,12 @@
 @mixin entry-icon {
   display: flex;
   width: 24px;
-  height: 20px;
+  height: var(--qs-icon-size-lg);
   align-items: center;
   justify-content: center;
   margin: 0;
-  font-size: 20px;
-  line-height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  line-height: var(--qs-icon-size-lg);
 }
 
 @mixin entry-title {

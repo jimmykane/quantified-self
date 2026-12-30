@@ -7,7 +7,7 @@
 
 .training-impact {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   border: 0;
@@ -30,7 +30,7 @@
   row-gap: var(--space-1);
 
   header {
-    gap: 6px;
+    gap: var(--space-2);
   }
 
   h3,
@@ -79,7 +79,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 3px var(--space-3);
+    gap: var(--space-1) var(--space-3);
     padding-top: var(--space-1);
   }
 
@@ -177,7 +177,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 3px var(--space-3);
+  gap: var(--space-1) var(--space-3);
 }
 
 .training-impact-result-line strong {
@@ -189,7 +189,7 @@
   flex: 0 0 auto;
   width: 24px;
   height: 24px;
-  padding: 5px;
+  padding: var(--space-1);
   // Keep Material's expanded touch target; only the visible button occupies this compact row.
   --mat-icon-button-state-layer-size: 24px;
   --mat-icon-button-icon-size: 14px;
@@ -273,9 +273,9 @@ header strong {
 .training-impact-metrics > div,
 .training-impact-outcomes > div {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 6px 0 0;
+  padding: var(--space-2) 0 0;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 

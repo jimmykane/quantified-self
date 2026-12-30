@@ -301,7 +301,7 @@ mat-stepper,
 .android-provider-return {
   max-width: 32rem;
   margin: 4rem auto;
-  padding: 1.5rem;
+  padding: var(--space-6);
 }
 
 .android-provider-return a {
@@ -309,3 +309,6 @@ mat-stepper,
   align-items: center;
   min-height: var(--qs-tap-min);
 }
+
+/* Preserve native hidden semantics when a Material component has an explicit display style. */
+:where([hidden]:not([hidden="until-found"])) { display: none !important; }

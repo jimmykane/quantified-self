@@ -2,7 +2,7 @@
 
 :host { display: block; min-width: 0; max-width: 100%; }
 .delivery-summaries { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
-.delivery-summary { height: auto; min-height: 40px; max-width: 100%; padding-block: 6px; text-align: start; }
+.delivery-summary { height: auto; min-height: 40px; max-width: 100%; padding-block: var(--space-2); text-align: start; }
 .delivery-summary-content { display: flex; align-items: center; gap: var(--space-2); min-width: 0; white-space: normal; }
 .delivery-plan-summary {
   display: grid;
@@ -14,10 +14,10 @@
   border-block: 1px solid var(--mat-sys-outline-variant);
 }
 .delivery-plan-summary-heading { font: var(--mat-sys-label-large); color: var(--mat-sys-on-surface); }
-.delivery-plan-providers { display: grid; grid-template-columns: repeat(4, max-content); gap: 6px var(--space-4); min-width: 0; }
+.delivery-plan-providers { display: grid; grid-template-columns: repeat(4, max-content); gap: var(--space-2) var(--space-4); min-width: 0; }
 .delivery-plan-providers--idle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 .delivery-plan-idle-message { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
-.delivery-plan-provider { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.delivery-plan-provider { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .delivery-plan-provider > app-service-source-icon { display: flex; min-width: 0; }
 .delivery-plan-provider > .delivery-plan-provider-icon--compact { display: none; }
 .delivery-plan-provider-count {
@@ -35,7 +35,7 @@
 .delivery-setup-hint { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
 
 @media (max-width: 520px) {
-  .delivery-plan-summary { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .delivery-plan-summary { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
   .delivery-plan-summary-heading { grid-column: 1; grid-row: 1; white-space: nowrap; }
   .delivery-plan-providers {
     display: flex;

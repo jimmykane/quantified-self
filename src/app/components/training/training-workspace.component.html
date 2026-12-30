@@ -76,7 +76,7 @@
             @if (option.sport; as sport) {
               <app-activity-type-icon
                 [activityType]="sport.iconActivityType"
-                size="18px"
+                size="var(--qs-icon-size-md)"
                 aria-hidden="true">
               </app-activity-type-icon>
             }
@@ -159,7 +159,7 @@
                 @if (option.sport; as sport) {
                   <app-activity-type-icon
                     [activityType]="sport.iconActivityType"
-                    size="16px"
+                    size="var(--qs-icon-size-sm)"
                     aria-hidden="true">
                   </app-activity-type-icon>
                 }
@@ -569,7 +569,7 @@
                   <app-activity-type-icon
                     class="training-activity-family-icon"
                     [activityType]="card.iconActivityType"
-                    size="20px"
+                    size="var(--qs-icon-size-lg)"
                     aria-hidden="true">
                   </app-activity-type-icon>
                 }
@@ -679,7 +679,7 @@
                   <div>
                     <app-activity-type-icon
                       [activityType]="discipline.iconActivityType"
-                      size="20px"
+                      size="var(--qs-icon-size-lg)"
                       aria-hidden="true">
                     </app-activity-type-icon>
                     <h3 class="qs-dashboard-chart-title">{{ discipline.label }}</h3>

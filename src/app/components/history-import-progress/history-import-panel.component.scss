@@ -6,7 +6,7 @@
 h2, p { margin: 0; }
 h2 { font: var(--mat-sys-title-medium); }
 .panel-heading p, .empty-status { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
-.panel-heading p { margin-top: 5px; }
+.panel-heading p { margin-top: var(--space-1); }
 .panel-content { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-block: var(--space-4); }
 .panel-preference { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-shrink: 0; padding-top: var(--space-3); border-top: 1px solid var(--mat-sys-outline-variant); font: var(--mat-sys-body-medium); }
 :host(.history-bottom-sheet) { padding: 0; max-height: calc(80dvh - 32px); }

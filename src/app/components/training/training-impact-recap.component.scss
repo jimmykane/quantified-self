@@ -10,7 +10,7 @@
 
 .training-impact-recap {
   min-width: 0;
-  padding: 22px;
+  padding: var(--space-6);
 }
 
 .training-impact-recap-header,
@@ -19,7 +19,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
+  gap: var(--space-5);
 }
 
 .training-impact-recap-header h3 {
@@ -68,8 +68,8 @@
 
 .training-impact-recap-result {
   align-items: end;
-  margin-top: 22px;
-  padding-bottom: 18px;
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
 }
 
@@ -101,7 +101,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  padding: 18px 0;
+  padding: var(--space-5) 0;
   border-bottom: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
 }
 
@@ -136,7 +136,7 @@
 
 .training-impact-recap-facts > div {
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 var(--space-4);
 }
 
 .training-impact-recap-facts > div:first-child {
@@ -166,7 +166,7 @@
 
 .training-impact-recap-chart-heading {
   align-items: baseline;
-  margin-top: 18px;
+  margin-top: var(--space-5);
 }
 
 .training-impact-recap-chart-heading strong {
@@ -176,11 +176,11 @@
 .training-impact-recap-chart {
   width: 100%;
   height: 180px;
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 
 .training-impact-recap-disclaimer {
-  margin: 10px 0 0;
+  margin: var(--space-3) 0 0;
 }
 
 .training-impact-recap-state {
@@ -188,7 +188,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .training-impact-recap-state p {
@@ -207,7 +207,7 @@
 
   .training-impact-recap-equation {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: var(--space-3);
   }
 
   .training-impact-recap-equation .training-impact-recap-operator {
@@ -218,7 +218,7 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 14px;
+    gap: var(--space-4);
   }
 
   .training-impact-recap-equation strong {
@@ -233,7 +233,7 @@
   .training-impact-recap-facts > div,
   .training-impact-recap-facts > div:first-child,
   .training-impact-recap-facts > div:last-child {
-    padding: var(--space-3) 10px;
+    padding: var(--space-3) var(--space-3);
     border-left: 0;
     border-top: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
   }
@@ -250,13 +250,13 @@
 
 @media (max-width: bp.$bp-max-480) {
   .training-impact-recap {
-    padding: 18px;
+    padding: var(--space-5);
   }
 
   .training-impact-recap-result {
     align-items: flex-start;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-3);
   }
 
   .training-impact-recap-chart-heading {
@@ -265,7 +265,7 @@
 
   .training-impact-recap-chart-heading span {
     display: block;
-    margin-top: 3px;
+    margin-top: var(--space-1);
   }
 
   .training-impact-recap-chart {

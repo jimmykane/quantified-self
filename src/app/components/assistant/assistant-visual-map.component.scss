@@ -7,7 +7,7 @@
   position: relative;
   min-height: 220px;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--mat-sys-surface-container);
 }
 
@@ -22,7 +22,7 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 9px;
+  gap: var(--space-2);
   padding: var(--space-5);
   color: var(--mat-sys-on-surface-variant);
   background: var(--mat-sys-surface-container);

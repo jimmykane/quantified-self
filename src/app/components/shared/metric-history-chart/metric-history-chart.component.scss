@@ -11,7 +11,7 @@
 
 small {
   display: block;
-  margin-top: 3px;
+  margin-top: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font-size: 10px;
   line-height: 1.3;

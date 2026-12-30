@@ -50,13 +50,13 @@ h2 {
 
 .section-heading {
   max-width: 46rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-5);
 }
 
 .tools-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .tool-card {
@@ -72,7 +72,7 @@ h2 {
 
 .tool-card mat-card-actions {
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .tool-card mat-card-content p {
@@ -89,7 +89,7 @@ h2 {
 
 @media (max-width: 48rem) {
   .tools-hub-page {
-    padding: 1.25rem 0.875rem 2.5rem;
+    padding: var(--space-5) var(--space-4) var(--space-8);
   }
 
   h1 {

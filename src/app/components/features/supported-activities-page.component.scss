@@ -11,12 +11,12 @@
 .catalog-toolbar,
 .family-card-content {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .section-heading {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .hero-section {
@@ -67,17 +67,17 @@ h3 {
 .provider-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .presentation-grid,
 .family-grid {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .presentation-grid {
-  gap: 0.75rem;
+  gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 
@@ -92,7 +92,7 @@ h3 {
 
 .supplemental-card-content {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .supplemental-card-content a {
@@ -110,7 +110,7 @@ h3 {
 
 .presentation-card mat-card-header {
   align-items: center;
-  padding-bottom: 0.25rem;
+  padding-bottom: var(--space-1);
 }
 
 .presentation-card mat-card-title {
@@ -168,7 +168,7 @@ h3 {
 .empty-search-card mat-card-content {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .empty-search-card mat-icon {
@@ -177,8 +177,8 @@ h3 {
 
 @media (max-width: 37.5rem) {
   .supported-activities-page {
-    gap: 1.5rem;
-    padding-top: 1.5rem;
+    gap: var(--space-6);
+    padding-top: var(--space-6);
   }
 
   .family-grid {

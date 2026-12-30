@@ -9,10 +9,10 @@ p { margin: var(--space-1) 0; white-space: pre-wrap; }
 .metadata-change { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-1); }
 .changes-list { margin: 0; padding: 0; list-style: none; max-height: 36rem; overflow-y: auto; }
 .changes-list[hidden] { display: none; }
-.changes-list li { padding-block: 10px; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.changes-list li { padding-block: var(--space-3); border-bottom: 1px solid var(--mat-sys-outline-variant); }
 .changes-list li.selected { border-inline-start: 3px solid var(--mat-sys-primary); padding-inline-start: var(--space-2); }
 .precision-details { font: var(--mat-sys-body-small); }
 .mapping-context { margin-block: var(--space-3); }
 .compatibility-list { list-style: none; padding: 0; margin: 0; font: var(--mat-sys-body-small); }
-.compatibility-list li { padding-block: 6px; }
+.compatibility-list li { padding-block: var(--space-2); }
 @media (max-width: 600px) { .review-pair { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); } }

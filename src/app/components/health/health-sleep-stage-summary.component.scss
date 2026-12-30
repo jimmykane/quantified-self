@@ -5,8 +5,8 @@
 
 .sleep-stage-summary {
   display: grid;
-  gap: 0.2rem;
-  margin-top: 0.5rem;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
   min-width: 0;
 }
 
@@ -23,7 +23,7 @@
 
 .sleep-stage-legend {
   display: grid;
-  gap: 0.15rem 0.65rem;
+  gap: var(--space-0-5) var(--space-3);
   // Highlights can occupy a narrow column on a wide viewport. Wrap to the actual card width.
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   min-width: 0;
@@ -34,7 +34,7 @@
   color: var(--mat-sys-on-surface-variant);
   display: grid;
   font: var(--mat-sys-label-small);
-  gap: 0.25rem;
+  gap: var(--space-1);
   grid-template-columns: 6px minmax(0, auto) 1fr;
   min-width: 0;
 }
@@ -55,5 +55,5 @@
 .sleep-stage-unavailable {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
 }

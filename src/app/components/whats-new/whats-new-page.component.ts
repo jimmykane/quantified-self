@@ -15,13 +15,13 @@ import { WhatsNewFeedComponent } from './whats-new-feed.component';
   `,
     styles: [`
     .page-container {
-      padding: 32px 16px;
+      padding: var(--space-8) var(--space-4);
       max-width: 900px;
       margin: 0 auto;
     }
     .page-title {
       text-align: center;
-      margin-bottom: 32px;
+      margin-bottom: var(--space-8);
     }
   `]
 })

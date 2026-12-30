@@ -40,7 +40,7 @@ h2 {
   max-width: min(100%, 360px);
   min-width: 0;
   min-height: 24px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container-high);
@@ -50,7 +50,7 @@ h2 {
 }
 
 .route-chip--segment {
-  gap: 6px;
+  gap: var(--space-2);
   text-transform: none;
 }
 
@@ -289,7 +289,7 @@ h2 {
 .waypoint-name-content {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -336,7 +336,7 @@ h2 {
 .waypoint-type-stack {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: 100%;
   min-width: 0;
   vertical-align: middle;

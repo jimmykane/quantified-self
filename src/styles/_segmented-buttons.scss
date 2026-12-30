@@ -6,7 +6,7 @@
    ========================================================================== */
 .qs-segmented-button-group {
     border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 20px;
+    border-radius: var(--qs-glass-panel-radius);
     overflow: hidden;
     height: 32px;
     display: inline-flex;

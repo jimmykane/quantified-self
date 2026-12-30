@@ -28,14 +28,20 @@
   -webkit-backdrop-filter: blur(var(--qs-glass-panel-blur));
   border-radius: var(--qs-glass-panel-radius) !important;
   @include surfaces.panel-outline(var(--qs-glass-panel-border));
+
+  &.app-stat-card {
+    border-bottom: var(--qs-card-bottom-border, 1px solid var(--qs-panel-outline-color, var(--qs-glass-panel-border)));
+  }
 }
 
 .qs-glass-card-panel {
+  --qs-glass-panel-shape: var(--qs-glass-panel-radius);
+  --qs-glass-panel-outline-color: var(--qs-panel-outline-color, var(--qs-glass-panel-border));
   background: var(--qs-glass-panel-bg) !important;
   backdrop-filter: blur(var(--qs-glass-panel-blur));
   -webkit-backdrop-filter: blur(var(--qs-glass-panel-blur));
-  @include surfaces.panel-outline(var(--qs-glass-panel-border));
-  border-radius: var(--qs-glass-panel-radius) !important;
+  border: 1px solid var(--qs-glass-panel-outline-color);
+  border-radius: var(--qs-glass-panel-shape) !important;
   box-shadow: var(--qs-card-shadow) !important;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
@@ -50,11 +56,15 @@
     @include surfaces.material-card-presentation(var(--mat-sys-outline-variant));
 
     @include surfaces.panel-outline(var(--mat-sys-outline-variant));
+
+    &.app-stat-card {
+      border-bottom: var(--qs-card-bottom-border, 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant)));
+    }
   }
 
   .qs-glass-card-panel {
     background: var(--qs-glass-panel-bg) !important;
-    @include surfaces.panel-outline(var(--mat-sys-outline-variant));
+    border-color: var(--qs-glass-panel-outline-color);
     box-shadow: var(--qs-card-shadow) !important;
   }
 }

@@ -341,7 +341,7 @@
             <span class="route-type-line">
               <app-activity-type-icon
                 [activityType]="summary.activityTypeIconValue"
-                size="16px"
+                size="var(--qs-icon-size-sm)"
                 vAlign="middle">
               </app-activity-type-icon>
               <span class="route-type-value">{{ summary.activityTypeLabel }}</span>
@@ -354,7 +354,7 @@
       <ng-container matColumnDef="distance">
         <th mat-header-cell *matHeaderCellDef mat-sort-header="distance" class="qs-numeric-sort-header" arrowPosition="before">
           <span class="route-header-label">
-            <app-data-type-icon [dataType]="routeHeaderDataTypes.distance" size="18px" vAlign="middle"></app-data-type-icon>
+            <app-data-type-icon [dataType]="routeHeaderDataTypes.distance" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
             <span>Distance</span>
           </span>
         </th>
@@ -372,7 +372,7 @@
       <ng-container matColumnDef="ascent">
         <th mat-header-cell *matHeaderCellDef mat-sort-header="ascent" class="qs-numeric-sort-header" arrowPosition="before">
           <span class="route-header-label">
-            <app-data-type-icon [dataType]="routeHeaderDataTypes.ascent" size="18px" vAlign="middle"></app-data-type-icon>
+            <app-data-type-icon [dataType]="routeHeaderDataTypes.ascent" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
             <span>Ascent</span>
           </span>
         </th>
@@ -390,7 +390,7 @@
       <ng-container matColumnDef="descent">
         <th mat-header-cell *matHeaderCellDef mat-sort-header="descent" class="qs-numeric-sort-header" arrowPosition="before">
           <span class="route-header-label">
-            <app-data-type-icon [dataType]="routeHeaderDataTypes.descent" size="18px" vAlign="middle"></app-data-type-icon>
+            <app-data-type-icon [dataType]="routeHeaderDataTypes.descent" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
             <span>Descent</span>
           </span>
         </th>
@@ -408,7 +408,7 @@
       <ng-container matColumnDef="minGrade">
         <th mat-header-cell *matHeaderCellDef mat-sort-header="minGrade" class="qs-numeric-sort-header" arrowPosition="before">
           <span class="route-header-label">
-            <app-data-type-icon [dataType]="routeHeaderDataTypes.minGrade" size="18px" vAlign="middle"></app-data-type-icon>
+            <app-data-type-icon [dataType]="routeHeaderDataTypes.minGrade" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
             <span>Min Grade</span>
           </span>
         </th>
@@ -426,7 +426,7 @@
       <ng-container matColumnDef="maxGrade">
         <th mat-header-cell *matHeaderCellDef mat-sort-header="maxGrade" class="qs-numeric-sort-header" arrowPosition="before">
           <span class="route-header-label">
-            <app-data-type-icon [dataType]="routeHeaderDataTypes.maxGrade" size="18px" vAlign="middle"></app-data-type-icon>
+            <app-data-type-icon [dataType]="routeHeaderDataTypes.maxGrade" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
             <span>Max Grade</span>
           </span>
         </th>

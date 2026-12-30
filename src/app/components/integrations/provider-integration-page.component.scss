@@ -58,7 +58,7 @@ h3 {
 .provider-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .provider-chip {
@@ -78,7 +78,7 @@ h3 {
 
 .section-heading {
   max-width: 46rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-5);
 }
 
 .section-heading p {
@@ -88,7 +88,7 @@ h3 {
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .integration-card {
@@ -99,7 +99,7 @@ h3 {
 
 .integration-card mat-card-header {
   align-items: center;
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--space-2);
 }
 
 .integration-card mat-card-title {
@@ -122,26 +122,26 @@ h3 {
 .split-section {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
-  gap: 2rem;
+  gap: var(--space-8);
   align-items: start;
 }
 
 .tool-list,
 .faq-list {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .tool-row,
 .faq-item {
-  padding: 1rem;
+  padding: var(--space-4);
   @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
 }
 
 .tool-row {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
-  gap: 0.85rem;
+  gap: var(--space-3);
 }
 
 .tool-row > mat-icon {
@@ -156,14 +156,14 @@ h3 {
 .closing-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1.25rem;
+  gap: var(--space-5);
   align-items: center;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 @media (max-width: 48rem) {
   .provider-integration-page {
-    padding: 1.25rem 0.875rem 2.5rem;
+    padding: var(--space-5) var(--space-4) var(--space-8);
   }
 
   h1 {
@@ -176,7 +176,7 @@ h3 {
 
   .hero-section,
   .content-section {
-    padding: 1.5rem 0;
+    padding: var(--space-6) 0;
   }
 
   .split-section,

@@ -32,8 +32,8 @@
 .membership-offer__preview {
     display: flex;
     align-items: center;
-    gap: 18px;
-    padding: 18px 0;
+    gap: var(--space-5);
+    padding: var(--space-5) 0;
     border-block: 1px solid var(--mat-sys-outline-variant);
 }
 .membership-offer__preview > mat-icon {
@@ -46,7 +46,7 @@
 }
 .membership-offer__benefits {
     display: grid;
-    gap: 10px;
+    gap: var(--space-3);
     padding: 0;
     margin: 0;
     list-style: none;
@@ -54,7 +54,7 @@
 .membership-offer__benefits li {
     display: flex;
     align-items: start;
-    gap: 10px;
+    gap: var(--space-3);
     font: var(--mat-sys-body-medium);
 }
 .membership-offer__benefits mat-icon {
@@ -79,9 +79,9 @@
         font-weight: 650;
     }
     .membership-offer__preview {
-        gap: 14px;
+        gap: var(--space-4);
         flex-wrap: wrap;
-        padding-block: 14px;
+        padding-block: var(--space-4);
     }
     .membership-offer__preview > span {
         margin-left: 0;
@@ -138,7 +138,7 @@
 .service-connection-status__state {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.9rem;
     font-weight: 650;
@@ -194,7 +194,7 @@
 .service-connection-status__details {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-3);
     min-width: 0;
     max-width: 100%;
 }
@@ -207,7 +207,7 @@
     .service-connection-status__summary {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        row-gap: 10px;
+        row-gap: var(--space-3);
         align-items: flex-start;
     }
 

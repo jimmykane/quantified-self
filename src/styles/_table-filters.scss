@@ -24,7 +24,7 @@
     > mat-icon, > app-activity-type-icon { flex: 0 0 auto; }
   }
 
-  mat-icon { width: 18px; height: 18px; font-size: 18px; margin: 0; }
+  mat-icon { width: var(--qs-icon-size-md); height: var(--qs-icon-size-md); font-size: var(--qs-icon-size-md); margin: 0; }
   .table-filter-chevron { color: var(--mat-sys-on-surface-variant); }
 
   &.is-active {

@@ -3,7 +3,7 @@
     [disabled]="disabled()" aria-haspopup="dialog" [attr.aria-label]="accessibleTriggerLabel()" [attr.aria-expanded]="pickerOpen()"
     [attr.aria-controls]="pickerOpen() ? dialogId : null" [matTooltip]="selectedLabels()" [matTooltipDisabled]="selectedValues().length < 2" (click)="openPicker()">
     <span class="table-filter-button-content">
-      @if (selectedSport()) { <app-activity-type-icon [activityType]="selectedSport()" size="18px"></app-activity-type-icon> }
+      @if (selectedSport()) { <app-activity-type-icon [activityType]="selectedSport()" size="var(--qs-icon-size-md)"></app-activity-type-icon> }
       @else { <mat-icon aria-hidden="true">{{ triggerIcon() }}</mat-icon> }
       <span>{{ textSummary() }}</span><mat-icon class="table-filter-chevron" aria-hidden="true">keyboard_arrow_down</mat-icon>
     </span>
@@ -56,7 +56,7 @@
           <mat-list-option class="activity-picker-option" [value]="option.value" [selected]="option.selected" [disabled]="disabled() || option.disabled" [attr.aria-label]="option.label"
             [attr.aria-describedby]="option.description ? dialogId + '-option-description-' + $index : null">
             @if (option.activityType) {
-              <app-activity-type-icon matListItemIcon [activityType]="option.activityType" size="20px"></app-activity-type-icon>
+              <app-activity-type-icon matListItemIcon [activityType]="option.activityType" size="var(--qs-icon-size-lg)"></app-activity-type-icon>
             } @else if (option.icon) { <mat-icon matListItemIcon>{{ option.icon }}</mat-icon> }
             <span matListItemTitle class="activity-picker-option-label">{{ option.label }}</span>
             @if (option.description) { <span matListItemLine class="activity-picker-option-label" [id]="dialogId + '-option-description-' + $index">{{ option.description }}</span> }

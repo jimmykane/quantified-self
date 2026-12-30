@@ -416,7 +416,7 @@ describe('CalendarDayContextComponent', () => {
       fixture.detectChanges();
       const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-context-preview-entry')] as HTMLElement[];
       expect(rows).toHaveLength(2);
-      expect(rows.map(row => row.querySelector('app-activity-type-icon')?.getAttribute('size'))).toEqual(['20px', '20px']);
+      expect(rows.map(row => row.querySelector('app-activity-type-icon')?.getAttribute('size'))).toEqual(['var(--qs-icon-size-lg)', 'var(--qs-icon-size-lg)']);
       expect(rows.map(row => row.querySelector('.calendar-day-context-preview-title')?.textContent).sort()).toEqual(['Cycling', 'Running']);
       const ride = rows.find(row => row.querySelector('.calendar-day-context-preview-title')?.textContent === 'Cycling')!;
       const run = rows.find(row => row.querySelector('.calendar-day-context-preview-title')?.textContent === 'Running')!;
@@ -710,7 +710,7 @@ describe('CalendarDayContextComponent', () => {
       fixture.detectChanges();
       const icons = [...fixture.nativeElement.querySelectorAll('.calendar-day-context-preview-entry app-activity-type-icon')];
       expect(icons).toHaveLength(2);
-      expect(icons.every(icon => icon.getAttribute('size') === '20px' && icon.getAttribute('aria-hidden') === 'true')).toBe(true);
+      expect(icons.every(icon => icon.getAttribute('size') === 'var(--qs-icon-size-lg)' && icon.getAttribute('aria-hidden') === 'true')).toBe(true);
       expect(icons.map(icon => icon.querySelector('mat-icon')?.textContent?.trim())).toEqual(['directions_run', 'directions_bike']);
       expect(fixture.nativeElement.querySelector('.calendar-day-context-plan-mark')).toBeNull();
       expect(fixture.nativeElement.querySelector('.calendar-day-context-activity-dot')).toBeNull();

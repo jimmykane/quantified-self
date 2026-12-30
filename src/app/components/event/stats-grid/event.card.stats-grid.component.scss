@@ -14,7 +14,7 @@
 }
 
 .rr-recording-summary { overflow-wrap: anywhere; }
-.rr-summary-details-action { --mat-button-text-with-icon-horizontal-padding: 8px; display: flex; align-items: center; min-width: 0; }
+.rr-summary-details-action { --mat-button-text-with-icon-horizontal-padding: var(--space-2); display: flex; align-items: center; min-width: 0; }
 .rr-recording-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding-block: var(--space-3); }
 .rr-recording-toolbar mat-form-field { width: 280px; max-width: 100%; }
 
@@ -33,7 +33,7 @@
 // Scroll restoration measures the active Material tab body; Material has no public minimum-height hook.
 :host ::ng-deep .summary-metric-tabs .mat-mdc-tab-body-wrapper {
   min-height: var(--summary-tabs-body-min-height, 0px);
-  transition: none !important;
+  transition: none;
 }
 
 // Keep the body's native scrollbar width stable while restoring the saved position.
@@ -99,7 +99,7 @@
 .comparison-metric-header {
   box-sizing: border-box;
   min-height: 44px;
-  padding: 6px var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
 
 .comparison-metric-title {
@@ -130,7 +130,7 @@
 
 .family-title {
   max-width: 732px;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .family-context, .family-range-label {
@@ -204,7 +204,7 @@
 }
 
 .comparison-row {
-  th, td { padding-block: 7px; border-top: 1px solid var(--mat-sys-outline-variant); }
+  th, td { padding-block: var(--space-2); border-top: 1px solid var(--mat-sys-outline-variant); }
   td { font-variant-numeric: tabular-nums; }
   .reading { font-weight: 600; }
   .missing-reading { font-weight: 400; }

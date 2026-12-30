@@ -91,7 +91,7 @@
 
 .event-picker-heading p,
 .event-picker-hint {
-  margin: 3px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--mat-sys-on-surface-variant);
   line-height: 1.35;
   font-size: 13px;
@@ -208,7 +208,7 @@
 .event-suggestions-status {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .event-suggestions-status mat-spinner {
@@ -289,7 +289,7 @@ mat-dialog-actions mat-spinner {
 @media (max-width: 520px) {
   .event-selection-preview {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: var(--space-3);
   }
 
   .event-sort-control .benchmark-segmented-control {

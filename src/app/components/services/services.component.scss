@@ -14,7 +14,7 @@
 .settings-content {
     max-width: var(--qs-page-width-focused);
     margin: 0 auto;
-    padding: var(--space-6) 40px var(--space-8);
+    padding: var(--space-6) var(--space-8) var(--space-8);
 }
 
 .services-page-header {
@@ -81,7 +81,7 @@
 .service-data-flow__intro {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: var(--space-2);
 }
 
 .service-data-flow__intro mat-icon {
@@ -95,7 +95,7 @@
 .service-data-flow__empty {
     display: grid;
     align-items: start;
-    gap: 10px;
+    gap: var(--space-3);
     grid-template-columns: auto minmax(0, 1fr);
 }
 
@@ -142,7 +142,7 @@
 .provider-selector__connection-state {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     font-size: 0.72rem;
     color: var(--qs-theme-success);
 }
@@ -242,7 +242,7 @@
 .service-sync-summary__group h2 {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     margin: 0;
     color: var(--mat-sys-on-surface);
     font-size: 0.82rem;
@@ -279,7 +279,7 @@
     grid-template-columns: 40px minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-4);
-    padding: var(--space-4) 18px;
+    padding: var(--space-4) var(--space-5);
     @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-lowest), $color: var(--services-surface-border));
 }
 
@@ -288,7 +288,7 @@
     width: 40px;
     height: 40px;
     place-items: center;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
 }
@@ -328,7 +328,7 @@
     min-width: 104px;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: var(--space-2);
     margin: 0;
     white-space: nowrap;
 }
@@ -341,8 +341,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: 14px var(--space-4);
-    border-radius: 10px;
+    padding: var(--space-4) var(--space-4);
+    border-radius: var(--radius-md);
     background: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
     font-size: 0.85rem;

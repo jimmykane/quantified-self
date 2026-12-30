@@ -960,7 +960,7 @@ describe('ServicesComponent', () => {
         expect(template).toContain('class="provider-data-flow-matrix__route-content"');
         expect(template).toContain('class="provider-data-flow-matrix__route-label"');
         expect(routeContentRule).toContain('display: grid');
-        expect(routeContentRule).toContain('gap: 3px');
+        expect(routeContentRule).toContain('gap: var(--space-1)');
     });
 
     it('shows a green connected status beside connected providers in the data-flow matrix', () => {

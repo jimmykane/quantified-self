@@ -9,7 +9,7 @@ p { line-height: 1.5; }
 .limits { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: var(--space-4); margin-top: var(--space-5); }
 mat-form-field { width: 100%; min-width: 0; }
 .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-5); margin: var(--space-5) 0; }
-dt { font: var(--mat-sys-label-medium); margin-bottom: 6px; }
+dt { font: var(--mat-sys-label-medium); margin-bottom: var(--space-2); }
 dd { margin: 0; }
 .number { font-family: var(--qs-font-numeric); font-size: 26px; }
 .account-table-scroll { max-width: 100%; overflow-x: auto; }
@@ -20,10 +20,10 @@ table { width: 100%; }
 .mat-column-retention { min-width: 13rem; }
 td.mat-mdc-cell { padding-block: var(--space-3); }
 .account-id { display: block; font: var(--mat-sys-body-small); margin-top: var(--space-1); }
-.account-dates { display: grid; gap: 6px; margin: 0; }
+.account-dates { display: grid; gap: var(--space-2); margin: 0; }
 .account-dates div { margin-top: var(--space-1); }
 .account-dates dt { margin: 0; }
-.pagination { margin-top: 18px; }
+.pagination { margin-top: var(--space-5); }
 .feedback { padding: var(--space-3) var(--space-4); background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container); border-radius: var(--radius-sm); }
 .feedback.error { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
 .button-content, .button-icon { display: flex; align-items: center; justify-content: center; }

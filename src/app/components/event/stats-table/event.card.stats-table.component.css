@@ -1,3 +1,20 @@
+
+.statistics-expansion {
+  --mat-expansion-container-elevation-shadow: none;
+  --mat-expansion-container-background-color: transparent;
+  --mat-expansion-header-collapsed-state-height: var(--qs-control-height);
+  --mat-expansion-header-expanded-state-height: var(--qs-control-height);
+}
+
+.statistics-expansion-header {
+  padding-inline: 0 var(--space-4);
+}
+
+.statistics-expansion-header mat-panel-title {
+  align-items: center;
+  gap: var(--space-4);
+}
+
 mat-icon.tooltip {
   vertical-align: middle;
   margin-left: 0.5em;
@@ -33,7 +50,7 @@ mat-table {
 
 .selected-row {
   /* Use a visible, distinct color. Using a semi-transparent primary-like color */
-  background-color: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent) !important;
+  background-color: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
   /* Add a border or outline indicator for better visibility */
   position: relative;
 }
@@ -49,7 +66,7 @@ mat-table {
 }
 
 .selected-row:hover {
-  background-color: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent) !important;
+  background-color: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent);
 }
 
 mat-row {

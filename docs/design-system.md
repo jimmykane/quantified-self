@@ -183,13 +183,36 @@ light and dark, at 320px, phone and desktop widths (see the [verification matrix
   card surfaces and asynchronous action rows now cover the audited consumers.
 - The ratchet has zero remaining exact token-covered values across its scanned stylesheets. Seventy matching Sass
   viewport width queries use the shared breakpoint variables, preserving their numerical thresholds and media conditions.
-  Container queries, plain CSS media queries, rem values and feature-specific dimensions remain independent where appropriate.
+  Container queries, plain CSS media queries and feature-specific dimensions remain independent where appropriate.
 - The only component `::ng-deep` rules allowed by the guardrail are the two scoped rendered-markdown rules, one
   toggle-label inset, two sticky tab-header rules and two statistics tab-body scroll restoration rules. The two
   shared global stylesheets' ineffective deep-selector rules were removed.
 - Palette definitions, partner brand colours, the benchmark grading scale, masks and fixed-colour map or scrim glyphs
   account for the remaining guarded colour literals. The baseline prevents new literal debt.
 - Training and Calendar presentation changes preserve stored data, actions and public contracts, including the MCP surface.
+
+
+### Expanded consistency pass (2026-12-30)
+
+- Ordinary app content spacing and radius declarations now use the shared scale, including fixed `rem` equivalents,
+  off-scale 6/10/14px values, panel-recipe arguments and feature-local spacing aliases. Off-scale values use the
+  nearest appropriate step. One-pixel optical adjustments, negative offsets, computed layout constraints,
+  feature-specific dimensions beyond the regular 2–48px scale, and content-relative `em` units retain their role.
+- Static Angular templates, including inline component templates, have zero inline `style` attributes. Bound
+  presentation values remain for data-driven colours, chart dimensions, map positions and user choices. Generated
+  export/clipboard HTML requires self-contained styling; ECharts HTML tooltip helpers and map marker factories
+  use their existing shared data-visualization presentation and data-specific colours.
+- All component stylesheets and inline Angular styles have zero `!important` declarations. Shared Material theme
+  tokens, correctly scoped selectors, the glass-panel shape/outline API and one shared native `[hidden]` rule own the
+  applicable behavior. The Material tab scroll-restoration selectors retain their documented scoped integration.
+- The Queue Monitor and Financial Overview use the shared statistic palette, metadata typography and layout;
+  warning/failure/success values use semantic theme roles. The header uses its shared primary icon action and
+  correctly scoped responsive action visibility. Matching activity, data and lap glyph dimensions reference the
+  shared icon tokens, while the larger activity identity glyph keeps its intentional size.
+- The guardrail now inspects external and inline Angular presentation, regular px/rem spacing and radii, Material
+  shape aliases, panel recipes, static style attributes, template colour literals, icon-size inputs, direct property
+  self-references and component-level forced overrides. This expanded audit addresses the gaps in the original
+  stylesheet-only ratchet. The original colour ratchet continues to cover intentional domain and theme palettes.
 
 ## Shared presentation recipes
 

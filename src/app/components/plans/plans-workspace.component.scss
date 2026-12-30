@@ -186,7 +186,7 @@
 
 .plans-view-navigation,
 .workout-list-heading {
-  margin-block: 18px;
+  margin-block: var(--space-5);
 }
 
 .workout-list-heading h2,
@@ -201,7 +201,7 @@
 .plan-schedule-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 28px;
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -373,7 +373,7 @@
 }
 
 .workout-destination legend {
-  padding-inline: 6px;
+  padding-inline: var(--space-2);
   font: var(--mat-sys-label-large);
 }
 
@@ -383,7 +383,7 @@
 
 .workout-nodes {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .strength-exercise-fields { display: grid; gap: var(--space-4); min-width: 0; padding-top: var(--space-3); }
@@ -406,7 +406,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
+  gap: var(--space-3);
   padding-top: var(--space-3);
 }
 
@@ -552,13 +552,13 @@
 
 .workout-summary {
   margin: var(--space-1) 0 0;
-  padding-inline-start: 22px;
+  padding-inline-start: var(--space-6);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
 }
 
 .workout-summary li + li {
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 
 .deleted-workout-rows {
@@ -606,7 +606,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding-block: 6px;
+  padding-block: var(--space-2);
 }
 
 .history-entry + .history-entry {

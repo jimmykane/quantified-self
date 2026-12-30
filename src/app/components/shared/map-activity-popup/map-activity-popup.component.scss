@@ -6,11 +6,11 @@
 .track-start-popup {
   position: relative;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   width: min(280px, calc(100vw - 24px));
   min-width: 0;
   box-sizing: border-box;
-  padding: 14px var(--space-3) 10px;
+  padding: var(--space-4) var(--space-3) var(--space-3);
   color: var(--mat-sys-on-surface);
   pointer-events: auto;
   --qs-glass-panel-bg: var(--mat-sys-surface);
@@ -28,7 +28,7 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .track-start-popup-header--dismissible {
@@ -48,7 +48,7 @@
 
 .track-start-popup-title-stack {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -64,7 +64,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }

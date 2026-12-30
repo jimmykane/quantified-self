@@ -78,7 +78,7 @@
     <p>Activities are processed in the background. Timing depends on the provider and queued work.</p>
     }
     @if (activityRequestRange) {
-    <div style="margin-top: 8px; opacity: 0.8; font-size: 0.9em;">
+    <div class="import-range-copy">
       Last import range: {{ activityRequestRange.startDate | date: 'mediumDate' }} - {{
       activityRequestRange.endDate | date: 'mediumDate' }}
     </div>
@@ -93,7 +93,7 @@
   <app-status-info type="success" title="Import Requested">
     Garmin accepted this history request. Activities may arrive gradually.
     @if (activityRequestRange) {
-    <div style="margin-top: 8px; opacity: 0.8; font-size: 0.9em;">
+    <div class="import-range-copy">
       Requested range: {{ activityRequestRange.startDate | date: 'mediumDate' }} - {{
       activityRequestRange.endDate | date: 'mediumDate' }}
     </div>
@@ -144,7 +144,7 @@
 @if (isPro) {
 <form [formGroup]="formGroup" class="qs-form history-import-form" [class.panel-import]="inPanel">
   @if (isMissingGarminPermissions) {
-  <div class="qs-warning-box" style="margin-bottom: 24px;">
+  <div class="qs-warning-box import-permissions-warning">
     <mat-icon>warning</mat-icon>
     <div class="qs-warning-content">
       <strong>Missing Permissions</strong>

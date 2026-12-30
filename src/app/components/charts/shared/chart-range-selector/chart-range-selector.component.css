@@ -11,7 +11,7 @@
   min-width: var(--chart-range-selector-min-width, 58px);
   height: var(--chart-range-selector-height, 30px);
   min-height: var(--chart-range-selector-height, 30px);
-  padding: 0 var(--chart-range-selector-horizontal-padding, 10px);
+  padding: 0 var(--chart-range-selector-horizontal-padding, var(--space-3));
   font-size: var(--chart-range-selector-font-size, 0.82rem);
   line-height: var(--chart-range-selector-height, 30px);
 }
@@ -45,7 +45,7 @@
   .chart-range-selector-button {
     font-size: var(--chart-range-selector-mobile-font-size, 0.78rem);
     min-width: var(--chart-range-selector-mobile-min-width, 54px);
-    padding: 0 var(--chart-range-selector-mobile-horizontal-padding, 9px);
+    padding: 0 var(--chart-range-selector-mobile-horizontal-padding, var(--space-2));
   }
 
   .chart-range-selector-label-full.chart-range-selector-label-mobile-hidden {

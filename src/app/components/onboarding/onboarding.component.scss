@@ -18,7 +18,7 @@
 .field-guide--intro { grid-template-columns: 1fr 1fr; }
 .field-guide-body { min-width: 0; padding: var(--space-6) clamp(var(--space-6), 4vw, 56px) 36px; }
 .field-guide-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
-.brand { display: flex; align-items: center; gap: 10px; font: var(--mat-sys-title-small); }
+.brand { display: flex; align-items: center; gap: var(--space-3); font: var(--mat-sys-title-small); }
 .brand img { object-fit: contain; }
 
 .field-guide-hero {
@@ -30,12 +30,12 @@
 .hero-copy p { font: var(--mat-sys-display-medium); font-weight: 500; letter-spacing: -1.5px; max-width: 330px; margin: var(--space-6) 0; text-wrap: balance; }
 .hero-caption { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
 .eyebrow { font: var(--mat-sys-label-medium); text-transform: uppercase; letter-spacing: 1.5px; }
-.guide-content { margin: 42px auto 0; max-width: 600px; }
+.guide-content { margin: var(--space-12) auto 0; max-width: 600px; }
 .guide-content > .eyebrow { color: var(--mat-sys-on-primary-container); font-weight: 700; margin: 0 0 var(--space-4); }
-h1 { font: var(--mat-sys-headline-large); font-weight: 700; letter-spacing: -1px; margin: 0 0 18px; text-wrap: balance; }
+h1 { font: var(--mat-sys-headline-large); font-weight: 700; letter-spacing: -1px; margin: 0 0 var(--space-5); text-wrap: balance; }
 h1:focus { outline: none; }
 .lead { font: var(--mat-sys-body-large); color: var(--mat-sys-on-surface-variant); margin: 0; }
-.chapter-points { list-style: none; margin: 36px 0; padding: 0; display: grid; gap: var(--space-6); }
+.chapter-points { list-style: none; margin: var(--space-8) 0; padding: 0; display: grid; gap: var(--space-6); }
 .chapter-points li { display: flex; align-items: flex-start; gap: var(--space-4); }
 // Reuse the Dashboard empty-state icon treatment.
 .chapter-icon {
@@ -52,7 +52,7 @@ h1:focus { outline: none; }
 .chapter-points h2 { font: var(--mat-sys-title-small); margin: 0 0 var(--space-1); }
 .chapter-points p { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); margin: 0; }
 .intro-progress { display: flex; align-items: center; gap: var(--space-3); font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); }
-.chapter-dots { display: flex; gap: 6px; }
+.chapter-dots { display: flex; gap: var(--space-2); }
 .chapter-dots span { width: 6px; height: 6px; border-radius: var(--radius-circle); background: var(--mat-sys-outline-variant); }
 .chapter-dots .active { width: 22px; border-radius: var(--radius-xs); background: var(--mat-sys-primary); }
 
@@ -69,7 +69,7 @@ h1:focus { outline: none; }
 }
 .starting-points mat-radio-button + mat-radio-button { padding-top: var(--space-6); border-top: 1px solid var(--mat-sys-outline-variant); }
 .choice-title, .choice-description, .choice-detail { display: block; }
-.choice-title { font: var(--mat-sys-title-medium); margin-bottom: 6px; }
+.choice-title { font: var(--mat-sys-title-medium); margin-bottom: var(--space-2); }
 .choice-description { font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface-variant); }
 .choice-detail { font: var(--mat-sys-label-medium); color: var(--mat-sys-on-primary-container); margin-top: var(--space-2); }
 .onboarding-form { margin-top: var(--space-8); }
@@ -98,7 +98,7 @@ h1:focus { outline: none; }
     .hero-copy p { font: var(--mat-sys-headline-large); max-width: 300px; margin: var(--space-3) 0; }
     .field-guide:not(.field-guide--intro) .hero-caption { display: none; }
     .field-guide:not(.field-guide--intro) .hero-copy p { font: var(--mat-sys-headline-small); }
-    .field-guide-body { padding: var(--space-5) var(--space-6) 28px; }
+    .field-guide-body { padding: var(--space-5) var(--space-6) var(--space-6); }
     .guide-content { margin-top: var(--space-8); }
 }
 

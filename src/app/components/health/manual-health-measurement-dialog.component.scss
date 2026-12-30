@@ -7,7 +7,7 @@
   gap: var(--space-3);
   min-width: 0;
   // Keep the first outlined field's floating label inside the dialog scroll area.
-  padding-block-start: 6px;
+  padding-block-start: var(--space-2);
 }
 
 .manual-health-readings {

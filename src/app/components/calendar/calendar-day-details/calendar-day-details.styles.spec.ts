@@ -146,7 +146,7 @@ describe('compact day-sheet styles', () => {
     expect(contextValues('.calendar-day-context-preview-copy small', 'font')).toEqual(['var(--mat-sys-body-small)']);
     expect(contextValues('.calendar-day-context-preview-entry', 'grid-template-columns')).toEqual(['24px minmax(0, 1fr) auto']);
     expect(contextValues('.calendar-day-context-preview-entry', 'min-height')).toEqual(['44px']);
-    expect(contextValues('.calendar-day-context-preview-icon', 'height')).toEqual(['20px']);
+    expect(contextValues('.calendar-day-context-preview-icon', 'height')).toEqual(['var(--qs-icon-size-lg)']);
     expect(contextValues('.calendar-day-context-preview-note-entry', 'grid-template-columns')).toEqual(['24px minmax(0, 1fr) auto']);
     expect(contextValues('.calendar-day-context-preview-note-button', 'min-height')).toEqual(['44px']);
     expect(contextValues('.calendar-day-context-preview-note-button', '--mat-button-text-with-icon-horizontal-padding')).toEqual(['0']);
