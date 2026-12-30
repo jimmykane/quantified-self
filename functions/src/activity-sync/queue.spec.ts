@@ -413,6 +413,21 @@ describe('activity-sync/queue', () => {
     expect(mockUpdate).toHaveBeenCalledTimes(currentGeneration === 2 ? 1 : 0);
   });
 
+  it('leaves a pending row with an active delayed task to guarded reconciliation', async () => {
+    mockTransactionGet.mockResolvedValueOnce({ exists: true, data: () => ({ processed: false, dispatchedToCloudTask: null,
+      dateCreated: 1700000000000, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: 1700000010000 }) });
+
+    const result = await enqueueActivitySyncQueueItem({
+      routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp, sourceServiceName: ServiceNames.GarminAPI,
+      destinationServiceName: ServiceNames.SuuntoApp, userID: 'user-1', eventID: 'event-1',
+      originalFile: { path: 'p.fit', extension: 'fit' }, manual: false,
+    });
+
+    expect(result).toMatchObject({ enqueued: false, reason: 'already_pending' });
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   it('keeps a successful redispatch when a fast worker claims the item first', async () => {
     mockTransactionGet
       .mockResolvedValueOnce({

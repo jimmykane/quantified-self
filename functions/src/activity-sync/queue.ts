@@ -122,6 +122,7 @@ async function markActivitySyncQueueItemDispatchedIfUserActive(
         isCurrent: currentQueueItem => currentQueueItem.processed !== true
             && Number(currentQueueItem.dateCreated) === expectedDateCreated
             && (currentQueueItem.dispatchRecoveryGeneration ?? 0) === expectedRecoveryGeneration
+            && currentQueueItem.activitySyncActiveTaskTimestamp == null
             && (currentQueueItem.dispatchedToCloudTask === null
                 || currentQueueItem.dispatchedToCloudTask === undefined),
     });
@@ -198,7 +199,7 @@ export async function enqueueActivitySyncQueueItem(
                         queueItemId,
                         reason: 'already_pending',
                         dateCreated: Number(existingData.dateCreated) || Date.now(),
-                        shouldDispatchExisting: existingData.dispatchedToCloudTask === null || existingData.dispatchedToCloudTask === undefined,
+                        shouldDispatchExisting: existingData.dispatchedToCloudTask == null && existingData.activitySyncActiveTaskTimestamp == null,
                         recoveryGeneration: existingData.dispatchRecoveryGeneration,
                     };
                 }

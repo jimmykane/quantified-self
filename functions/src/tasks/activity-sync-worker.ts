@@ -190,6 +190,14 @@ async function enqueuePendingProviderStatusPoll(
     });
 }
 
+function getActivitySyncWorkerTaskTimestamp(queueItem: ActivitySyncQueueItemInterface, taskId?: string): number | undefined {
+    const match = taskId?.match(/-(\d+)(?:-recovery-\d+)?$/);
+    const timestamp = Number(match?.[1]);
+
+    return Number.isSafeInteger(timestamp) && timestamp >= 0
+        && getActivitySyncTaskId(queueItem.id, timestamp, queueItem.dispatchRecoveryGeneration) === taskId ? timestamp : undefined;
+}
+
 function getSafeRetryReason(queueItem: ActivitySyncQueueItemInterface): string | undefined {
     const errors = Array.isArray(queueItem.errors) ? queueItem.errors : [];
     const latestError = errors[errors.length - 1];
@@ -294,7 +302,22 @@ export const processActivitySyncTask = onTaskDispatched<ActivitySyncTaskPayload>
                 return;
             }
 
-            const result = await processActivitySyncQueueItem(processingQueueItem);
+            const taskTimestamp = getActivitySyncWorkerTaskTimestamp(processingQueueItem, request.id);
+            const activeTaskTimestamp = processingQueueItem.activitySyncActiveTaskTimestamp;
+
+            // Older same-generation deliveries must not bypass the transport backoff
+            // of a delayed task. The next scheduled poll is still allowed to take over.
+            if (activeTaskTimestamp != null && processingQueueItem.dispatchedToCloudTask == null
+                && taskTimestamp !== activeTaskTimestamp) {
+                outcome = 'stale';
+                logger.info(`[ActivitySyncTaskWorker] Acknowledged superseded active task for item ${queueItemId}.`);
+
+                return;
+            }
+
+            const result = taskTimestamp !== undefined && taskTimestamp !== processingQueueItem.dateCreated
+                ? await processActivitySyncQueueItem(processingQueueItem, undefined, taskTimestamp)
+                : await processActivitySyncQueueItem(processingQueueItem);
 
             switch (result) {
                 case QueueResult.Processed:

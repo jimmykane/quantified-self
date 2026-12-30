@@ -1110,12 +1110,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
   });
   it('keeps recovery generation identity when reopening an accepted status check', async () => {
     const queue = await confirm();
-    await queue.ref.update({ processed: true, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: 2 });
+    await queue.ref.update({ processed: true, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: 100 });
     const before = (await queue.ref.get()).data()!;
     state.enqueue.mockClear();
     await runSendCommand(uid, { version: 1, action: 'check', batchId: id, rowId: 'row-one' });
     const after = (await queue.ref.get()).data()!;
-    expect(after).toMatchObject({ processed: false, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: 2 });
+    expect(after).toMatchObject({ processed: false, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: null });
     expect(after.dateCreated).toBeGreaterThan(before.dateCreated);
     expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queue.id, after.dateCreated, undefined, {
       queueDateCreated: after.dateCreated, dispatchRecoveryGeneration: 2,

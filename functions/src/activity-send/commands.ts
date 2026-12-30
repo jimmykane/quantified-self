@@ -188,7 +188,7 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
       }
 
       const queueUpdate = {
-        dateCreated, processed: false, resultStatus: null, skippedReason: null, deferredReason: null, dispatchedToCloudTask: null,
+        dateCreated, processed: false, resultStatus: null, skippedReason: null, deferredReason: null, dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: null,
       };
 
       if (request.action === 'retry') {

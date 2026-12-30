@@ -411,7 +411,10 @@ When activity-sync reconciliation finds a stale item or a deduplicated undispatc
 it checks the current task identity (including any persisted poll deadline) for liveness.
 A missing task is replaced using a new, transactionally reserved dispatch generation.
 A genuine live task retains its retry chain. The generation guards stale deliveries and
-is carried through COROS and Wahoo delayed polls. Failed recovery enqueues restore the
+is carried through COROS and Wahoo delayed polls. The executing delayed task timestamp
+is recorded in existing guarded provider and retry transitions, independently of its
+next poll deadline. Reconciliation checks this identity when a transient error clears
+the deadline and leaves the task on native transport backoff. Failed recovery enqueues restore the
 prior dispatch eligibility while preserving the newer generation and provider claim.
 The existing 30-minute schedule, two-hour stale threshold, retry budgets and monitoring
 metrics cover the recovery path. The `Recovered missing task` operational log identifies

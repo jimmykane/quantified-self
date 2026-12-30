@@ -398,7 +398,7 @@ describe('processActivitySyncTask', () => {
 
     try {
       mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
-        processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, userID: 'user-1',
+        processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, userID: 'user-1', activitySyncActiveTaskTimestamp: due - 15 * 60_000,
         destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchedToCloudTask: due,
       }) });
       mockProcessActivitySyncQueueItem.mockImplementationOnce(async item => {
@@ -411,6 +411,32 @@ describe('processActivitySyncTask', () => {
       expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledOnce();
       expect(mockEnqueueActivitySyncTask).toHaveBeenCalledExactlyOnceWith('queue-item-1', nextDue, 900, { queueDateCreated: 101, dispatchRecoveryGeneration: 2 });
     } finally { clock.mockRestore(); }
+  });
+
+  it.each(['corosAPI', 'wahooAPI'])('passes the current recovered %s delayed task identity even when its deadline was cleared', async destinationServiceName => {
+    const due = Date.now() - 15 * 60_000;
+    mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+      processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: due,
+      destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchedToCloudTask: null,
+    }) });
+    mockProcessActivitySyncQueueItem.mockResolvedValueOnce('RETRY_INCREMENTED');
+    const payload = { queueItemId: 'queue-item-1', queueDateCreated: 101, dispatchRecoveryGeneration: 2 };
+
+    await expect(invokeWorker({ id: `activity-sync-queue-item-1-${due}-recovery-2`, data: payload })).rejects.toThrow('scheduled for retry');
+    expect(mockProcessActivitySyncQueueItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ activitySyncActiveTaskTimestamp: due }), undefined, due);
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+  });
+
+  it('acknowledges an older same-generation task while the delayed task owns native retry backoff', async () => {
+    const due = Date.now() - 60_000;
+    mockQueueGet.mockResolvedValueOnce({ exists: true, id: 'queue-item-1', data: () => ({
+      processed: false, dateCreated: 101, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: due,
+      destinationServiceName: 'wahooAPI', destinationUploadID: 'accepted', dispatchedToCloudTask: null,
+    }) });
+    await invokeWorker({ id: 'activity-sync-queue-item-1-101-recovery-2', data: { queueItemId: 'queue-item-1', queueDateCreated: 101, dispatchRecoveryGeneration: 2 } });
+    expect(mockProcessActivitySyncQueueItem).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(mockLoggerInfo).toHaveBeenCalledWith('[ActivityDelivery]', expect.objectContaining({ outcome: 'stale' }));
   });
 
   it('schedules a pending COROS status poll and completes at info level', async () => {

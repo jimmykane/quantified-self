@@ -140,6 +140,7 @@ interface RecoveryCandidate {
     providerOperationStartedAt: number | null;
     recoveryGeneration: number;
     recoveryAttemptAt: number | null;
+    activeTaskTimestamp: number | null;
 }
 
 function isCurrentRecoveryCandidate(current: admin.firestore.DocumentData, candidate: RecoveryCandidate): boolean {
@@ -148,7 +149,8 @@ function isCurrentRecoveryCandidate(current: admin.firestore.DocumentData, candi
         && toDispatchTimestamp(current.dispatchedToCloudTask) === candidate.dispatchedToCloudTask
         && toDispatchTimestamp(current.providerOperationStartedAt) === candidate.providerOperationStartedAt
         && (current.dispatchRecoveryGeneration ?? 0) === candidate.recoveryGeneration
-        && toDispatchTimestamp(current.activitySyncRecoveryAttemptAt) === candidate.recoveryAttemptAt;
+        && toDispatchTimestamp(current.activitySyncRecoveryAttemptAt) === candidate.recoveryAttemptAt
+        && toDispatchTimestamp(current.activitySyncActiveTaskTimestamp) === candidate.activeTaskTimestamp;
 }
 
 interface ActivitySyncDispatchTransport {
@@ -162,13 +164,19 @@ async function recoverActivitySyncDispatch(candidate: RecoveryCandidate, nowMs: 
 
     const { doc, dateCreated, recoveryGeneration, dispatchedToCloudTask } = candidate;
 
-    // Cloud Tasks can retain a name after deletion. Only a live task can own the
-    // existing retry chain. A delayed poll has its own timestamp-based task name.
-    if (await transport.taskExists(doc.id, dateCreated, recoveryGeneration)) return false;
+    // A native retry may clear the scheduling marker while its current delayed
+    // task still owns transport backoff. Check the executing task as well as
+    // the initial task and any separately scheduled follow-up poll.
+    const taskTimestamps = new Set([dateCreated]);
 
-    if (dispatchedToCloudTask !== null && dispatchedToCloudTask !== dateCreated
-        && !candidate.isProviderOperationClaim && dispatchedToCloudTask !== PENDING_DISCONNECT_QUEUE_DISPATCH_MARKER
-        && await transport.taskExists(doc.id, dispatchedToCloudTask, recoveryGeneration)) return false;
+    if (candidate.activeTaskTimestamp !== null) taskTimestamps.add(candidate.activeTaskTimestamp);
+
+    if (dispatchedToCloudTask !== null && !candidate.isProviderOperationClaim
+        && dispatchedToCloudTask !== PENDING_DISCONNECT_QUEUE_DISPATCH_MARKER) taskTimestamps.add(dispatchedToCloudTask);
+
+    for (const timestamp of taskTimestamps) {
+        if (await transport.taskExists(doc.id, timestamp, recoveryGeneration)) return false;
+    }
 
     const dispatchRecoveryGeneration = recoveryGeneration + 1;
     const nextMarker = candidate.isProviderOperationClaim ? dispatchedToCloudTask : nowMs;
@@ -186,7 +194,7 @@ async function recoverActivitySyncDispatch(candidate: RecoveryCandidate, nowMs: 
         ...updateParams,
         phase: 'activity_sync_dispatch_recovery',
         actionDescription: 'activity sync recovery reservation',
-        updateData: { dispatchRecoveryGeneration, activitySyncRecoveryAttemptAt: nowMs, dispatchedToCloudTask: nextMarker },
+        updateData: { dispatchRecoveryGeneration, activitySyncRecoveryAttemptAt: nowMs, activitySyncActiveTaskTimestamp: null, dispatchedToCloudTask: nextMarker },
         isCurrent: current => isCurrentRecoveryCandidate(current, candidate),
     });
 
@@ -218,7 +226,7 @@ async function recoverActivitySyncDispatch(candidate: RecoveryCandidate, nowMs: 
                 actionDescription: 'activity sync recovery marker rollback',
                 updateData: { dispatchedToCloudTask, activitySyncRecoveryAttemptAt: candidate.recoveryAttemptAt },
                 isCurrent: current => isCurrentRecoveryCandidate(current, {
-                    ...candidate, dispatchedToCloudTask: nextMarker, recoveryGeneration: dispatchRecoveryGeneration, recoveryAttemptAt: nowMs,
+                    ...candidate, dispatchedToCloudTask: nextMarker, recoveryGeneration: dispatchRecoveryGeneration, recoveryAttemptAt: nowMs, activeTaskTimestamp: null,
                 }),
             });
         }
@@ -322,6 +330,7 @@ export async function reconcileActivitySyncQueueDispatches(
             const providerOperationStartedAt = toDispatchTimestamp(data.providerOperationStartedAt);
             const recoveryGeneration = data.dispatchRecoveryGeneration ?? 0;
             const recoveryAttemptAt = toDispatchTimestamp(data.activitySyncRecoveryAttemptAt);
+            const activeTaskTimestamp = toDispatchTimestamp(data.activitySyncActiveTaskTimestamp);
 
             // An acknowledged asynchronous provider poll stores its planned
             // dispatch time in this marker. A future timestamp therefore
@@ -345,6 +354,7 @@ export async function reconcileActivitySyncQueueDispatches(
                 providerOperationStartedAt,
                 recoveryGeneration,
                 recoveryAttemptAt,
+                activeTaskTimestamp,
                 dateCreated: toDateCreatedTimestamp(data.dateCreated),
                 userID: toUserID(data.userID),
             };
@@ -379,7 +389,7 @@ export async function reconcileActivitySyncQueueDispatches(
                 continue;
             }
 
-            if (candidate.isStale || candidate.recoveryGeneration > 0) {
+            if (candidate.isStale || candidate.recoveryGeneration > 0 || candidate.activeTaskTimestamp !== null) {
                 if (await recoverActivitySyncDispatch(candidate, nowMs, transport)) dispatched += 1;
                 continue;
             }

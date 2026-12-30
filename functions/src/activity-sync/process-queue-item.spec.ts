@@ -3717,6 +3717,35 @@ describe('activity-sync/process-queue-item', () => {
     })).toBe(false);
   });
 
+  it.each([ServiceNames.COROSAPI, ServiceNames.WahooAPI])('retains the active %s task timestamp in the transaction clearing a transient poll retry deadline', async destinationServiceName => {
+    const due = Date.now() - 60_000;
+    const isCOROS = destinationServiceName === ServiceNames.COROSAPI;
+
+    const item: ActivitySyncQueueItemInterface = {
+      ...baseQueueItem,
+      ref: createMockActivitySyncQueueItemRef(),
+      routeId: isCOROS ? ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_COROSAPI : ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_WahooAPI,
+      destinationServiceName, destinationUploadID: 'accepted-upload', destinationProviderUserID: 'provider-user',
+      dispatchedToCloudTask: due, dispatchRecoveryGeneration: 2,
+    };
+
+    const status = isCOROS ? mockGetCOROSActivityUploadStatus : mockGetWahooActivityUploadStatus;
+    status.mockRejectedValueOnce(new ProviderOperationError({ serviceName: destinationServiceName,
+      operation: 'activity_upload_status', disposition: 'retryable', retryMode: 'resume', code: 'unavailable',
+      message: 'Synthetic transient status failure', providerOperationId: 'accepted-upload', providerUserId: 'provider-user' }));
+
+    await expect(processActivitySyncQueueItem(item, undefined, due)).resolves.toBe(QueueResult.RetryIncremented);
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({
+      phase: 'before_activity_sync_destination_provider_operation', updateData: expect.objectContaining({ activitySyncActiveTaskTimestamp: due }),
+    }));
+    expect(mockIncreaseRetryCountIfCurrentParams).toHaveBeenCalledWith(expect.objectContaining({
+      additionalRetryData: { activitySyncActiveTaskTimestamp: due },
+    }));
+    expect(item).toMatchObject({ dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: due, destinationUploadID: 'accepted-upload' });
+    expect(mockUploadActivityFileToCOROS).not.toHaveBeenCalled();
+    expect(mockUploadActivityFileToWahoo).not.toHaveBeenCalled();
+  });
+
   it('restarts a provider-confirmed failed Wahoo upload instead of requiring manual reconciliation', async () => {
     const queueItem: ActivitySyncQueueItemInterface = {
       ...baseQueueItem,

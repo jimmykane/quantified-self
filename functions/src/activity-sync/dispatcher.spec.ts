@@ -279,7 +279,7 @@ describe('activity-sync/dispatcher', () => {
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('undispatched-item', 101);
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('stale-item', 102, undefined, { queueDateCreated: 102, dispatchRecoveryGeneration: 1 });
     expect(updateUndispatched).toHaveBeenCalledWith({ dispatchedToCloudTask: nowMs });
-    expect(updateStale).toHaveBeenCalledWith({ dispatchedToCloudTask: nowMs, dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: nowMs });
+    expect(updateStale).toHaveBeenCalledWith({ dispatchedToCloudTask: nowMs, dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: nowMs, activitySyncActiveTaskTimestamp: null });
     expect(updateRecent).not.toHaveBeenCalled();
   });
 
@@ -381,7 +381,7 @@ describe('activity-sync/dispatcher', () => {
     expect(result).toEqual({ inspected: 1, dispatched: 1, skippedRecent: 0 });
     expect(mockEnqueueActivitySyncTask).toHaveBeenCalledWith('stale-provider-operation', 100, undefined, { queueDateCreated: 100, dispatchRecoveryGeneration: 1 });
     expect(update).toHaveBeenCalledWith({ dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER,
-      dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: nowMs });
+      dispatchRecoveryGeneration: 1, activitySyncRecoveryAttemptAt: nowMs, activitySyncActiveTaskTimestamp: null });
   });
 
   it('continues processing other candidates when dispatching one item fails', async () => {
@@ -497,6 +497,52 @@ describe('activity-sync/dispatcher', () => {
     expect(update).not.toHaveBeenCalled();
     await expect(reconcileActivitySyncQueueDispatches(nowMs + 1)).resolves.toMatchObject({ dispatched: 1 });
     expect(currentData).toMatchObject({ destinationUploadID: 'accepted', destinationProviderUserID: 'pinned', dispatchRecoveryGeneration: 3 });
+  });
+
+  it.each([ServiceNames.COROSAPI, ServiceNames.WahooAPI])('preserves a live %s delayed retry after the retry transition clears its deadline', async destinationServiceName => {
+    const nowMs = 1_700_000_000_000;
+    const activeTaskTimestamp = nowMs - 15 * 60 * 1000;
+
+    const { currentData, update } = recoveryRow(nowMs, {
+      destinationServiceName, destinationUploadID: 'accepted', destinationProviderUserID: 'pinned',
+      dispatchRecoveryGeneration: 2, dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: activeTaskTimestamp,
+    });
+
+    mockActivitySyncTaskExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenCalledWith('recovery-item', activeTaskTimestamp, 2);
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(currentData).toMatchObject({ dispatchedToCloudTask: null, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: activeTaskTimestamp });
+
+    await expect(reconcileActivitySyncQueueDispatches(nowMs + 30 * 60 * 1000)).resolves.toMatchObject({ dispatched: 1 });
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledExactlyOnceWith('recovery-item', 101, undefined, { queueDateCreated: 101, dispatchRecoveryGeneration: 3 });
+    expect(currentData).toMatchObject({ dispatchRecoveryGeneration: 3, activitySyncActiveTaskTimestamp: null, destinationUploadID: 'accepted' });
+  });
+
+  it('checks a legacy delayed task with no recovery generation before attempting the original name', async () => {
+    const nowMs = 1_700_000_000_000;
+    const activeTaskTimestamp = nowMs - 15 * 60_000;
+    const { update } = recoveryRow(nowMs, { dispatchedToCloudTask: null, activitySyncActiveTaskTimestamp: activeTaskTimestamp });
+    mockActivitySyncTaskExists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(mockActivitySyncTaskExists).toHaveBeenCalledWith('recovery-item', activeTaskTimestamp, 0);
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('does not reserve recovery if the active delayed task changed during its liveness checks', async () => {
+    const nowMs = 1_700_000_000_000;
+    const { currentData, update } = recoveryRow(nowMs, { dispatchedToCloudTask: null, dispatchRecoveryGeneration: 2, activitySyncActiveTaskTimestamp: nowMs - 1000 });
+    mockActivitySyncTaskExists.mockImplementationOnce(async () => {
+      currentData.activitySyncActiveTaskTimestamp = nowMs;
+
+      return false;
+    });
+    await expect(reconcileActivitySyncQueueDispatches(nowMs)).resolves.toMatchObject({ dispatched: 0 });
+    expect(update).not.toHaveBeenCalled();
+    expect(mockEnqueueActivitySyncTask).not.toHaveBeenCalled();
   });
 
   it('reserves only one generation for concurrent dispatchers reading the same stale snapshot', async () => {
