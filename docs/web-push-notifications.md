@@ -417,7 +417,7 @@ After separate approval, deploy the category Rules, existing admission callables
 npm run firebase -- deploy --only firestore:rules,functions:addSuuntoAppHistoryToQueue,functions:addCOROSAPIHistoryToQueue,functions:addWahooAPIHistoryToQueue,functions:sendHistoryImportNotification --project quantified-self-io
 ```
 
-The history-only subset requires the Rules deployment above. It needs no key rotation, ingestion-worker deployment, schedule or queue change. Releasing the full PR also requires the live-activity deployment below. The shared key is bound only to handlers that send notifications. Direct manual, Morning check-in, and Training send handlers now receive it through their existing Function secret bindings. Apply/read back the extended monitoring bundle with the existing alert channel before enabling the new switch. A production test window and test sends need separate authorization; there is no client-targeted or beta bypass. Rollout and monitoring activation/readback are tracked in [#1011](https://github.com/jimmykane/quantified-self/issues/1011).
+The history-only subset requires the Rules deployment above. It needs no key rotation, ingestion-worker deployment, schedule or queue change. Releasing the full PR also requires the live-activity deployment below. The shared key is bound only to handlers that send notifications. Direct manual, Morning check-in, and Training send handlers now receive it through their existing Function secret bindings. Apply/read back the extended monitoring bundle with the existing alert channel before enabling the new switch. A production test window and test sends need separate authorization; there is no client-targeted or beta bypass. See [production activation and readback](#production-activation-and-readback) and the remaining device checks in [#1011](https://github.com/jimmykane/quantified-self/issues/1011).
 
 Rollback of new admissions/sends is the new switch set to false; existing imports continue normally. Already claimed/accepted sends may finish. Never clear receipts or replay completed runs. The trigger uses 256 MiB, 30 seconds, max two instances, concurrency 20 and zero minimum instances in `europe-west2`; no idle warm instance or new scheduler is provisioned. Once deployed it is invoked on history-document writes even while disabled, then filters unrelated checkpoints in memory. Consented completion handling adds bounded configuration/Firestore reads, transactional claim/bookkeeping writes and one push request at most. This has incremental invocation/read/write costs; it is not a free or guaranteed-delivery service.
 
@@ -541,12 +541,13 @@ npm run firebase -- deploy --only functions:sendActivitySyncNotifications,functi
 
 Verify the deployed scheduler is once per minute in UTC, `europe-west2`, 256 MiB, timeout 120 seconds, concurrency one,
 maximum one instance, zero minimum instances and no Scheduler retries. Verify the existing VAPID binding is limited
-to the three senders. Apply/read back the expanded existing monitoring bundle and its initial heartbeat series, then
-release the frontend to beta for category/permission UI checks. Automatic delivery supports both deployed sites.
+to the transport handlers listed in the [production readback](#production-activation-and-readback). Apply/read back
+the expanded existing monitoring bundle and its initial heartbeat series, then release the frontend to beta for category/permission UI checks. Automatic delivery supports both deployed sites.
 An explicitly authorized short production window should verify a new recorded workout, grouped arrivals, separate
 history exclusion, off/on cancellation, click routing and real OS display before broader activation. All default-on
 accounts with enabled production or beta devices become eligible when the shared activity flag turns on; this is not a
-single-user targeted switch. [#1011](https://github.com/jimmykane/quantified-self/issues/1011) tracks activation/readback.
+single-user targeted switch. See the [production readback](#production-activation-and-readback) and remaining device
+verification tracked in [#1011](https://github.com/jimmykane/quantified-self/issues/1011).
 
 Rollback is the activity sender flag false; imports continue normally and due batches are discarded. Claimed pushes
 may finish. Do not clear receipts, replay old imports or revert just the Garmin cutoff writers while leaving activity
@@ -675,9 +676,9 @@ stop uploads, clear receipts or replay results. Already claimed/accepted pushes 
 
 Monitoring implementation is **covered** by delivery-specific fixed outcomes, native 5xx for all three notification
 functions, bounded overdue observations and idle/disabled heartbeat absence. Provider retry/backlog/dead-letter
-coverage in the activity-delivery bundle is **unchanged** because provider operations are unchanged. Live activation
-and readback remain **deferred to [#1011](https://github.com/jimmykane/quantified-self/issues/1011)**. Offline tests are
-not live monitoring proof. There is incremental scheduler, invocation, bounded Firestore read/write and transport
+coverage in the activity-delivery bundle is **unchanged** because provider operations are unchanged. Production activation
+and readback passed on 30 December 2026. Device verification remains in [#1011](https://github.com/jimmykane/quantified-self/issues/1011).
+There is incremental scheduler, invocation, bounded Firestore read/write and transport
 cost; one batch uses one push per distinct eligible browser endpoint, not one per uploaded file.
 
 No Training planning or MCP tool, consent, metric or response surface changes. The existing private send command is
@@ -712,7 +713,7 @@ separate rollout step.
 
 The bundle retains the self-test metric/policy and adds `sendhistoryimportnotification`, both restricted to `europe-west2`. Each charts fixed outcomes and native requests and alerts on three genuine failures in fifteen minutes. Category opt-outs and revision changes use the existing suppression/cancelled paths and do not add an alert or label. History also alerts on native 5xx to cover failures before outcome logging; its fixed cancelled/limited categories never page. The existing owned dashboard is updated, not duplicated. Permission denial, rate limits, disabled configuration and expired registrations do not page. User-requested traffic has no heartbeat; idle/missing outcomes do not assert health and do not page. History completion has no notification outbox or dead-letter queue; its backlog remains the existing coordinator backlog. Existing connection-history monitoring remains authoritative for import backlog, failed processing and terminal runs. A sender claim with an uncertain outcome is intentionally not repaired or replayed. Reapplication preserves unrelated resources through shared ownership checks. Thresholds should be reviewed after observed traffic.
 
-For a failure, check enabled/default parameters, matching signing keys, runtime permissions and fixed outcomes. Never copy endpoints, payloads, key material, identifiers or raw HTTP responses to incident artifacts. Do not blindly resend or change rate state. Source definitions are prepared; live activation/readback must be tracked separately and is not implied by passing tests.
+For a failure, check enabled/default parameters, matching signing keys, runtime permissions and fixed outcomes. Never copy endpoints, payloads, key material, identifiers or raw HTTP responses to incident artifacts. Do not blindly resend or change rate state. Record live activation and readback separately from source definitions and offline tests.
 
 The shared worker records `failureStage` (initialization, due query, account processing or backlog probe) and an allowlisted
 `errorCode`. It preserves the first rejection's safe code while awaiting the bounded fan-out, so one failing category
@@ -734,7 +735,73 @@ Expected histories, duplicates, category/lifecycle skips, rate caps and expired 
 The combined bundle has ten metrics, eight policies and twelve charts on the existing verified channel.
 Delivery has category-specific outcome monitoring and shares the worker’s backlog and heartbeat alerts.
 
-History, activity-sync and activity-delivery sender coverage is **covered in source** by the extended bundle and offline ownership/reapplication/privacy tests. Live activation and readback are **deferred** to [#1011](https://github.com/jimmykane/quantified-self/issues/1011); passing these tests does not establish live coverage. Existing import/provider processing coverage is **unchanged** because its schedules, leases, retries and outcomes are unchanged; notification invalidation uses the existing cancelled outcome and does not change alert filters or thresholds. New post-persistence admission failures are covered by the activity push bundle. Foundation physical-device verification remains tracked in [#1007](https://github.com/jimmykane/quantified-self/issues/1007).
+History, activity-sync and activity-delivery sender coverage is **covered** by the extended bundle, offline ownership/reapplication/privacy tests and the production readback below. Existing import/provider processing coverage is **unchanged** because its schedules, leases, retries and outcomes are unchanged. Notification invalidation uses the existing cancelled outcome. New post-persistence admission failures are covered by the activity push bundle. Foundation physical-device verification remains tracked in [#1007](https://github.com/jimmykane/quantified-self/issues/1007).
+
+### Production activation and readback
+
+On 30 December 2026, the production readback for [#1011](https://github.com/jimmykane/quantified-self/issues/1011)
+confirmed the following.
+
+- The shared Web Push, history import, activity sync, activity delivery and Android activity sync Remote Config
+  defaults were all true and unconditional. Both production and beta served current frontend builds, generated
+  on 28 and 30 December respectively. The deployed Firestore Rules matched production `main` (`aa4b22980`) exactly.
+  The collection-group `pushState.dueAt` index was ready, as was the legacy `deliveryDueAt` index.
+  The `pushState.expireAt` TTL policy was active.
+- The relevant admission, provider ingestion/OAuth, history and delivery handlers were active. The shared
+  `sendActivitySyncNotifications` worker had all traffic on its latest revision in `europe-west2`, with 256 MiB,
+  a 120-second timeout, concurrency and maximum instances one, and zero minimum instances. Its enabled UTC
+  minute scheduler had zero retries. The two superseded delivery and Training schedulers were absent.
+  The only VAPID bindings were on `sendTestPushNotification`, `sendHistoryImportNotification`,
+  `sendActivitySyncNotifications`, `queueActivitySendNotification`, `queueTrainingSyncNotification` and
+  `processSleepSyncTask`.
+- The three original category policies and their charts already matched the reviewed source. The newer Morning
+  check-in metric still selected `[SleepSyncPush]`. The owner approved reapplying the existing Web Push
+  monitoring bundle to switch it to `[MorningCheckInPush]` and update its policy and dashboard chart.
+  Post-apply readback confirmed ten enabled versioned metrics with matching filters, label extractors and schemas,
+  eight enabled policies with matching conditions and one owned dashboard with twelve charts. All 30 alert-condition
+  and chart queries passed the `timeSeries.list` API. All managed resource identities, the existing enabled email
+  channel and all other monitored resources were preserved, including the two retired delivery metrics.
+- The shared worker produced 1,440 completed-sweep heartbeat samples over the preceding 24 hours and 30 positive
+  heartbeat samples in the post-apply query covering the previous 30 minutes. No failure or overdue series were observed
+  in the original categories in the preceding 24 hours. Over the preceding 57 days, outcome metrics recorded
+  283 accepted activity-sync device attempts, one accepted history-import attempt and four accepted activity-delivery
+  attempts. Transport acceptance alone cannot establish OS display. The updated Morning check-in filter passed
+  readback; its next natural event is needed to observe fresh telemetry under the corrected filter.
+
+Local verification on checkout `e2c1417d8` passed 554 Web Push backend unit tests, 454 related frontend tests,
+442 Firestore and Storage Rules tests, 12 monitoring tests and 63 notification/history transaction tests against
+isolated demo emulators. The notification unit and transaction cases cover the 20-workout and 20-failure grouping
+scenarios, cooldown and rolling caps, consent, partial results, duplicate claims, history exclusion, off/on cancellation
+and replaced registrations. No production fault injection, provider replay, flag changes or additional deployment
+was performed for this readback. The monitoring change affects operational telemetry only.
+
+### Remaining real-device verification for #1011
+
+Use natural provider events on the available physical devices. Keep a second registered browser if possible to
+check browser-specific consent, and allow at least 15 minutes between activity-sync or activity-delivery batches.
+
+1. On each device, open Settings → Notifications, enable notifications, and use Send test. Confirm one OS alert
+   and tap it to return to Settings. Confirm the three account-wide categories persist across reloads and devices.
+2. Record and save a genuinely new workout on a connected provider with QS closed or in the background. Once the
+   workout reaches QS, allow approximately two to three minutes for the grouped worker. Confirm one alert on each eligible device and tap it to open
+   that workout. Two or more eligible arrivals within the same two-minute window should produce one summary
+   opening Activities. A cooldown arrival stays silent. A historically restored workout also stays silent.
+3. Start a small manual Suunto, COROS or Wahoo activity-history import. The one-time browser checkbox starts
+   unchecked. Select it and confirm a single result after all work ends, then tap it to open that provider's
+   history results. Other browsers stay silent. Eligible Android devices can also receive the whole-run result
+   under the current Android history behavior. A later unchecked browser import stays silent on that browser.
+4. Open Send activities, choose a suitable activity or file, and confirm the result checkbox is initially unchecked.
+   Enabling device notifications keeps it unchecked. Select it and send the batch. Confirm one result after the
+   batch finishes and tap it to open the batch. Unchecked or stopped batches stay silent. If a batch naturally
+   needs attention, confirm its notification wording and review destination match the terminal result.
+5. For a newly queued activity-sync alert, switch that category off and on before the two-minute grouping deadline.
+   Confirm the old alert stays silent and a later eligible activity can notify again. Check that the History imports
+   and Activity delivery preferences retain their saved values. Test the enabled device setting and fresh consent
+   following a device disable/re-enable separately.
+
+Record the platform/browser, site, approximate UTC time, provider, alert result and tap destination for each check.
+Use the synthetic transaction evidence for destructive or high-volume failure scenarios unless a separate controlled
+live test is authorized. Keep #1011 open until the owner confirms the real-device results and any acceptance gaps.
 
 ## MCP and Training impact
 
