@@ -26,6 +26,7 @@ import { LoggerService } from '../../services/logger.service';
 import { AppSideNavService } from '../../services/side-nav/app-side-nav.service';
 import { PushNotificationSettingsComponent } from '../push-notification-settings/push-notification-settings.component';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
+import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
 import { SideNavComponent } from '../sidenav/sidenav.component';
 import { TrainingLoadSettingsComponent } from '../training-load/training-load-settings.component';
 import { WorkoutPowerSettingsComponent } from '../workout-power/workout-power-settings.component';
@@ -40,6 +41,8 @@ const syntheticUser: AppUserInterface = Object.assign(new User('synthetic-athlet
 
 const drawerOpen = signal(true);
 const themePreference = signal(SYSTEM_THEME_PREFERENCE);
+const expectedSaveFailure = new Error('Synthetic Settings save failure');
+let settingsSaveAttempts = 0;
 
 @Component({
   selector: 'app-account-settings-layout-browser',
@@ -62,6 +65,7 @@ class AccountSettingsBrowserRoute {
 
 @NgModule({
   imports: [BrowserModule, ReactiveFormsModule, MaterialModule, SharedModule, DeferredLoadErrorComponent,
+    CompactSelectComponent,
     PushNotificationSettingsComponent, TrainingLoadSettingsComponent, WorkoutPowerSettingsComponent,
     RouterModule.forRoot([{ path: 'settings', component: AccountSettingsBrowserRoute }, { path: '**', children: [] }])],
   declarations: [AccountSettingsLayoutBrowserFixture, AccountSettingsBrowserRoute, SideNavComponent, UserSettingsComponent],
@@ -76,15 +80,20 @@ class AccountSettingsBrowserRoute {
       state: signal('loading'), operation: signal(null), message: signal(''), registered: signal(false),
       canEnable: signal(false), canDisable: signal(false), canTest: signal(false),
     } },
-    { provide: AppUserService, useValue: { user: signal(syntheticUser), isProSignal: () => true, hasPaidAccessSignal: () => true, isAdmin: async () => false } },
+    { provide: AppUserService, useValue: {
+      user: signal(syntheticUser), isProSignal: () => true, hasPaidAccessSignal: () => true, isAdmin: async () => false,
+      updateUserProperties: async () => { if (++settingsSaveAttempts === 1) throw expectedSaveFailure; },
+    } },
     { provide: AppSideNavService, useValue: { close: () => drawerOpen.set(false) } },
     { provide: AppThemeService, useValue: { themePreference, getThemePreference: () => of(SYSTEM_THEME_PREFERENCE) } },
     { provide: AppAnalyticsService, useValue: { logEvent: () => undefined } },
-    { provide: AppHapticsService, useValue: { selection: () => undefined } },
+    { provide: AppHapticsService, useValue: { selection: () => undefined, success: () => undefined, error: () => undefined } },
     { provide: AppWhatsNewService, useValue: { unreadCount: signal(0) } },
     { provide: AppLocaleService, useValue: {} },
     { provide: AppWindowService, useValue: {} },
-    { provide: LoggerService, useValue: console },
+    { provide: LoggerService, useValue: {
+      ...console, error: (...args: unknown[]) => { if (!args.includes(expectedSaveFailure)) console.error(...args); },
+    } },
   ],
 })
 class AccountSettingsLayoutBrowserModule implements DoBootstrap {

@@ -904,7 +904,7 @@ describe('help.content', () => {
 
   it('points users to the Privacy section and explains saving analytics and email opt-outs', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
-    expect(copy).toContain('[Settings → Privacy & emails](/settings?section=privacy)');
+    expect(copy).toContain('[Settings → Account & privacy](/settings?section=privacy)');
     expect(copy).toContain('turn **Usage analytics** or **Marketing emails** off');
     expect(copy).toContain('**Save changes**');
     expect(copy).toContain('does not stop transactional account or billing messages');
@@ -1290,7 +1290,7 @@ describe('help.content', () => {
   it('documents regional formatting scope, precedence, and stable export dates', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content.replace(/\s+/g, ' ');
 
-    expect(content).toContain('**Settings -> Units & formatting -> Regional formatting**');
+    expect(content).toContain('**Settings -> Regional format**');
     expect(content).toContain('**Automatic (browser)** is the recommended default');
     expect(content).toContain('saved to your account and follows you between devices');
     expect(content).toContain('the app reloads once');
@@ -1992,7 +1992,7 @@ describe('help.content', () => {
     expect(calendarSection?.content).toContain('Diving, Scuba Diving, Free Diving, Snorkeling, and Mermaiding');
     expect(calendarSection?.content).toContain('do not contribute either elevation metric; their vertical movement is recorded as depth');
     expect(calendarSection?.content).toContain('summary exclusions configured in **Settings** also apply');
-    expect(calendarSection?.content).toContain('Settings -> Units & formatting -> Start of the Week');
+    expect(calendarSection?.content).toContain('Settings -> Start of the week');
     expect(calendarSection?.content).toContain('visible-period activity query');
     expect(calendarSection?.content).toContain('tag filter lists your saved activity tags across all dates');
     expect(calendarSection?.content).toContain('independent from the dashboard event table');
@@ -2048,7 +2048,7 @@ describe('help.content', () => {
     expect(planningSection?.content).toContain('Activation and service sync are separate choices');
     expect(planningSection?.content).toContain('[Training Plans overview](/features/training-plans)');
     expect(planningSection?.content).toContain('Plans and standalone workouts work without a service connection');
-    expect(planningSection?.content).toContain('Settings -> Units & formatting -> Start of the Week');
+    expect(planningSection?.content).toContain('Settings -> Start of the week');
     expect(planningSection?.content).toContain('Its first weekday is marked and named below the grid');
     expect(planningSection?.content).toContain('Saturday and Sunday are subtly tinted wherever they fall in the week');
     expect(planningSection?.content).toContain('calendar cues, not rest-day recommendations');
@@ -2542,7 +2542,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Detect gaps** estimates breaks');
     expect(gettingStartedSection?.content).toContain('**Custom gap limit**');
     expect(gettingStartedSection?.content).toContain('**X axis** choices; open either submenu to change it.');
-    expect(gettingStartedSection?.content).toContain('**Settings → Charts → Event chart line continuity**');
+    expect(gettingStartedSection?.content).toContain('**Settings → Charts & summaries → Event chart line continuity**');
     expect(gettingStartedSection?.content).toContain('missing measurements stay missing in tooltips and statistics');
     expect(gettingStartedSection?.content).toContain('Power **3s** still requires complete sample windows');
     expect(gettingStartedSection?.content).toContain('Use **Download image** in the headers of activity, Dive Profile, and R–R & HRV charts to open the export preview');
@@ -2579,7 +2579,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('accept the required policies before selecting files');
     expect(gettingStartedSection?.content).toContain('**Continue to Compare** finishes free account setup');
     expect(gettingStartedSection?.content).toContain('[Compare & benchmark → Saved comparisons](/tools/compare/saved)');
-    expect(gettingStartedSection?.content).toContain('**Distinct line patterns** is in **Settings -> Charts**, below **Line Width**');
+    expect(gettingStartedSection?.content).toContain('**Distinct line patterns** is in **Settings -> Charts & summaries**, below **Line Width**');
     expect(gettingStartedSection?.content).toContain('It is off by default');
     expect(gettingStartedSection?.content).toContain('Primary and overlay lines keep their normal stroke widths');
     expect(gettingStartedSection?.content).toContain('Use **Save Changes** to apply this account preference');
