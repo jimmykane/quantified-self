@@ -537,9 +537,9 @@ Signed-in navigation uses twelve direct links in flat, labelled sections: **Over
 **Training & health** (Training, Plans, Health, Timeline notes, Assistant), and **Explore** (Routes, My Tracks).
 Below these, **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions. The installed version appears below those actions in the support menu.
-A compact account row opens Account & settings, Notifications, Connectivity, Subscription, eligible Admin,
-Appearance and Sign out. Notifications opens `/settings?section=notifications` and brings the expanded section
-into view. Only the matching settings link is marked current. The unread release count remains visible on Help & support.
+The account menu lists Account & settings, Connectivity, Subscription, eligible Admin, Appearance and Sign out.
+The bell beside Account & settings is a separate menu item named Notification settings. It opens
+`/settings?section=notifications` and brings the expanded section into view. Only the matching link is marked current. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
 after Home. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
 The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected

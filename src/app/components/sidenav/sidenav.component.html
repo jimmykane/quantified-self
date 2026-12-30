@@ -176,19 +176,24 @@
   </button>
   <mat-menu #accountMenu="matMenu" class="qs-menu-panel" routerLinkActive #accountActive="routerLinkActive" yPosition="above">
     @if (currentUser.email) { <div class="sidenav-menu-detail sidenav-user-email">{{ currentUser.email }}</div> }
-    <a mat-menu-item routerLink="/settings" routerLinkActive #settingsActive="routerLinkActive"
-      [class.active]="settingsActive.isActive && !notificationsActive.isActive"
-      [ariaCurrentWhenActive]="notificationsActive.isActive ? undefined : 'page'"
-      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
-      (click)="openAccountSettings(settingsActive.isActive)">
-      <mat-icon aria-hidden="true">settings</mat-icon>Account &amp; settings
-    </a>
-    <a mat-menu-item routerLink="/settings" [queryParams]="{ section: 'notifications' }"
-      routerLinkActive="active" #notificationsActive="routerLinkActive" ariaCurrentWhenActive="page"
-      [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"
-      (click)="openNotifications(settingsActive.isActive, notificationsActive.isActive)">
-      <mat-icon aria-hidden="true">notifications</mat-icon>Notifications
-    </a>
+    <div class="sidenav-settings-row" role="presentation">
+      <a mat-menu-item routerLink="/settings" routerLinkActive #settingsActive="routerLinkActive"
+        [class.active]="settingsActive.isActive && !notificationsActive.isActive"
+        [ariaCurrentWhenActive]="notificationsActive.isActive ? undefined : 'page'"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
+        (click)="openAccountSettings(settingsActive.isActive)">
+        <mat-icon aria-hidden="true">settings</mat-icon>Account &amp; settings
+      </a>
+      <mat-divider [vertical]="true" aria-hidden="true"></mat-divider>
+      <a mat-menu-item class="sidenav-notifications" matTooltip="Notification settings"
+        routerLink="/settings" [queryParams]="{ section: 'notifications' }"
+        routerLinkActive="active" #notificationsActive="routerLinkActive" ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'subset', matrixParams: 'ignored', fragment: 'ignored' }"
+        (click)="openNotifications(settingsActive.isActive, notificationsActive.isActive)">
+        <mat-icon aria-hidden="true">notification_settings</mat-icon>
+        <span class="cdk-visually-hidden">Notification settings</span>
+      </a>
+    </div>
     <a mat-menu-item routerLink="/services" routerLinkActive="active" ariaCurrentWhenActive="page"
       [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
       [queryParams]="isProUser ? null : { serviceName: 'mcp' }" (click)="sideNav.close()">

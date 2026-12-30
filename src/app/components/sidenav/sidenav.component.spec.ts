@@ -657,7 +657,7 @@ describe('SideNavComponent', () => {
         expect(plansItem?.nativeElement.textContent).not.toMatch(/beta/i);
     });
 
-    it('keeps the settings overview and links directly to Notifications in the Account menu', async () => {
+    it('places a separate notification settings bell beside the settings overview in the Account menu', async () => {
         mockUserService.user.mockReturnValue({ uid: 'user-1', displayName: 'Athlete', email: 'athlete@example.com' });
         const router = await setupNavigation();
         fixture.detectChanges();
@@ -665,7 +665,10 @@ describe('SideNavComponent', () => {
         const settingsLinks = accountMenu.querySelectorAll<HTMLAnchorElement>('a[href^="/settings"]');
         expect(settingsLinks).toHaveLength(2);
         expect(settingsLinks[1].getAttribute('href')).toBe('/settings?section=notifications');
-        expect(settingsLinks[1].textContent).toContain('Notifications');
+        expect(settingsLinks[1].parentElement).toBe(settingsLinks[0].parentElement);
+        expect(settingsLinks[1].getAttribute('role')).toBe('menuitem');
+        expect(settingsLinks[1].querySelector('mat-icon')?.textContent).toBe('notification_settings');
+        expect(settingsLinks[1].querySelector('.cdk-visually-hidden')?.textContent).toBe('Notification settings');
         expect(settingsLinks[0].textContent).toContain('Account & settings');
         mockHapticsService.selection.mockClear();
         settingsLinks[0].click();
