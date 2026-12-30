@@ -24,7 +24,6 @@ import {
     markQueueItemSkipped,
     moveToDeadLetterQueueIfCurrentUserActive,
     type QueueManualReconciliationState,
-    updateToProcessed,
 } from '../queue-utils';
 import { ACTIVITY_SYNC_ROUTE_IDS, HISTORICAL_MANUAL_ACTIVITY_ROUTE_IDS, ActivityDeliverySource, ActivitySyncRouteId, getActivityDeliveryRoute } from '../../../shared/activity-sync-routes';
 import {
@@ -909,6 +908,7 @@ function isSameActivitySyncQueueItem(
     const currentOriginal = currentQueueItem.originalFile as Partial<ActivitySyncQueueItemInterface['originalFile']> | undefined;
 
     return currentQueueItem.dateCreated === queueItem.dateCreated
+        && (currentQueueItem.dispatchRecoveryGeneration ?? 0) === (queueItem.dispatchRecoveryGeneration ?? 0)
         && currentQueueItem.userID === queueItem.userID
         && currentQueueItem.eventID === queueItem.eventID
         && currentQueueItem.routeId === queueItem.routeId
@@ -1077,6 +1077,7 @@ async function handlePreUploadGuardFailure(
 
     if (
         currentQueueItem?.processed === true
+        || (currentQueueItem && (currentQueueItem.dispatchRecoveryGeneration ?? 0) !== (queueItem.dispatchRecoveryGeneration ?? 0))
         || (
             currentQueueItem?.dispatchedToCloudTask === PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
             && Number.isFinite(providerOperationStartedAt)
@@ -1150,6 +1151,29 @@ async function updatePreUploadQueueItemIfUserActive(
     result = await updateIfCurrent();
 
     return result;
+}
+
+async function finalizeActivitySyncPreUploadSkip(
+    queueItem: ActivitySyncQueueItemInterface,
+    skippedReason: string,
+): Promise<QueueResult.Processed | QueueResult.AcknowledgedStale> {
+    const additionalData = { skippedReason, destinationUploadContinuation: null, resultStatus: 'skipped' };
+
+    const result = await updatePreUploadQueueItemIfUserActive(queueItem, {
+        phase: 'before_activity_sync_skipped_finalize',
+        actionDescription: 'activity sync pre-upload skip',
+        updateData: { processed: true, processedAt: Date.now(), ...additionalData },
+    });
+
+    if (result !== QueueItemUserGuardedUpdateResult.Updated) {
+        await handlePreUploadGuardFailure(queueItem, result);
+
+        return QueueResult.AcknowledgedStale;
+    }
+
+    recordActivityDeliveryCompletion(queueItem, additionalData);
+
+    return QueueResult.Processed;
 }
 
 async function ensureOutboundFingerprintBeforeProviderUpload(
@@ -2123,11 +2147,7 @@ export async function processActivitySyncQueueItem(
                     detail: allowlistConfigError,
                 });
 
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'allowlist_misconfigured',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'allowlist_misconfigured');
             }
 
             if (!isActivitySyncRouteUserAllowlisted(queueItem.routeId, queueItem.userID)) {
@@ -2137,11 +2157,7 @@ export async function processActivitySyncQueueItem(
                     detail: 'User is not allowlisted for this activity sync route.',
                 });
 
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'user_not_allowlisted',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'user_not_allowlisted');
             }
         }
 
@@ -2156,11 +2172,7 @@ export async function processActivitySyncQueueItem(
                 detail: 'Activity sync is a Pro feature.',
             });
 
-            return updateToProcessed(queueItem, bulkWriter, {
-                skippedReason: 'no_pro_access',
-                destinationUploadContinuation: null,
-                resultStatus: 'skipped',
-            });
+            return finalizeActivitySyncPreUploadSkip(queueItem, 'no_pro_access');
         }
 
         if (!shouldResumePersistedDestinationUpload) {
@@ -2221,11 +2233,7 @@ export async function processActivitySyncQueueItem(
                     detail: 'Destination account is not connected.',
                 });
 
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'destination_not_connected',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'destination_not_connected');
             }
 
             if (!enabled && !isManualRun) {
@@ -2289,11 +2297,7 @@ export async function processActivitySyncQueueItem(
                     detail: `Unsupported original file extension: ${extension || 'unknown'}.`,
                 });
 
-                return updateToProcessed(queueItem, bulkWriter, {
-                    skippedReason: 'unsupported_original_file',
-                    destinationUploadContinuation: null,
-                    resultStatus: 'skipped',
-                });
+                return finalizeActivitySyncPreUploadSkip(queueItem, 'unsupported_original_file');
             }
         }
 

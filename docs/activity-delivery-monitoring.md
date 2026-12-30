@@ -407,6 +407,18 @@ feed the dispatch-failure metric, nor do normal worker poll acknowledgements.
 Correlate dispatch errors with native transport and persisted markers before
 taking action; a dispatch failure is not a provider rejection.
 
+When activity-sync reconciliation finds a stale item or a deduplicated undispatched item,
+it checks the current task identity (including any persisted poll deadline) for liveness.
+A missing task is replaced using a new, transactionally reserved dispatch generation.
+A genuine live task retains its retry chain. The generation guards stale deliveries and
+is carried through COROS and Wahoo delayed polls. Failed recovery enqueues restore the
+prior dispatch eligibility while preserving the newer generation and provider claim.
+The existing 30-minute schedule, two-hour stale threshold, retry budgets and monitoring
+metrics cover the recovery path. The `Recovered missing task` operational log identifies
+successful recovery enqueues; a recovery enqueue with no live task contributes to the
+existing dispatch-failure signal. For release ordering, activate the generation-aware
+worker and admission callers before enabling the updated reconciliation dispatcher.
+
 Incident response: inspect the aggregate dashboard/native task transport, then the
 affected persisted job privately. Pending processing, ambiguous acceptance and DLQ
 are different states. Do not blindly replay an upload, clear a claim, purge a queue,

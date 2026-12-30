@@ -1108,6 +1108,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('durable activity sends in
     await runSendCommand(uid, { version: 1, action: 'check', batchId: id, rowId: 'row-one' });
     expect((await queue.ref.get()).data()).toMatchObject({ processed: false, destinationUploadID: 'accepted-canary', destinationWorkoutKey: 'accepted-key', providerOperationStartedAt: 1 });
   });
+  it('keeps recovery generation identity when reopening an accepted status check', async () => {
+    const queue = await confirm();
+    await queue.ref.update({ processed: true, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: 2 });
+    const before = (await queue.ref.get()).data()!;
+    state.enqueue.mockClear();
+    await runSendCommand(uid, { version: 1, action: 'check', batchId: id, rowId: 'row-one' });
+    const after = (await queue.ref.get()).data()!;
+    expect(after).toMatchObject({ processed: false, destinationUploadID: 'accepted-canary', dispatchRecoveryGeneration: 2 });
+    expect(after.dateCreated).toBeGreaterThan(before.dateCreated);
+    expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queue.id, after.dateCreated, undefined, {
+      queueDateCreated: after.dateCreated, dispatchRecoveryGeneration: 2,
+    });
+  });
   it('allows a lapsed user to check an accepted operation without changing its ID', async () => {
     const queue = await confirm(); await queue.ref.update({ processed: true, destinationUploadID: 'accepted-canary' }); state.pro = false;
     await runSendCommand(uid, { version: 1, action: 'check', batchId: id, rowId: 'row-one' });

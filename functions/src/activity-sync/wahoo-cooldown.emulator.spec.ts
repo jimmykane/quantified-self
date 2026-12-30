@@ -8,7 +8,7 @@ import { PROVIDER_MAX_RETRY_COUNT } from '../shared/queue-config';
 import type { ActivitySyncQueueItemInterface } from '../queue/queue-item.interface';
 
 const state = vi.hoisted(() => ({
-    enqueue: vi.fn(), download: vi.fn(), upload: vi.fn(), status: vi.fn(), processing: vi.fn(), fingerprint: vi.fn(),
+    enqueue: vi.fn(), taskExists: vi.fn(), download: vi.fn(), upload: vi.fn(), status: vi.fn(), processing: vi.fn(), fingerprint: vi.fn(),
     afterCooldownRead: undefined as undefined | (() => Promise<void>),
 }));
 
@@ -54,6 +54,7 @@ vi.mock('../wahoo/rate-limit', async original => {
 });
 
 import { processActivitySyncQueueItem } from './process-queue-item';
+import { reconcileActivitySyncQueueDispatches } from './dispatcher';
 import { processActivitySyncTask } from '../tasks/activity-sync-worker';
 import { QueueResult, PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER } from '../queue-utils';
 import { extendWahooRateLimitCooldown } from '../wahoo/rate-limit';
@@ -76,6 +77,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         vi.clearAllMocks();
         state.afterCooldownRead = undefined;
         state.enqueue.mockReset().mockResolvedValue(true);
+        state.taskExists.mockReset().mockResolvedValue(false);
         state.download.mockResolvedValue([Buffer.from('SYNTHETIC_FIT')]);
         state.fingerprint.mockResolvedValue({ exactFingerprintId: 'synthetic-fingerprint' });
         state.upload.mockResolvedValue({ status: 'success', uploadId: 'upload', workoutKey: 'workout' });
@@ -134,6 +136,27 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo cooldown handoffs i
         expect((await cooldownRef().get()).updateTime!.isEqual(capacityBefore.updateTime!)).toBe(true);
         expectNoExpensiveWork();
     });
+    it('reserves one recovery generation in contending Firestore transactions and keeps its Wahoo cooldown poll', async () => {
+        const now = Date.now();
+        const original = await seed(true, { dateCreated: now - 4 * 60 * 60_000, dispatchedToCloudTask: now - 3 * 60 * 60_000 });
+        // Both reconciliation runs see the missing task; the guarded transaction decides who owns recovery.
+        const transport = { enqueue: state.enqueue, taskExists: state.taskExists, queueDepth: async () => 0 };
+        const outcomes = await Promise.all([reconcileActivitySyncQueueDispatches(now, undefined, transport), reconcileActivitySyncQueueDispatches(now, undefined, transport)]);
+        expect(outcomes.map(result => result.dispatched).sort()).toEqual([0, 1]);
+        const reserved = await readItem();
+        expect(reserved).toMatchObject({ dispatchRecoveryGeneration: 1, dispatchedToCloudTask: now, destinationUploadID: 'accepted-upload' });
+        const identity = { queueDateCreated: original.dateCreated, dispatchRecoveryGeneration: 1 };
+        expect(state.enqueue).toHaveBeenCalledExactlyOnceWith(queueId, original.dateCreated, undefined, identity);
+        await expect(processActivitySyncQueueItem(original)).resolves.toBe(QueueResult.AcknowledgedStale);
+        expectNoExpensiveWork();
+        expect(state.enqueue).toHaveBeenCalledOnce();
+        await expect(processActivitySyncQueueItem(reserved)).resolves.toBe(QueueResult.ProviderQuotaDeferred);
+        const waiting = await readItem();
+        expect(waiting.dispatchedToCloudTask).toBeGreaterThan(now);
+        expect(waiting).toMatchObject({ processed: false, dispatchRecoveryGeneration: 1, destinationUploadID: 'accepted-upload', retryCount: original.retryCount });
+        expectNoExpensiveWork();
+    }, 30_000);
+
     it('converges ten concurrent deliveries on one saved deadline and deterministic task identity', async () => {
         const item = await seed(true);
         const results = await Promise.allSettled(Array.from({ length: 10 }, () => processActivitySyncQueueItem({ ...item })));

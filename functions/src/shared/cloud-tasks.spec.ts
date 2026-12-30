@@ -89,6 +89,32 @@ describe('Cloud Tasks Utils', () => {
         }));
     });
 
+    it('distinguishes an active activity task from a reserved but missing name', async () => {
+        const { activitySyncTaskExists } = await import('./cloud-tasks');
+        hoisted.mockCloudTasksClient.getTask.mockResolvedValueOnce([{}]).mockRejectedValueOnce(Object.assign(new Error('NOT_FOUND'), { code: 5 }));
+
+        await expect(activitySyncTaskExists('item', 100)).resolves.toBe(true);
+        await expect(activitySyncTaskExists('item', 100)).resolves.toBe(false);
+        expect(hoisted.mockCloudTasksClient.getTask).toHaveBeenCalledWith({ name: 'projects/test-project/locations/test-location/queues/processActivitySyncTask/tasks/activity-sync-item-100' });
+
+        hoisted.mockCloudTasksClient.getTask.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { code: 14 }));
+        await expect(activitySyncTaskExists('item', 100)).rejects.toThrow('unavailable');
+    });
+
+    it('uses a distinct task name and exact queue identity for each activity recovery', async () => {
+        const { enqueueActivitySyncTask, getActivitySyncTaskId } = await import('./cloud-tasks');
+
+        for (const dispatchRecoveryGeneration of [1, 2]) {
+            await expect(enqueueActivitySyncTask('item', 100, undefined, { queueDateCreated: 100, dispatchRecoveryGeneration })).resolves.toBe(true);
+        }
+
+        expect(hoisted.mockTaskQueue.enqueue.mock.calls.map(([payload, options]) => [payload, options.id])).toEqual([
+            [{ queueItemId: 'item', queueDateCreated: 100, dispatchRecoveryGeneration: 1 }, 'activity-sync-item-100-recovery-1'],
+            [{ queueItemId: 'item', queueDateCreated: 100, dispatchRecoveryGeneration: 2 }, 'activity-sync-item-100-recovery-2'],
+        ]);
+        expect(getActivitySyncTaskId('item', 100, 2)).toBe('activity-sync-item-100-recovery-2');
+    });
+
     it('recovers a Training enqueue with a new task name and the same account reservation', async () => {
         const { enqueueTrainingDeliveryTask } = await import('./cloud-tasks');
         await enqueueTrainingDeliveryTask('reconcile_account', 'pending-page', 'dispatch-one');

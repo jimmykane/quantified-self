@@ -392,6 +392,27 @@ describe('activity-sync/queue', () => {
     expect(mockUpdate).toHaveBeenCalledWith({ dispatchedToCloudTask: expect.any(Number) });
   });
 
+  it.each([2, 3])('reuses the recovered generation without marking a newer generation (%s)', async currentGeneration => {
+    mockTransactionGet
+      .mockResolvedValueOnce({ exists: true, data: () => ({ processed: false, dispatchedToCloudTask: null, dateCreated: 1700000000000, dispatchRecoveryGeneration: 2 }) })
+      .mockResolvedValueOnce({ exists: true, data: () => ({ processed: false, dispatchedToCloudTask: null, dateCreated: 1700000000000, dispatchRecoveryGeneration: currentGeneration }) });
+
+    await enqueueActivitySyncQueueItem({
+      routeId: ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp,
+      sourceServiceName: ServiceNames.GarminAPI,
+      destinationServiceName: ServiceNames.SuuntoApp,
+      userID: 'user-1',
+      eventID: 'event-1',
+      originalFile: { path: 'p.fit', extension: 'fit' },
+      manual: false,
+    });
+    expect(mockEnqueueActivitySyncTask).toHaveBeenCalledExactlyOnceWith(
+      'activitySync__GarminAPI_to_SuuntoApp__user-1__event-1', 1700000000000, undefined,
+      { queueDateCreated: 1700000000000, dispatchRecoveryGeneration: 2 },
+    );
+    expect(mockUpdate).toHaveBeenCalledTimes(currentGeneration === 2 ? 1 : 0);
+  });
+
   it('keeps a successful redispatch when a fast worker claims the item first', async () => {
     mockTransactionGet
       .mockResolvedValueOnce({

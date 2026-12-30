@@ -51,6 +51,7 @@ interface QueueInsertDecision {
     reason?: 'already_pending' | 'already_processed' | 'user_deleted_or_deleting';
     dateCreated?: number;
     shouldDispatchExisting?: boolean;
+    recoveryGeneration?: number;
 }
 
 async function deleteQueueDocAfterDeletionGuard(
@@ -109,6 +110,7 @@ async function markActivitySyncQueueItemDispatchedIfUserActive(
     userID: string,
     phase: string,
     expectedDateCreated: number,
+    expectedRecoveryGeneration = 0,
 ): Promise<QueueDispatchMarkerResult> {
     return markQueueItemDispatchedIfUserActive({
         queueItemDocument: queueDocRef,
@@ -119,6 +121,7 @@ async function markActivitySyncQueueItemDispatchedIfUserActive(
         logPrefix: 'ActivitySync',
         isCurrent: currentQueueItem => currentQueueItem.processed !== true
             && Number(currentQueueItem.dateCreated) === expectedDateCreated
+            && (currentQueueItem.dispatchRecoveryGeneration ?? 0) === expectedRecoveryGeneration
             && (currentQueueItem.dispatchedToCloudTask === null
                 || currentQueueItem.dispatchedToCloudTask === undefined),
     });
@@ -196,6 +199,7 @@ export async function enqueueActivitySyncQueueItem(
                         reason: 'already_pending',
                         dateCreated: Number(existingData.dateCreated) || Date.now(),
                         shouldDispatchExisting: existingData.dispatchedToCloudTask === null || existingData.dispatchedToCloudTask === undefined,
+                        recoveryGeneration: existingData.dispatchRecoveryGeneration,
                     };
                 }
             }
@@ -228,6 +232,8 @@ export async function enqueueActivitySyncQueueItem(
             ? Math.max(Date.now(), previousDateCreated + 1)
             : Date.now();
 
+        const recoveryGeneration = Number(existingSnapshot.exists ? existingSnapshot.data()?.dispatchRecoveryGeneration : 0) || 0;
+
         const queueItem: ActivitySyncQueueItemInterface = {
             id: queueItemId,
             dateCreated,
@@ -250,6 +256,8 @@ export async function enqueueActivitySyncQueueItem(
             ...(params.sendBatchID ? { sendBatchID: params.sendBatchID, sendRowID: params.sendRowID, destinationPinnedProviderUserID: params.destinationPinnedProviderUserID } : {}),
         };
 
+        if (recoveryGeneration) queueItem.dispatchRecoveryGeneration = recoveryGeneration;
+
         transaction.set(queueDocRef, queueItem);
 
         // Publish the ownership link before any task can run or Stop can inspect it.
@@ -260,8 +268,19 @@ export async function enqueueActivitySyncQueueItem(
             enqueued: true,
             queueItemId,
             dateCreated,
+            recoveryGeneration,
         };
     });
+
+    const dispatchTask = () => {
+        const dateCreated = decision.dateCreated || Date.now();
+
+        const recovery = decision.recoveryGeneration
+            ? { queueDateCreated: dateCreated, dispatchRecoveryGeneration: decision.recoveryGeneration }
+            : null;
+
+        return recovery ? enqueueActivitySyncTask(queueItemId, dateCreated, undefined, recovery) : enqueueActivitySyncTask(queueItemId, dateCreated);
+    };
 
     if (decision.enqueued) {
         if (!(await canDispatchActivitySyncQueueItem(db, queueDocRef, queueItemId, params.userID, 'activity_sync_queue_dispatch_new'))) {
@@ -272,7 +291,7 @@ export async function enqueueActivitySyncQueueItem(
             };
         }
 
-        const wasTaskEnqueued = await enqueueActivitySyncTask(queueItemId, decision.dateCreated || Date.now());
+        const wasTaskEnqueued = await dispatchTask();
 
         if (wasTaskEnqueued) {
             const markerResult = await markActivitySyncQueueItemDispatchedIfUserActive(
@@ -281,6 +300,7 @@ export async function enqueueActivitySyncQueueItem(
                 params.userID,
                 'activity_sync_queue_mark_new_dispatched',
                 decision.dateCreated || 0,
+                decision.recoveryGeneration,
             );
 
             if (markerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {
@@ -309,7 +329,7 @@ export async function enqueueActivitySyncQueueItem(
             };
         }
 
-        const wasTaskEnqueued = await enqueueActivitySyncTask(queueItemId, decision.dateCreated || Date.now());
+        const wasTaskEnqueued = await dispatchTask();
 
         if (wasTaskEnqueued) {
             const markerResult = await markActivitySyncQueueItemDispatchedIfUserActive(
@@ -318,6 +338,7 @@ export async function enqueueActivitySyncQueueItem(
                 params.userID,
                 'activity_sync_queue_mark_existing_dispatched',
                 decision.dateCreated || 0,
+                decision.recoveryGeneration,
             );
 
             if (markerResult === QueueDispatchMarkerResult.SkippedDeletedUser) {

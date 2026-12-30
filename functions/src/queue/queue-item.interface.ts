@@ -118,6 +118,8 @@ export interface ActivitySyncUploadContinuation {
 }
 
 export interface ActivitySyncQueueItemInterface extends QueueItemInterface {
+  /** Most recent reserved reconciliation dispatch; independent of provider claims and poll deadlines. */
+  activitySyncRecoveryAttemptAt?: number | null;
   routeId: ActivityDeliveryRouteId;
   sourceServiceName: ActivityDeliverySource;
   destinationServiceName: ServiceNames;

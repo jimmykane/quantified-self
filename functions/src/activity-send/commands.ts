@@ -217,10 +217,18 @@ export async function runSendCommand(uid: string, request: ActivitySendCommand, 
         updatedAt: Math.max(dateCreated, Number(notificationBatch.data()?.updatedAt || 0) + 1),
       });
 
-      return dateCreated;
+      return { dateCreated, recoveryGeneration: Number(queue.dispatchRecoveryGeneration) || 0 };
     });
 
-    if (dispatch !== null) await enqueueActivitySyncTask(source.queueId, dispatch);
+    if (dispatch !== null) {
+      if (dispatch.recoveryGeneration) {
+        await enqueueActivitySyncTask(source.queueId, dispatch.dateCreated, undefined, {
+          queueDateCreated: dispatch.dateCreated, dispatchRecoveryGeneration: dispatch.recoveryGeneration,
+        });
+      } else {
+        await enqueueActivitySyncTask(source.queueId, dispatch.dateCreated);
+      }
+    }
 
     return { batchId: id, revision: 0 };
   }
