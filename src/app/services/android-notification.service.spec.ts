@@ -26,7 +26,8 @@ const installationId = '00000000-0000-4000-8000-000000000001';
 const generation = '00000000-0000-4000-8000-000000000002';
 const rotated = '00000000-0000-4000-8000-000000000003';
 const token = 'synthetic_android_registration_token';
-const saved = { schemaVersion: 1, generation, token };
+const legacy = { schemaVersion: 1, generation, token };
+const saved = { ...legacy, activitySync: true };
 const path = `users/owner/androidPushRegistrations/${installationId}`;
 const createOwner = (uid = 'owner', claims = {}) => ({ uid, getIdTokenResult: vi.fn().mockResolvedValue({ claims }) });
 type Owner = ReturnType<typeof createOwner>;
@@ -69,9 +70,14 @@ function setup() {
     call: vi.fn(async (name: string, enrollment: { installationId: string; generation?: string; token?: string }) => {
       if (name !== 'enrollAndroidNotificationDevice') return { data: { status: 'accepted' } };
       const target = `users/owner/androidPushRegistrations/${enrollment.installationId}`;
+      const current = records.get(target);
+
+      if (enrollment.token === undefined && (!current || !('generation' in current) || current.generation !== enrollment.generation)) {
+        throw new Error('Registration changed');
+      }
+
       records.set(target, {
-        schemaVersion: 1, ...records.get(target), generation: enrollment.generation,
-        token: enrollment.token ?? token, activitySync: true,
+        schemaVersion: 1, token: enrollment.token, ...current, generation: enrollment.generation, activitySync: true,
       });
 
       return { data: { status: 'enabled' } };
@@ -80,17 +86,18 @@ function setup() {
 
   const router = { navigated: true, events: new Subject(), navigateByUrl: vi.fn().mockResolvedValue(true) };
   const uuid = vi.fn().mockReturnValueOnce(installationId).mockReturnValueOnce(generation).mockReturnValue(rotated);
+  const androidPushEnabled = signal(true);
   const activitySync = signal(false);
   const initializeMorningCheckIn = vi.fn();
   TestBed.configureTestingModule({ providers: [
     { provide: AppNotificationPreferencesService, useValue: { initializeMorningCheckIn } },
     { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: Router, useValue: router }, { provide: AppFunctionsService, useValue: functions },
-    { provide: AppRemoteConfigService, useValue: { androidPushEnabled: signal(true), androidActivitySyncEnabled: activitySync } },
+    { provide: AppRemoteConfigService, useValue: { androidPushEnabled, androidActivitySyncEnabled: activitySync } },
     { provide: BrowserCompatibilityService, useValue: { createRandomUUID: uuid } },
   ] });
 
-  return { initializeMorningCheckIn, activitySync, records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
+  return { uuid, initializeMorningCheckIn, androidPushEnabled, activitySync, records, owner, auth, owners, transaction, native, push, functions, router, listeners, removeListener,
     service: () => TestBed.inject(AndroidNotificationService), cleanup: () => TestBed.inject(AuthSessionCleanupService) };
 }
 
@@ -117,8 +124,8 @@ describe('Android notification registration', () => {
     expect(h.native.notificationToken).not.toHaveBeenCalled();
     expect(h.transaction.set).not.toHaveBeenCalled();
     expect(await service.enable()).toBe(true);
-    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
-    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.records.get(path)).toMatchObject(saved);
+    expect(service.state()).toBe('enabled');
     expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
     expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('enrollAndroidNotificationDevice',
       { installationId, generation, token }, { canExecute: expect.any(Function) });
@@ -140,8 +147,8 @@ describe('Android notification registration', () => {
     h.push.checkPermissions.mockResolvedValue({ receive: 'granted' });
     expect(await service.enable()).toBe(true);
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_ACTIVITY_SYNC_CHANNEL }));
-    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
-    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.records.get(path)).toMatchObject(saved);
+    expect(service.state()).toBe('enabled');
     expect(service.canInvite()).toBe(false);
     expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
@@ -163,7 +170,7 @@ describe('Android notification registration', () => {
     expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
     expect(h.records.size).toBe(0);
     expect(localStorage.getItem(storedKey)).toBeNull();
-    expect(service.categoryAlertsEnabled()).toBe(false);
+    expect(service.canTest()).toBe(false);
     expect(service.canEnable()).toBe(true);
     expect(service.message()).toBe('Could not enable Android notifications. Please try again.');
   });
@@ -171,14 +178,14 @@ describe('Android notification registration', () => {
   it('creates all missing notification channels for enabled installations on upgrade without asking again or changing consent', async () => {
     const h = setup();
     retain();
-    h.records.set(path, { ...saved, activitySync: true });
+    h.records.set(path, saved);
     h.push.createChannel.mockRejectedValueOnce(new Error('Unavailable'));
     const service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('enabled'));
     await service.refreshRegistration();
     await service.refreshRegistration();
     expect(h.initializeMorningCheckIn).toHaveBeenCalledWith('owner');
-    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(service.state()).toBe('enabled');
     expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length + 1);
     expect(new Set(h.push.createChannel.mock.calls.map(([channel]) => channel.name)))
       .toEqual(new Set(NOTIFICATION_CATEGORIES.map(category => category.label)));
@@ -187,69 +194,206 @@ describe('Android notification registration', () => {
     expect(h.transaction.update).not.toHaveBeenCalled();
   });
 
-  it('allows explicit upgrade of a test-only device without an activity rollout or another permission prompt', async () => {
+  it('enrolls an older enabled installation once without a new permission prompt', async () => {
     const h = setup();
+
     retain();
-    h.records.set(path, saved);
+    h.records.set(path, legacy);
     const service = h.service();
-    await vi.waitFor(() => expect(service.canEnableCategoryAlerts()).toBe(true));
-    expect(service.canInvite()).toBe(false);
-    expect(h.transaction.set).not.toHaveBeenCalled();
-    expect(h.transaction.update).not.toHaveBeenCalled();
-    expect(h.push.createChannel).not.toHaveBeenCalled();
-    expect(await service.enableCategoryAlerts()).toBe(true);
+
+    await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    await service.refreshRegistration();
+    expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('enrollAndroidNotificationDevice',
+      { installationId, generation }, { canExecute: expect.any(Function) });
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
-    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
-    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.records.get(path)).toEqual(saved);
+    expect(service.canTest()).toBe(true);
   });
 
-  it('keeps a failed legacy upgrade test-only and retries only the failed channel on explicit opt-in', async () => {
+  it('rechecks an existing installation when Remote Config enables notifications after startup', async () => {
     const h = setup();
+
+    h.androidPushEnabled.set(false);
     retain();
-    h.records.set(path, saved);
+    h.records.set(path, legacy);
+    const service = h.service();
+
+    await vi.waitFor(() => expect(h.native.notificationToken).toHaveBeenCalledOnce());
+    expect(service.canTest()).toBe(false);
+    expect(h.functions.call).not.toHaveBeenCalled();
+    h.androidPushEnabled.set(true);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+    expect(h.functions.call).toHaveBeenCalledOnce();
+  });
+
+  it('retries only the failed channel before confirming an older registration', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
     h.push.createChannel.mockImplementation(async ({ id }) => {
       if (id === ANDROID_CATEGORY_CHANNELS.history_import) throw new Error('Unavailable');
     });
     const service = h.service();
-    await vi.waitFor(() => expect(service.canEnableCategoryAlerts()).toBe(true));
 
-    expect(await service.enableCategoryAlerts()).toBe(false);
+    await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
     expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
-    expect(h.transaction.update).not.toHaveBeenCalled();
-    expect(h.records.get(path)).toEqual(saved);
     expect(h.functions.call).not.toHaveBeenCalled();
-    expect(service.categoryAlertsEnabled()).toBe(false);
-    expect(service.canTest()).toBe(true);
-    expect(service.message()).toBe('Could not enable notifications. Please try again.');
-
+    expect(service.canTest()).toBe(false);
+    expect(service.canDisable()).toBe(true);
     h.push.createChannel.mockClear().mockResolvedValue(undefined);
-    expect(await service.enableCategoryAlerts()).toBe(true);
+    await service.refreshRegistration();
     expect(h.push.createChannel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
-    expect(h.records.get(path)).toMatchObject({ ...saved, activitySync: true });
-    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(h.records.get(path)).toEqual(saved);
+    expect(service.state()).toBe('enabled');
+    expect(service.message()).toBe('');
   });
 
-  it('keeps a test-only device usable when its account has reached the twenty-device cap', async () => {
+  it('allows retry or disable at the device limit without claiming notifications are enabled', async () => {
     const h = setup();
+
     retain();
-    h.records.set(path, saved);
+    h.records.set(path, legacy);
     h.functions.call.mockResolvedValueOnce({ data: { status: 'device_limit' } });
     const service = h.service();
-    await vi.waitFor(() => expect(service.canEnableCategoryAlerts()).toBe(true));
 
-    expect(await service.enableCategoryAlerts()).toBe(false);
+    await vi.waitFor(() => expect(service.message()).toMatch(/up to 20 Android devices.*Disable another Android device/));
+    expect(service.deviceLimitReached()).toBe(true);
+    expect(service.message()).toContain('marked “Uses a device slot”');
+    expect(h.records.get(path)).toEqual(legacy);
+    expect(service.state()).toBe('unavailable');
+    expect(service.canTest()).toBe(false);
+    expect(service.canDisable()).toBe(true);
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
+    await service.refreshRegistration();
+    expect(service.state()).toBe('enabled');
+    expect(service.message()).toBe('');
+    expect(service.deviceLimitReached()).toBe(false);
+  });
+
+  it('uses the rotated generation without submitting a create request for an older installation', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
+    h.uuid.mockReset().mockReturnValue(rotated);
+    h.native.notificationToken.mockResolvedValue({ token: token + '-rotated' });
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+    expect(h.transaction.update).toHaveBeenCalledOnce();
+    expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('enrollAndroidNotificationDevice',
+      { installationId, generation: rotated }, { canExecute: expect.any(Function) });
+  });
+
+  it('does not enroll an older installation when permission has been revoked', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
+    h.native.notificationsAllowed.mockResolvedValue({ allowed: false });
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.state()).toBe('denied'));
+    expect(h.push.requestPermissions).not.toHaveBeenCalled();
+    expect(h.functions.call).not.toHaveBeenCalled();
+    expect(h.native.notificationToken).not.toHaveBeenCalled();
+    expect(h.records.has(path)).toBe(false);
+  });
+
+  it('does not recreate a registration removed remotely while setting up Android channels', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
+    h.push.createChannel.mockImplementationOnce(async () => { h.records.delete(path); });
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
+    expect(h.functions.call).toHaveBeenCalledExactlyOnceWith('enrollAndroidNotificationDevice',
+      { installationId, generation }, { canExecute: expect.any(Function) });
+    await service.refreshRegistration();
+    expect(service.canEnable()).toBe(true);
+    expect(h.records.has(path)).toBe(false);
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
+  });
+
+  it('lets disable win while an older enrollment is in flight', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
+    let finish!: () => void;
+
+    h.functions.call.mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => {
+        h.records.set(path, saved);
+        resolve({ data: { status: 'enabled' } });
+      };
+    }));
+
+    const service = h.service();
+
+    await vi.waitFor(() => expect(h.functions.call).toHaveBeenCalledOnce());
+    const disabling = service.disable();
+
+    await vi.waitFor(() => expect(h.native.revokeNotificationToken).toHaveBeenCalledOnce());
+    expect(h.transaction.delete).not.toHaveBeenCalled();
+    finish();
+    expect(await disabling).toBe(true);
+    expect(h.records.has(path)).toBe(false);
+    expect(service.canEnable()).toBe(true);
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
+  });
+
+  it('repairs channels and initializes Morning check-in for an enrolled phone before a failed token lookup', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, saved);
+    h.native.notificationToken.mockRejectedValueOnce(new Error('Token unavailable'));
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
+    expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
+    expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.records.get(path)).toEqual(saved);
-    expect(service.canTest()).toBe(true);
-    expect(service.message()).toMatch(/up to 20 Android devices.*Disable an Android device/);
-    expect(await service.enableCategoryAlerts()).toBe(true);
+    expect(h.functions.call).not.toHaveBeenCalled();
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledBefore(h.native.notificationToken);
+    await service.refreshRegistration();
+    expect(service.state()).toBe('enabled');
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledTimes(2);
+    expect(h.push.createChannel).toHaveBeenCalledTimes(NOTIFICATION_CATEGORIES.length);
+  });
+
+  it('waits for a verified token before enrolling an older phone', async () => {
+    const h = setup();
+
+    retain();
+    h.records.set(path, legacy);
+    h.native.notificationToken.mockRejectedValueOnce(new Error('Token unavailable'));
+    const service = h.service();
+
+    await vi.waitFor(() => expect(service.message()).toContain('Could not verify'));
+    expect(h.functions.call).not.toHaveBeenCalled();
+    expect(h.records.get(path)).toEqual(legacy);
+    expect(h.initializeMorningCheckIn).not.toHaveBeenCalled();
+    await service.refreshRegistration();
+    expect(h.functions.call).toHaveBeenCalledOnce();
+    expect(h.initializeMorningCheckIn).toHaveBeenCalledExactlyOnceWith('owner');
+    expect(h.functions.call).toHaveBeenCalledBefore(h.initializeMorningCheckIn);
+    expect(service.state()).toBe('enabled');
   });
 
   it('rotates a token during refresh even when channel creation fails', async () => {
     const h = setup();
     retain();
-    h.records.set(path, { ...saved, activitySync: true });
+    h.records.set(path, saved);
     h.push.createChannel.mockImplementation(async ({ id }) => {
       if (id === ANDROID_CATEGORY_CHANNELS.history_import) throw new Error('Unavailable');
     });
@@ -258,7 +402,7 @@ describe('Android notification registration', () => {
     const service = h.service();
     await vi.waitFor(() => expect(h.records.get(path)).toMatchObject({ activitySync: true, token: newToken }));
 
-    expect(service.categoryAlertsEnabled()).toBe(true);
+    expect(service.state()).toBe('enabled');
     expect(h.push.createChannel).toHaveBeenCalledWith(expect.objectContaining({ id: ANDROID_CATEGORY_CHANNELS.history_import }));
     expect(h.transaction.update).toHaveBeenCalledOnce();
     expect(h.push.requestPermissions).not.toHaveBeenCalled();
@@ -320,7 +464,7 @@ describe('Android notification registration', () => {
   it('waits for initial routing before opening a single or grouped activity alert', async () => {
     const h = setup();
     retain();
-    h.records.set(path, { ...saved, activitySync: true });
+    h.records.set(path, saved);
     h.router.navigated = false;
     const service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('enabled'));
@@ -351,7 +495,7 @@ describe('Android notification registration', () => {
   ])('opens the same local destination on %s only for the current Android installation', async (category, destination) => {
     const h = setup();
     retain();
-    h.records.set(path, { ...saved, activitySync: true });
+    h.records.set(path, saved);
     const service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('enabled'));
 

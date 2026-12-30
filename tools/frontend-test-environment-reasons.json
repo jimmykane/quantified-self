@@ -103,6 +103,10 @@
     "environment": "angular",
     "reason": "Renders the shared invitation with Material controls and injected dialog, breakpoint and signal services to verify dismissal, account isolation, mobile presentation and haptics."
   },
+  "src/app/components/press/press-page.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Renders the standalone press page with TestBed and Material icons to verify editorial content, source link attributes and haptic feedback on activation."
+  },
   "src/app/components/public-seo/daily-workout-preview.component.spec.ts": {
     "environment": "angular",
     "reason": "Renders Material toggles, compact rows and the real workout profile with TestBed to verify explicit review, rest transitions, unit settings and haptic ownership without account or generation services."

@@ -522,7 +522,9 @@ npm run firebase:tools
 npm run test:e2e:web
 ```
 
-Set `CHROME_BIN` if the runner cannot find Chrome. Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
+Set `CHROME_BIN` if the runner cannot find Chrome. The shared browser runner uses a disposable profile and
+mock credential storage so headless Chrome does not need access to the user's macOS Keychain.
+Stop any running [Android demo backend](android-development.md#start-the-demo-backend)
 first because the browser smoke uses the same `demo-qs-mobile` ports. Each run builds the Angular demo and Functions,
 starts fresh Auth, Firestore, Storage, and Functions emulators, and creates synthetic accounts. The baseline journey
 checks a rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.

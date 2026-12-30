@@ -2,7 +2,7 @@
 @use '@angular/material' as mat;
 
 :host {
-    --section-spacing: 24px;
+    --settings-accent: color-mix(in srgb, var(--mat-sys-primary) 60%, var(--mat-sys-on-surface));
 }
 
 .settings-container {
@@ -29,20 +29,19 @@
 
 .settings-profile-summary {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
+    gap: var(--space-2);
 }
 
 .settings-profile-edit {
-    min-height: var(--qs-tap-min);
+    width: var(--qs-tap-min);
+    height: var(--qs-tap-min);
     flex-shrink: 0;
-    margin-inline-start: auto;
+    color: var(--settings-accent);
 }
 
 .user-profile-header {
-    flex: 1 1 16rem;
+    flex: 1;
     min-width: 0;
 
     .header-content {
@@ -132,6 +131,13 @@
 .qs-form {
     max-width: none;
     gap: 0;
+
+    mat-form-field mat-hint {
+        font: var(--mat-sys-body-small);
+        color: var(--mat-sys-on-surface-variant);
+        opacity: 1;
+        margin-bottom: 0;
+    }
 }
 
 .settings-content {
@@ -148,7 +154,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: var(--space-6);
+    gap: var(--space-4);
 }
 
 .settings-group {
@@ -157,7 +163,9 @@
 }
 
 .settings-group-title {
-    margin: 0 0 var(--space-2);
+    margin: 0;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
     color: var(--mat-sys-on-surface-variant);
     font: var(--mat-sys-title-small);
 }
@@ -172,13 +180,14 @@
 
 .settings-section-trigger {
     width: 100%;
-    height: auto;
-    min-height: 64px;
-    padding: var(--space-3) 0;
+    min-height: var(--qs-tap-min);
+    padding: 0;
+    scroll-margin-block-start: var(--qs-effective-top-offset, 0px);
     text-align: start;
     @include mat.button-overrides((
         text-label-text-color: var(--mat-sys-on-surface),
         text-container-shape: 0,
+        text-container-height: auto,
     ));
 }
 
@@ -188,12 +197,19 @@
     gap: var(--space-3);
     width: 100cqw;
     min-width: 0;
+    box-sizing: border-box;
+    min-height: calc(var(--qs-tap-min) + var(--space-3));
+    padding-block: var(--space-2);
+}
+
+.settings-disclosure--expanded .settings-section-row {
+    min-height: var(--qs-tap-min);
 }
 
 .settings-section-copy {
     display: grid;
     flex: 1;
-    gap: var(--space-1);
+    gap: var(--space-0-5);
     min-width: 0;
 }
 
@@ -207,16 +223,26 @@
     white-space: normal;
 }
 
-.settings-section-chevron,
 .settings-section-row > mat-icon {
-    flex: 0 0 24px;
+    flex-shrink: 0;
+    color: var(--settings-accent);
+}
+
+.settings-section-row > .settings-section-chevron {
     color: var(--mat-sys-on-surface-variant);
 }
 
-.settings-disclosure--expanded .settings-section-row > mat-icon:first-child {
-    color: var(--mat-sys-primary);
+.settings-disclosure--expanded .settings-section-label {
+    color: var(--settings-accent);
+    font-weight: 600;
 }
 
+// Leave room to scroll to the heading before a deferred section has its own height.
+.settings-section-loading {
+    min-height: 75dvh;
+}
+
+.settings-section-loading,
 .settings-section-note {
     margin: 0;
     color: var(--mat-sys-on-surface-variant);
@@ -234,49 +260,54 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    padding: var(--space-3) 0 var(--space-6);
+    padding: var(--space-2) 0 var(--space-5);
 }
 
 .settings-toggle-block {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-4);
+    gap: var(--space-3);
+    min-height: var(--qs-tap-min);
 
-    h4 {
-        margin: 0 0 var(--space-1);
+    h4, label {
+        margin: 0;
         color: var(--mat-sys-on-surface);
-        font-size: 1rem;
-        font-weight: 600;
-        line-height: 1.25;
+        font: var(--mat-sys-title-small);
+    }
+
+    label {
+        cursor: pointer;
     }
 
     p {
         margin: 0;
         color: var(--mat-sys-on-surface-variant);
-        font-size: 0.85rem;
-        line-height: 1.4;
+        font: var(--mat-sys-body-small);
     }
 }
 
 .settings-theme-control {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
-    column-gap: var(--space-4);
-    padding-bottom: var(--space-2);
+    justify-content: space-between;
+    gap: var(--space-2);
+    flex-wrap: wrap;
 
     mat-button-toggle-group {
-        grid-column: 2;
-        grid-row: 1 / span 2;
         max-width: 100%;
     }
+}
+
+.settings-theme-control,
+.settings-option-block {
+    @include mat.button-toggle-overrides((height: var(--qs-tap-min)));
 }
 
 .settings-theme-label {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
 
     h2 {
         margin: 0;
@@ -284,11 +315,12 @@
     }
 
     mat-icon {
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--settings-accent);
     }
 }
 
 .settings-customize-units {
+    min-height: var(--qs-tap-min);
     align-self: flex-start;
 }
 
@@ -306,8 +338,7 @@
     p {
         margin: var(--space-1) 0 0;
         color: var(--mat-sys-on-surface-variant);
-        font-size: 0.85rem;
-        line-height: 1.4;
+        font: var(--mat-sys-body-small);
     }
 }
 
@@ -339,9 +370,7 @@
 .settings-subsection-title {
     margin: 0;
     color: var(--mat-sys-on-surface);
-    font-size: 1rem;
-    line-height: 1.25;
-    font-weight: 600;
+    font: var(--mat-sys-title-medium);
 }
 
 .settings-field-list {
@@ -361,28 +390,28 @@
     }
 }
 
-.settings-toggle-list,
-.settings-toggle-grid {
-    display: grid;
-    gap: var(--space-4);
+.settings-toggle-list .settings-toggle-block + .settings-toggle-block {
+    border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
-.settings-toggle-grid,
 .settings-slider-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.settings-slider-grid {
     display: grid;
     gap: var(--space-6);
 }
 
 .settings-slider-block {
     p {
+        display: flex;
+        justify-content: space-between;
+
         margin: 0 0 var(--space-2);
         color: var(--mat-sys-on-surface);
-        font-size: 0.9rem;
-        font-weight: 500;
+        font: var(--mat-sys-title-small);
+
+        output {
+            color: var(--settings-accent);
+        }
     }
 
     mat-slider {
@@ -400,7 +429,7 @@
     color: var(--mat-sys-on-surface-variant);
 
     mat-icon {
-        color: var(--mat-sys-primary);
+        color: var(--settings-accent);
     }
 }
 
@@ -466,8 +495,7 @@
 }
 
 .settings-theme-status {
-    grid-column: 1;
-    grid-row: 2;
+    flex-basis: 100%;
     color: var(--mat-sys-on-surface-variant);
     font: var(--mat-sys-body-small);
 }
@@ -476,8 +504,7 @@
     color: var(--mat-sys-error);
 }
 
-@container (max-width: 539px) {
-    .settings-toggle-grid,
+@container (max-width: 720px) {
     .settings-slider-grid {
         grid-template-columns: 1fr;
     }
@@ -485,65 +512,26 @@
     .settings-option-block {
         align-items: stretch;
         flex-direction: column;
+        gap: var(--space-3);
+
+        mat-button-toggle {
+            flex: 1;
+        }
     }
 }
 
 @include bp.max-768 {
     .settings-content {
-        --settings-gutter: 16px;
-        padding: var(--space-6) var(--settings-gutter);
+        --settings-gutter: var(--space-4);
+        padding: var(--space-4) var(--settings-gutter);
     }
 
     .settings-content--has-save-bar {
         padding-bottom: 0;
     }
 
-    .settings-overview {
-        gap: var(--space-6);
-    }
-
-    .user-profile-header .header-content {
-        align-items: start;
-    }
-
-    .settings-section-trigger {
-        min-height: var(--qs-tap-min);
-        padding-block: 10px;
-    }
-
     .settings-page-header {
-        margin-bottom: var(--space-5);
-    }
-
-    .settings-panel-body {
-        padding: var(--space-3) 0 var(--space-6);
-    }
-
-    .settings-toggle-grid,
-    .settings-slider-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .settings-theme-control {
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: var(--space-2) var(--space-3);
-
-        mat-button-toggle-group {
-            grid-column: 1 / -1;
-            grid-row: 2;
-            justify-self: start;
-        }
-    }
-
-    .settings-theme-status {
-        grid-column: 2;
-        grid-row: 1;
-        text-align: end;
-    }
-
-    .settings-option-block {
-        align-items: stretch;
-        flex-direction: column;
+        margin-bottom: var(--space-4);
     }
 
     .settings-save-bar {

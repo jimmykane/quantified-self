@@ -69,6 +69,15 @@ describe('BrowserCompatibilityService', () => {
         }
     });
 
+    it.each([undefined, { isActive: false }, { isActive: true }])('checks transient user activation (%#)', userActivation => {
+        try {
+            vi.stubGlobal('navigator', { userActivation });
+            expect(BrowserCompatibilityService.hasTransientUserActivation()).toBe(userActivation?.isActive === true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('requires a callable intersection observer with all viewport lifecycle methods', () => {
         class CompleteObserver { observe() {} unobserve() {} disconnect() {} }
         try {

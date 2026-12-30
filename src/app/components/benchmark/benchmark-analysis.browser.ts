@@ -1,13 +1,14 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { ActivityTypes, AppThemes, EventImporterJSON, FileType, Privacy, Stream, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import { BehaviorSubject, of } from 'rxjs';
 import { MaterialModule } from '../../modules/material.module';
-import { provideRouter, RouterOutlet, RouteReuseStrategy } from '@angular/router';
+import { provideRouter, RouterLink, RouterOutlet, RouteReuseStrategy } from '@angular/router';
 import { ComparisonRouteReuseStrategy } from '../../resolvers/comparison-route-reuse.strategy';
 import { BENCHMARK_ANALYSIS_PATH, BENCHMARK_REPORT_PATH } from '../../helpers/benchmark-report-route.helper';
+import { handleAndroidBackOverlay } from '../../helpers/android-webview.helper';
 import { BenchmarkWorkspaceComponent } from './benchmark-workspace.component';
 import { AppEventSummaryTabsLocalStorageService } from '../../services/storage/app.event-summary-tabs.local.storage.service';
 import { AppEventReprocessService } from '../../services/app.event-reprocess.service';
@@ -28,6 +29,7 @@ import { AppThemeService } from '../../services/app.theme.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppEventService } from '../../services/app.event.service';
+import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppActivityCursorService } from '../../services/activity-cursor/app-activity-cursor.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
 import { LoggerService } from '../../services/logger.service';
@@ -194,14 +196,40 @@ class BenchmarkBrowserEventComponent {
   readonly units = getDefaultUserUnitSettings();
 }
 
-@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
-class BenchmarkBrowserComponent {}
+@Component({ selector: 'app-benchmark-browser-list', standalone: true, imports: [RouterLink],
+  template: `<a id="open-event" [routerLink]="eventLink">Open comparison</a>
+    <button id="open-analysis" (click)="openAnalysis()">Open AI analysis</button>` })
+class BenchmarkBrowserListComponent {
+  private readonly flow = inject(AppBenchmarkFlowService);
+  readonly eventLink = ['/user', user.uid, 'event', event.getID()];
+
+  openAnalysis(): void { void this.flow.openAnalysis({ event, user, analysisOwnerUid: user.uid }); }
+}
+
+@Component({ selector: 'app-benchmark-browser', standalone: true, imports: [RouterOutlet], template: '<router-outlet />',
+  host: { '(window:qs-android-back)': 'onAndroidBack($event)' } })
+class BenchmarkBrowserComponent {
+  onAndroidBack(event: Event): void { handleAndroidBackOverlay(document, event); }
+}
 
 document.querySelector('app-benchmark-browser')?.parentElement?.classList.remove('qs-workspace-page');
 
+async function waitForShortcutActivationToExpire(): Promise<boolean> {
+  if (document.body.dataset['delayReportNavigation'] !== 'true') return true;
+  delete document.body.dataset['delayReportNavigation'];
+  document.body.dataset['reportActivationStarted'] = String(navigator.userActivation.isActive);
+  const deadline = performance.now() + 15000;
+
+  while (navigator.userActivation.isActive && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
+  document.body.dataset['reportActivationFinished'] = String(navigator.userActivation.isActive);
+
+  return true;
+}
+
 bootstrapApplication(BenchmarkBrowserComponent, { providers: [provideAnimations(), provideRouter([
   { path: '', pathMatch: 'full', redirectTo: 'user/synthetic-owner/event/synthetic-comparison' },
-  { path: BENCHMARK_ANALYSIS_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'analysis' } },
+  { path: 'activities', component: BenchmarkBrowserListComponent },
+  { path: BENCHMARK_ANALYSIS_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'analysis' }, canActivate: [waitForShortcutActivationToExpire] },
   { path: BENCHMARK_REPORT_PATH, component: BenchmarkWorkspaceComponent, data: { benchmarkView: 'report' } },
   { path: 'user/:userID/event/:eventID', component: BenchmarkBrowserEventComponent },
 ]), { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },

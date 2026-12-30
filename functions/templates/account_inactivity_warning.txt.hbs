@@ -1,7 +1,7 @@
 {{> email_transactional_header}}
 Sign in to keep your account
 
-Your Free Quantified Self account has been inactive for more than six months. Your account and its associated activities, health data, settings, connections, and uploaded files are scheduled for permanent deletion after 30 days unless you sign in.
+Your Free Quantified Self account has been inactive for more than {{#if inactivity_months}}{{inactivity_months}} calendar months{{else}}six months{{/if}}. Your account and its associated activities, health data, settings, connections, and uploaded files are scheduled for permanent deletion after 30 days unless you sign in.
 
 Sign in to keep my account: {{login_url}}
 

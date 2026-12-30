@@ -57,6 +57,7 @@ describe('serverRoutes', () => {
       'pricing',
       'help',
       'releases',
+      'press',
       'policies',
       'privacy',
       'terms',

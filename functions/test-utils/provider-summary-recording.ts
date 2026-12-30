@@ -18,6 +18,8 @@ export function syntheticProviderFit(options: {
   sensorManufacturer?: number;
   heartRate?: number;
   sampleCount?: number;
+  sessionTimestampOffsetSeconds?: number;
+  sessionElapsedMs?: number | null;
 } = {}): Buffer {
   const { sampled = false, startMs = SYNTHETIC_START, sessions = 1, sport = sampled ? 4 : 0,
     subSport = sport === 4 ? 15 : 0, distanceMeters = 0, unknownMessage = false, manufacturer = 23,
@@ -26,6 +28,7 @@ export function syntheticProviderFit(options: {
   const encoder = new FitEncoder();
   const start = FitEncoder.toFitTimestamp(new Date(startMs));
   const duration = Math.max(3600, sampleCount ?? 0);
+  const elapsedMs = options.sessionElapsedMs === undefined ? duration * 1000 : options.sessionElapsedMs;
   const field = (number: number, size: number, baseType: FitBaseType, value: number) => ({ number, size, baseType, value });
   const time = (number: number, value: number) => field(number, 4, FitBaseType.Uint32, value);
   encoder.writeMessage(0, [field(0, 1, FitBaseType.Enum, 4), field(1, 2, FitBaseType.Uint16, manufacturer),
@@ -50,7 +53,8 @@ export function syntheticProviderFit(options: {
   for (let index = 0; index < sessions; index++) {
     const legStart = start + index * duration;
     encoder.writeMessage(18, [
-      time(253, legStart + duration), time(2, legStart), time(7, duration * 1000), time(8, duration * 1000),
+      time(253, legStart + (options.sessionTimestampOffsetSeconds ?? duration)), time(2, legStart),
+      ...(elapsedMs === null ? [] : [time(7, elapsedMs)]), time(8, duration * 1000),
       ...(distanceMeters ? [time(9, distanceMeters * 100)] : []),
       field(5, 1, FitBaseType.Enum, sport), field(6, 1, FitBaseType.Enum, subSport),
     ]);

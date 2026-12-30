@@ -1,0 +1,117 @@
+<article class="press-page" aria-labelledby="press-title">
+  <header class="press-hero">
+    <p class="eyebrow">Press</p>
+    <h1 id="press-title">Quantified Self <span>in the wild</span></h1>
+    <p>From smartwatch reviewers to endurance-sport publications, see how Quantified Self is being used.</p>
+  </header>
+
+  <section class="press-featured" aria-labelledby="press-featured-title">
+    <div class="section-heading">
+      <h2 id="press-featured-title">In the media</h2>
+      <div class="feature-controls">
+        <button mat-icon-button aria-label="Previous story" (click)="moveFeature(-1)">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <span>{{ featuredIndex() + 1 }} / {{ featured.length }}</span>
+        <button mat-icon-button aria-label="Next story" (click)="moveFeature(1)">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    </div>
+    <div #featureRail class="featured-logos" role="group" aria-label="Featured publications">
+      @for (reference of featured; track reference.url; let i = $index) {
+        <button mat-button class="feature-logo" [attr.aria-pressed]="i === featuredIndex()"
+          [attr.aria-label]="'Show ' + reference.publication" (click)="selectFeature(i)"
+          (keydown.arrowleft)="onFeatureKey($event, -1)" (keydown.arrowright)="onFeatureKey($event, 1)">
+          <app-press-publication-mark [reference]="reference" />
+        </button>
+      }
+    </div>
+    @let reference = featuredReference();
+    <div class="spotlight" role="region" aria-label="Featured article" aria-live="polite"
+      (touchstart)="startSwipe($event)" (touchend)="endSwipe($event)">
+      @if (reference.quote; as quote) {
+        <blockquote class="feature-text">{{ quote }}</blockquote>
+      } @else {
+        <h3 class="feature-text">{{ reference.title }}</h3>
+      }
+      <div class="feature-source">
+        <p class="press-meta">{{ reference.publication }}</p>
+        @if (reference.quote) {
+          <h3>{{ reference.title }}</h3>
+          @if (reference.credit) { <p class="press-meta">{{ reference.credit }}</p> }
+        } @else {
+          <p>{{ reference.description }}</p>
+        }
+        <a mat-button [href]="reference.url" target="_blank" rel="noopener noreferrer" appHapticTap
+          [attr.aria-label]="'Read ' + reference.publication + ' coverage (opens in a new tab)'">
+          Read coverage <mat-icon iconPositionEnd>open_in_new</mat-icon>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="coverage-library" aria-labelledby="press-coverage-title">
+    <div class="section-heading">
+      <h2 id="press-coverage-title">All coverage</h2>
+      <p class="press-meta" aria-live="polite">{{ referenceCount() }} {{ referenceCount() === 1 ? 'link' : 'links' }}</p>
+    </div>
+    <div class="library-controls">
+      <div class="coverage-filters" role="group" aria-label="Filter coverage">
+        <button mat-button [attr.aria-pressed]="filter() === 'all'" (click)="selectFilter('all')">All</button>
+        @for (group of groups; track group.id) {
+          <button mat-button [attr.aria-pressed]="filter() === group.id" (click)="selectFilter(group.id)">{{ group.filter }}</button>
+        }
+      </div>
+      <label class="coverage-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input #search type="search" aria-label="Search coverage" placeholder="Search coverage" [value]="query()"
+          (input)="query.set(search.value)">
+      </label>
+    </div>
+    @for (group of visibleGroups(); track group.id) {
+      <section class="coverage-group" [class.compact-field]="group.id === 'field'"
+        [class.directory-group]="group.id !== 'media' && group.id !== 'field'" [attr.aria-labelledby]="'coverage-' + group.id">
+        <h3 [id]="'coverage-' + group.id">{{ group.label }}</h3>
+        <ul class="publisher-list">
+          @for (entries of group.publications; track entries[0].publication) {
+            <li class="publisher-row">
+              <app-press-publication-mark [reference]="entries[0]" />
+              <ul class="publication-entries">
+                @for (entry of entries; track entry.url) {
+                  <li class="reference-row">
+                    <div class="reference-copy">
+                      <a class="article-title" [href]="entry.url" target="_blank" rel="noopener noreferrer" appHapticTap>
+                        {{ entry.title }} <mat-icon aria-hidden="true">open_in_new</mat-icon>
+                      </a>
+                      @if (group.id === 'media') { <p>{{ entry.description }}</p> }
+                      @if (group.id !== 'media' && group.id !== 'field') { <p class="press-meta">{{ entry.kind }}</p> }
+                      @if (entry.additionalLinks; as additionalLinks) {
+                        <details>
+                          <summary appHapticTap>{{ group.id === 'field' ? additionalLinks.length + ' more recommendations' : 'Also listed in' }}</summary>
+                          <ul>
+                            @for (link of additionalLinks; track link.url) {
+                              <li><a [href]="link.url" target="_blank" rel="noopener noreferrer" appHapticTap>{{ link.title }} <mat-icon aria-hidden="true">open_in_new</mat-icon></a></li>
+                            }
+                          </ul>
+                        </details>
+                      }
+                    </div>
+                    @if (group.id === 'media' || group.id === 'field') {
+                      <span class="press-meta reference-date">{{ entry.year ?? entry.kind }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <p class="empty-coverage">No sources match that search.</p>
+    }
+  </section>
+  <div class="press-contact">
+    <p>Press enquiries</p><a mat-button href="mailto:contact@quantified-self.io" appHapticTap>contact@quantified-self.io</a>
+  </div>
+</article>
