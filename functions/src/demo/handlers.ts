@@ -9,7 +9,7 @@ import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-
 import { onAdminCall } from '../shared/auth';
 import { CLOUD_TASK_RETRY_CONFIG } from '../shared/queue-config';
 import type { DemoRequest, DemoResponse } from '../../../shared/admin-demo';
-import type { DemoJob } from './management';
+import type { DemoJob, Dispatch } from './management';
 
 const region = FUNCTIONS_MANIFEST.manageDemoAccounts.region;
 
@@ -31,8 +31,12 @@ async function enqueue(job: DemoJob) {
   if (process.env.FIRESTORE_EMULATOR_HOST || process.env.GCLOUD_PROJECT?.startsWith('demo-')) throw new Error('Invalid task target.');
   const queue = getFunctions().taskQueue('locations/' + region + '/functions/processDemoAccount');
 
+  await dispatchDemoJob(job, async data => { await queue.enqueue(data, { dispatchDeadlineSeconds: 600 }); });
+}
+
+export async function dispatchDemoJob(job: DemoJob, dispatch: Dispatch): Promise<void> {
   try {
-    await queue.enqueue(job, { dispatchDeadlineSeconds: 600 });
+    await dispatch(job);
   } catch {
     // The durable wake time remains due. Never ask an operator to confirm the same mutation twice.
     logger.error('demo_job', { component: 'demo_account', outcome: 'dispatch_failed' });
@@ -58,10 +62,8 @@ export const processDemoAccount = onTaskDispatched({ region, memory: '2GiB', tim
   await processDemo({ uid, run });
 });
 
-export const recoverDemoAccounts = onSchedule({ region, schedule: 'every 5 minutes', timeZone: 'UTC',
-  memory: '1GiB', timeoutSeconds: 240, maxInstances: 1 }, async () => {
+export async function recoverDueDemoAccounts(dispatch: Dispatch, now = Date.now()): Promise<void> {
   const db = admin.firestore();
-  const now = Date.now();
   const { docs } = await db.collection('users').where('demoWakeAt', '<=', now).orderBy('demoWakeAt').limit(25).get();
 
   if (!docs.length) {
@@ -102,10 +104,13 @@ export const recoverDemoAccounts = onSchedule({ region, schedule: 'every 5 minut
 
       if (!Number.isFinite(age)) unknown = true;
       else logger.warn('demo_job', { component: 'demo_account', outcome: 'overdue', age });
-      await enqueue(job);
+      await dispatch(job);
     }
   }
 
   if (unknown) logger.warn('demo_job', { component: 'demo_account', outcome: 'observation_unknown' });
   logger.info('demo_job', { component: 'demo_account', outcome: 'heartbeat' });
-});
+}
+
+export const recoverDemoAccounts = onSchedule({ region, schedule: 'every 5 minutes', timeZone: 'UTC',
+  memory: '1GiB', timeoutSeconds: 240, maxInstances: 1 }, () => recoverDueDemoAccounts(enqueue));

@@ -106,8 +106,14 @@ npm run firebase -- deploy --only functions --project quantified-self-io
 node tools/demo-account-monitoring/cli.mjs --project=quantified-self-io --notification-channel="$VERIFIED_CHANNEL" --apply --confirm-project=quantified-self-io
 ```
 
-Check deployed revisions, Rules, task IAM, heartbeat, dashboard and policies before enabling use. Rehearse on an
-explicitly approved empty UID. Verify hosted OAuth discovery, consent, daily reads and revocation separately.
+Before exposing the Admin UI on its first rollout, verify `manageDemoAccounts` and the `processDemoAccount`
+worker and queue are ready, and the `recoverDemoAccounts` schedule is enabled in Frankfurt (every five minutes UTC).
+Apply the monitoring bundle before Hosting publication. Verify a normal recovery heartbeat from Frankfurt,
+including the corresponding log metric, and read back the enabled heartbeat, dispatch-failure and other demo policies
+with the reviewed verified notification channel. The core isolated Admin rehearsal must pass an initial failed enqueue
+followed by scheduled recovery to a committed ready state without another operator confirmation. Hold the Hosting
+release if any of these checks are incomplete. Rehearse hosted operation only on an explicitly approved empty UID.
+Verify hosted OAuth discovery, consent, daily reads and revocation separately.
 If rollout fails, stop new provisioning, keep the access fences and expiry worker in place, and investigate
 before reverting writers. Never roll back the rules protecting active accounts.
 
@@ -118,7 +124,8 @@ npm run test:demo-account -- --admin --core
 npm run test:demo-account -- --admin
 ```
 
-The first command exercises lifecycle, conflicting data, retry, authorization and expiry. The second uses Chrome,
+The first command exercises lifecycle, conflicting data, failed enqueue and scheduled recovery through the real
+regional loopback task handler, retry, authorization and expiry. The second uses Chrome,
 the real Admin callable and the loopback task handler before signing in as the tester. Both use the isolated
 `demo-qs-mobile` services and synthetic identities. They do not invoke hosted Cloud Tasks, public OAuth,
 scheduled production triggers or real client metadata URLs.
