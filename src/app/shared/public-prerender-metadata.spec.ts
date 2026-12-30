@@ -5,6 +5,7 @@ import {
   COROS_INTEGRATION_PRERENDER_METADATA,
   GARMIN_CHATGPT_PRERENDER_METADATA,
   HOME_PRERENDER_METADATA,
+  PRESS_PRERENDER_METADATA,
   PRICING_PRERENDER_METADATA,
   RELEASES_PRERENDER_METADATA,
   GUIDE_PRERENDER_METADATA,
@@ -53,6 +54,16 @@ describe('public prerender metadata', () => {
     expect(route).toContain(`title: '${PRICING_PRERENDER_METADATA.title}'`);
     expect(route).toContain(`description: '${PRICING_PRERENDER_METADATA.description}'`);
     expect(page.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1].replace(/&amp;/g, '&')).toBe(PRICING_PRERENDER_METADATA.h1);
+  });
+
+  it('keeps the press build verifier aligned with its route and page heading', () => {
+    const source = readFileSync(new URL('../app.routing.module.ts', import.meta.url), 'utf8');
+    const route = source.split("path: 'press',")[1]?.split("path: 'tools',")[0];
+    const page = readFileSync(new URL('../components/press/press-page.component.html', import.meta.url), 'utf8');
+    expect(route).toContain(`title: '${PRESS_PRERENDER_METADATA.title}'`);
+    expect(route).toContain(`description: '${PRESS_PRERENDER_METADATA.description}'`);
+    const heading = page.match(/<h1[^>]*>([^<]*)<span[^>]*>([^<]*)<\/span><\/h1>/);
+    expect(heading?.slice(1).join('')).toBe(PRESS_PRERENDER_METADATA.h1);
   });
 
   it.each(['title', 'description', 'h1', 'accessNote', 'freeOfferDescription'] as const)(

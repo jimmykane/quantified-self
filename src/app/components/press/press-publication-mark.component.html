@@ -1,0 +1,8 @@
+@if (reference().logo; as logo) {
+  <img [src]="'assets/logos/' + logo" [alt]="reference().logoAppearance === 'symbol' ? '' : reference().publication"
+    [class.symbol]="reference().logoAppearance === 'symbol'" [class.monochrome]="!reference().logoAppearance"
+    width="150" height="28" decoding="async">
+}
+@if (!reference().logo || reference().logoAppearance === 'symbol') {
+  <span>{{ reference().publication }}</span>
+}
