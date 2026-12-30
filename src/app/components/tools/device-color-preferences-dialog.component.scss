@@ -1,3 +1,5 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 .device-color-dialog-content,
 .device-color-dialog-content * {
   box-sizing: border-box;
@@ -34,9 +36,7 @@
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-sm);
-  background: var(--mat-sys-surface-container-lowest);
+  @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-lowest));
 }
 
 .device-color-device-option {

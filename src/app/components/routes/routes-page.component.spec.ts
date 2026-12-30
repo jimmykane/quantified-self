@@ -1,3 +1,4 @@
+import { compile } from 'sass';
 import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -197,10 +198,8 @@ describe('RoutesPageComponent', () => {
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.html'),
             'utf8',
         );
-        const styles = readFileSync(
-            resolve(process.cwd(), 'src/app/components/routes/routes-page.component.scss'),
-            'utf8',
-        );
+
+        const styles = compile('src/app/components/routes/routes-page.component.scss').css;
 
         expect(template).toContain('class="route-table-shell" tabindex="0"');
         expect(template).not.toContain('class="route-table-scroll"');

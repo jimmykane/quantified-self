@@ -43,9 +43,9 @@ mat-panel-title {
 
 .category-icon {
   color: var(--mat-sys-primary);
-  font-size: 24px;
-  width: 24px;
-  height: 24px;
+  font-size: var(--qs-icon-size-xl);
+  width: var(--qs-icon-size-xl);
+  height: var(--qs-icon-size-xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -83,9 +83,9 @@ mat-panel-description {
 }
 
 .battery-indicator mat-icon {
-  font-size: 18px;
-  width: 18px;
-  height: 18px;
+  font-size: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
   transform: rotate(90deg);
 }
 
@@ -136,9 +136,9 @@ mat-panel-description {
 
 .detail-icon {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
   margin-top: 2px;
 }
 

@@ -149,7 +149,7 @@
   mat-card { min-width: 0; }
   mat-card-content { display: grid; gap: .3rem; padding: .9rem; }
   .hero-summary-label { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-medium); }
-  strong { font: 650 1.5rem/1.1 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+  strong { font: 650 1.5rem/1.1 var(--qs-font-numeric); font-variant-numeric: tabular-nums; }
   small { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
 }
 @container (max-width: 400px) {

@@ -1,3 +1,5 @@
+@use '../../../styles/surface-primitives' as surfaces;
+
 :host {
   display: block;
   min-inline-size: 0;
@@ -22,9 +24,7 @@ h2 {
   box-sizing: border-box;
   min-block-size: var(--qs-detail-load-size, 56vh);
   padding: var(--space-3);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--radius-md);
-  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-low));
   color: var(--mat-sys-on-surface-variant);
 }
 

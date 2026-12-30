@@ -1,3 +1,5 @@
+@use '../../../styles/public-layout' as publicLayout;
+
 :host {
   display: block;
   min-height: 100%;
@@ -20,12 +22,7 @@
 }
 
 .eyebrow {
-  margin: 0;
-  color: var(--mat-sys-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  @include publicLayout.eyebrow;
 }
 
 h1 {

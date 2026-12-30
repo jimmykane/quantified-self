@@ -1,3 +1,5 @@
+@use '../../../../styles/surface-primitives' as surfaces;
+
 :host {
     display: block;
 }
@@ -94,8 +96,7 @@
     display: grid;
     gap: 0.25rem;
     padding: 0.75rem;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 0.75rem;
+    @include surfaces.panel-frame(0.75rem);
 }
 
 .preview-grid span,

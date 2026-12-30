@@ -17,7 +17,7 @@ import { healthChartSourceChoice } from '../../../helpers/chart-source.helper';
 @Component({
   selector: 'app-hrv-chart', standalone: true,
   imports: [MatTabsModule, MatProgressSpinnerModule, MatProgressBarModule, MatButtonModule, MatIconModule, MatTooltipModule, AppChartSharedModule, HealthMetricSeriesChartComponent, ChartSourcePickerComponent],
-  templateUrl: './charts.hrv.component.html', styleUrls: ['./charts.hrv.component.css'],
+  templateUrl: './charts.hrv.component.html', styleUrls: ['./charts.hrv.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChartsHrvComponent {

@@ -65,7 +65,7 @@ describe('DurabilityReadingGuideComponent', () => {
     expect(icon).not.toBeNull();
     expect(styles).toMatch(/\.title-info-button\s*\{[^}]*--mat-icon-button-state-layer-size:\s*20px/s);
     expect(styles).toMatch(/\.title-info-button\s*\{[^}]*--mat-icon-button-icon-size:\s*16px/s);
-    expect(styles).toMatch(/\.title-info-button mat-icon\s*\{[^}]*font-size:\s*16px/s);
+    expect(styles).toMatch(/\.title-info-button mat-icon\s*\{[^}]*font-size:\s*var\(--qs-icon-size-sm\)/s);
   });
 
   it('opens the concise event guide in a desktop Material menu', async () => {

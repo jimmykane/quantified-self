@@ -113,7 +113,7 @@ const KPI_SINGLE_POINT_X_AXIS_PADDING_MS = 3.5 * 24 * 60 * 60 * 1000;
 @Component({
   selector: 'app-kpi-chart',
   templateUrl: './charts.kpi.component.html',
-  styleUrls: ['./charts.kpi.component.css'],
+  styleUrls: ['./charts.kpi.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

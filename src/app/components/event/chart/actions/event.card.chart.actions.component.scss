@@ -138,7 +138,7 @@ section.container {
 
 .chart-options-menu__slider-header span:last-child {
   color: var(--mat-sys-primary);
-  font-family: 'Barlow Condensed', sans-serif;
+  font-family: var(--qs-font-numeric);
 }
 
 .chart-options-menu__pattern-row {

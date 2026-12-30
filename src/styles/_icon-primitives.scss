@@ -1,0 +1,11 @@
+// Size the icon itself. Interactive buttons own their separate touch target.
+@mixin size($size: var(--qs-icon-size-md)) {
+  width: $size;
+  height: $size;
+  font-size: $size;
+}
+
+@mixin status-glyph {
+  @include size(32px);
+  color: var(--mat-sys-primary);
+}

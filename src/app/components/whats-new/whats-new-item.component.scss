@@ -153,7 +153,7 @@
     font: var(--mat-sys-label-medium);
     color: var(--mat-sys-on-surface-variant);
     white-space: nowrap;
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: var(--qs-font-numeric);
 }
 
 .unread-dot {
@@ -177,7 +177,7 @@
 .version-tag {
     background: var(--mat-sys-secondary-container);
     color: var(--mat-sys-on-secondary-container);
-    font-family: 'Barlow Condensed', sans-serif;
+    font-family: var(--qs-font-numeric);
 }
 
 .unpublished-tag {

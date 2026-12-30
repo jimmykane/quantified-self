@@ -39,14 +39,15 @@ describe('AppModule menu defaults', () => {
     const dialogProvider = providers.find((provider) => provider?.provide === MAT_DIALOG_DEFAULT_OPTIONS);
     const stylesPath = resolve(process.cwd(), 'src/styles.scss');
     const styles = readFileSync(stylesPath, 'utf8');
+    const overlays = readFileSync(resolve(process.cwd(), 'src/styles/_overlays.scss'), 'utf8');
 
     expect(dialogProvider).toBeFalsy();
-    expect(styles).not.toContain('qs-dialog-container');
+    expect(styles + overlays).not.toContain('qs-dialog-container');
   });
 
   it('routes Material overlay surfaces through the shared app overlay token', () => {
     const stylesPath = resolve(process.cwd(), 'src/styles.scss');
-    const styles = readFileSync(stylesPath, 'utf8');
+    const styles = readFileSync(stylesPath, 'utf8') + readFileSync(resolve(process.cwd(), 'src/styles/_overlays.scss'), 'utf8');
 
     expect(styles).toContain('--qs-overlay-surface:');
     expect(styles).toContain('--mat-autocomplete-background-color: var(--qs-overlay-surface);');

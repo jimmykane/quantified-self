@@ -85,10 +85,10 @@ section > :not(.tile-header-controls) {
 }
 
 .tile-local-range-nav-button mat-icon {
-  width: 20px;
-  height: 20px;
-  line-height: 20px;
-  font-size: 20px;
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
+  line-height: var(--qs-icon-size-lg);
+  font-size: var(--qs-icon-size-lg);
 }
 
 .actions app-tile-chart-actions,
@@ -120,10 +120,10 @@ section > :not(.tile-header-controls) {
 .calendar-route-action mat-icon,
 .drag-handle-indicator mat-icon {
   display: block;
-  width: 18px;
-  height: 18px;
-  line-height: 18px;
-  font-size: 18px;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
+  font-size: var(--qs-icon-size-md);
 }
 
 .calendar-route-action .mat-mdc-button-touch-target,

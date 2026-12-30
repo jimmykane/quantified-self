@@ -1,3 +1,4 @@
+import { compile } from 'sass';
 import { AnalyzeSetupService } from '../../services/analyze-setup.service';
 
 import { Location } from '@angular/common';
@@ -803,10 +804,7 @@ describe('ServicesComponent', () => {
     });
 
     it('uses one subtle outline tone for Connectivity surfaces', () => {
-        const styles = readFileSync(
-            resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
-            'utf8',
-        );
+        const styles = compile('src/app/components/services/services.component.scss').css;
         const dataFlowRule = styles.match(/\.service-data-flow\s*\{[^}]*\}/)?.[0] ?? '';
         const syncSummaryRule = styles.match(/\.service-sync-summary\s*\{[^}]*\}/)?.[0] ?? '';
         const overviewCardRule = styles.match(/\.service-overview-card\s*\{[^}]*\}/)?.[0] ?? '';
@@ -814,9 +812,9 @@ describe('ServicesComponent', () => {
         expect(styles).toContain(
             '--services-surface-border: color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent)',
         );
-        expect(dataFlowRule).toContain('border: 1px solid var(--services-surface-border)');
-        expect(syncSummaryRule).toContain('--mat-card-outlined-outline-color: var(--services-surface-border)');
-        expect(overviewCardRule).toContain('border: 1px solid var(--services-surface-border)');
+        expect(dataFlowRule).toContain('border: 1px solid var(--qs-panel-outline-color, var(--services-surface-border))');
+        expect(syncSummaryRule).toContain('--mat-card-outlined-outline-color: var(--qs-panel-outline-color, var(--services-surface-border))');
+        expect(overviewCardRule).toContain('border: 1px solid var(--qs-panel-outline-color, var(--services-surface-border))');
     });
 
     it('shows a single-service import state before the matrix becomes useful', () => {

@@ -98,12 +98,12 @@
 }
 
 .qs-page-header__status-icon {
-  width: 20px;
-  height: 20px;
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
   flex: 0 0 20px;
   color: var(--mat-sys-primary);
-  font-size: 20px;
-  line-height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  line-height: var(--qs-icon-size-lg);
 }
 
 .qs-page-header--status .qs-page-header__subtitle {

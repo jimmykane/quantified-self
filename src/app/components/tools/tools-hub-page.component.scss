@@ -1,32 +1,24 @@
+@use '../../../styles/public-layout' as publicLayout;
+
 :host {
-  display: block;
-  color: var(--mat-sys-on-surface);
-  background: var(--mat-sys-surface);
+  @include publicLayout.page-host;
 }
 
 .tools-hub-page {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  @include publicLayout.page-shell;
 }
 
 .hero-section,
 .content-section {
-  padding: 2rem 0;
+  @include publicLayout.section-spacing;
 }
 
 .hero-section {
-  display: grid;
-  gap: 1.25rem;
+  @include publicLayout.hero-layout;
 }
 
 .eyebrow {
-  margin: 0;
-  color: var(--mat-sys-primary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  @include publicLayout.eyebrow;
 }
 
 h1,
@@ -36,37 +28,24 @@ p {
 }
 
 h1 {
-  max-width: 48rem;
-  margin-bottom: 0;
-  font-size: 4rem;
-  line-height: 1.02;
-  letter-spacing: 0;
+  @include publicLayout.hero-title;
 }
 
 h2 {
-  margin-bottom: 0.5rem;
-  font-size: 2.35rem;
-  line-height: 1.1;
-  letter-spacing: 0;
+  @include publicLayout.section-title;
 }
 
 .hero-copy,
 .tool-card p {
-  color: var(--mat-sys-on-surface-variant);
-  line-height: 1.65;
+  @include publicLayout.supporting-copy;
 }
 
 .hero-copy {
-  max-width: 48rem;
-  margin-bottom: 0;
-  font-size: 1.12rem;
+  @include publicLayout.hero-copy;
 }
 
 .hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
+  @include publicLayout.action-row;
 }
 
 .section-heading {
