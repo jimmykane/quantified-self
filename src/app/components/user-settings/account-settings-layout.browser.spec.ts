@@ -1,24 +1,27 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
-it('opens the settings overview and the adjacent notification bell independently', async () => {
+it('uses the responsive Settings directory, scoped saves, profile dialog, and notification shortcut', async () => {
   const root = 'app-account-settings-layout-browser';
   await withAngularBrowser(new URL('./account-settings-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
-    for (const [width, dark] of [[320, true], [1280, false]] as const) {
+    for (const [width, dark] of [[320, true], [390, false], [1280, false], [1280, true]] as const) {
       const touch = width < 500;
-      await send('Emulation.setDeviceMetricsOverride', { width, height: 804, mobile: touch, deviceScaleFactor: 1 });
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 900, mobile: touch, deviceScaleFactor: 1 });
       await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 1 });
 
-      const activate = async (selector: string) => {
+      const activate = async (selector: string, label?: string) => {
+        const target = `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).find(element => ${label === undefined ? 'true' : `element.textContent.trim() === ${JSON.stringify(label)}`})`;
         await evaluate(`(() => {
-          const element = document.querySelector(${JSON.stringify(selector)});
+          const element = ${target};
           if (!element.closest('[role=menu]')) element.scrollIntoView({ block: 'center', behavior: 'instant' });
           return true;
         })()`);
 
         const point = await waitFor(() => evaluate(`(() => {
-          const element = document.querySelector(${JSON.stringify(selector)});
+          const element = ${target};
           const rect = element.getBoundingClientRect();
           const x = rect.x + rect.width / 2;
           const y = rect.y + rect.height / 2;
@@ -38,6 +41,17 @@ it('opens the settings overview and the adjacent notification bell independently
         await send('Page.navigate', { url: `${url}?width=${width}` });
         await waitFor(() => evaluate('!!document.querySelector(".sidenav-profile")'), 'account navigation');
         await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
+
+        if (!touch) {
+          // Keep the native scrollbar in the desktop fixture, including on overlay-scrollbar platforms.
+          await evaluate(`(() => {
+            const style = document.createElement('style');
+            style.textContent = 'html { overflow-y: scroll; scrollbar-gutter: stable; } html::-webkit-scrollbar { width: 15px; }';
+            document.head.append(style);
+            return true;
+          })()`);
+        }
+
         await activate('.sidenav-profile');
         await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings"]')`), 'account menu');
         await waitFor(() => evaluate(`document.querySelector('[role=menu]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'account menu animation to finish');
@@ -74,6 +88,28 @@ it('opens the settings overview and the adjacent notification bell independently
         && document.querySelector('#notification-devices-title')
         && !document.querySelector('.sidenav-profile')`), 'bell opens Notifications and closes the drawer');
 
+      await waitFor(() => evaluate(`(() => {
+        const panel = document.querySelector('.settings-management-panel');
+        const rect = panel.getBoundingClientRect();
+        const viewportWidth = document.documentElement.clientWidth;
+        return panel.classList.contains('mat-drawer-opened') && Math.abs(rect.right - viewportWidth) <= 1
+          && Math.abs(rect.width - Math.min(viewportWidth, 608)) <= 1;
+      })()`), `notification drawer width at ${width}px`).catch(async error => {
+        const detail = await evaluate(`(() => {
+          const rect = document.querySelector('.settings-management-panel').getBoundingClientRect();
+          return { right: rect.right, width: rect.width, clientWidth: document.documentElement.clientWidth, innerWidth };
+        })()`);
+
+        throw new Error(JSON.stringify(detail), { cause: error });
+      });
+
+      if (!touch) assert.ok(await evaluate(`innerWidth > document.documentElement.clientWidth`), 'Desktop fixture reserves scrollbar space');
+
+      await activate('button[aria-label="Back to settings"]');
+      await waitFor(() => evaluate(`location.pathname + location.search === '/settings'
+        && !document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'return to settings');
+      await waitFor(() => evaluate(`document.activeElement?.id === 'settings-notifications-title'`), 'notification shortcut returns focus to its directory row');
+
       await openAccountMenu();
       assert.ok(await evaluate(`document.querySelector('[role=menu] a[href="/settings"]').textContent.includes('Account & settings')`));
       await activate('[role=menu] a[href="/settings"]');
@@ -95,22 +131,54 @@ it('opens the settings overview and the adjacent notification bell independently
           innerHeight,
           innerWidth,
           pageWidth: document.documentElement.scrollWidth,
+          directoriesFit: [...document.querySelectorAll('.settings-directory')].every(directory => directory.scrollWidth <= directory.clientWidth + 1),
           name: profile.querySelector('.user-display-name').textContent.trim(),
           email: profile.querySelector('.user-email').textContent.trim(),
           plan: profile.querySelector('.pro-badge').textContent.trim(),
-          editorHidden: document.querySelector('#settings-account-content').hidden,
+          editorClosed: !document.querySelector('mat-dialog-container #settings-account-content'),
+          headersVisible: getComputedStyle(document.querySelector('.settings-directory-labels')).display !== 'none',
         };
       })()`);
 
       assert.ok(layout.profileTop >= 0 && layout.profileBottom < layout.innerHeight, `Identity fits on the first screen at ${width}px`);
       assert.ok(layout.editBottom <= layout.themeTop && layout.editHeight >= 47, 'Edit profile is above preferences and has a full tap target');
       assert.ok(layout.pageWidth <= layout.innerWidth + 1, 'Settings fits the viewport');
+      assert.equal(layout.directoriesFit, true, 'Directory contents fit within their surfaces');
       assert.ok(layout.name.includes('Alexandra Longdistance Athlete') && layout.email.includes('alexandra.athlete@example.test') && layout.plan.includes('PRO'));
-      assert.equal(layout.editorHidden, true);
+      assert.equal(layout.editorClosed, true);
+      assert.equal(layout.headersVisible, !touch);
+
+      const capture = async (name: string) => {
+        const evidence = process.env.QS_SETTINGS_EVIDENCE_DIR;
+
+        if (!evidence || dark) return;
+        const result = await send('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(evidence, `${name}-${width}.png`), Buffer.from(result.data, 'base64'));
+      };
+
+      await capture('after');
+
+      const currentPageSize = await evaluate(`document.querySelector('button[aria-label^="Activities per page:"]').getAttribute('aria-label')`);
+      const nextPageSize = currentPageSize.endsWith(': 100') ? '25' : '100';
+      await activate('button[aria-label^="Activities per page:"]');
+      await waitFor(() => evaluate(`!!document.querySelector('[role=menu] [role=menuitemradio]')`), 'page size menu');
+      await waitFor(() => evaluate(`document.querySelector('[role=menu]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'page size menu animation');
+      await activate('[role=menu] [role=menuitemradio]', nextPageSize);
+      const save = '[data-save-scope="preferences"] button';
+      await waitFor(() => evaluate(`document.querySelector('${save}')?.disabled === false`), `scoped preference Save after changing ${currentPageSize} to ${nextPageSize}`).catch(async error => {
+        const detail = await evaluate(`({ value: document.querySelector('button[aria-label^="Activities per page:"]')?.getAttribute('aria-label'), menuOpen: !!document.querySelector('[role=menu]'), footer: document.querySelector('[data-save-scope="preferences"]')?.textContent })`);
+        throw new Error(JSON.stringify(detail), { cause: error });
+      });
+      await activate(save);
+      await waitFor(() => evaluate(`document.querySelector('[data-save-scope="preferences"] [role=alert]')?.textContent.includes('Try again')`), 'failed save retains draft');
+      assert.ok(await evaluate(`document.querySelector('button[aria-label^="Activities per page:"]').textContent.includes(${JSON.stringify(nextPageSize)})`));
+      await activate(save);
+      await waitFor(() => evaluate(`document.querySelector('[data-save-scope="preferences"] [role=status]')?.textContent.includes('Settings saved.')`), 'retry success');
 
       await activate('#settings-account-title');
-      await waitFor(() => evaluate(`!document.querySelector('#settings-account-content').hidden`), 'name editor opens');
-      assert.equal(await evaluate(`document.querySelector('#settings-data-management-content').hidden`), true);
+      await waitFor(() => evaluate(`!!document.querySelector('mat-dialog-container #settings-account-content')`), 'profile dialog opens');
+      assert.equal(await evaluate(`!!document.querySelector('mat-dialog-container button.qs-mat-warn')`), false);
+      assert.ok(await evaluate(`(() => { const rect = document.querySelector('mat-dialog-container').getBoundingClientRect(); return rect.left >= 0 && rect.right <= innerWidth; })()`));
       const draftName = 'Alexandra Updated';
       await activate('#settings-account-content input');
       await evaluate(`(() => {
@@ -119,12 +187,46 @@ it('opens the settings overview and the adjacent notification bell independently
       })()`);
       await send('Input.insertText', { text: draftName });
       await waitFor(() => evaluate(`document.querySelector('#settings-profile-name').textContent.includes(${JSON.stringify(draftName)})`), 'staged name appears in the summary');
-      assert.equal(await evaluate(`document.querySelector('.settings-save-bar button').disabled`), false);
+      await waitFor(() => evaluate(`Array.from(document.querySelectorAll('mat-dialog-container button')).some(button => button.textContent.trim() === 'Save changes' && !button.disabled)`), 'profile save enabled');
+      await activate('mat-dialog-container button', 'Close');
+      await waitFor(() => evaluate(`!document.querySelector('mat-dialog-container')`), 'profile dialog closes');
+      assert.ok(await evaluate(`document.querySelector('.settings-profile-shell').textContent.includes('Unsaved profile changes')`));
       await activate('#settings-account-title');
-      await waitFor(() => evaluate(`document.querySelector('#settings-account-content').hidden`), 'editor collapses');
-      assert.ok(await evaluate(`document.querySelector('#settings-profile-name').textContent.includes(${JSON.stringify(draftName)}) && !!document.querySelector('.settings-save-bar button')`));
+      await waitFor(() => evaluate(`document.querySelector('#settings-account-content input')?.value === ${JSON.stringify(draftName)}`), 'retained profile draft');
+      await activate('mat-dialog-container button', 'Save changes');
+      await waitFor(() => evaluate(`!document.querySelector('mat-dialog-container') && !document.querySelector('.settings-profile-shell').textContent.includes('Unsaved profile changes')`), 'profile save completes');
 
-      console.log(`${version} verified the Account & settings flow at ${width}px`);
+      await activate('#settings-charts-title');
+      await waitFor(() => evaluate(`(() => {
+        const panel = document.querySelector('.settings-management-panel');
+        const body = document.querySelector('.settings-management-body');
+        const rect = panel.getBoundingClientRect();
+        return panel.classList.contains('mat-drawer-opened') && Math.abs(rect.right - document.documentElement.clientWidth) <= 1
+          && document.querySelector('#settings-drawer-title').textContent.includes('Charts & summaries')
+          && body.scrollHeight > body.clientHeight && body.scrollWidth <= body.clientWidth + 1;
+      })()`), `bounded, horizontally fitting Charts management panel at ${width}px`);
+      await capture('after-charts');
+
+      if (!dark && !touch) {
+        await evaluate('history.back(); true');
+        await waitFor(() => evaluate(`location.search === '' && !document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'browser Back closes management drawer');
+        await evaluate('history.forward(); true');
+        await waitFor(() => evaluate(`location.search === '?section=charts' && document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'browser Forward restores management drawer');
+      }
+
+      await activate('#settings-charts-content mat-slide-toggle[formControlName="useAnimations"] button');
+      await waitFor(() => evaluate(`document.querySelector('[data-save-scope="charts"] button')?.disabled === false`), 'scoped chart Save');
+      await waitFor(() => evaluate(`(() => { const rect = document.querySelector('[data-save-scope="charts"] button').getBoundingClientRect(); return rect.top >= 0 && rect.bottom <= innerHeight + 1; })()`), 'scoped Save is reachable without scrolling to the end of the editor');
+      await activate('button[aria-label="Back to settings"]');
+      await waitFor(() => evaluate(`!document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'charts panel closed');
+      await waitFor(() => evaluate(`document.activeElement?.id === 'settings-charts-title'`), 'focus returns to the directory row');
+      assert.ok(await evaluate(`document.querySelector('#settings-charts-title').closest('article').textContent.includes('Unsaved changes')`));
+      await activate('#settings-charts-title');
+      await waitFor(() => evaluate(`document.querySelector('[data-save-scope="charts"] button')?.disabled === false`), 'retained chart draft');
+      await activate('[data-save-scope="charts"] button');
+      await waitFor(() => evaluate(`document.querySelector('[data-save-scope="charts"] [role=status]')?.textContent.includes('Settings saved.')`), 'chart save completed');
+
+      console.log(`${version} verified Settings at ${width}px in ${dark ? 'dark' : 'light'} mode`);
     }
   });
-}, 120_000);
+}, 180_000);

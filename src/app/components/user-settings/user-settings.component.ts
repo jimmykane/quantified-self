@@ -1,6 +1,6 @@
-import { Component, DestroyRef, DOCUMENT, Injector, Input, OnChanges, OnDestroy, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, DOCUMENT, ElementRef, Injector, Input, OnChanges, OnDestroy, OnInit, TemplateRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationExtras, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import equal from 'fast-deep-equal';
 import { AppWindowService } from '../../services/app.window.service';
@@ -17,13 +17,12 @@ import {
   resolveEventLineContinuity,
 } from '../../helpers/event-chart-line-continuity.helper';
 
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import type { PushNotificationSettingsComponent } from '../push-notification-settings/push-notification-settings.component';
 import { DeleteAccountDialogComponent } from '../delete-account-dialog/delete-account-dialog.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AbstractControl, UntypedFormControl, UntypedFormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { LoggerService } from '../../services/logger.service';
-import { User } from '@sports-alliance/sports-lib';
 import {
   ChartCursorBehaviours,
   XAxisTypes,
@@ -69,11 +68,47 @@ import {
 
 type SettingsSectionId = 'notifications' | 'workout-power' | 'training' | 'privacy' | 'dashboard' | 'map' | 'charts' | 'units' | 'account' | 'data-management';
 
+type SettingsDrawerSection = 'units' | 'training' | 'workout-power' | 'charts' | 'map' | 'notifications';
+
+type SettingsSaveScope = 'preferences' | 'units' | 'charts' | 'map' | 'privacy' | 'account';
+
+const presetControls = [
+  'distanceUnitsToUse', 'elevationUnitsToUse', 'speedUnitsToUse',
+  'paceUnitsToUse', 'swimPaceUnitsToUse', 'verticalSpeedUnitsToUse',
+];
+
+const independentUnitControls = ['weightUnitsToUse'];
+const unitControls = [...presetControls, ...independentUnitControls];
+
+const saveScopeControls: Record<SettingsSaveScope, readonly string[]> = {
+  preferences: ['formatLocale', 'startOfTheWeek', 'eventsPerPage'],
+  units: unitControls,
+  account: ['displayName'],
+  privacy: ['acceptedTrackingPolicy', 'acceptedMarketingPolicy'],
+  map: ['mapType', 'mapStrokeWidth', 'showMapLaps', 'showMapArrows', 'mapLapTypes'],
+  charts: [
+    'dataTypesToUse', 'brandText', 'chartDownSamplingLevel', 'chartStrokeWidth', 'chartGainAndLossThreshold',
+    'chartStrokeOpacity', 'chartFillOpacity', 'chartLapTypes', 'showChartLaps', 'showChartSwimLengths', 'showChartGrid',
+    'xAxisType', 'useAnimations', 'useDistinctComparisonLinePatterns', 'eventLineContinuityMode', 'eventLineGapSeconds',
+    'chartHideAllSeriesOnInit', 'showAllData', 'chartDisableGrouping', 'chartCursorBehaviour',
+    'removeAscentForActivitiesSummaries', 'removeDescentForActivitiesSummaries',
+  ],
+};
+
+interface SettingsSaveState {
+  dirty: boolean;
+  invalid: boolean;
+  invalidLabels: string[];
+  saving: boolean;
+  error: string | null;
+  notice: string | null;
+}
+
 interface SettingsSectionOption {
-  id: Exclude<SettingsSectionId, 'account'>;
+  id: SettingsDrawerSection;
   label: string;
   description: string;
-  icon: string;
+  scope?: SettingsSaveScope;
 }
 
 @Component({
@@ -103,9 +138,15 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   public errorSaving: string | null = null;
   public readonly saveNotice = signal<string | null>(null);
   private saveNoticeTimer?: ReturnType<typeof setTimeout>;
+  private saveStatusScope: SettingsSaveScope | 'all' | null = null;
   public activeSection: SettingsSectionId | null = null;
-  public readonly customUnitsExpanded = signal(false);
   public readonly notificationPanel = viewChild<PushNotificationSettingsComponent>('notificationPanel');
+  private readonly drawerBody = viewChild<ElementRef<HTMLElement>>('settingsDrawerBody');
+  private readonly drawerBack = viewChild('settingsDrawerBack', { read: ElementRef<HTMLButtonElement> });
+  private readonly profileEditor = viewChild<TemplateRef<unknown>>('profileEditor');
+  private profileDialog: MatDialogRef<unknown> | null = null;
+  private panelOpener: HTMLElement | null = null;
+  private destroying = false;
   public readonly sectionSummaries = signal<Partial<Record<SettingsSectionId, string>>>({});
   public readonly sectionOrder: SettingsSectionId[] = [
     'account',
@@ -119,55 +160,33 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     'privacy',
     'data-management',
   ];
-  public readonly settingsSectionOptions: SettingsSectionOption[] = [
-    {
-      id: 'units',
-      label: 'Units & formatting',
-      description: 'Measurement units, regional format, and week start',
-      icon: 'straighten',
-    },
-    {
-      id: 'dashboard',
-      label: 'Dashboard',
-      description: 'Summary and table behavior',
-      icon: 'dashboard_customize',
-    },
+  public readonly managementSections: SettingsSectionOption[] = [
     {
       id: 'training',
       label: 'Training load',
       description: 'Sport preferences for fitness and fatigue',
-      icon: 'monitor_heart',
     },
-    { id: 'workout-power', label: 'Workout power', description: 'Reference power for generated workouts', icon: 'bolt' },
+    { id: 'workout-power', label: 'Workout power', description: 'Reference power for generated workouts' },
     {
       id: 'charts',
-      label: 'Charts',
-      description: 'Metrics and chart defaults',
-      icon: 'monitoring',
+      label: 'Charts & summaries',
+      description: 'Chart defaults and activity summaries',
+      scope: 'charts',
     },
     {
       id: 'map',
       label: 'Maps',
       description: 'Route rendering defaults',
-      icon: 'map',
-    },
-    { id: 'notifications', label: 'Notifications', description: 'Categories, devices and test notifications', icon: 'notifications' },
-    {
-      id: 'privacy',
-      label: 'Privacy & emails',
-      description: 'Usage analytics and marketing emails',
-      icon: 'privacy_tip',
-    },
-    {
-      id: 'data-management',
-      label: 'Data management',
-      description: 'Delete your account and associated data',
-      icon: 'storage',
+      scope: 'map',
     },
   ];
-  public readonly settingsGroups = [
-    { id: 'preferences', label: 'Preferences', sections: this.settingsSectionOptions.slice(0, 6) },
-    { id: 'privacy-account', label: 'Privacy & data', sections: this.settingsSectionOptions.slice(6) },
+  public readonly notificationSection: SettingsSectionOption = {
+    id: 'notifications', label: 'Notifications', description: 'Categories, devices and test notifications',
+  };
+  public readonly settingsSectionOptions: SettingsSectionOption[] = [
+    { id: 'units', label: 'Customize units', description: 'Individual measurement units', scope: 'units' },
+    ...this.managementSections,
+    this.notificationSection,
   ];
   public readonly brandTextMaxLength = 60;
 
@@ -194,6 +213,9 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   public lapTypes = LapTypesHelper.getLapTypesAsUniqueArray();
 
   public eventsPerPage = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+  public readonly pageSizeOptions = this.eventsPerPage.map(value => ({ value: String(value), label: String(value) }));
+  public readonly weekOptions = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    .map((label, value) => ({ label, value: String(value) }));
 
   public mapTypes = MapTypes;
 
@@ -211,6 +233,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     { label: 'Pounds (lb)', value: WeightUnits.Pounds },
   ];
   public readonly unitPresetOptions = UNIT_SETUP_PRESET_OPTIONS;
+  public readonly inlineUnitPresetOptions = [...UNIT_SETUP_PRESET_OPTIONS, { value: null, label: 'Custom', disabled: true }];
   public readonly formatLocaleOptions = APP_FORMAT_LOCALE_OPTIONS.map(option => ({
     ...option,
     preview: buildAppFormatLocalePreview(option.value),
@@ -247,26 +270,28 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private initializedUserUID: string | null = null;
   private routeSubscription?: Subscription;
   private formSubscription?: Subscription;
-  private readonly controlLabels: Record<string, string> = {
-    displayName: 'Name',
-    formatLocale: 'Regional formatting',
-    dataTypesToUse: 'Default chart metrics',
-    xAxisType: 'Data Scaling (X-Axis)',
-    chartStrokeWidth: 'Line Width',
-    chartFillOpacity: 'Fill Intensity',
-    eventLineContinuityMode: 'Line continuity',
-    eventLineGapSeconds: 'Maximum gap between readings',
-    startOfTheWeek: 'Start of the Week',
-    distanceUnitsToUse: 'Distance Units',
-    weightUnitsToUse: 'Weight Units',
-    elevationUnitsToUse: 'Elevation Units',
-    speedUnitsToUse: 'Preferred Speed Units',
-    paceUnitsToUse: 'Preferred Pace Units',
-    swimPaceUnitsToUse: 'Swim Pace Preference',
-    verticalSpeedUnitsToUse: 'Vertical Speed Preference',
-    mapType: 'Map Layer (Default)',
-    eventsPerPage: 'Activities per Page',
-  };
+  private stagedUnitPreset: { preset: UnitSetupPreset } | null = null;
+  private readonly controlLabels = new Map([
+    ['displayName', 'Name'],
+    ['brandText', 'Watermark Brand Text'],
+    ['formatLocale', 'Regional formatting'],
+    ['dataTypesToUse', 'Default chart metrics'],
+    ['xAxisType', 'Data Scaling (X-Axis)'],
+    ['chartStrokeWidth', 'Line Width'],
+    ['chartFillOpacity', 'Fill Intensity'],
+    ['eventLineContinuityMode', 'Line continuity'],
+    ['eventLineGapSeconds', 'Maximum gap between readings'],
+    ['startOfTheWeek', 'Start of the Week'],
+    ['distanceUnitsToUse', 'Distance Units'],
+    ['weightUnitsToUse', 'Weight Units'],
+    ['elevationUnitsToUse', 'Elevation Units'],
+    ['speedUnitsToUse', 'Preferred Speed Units'],
+    ['paceUnitsToUse', 'Preferred Pace Units'],
+    ['swimPaceUnitsToUse', 'Swim Pace Preference'],
+    ['verticalSpeedUnitsToUse', 'Vertical Speed Preference'],
+    ['mapType', 'Map Layer (Default)'],
+    ['eventsPerPage', 'Activities per Page'],
+  ]);
 
   get isProUser(): boolean {
     return AppUserUtilities.isProUser(this.user, this.isAdminUser);
@@ -302,6 +327,8 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   ngOnDestroy(): void {
+    this.destroying = true;
+    this.profileDialog?.close();
     this.routeSubscription?.unsubscribe();
     this.formSubscription?.unsubscribe();
     this.clearSaveNotice();
@@ -329,7 +356,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         });
     }
 
-    const settings = AppUserUtilities.fillMissingAppSettings(this.user as unknown as User);
+    const settings = AppUserUtilities.fillMissingAppSettings(this.user);
     const chartSettings = settings.chartSettings as unknown as AppChartSettingsInterface;
     const savedLinePatterns = chartSettings.useDistinctComparisonLinePatterns === true;
     const savedLineContinuity = resolveEventLineContinuity(chartSettings.eventLineContinuity);
@@ -444,8 +471,13 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         this.localeReloadPending = false;
         this.themeSaved = false;
         this.themeSaveError = false;
+        this.errorSaving = null;
+        this.saveStatusScope = null;
         this.clearSaveNotice();
       }
+
+      this.stagedUnitPreset = null;
+
       this.userSettingsFormGroup = savedForm;
       this.initializedUserUID = this.user.uid;
       this.formSubscription = savedForm.valueChanges.subscribe(() => {
@@ -476,7 +508,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   get invalidControlDiagnostics(): Array<{ control: string; label: string; errors: string[] }> {
-    if (!this.userSettingsFormGroup) {
+    if (!this.shouldShowValidationDebug) {
       return [];
     }
 
@@ -484,7 +516,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       .filter(([, control]) => control.invalid)
       .map(([controlName, control]) => ({
         control: controlName,
-        label: this.controlLabels[controlName] || controlName,
+        label: this.controlLabels.get(controlName) || controlName,
         errors: Object.keys(control.errors || {}),
       }));
   }
@@ -501,21 +533,107 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     return this.mandatoryDescentExclusions.indexOf(type) >= 0;
   }
 
-  async toggleSettingsSection(section: SettingsSectionId): Promise<void> {
-    await this.selectSettingsSection(section === this.activeSection ? null : section);
+  get drawerSection(): SettingsDrawerSection | null {
+    if (this.activeSection === 'dashboard') return 'charts';
+
+    return this.settingsSectionOptions.find(option => option.id === this.activeSection)?.id ?? null;
   }
 
-  async selectSettingsSection(section: SettingsSectionId | null): Promise<void> {
+  get drawerTitle(): string {
+    return this.settingsSectionOptions.find(option => option.id === this.drawerSection)?.label || 'Settings';
+  }
+
+  get saveStates(): Record<SettingsSaveScope, SettingsSaveState> {
+    return {
+      preferences: this.saveState('preferences'),
+      units: this.saveState('units'),
+      charts: this.saveState('charts'),
+      map: this.saveState('map'),
+      privacy: this.saveState('privacy'),
+      account: this.saveState('account'),
+    };
+  }
+
+  get profileNameControl(): UntypedFormControl {
+    const control = this.userSettingsFormGroup.get('displayName');
+
+    if (!(control instanceof UntypedFormControl)) throw new Error('Settings profile name control is missing.');
+
+    return control;
+  }
+
+  private saveControlNames(scope: SettingsSaveScope): readonly string[] {
+    if (this.stagedUnitPreset) {
+      if (scope === 'preferences') return [...saveScopeControls.preferences, ...presetControls];
+
+      if (scope === 'units') return independentUnitControls;
+    }
+
+    return saveScopeControls[scope];
+  }
+
+  private saveState(scope: SettingsSaveScope): SettingsSaveState {
+    const names = this.saveControlNames(scope);
+    const controls = names.map(name => this.userSettingsFormGroup.get(name));
+    const relevant = this.saveStatusScope === scope || this.saveStatusScope === 'all';
+
+    const invalidLabels = this.invalidControlDiagnostics
+      .filter(entry => names.includes(entry.control))
+      .map(entry => entry.label);
+
+    return {
+      dirty: controls.some(control => control.enabled && control.dirty),
+      invalid: invalidLabels.length > 0,
+      invalidLabels,
+      saving: (relevant || this.saveStatusScope === null) && this.isSaving,
+      error: relevant ? this.errorSaving : null,
+      notice: relevant ? this.saveNotice() : null,
+    };
+  }
+
+  async selectSettingsSection(section: SettingsSectionId | null, opener?: EventTarget | null, feedback = true): Promise<void> {
     if (section === this.activeSection || this.isDeleting) return;
 
-    this.openSection(section);
-    this.hapticsService.selection();
+    if (opener instanceof HTMLElement && this.settingsSectionOptions.some(option => option.id === section)) {
+      this.panelOpener = opener;
+    }
 
-    await this.router.navigate([], {
+    this.openSection(section);
+
+    if (feedback) this.hapticsService.selection();
+
+    const extras: NavigationExtras = {
       relativeTo: this.route,
       queryParams: { section },
       queryParamsHandling: 'merge',
-    });
+    };
+
+    if (section === null) extras.replaceUrl = true;
+
+    await this.router.navigate([], extras);
+  }
+
+  restoreDirectoryFocus(): void {
+    if (this.drawerSection) return;
+    const opener = this.panelOpener;
+    this.panelOpener = null;
+
+    if (!opener?.isConnected) return;
+    const { activeElement, body } = opener.ownerDocument;
+
+    if (activeElement === body || activeElement?.closest('.settings-management-panel')) {
+      opener.focus({ preventScroll: true });
+    }
+  }
+
+  updateInlineNumber(name: 'eventsPerPage' | 'startOfTheWeek', value: string): void {
+    const options = name === 'eventsPerPage' ? this.pageSizeOptions : this.weekOptions;
+    const control = this.userSettingsFormGroup.get(name);
+
+    if (this.isDeleting || !options.some(option => option.value === value) || control.value === Number(value)) return;
+    control.markAsDirty();
+    control.setValue(Number(value));
+    this.hapticsService.selection();
   }
 
   copyUserId(): void {
@@ -534,8 +652,9 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.hapticsService.error();
   }
 
-  onUnitPresetChange(preset: UnitSetupPreset): void {
-    if (this.isDeleting || preset === this.selectedUnitPreset) return;
+  onUnitPresetChange(preset: UnitSetupPreset | null): void {
+    if (this.isDeleting || !preset || preset === this.selectedUnitPreset) return;
+    this.stagedUnitPreset = { preset };
     this.selectedUnitPreset = preset;
     const presetSettings = buildUnitSettingsForUnitSetupPreset(preset);
 
@@ -552,12 +671,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.hapticsService.selection();
   }
 
-  toggleCustomUnits(): void {
-    if (this.isDeleting) return;
-    this.customUnitsExpanded.update(expanded => !expanded);
-    this.hapticsService.selection();
-  }
-
   changeElevationExclusions(metric: 'ascent' | 'descent', values: readonly ActivityTypes[]): void {
     if (this.isDeleting) return;
     const mandatory = metric === 'ascent' ? this.mandatoryAscentExclusions : this.mandatoryDescentExclusions;
@@ -568,6 +681,12 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     control.setValue(next);
     control.markAsDirty();
     // The sport picker owns selection feedback; persistence remains in Save changes.
+  }
+
+  onCustomUnitChange(): void {
+    if (this.isDeleting) return;
+    this.stagedUnitPreset = null;
+    this.hapticsService.selection();
   }
 
   onPreferenceChange(): void {
@@ -660,26 +779,37 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.localeService.reload();
   }
 
-  async onSubmit(event) {
+  async onSubmit(event: Event, scope: SettingsSaveScope | 'all' = 'all') {
     event.preventDefault();
-    if (this.isSaving || this.isDeleting || !this.userSettingsFormGroup.dirty) return;
-    if (!this.userSettingsFormGroup.valid) {
-      const invalidControls = this.invalidControlDiagnostics;
+    const form = this.userSettingsFormGroup;
+    const names = scope === 'all' ? Object.keys(form.controls) : this.saveControlNames(scope);
+    const isEdited = (name: string) => names.includes(name) && form.get(name).dirty;
+
+    if (this.isSaving || this.isDeleting || !form.dirty || (scope !== 'all' && !names.some(isEdited))) return;
+    const invalidControls = this.invalidControlDiagnostics.filter(entry => names.includes(entry.control));
+
+    if (invalidControls.length) {
       this.logger.warn('[UserSettingsComponent] Save blocked by invalid form controls', {
         uid: this.user?.uid,
         invalidControls,
       });
-      this.validateAllFormFields(this.userSettingsFormGroup);
+
+      for (const name of names) form.get(name).markAsTouched();
+
       return;
     }
 
     this.isSaving = true;
     this.errorSaving = null;
     this.clearSaveNotice();
-    const form = this.userSettingsFormGroup;
-    const submitted = Object.values(form.controls)
-      .filter(control => control.enabled && control.dirty)
-      .map(control => [control, Array.isArray(control.value) ? [...control.value] : control.value] as const);
+    this.saveStatusScope = scope;
+
+    const submittedPreset = this.stagedUnitPreset;
+
+    const submitted = names.map(name => ({ name, control: form.get(name) }))
+      .filter(({ control }) => control.enabled && control.dirty)
+      .map(({ name, control }) => ({ name, control, value: Array.isArray(control.value) ? [...control.value] : control.value }));
+
     const finishProgress = this.releaseOnDestroy(this.routeProgress.beginSettingsSave());
     let resumeLocaleReconciliation: (() => void) | undefined;
     const continuityMode = form.get('eventLineContinuityMode');
@@ -688,7 +818,8 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     const marketing = form.get('acceptedMarketingPolicy');
     try {
       const editedValues = (fields: Record<string, string>): Record<string, unknown> => {
-        const entries = Object.entries(fields).filter(([, control]) => form.get(control).dirty);
+        const entries = Object.entries(fields).filter(([, control]) => isEdited(control));
+
         return Object.fromEntries(entries.map(([field, control]) => [field, form.get(control).value]));
       };
 
@@ -710,18 +841,21 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         downSamplingLevel: 'chartDownSamplingLevel',
       });
       const chartMetrics = form.get('dataTypesToUse');
-      if (chartMetrics.dirty) {
+
+      if (isEdited('dataTypesToUse')) {
         const selected = new Set<string>(chartMetrics.value);
         chartSettings['dataTypeSettings'] = Object.fromEntries(getAppCanonicalChartDataTypes()
           .map(type => [type, { enabled: selected.has(type) }]));
       }
-      if (continuityMode.dirty || continuityLimit.dirty) {
+
+      if (isEdited('eventLineContinuityMode') || isEdited('eventLineGapSeconds')) {
         chartSettings['eventLineContinuity'] = resolveEventLineContinuity({
           mode: continuityMode.value, maxGapSeconds: continuityLimit.value,
         });
       }
       const cursor = form.get('chartCursorBehaviour');
-      if (cursor.dirty) {
+
+      if (isEdited('chartCursorBehaviour')) {
         chartSettings['chartCursorBehaviour'] = cursor.value ? ChartCursorBehaviours.SelectX : ChartCursorBehaviours.ZoomX;
       }
       if ('fillOpacity' in chartSettings) chartSettings['fillOpacityVersion'] = 1;
@@ -736,6 +870,10 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         elevationUnits: 'elevationUnitsToUse',
         startOfTheWeek: 'startOfTheWeek',
       });
+
+      const currentSettings = AppUserUtilities.fillMissingAppSettings(this.user);
+      const completesUnitSetup = this.shouldCompleteUnitSetupFromForm(currentSettings, isEdited);
+
       if ('speedUnits' in unitSettings) {
         unitSettings['gradeAdjustedSpeedUnits'] = AppUserUtilities.getGradeAdjustedSpeedUnitsFromSpeedUnits(form.get('speedUnitsToUse').value);
       }
@@ -746,10 +884,11 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       const appSettings: Record<string, unknown> = {};
       const locale = form.get('formatLocale');
       const selectedFormatLocale = normalizeAppFormatLocalePreference(locale.value);
-      const currentSettings = AppUserUtilities.fillMissingAppSettings(this.user as unknown as User);
-      const savesLocale = locale.dirty;
+      const savesLocale = isEdited('formatLocale');
+
       if (savesLocale) appSettings['formatLocale'] = selectedFormatLocale;
-      if (Object.keys(unitSettings).length && this.shouldCompleteUnitSetupFromForm(currentSettings)) {
+
+      if (completesUnitSetup) {
         appSettings['unitSetupCompleted'] = true;
       }
 
@@ -774,17 +913,21 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
       const propertiesToUpdate = editedValues({ displayName: 'displayName' });
       if (Object.keys(settings).length) propertiesToUpdate['settings'] = settings;
-      if (tracking.dirty) propertiesToUpdate['acceptedTrackingPolicy'] = tracking.value === true;
-      if (marketing.dirty) propertiesToUpdate['acceptedMarketingPolicy'] = marketing.value === true;
+
+      if (isEdited('acceptedTrackingPolicy')) propertiesToUpdate['acceptedTrackingPolicy'] = tracking.value === true;
+
+      if (isEdited('acceptedMarketingPolicy')) propertiesToUpdate['acceptedMarketingPolicy'] = marketing.value === true;
       const brandText = form.get('brandText');
-      if (brandText.dirty && this.canEditBrandText) {
+
+      if (isEdited('brandText') && this.canEditBrandText) {
         const text = typeof brandText.value === 'string' ? brandText.value.trim() : '';
         propertiesToUpdate['brandText'] = text || null;
       }
 
       // Firestore merges the supplied leaves. Omit empty sections so they cannot replace saved maps.
       if (!Object.keys(propertiesToUpdate).length) {
-        form.markAsPristine();
+        for (const name of names) form.get(name).markAsPristine();
+
         return;
       }
       if (savesLocale) {
@@ -795,13 +938,20 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       const localeSyncResult = savesLocale
         ? this.localeService.cachePreference(selectedFormatLocale)
         : 'unchanged';
+
       // Acknowledge the submitted values and retain any newer edits for the next save.
-      for (const [control, value] of submitted) {
+      for (const { name, control, value } of submitted) {
+        // A newly selected preset must retain the full bundle for its own save.
+        if (this.stagedUnitPreset && this.stagedUnitPreset !== submittedPreset && presetControls.includes(name)) continue;
+
         if (equal(control.value, value)) {
           control.markAsPristine();
           control.markAsUntouched();
         }
       }
+
+      if (presetControls.every(name => form.get(name).pristine)) this.stagedUnitPreset = null;
+
       if (localeSyncResult === 'updated') this.localeReloadPending = true;
       this.analyticsService.logEvent('user_settings_update');
 
@@ -845,17 +995,6 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.saveNotice.set(null);
   }
 
-  validateAllFormFields(formGroup: UntypedFormGroup) {
-    Object.keys(formGroup.controls).forEach(field => {
-      const control = formGroup.get(field);
-      if (control instanceof UntypedFormControl) {
-        control.markAsTouched({ onlySelf: true });
-      } else if (control instanceof UntypedFormGroup) {
-        this.validateAllFormFields(control);
-      }
-    });
-  }
-
   private syncBrandTextControlState(): void {
     const brandTextControl = this.userSettingsFormGroup?.get('brandText');
     if (!brandTextControl) return;
@@ -889,16 +1028,56 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private openSection(section: SettingsSectionId | null): void {
     if (section === this.activeSection) return;
 
+    const previousDrawer = this.drawerSection;
     this.activeSection = section;
 
-    if (!section || section === 'account') return;
+    if (section !== 'account' && this.profileDialog) {
+      const profile = this.profileDialog;
+      this.profileDialog = null;
+      profile.close();
+    }
 
-    // Closing a long section above the new one can move its heading out of view.
+    if (previousDrawer && !this.drawerSection && !this.panelOpener) {
+      this.panelOpener = this.injector.get(DOCUMENT).getElementById(`settings-${previousDrawer}-title`);
+    }
+
+    if (!section) return;
+
     afterNextRender(() => {
       if (this.activeSection !== section) return;
 
-      this.injector.get(DOCUMENT).getElementById(`settings-${section}-title`)?.scrollIntoView?.({ block: 'start' });
+      if (section === 'account') {
+        this.openProfileDialog();
+      } else if (this.drawerSection) {
+        const body = this.drawerBody()?.nativeElement;
+
+        if (body) body.scrollTop = 0;
+        this.drawerBack()?.nativeElement.focus({ preventScroll: true });
+      } else {
+        this.injector.get(DOCUMENT).getElementById(`settings-${section}-title`)?.scrollIntoView?.({ block: 'start' });
+      }
     }, { injector: this.injector });
+  }
+
+  private openProfileDialog(): void {
+    const template = this.profileEditor();
+
+    if (!template || this.profileDialog) return;
+    const ref = this.dialog.open(template, { width: '420px', maxWidth: 'calc(100vw - 24px)', autoFocus: 'first-tabbable' });
+    this.profileDialog = ref;
+    ref.afterClosed().subscribe(saved => {
+      if (this.destroying || this.profileDialog !== ref) return;
+      this.profileDialog = null;
+      void this.selectSettingsSection(null, undefined, saved !== true);
+    });
+  }
+
+  async saveProfile(event: Event): Promise<void> {
+    const ref = this.profileDialog;
+
+    await this.onSubmit(event, 'account');
+
+    if (this.profileDialog === ref && !this.errorSaving && !this.profileNameControl.dirty) ref?.close(true);
   }
 
   private isSettingsSection(section: unknown): section is SettingsSectionId {
@@ -921,8 +1100,10 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       swimPaceUnits: value.swimPaceUnitsToUse,
       verticalSpeedUnits: value.verticalSpeedUnitsToUse,
     });
+
+    if (this.stagedUnitPreset && this.stagedUnitPreset.preset !== this.selectedUnitPreset) this.stagedUnitPreset = null;
     this.sectionSummaries.set({
-      units: [distance, elevation, weight, this.selectedFormatLocaleLabel].filter(Boolean).join(' · '),
+      units: [distance, elevation, weight].filter(Boolean).join(' · '),
       dashboard: `${value.eventsPerPage} activities per page`,
       charts: `${metrics} default ${metrics === 1 ? 'metric' : 'metrics'} · ${value.xAxisType} axis`,
       map: [map, value.showMapArrows ? 'Direction arrows on' : 'Direction arrows off'].filter(Boolean).join(' · '),
@@ -930,32 +1111,25 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     });
   }
 
-  private shouldCompleteUnitSetupFromForm(settings: AppUserSettingsInterface): boolean {
-    if ((settings.appSettings as any)?.unitSetupCompleted !== false || !this.userSettingsFormGroup) {
+  private shouldCompleteUnitSetupFromForm(settings: AppUserSettingsInterface, isEdited: (name: string) => boolean): boolean {
+    if (settings.appSettings?.unitSetupCompleted !== false || !this.userSettingsFormGroup) {
       return false;
     }
 
     const unitSettings = settings.unitSettings;
-    return this.userSettingsFormGroup.get('startOfTheWeek')?.value !== unitSettings.startOfTheWeek
-      || this.userSettingsFormGroup.get('distanceUnitsToUse')?.value !== unitSettings.distanceUnits
-      || this.userSettingsFormGroup.get('elevationUnitsToUse')?.value !== unitSettings.elevationUnits
-      || this.userSettingsFormGroup.get('weightUnitsToUse')?.value !== unitSettings.weightUnits
-      || !this.areFormArraysEqual(this.userSettingsFormGroup.get('speedUnitsToUse')?.value, unitSettings.speedUnits)
-      || !this.areFormArraysEqual(this.userSettingsFormGroup.get('paceUnitsToUse')?.value, unitSettings.paceUnits)
-      || !this.areFormArraysEqual(this.userSettingsFormGroup.get('swimPaceUnitsToUse')?.value, unitSettings.swimPaceUnits)
-      || !this.areFormArraysEqual(this.userSettingsFormGroup.get('verticalSpeedUnitsToUse')?.value, unitSettings.verticalSpeedUnits);
-  }
 
-  private areFormArraysEqual(left: unknown, right: unknown): boolean {
-    if (!Array.isArray(left) || !Array.isArray(right)) {
-      return false;
-    }
+    const saved: ReadonlyArray<readonly [string, unknown]> = [
+      ['startOfTheWeek', unitSettings.startOfTheWeek],
+      ['distanceUnitsToUse', unitSettings.distanceUnits],
+      ['elevationUnitsToUse', unitSettings.elevationUnits],
+      ['weightUnitsToUse', unitSettings.weightUnits],
+      ['speedUnitsToUse', unitSettings.speedUnits],
+      ['paceUnitsToUse', unitSettings.paceUnits],
+      ['swimPaceUnitsToUse', unitSettings.swimPaceUnits],
+      ['verticalSpeedUnitsToUse', unitSettings.verticalSpeedUnits],
+    ];
 
-    if (left.length !== right.length) {
-      return false;
-    }
-
-    return left.every((value, index) => value === right[index]);
+    return saved.some(([name, value]) => isEdited(name) && !equal(this.userSettingsFormGroup.get(name).value, value));
   }
 
   private maxTrimmedLength(maxLength: number): ValidatorFn {

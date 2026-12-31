@@ -543,7 +543,7 @@ Below these, **Help & support** opens the Help, Release Notes,
 contact, bug-report, policies and GitHub actions. The installed version appears below those actions in the support menu.
 The account menu lists Account & settings, Connectivity, Subscription, eligible Admin, Appearance and Sign out.
 The bell beside Account & settings is a separate menu item named Notification settings. It opens
-`/settings?section=notifications` and brings the expanded section into view. Only the matching link is marked current. The unread release count remains visible on Help & support.
+`/settings?section=notifications` and opens the Notifications management drawer. Only the matching link is marked current. The unread release count remains visible on Help & support.
 Appearance offers Light, System and Dark as radio menu choices. Guests have a direct Compare & benchmark row
 after Home. Appearance has its own row. Home, Membership, Login and Android's account-recovery states retain their existing access.
 The comparison page provides New comparison and Saved comparisons links to the existing routes, with the selected
@@ -610,46 +610,46 @@ owns the 1440 px maximum page width, border-box sizing, and common responsive in
 app use 12 px of top and inline padding at widths up to 720 px and in landscape viewports under 960 px wide and up to
 480 px tall. Android applies its system-bar and cutout insets around the WebView. Apply the shell on the route root
 alongside the route-specific class and keep outer spacing in the shared stylesheet.
-Settings uses a centered 800 px overview in one column on desktop and phones. The profile summary at the top shows the
-account identity and plan, with an **Edit profile** pencil button for the name field and copying the user ID. Theme is directly editable below the
-profile summary, above **Preferences** and **Privacy & data**. The remaining disclosures are Units & formatting, Dashboard,
-Training load, Workout power, Charts, Maps, Notifications, Privacy & emails, and Data management. Each section uses a surface-free Material button disclosure with
-`aria-expanded` and `aria-controls`; all form panels remain mounted while collapsed. At most one top-level section is open.
-Opening a section brings its heading into view and replaces the summary with inline controls. Maps, Charts and notification categories put
-switches on the trailing edge. Notification categories save immediately. The local device switch reflects the
-confirmed registration state. **Devices** expands the list inline, keeping the local controls available.
-An absent or invalid `section` query parameter shows the collapsed overview, and valid section links open their
-panel; legacy `profile` links open Account, `delete-account` opens Data management, and `app` shows the inline Theme control. Closing a panel removes the section parameter.
-The Account disclosure edits the profile name. Data management is the final section and contains the account-deletion action;
-its controls stay hidden when Account or the profile shortcut is open. Deletion uses a flat subsection with an
-explicit button and the existing confirmation dialog, without a Danger Zone card. Direct links use `section=data-management`.
-The group/disclosure/subsection heading levels are H2/H3/H4. Theme applies immediately through the theme service
-and saves on selection. Theme writes are ordered for the signed-in account. The shared 3 px indeterminate bar below
-the app toolbar shows theme and form saves. Sections and form controls stay editable during saves, and edits made after
-submission stay in the draft. A saved regional format waits for a clean draft before reloading. Save changes blocks
-duplicate submits, and account deletion waits for saves to settle. The overview is inert during account deletion.
-The sticky Save changes bar appears while the form is dirty or saving and briefly confirms a successful save. It applies
-edited fields across sections, remains available across section switches, and uses the theme surface and safe-area padding.
-Save failures appear in the same bar and keep the draft available for retry.
-On phones the footer surface spans the viewport, with the status and the label-only button aligned to the Settings gutters.
-Long statuses wrap above the action when they need more space. The desktop footer stays within the Settings column.
-The settings write merges edited fields to preserve other preferences saved concurrently. Presets edit their full unit bundle,
-and coupled fields such as event chart line continuity are saved together.
-Pristine implicit submits are ignored. Section summaries follow staged form values (including disabled consent fields),
-and untouched consent summaries refresh with the user input. Profile details and the name editor are at the top of Settings, watermark
-text lives in Charts, and week start lives in Units & formatting. Customize units is a second Material disclosure;
-its fields remain mounted and preserve edits while hidden. A unit preset is selected only when distance, speed,
-pace, swim pace, and vertical speed all match it; mixed choices show Custom unit choices and allow reapplying
-either preset. Presets preserve weight, week start, and regional format and require Save changes.
-Narrow column layouts use container queries to stack fields and preserve Material touch targets.
+Settings uses a centered 800 px directory modeled on Connections. The profile summary at the top shows the account
+identity and plan; **Edit profile** opens a small Material dialog for the name and user ID. Preferences exposes Theme,
+the unit preset, regional formatting, week start and activities per page directly. **Customize units** opens a management
+drawer for the individual units. **Training & display** lists Training load, Workout power, Charts & summaries and Maps;
+**Account & privacy** contains Notifications, usage analytics, marketing emails and the explicit Delete account action.
+Rows show their current or staged summary and use the Connections-style bordered directory surface and trailing
+Manage action. On phones the labels and summaries stack and the management drawer occupies the available width.
 
-Settings separates the inline **Theme** control from **Privacy & emails** (usage analytics and marketing emails). The Privacy
-section is addressable at `/settings?section=privacy`; its switches retain the existing legal-consent form controls
-and require **Save changes**. Explicit off choices persist as false booleans, while untouched consent fields are
-omitted from updates. Section disclosures preserve unsaved form edits and emit selection feedback for expansion
-or collapse, with no feedback during route hydration or while busy.
-Background profile updates refresh untouched settings and consent switches while preserving explicit local edits. Failed
-saves retain those edits for retry.
+The drawer uses Material's over mode, the Connections header with a Back action, a bounded native scroll surface,
+and the app toolbar's visible top offset. It opens at the top of the selected section and returns keyboard focus to its
+invoking row on closure. Its editors remain mounted once loaded so switching or closing a drawer preserves drafts
+and avoids repeating the independent Training, power and notification loads. The profile dialog also preserves name
+drafts when closed. A staged draft outside the currently open editor is identified on the directory. Deferred editor
+failures use the existing explicit recovery component.
+
+Valid `section` query parameters open their corresponding drawer or scroll to the inline privacy or data-management row.
+The `dashboard` legacy link opens Charts & summaries, including the original elevation exclusion controls, and `profile`
+opens the account dialog. The `delete-account` link scrolls to Data management; clicking Delete account opens the
+existing confirmation. The `app` link and absent or invalid parameters show the overview. Back, Escape and backdrop
+close the management drawer and remove the parameter. Routing and hydration stay silent. User-initiated entry and exit
+use a selection haptic, and Material handles the menus and profile dialog.
+
+Theme saves immediately through the theme service, and notification categories and device controls maintain their
+existing immediate-save behavior. The remaining preference forms have a scoped **Save changes** action. Preferences
+saves regional format, week start, page size and any explicitly staged unit preset. Customize units saves individual units
+including weight. Charts & summaries saves chart defaults and elevation exclusions, Maps saves map preferences, and the
+privacy row group saves explicit consent choices. The profile dialog saves the name independently. Training load and Workout power retain their
+existing independent editors and save operations. All of these paths use the existing account-settings and feature
+services. The shared progress indicator and error/retry feedback reflect actual writes; the parent settings form blocks
+duplicate submissions and account deletion during a save. Other sections and controls remain editable while a write is
+in progress. The account write merges only submitted edited fields and acknowledges only values that still match the
+submitted draft, so concurrent account refreshes and newer local edits are preserved. Invalid fields in one area do not
+block saving an unrelated area. A saved regional format waits for the entire account form to be clean before reloading.
+
+Unit presets edit their full coupled unit bundle and preserve independent weight, week start and regional format.
+An explicitly staged preset belongs to Preferences until a shared unit edit in Customize units transfers the bundle into
+that editor. Saving weight leaves a preset staged in Preferences. Drafts and validation stay scoped to their editor,
+and either preset can be reapplied. Chart line continuity remains an atomic pair when either field is edited.
+Explicit consent off values persist as false booleans; untouched consent settings are omitted from account updates. This is a presentation and save-scoping change using the existing settings fields,
+Training settings editors and public contracts; there are no new MCP tools, actions, scopes or read projections.
 
 ### Connection feature cards
 
@@ -1166,7 +1166,7 @@ Swatches expose color names, hex values, and pressed state. Accepted actions and
 
 `device-chart-appearance.helper.ts` applies device colors to merged/benchmark panels after either worker or synchronous
 numeric builds. The account chart setting `useDistinctComparisonLinePatterns` defaults to false. A **Distinct line
-patterns** toggle lives below **Line Width** in Settings → Charts and uses Save Changes. Settings writes this preference
+patterns** toggle lives below **Line Width** in Settings → Charts & summaries and uses Save Changes. Settings writes this preference
 only when the toggle is edited; untouched toggles follow account refreshes even while other form fields are dirty.
 The same toggle appears in **Chart options** on merged and benchmark event details and saves immediately. The event
 chart owns optimistic presentation, pending feedback, rollback and mutation haptics; the actions component owns menu
@@ -1757,7 +1757,7 @@ The initial script cap is 1,474 kB and the total-script warning threshold is 13,
 
 ### Event chart gaps and zoom
 
-Event Details **Chart options → Line continuity** and **Settings → Charts → Event chart line continuity**
+Event Details **Chart options → Line continuity** and **Settings → Charts & summaries → Event chart line continuity**
 share the account preference `settings.chartSettings.eventLineContinuity` (`mode`, `maxGapSeconds`).
 Settings uses **Save Changes**; Event Details saves immediately for the signed-in viewer, including while viewing
 someone else's shared activity. Missing or invalid preferences resolve to **Continuous**, without a migration.
