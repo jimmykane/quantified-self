@@ -698,7 +698,7 @@ describe('EventSearchComponent', () => {
     const { component, hapticsService } = createComponent();
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
 
-    await component.onDateChange({ value: new Date('2025-02-05T00:00:00.000Z') } as any);
+    await component.onDateChange({ value: new Date('2025-02-05T00:00:00.000Z') });
 
     expect(component.selectedDateRange).toBe(DateRanges.custom);
     expect(searchSpy).toHaveBeenCalledTimes(1);
@@ -710,7 +710,7 @@ describe('EventSearchComponent', () => {
     component.endDateControl.setValue(null);
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
 
-    await component.onDateChange({ value: new Date('2025-02-05T00:00:00.000Z') } as any);
+    await component.onDateChange({ value: new Date('2025-02-05T00:00:00.000Z') });
 
     expect(searchSpy).not.toHaveBeenCalled();
     expect(hapticsService.selection).not.toHaveBeenCalled();
@@ -721,7 +721,7 @@ describe('EventSearchComponent', () => {
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
     component.endDateControl.setErrors({ matEndDateInvalid: true });
 
-    await component.onDateChange({ value: new Date('2025-02-05T00:00:00.000Z') } as any);
+    await component.onDateChange({ value: new Date('2025-02-05T00:00:00.000Z') });
 
     expect(searchSpy).not.toHaveBeenCalled();
     expect(hapticsService.selection).not.toHaveBeenCalled();
@@ -866,7 +866,7 @@ describe('EventSearchComponent', () => {
 
     await component.dateToggleChange({
       source: { value: DateRanges.all },
-    } as any);
+    });
 
     expect(dialog.open).toHaveBeenCalledTimes(1);
     expect(dialog.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
@@ -895,7 +895,7 @@ describe('EventSearchComponent', () => {
 
     await component.dateToggleChange({
       source: { value: DateRanges.all },
-    } as any);
+    });
 
     expect(dialog.open).toHaveBeenCalledTimes(1);
     expect(searchSpy).not.toHaveBeenCalled();
@@ -922,7 +922,7 @@ describe('EventSearchComponent', () => {
 
     await component.dateToggleChange({
       source: { value: DateRanges.all },
-    } as any);
+    });
 
     expect(dialog.open).toHaveBeenCalledTimes(1);
     expect(searchSpy).not.toHaveBeenCalled();

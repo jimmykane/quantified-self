@@ -232,7 +232,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     this.searchFormGroup.markAsPristine();
   }
 
-  async dateToggleChange(event: MatButtonToggleChange) {
+  async dateToggleChange(event: { value?: DateRanges; source?: { value: DateRanges } }) {
     const nextRange = event.value ?? event.source?.value;
 
     return this.selectDateRange(nextRange);
@@ -270,7 +270,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     if (fallback !== undefined) await this.onCompactDateRangeChange(fallback);
   }
 
-  private async selectDateRange(nextRange: DateRanges) {
+  private async selectDateRange(nextRange: DateRanges | null | undefined) {
     if (nextRange === undefined || nextRange === null) {
       return;
     }
@@ -301,7 +301,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     return this.search();
   }
 
-  async onDateChange(event: MatDatepickerInputEvent<any>) {
+  async onDateChange(event: Pick<MatDatepickerInputEvent<Date | Dayjs>, 'value'>) {
     if (!event.value) {
       return;
     }

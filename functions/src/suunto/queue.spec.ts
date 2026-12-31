@@ -35,7 +35,7 @@ vi.mock('./health-webhook-binding-lifecycle', () => ({
 }));
 
 import * as logger from 'firebase-functions/logger';
-import { insertSuuntoAppActivityToQueue } from './queue';
+import { handleInsertSuuntoAppActivityToQueue as insertSuuntoAppActivityToQueue } from './queue';
 
 function createResponse() {
   return {
@@ -109,7 +109,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(logger.info).toHaveBeenCalledWith('Suunto workout webhook routed', {
@@ -134,7 +134,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       workout: { workoutKey: 'shared-workout' },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(hoisted.addToQueueForSuunto).toHaveBeenCalledTimes(2);
@@ -165,7 +165,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       workout: { workoutKey: 'shared-workout' },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(500);
     expect(hoisted.addToQueueForSuunto).toHaveBeenCalledTimes(2);
@@ -185,7 +185,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       },
     }, signature);
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(403);
     expect(hoisted.addToQueueForSuunto).not.toHaveBeenCalled();
@@ -200,7 +200,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       samples: [],
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(logger.info).toHaveBeenCalledWith('Ignoring non-workout Suunto JSON notification', {
@@ -217,7 +217,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
     const response = createResponse();
     const request = createSignedJsonRequest(body);
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(hoisted.addToQueueForSuunto).not.toHaveBeenCalled();
@@ -237,7 +237,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(logger.info).toHaveBeenCalledWith('Suunto workout webhook routed', {
@@ -266,7 +266,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(hoisted.addToQueueForSuunto).toHaveBeenCalledWith({
@@ -289,7 +289,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(500);
   });
@@ -313,7 +313,7 @@ describe('insertSuuntoAppActivityToQueue', () => {
       },
     });
 
-    await insertSuuntoAppActivityToQueue(request as any, response as any);
+    await insertSuuntoAppActivityToQueue(request, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
   });

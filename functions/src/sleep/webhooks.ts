@@ -1,3 +1,4 @@
+import type { WebhookStatusResponse } from '../shared/webhook-http.types';
 import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
@@ -393,9 +394,16 @@ async function runWithConcurrency<T>(
     ));
 }
 
-async function handleGarminAPIHealthData(
-    req: functions.https.Request,
-    res: functions.Response,
+interface GarminHealthWebhookRequest {
+    method: string;
+    path: string;
+    rawBody?: Buffer;
+    body?: unknown;
+}
+
+export async function handleGarminAPIHealthData(
+    req: GarminHealthWebhookRequest,
+    res: WebhookStatusResponse,
 ): Promise<void> {
     if (!authenticateGarminWebhook(req, res, 'receiveGarminAPIHealthData')) return;
 
@@ -647,9 +655,15 @@ export const receiveGarminAPIHealthData = functions.region(FUNCTIONS_REGION).run
     secrets: FUNCTION_SECRET_BINDINGS.receiveGarminAPIHealthData,
 }).https.onRequest(handleGarminAPIHealthData);
 
-async function handleSuunto247DataWebhook(
-    req: functions.https.Request,
-    res: functions.Response,
+interface Suunto247WebhookRequest {
+    get(name: string): string | undefined;
+    rawBody: Buffer;
+    body?: unknown;
+}
+
+export async function handleSuunto247DataWebhook(
+    req: Suunto247WebhookRequest,
+    res: WebhookStatusResponse,
 ): Promise<void> {
     const signature = asString(req.get('X-HMAC-SHA256-Signature'));
 

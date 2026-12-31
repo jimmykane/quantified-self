@@ -24,7 +24,7 @@ describe('GlobalErrorHandler', () => {
                 }
             }
         };
-        handler = new GlobalErrorHandler(loggerMock as any, windowMock as any);
+        handler = new GlobalErrorHandler(loggerMock, windowMock);
     });
 
     it('keeps the current page open when an unvisited chunk is unavailable offline', () => {

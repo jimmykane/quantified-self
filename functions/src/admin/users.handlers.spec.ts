@@ -16,6 +16,7 @@ import {
     mockGetTables,
     mockBigQueryQuery,
 } from './test-utils/admin-test-harness';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 describe('listUsers Cloud Function', () => {
 
@@ -86,11 +87,11 @@ describe('listUsers Cloud Function', () => {
 
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { page: 0, pageSize: 2, sortDirection: 'asc' },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -102,11 +103,11 @@ describe('listUsers Cloud Function', () => {
     });
 
     it('should clamp oversized pageSize values to the server-side max', async () => {
-        const request = {
+        const request = createTestCallableRequest({
             data: { page: 0, pageSize: 1000 },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -256,11 +257,11 @@ describe('listUsers Cloud Function', () => {
 
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { searchTerm: 'alice', page: 0, pageSize: 25 },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -276,11 +277,11 @@ describe('listUsers Cloud Function', () => {
 
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { sortField: 'email', sortDirection: 'desc', page: 0, pageSize: 25 },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -296,11 +297,11 @@ describe('listUsers Cloud Function', () => {
 
         mockListUsers.mockResolvedValue({ users: mockUsers, pageToken: undefined });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { sortField: 'providerIds', sortDirection: 'desc', page: 0, pageSize: 25 },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -308,11 +309,11 @@ describe('listUsers Cloud Function', () => {
         expect(result.users[0].email).toBe('bob@test.com');
         expect(result.users[1].email).toBe('alice@test.com');
 
-        const requestAsc = {
+        const requestAsc = createTestCallableRequest({
             data: { sortField: 'providerIds', sortDirection: 'asc', page: 0, pageSize: 25 },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const resultAsc: any = await (listUsers as any)(requestAsc);
         expect(resultAsc.users[0].email).toBe('alice@test.com');
@@ -985,11 +986,11 @@ describe('listUsers Cloud Function', () => {
         const targetUid = 'target-user-uid';
         const adminUid = 'admin-uid';
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { uid: targetUid },
             auth: { uid: adminUid, token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (impersonateUser as any)(request);
 
@@ -998,11 +999,11 @@ describe('listUsers Cloud Function', () => {
     });
 
     it('should throw if target uid is missing', async () => {
-        const request = {
+        const request = createTestCallableRequest({
             data: {},
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         await expect((impersonateUser as any)(request)).rejects.toThrow();
     });

@@ -140,6 +140,25 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
       await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
 
+    const waitForScrollIdle = async () => {
+      await waitFor(() => evaluate(`new Promise(resolve => {
+        const wrapper = document.querySelector('.table-wrapper');
+        const offsets = () => [document.scrollingElement.scrollTop, wrapper.scrollTop, wrapper.scrollLeft];
+        let previous = offsets();
+        let remainingFrames = 16;
+        let stableFrames = 0;
+        const measure = () => {
+          const current = offsets();
+          stableFrames = current.every((value, index) => value === previous[index]) ? stableFrames + 1 : 0;
+          previous = current;
+          if (stableFrames >= 6) resolve(true);
+          else if (--remainingFrames === 0) resolve(false);
+          else requestAnimationFrame(measure);
+        };
+        requestAnimationFrame(measure);
+      })`), 'page and table scroll momentum to finish');
+    };
+
     for (const [width, dark] of [[320, false], [390, true], [1280, false], [1280, true]] as const) {
       const mobile = width < 500;
       await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile, deviceScaleFactor: 1 });
@@ -152,7 +171,7 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
 
         const collapsed = await evaluate(`(() => {
           const wrapper = document.querySelector('.table-wrapper');
-          wrapper.scrollIntoView({block:'start'});
+          wrapper.scrollIntoView({block:'start', behavior:'instant'});
           const panel = document.querySelector('.activity-totals');
           const button = panel.querySelector('button');
           const content = button.querySelector('.activity-total-toggle-content');
@@ -182,10 +201,12 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
           const endY = Math.max(collapsed.top + 60, startY - 240);
           await swipe(width - 40, startY - 30, 65, startY - 30);
           await waitFor(() => evaluate('document.querySelector(".table-wrapper").scrollLeft > 0'), 'horizontal touch scrolling over activity rows');
+          await waitForScrollIdle();
           await swipe(Math.round(width * 0.6), startY, Math.round(width * 0.6), endY);
           const scroller = mode === 'page' ? 'document.scrollingElement' : 'document.querySelector(".table-wrapper")';
           const start = mode === 'page' ? collapsed.pageScrollTop : collapsed.tableScrollTop;
           await waitFor(() => evaluate(`${scroller}.scrollTop > ${start}`), `${mode} vertical touch scrolling over activity rows`);
+          await waitForScrollIdle();
 
           if (mode === 'page') assert.equal(await evaluate('document.querySelector(".table-wrapper").scrollTop'), 0);
         }
@@ -197,8 +218,15 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
           await evaluate(`document.querySelector('.table-wrapper').scrollLeft=${previousLeft}; true`);
         }
 
-        await evaluate(`document.querySelector('.activity-total-toggle').scrollIntoView({block:'center'}); true`);
-        const button = await evaluate(`(() => {const r=document.querySelector('.activity-total-toggle').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+        await evaluate(`document.querySelector('.activity-total-toggle').scrollIntoView({block:'center', behavior:'instant'}); true`);
+        await waitForScrollIdle();
+
+        const button = await waitFor(() => evaluate(`(() => {
+          const toggle = document.querySelector('.activity-total-toggle');
+          const rect = toggle.getBoundingClientRect();
+          const point = {x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+          return toggle.contains(document.elementFromPoint(point.x, point.y)) ? point : false;
+        })()`), `totals hit target in ${mode} at ${width}px`);
 
         if (mobile) {
           await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [button] });
@@ -208,8 +236,9 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
           await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...button, button: 'left', clickCount: 1 });
         }
 
-        await waitFor(() => evaluate('document.querySelector(".activity-total-toggle").getAttribute("aria-expanded") === "true"'), 'totals expanded');
-        await evaluate(`document.querySelector('.activity-totals').scrollIntoView({block:'start'}); window.scrollBy(0,-100); true`);
+        await waitFor(() => evaluate('document.querySelector(".activity-total-toggle").getAttribute("aria-expanded") === "true"'), `totals expanded in ${mode} at ${width}px`);
+        await evaluate(`document.querySelector('.activity-totals').scrollIntoView({block:'start', behavior:'instant'}); window.scrollBy(0,-100); true`);
+        await waitForScrollIdle();
 
         const expanded = await evaluate(`(() => {
           const panel = document.querySelector('.activity-totals');
@@ -236,6 +265,7 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
         if (mobile) {
           await swipe(Math.round(width / 2), 730, Math.round(width / 2), 430);
           await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${expanded.pageScrollTop}`), 'page touch scrolling over the expanded sport totals');
+          await waitForScrollIdle();
           assert.equal(await evaluate('document.querySelector(".table-wrapper").scrollTop'), expanded.tableScrollTop);
           assert.equal(await evaluate('document.querySelector(".table-wrapper").scrollLeft'), expanded.tableScrollLeft);
           await evaluate('window.scrollTo(0,document.documentElement.scrollHeight); true');

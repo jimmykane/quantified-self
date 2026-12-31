@@ -1,3 +1,4 @@
+import type { CallableHandlerInput } from '../shared/callable-policy';
 import { requireRegularAccount } from '../shared/demo-access';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
@@ -9,20 +10,14 @@ import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { REPARSE_PROCESSING_HTTPS_RUNTIME_OPTIONS } from '../shared/activity-processing-config';
 import { updateActivityAscent, updateActivityElevation } from './activity-ascent.service';
 
-type ReprocessMode = 'reimport' | 'regenerate' | 'correct_ascent' | 'correct_elevation';
-
 interface ReprocessEventRequest {
-  eventId: string;
-  mode: ReprocessMode;
+  eventId?: unknown;
+  mode?: unknown;
   edit?: unknown;
-  expectedOwner?: string;
+  expectedOwner?: unknown;
 }
 
-export const reprocessEvent = onCall({
-  region: FUNCTIONS_MANIFEST.reprocessEvent.region,
-  ...REPARSE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
-  cors: ALLOWED_CORS_ORIGINS,
-}, async (request) => {
+export async function handleReprocessEvent<Data extends ReprocessEventRequest>(request: CallableHandlerInput<Data>) {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -30,8 +25,9 @@ export const reprocessEvent = onCall({
   enforceAppCheck(request);
 
   const userID = request.auth.uid;
-  const eventId = `${(request.data as ReprocessEventRequest | undefined)?.eventId || ''}`.trim();
-  const mode = (request.data as ReprocessEventRequest | undefined)?.mode;
+  const data = request.data;
+  const eventId = `${data?.eventId || ''}`.trim();
+  const mode = data?.mode;
 
   if (!eventId) {
     throw new HttpsError('invalid-argument', 'eventId is required.');
@@ -39,9 +35,7 @@ export const reprocessEvent = onCall({
 
   await requireRegularAccount(userID);
 
-  if (mode === 'correct_ascent' || mode === 'correct_elevation') {
-    const data = request.data as ReprocessEventRequest;
-
+  if (data && (mode === 'correct_ascent' || mode === 'correct_elevation')) {
     if (data.expectedOwner !== userID) throw new HttpsError('permission-denied', 'The recording owner changed. Sign in again.');
 
     if (Object.keys(data).some(key => !['eventId', 'mode', 'edit', 'expectedOwner'].includes(key)))
@@ -84,4 +78,10 @@ export const reprocessEvent = onCall({
     logger.error('[reprocessEvent] Failed to reprocess event', { userID, eventId, mode, error });
     throw new HttpsError('internal', 'Could not reprocess event.');
   }
-});
+}
+
+export const reprocessEvent = onCall({
+  region: FUNCTIONS_MANIFEST.reprocessEvent.region,
+  ...REPARSE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
+  cors: ALLOWED_CORS_ORIGINS,
+}, handleReprocessEvent);

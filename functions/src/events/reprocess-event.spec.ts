@@ -55,7 +55,7 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
     reparseEventFromOriginalFiles: (...args: unknown[]) => hoisted.mockReparseEventFromOriginalFiles(...args),
 }));
 
-import { reprocessEvent } from './reprocess-event';
+import { handleReprocessEvent as reprocessEvent } from './reprocess-event';
 
 vi.mock('./activity-ascent.service', () => ({
     updateActivityElevation: (...args: unknown[]) => hoisted.mockUpdateActivityElevation(...args),
@@ -90,7 +90,7 @@ describe('reprocessEvent', () => {
             auth: null,
             app: { appId: 'app-id' },
             data: { eventId: 'e1', mode: 'reimport' },
-        } as any)).rejects.toMatchObject({ code: 'unauthenticated' });
+        })).rejects.toMatchObject({ code: 'unauthenticated' });
     });
     it('routes an owner-bound ascent correction through its strict service without reparsing files', async () => {
         const edit = { activityId: 'leg', ascent: 75, expectedSourceFingerprint: 'a'.repeat(64), expectedCorrection: null };
@@ -98,7 +98,7 @@ describe('reprocessEvent', () => {
         hoisted.mockUpdateActivityAscent.mockResolvedValueOnce(saved);
 
         const result = await reprocessEvent({ auth: { uid: 'u1' }, app: { appId: 'app-id' },
-            data: { eventId: 'event-1', mode: 'correct_ascent', expectedOwner: 'u1', edit } } as any);
+            data: { eventId: 'event-1', mode: 'correct_ascent', expectedOwner: 'u1', edit } });
 
         expect(hoisted.mockUpdateActivityAscent).toHaveBeenCalledWith('u1', 'event-1', edit);
         expect(hoisted.mockReparseEventFromOriginalFiles).not.toHaveBeenCalled();
@@ -108,8 +108,8 @@ describe('reprocessEvent', () => {
         const request = { auth: { uid: 'u1' }, app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'correct_ascent', expectedOwner: 'other', edit: {} } };
 
-        await expect(reprocessEvent(request as any)).rejects.toMatchObject({ code: 'permission-denied' });
-        await expect(reprocessEvent({ ...request, data: { ...request.data, expectedOwner: 'u1', stats: {} } } as any))
+        await expect(reprocessEvent(request)).rejects.toMatchObject({ code: 'permission-denied' });
+        await expect(reprocessEvent({ ...request, data: { ...request.data, expectedOwner: 'u1', stats: {} } }))
             .rejects.toMatchObject({ code: 'invalid-argument' });
         expect(hoisted.mockUpdateActivityAscent).not.toHaveBeenCalled();
     });
@@ -122,11 +122,11 @@ describe('reprocessEvent', () => {
             data: { eventId: 'event-1', mode: 'correct_elevation', expectedOwner: 'u1', edit } };
 
         hoisted.mockUpdateActivityElevation.mockResolvedValueOnce(saved);
-        expect(await reprocessEvent(request as any)).toEqual({ eventId: 'event-1', mode: 'correct_elevation', status: 'completed', elevation: saved });
+        expect(await reprocessEvent(request)).toEqual({ eventId: 'event-1', mode: 'correct_elevation', status: 'completed', elevation: saved });
         expect(hoisted.mockUpdateActivityElevation).toHaveBeenCalledWith('u1', 'event-1', edit);
-        await expect(reprocessEvent({ ...request, data: { ...request.data, expectedOwner: 'other' } } as any))
+        await expect(reprocessEvent({ ...request, data: { ...request.data, expectedOwner: 'other' } }))
             .rejects.toMatchObject({ code: 'permission-denied' });
-        await expect(reprocessEvent({ ...request, data: { ...request.data, stats: {} } } as any))
+        await expect(reprocessEvent({ ...request, data: { ...request.data, stats: {} } }))
             .rejects.toMatchObject({ code: 'invalid-argument' });
         expect(hoisted.mockUpdateActivityElevation).toHaveBeenCalledOnce();
         expect(hoisted.mockReparseEventFromOriginalFiles).not.toHaveBeenCalled();
@@ -137,7 +137,7 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: undefined,
             data: { eventId: 'e1', mode: 'reimport' },
-        } as any)).rejects.toThrow('App Check verification failed.');
+        })).rejects.toThrow('App Check verification failed.');
     });
 
     it('should validate input', async () => {
@@ -145,13 +145,13 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: '', mode: 'reimport' },
-        } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+        })).rejects.toMatchObject({ code: 'invalid-argument' });
 
         await expect(reprocessEvent({
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: 'e1', mode: 'invalid' },
-        } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+        })).rejects.toMatchObject({ code: 'invalid-argument' });
     });
 
     it('should enforce ownership by reading user-scoped event path', async () => {
@@ -161,7 +161,7 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'reimport' },
-        } as any)).rejects.toMatchObject({ code: 'not-found' });
+        })).rejects.toMatchObject({ code: 'not-found' });
 
         expect(hoisted.mockDoc).toHaveBeenCalledWith('users/u1/events/event-1');
         expect(hoisted.mockReparseEventFromOriginalFiles).not.toHaveBeenCalled();
@@ -173,7 +173,7 @@ describe('reprocessEvent', () => {
             nonActivitySources: { sources: [{ path: 'private-path', md5: 'private-checksum' }] } });
 
         const result = await reprocessEvent({ auth: { uid: 'u1' }, app: { appId: 'app-id' },
-            data: { eventId: 'e1', mode: 'reimport' } } as any);
+            data: { eventId: 'e1', mode: 'reimport' } });
 
         expect(result).toMatchObject({ status: 'skipped', reason: 'ROUTE_SOURCE' });
         expect(result).not.toHaveProperty('nonActivitySources');
@@ -184,7 +184,7 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'reimport' },
-        } as any);
+        });
 
         expect(hoisted.mockReparseEventFromOriginalFiles).toHaveBeenCalledWith('u1', 'event-1', { mode: 'reimport' });
         expect(result).toEqual({
@@ -210,7 +210,7 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'reimport' },
-        } as any);
+        });
 
         expect(result.staleActivitiesDeleted).toBe(3);
     });
@@ -220,7 +220,7 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: 'event-2', mode: 'regenerate' },
-        } as any);
+        });
 
         expect(hoisted.mockReparseEventFromOriginalFiles).toHaveBeenCalledWith('u1', 'event-2', { mode: 'regenerate' });
         expect(result.mode).toBe('regenerate');
@@ -233,6 +233,6 @@ describe('reprocessEvent', () => {
             auth: { uid: 'u1' },
             app: { appId: 'app-id' },
             data: { eventId: 'event-1', mode: 'reimport' },
-        } as any)).rejects.toMatchObject({ code: 'internal' });
+        })).rejects.toMatchObject({ code: 'internal' });
     });
 });

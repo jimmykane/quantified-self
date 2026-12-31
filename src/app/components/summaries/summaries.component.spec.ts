@@ -4946,7 +4946,7 @@ describe('SummariesComponent', () => {
 
     const previousUser = component.user;
     const echoedUser = JSON.parse(JSON.stringify(previousUser));
-    component.user = echoedUser as any;
+    component.user = echoedUser;
     mockEventService.getEventSummariesBy.mockClear();
     buildDashboardTileViewModelsSpy.mockClear();
 

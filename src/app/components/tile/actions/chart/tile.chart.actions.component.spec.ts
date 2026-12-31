@@ -253,7 +253,7 @@ describe('TileChartActionsComponent', () => {
     const trigger = { restoreFocus: true, closeMenu: vi.fn() };
     (component as any).menuTrigger = trigger;
     component.order = 1;
-    component.openEditTile({ preventDefault, stopPropagation } as any);
+    component.openEditTile(Object.assign(new MouseEvent('click'), { preventDefault, stopPropagation }));
 
     expect(preventDefault).toHaveBeenCalledTimes(1);
     expect(stopPropagation).toHaveBeenCalledTimes(1);

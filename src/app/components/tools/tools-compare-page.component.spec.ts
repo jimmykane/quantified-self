@@ -42,7 +42,7 @@ import { BenchmarkReviewTagsDialogComponent } from '../benchmark/benchmark-revie
 import { AppBreakpoints } from '../../constants/breakpoints';
 import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
-import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 function makeComparisonEvent(id: string, overrides: {
   title?: string;
@@ -911,7 +911,7 @@ describe('ToolsComparePageComponent', () => {
     const input = requireTestElement(fixture.nativeElement.querySelector('input[type="file"]'), HTMLInputElement);
     expect(input.disabled).toBe(true);
 
-    const setupButton = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
+    const setupButton = (queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement))
       .find(button => button.textContent?.includes('Finish account setup') && !button.closest('[hidden]'));
 
     expect(setupButton).toBeTruthy();

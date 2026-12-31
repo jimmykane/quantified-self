@@ -65,7 +65,7 @@ class MockMatDialog {
 }
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 describe('PricingComponent', () => {
     let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -932,7 +932,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const allButtons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const allButtons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const chooseMonthlyButtons = allButtons.filter((button) => button.textContent?.includes('Choose Monthly'));
         const chooseYearlyButtons = allButtons.filter((button) => button.textContent?.includes('Choose Yearly'));
 
@@ -977,7 +977,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const allButtons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const allButtons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const cadenceButtons = allButtons.filter((button) => button.textContent?.includes('Choose Every 3 Months'));
 
         expect(cadenceButtons.length).toBe(1);
@@ -1551,7 +1551,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const buttons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const continueForFreeButton = buttons.find(button => button.textContent?.includes('Continue for Free')) ?? null;
 
         expect(continueForFreeButton).toBeTruthy();

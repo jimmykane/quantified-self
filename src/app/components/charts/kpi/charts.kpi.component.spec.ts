@@ -888,7 +888,7 @@ describe('ChartsKpiComponent', () => {
     const stopPropagation = vi.fn();
     component.infoTooltip = 'KPI info';
 
-    component.onInfoButtonClick({ stopPropagation } as unknown as MouseEvent);
+    component.onInfoButtonClick(Object.assign(new MouseEvent('click'), { stopPropagation }));
 
     expect(stopPropagation).toHaveBeenCalledTimes(1);
     expect(hapticsMock.selection).toHaveBeenCalledTimes(1);

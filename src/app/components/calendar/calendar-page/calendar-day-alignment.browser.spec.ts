@@ -7,12 +7,24 @@ import { waitFor, withAngularBrowser } from '../../../../../tools/angular-browse
 it('aligns Calendar navigation, day metrics and the Training preview at phone and desktop widths', async () => {
   await withAngularBrowser(new URL('./calendar-day-alignment.browser.ts', import.meta.url), 'app-calendar-day-alignment-browser',
     async ({ send, evaluate, url }) => {
-      const open = async (path: string, width: number, dark: boolean, ready: string) => {
+      const open = async (path: string, width: number, dark: boolean, ready: string, stableGutter = false) => {
         const mobile = width < 500;
         await send('Emulation.setDeviceMetricsOverride', { width, height: 900, mobile, deviceScaleFactor: 1 });
         await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 1 });
         await send('Page.navigate', { url: new URL(path, url).href });
         await waitFor(() => evaluate(ready), `${path} at ${width}px`);
+
+        if (stableGutter) {
+          // Compare the health grids at the same available width even when only the
+          // ready document is tall enough to need a classic desktop scrollbar.
+          await evaluate(`(() => {
+            const style = document.createElement('style');
+            style.textContent = 'html { overflow-y: scroll; scrollbar-gutter: stable; } html::-webkit-scrollbar { width: 15px; }';
+            document.head.append(style);
+            return true;
+          })()`);
+        }
+
         await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
         await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
       };
@@ -159,18 +171,18 @@ it('aligns Calendar navigation, day metrics and the Training preview at phone an
       }
 
       for (const width of [390, 600, 1280]) {
-        await open('/calendar/day/2026-12-28', width, width === 390, `!!document.querySelector('.calendar-day-context-health--full .calendar-day-context-metrics')`);
+        await open('/calendar/day/2026-12-28', width, width === 390, `!!document.querySelector('.calendar-day-context-health--full .calendar-day-context-metrics')`, true);
 
         const ready = await evaluate(`(() => {
           const grid = document.querySelector('.calendar-day-context-health--full .calendar-day-context-metrics');
-          return { columns: getComputedStyle(grid).gridTemplateColumns, count: grid.children.length };
+          return { columns: getComputedStyle(grid).gridTemplateColumns, count: grid.children.length, viewport: document.documentElement.clientWidth };
         })()`);
 
-        await open('/calendar/day/2026-12-28?holdHealth=1', width, width === 390, `!!document.querySelector('.calendar-day-context-loading-metrics')`);
+        await open('/calendar/day/2026-12-28?holdHealth=1', width, width === 390, `!!document.querySelector('.calendar-day-context-loading-metrics')`, true);
 
         const pending = await evaluate(`(() => {
           const grid = document.querySelector('.calendar-day-context-loading-metrics');
-          return { columns: getComputedStyle(grid).gridTemplateColumns, count: grid.children.length };
+          return { columns: getComputedStyle(grid).gridTemplateColumns, count: grid.children.length, viewport: document.documentElement.clientWidth };
         })()`);
 
         assert.deepEqual(pending, ready, `Loading and ready health grids match at ${width}px`);

@@ -451,7 +451,7 @@ describe('EChartsHostController', () => {
     loader.setOption.mockClear();
     width = 160;
     controller.scheduleResize(); frames.shift()!(0);
-    const patch = loader.setOption.mock.calls[0][1] as any;
+    const patch = loader.setOption.mock.calls[0][1];
     expect(Object.keys(patch)).toEqual(['series']);
     expect(patch.series[0].markLine.data[0].label).toMatchObject({ align: 'right', width: 100 });
     expect(loader.setOption).toHaveBeenCalledOnce();
@@ -476,7 +476,7 @@ describe('EChartsHostController', () => {
       yAxis: {}, series: [{ type: 'line', data: [] }] });
     loader.setOption.mockClear();
     finished!(); await Promise.resolve();
-    const patch = loader.setOption.mock.calls[0][1] as any;
+    const patch = loader.setOption.mock.calls[0][1];
     expect(Object.keys(patch)).toEqual(['series']);
     expect(patch.series[0].markLine.data[0].label.align).toBe('right');
     finished!(); await Promise.resolve();
@@ -602,7 +602,7 @@ describe('EChartsHostController', () => {
     });
     controller.setOption({ xAxis: { type: 'time', min: Date.UTC(2026, 8, 1), max: Date.UTC(2026, 8, 10) },
       yAxis: {}, series: [{ type: 'line', data: [] }] });
-    const rendered = loader.setOption.mock.calls[0][1] as any;
+    const rendered = loader.setOption.mock.calls[0][1];
     expect(rendered.series[1].markLine.data[0].tooltip).toMatchObject(
       buildDashboardEChartsTooltipChrome(buildDashboardEChartsStyleTokens(theme === 'dark', 320)));
     controller.dispose();
@@ -625,11 +625,11 @@ describe('EChartsHostController', () => {
     expect(context.reportRange).not.toHaveBeenCalled();
     await controller.init(document.createElement('div'), 'dark');
     controller.setOption({ xAxis: { type: 'category', data: ['Tue', 'Thu'] }, series: [{ type: 'line', data: [7, 8] }] });
-    const initial = loader.setOption.mock.calls.at(-1)![1] as any;
+    const initial = loader.setOption.mock.calls.at(-1)![1];
     expect(initial.series[1].markArea.data[0].map((edge: any) => edge.xAxis)).toEqual([0, 1]);
     loader.setOption.mockClear(); loader.resize.mockClear(); chart.dispatchAction.mockClear();
     controller.updateTimelineNotes({ ...context, notes: [{ ...context.notes[0], title: 'Updated' }] });
-    const patch = loader.setOption.mock.calls[0][1] as any;
+    const patch = loader.setOption.mock.calls[0][1];
     expect(Object.keys(patch)).toEqual(['series']);
     expect(patch.series).toHaveLength(1);
     expect(patch.series[0].markLine.data[0].tooltip.formatter()).toContain('Updated');
