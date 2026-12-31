@@ -1,8 +1,9 @@
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { ActivityIdentityConflictError, POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE } from '../shared/activity-identity-conflict';
 import { syntheticProviderFit, syntheticProviderTcx } from '../../test-utils/provider-summary-recording';
-import { authorizeProviderConflictToken, createProviderConflictReview } from './provider-conflict-capture';
-import type { QueueItemInterface } from './queue-item.interface';
+import { authorizeIndependentRecording, authorizeProviderConflictToken, createProviderConflictReview } from './provider-conflict-capture';
+import type { QueueItemInterface, SuuntoAppWorkoutQueueItemInterface } from './queue-item.interface';
+import { buildSuuntoHealthWebhookAccountBinding, getSuuntoHealthWebhookAccountBindingRef, SUUNTO_WEBHOOK_BINDING_AUTHORIZATION_SOURCES } from '../suunto/health-webhook-binding';
 
 const mocks = vi.hoisted(() => ({
   save: vi.fn(), file: vi.fn(), bucket: vi.fn(), snapshot: vi.fn(), warn: vi.fn(),
@@ -145,6 +146,117 @@ describe('provider conflict capture', () => {
       await capture();
       expect(mocks.save).toHaveBeenCalledTimes(scenario === 'active' || scenario === 'active projected account' ? 1 : 0);
     });
+
+  describe('Suunto accounts with distinct lifecycle generations', () => {
+    const suuntoRoot = { path: 'suuntoAppAccessTokens/owner' };
+    const tokenRef = { path: `${suuntoRoot.path}/tokens/account`, parent: { path: `${suuntoRoot.path}/tokens` } };
+    const suuntoMeta = { path: `users/owner/meta/${ServiceNames.SuuntoApp}` };
+    const suuntoToken = { serviceName: ServiceNames.SuuntoApp, userName: 'account', tokenCredentialGeneration: 'token-generation' };
+
+    const firestore = {
+      doc: (path: string) => ({ path }),
+      collection: (segment: string) => ({ doc: (id: string) => ({ path: `${segment}/${id}` }) }),
+    };
+
+    // SAFETY: This Firestore stub implements the document-reference builders used by the guard.
+    const db = firestore as Parameters<typeof getSuuntoHealthWebhookAccountBindingRef>[0];
+    const bindingRef = getSuuntoHealthWebhookAccountBindingRef(db, 'account', 'owner');
+
+    const binding = buildSuuntoHealthWebhookAccountBinding('owner', 'account', 'token-generation',
+      SUUNTO_WEBHOOK_BINDING_AUTHORIZATION_SOURCES.ProviderRefresh);
+
+    beforeEach(() => {
+      mocks.tokenRoot.mockReturnValue({
+        ...suuntoRoot, collection: (segment: string) => ({ path: `${suuntoRoot.path}/${segment}` }), firestore,
+      });
+      results.set(suuntoRoot.path, { activeOAuthCredentialGeneration: 'root-generation' });
+      results.set(tokenRef.path, { ...suuntoToken });
+      results.set(suuntoMeta.path, { connectionState: 'connected', connectionAccounts: [{ providerUserId: 'account' }] });
+      results.set(bindingRef.path, { ...binding });
+    });
+
+    function authorizeSuunto() {
+      return authorizeProviderConflictToken('owner', ServiceNames.SuuntoApp, 'account', 'userName',
+        // SAFETY: The guard only consumes the snapshot ID, reference path and credential data.
+        { id: 'account', ref: tokenRef, data: () => suuntoToken } as Parameters<typeof authorizeProviderConflictToken>[4]);
+    }
+
+    it('permits a current verified binding for independent recording authorization and conflict capture', async () => {
+      const live = { id: 'synthetic-job', firebaseUserID: 'owner', dateCreated: 1_000, processed: false,
+        retryCount: 0, dispatchedToCloudTask: null, userName: 'account', workoutID: 'workout' } satisfies SuuntoAppWorkoutQueueItemInterface;
+
+      const suuntoQueueRef = { path: 'suuntoAppWorkoutQueue/synthetic-job' };
+      results.set(suuntoQueueRef.path, live);
+
+      // SAFETY: The mock transaction only needs the reference path to resolve the queued payload.
+      const authorize = authorizeIndependentRecording({ ...live, ref: suuntoQueueRef as QueueItemInterface['ref'] }, 'owner', authorizeSuunto(),
+        current => current.userName === live.userName && current.workoutID === live.workoutID);
+
+      await expect(mocks.runTransaction(tx => authorize(db, tx))).resolves.toBeUndefined();
+      results.delete(suuntoQueueRef.path);
+      const { capture } = prepare('fit', vi.fn(authorizeSuunto()));
+      await capture();
+      expect(mocks.save).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      'missing binding', 'stale binding', 'foreign binding owner', 'wrong binding provider', 'invalid binding schema',
+      'missing root', 'malformed root generation', 'replaced token', 'missing token', 'disconnected account',
+      'wrong projected account', 'disconnect pending', 'explicit disconnect',
+    ])('denies a mismatched root and token with %s', async scenario => {
+      if (scenario === 'missing binding') results.delete(bindingRef.path);
+
+      if (scenario === 'stale binding') results.get(bindingRef.path)!.tokenCredentialGeneration = 'older-token';
+
+      if (scenario === 'foreign binding owner') results.get(bindingRef.path)!.userID = 'other-owner';
+
+      if (scenario === 'wrong binding provider') results.set(bindingRef.path, {
+        ...buildSuuntoHealthWebhookAccountBinding('owner', 'another-account', 'token-generation',
+          SUUNTO_WEBHOOK_BINDING_AUTHORIZATION_SOURCES.ProviderRefresh),
+      });
+
+      if (scenario === 'invalid binding schema') results.get(bindingRef.path)!.schemaVersion = 2;
+
+      if (scenario === 'missing root') results.delete(suuntoRoot.path);
+
+      if (scenario === 'malformed root generation') results.get(suuntoRoot.path)!.activeOAuthCredentialGeneration = ' ';
+
+      if (scenario === 'replaced token') results.get(tokenRef.path)!.tokenCredentialGeneration = 'other-token';
+
+      if (scenario === 'missing token') results.delete(tokenRef.path);
+
+      if (scenario === 'disconnected account') results.get(suuntoMeta.path)!.connectionState = 'reconnect_required';
+
+      if (scenario === 'wrong projected account') results.get(suuntoMeta.path)!.connectionAccounts = [{ providerUserId: 'other-account' }];
+
+      if (scenario === 'disconnect pending') results.get(suuntoRoot.path)!.disconnectState = 'disconnect_pending';
+
+      if (scenario === 'explicit disconnect') results.get(suuntoRoot.path)!.disconnectOperationGeneration = 'operation';
+
+      await expect(mocks.runTransaction(authorizeSuunto())).resolves.toBe(false);
+    });
+
+    it('keeps the existing matched-generation authorization path without an extra binding read', async () => {
+      results.set(suuntoRoot.path, { activeOAuthCredentialGeneration: suuntoToken.tokenCredentialGeneration });
+      results.delete(bindingRef.path);
+      await expect(mocks.runTransaction(authorizeSuunto())).resolves.toBe(true);
+      expect(mocks.snapshot).not.toHaveBeenCalledWith(bindingRef);
+    });
+  });
+
+  it.each([ServiceNames.GarminAPI, ServiceNames.COROSAPI])('requires matching root and token generations for %s', async service => {
+    const providerField = service === ServiceNames.GarminAPI ? 'userID' : 'openId';
+    const providerToken = { serviceName: service, [providerField]: 'account', tokenCredentialGeneration: 'token-generation' };
+    results.set(root.path, { activeOAuthCredentialGeneration: 'other-generation' });
+    results.set(accountRef.path, providerToken);
+    results.set(`users/owner/meta/${service}`, { connectionState: 'connected', providerUserId: 'account' });
+
+    const authorize = authorizeProviderConflictToken('owner', service, 'account', providerField,
+      // SAFETY: The mismatch guard uses only the snapshot reference path and credential data.
+      { ref: accountRef, data: () => providerToken } as Parameters<typeof authorizeProviderConflictToken>[4]);
+
+    await expect(mocks.runTransaction(authorize)).resolves.toBe(false);
+  });
 
   it('absorbs duplicate creation and keeps a storage failure separate from the durable review', async () => {
     const { capture, review } = prepare();

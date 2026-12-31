@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
-import type { ServiceNames } from '@sports-alliance/sports-lib';
-import { isServiceUnavailableForSyncConnection, serviceConnectionAccountsFromMeta } from '../../../shared/service-connection';
+import { ServiceNames } from '@sports-alliance/sports-lib';
+import { isServiceUnavailableForSyncConnection, SERVICE_CONNECTION_STATES, serviceConnectionAccountsFromMeta } from '../../../shared/service-connection';
 import { assertHistoryWrite } from '../connection-history/context';
 import { saveDebugCaptureIfAbsent } from '../debug-utils';
 import { isServiceDisconnectPendingData } from '../service-disconnect-pending-state';
@@ -10,7 +11,8 @@ import { doesServiceDisconnectOperationPermitTokenUse, getServiceTokenRootDocume
 import { POSSIBLE_DUPLICATE_SUMMARY, POSSIBLE_DUPLICATE_SUMMARY_MESSAGE, type ActivityIdentityConflictError } from '../shared/activity-identity-conflict';
 import type { ProviderWorkoutConflictSource } from '../shared/provider-summary-conflict';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
-import { doesOAuthCredentialGenerationAuthorizeToken } from '../token-refresh-coordinator';
+import { ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD, doesOAuthCredentialGenerationAuthorizeToken } from '../token-refresh-coordinator';
+import { doesSuuntoHealthWebhookBindingMatch, getSuuntoHealthWebhookAccountBindingRef, parseSuuntoHealthWebhookAccountBinding } from '../suunto/health-webhook-binding';
 import type { QueueItemInterface } from './queue-item.interface';
 import { ProviderImportInProgressError } from '../shared/provider-import-duplicate';
 
@@ -104,16 +106,31 @@ export function authorizeProviderConflictToken(
     const data = token.data();
     const connection = meta.data();
     const original = usedToken.data();
+    const tokenGeneration = z.string().trim().min(1).safeParse(data?.tokenCredentialGeneration);
 
-    return !!data && data.serviceName === service && data[providerIdField] === providerUserId
-      && !isServiceUnavailableForSyncConnection(connection) && !isServiceDisconnectPendingData(rootData)
-      && doesServiceDisconnectOperationPermitTokenUse(rootData, undefined)
-      && (!connection?.providerUserId || connection.providerUserId === providerUserId)
-      && (!Array.isArray(connection?.connectionAccounts)
-        || serviceConnectionAccountsFromMeta(connection).some(account => account?.providerUserId === providerUserId))
-      && doesOAuthCredentialGenerationAuthorizeToken(rootData, data.tokenCredentialGeneration)
-      && data.tokenCredentialGeneration === original.tokenCredentialGeneration
-      && ((typeof data.tokenCredentialGeneration === 'string' && data.tokenCredentialGeneration.trim().length > 0)
-        || (Number.isFinite(data.dateCreated) && data.dateCreated === original.dateCreated));
+    if (!data || data.serviceName !== service || data[providerIdField] !== providerUserId
+      || isServiceUnavailableForSyncConnection(connection) || isServiceDisconnectPendingData(rootData)
+      || !doesServiceDisconnectOperationPermitTokenUse(rootData, undefined)
+      || (connection?.providerUserId && connection.providerUserId !== providerUserId)
+      || (Array.isArray(connection?.connectionAccounts)
+        && !serviceConnectionAccountsFromMeta(connection).some(account => account?.providerUserId === providerUserId))
+      || data.tokenCredentialGeneration !== original.tokenCredentialGeneration
+      || (!tokenGeneration.success && (!Number.isFinite(data.dateCreated) || data.dateCreated !== original.dateCreated))) return false;
+
+    if (doesOAuthCredentialGenerationAuthorizeToken(rootData, data.tokenCredentialGeneration)) return true;
+
+    // Verified legacy Suunto connections can have distinct root and token generations.
+    // The existing provider-authorized account binding proves the exact token still owns this account.
+    const rootGeneration = z.string().trim().min(1).max(128).safeParse(rootData?.[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD]);
+
+    if (service !== ServiceNames.SuuntoApp || connection?.connectionState !== SERVICE_CONNECTION_STATES.Connected
+      || providerIdField !== 'userName' || usedToken.id !== providerUserId || !providerUserId || providerUserId !== providerUserId.trim()
+      || !rootGeneration.success || rootGeneration.data !== rootData?.[ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD]
+      || !tokenGeneration.success || tokenGeneration.data !== data.tokenCredentialGeneration) return false;
+
+    const bindingRef = getSuuntoHealthWebhookAccountBindingRef(rootRef.firestore, providerUserId, uid);
+    const binding = parseSuuntoHealthWebhookAccountBinding((await transaction.get(bindingRef)).data());
+
+    return doesSuuntoHealthWebhookBindingMatch(binding, uid, providerUserId, tokenGeneration.data);
   };
 }

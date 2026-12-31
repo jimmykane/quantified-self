@@ -678,6 +678,70 @@ describe('Garmin Health API summary mapping', () => {
       expect(JSON.stringify(caught).length).toBeLessThan(600);
     });
 
+    it.each([
+      [-2, 'out_of_range', 'number', -2, 'included'],
+      [-1, 'out_of_range', 'number', -1, 'included'],
+      [101, 'out_of_range', 'number', 101, 'included'],
+      [50.5, 'not_integer', 'number', 50.5, 'included'],
+      [1_000_001, 'out_of_range', 'number', null, 'outside_diagnostic_range'],
+      [Number.NaN, 'non_finite', 'number', null, 'non_finite'],
+      [Number.POSITIVE_INFINITY, 'non_finite', 'number', null, 'non_finite'],
+      [secret, 'invalid_type', 'string', null, 'non_numeric'],
+      [{ callbackURL: secret }, 'invalid_type', 'object', null, 'non_numeric'],
+    ])('diagnoses rejected Daily maximum stress (%#)', (value, reason, valueType, numericValue, valueDisposition) => {
+      let caught: unknown;
+
+      try {
+        map('dailies', [
+          { ...interval, steps: 10 },
+          { ...interval, maxStressLevel: value, averageStressLevel: 20, accessToken: secret },
+        ]);
+      } catch (error) {
+        caught = error;
+      }
+
+      if (!(caught instanceof GarminHealthValidationError)) throw new Error('Expected maximum stress validation to fail.');
+
+      expect(caught.message).toBe('maxStressLevel is outside the supported numeric range.');
+      expect(caught.diagnostic).toEqual({
+        summaryType: 'dailies', summaryIndex: 1, field: 'maxStressLevel', reason,
+        valueType, numericValue, valueDisposition, sampleOffsetSeconds: null,
+      });
+      expect(JSON.stringify(caught)).not.toContain(secret);
+      expect(JSON.stringify(caught).length).toBeLessThan(600);
+    });
+
+    it.each([undefined, null, 0, 1, 100])('preserves accepted Daily maximum stress values (%s)', value => {
+      const [result] = map('dailies', [{ ...interval, steps: 10, maxStressLevel: value }]);
+      const maximum = result.input.metrics.find(metric => metric.native?.metric === 'maxStressLevel');
+
+      if (value === undefined || value === null) expect(maximum).toBeUndefined();
+      else expect(maximum?.canonical?.value).toBe(value);
+    });
+
+    it('imports the complete Daily callback when a later summary reports zero maximum stress', () => {
+      const results = map('dailies', [
+        { ...interval, steps: 10, maxStressLevel: 20 },
+        { ...interval, summaryId: 'zero-maximum-stress', calendarDate: '2025-10-10',
+          startTimeInSeconds: interval.startTimeInSeconds + 86_400, steps: 123, averageStressLevel: 0, maxStressLevel: 0 },
+      ]);
+
+      expect(results).toHaveLength(2);
+      expect(results[0].input.metrics).toEqual(expect.arrayContaining([
+        expect.objectContaining({ metricId: HEALTH_METRIC_IDS.Steps, canonical: { value: 10, unit: HEALTH_UNITS.Count } }),
+        expect.objectContaining({ metricId: HEALTH_METRIC_IDS.StressLevel, semanticVariant: 'daily_maximum',
+          canonical: { value: 20, unit: HEALTH_UNITS.Score } }),
+      ]));
+      expect(results[1].input.metrics).toEqual(expect.arrayContaining([
+        expect.objectContaining({ metricId: HEALTH_METRIC_IDS.Steps, canonical: { value: 123, unit: HEALTH_UNITS.Count } }),
+        expect.objectContaining({ metricId: HEALTH_METRIC_IDS.StressLevel, semanticVariant: 'daily_maximum',
+          native: expect.objectContaining({ metric: 'maxStressLevel', value: 0 }),
+          canonical: { value: 0, unit: HEALTH_UNITS.Score } }),
+        expect.objectContaining({ metricId: HEALTH_METRIC_IDS.StressState, semanticVariant: 'daily_average_availability',
+          native: expect.objectContaining({ metric: 'averageStressLevel', value: '0' }) }),
+      ]));
+    });
+
     it.each([-0.5, -4.5])('identifies the first unsupported Stress point (%s)', value => {
       let caught: unknown;
 
