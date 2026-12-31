@@ -194,7 +194,7 @@ describe('daily workout context', () => {
     });
 
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read as never,
+      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read,
       request: { targetDate: '2026-09-26', hypotheticalWithoutPlan: true, noAdditionalWorkoutToday: true } });
 
     expect(result.localDate).toBe('2026-09-25');
@@ -237,7 +237,7 @@ describe('daily workout context', () => {
     });
 
     const result = await collectDailyWorkoutContext({ now: new Date('2026-10-24T12:00:00Z'), timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: state !== 'disabled', read: read as never,
+      timelineNotesEnabled: false, trainingPlansEnabled: state !== 'disabled', read: read,
       request: { targetDate: state === 'gap' ? '2026-10-26' : '2026-10-25', hypotheticalWithoutPlan: false, noAdditionalWorkoutToday: false } });
 
     expect(result.plannedWorkouts.phaseContext?.status).toBe(state === 'known' ? 'known' : state === 'gap' ? 'none' : state === 'disabled' ? undefined : 'unavailable');
@@ -271,7 +271,7 @@ describe('daily workout context', () => {
       ? { metricKind: args.metricKind, payload: {} } : base(name, args));
 
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'UTC',
-      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read as never,
+      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read,
       request: { targetDate: '2027-12-31', hypotheticalWithoutPlan: false, noAdditionalWorkoutToday: false } });
 
     expect(read).toHaveBeenCalledWith('query_timeline_notes', expect.objectContaining({
@@ -346,7 +346,7 @@ describe('daily workout context', () => {
         : base(name, args));
 
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read as never });
+      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read });
 
     expect(read.mock.calls.map(([name]) => name)).not.toContain('query_timeline_notes');
     expect(read.mock.calls.map(([name]) => name)).not.toContain('query_planned_workouts_by_date');
@@ -361,7 +361,7 @@ describe('daily workout context', () => {
       name === 'get_training_metric' ? { metricKind: args.metricKind, payload: {} } : base(name, args));
 
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read as never });
+      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read });
 
     result.activitiesToday.scanComplete = false;
     result.timelineNotes.scanComplete = false;
@@ -388,7 +388,7 @@ describe('daily workout context', () => {
           : base(name, args));
 
     await expect(collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: true, read: read as never }))
+      timelineNotesEnabled: false, trainingPlansEnabled: true, read: read }))
       .rejects.toThrow('incomplete planned workout completion evidence');
   });
 
@@ -410,7 +410,7 @@ describe('daily workout context', () => {
     });
 
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read as never });
+      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read });
 
     expect(result.timelineNotes.scanComplete).toBe(true);
     expect(result.timelineNotes.notes.map(note => note.status)).toEqual(['ended', 'ongoing']);
@@ -426,7 +426,7 @@ describe('daily workout context', () => {
       : base(name, args));
 
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read as never });
+      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read });
 
     expect(result.trainingSnapshots).toMatchObject({ form: null, rampRate: null,
       trainingSummary: null });

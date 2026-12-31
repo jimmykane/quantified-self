@@ -81,7 +81,7 @@ describe('importRouteToGarminAPI', () => {
     await expect(importRouteToGarminAPI(request({
       file: 'cm91dGUtc291cmNl',
       filename: 'route.gpx',
-    }) as never)).resolves.toEqual({ status: 'success', providerRouteId: 'course-1' });
+    }))).resolves.toEqual({ status: 'success', providerRouteId: 'course-1' });
 
     expect(mocks.getManualRouteInputFormat).toHaveBeenCalledWith('route.gpx', 'Garmin');
     expect(mocks.parseManualRouteUpload).toHaveBeenCalledWith(Buffer.from('route-source'), 'gpx');
@@ -103,7 +103,7 @@ describe('importRouteToGarminAPI', () => {
     await expect(importRouteToGarminAPI({
       auth: { uid: 'private-user' },
       data: { file: 'private-payload', filename: 'private.fit' },
-    } as never)).rejects.toBe(error);
+    })).rejects.toBe(error);
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[importRouteToGarminAPI] File rejected.', {
       reason, httpStatus: 400,
@@ -116,7 +116,7 @@ describe('importRouteToGarminAPI', () => {
     const error = new HttpsError('invalid-argument', 'File content is not valid base64.');
     mocks.decodeManualRouteUpload.mockImplementationOnce(() => { throw error; });
 
-    await expect(importRouteToGarminAPI(request({ file: 'not base64!', filename: 'route.fit' }) as never))
+    await expect(importRouteToGarminAPI(request({ file: 'not base64!', filename: 'route.fit' })))
       .rejects.toBe(error);
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[importRouteToGarminAPI] File rejected.', {
@@ -131,7 +131,7 @@ describe('importRouteToGarminAPI', () => {
     mocks.parseManualRouteUpload.mockRejectedValueOnce(error);
     vi.mocked(logger.warn).mockImplementationOnce(() => { throw new Error('Logger unavailable'); });
 
-    await expect(importRouteToGarminAPI(request({ file: 'AQID', filename: 'route.fit' }) as never))
+    await expect(importRouteToGarminAPI(request({ file: 'AQID', filename: 'route.fit' })))
       .rejects.toBe(error);
     expect(mocks.uploadManualRouteToGarminConnect).not.toHaveBeenCalled();
   });
@@ -142,7 +142,7 @@ describe('importRouteToGarminAPI', () => {
     await expect(importRouteToGarminAPI(request({
       file: 'cm91dGUtc291cmNl',
       filename: 'route.gpx',
-    }) as never)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'Garmin disconnect is pending.',
     });
@@ -167,7 +167,7 @@ describe('importRouteToGarminAPI', () => {
     await expect(importRouteToGarminAPI(request({
       file: 'cm91dGUtc291cmNl',
       filename: 'route.gpx',
-    }) as never)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'Garmin did not confirm whether the course was created. Check Garmin Connect before trying again.',
     });
@@ -188,7 +188,7 @@ describe('importRouteToGarminAPI', () => {
     await expect(importRouteToGarminAPI(request({
       file: 'cm91dGUtc291cmNl',
       filename: 'route.gpx',
-    }) as never)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'resource-exhausted',
     });
   });
@@ -202,7 +202,7 @@ describe('importRouteToGarminAPI', () => {
     await expect(importRouteToGarminAPI(request({
       file: 'cm91dGUtc291cmNl',
       filename: 'route.gpx',
-    }) as never)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'unavailable',
       message: 'Could not send route to Garmin. Please retry.',
     });

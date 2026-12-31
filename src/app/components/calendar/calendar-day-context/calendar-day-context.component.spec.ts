@@ -296,7 +296,7 @@ describe('CalendarDayContextComponent', () => {
     ] }).compileComponents();
     const fixture = TestBed.createComponent(CalendarDayContextComponent);
     fixture.componentRef.setInput('data', { ...data('2026-10-25'), scheduleSource: () => ({ state: { activePlanId: 'plan' },
-      plans: [{ id: 'plan', name: 'Autumn', lifecycle: 'active', restDays: ['2026-10-25'] }] }) as never });
+      plans: [{ id: 'plan', name: 'Autumn', lifecycle: 'active', restDays: ['2026-10-25'] }] }) });
     fixture.componentRef.setInput('calmMonth', true); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.componentInstance.dashboardDayIsEmpty()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Rest day'); expect(haptics.selection).not.toHaveBeenCalled();
@@ -333,7 +333,7 @@ describe('CalendarDayContextComponent', () => {
     fixture.componentRef.setInput('data', { ...data('2026-10-25'), calendarReturn, scheduleSource: () => ({
       state: { activePlanId: hasPhase ? 'plan' : null }, plans: hasPhase ? [{ id: 'plan', name: 'Autumn', lifecycle: 'active',
         phases: { version: 1, items: [{ id: 'base', name: 'Base', startLocalDate: '2026-10-24', endLocalDate: '2026-10-25', description: 'Phase-only day' }] } }] : [],
-    }) as never });
+    }) });
 
     if (surface === 'dashboard') fixture.componentRef.setInput('dashboardTile', true);
 

@@ -314,7 +314,7 @@ describe('AppUserSettingsQueryService', () => {
 
             for (const metricSources of [{ sleep: '["suunto","account"]' }, { unknown: 'health-series-0123456789abcdef' }, null]) {
                 await expect(service.updateHealthWorkspacePreferences('test-uid', {
-                    metric: 'sleep', range: '30d', metricSources: metricSources as never,
+                    metric: 'sleep', range: '30d', metricSources: metricSources,
                 })).rejects.toThrow('opaque Health metric');
             }
 
@@ -341,7 +341,7 @@ describe('AppUserSettingsQueryService', () => {
 
             for (const highlightSources of [{ heart_rate: 'raw-account-id' }, { unknown: 'health-series-0123456789abcdef' }, null]) {
                 await expect(service.updateHealthWorkspacePreferences('test-uid', {
-                    metric: 'sleep', range: '30d', highlightSources: highlightSources as never,
+                    metric: 'sleep', range: '30d', highlightSources: highlightSources,
                 })).rejects.toThrow('opaque Health highlight');
             }
 

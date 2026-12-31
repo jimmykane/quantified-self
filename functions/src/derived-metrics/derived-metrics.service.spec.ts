@@ -3721,7 +3721,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             }),
         ];
 
-        const joined = joinTrainingActivitySources(activities as never, events as never, {
+        const joined = joinTrainingActivitySources(activities, events, {
             includeUnclassified: true,
         });
 
@@ -4546,8 +4546,8 @@ describe('training explanation and durability metrics', () => {
             activityDoc('merged-child', 'merged', { startDate: currentDayMs, type: ActivityTypes.Running, stats: {} }),
         ];
 
-        const activities = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
-        const result = buildTrainingExplanationMetricPayload(eventDocs as never, activities, nowMs);
+        const activities = joinTrainingActivitySources(activityDocs, eventDocs);
+        const result = buildTrainingExplanationMetricPayload(eventDocs, activities, nowMs);
 
         expect(result.sourceEventCount).toBe(4);
         expect(result.payload.current).toMatchObject({
@@ -4598,7 +4598,7 @@ describe('training explanation and durability metrics', () => {
         }));
 
         const result = buildTrainingExplanationMetricPayload(
-            events as never, joinTrainingActivitySources(activities as never, events as never), nowMs,
+            events, joinTrainingActivitySources(activities, events), nowMs,
         );
 
         expect(result.payload.current).toMatchObject({
@@ -4631,8 +4631,8 @@ describe('training explanation and durability metrics', () => {
         ];
 
         const result = buildTrainingExplanationMetricPayload(
-            events as never,
-            joinTrainingActivitySources(activities as never, events as never),
+            events,
+            joinTrainingActivitySources(activities, events),
             nowMs,
         );
 
@@ -5099,11 +5099,11 @@ describe('activity-level Training sources and swimming performance', () => {
                 startDate, type: sport, stats: { [DataDuration.type]: 6_000, 'Training Stress Score': 90 },
             })];
 
-            const activities = joinTrainingActivitySources(docs as never, events as never);
+            const activities = joinTrainingActivitySources(docs, events);
             const summary = buildTrainingSummaryMetricPayload(activities, nowMs);
             expect(summary.sourceEventCount).toBe(0);
             expect(summary.payload.disciplines.every(item => item.current28d.activityCount === 0)).toBe(true);
-            expect(buildTrainingExplanationMetricPayload(events as never, activities, nowMs).payload.current)
+            expect(buildTrainingExplanationMetricPayload(events, activities, nowMs).payload.current)
                 .toMatchObject({ parentTrainingStressScore: 90, childTrainingStressScore: 90 });
             expect(activities[0].activityData).toMatchObject({ type: sport, stats: { 'Training Stress Score': 90 } });
         });
@@ -5134,11 +5134,11 @@ describe('activity-level Training sources and swimming performance', () => {
             activityDoc('merged-child', 'merged', { startDate, type: ActivityTypes.Cycling, stats: {} }),
         ];
 
-        const activities = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+        const activities = joinTrainingActivitySources(activityDocs, eventDocs);
 
         const classifiedActivities = joinTrainingActivitySources(
-            activityDocs as never,
-            eventDocs as never,
+            activityDocs,
+            eventDocs,
             { includeUnclassified: false },
         );
 
@@ -5211,7 +5211,7 @@ describe('activity-level Training sources and swimming performance', () => {
             stats: {},
         })];
 
-        const sources = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+        const sources = joinTrainingActivitySources(activityDocs, eventDocs);
 
         expect(sources[0].startMs).toBe(startDate);
         expect(sources[0]).not.toHaveProperty('metricData');
@@ -5219,7 +5219,7 @@ describe('activity-level Training sources and swimming performance', () => {
         expect(buildTrainingSummaryMetricPayload(sources, Date.UTC(2026, 6, 14)).payload.disciplines[0].current28d)
             .toMatchObject({ activityCount: 1, durationSeconds: 0 });
         expect(buildTrainingExplanationMetricPayload(
-            eventDocs as never,
+            eventDocs,
             sources,
             Date.UTC(2026, 6, 14),
         ).payload.current).toMatchObject({
@@ -5249,7 +5249,7 @@ describe('activity-level Training sources and swimming performance', () => {
             stats: { [DataFTP.type]: 222 },
         })];
 
-        const sources = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+        const sources = joinTrainingActivitySources(activityDocs, eventDocs);
         const capacity = buildTrainingCapacityMetricPayload(sources, nowMs);
 
         expect(sources[0].activityData).not.toHaveProperty('sourceServiceName');
@@ -5305,7 +5305,7 @@ describe('activity-level Training sources and swimming performance', () => {
         ];
 
         const result = buildTrainingSwimPerformanceMetricPayload(
-            joinTrainingActivitySources(activities as never, events as never),
+            joinTrainingActivitySources(activities, events),
             nowMs,
         );
 
@@ -5372,7 +5372,7 @@ describe('activity-level Training sources and swimming performance', () => {
             }),
         ];
 
-        const joined = joinTrainingActivitySources(activities as never, events as never);
+        const joined = joinTrainingActivitySources(activities, events);
 
         const result = buildTrainingBuildComparisonMetricPayload(joined, {
             trainingSettings: {
@@ -6379,7 +6379,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
 
         await writeDerivedMetricSnapshotsReady('user-1', [DERIVED_METRIC_KINDS.Form,
             DERIVED_METRIC_KINDS.Acwr, DERIVED_METRIC_KINDS.MonotonyStrain, DERIVED_METRIC_KINDS.TrainingSummary],
-        { formDocs: sources as never, trainingActivities: buildTrainingActivitySources(sources), recoveryNowDocs: [] },
+        { formDocs: sources, trainingActivities: buildTrainingActivitySources(sources), recoveryNowDocs: [] },
         { buildAtMs: nowMs });
         expect(findPersistedPayload(DERIVED_METRIC_KINDS.Form).payload).toMatchObject({ dailyLoads: [
             { dayMs: Date.UTC(2026, 0, 3), load: 7.6, activityCount: 2 },

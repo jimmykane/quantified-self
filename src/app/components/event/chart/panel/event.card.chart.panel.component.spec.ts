@@ -1810,7 +1810,7 @@ describe('EventCardChartPanelComponent', () => {
 
     const panelElement = component.panelRoot.nativeElement as HTMLElement & { requestFullscreen: ReturnType<typeof vi.fn> };
     const requestFullscreenSpy = vi.spyOn(panelElement, 'requestFullscreen');
-    const exitFullscreenSpy = vi.spyOn(document, 'exitFullscreen' as never);
+    const exitFullscreenSpy = vi.spyOn(document, 'exitFullscreen');
 
     await component.onFullscreenToggle();
     expect(requestFullscreenSpy).toHaveBeenCalledTimes(1);

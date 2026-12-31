@@ -14,7 +14,7 @@ describe('Combined event details draft', () => {
   });
   it('rejects unrelated event fields and invalid rating writes', () => {
     for (const changes of [{ streams: { before: [], after: [] } }, { rpe: { before: 5, after: 11 } },
-      { feeling: { before: 2, after: 2.5 } }]) expect(() => eventDetailsWritePatch({}, changes as never)).toThrow();
+      { feeling: { before: 2, after: 2.5 } }]) expect(() => eventDetailsWritePatch({}, changes)).toThrow();
   });
   it.each([undefined, { distanceUnits: [DistanceUnits.Miles] }])('uses canonical metric options and preserves zero/fractional RPE with %j', settings => {
     const options = feedbackOptions('rpe', 2.5, settings as never);
