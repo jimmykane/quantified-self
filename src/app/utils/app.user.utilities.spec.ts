@@ -471,7 +471,7 @@ describe('AppUserUtilities', () => {
             expect(defaultMap.eventFilters).toEqual({ range: '90d', activityTypes: [] });
             expect(dashboardTiles.filter(tile => !isDashboardSpecialChartType(tile.chartType))).toHaveLength(1);
             expect(dashboardTiles[0].eventFilters).toEqual({ range: '90d', activityTypes: [] });
-            const powerCurveTile = dashboardTiles.find(tile => tile.chartType === DASHBOARD_POWER_CURVE_CHART_TYPE) as any;
+            const powerCurveTile = dashboardTiles.find(tile => tile.chartType === DASHBOARD_POWER_CURVE_CHART_TYPE);
             expect(powerCurveTile).toBeUndefined();
         });
 

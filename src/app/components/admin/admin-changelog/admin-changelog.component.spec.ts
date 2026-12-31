@@ -132,7 +132,7 @@ describe('AdminChangelogComponent', () => {
         await component.save();
 
         expect(whatsNewServiceSpy.createChangelog).toHaveBeenCalled();
-        const args = (whatsNewServiceSpy.createChangelog as any).mock.calls[0][0];
+        const args = (whatsNewServiceSpy.createChangelog).mock.calls[0][0];
         expect(args.title).toBe('New Feature');
         expect(component.saving).toBe(false);
         expect(component.isNew).toBe(false); // Should reset

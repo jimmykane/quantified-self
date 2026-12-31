@@ -1,3 +1,4 @@
+import type { CallableHandlerContext } from '../../shared/callable-policy';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import { isAndroidProviderTicket } from '../../../../shared/android-provider-return';
@@ -164,12 +165,7 @@ export const deauthorizeWahooAPI = onCall({
  * providerUserId was added. It returns only the Wahoo account ID, never an
  * OAuth credential.
  */
-export const getWahooAPIConnectionAccount = onCall({
-  region: FUNCTIONS_MANIFEST.getWahooAPIConnectionAccount.region,
-  cors: ALLOWED_CORS_ORIGINS,
-  memory: '256MiB',
-  maxInstances: 10,
-}, async (request): Promise<{ providerUserId: string | null }> => {
+export async function handleGetWahooAPIConnectionAccount(request: CallableHandlerContext): Promise<{ providerUserId: string | null }> {
   enforceAppCheck(request);
 
   if (!request.auth) throw new HttpsError('unauthenticated', 'User must be authenticated.');
@@ -186,4 +182,11 @@ export const getWahooAPIConnectionAccount = onCall({
   } catch {
     return { providerUserId: null };
   }
-});
+}
+
+export const getWahooAPIConnectionAccount = onCall({
+  region: FUNCTIONS_MANIFEST.getWahooAPIConnectionAccount.region,
+  cors: ALLOWED_CORS_ORIGINS,
+  memory: '256MiB',
+  maxInstances: 10,
+}, handleGetWahooAPIConnectionAccount);

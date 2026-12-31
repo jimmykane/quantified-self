@@ -168,17 +168,13 @@ vi.mock('firebase-admin', () => {
 import {
     createSuuntoRouteUploadContext,
     exportSuuntoRouteAsGPX,
-    importRouteToSuuntoApp,
+    handleImportRouteToSuuntoApp as importRouteToSuuntoApp,
     listSuuntoRoutes,
     uploadGPXRouteToSuuntoApp,
 } from './routes';
 
 // Helper to create mock request
-function createMockRequest(overrides: Partial<{
-    auth: { uid: string } | null;
-    app: object | null;
-    data: any;
-}> = {}) {
+function createMockRequest(overrides: Partial<Parameters<typeof importRouteToSuuntoApp>[0]> = {}) {
     return {
         auth: overrides.auth !== undefined ? overrides.auth : { uid: 'test-user-id' },
         app: overrides.app !== undefined ? overrides.app : { appId: 'test-app' },
@@ -262,7 +258,7 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: compressedBase64 }
         });
 
-        const result = await importRouteToSuuntoApp(request as any);
+        const result = await importRouteToSuuntoApp(request);
 
         expect(utilsMocks.hasProAccess).toHaveBeenCalledWith('test-user-id');
         expect(requestMocks.post).toHaveBeenCalled();
@@ -346,7 +342,7 @@ describe('importRouteToSuuntoApp', () => {
                 file: Buffer.from(gpxContent).toString('base64'),
                 filename: 'route.gpx',
             },
-        }) as any)).resolves.toEqual({ status: 'success' });
+        }))).resolves.toEqual({ status: 'success' });
 
         expect(requestMocks.post).toHaveBeenCalledWith(expect.objectContaining({
             body: expect.stringContaining('<rtept lat="37.1" lon="23.7">'),
@@ -361,7 +357,7 @@ describe('importRouteToSuuntoApp', () => {
                 file: Buffer.from('<gpx></gpx>').toString('base64'),
                 filename: 'route.gpx',
             },
-        }) as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+        }))).rejects.toMatchObject({ code: 'invalid-argument' });
 
         expect(requestMocks.post).not.toHaveBeenCalled();
     });
@@ -374,7 +370,7 @@ describe('importRouteToSuuntoApp', () => {
                 file: Buffer.from(VALID_GPX_ROUTE).toString('base64'),
                 filename: 'route.gpx',
             },
-        }) as any)).rejects.toMatchObject({
+        }))).rejects.toMatchObject({
             code: 'failed-precondition',
             message: 'Suunto disconnect is pending.',
         });
@@ -398,7 +394,7 @@ describe('importRouteToSuuntoApp', () => {
 
         await expect(importRouteToSuuntoApp(createMockRequest({
             data: { file: compressedBase64 },
-        }) as any)).rejects.toMatchObject({
+        }))).rejects.toMatchObject({
             code: 'invalid-argument',
             message: 'Route file is too large after decompression. Maximum decompressed size is 20MB.',
         });
@@ -413,7 +409,7 @@ describe('importRouteToSuuntoApp', () => {
 
         await expect(importRouteToSuuntoApp(createMockRequest({
             data: { file: compressedBase64 },
-        }) as any)).rejects.toMatchObject({ code: 'failed-precondition' });
+        }))).rejects.toMatchObject({ code: 'failed-precondition' });
 
         const loggedOutput = JSON.stringify({
             error: loggerMocks.error.mock.calls,
@@ -434,7 +430,7 @@ describe('importRouteToSuuntoApp', () => {
 
         await expect(importRouteToSuuntoApp(createMockRequest({
             data: { file: compressedBase64 },
-        }) as any)).rejects.toMatchObject({ code: 'failed-precondition' });
+        }))).rejects.toMatchObject({ code: 'failed-precondition' });
 
         const loggedOutput = JSON.stringify({
             error: loggerMocks.error.mock.calls,
@@ -807,10 +803,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: 'base64data' }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('unauthenticated');
         }
@@ -822,10 +818,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: 'base64data' }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('failed-precondition');
         }
@@ -838,10 +834,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: 'base64data' }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('permission-denied');
             expect(e.message).toBe(PRO_REQUIRED_MESSAGE);
@@ -853,10 +849,10 @@ describe('importRouteToSuuntoApp', () => {
             data: {}
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('invalid-argument');
         }
@@ -872,10 +868,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: compressedBase64 }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('internal');
         }
@@ -893,10 +889,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: compressedBase64 }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('failed-precondition');
         }
@@ -914,10 +910,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: compressedBase64 }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('unauthenticated');
         }
@@ -935,10 +931,10 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: compressedBase64 }
         });
 
-        await expect(importRouteToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importRouteToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importRouteToSuuntoApp(request as any);
+            await importRouteToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('unauthenticated');
         }
@@ -962,7 +958,7 @@ describe('importRouteToSuuntoApp', () => {
             data: { file: compressedBase64 }
         });
 
-        const result = await importRouteToSuuntoApp(request as any);
+        const result = await importRouteToSuuntoApp(request);
 
         expect(requestMocks.post).toHaveBeenCalled();
         expect(result).toEqual({ status: 'success' });

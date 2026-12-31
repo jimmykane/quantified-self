@@ -143,7 +143,7 @@ describe('RouteDeliverySyncRouteControlComponent', () => {
   });
 
   it('queues a saved-route backfill independently of the automatic toggle', async () => {
-    await component.runBackfill({ preventDefault: vi.fn() } as unknown as Event);
+    await component.runBackfill(Object.assign(new MouseEvent('click'), { preventDefault: vi.fn() }));
 
     expect(userService.backfillRouteDeliverySyncRouteForCurrentUser).toHaveBeenCalledWith(
       ServiceNames.SuuntoApp,

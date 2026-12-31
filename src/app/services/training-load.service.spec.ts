@@ -54,7 +54,7 @@ describe('TrainingLoadService', () => {
 
   it('reads one existing capacity snapshot for FTP suggestions, with no activity queries, writes or rebuilds', async () => {
     const data = capacitySnapshot(), before = JSON.stringify(data);
-    vi.mocked(getDoc).mockResolvedValue({ data: () => data } as never);
+    vi.mocked(getDoc, { partial: true }).mockResolvedValue({ data: () => data });
     expect(await service.readFtpSuggestions('u')).toMatchObject({ cycling: { value: 222, displayText: '222 watt' } });
     expect(getDoc).toHaveBeenCalledExactlyOnceWith({ path: 'users/u/derivedMetrics/training_capacity' });
     expect(collectionData).not.toHaveBeenCalled(); expect(runTransaction).not.toHaveBeenCalled();
@@ -70,7 +70,7 @@ describe('TrainingLoadService', () => {
     else if (kind === 'yesterday') data.payload.asOfDayMs -= 86400000;
     else if (kind === 'calculated-ftp') data.payload.disciplines[1].ftpSetting!.provenance = 'calculated';
     else data.status = kind;
-    vi.mocked(getDoc).mockResolvedValue({ data: () => kind === 'missing' ? undefined : data } as never);
+    vi.mocked(getDoc, { partial: true }).mockResolvedValue({ data: () => kind === 'missing' ? undefined : data });
     expect(await service.readFtpSuggestions('u')).toEqual({});
     expect(getDoc).toHaveBeenCalledOnce(); expect(runTransaction).not.toHaveBeenCalled();
   });

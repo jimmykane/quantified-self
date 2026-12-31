@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { createHmac } from 'node:crypto';
 import * as logger from 'firebase-functions/logger';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,8 +70,8 @@ vi.mock('../garmin/health-flags', () => ({
 }));
 
 import {
-    receiveGarminAPIHealthData,
-    receiveSuunto247Data,
+    handleGarminAPIHealthData as receiveGarminAPIHealthData,
+    handleSuunto247DataWebhook as receiveSuunto247Data,
     suuntoWebhookTestInternals,
 } from './webhooks';
 
@@ -137,7 +136,7 @@ describe('sleep webhooks', () => {
         const request = { method: 'POST', path };
         Object.defineProperty(request, 'body', { get() { throw new Error('body accessed'); } });
         Object.defineProperty(request, 'rawBody', { get() { throw new Error('rawBody accessed'); } });
-        await receiveGarminAPIHealthData(request as any, response as any);
+        await receiveGarminAPIHealthData(request, response);
         expect(response.status).toHaveBeenCalledWith(403);
         expect(hoisted.resolveGarminPingFirebaseUserIDs).not.toHaveBeenCalled();
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -153,7 +152,7 @@ describe('sleep webhooks', () => {
             body: {
                 dailies: [{ userId: 'garmin-user-1', callbackURL: garminCallbackURL('dailies') }],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -173,7 +172,7 @@ describe('sleep webhooks', () => {
                     { userId: 'garmin-user-1', callbackURL },
                 ],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expectGarminPingBatch(0, 'sleeps', 'garmin-user-1', [callbackURL]);
@@ -201,7 +200,7 @@ describe('sleep webhooks', () => {
             method: 'POST',
             rawBody: Buffer.from('{}'),
             body: { [summaryType]: [{ userId: 'garmin-user-1', callbackURL }] },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expectGarminPingBatch(0, summaryType, 'garmin-user-1', [callbackURL]);
@@ -220,7 +219,7 @@ describe('sleep webhooks', () => {
             method: 'POST',
             rawBody: Buffer.from('{}'),
             body: { dailies: [{ userId: 'garmin-user-1', callbackURL }] },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(response.send).toHaveBeenCalled();
@@ -247,7 +246,7 @@ describe('sleep webhooks', () => {
                     { userId: 'valid-garmin-user', callbackURL: validCallbackURL },
                 ],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(2);
@@ -274,7 +273,7 @@ describe('sleep webhooks', () => {
                     { userId: 'garmin-user-1', callbackURL: callbacks[0] },
                 ],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.resolveGarminPingFirebaseUserIDs).toHaveBeenCalledTimes(1);
@@ -298,7 +297,7 @@ describe('sleep webhooks', () => {
                     callbackURL: garminCallbackURL('dailies'),
                 }],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -315,7 +314,7 @@ describe('sleep webhooks', () => {
             body: {
                 dailies: Array.from({ length: 10_001 }, () => ({})),
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.resolveGarminPingFirebaseUserIDs).not.toHaveBeenCalled();
@@ -346,7 +345,7 @@ describe('sleep webhooks', () => {
                     },
                 ],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -397,7 +396,7 @@ describe('sleep webhooks', () => {
                     callbackURL: 'https://attacker.example/wellness-api/rest/bodyComps?token=secret',
                 }],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(1);
@@ -453,7 +452,7 @@ describe('sleep webhooks', () => {
                     { userId: 'garmin-user-1', callbackURL },
                 ],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -479,7 +478,7 @@ describe('sleep webhooks', () => {
                 ],
                 dailies: [{ userId: 'garmin-user-1', callbackURL }],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(1);
@@ -505,7 +504,7 @@ describe('sleep webhooks', () => {
             method: 'POST',
             rawBody: Buffer.alloc(10 * 1024 * 1024),
             body: { dailies: [{ userId: 'garmin-user-1', callbackURL }] },
-        } as any, acceptedResponse as any);
+        }, acceptedResponse);
         expect(acceptedResponse.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(1);
 
@@ -516,7 +515,7 @@ describe('sleep webhooks', () => {
             method: 'POST',
             rawBody: Buffer.alloc((10 * 1024 * 1024) + 1),
             body: { dailies: [{ userId: 'garmin-user-1', callbackURL }] },
-        } as any, oversizedResponse as any);
+        }, oversizedResponse);
         expect(oversizedResponse.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
     });
@@ -533,7 +532,7 @@ describe('sleep webhooks', () => {
             body: {
                 dailies: [{ userId: 'garmin-user-1', callbackURL: garminCallbackURL('dailies') }],
             },
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(500);
         expect(logger.error).toHaveBeenCalledWith(
@@ -566,7 +565,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123, StartTime: 1760000000000 }],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledWith(expect.objectContaining({
@@ -599,7 +598,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123, StartTime: 1760000000000 }],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(response.send).toHaveBeenCalled();
@@ -623,7 +622,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123, StartTime: 1760000000000 }],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -648,7 +647,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123, StartTime: 1760000000000 }],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(2);
@@ -690,7 +689,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123 }],
             },
             get: vi.fn(() => signature),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(2);
@@ -722,7 +721,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123 }],
             },
             get: vi.fn(() => signature),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(500);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(2);
@@ -748,7 +747,7 @@ describe('sleep webhooks', () => {
                 samples: [{ SleepId: 123, StartTime: 1760000000000 }],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
         nowSpy.mockRestore();
 
         expect(response.status).toHaveBeenCalledWith(200);
@@ -795,7 +794,7 @@ describe('sleep webhooks', () => {
                 ],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledWith(expect.objectContaining({
@@ -827,7 +826,7 @@ describe('sleep webhooks', () => {
                 ],
             },
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         const queuedPayload = hoisted.addSleepSyncQueueItem.mock.calls[0][0];
         expect(queuedPayload.dedupeKey).toMatch(/^test-user-uid:suunto-user-1:sample-[a-f0-9]{32}:sample-[a-f0-9]{32}$/);
@@ -840,7 +839,7 @@ describe('sleep webhooks', () => {
             rawBody: Buffer.from('{}'),
             body: { type: 'SUUNTO_247_SLEEP_CREATED', username: 'suunto-user-1', samples: [{}] },
             get: vi.fn(() => 'bad-signature'),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(403);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -873,7 +872,7 @@ describe('sleep webhooks', () => {
             rawBody,
             body,
             get: vi.fn((header: string) => header === 'X-HMAC-SHA256-Signature' ? signature : undefined),
-        } as any, response as any);
+        }, response);
 
         const startMs = Date.parse('2026-08-26T21:00:00.000Z');
         const endMs = Date.parse('2026-08-27T21:00:00.000Z');
@@ -908,7 +907,7 @@ describe('sleep webhooks', () => {
                 rawBody,
                 body,
                 get: vi.fn(() => signature),
-            } as any, createResponse() as any);
+            }, createResponse());
         };
 
         await deliver(60);
@@ -944,7 +943,7 @@ describe('sleep webhooks', () => {
             rawBody,
             body,
             get: vi.fn(() => signature),
-        } as any, response as any);
+        }, response);
 
         expect(response.status).toHaveBeenCalledWith(500);
         expect(hoisted.persistSuuntoHealthWebhookIngress).toHaveBeenCalledOnce();
@@ -973,7 +972,7 @@ describe('sleep webhooks', () => {
             rawBody,
             body,
             get: vi.fn(() => signature),
-        } as any, response as any);
+        }, response);
         nowSpy.mockRestore();
 
         expect(response.status).toHaveBeenCalledWith(200);
@@ -1039,7 +1038,7 @@ describe('sleep webhooks', () => {
             rawBody: malformedRawBody,
             body: malformedBody,
             get: vi.fn(() => malformedSignature),
-        } as any, malformedResponse as any);
+        }, malformedResponse);
 
         expect(malformedResponse.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -1063,7 +1062,7 @@ describe('sleep webhooks', () => {
             rawBody: invalidAccountRawBody,
             body: invalidAccountBody,
             get: vi.fn(() => invalidAccountSignature),
-        } as any, invalidAccountResponse as any);
+        }, invalidAccountResponse);
 
         expect(invalidAccountResponse.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
@@ -1084,7 +1083,7 @@ describe('sleep webhooks', () => {
                 samples: [{ timestamp: '2026-08-27T12:00:00Z' }],
             },
             get: vi.fn(() => oversizedSignature),
-        } as any, oversizedResponse as any);
+        }, oversizedResponse);
 
         expect(oversizedResponse.status).toHaveBeenCalledWith(200);
         expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();

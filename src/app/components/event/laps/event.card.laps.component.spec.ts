@@ -6,7 +6,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatTableModule } from '@angular/material/table';
-import { MatSelectionListChange } from '@angular/material/list';
 import {
     ActivityInterface,
     ActivityTypes,
@@ -55,7 +54,7 @@ import { EVENT_LAP_STROKES_COLUMN, EVENT_LAP_SWOLF_COLUMN } from '../../../helpe
 import { createSwimIntervalFixture } from '../../../helpers/event-swim-interval.test-fixtures';
 import { getSwimLapLengths } from '../../../helpers/event-swim-length.helper';
 import { createNominalYardPoolFixture } from '../../../helpers/event-swim-distance-display.test-fixtures';
-import { requireTestElement } from '../../../test-support/dom-elements';
+import { requireTestElement, createTestInputEvent } from '../../../test-support/dom-elements';
 
 function createActivity(laps: LapInterface[]): ActivityInterface {
     return {
@@ -89,10 +88,10 @@ function createRenderableLap(type: LapTypes): LapInterface {
 function createLapColumnSelectionChange(
     metricTypes: string[],
     selected = true,
-): MatSelectionListChange {
+) {
     return {
         options: metricTypes.map((value) => ({ value, selected })),
-    } as unknown as MatSelectionListChange;
+    };
 }
 
 function createRestActivity(durations: number[], heartRates: (number | undefined)[] = [], withLengths = false): ActivityInterface {
@@ -640,7 +639,7 @@ describe('EventCardLapsComponent', () => {
         fixture.detectChanges();
         component.ngOnChanges();
         const group = component.activeLapColumnMenuGroup!;
-        component.onLapColumnMetricSearchInput(group, { target: { value: 'min speed' } } as unknown as Event);
+        component.onLapColumnMetricSearchInput(group, createTestInputEvent('min speed'));
         expect(group.selectedMetrics.map(metric => metric.type)).toEqual(order);
         expect(group.selectedMetrics[0].label).toBe(DataHeartRateMax.type);
         expect(group.filteredMetricGroups.flatMap(category => category.metrics.map(metric => metric.type))).toContain(DataSpeedMin.type);
@@ -691,7 +690,7 @@ describe('EventCardLapsComponent', () => {
         expect(group.selectedMetricTypes).toEqual(saved);
         expect(group.selectedAdditionalMetricCount).toBe(2);
         expect(group.selectedUnavailableMetricCount).toBe(2);
-        component.onLapColumnMetricSearchInput(group, { target: { value: 'average power' } } as unknown as Event);
+        component.onLapColumnMetricSearchInput(group, createTestInputEvent('average power'));
         expect(group.filteredMetricGroups).toEqual([]);
         expect(group.filteredAdditionalMetricGroups.flatMap(item => item.metrics.map(metric => metric.type))).not.toContain(DataPowerAvg.type);
         component.toggleLapAdditionalMetrics(group);
@@ -1226,7 +1225,7 @@ describe('EventCardLapsComponent', () => {
         fixture.detectChanges();
         const group = component.activeLapColumnMenuGroup!;
         component.onLapColumnMenuSportFamilyChange('running');
-        component.onLapColumnMetricSearchInput(group, { target: { value: 'stroke' } } as unknown as Event);
+        component.onLapColumnMetricSearchInput(group, createTestInputEvent('stroke'));
         expect(haptics.selection).not.toHaveBeenCalled();
         component.clearLapColumnMetricSearch(group);
         expect(haptics.selection).toHaveBeenCalledTimes(1);
@@ -1696,9 +1695,7 @@ describe('EventCardLapsComponent', () => {
             throw new Error('Expected running lap column group');
         }
 
-        component.onLapColumnMetricSearchInput(runningGroup, {
-            target: { value: 'maximum heart rate' },
-        } as unknown as Event);
+        component.onLapColumnMetricSearchInput(runningGroup, createTestInputEvent('maximum heart rate'));
 
         await component.onLapColumnSelectionChange(
             'running',
@@ -1813,9 +1810,7 @@ describe('EventCardLapsComponent', () => {
             throw new Error('Expected running lap column group');
         }
 
-        component.onLapColumnMetricSearchInput(runningGroup, {
-            target: { value: 'maximum heart rate' },
-        } as unknown as Event);
+        component.onLapColumnMetricSearchInput(runningGroup, createTestInputEvent('maximum heart rate'));
 
         await component.onLapColumnSelectionChange(
             'running',
@@ -1850,9 +1845,7 @@ describe('EventCardLapsComponent', () => {
             throw new Error('Expected running lap column group');
         }
 
-        component.onLapColumnMetricSearchInput(runningGroup, {
-            target: { value: 'maximum heart rate' },
-        } as unknown as Event);
+        component.onLapColumnMetricSearchInput(runningGroup, createTestInputEvent('maximum heart rate'));
 
         await component.onLapColumnSelectionChange(
             'running',
@@ -1914,9 +1907,7 @@ describe('EventCardLapsComponent', () => {
             throw new Error('Expected cycling lap column group');
         }
 
-        component.onLapColumnMetricSearchInput(cyclingGroup, {
-            target: { value: 'min speed' },
-        } as unknown as Event);
+        component.onLapColumnMetricSearchInput(cyclingGroup, createTestInputEvent('min speed'));
 
         expect(cyclingGroup.searchTerm).toBe('min speed');
         expect(cyclingGroup.filteredMetricGroups).toEqual(expect.arrayContaining([expect.objectContaining({
@@ -1924,9 +1915,7 @@ describe('EventCardLapsComponent', () => {
             metrics: [{ type: DataSpeedMin.type, label: 'Minimum' }],
         })]));
 
-        component.onLapColumnMetricSearchInput(cyclingGroup, {
-            target: { value: 'not a metric' },
-        } as unknown as Event);
+        component.onLapColumnMetricSearchInput(cyclingGroup, createTestInputEvent('not a metric'));
 
         expect(cyclingGroup.filteredMetricGroups).toEqual([]);
 

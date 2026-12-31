@@ -1,5 +1,6 @@
 'use strict';
 
+import type { CallableHandlerContext } from '../../shared/callable-policy';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import { PRO_REQUIRED_MESSAGE, ALLOWED_CORS_ORIGINS, enforceAppCheck } from '../../utils';
@@ -198,14 +199,7 @@ interface DeauthorizeResponse {
 /**
  * Deauthorizes a Suunto app account upon user request
  */
-export const deauthorizeSuuntoApp = onCall({
-  region: FUNCTIONS_MANIFEST.deauthorizeSuuntoApp.region,
-  secrets: FUNCTION_SECRET_BINDINGS.deauthorizeSuuntoApp,
-  cors: ALLOWED_CORS_ORIGINS,
-  memory: '512MiB',
-  maxInstances: 10,
-  timeoutSeconds: 120,
-}, async (request): Promise<DeauthorizeResponse> => {
+export async function handleDeauthorizeSuuntoApp(request: CallableHandlerContext): Promise<DeauthorizeResponse> {
   // App Check verification
   enforceAppCheck(request);
 
@@ -229,4 +223,13 @@ export const deauthorizeSuuntoApp = onCall({
   }
 
   return { result: 'Deauthorized' };
-});
+}
+
+export const deauthorizeSuuntoApp = onCall({
+  region: FUNCTIONS_MANIFEST.deauthorizeSuuntoApp.region,
+  secrets: FUNCTION_SECRET_BINDINGS.deauthorizeSuuntoApp,
+  cors: ALLOWED_CORS_ORIGINS,
+  memory: '512MiB',
+  maxInstances: 10,
+  timeoutSeconds: 120,
+}, handleDeauthorizeSuuntoApp);

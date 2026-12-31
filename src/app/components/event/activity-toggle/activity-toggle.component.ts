@@ -79,7 +79,7 @@ export class ActivityToggleComponent {
     return label || activity.type || '';
   });
 
-  onActivitySelect(event: MatSlideToggleChange, activity: ActivityInterface) {
+  onActivitySelect(event: Pick<MatSlideToggleChange, 'checked'>, activity: ActivityInterface) {
     if (event.checked) {
       this.selectActivity(activity);
 

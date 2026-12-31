@@ -1419,7 +1419,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     });
   }
 
-  async pageChanges(pageEvent: PageEvent) {
+  async pageChanges(pageEvent: Pick<PageEvent, 'pageSize'> & Partial<PageEvent>) {
     if (this.isLibraryPresentation) {
       const pageIndex = pageEvent.pageIndex ?? this.paginator?.pageIndex ?? 0;
       const previousPageIndex = pageEvent.previousPageIndex ?? this.libraryPageIndex;
@@ -1664,6 +1664,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   }
 
   onSearchInput(event: Event) {
+    // SAFETY: the activitySearchInput matInput in the template emits this input event directly.
     const filterValue = (event.target as HTMLInputElement).value;
     this.searchTerm = filterValue;
     this.searchSubject.next(filterValue);

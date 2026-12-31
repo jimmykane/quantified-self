@@ -40,7 +40,7 @@ async function setup() {
   fixture.detectChanges();
   await fixture.whenStable();
   await vi.waitFor(() => expect(loader.setOption).toHaveBeenCalled());
-  const option = () => loader.setOption.mock.calls.at(-1)![1] as any;
+  const option = () => loader.setOption.mock.calls.at(-1)![1];
 
   return { fixture, loader, chart, detach, haptics, option };
 }
