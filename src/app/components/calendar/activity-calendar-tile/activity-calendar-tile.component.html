@@ -15,11 +15,10 @@
   @if (dayContextEnabled()) {
     <div class="activity-calendar-view-controls">
       <mat-button-toggle-group aria-label="Calendar view" hideSingleSelectionIndicator [value]="selectedView()"
-        [disabled]="viewSaving()" (change)="selectView($event.value)">
+        [disabled]="viewSaving()" [attr.aria-busy]="viewSaving()" (change)="selectView($event.value)">
         <mat-button-toggle value="month">Month</mat-button-toggle>
         <mat-button-toggle value="30d">30 days</mat-button-toggle>
       </mat-button-toggle-group>
-      @if (viewSaving()) { <mat-spinner diameter="16" aria-label="Saving calendar view"></mat-spinner> }
       <div class="activity-calendar-view-actions">
         <button mat-icon-button type="button" appHapticTap matTooltip="Go to today" aria-label="Go to today"
           (click)="goToToday()"><mat-icon aria-hidden="true">today</mat-icon></button>

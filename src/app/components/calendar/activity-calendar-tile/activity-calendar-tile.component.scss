@@ -1,6 +1,7 @@
 @use '../../../../styles/breakpoints' as bp;
 @use '../../../../styles/table-filters' as filters;
 @use '../calendar-day-presentation' as day;
+@use '@angular/material' as mat;
 
 :host {
   display: block;
@@ -148,8 +149,12 @@ app-activity-calendar-grid {
   min-height: var(--qs-filter-hit-size);
   align-items: center;
   gap: var(--space-2);
-  padding-inline-end: var(--qs-filter-hit-size);
+  padding-inline-end: var(--calendar-tile-header-reserve, 0px);
   margin-bottom: var(--space-1);
+
+  mat-button-toggle-group {
+    @include mat.button-toggle-overrides((label-text-size: var(--qs-text-caption)));
+  }
 }
 
 .activity-calendar-view-actions {

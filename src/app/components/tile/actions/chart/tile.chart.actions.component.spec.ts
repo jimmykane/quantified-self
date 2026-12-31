@@ -143,7 +143,7 @@ describe('TileChartActionsComponent', () => {
     component.calendarViewSaving = true; fixture.detectChanges();
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute('aria-busy')).toBe('true');
-    expect(trigger.querySelector('[role="progressbar"]')).toBeTruthy();
+    expect(trigger.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Saving calendar view');
     expect(Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button')).every(button => button.disabled)).toBe(true);
   });
 

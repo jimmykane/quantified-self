@@ -274,13 +274,15 @@ describe('ActivityCalendarTileComponent', () => {
     expect(buttons.map(button => button.getAttribute('aria-checked'))).toEqual(['false', 'true']);
     fixture.componentRef.setInput('viewSaving', true); fixture.detectChanges();
     expect(buttons.every(button => button.disabled)).toBe(true);
-    expect(fixture.nativeElement.querySelector('[aria-label="Saving calendar view"]')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('mat-button-toggle-group').getAttribute('aria-busy')).toBe('true');
+    expect(fixture.nativeElement.querySelector('.activity-calendar-view-controls mat-spinner')).toBeNull();
     buttons[0].click();
     expect(emitted).toHaveBeenCalledTimes(1); expect(haptics.selection).toHaveBeenCalledOnce();
     fixture.componentRef.setInput('view', '30d'); fixture.detectChanges();
     fixture.componentRef.setInput('view', 'month'); fixture.componentRef.setInput('viewSaving', false); fixture.detectChanges();
     expect(buttons.map(button => button.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     expect(buttons.every(button => !button.disabled)).toBe(true);
+    expect(fixture.nativeElement.querySelector('mat-button-toggle-group').getAttribute('aria-busy')).toBe('false');
     expect(haptics.selection).toHaveBeenCalledOnce();
   });
 

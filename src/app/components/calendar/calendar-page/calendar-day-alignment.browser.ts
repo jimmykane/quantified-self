@@ -1,16 +1,19 @@
+import { NgComponentOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, provideRouter, RouterOutlet } from '@angular/router';
-import { ActivityTypes, AppThemes, FileType, Privacy, User } from '@sports-alliance/sports-lib';
+import { ActivityTypes, AppThemes, FileType, Privacy, TileTypes, User } from '@sports-alliance/sports-lib';
 import { AppEventSummary } from '@shared/event-summary';
 import { buildTrainingLoadPoints } from '@shared/training-load';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { Auth } from 'app/firebase/auth';
 import { NEVER, Subject, of } from 'rxjs';
 import { BenchmarkModule } from '../../../modules/benchmark.module';
+import { DashboardLibraryModule } from '../../../modules/dashboard-library.module';
+import { DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE } from '../../../helpers/dashboard-special-chart-types';
 import { ActivityCalendarService } from '../../../services/activity-calendar.service';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { AppBenchmarkFlowService } from '../../../services/app.benchmark-flow.service';
@@ -26,6 +29,7 @@ import { AppUserService } from '../../../services/app.user.service';
 import { AppEventColorService } from '../../../services/color/app.event.color.service';
 import { CalendarDayDetailsNavigationService } from '../../../services/calendar-day-details-navigation.service';
 import { CalendarDayHealthService } from '../../../services/calendar-day-health.service';
+import { DashboardConfigurationService } from '../../../services/dashboard-configuration.service';
 import { DayWorkoutService } from '../../../services/day-workout.service';
 import { EventTagCatalogService } from '../../../services/event-tag-catalog.service';
 import { EventTagService } from '../../../services/event-tag.service';
@@ -35,6 +39,7 @@ import { TrainingImpactService } from '../../../services/training-impact.service
 import { TrainingPlansService, type CurrentTrainingScheduleV1 } from '../../../services/training-plans.service';
 import { TrainingWorkoutDuplicateService } from '../../../services/training-workout-duplicate.service';
 import { TrainingSnapshotPreviewComponent } from '../../shared/training-summary/training-snapshot-preview.component';
+import { TileChartComponent } from '../../tile/chart/tile.chart.component';
 import { ActivityCalendarTileComponent } from '../activity-calendar-tile/activity-calendar-tile.component';
 import { CalendarPageComponent } from './calendar-page.component';
 
@@ -94,6 +99,28 @@ class CalendarTileAlignmentBrowserRoute {
 }
 
 @Component({
+  selector: 'app-calendar-tile-save-browser',
+  standalone: true,
+  imports: [DashboardLibraryModule, NgComponentOutlet],
+  template: '<main class="qs-workspace-page"><ng-container *ngComponentOutlet="chart; inputs: inputs" /></main>',
+})
+class CalendarTileSaveBrowserRoute {
+  readonly chart = TileChartComponent;
+  private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
+  readonly inputs = {
+    user: Object.assign(new User(user.uid), { settings: { ...user.settings, dashboardSettings: { tiles: [] } } }),
+    chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
+    type: TileTypes.Chart,
+    size: { columns: 4, rows: 1 },
+    order: 0,
+    showActions: true,
+    calendarView: '30d',
+    calendarViewSaving: this.params.has('saving'),
+    enableDesktopDrag: this.params.has('drag'),
+  };
+}
+
+@Component({
   selector: 'app-training-preview-alignment-browser',
   standalone: true,
   imports: [TrainingSnapshotPreviewComponent],
@@ -109,6 +136,7 @@ bootstrapApplication(CalendarDayAlignmentBrowserFixture, {
       { path: 'calendar', component: CalendarPageComponent },
       { path: 'calendar-tile-month', component: CalendarTileAlignmentBrowserRoute, data: { view: 'month' } },
       { path: 'calendar-tile-30d', component: CalendarTileAlignmentBrowserRoute, data: { view: '30d' } },
+      { path: 'calendar-tile-save', component: CalendarTileSaveBrowserRoute },
       { path: 'training-preview', component: TrainingPreviewAlignmentBrowserRoute },
       { path: '', redirectTo: 'calendar/day/2026-12-28', pathMatch: 'full' },
     ]),
@@ -117,6 +145,7 @@ bootstrapApplication(CalendarDayAlignmentBrowserFixture, {
     { provide: AppUserService, useValue: { user: signal(user), user$: of(user) } },
     { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
     { provide: ActivityCalendarService, useValue: { watchEvents: () => of(events), watchSummaryEvents: () => of({ events, complete: true }) } },
+    { provide: DashboardConfigurationService, useValue: {} },
     { provide: AppEventService, useValue: { getEventSummariesBy: () => of([]) } },
     { provide: AppEventMergeService, useValue: {} },
     { provide: AppFileService, useValue: {} },

@@ -26,6 +26,59 @@ it('aligns Calendar navigation, day metrics and the Training preview at phone an
         await writeFile(join(evidence, `${name}.png`), Buffer.from(screenshot.data, 'base64'));
       };
 
+      for (const width of [360, 320, 390, 1280]) {
+        const states = [];
+
+        for (const saving of [false, true]) {
+          const query = new URLSearchParams();
+
+          if (saving) query.set('saving', '1');
+
+          if (width === 1280) query.set('drag', '1');
+          await open(`/calendar-tile-save?${query}`, width, width < 500,
+            `!!document.querySelector('.tile-actions-trigger') && !!document.querySelector('.activity-calendar-view-controls app-training-goals-button button')`);
+
+          const layout = await evaluate(`(() => {
+            const rect = selector => {
+              const {x, y, width, height} = document.querySelector(selector).getBoundingClientRect();
+              return {x, y, width, height};
+            };
+            const group = rect('.activity-calendar-view-controls mat-button-toggle-group');
+            const menu = rect('.tile-actions-trigger');
+            const actions = rect('.activity-calendar-view-actions');
+            const drag = document.querySelector('.drag-handle-indicator') ? rect('.drag-handle-indicator') : null;
+            const centerY = box => box.y + box.height / 2;
+            const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+            return {
+              positions: {group, actions, menu, drag, navigation: rect('.activity-calendar-tile-navigation')},
+              groupMenuOffset: Math.abs(centerY(group) - centerY(menu)),
+              actionsSameRow: Math.abs(centerY(group) - centerY(actions)) <= 2,
+              overlaps: overlaps(group, menu) || overlaps(actions, menu) || overlaps(group, actions)
+                || (drag !== null && (overlaps(group, drag) || overlaps(actions, drag))),
+              spinners: document.querySelectorAll('app-tile-chart mat-spinner').length,
+              disabled: [...document.querySelectorAll('mat-button-toggle button, .tile-actions-trigger')].every(button => button.disabled),
+              busy: document.querySelector('.activity-calendar-view-controls mat-button-toggle-group').getAttribute('aria-busy'),
+              fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+            };
+          })()`);
+
+          states.push(layout);
+          console.log(`Calendar view at ${width}px (${saving ? 'saving' : 'ready'}):`, JSON.stringify(layout));
+
+          if (width === 360 || width === 390) await capture(`tile-save-${width}-${saving ? 'pending' : 'ready'}`);
+        }
+
+        const [ready, pending] = states;
+        assert.deepEqual(pending.positions, ready.positions, `Stable Calendar toolbar while saving at ${width}px`);
+        assert.equal(ready.spinners, 0);
+        assert.equal(pending.spinners, 1, 'One preference-save indicator');
+        assert.equal(pending.busy, 'true');
+        assert.ok(!ready.disabled && pending.disabled, 'View and competing tile actions are locked only while saving');
+        assert.ok(states.every(state => state.groupMenuOffset <= 2 && !state.overlaps && state.fits), `Aligned toolbar without overlap at ${width}px`);
+
+        if (width >= 360) assert.ok(states.every(state => state.actionsSameRow), `One toolbar row at ${width}px`);
+      }
+
       for (const [width, dark] of [[320, false], [390, true], [1280, false], [1280, true]] as const) {
         const mobile = width < 500;
         await open('/calendar/day/2026-12-28', width, dark, `!!document.querySelector('.training-impact--summary .training-impact-metrics')
