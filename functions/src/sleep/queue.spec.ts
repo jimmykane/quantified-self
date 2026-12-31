@@ -2553,6 +2553,11 @@ describe('sleep queue', () => {
             valueDisposition: 'included', sampleOffsetSeconds: null,
         },
         {
+            summaryType: 'dailies', summaryIndex: 1, field: 'maxStressLevel',
+            reason: 'out_of_range', valueType: 'number', numericValue: 0,
+            valueDisposition: 'included', sampleOffsetSeconds: null,
+        },
+        {
             summaryType: 'stressDetails', summaryIndex: 6, field: 'timeOffsetStressLevelValues',
             reason: 'unsupported_stress_code', valueType: 'number', numericValue: 0,
             valueDisposition: 'included', sampleOffsetSeconds: 180,

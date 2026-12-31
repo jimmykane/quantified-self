@@ -678,6 +678,47 @@ describe('Garmin Health API summary mapping', () => {
       expect(JSON.stringify(caught).length).toBeLessThan(600);
     });
 
+    it.each([
+      [-2, 'out_of_range', 'number', -2, 'included'],
+      [0, 'out_of_range', 'number', 0, 'included'],
+      [101, 'out_of_range', 'number', 101, 'included'],
+      [50.5, 'not_integer', 'number', 50.5, 'included'],
+      [1_000_001, 'out_of_range', 'number', null, 'outside_diagnostic_range'],
+      [Number.NaN, 'non_finite', 'number', null, 'non_finite'],
+      [Number.POSITIVE_INFINITY, 'non_finite', 'number', null, 'non_finite'],
+      [secret, 'invalid_type', 'string', null, 'non_numeric'],
+      [{ callbackURL: secret }, 'invalid_type', 'object', null, 'non_numeric'],
+    ])('diagnoses rejected Daily maximum stress without changing validation (%#)', (value, reason, valueType, numericValue, valueDisposition) => {
+      let caught: unknown;
+
+      try {
+        map('dailies', [
+          { ...interval, steps: 10 },
+          { ...interval, maxStressLevel: value, averageStressLevel: 20, accessToken: secret },
+        ]);
+      } catch (error) {
+        caught = error;
+      }
+
+      if (!(caught instanceof GarminHealthValidationError)) throw new Error('Expected maximum stress validation to fail.');
+
+      expect(caught.message).toBe('maxStressLevel is outside the supported numeric range.');
+      expect(caught.diagnostic).toEqual({
+        summaryType: 'dailies', summaryIndex: 1, field: 'maxStressLevel', reason,
+        valueType, numericValue, valueDisposition, sampleOffsetSeconds: null,
+      });
+      expect(JSON.stringify(caught)).not.toContain(secret);
+      expect(JSON.stringify(caught).length).toBeLessThan(600);
+    });
+
+    it.each([undefined, null, 1, 100])('preserves accepted Daily maximum stress values (%s)', value => {
+      const [result] = map('dailies', [{ ...interval, steps: 10, maxStressLevel: value }]);
+      const maximum = result.input.metrics.find(metric => metric.native?.metric === 'maxStressLevel');
+
+      if (value === undefined || value === null) expect(maximum).toBeUndefined();
+      else expect(maximum?.canonical?.value).toBe(value);
+    });
+
     it.each([-0.5, -4.5])('identifies the first unsupported Stress point (%s)', value => {
       let caught: unknown;
 
