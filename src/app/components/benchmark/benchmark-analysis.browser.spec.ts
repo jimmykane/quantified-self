@@ -592,7 +592,7 @@ it('returns from analysis and benchmark routes to their comparison before the li
   }, { spaRoutes: true });
 }, 90_000);
 
-it('keeps a legacy saved analysis readable without charts after a same-revision source replacement', async () => {
+it.each([false, true])('keeps a saved analysis historical and readable after a same-revision source replacement (bound report: %s)', async manifestBound => {
   await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
     async function continueStage(stage: string) {
       await waitFor(() => evaluate(`document.body.dataset.analysisStage === ${JSON.stringify(stage)}`), stage);
@@ -627,26 +627,32 @@ it('keeps a legacy saved analysis readable without charts after a same-revision 
     const before = await evaluate(`(() => {
       const report = JSON.parse(sessionStorage.getItem('benchmark-fixture-analysis'));
       const original = { requestId: report.requestId, revision: report.sourceRevision, findings: report.evidence.findings.length, sourceDigest: report.sourceDigest };
-      delete report.sourceDigest;
+      if (!${manifestBound}) delete report.sourceDigest;
       sessionStorage.setItem('benchmark-fixture-analysis', JSON.stringify(report));
       sessionStorage.setItem('benchmark-fixture-source-generation', '2');
+      sessionStorage.setItem('benchmark-fixture-prepared-generation', '2');
       return original;
     })()`);
 
     expect(before.sourceDigest).toMatch(/^[a-f0-9]{64}$/);
     await send('Page.reload');
     await continueStage('load');
-    await waitFor(() => evaluate(`document.body.innerText.includes('The source recordings for this saved analysis cannot be verified.')`), 'legacy report source status');
+    const warning = manifestBound ? 'The recordings have changed.' : 'The source recordings for this saved analysis cannot be verified.';
+    await waitFor(() => evaluate(`document.body.innerText.includes(${JSON.stringify(warning)})`), 'historical report source status');
 
     const reopened = await evaluate(`(() => {
       const component = ng.getComponent(document.querySelector('app-benchmark-analysis'));
       return { requestId: component.result().requestId, reportRevision: component.result().sourceRevision,
         eventRevision: component.data().event.benchmarkSourceRevision, generation: component.data().event.originalFiles[0].generation,
-        findings: component.findings().length, stale: component.stale() };
+        findings: component.findings().length, stale: component.stale(), evidenceStatus: component.evidenceReadiness().status, sourceDigest: component.result().sourceDigest ?? null };
     })()`);
 
     expect(reopened).toEqual({ requestId: before.requestId, reportRevision: before.revision, eventRevision: before.revision,
-      generation: '2', findings: before.findings, stale: true });
+      generation: '2', findings: before.findings, stale: true, evidenceStatus: 'current', sourceDigest: manifestBound ? before.sourceDigest : null });
+
+    await openTab('Report');
+    await clickText('Copy report', 'app-benchmark-analysis button');
+    expect(await evaluate(`document.body.dataset.copied.startsWith('Historical AI benchmark analysis')`)).toBe(true);
 
     await openTab('Findings');
     expect(await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`)).toBe(before.findings);
@@ -661,7 +667,6 @@ it('keeps a legacy saved analysis readable without charts after a same-revision 
     expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
     expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
     await openTab('Report');
-    await clickText('Copy report', 'app-benchmark-analysis button');
     expect(await evaluate(`document.body.dataset.copied.startsWith('Historical AI benchmark analysis')`)).toBe(true);
     expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('1');
   }, { spaRoutes: true });

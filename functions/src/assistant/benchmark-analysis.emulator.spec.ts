@@ -138,12 +138,12 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       const legacy = await runGenerateBenchmarkAnalysis(input, auth, deps);
       expect(legacy.sourceDigest).toBeUndefined();
       expect((await event.collection('metaData').doc('benchmarkEvidence').get()).exists).toBe(false);
-      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', result: legacy });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', savedReportCurrent: false, result: legacy });
       expect(await overview()).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
 
       // Replacing only the original file generation leaves the revision and activities unchanged.
       await event.update({ originalFiles: originalFiles('2') });
-      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', sourceRevision: input.sourceRevision, result: legacy });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', savedReportCurrent: false, sourceRevision: input.sourceRevision, result: legacy });
       expect(await overview()).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
       const historical = await overview(true);
       expect(historical).toMatchObject({ status: 'historical', savedInterpretation: legacy.interpretation });
@@ -153,7 +153,7 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       const verified = { ...input, requestId: randomUUID(), sourceDigest: benchmarkSourceDigest({ originalFiles: originalFiles('2') }) };
       const saved = await runGenerateBenchmarkAnalysis(verified, auth, deps);
       expect((await metadata.get()).get('result.sourceDigest')).toBe(verified.sourceDigest);
-      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'current', result: saved });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'current', savedReportCurrent: true, result: saved });
       const current = await overview();
       expect(current).toMatchObject({ status: 'current', savedInterpretation: saved.interpretation });
       expect(current.metrics.length).toBeGreaterThan(0);
@@ -168,9 +168,16 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       await expect(runGenerateBenchmarkAnalysis({ ...verified, requestId: randomUUID() }, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 2, activeRequestCount: 0 });
       expect((await metadata.get()).get('result')).toEqual(saved);
-      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', sourceRevision: input.sourceRevision, result: saved });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', savedReportCurrent: false, sourceRevision: input.sourceRevision, result: saved });
       expect(await overview()).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
       expect((await overview(true)).devices.every(device => device.activityRef === null)).toBe(true);
+
+      const refreshedEvidence = prepareBenchmarkEvidence({ eventId: input.eventId, activityIds: input.activityIds, sourceRevision: input.sourceRevision,
+        reference: input.reference, autoAlignTime: input.autoAlignTime }, fixtures.recordingsFor(fixtures.benchmarkCases[0]));
+
+      await saveBenchmarkEvidence(uid, refreshedEvidence, 'app', { db, expectedDigest: benchmarkSourceDigest({ originalFiles: originalFiles('3') }) });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'current', savedReportCurrent: false, result: saved });
+      expect(await overview()).toMatchObject({ status: 'current' });
 
       await expect(runGenerateBenchmarkAnalysis({ ...verified, requestId: randomUUID() }, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(deps.reserve).toHaveBeenCalledTimes(3);

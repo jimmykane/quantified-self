@@ -136,7 +136,8 @@ IDs, event creation time, source revision, digest of stored original-file metada
 numeric evidence. The server validates the common-clock domain, selected recordings, persisted totals, window bounds,
 source revision, pending barrier, owner and deletion state before saving. App preparation also pins the source
 manifest when loading the recordings. The owner app requests readiness from the same server-side evidence selector used
-by MCP, including the source manifest and selected-activity freshness checks. During a staggered rollout the app can
+by MCP, including the source manifest and selected-activity freshness checks. The saved paid report has its own freshness
+status, since a newer prepared snapshot can be current while an older report is historical. During a staggered rollout the app can
 read an existing paid report directly and displays an unverified evidence status. A source rewrite makes previous
 evidence historical. The MCP read projection
 never exposes the digest, activity IDs, original paths or whole Firestore documents. Historical evidence can be viewed

@@ -48,6 +48,7 @@ export type BenchmarkEvidenceSnapshot = z.infer<typeof benchmarkEvidenceSnapshot
 export const benchmarkEvidenceReadinessSchema = z.strictObject({
   status: z.enum(['current', 'historical', 'needs_preparation', 'write_pending']),
   sourceRevision: z.number().int().nonnegative(), pending: z.boolean(), result: benchmarkSavedAnalysisSchema.nullable(),
+  savedReportCurrent: z.boolean().optional(),
 });
 
 export type BenchmarkEvidenceReadiness = z.infer<typeof benchmarkEvidenceReadinessSchema>;

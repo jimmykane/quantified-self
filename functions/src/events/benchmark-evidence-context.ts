@@ -122,8 +122,9 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
   const status = pending ? 'write_pending' as const : current ? 'current' as const : selected ? 'historical' as const : 'needs_preparation' as const;
 
   const compatibleAnalysis = candidates.find(candidate => candidate.interpretation && selected && sameEvidence(candidate, selected));
+  const savedReportCurrent = !!saved && available.includes(saved);
 
-  const assertStable = async () => {
+  const assertStable = async (includeSavedReport = false) => {
     const [afterParent, afterPrepared, afterAnalysis] = await db.getAll(event, prepared, analysis, { fieldMask: [] });
 
     const same = (before: FirebaseFirestore.DocumentSnapshot, after: FirebaseFirestore.DocumentSnapshot) => before.exists === after.exists
@@ -132,8 +133,12 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
 
     if (!same(parent, afterParent) || !same(preparedDoc, afterPrepared) || !same(analysisDoc, afterAnalysis)) throw new BenchmarkEvidenceReadError('changed', 'The comparison changed. Read it again.');
 
-    if (current) {
-      const afterActivities = await db.getAll(...current.activityIds.map(id => linked.get(id)!.ref), { fieldMask: ['eventID'] });
+    const currentActivityIds = [...(current?.activityIds ?? [])];
+
+    if (includeSavedReport && saved && savedReportCurrent) currentActivityIds.push(...saved.activityIds);
+
+    if (currentActivityIds.length) {
+      const afterActivities = await db.getAll(...[...new Set(currentActivityIds)].map(id => linked.get(id)!.ref), { fieldMask: ['eventID'] });
 
       if (afterActivities.some(activity => !same(linked.get(activity.id)!, activity) || activity.data()?.eventID !== eventId)) throw new BenchmarkEvidenceReadError('changed', 'The comparison recordings changed. Read it again.');
     }
@@ -141,7 +146,8 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
     await authorize();
   };
 
-  return { data, selected, status, linked, compatibleAnalysis, savedAnalysis: saved?.eventCreatedAt === created ? saved.savedAnalysis : null, assertStable };
+  return { data, selected, status, linked, compatibleAnalysis, savedReportCurrent,
+    savedAnalysis: saved?.eventCreatedAt === created ? saved.savedAnalysis : null, assertStable };
 }
 
 export async function readOwnerBenchmarkEvidenceState(uid: string, eventId: string, db = admin.firestore()) {
@@ -153,10 +159,10 @@ export async function readOwnerBenchmarkEvidenceState(uid: string, eventId: stri
 
   try {
     const context = await readBenchmarkEvidenceContext(db, uid, eventId, authorize);
-    await context.assertStable();
+    await context.assertStable(true);
 
     return benchmarkEvidenceReadinessSchema.parse({ status: context.status, sourceRevision: context.data.benchmarkSourceRevision ?? 0,
-      pending: context.data.benchmarkSourceWritePending === true, result: context.savedAnalysis });
+      pending: context.data.benchmarkSourceWritePending === true, result: context.savedAnalysis, savedReportCurrent: context.savedReportCurrent });
   } catch (error) {
     if (error instanceof BenchmarkEvidenceReadError) throw new HttpsError(error.reason === 'unavailable' ? 'not-found' : 'failed-precondition', error.message);
     throw error;

@@ -39,7 +39,7 @@ import { analyzeBenchmarkGroup } from '@shared/benchmark-group-evidence';
 import { benchmarkSourceManifest } from '@shared/benchmark-evidence-snapshot';
 import { sha256Hex } from '../../helpers/file-content-hash.helper';
 import { BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkInterpretationSchema, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest } from '@shared/benchmark-analysis';
-import { getBenchmarkPairKey, type AppEventInterface, type BenchmarkResult } from '@shared/app-event.interface';
+import { BenchmarkSourceChangedError, getBenchmarkPairKey, type AppEventInterface, type BenchmarkResult } from '@shared/app-event.interface';
 import type { BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 
 const startMs = 1_800_000_000_000;
@@ -139,19 +139,24 @@ const service = {
 
     const sourceRevision = event.benchmarkSourceRevision ?? 0;
     const pending = event.benchmarkSourceWritePending === true;
-    const hasEvidence = preparedRevision !== undefined || !!saved;
 
-    const currentEvidence = document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true'
-      && (preparedRevision === sourceRevision || (saved?.sourceRevision === sourceRevision && saved.sourceDigest === await fixtureSourceDigest()));
+    const currentPrepared = preparedRevision === sourceRevision
+      || sessionStorage.getItem('benchmark-fixture-prepared-generation') === event.originalFiles?.[0]?.generation;
 
-    return { result: saved, sourceRevision, pending, status: pending ? 'write_pending' : !hasEvidence ? 'needs_preparation' : currentEvidence ? 'current' : 'historical' };
+    const sourceUnchanged = document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true';
+    const savedReportCurrent = !pending && sourceUnchanged && saved?.sourceRevision === sourceRevision && saved.sourceDigest === await fixtureSourceDigest();
+    const hasEvidence = currentPrepared || preparedRevision !== undefined || !!saved;
+    const currentEvidence = sourceUnchanged && (currentPrepared || savedReportCurrent);
+
+    return { result: saved, sourceRevision, pending, savedReportCurrent, status: pending ? 'write_pending' : !hasEvidence ? 'needs_preparation' : currentEvidence ? 'current' : 'historical' };
   },
   saveEvidence: async () => {
     await waitForFixture('free-prepare');
     preparedRevision = event.benchmarkSourceRevision ?? 0;
     delete document.body.dataset['benchmarkEvidenceSourceChanged'];
 
-    return { status: 'current', sourceRevision: preparedRevision };
+    return { status: 'current', sourceRevision: preparedRevision,
+      savedReportCurrent: saved?.sourceRevision === preparedRevision && saved.sourceDigest === await fixtureSourceDigest() };
   },
   prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'sourceDigest' | 'evidence'>) => {
     await waitForFixture('prepare');
@@ -163,7 +168,7 @@ const service = {
     await waitForFixture('chart');
     const sourceDigest = await fixtureSourceDigest();
 
-    if (expectedDigest !== sourceDigest || expectedRevision !== (event.benchmarkSourceRevision ?? 0)) throw new Error('The recordings changed.');
+    if (expectedDigest !== sourceDigest || expectedRevision !== (event.benchmarkSourceRevision ?? 0)) throw new BenchmarkSourceChangedError();
 
     return {
       activities: event.getActivities().filter(activity => ids.includes(activity.getID())),

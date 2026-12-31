@@ -2,11 +2,12 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { AppThemes, ChartCursorBehaviours, XAxisTypes, type User } from '@sports-alliance/sports-lib';
-import type { AppEventInterface } from '@shared/app-event.interface';
+import { BenchmarkSourceChangedError, type AppEventInterface } from '@shared/app-event.interface';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { BENCHMARK_TOTAL_METRICS, benchmarkTerminalReceiptErrorSchema, type BenchmarkAnalysisRequest, type BenchmarkFindingKind, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 import type { BenchmarkRecording } from '@shared/benchmark-group-evidence';
-import type { BenchmarkEvidenceReadiness } from '@shared/benchmark-evidence-snapshot';
+import { benchmarkSourceManifest, type BenchmarkEvidenceReadiness } from '@shared/benchmark-evidence-snapshot';
+import { sha256Hex } from '../../helpers/file-content-hash.helper';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import { MaterialModule } from '../../modules/material.module';
 import { SharedModule } from '../../modules/shared.module';
@@ -85,11 +86,18 @@ export class BenchmarkAnalysisComponent implements OnInit {
     },
   });
   readonly pendingSource = computed(() => this.sourceStatus().pending);
+  private readonly reportSourceManifest = signal<string | null>(null);
+  private readonly currentSourceManifest = computed(() => {
+    try { return benchmarkSourceManifest(this.data().event); } catch { return null; }
+  });
   readonly result = signal<BenchmarkSavedAnalysis | null>(null);
   readonly stale = computed(() => {
     const result = this.result();
 
-    return !!result && (!result.sourceDigest || this.pendingSource() || this.sourceStatus().revision !== result.sourceRevision
+    const manifest = this.reportSourceManifest();
+
+    return !!result && (!result.sourceDigest || manifest === null || manifest !== this.currentSourceManifest()
+      || this.pendingSource() || this.sourceStatus().revision !== result.sourceRevision
       || result.activityIds.some(id => !this.choices().some(choice => choice.id === id)));
   });
   readonly tab = signal(0);
@@ -216,6 +224,8 @@ export class BenchmarkAnalysisComponent implements OnInit {
     try {
       const [saved, quota] = await Promise.all([this.service.load(this.data().user, this.eventId), this.quotaService.loadQuotaStatus()]);
 
+      const manifest = saved.result ? await this.verifiedManifest(saved.result, saved.savedReportCurrent === true) : null;
+
       if (!this.current) return;
       this.quota.set(quota);
       this.evidenceReadiness.set({ status: saved.status, revision: saved.sourceRevision });
@@ -226,7 +236,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
       }
 
       if (saved.result) {
-        this.setResult(saved.result);
+        this.setResult(saved.result, manifest);
         this.tab.set(0);
 
         if (saved.result.activityIds.every(id => this.choices().some(choice => choice.id === id))) {
@@ -234,12 +244,21 @@ export class BenchmarkAnalysisComponent implements OnInit {
           this.referenceId.set(saved.result.reference === null ? null : saved.result.activityIds[saved.result.reference]);
           this.language.set(saved.result.language); this.autoAlignTime.set(saved.result.autoAlignTime);
         }
-      }
+      } else this.reportSourceManifest.set(null);
     } catch { if (this.current) this.loadError.set(true); }
     finally { if (this.current) this.loading.set(false); }
   }
 
-  private setResult(result: BenchmarkSavedAnalysis): void {
+  private async verifiedManifest(result: BenchmarkSavedAnalysis, serverCurrent: boolean): Promise<string | null> {
+    const manifest = this.currentSourceManifest();
+
+    if (!serverCurrent || !result.sourceDigest || manifest === null) return null;
+
+    try { return await sha256Hex([manifest]) === result.sourceDigest ? manifest : null; } catch { return null; }
+  }
+
+  private setResult(result: BenchmarkSavedAnalysis, manifest: string | null): void {
+    this.reportSourceManifest.set(manifest);
     this.chartRecordings.set(null);
     this.loadingChart.set(false);
     this.configurationOpen.set(false);
@@ -274,7 +293,12 @@ export class BenchmarkAnalysisComponent implements OnInit {
       const readiness = await this.service.saveEvidence(this.data().user, { eventId: this.eventId, activityIds,
         reference: this.referenceId() ? activityIds.indexOf(this.referenceId()!) : null, autoAlignTime: this.autoAlignTime() }, this.shareDeviceLabels());
 
-      if (this.current) { this.evidenceReadiness.set({ status: readiness.status, revision: readiness.sourceRevision }); this.haptics.success(); }
+      if (this.current) {
+        this.evidenceReadiness.set({ status: readiness.status, revision: readiness.sourceRevision });
+
+        if (readiness.savedReportCurrent === false) this.reportSourceManifest.set(null);
+        this.haptics.success();
+      }
     } catch (error) {
       if (this.current) { this.evidenceError.set(error instanceof Error ? error.message : 'Could not prepare evidence.'); this.haptics.error(); }
     } finally { if (this.current) this.generationPhase.set(null); }
@@ -300,11 +324,12 @@ export class BenchmarkAnalysisComponent implements OnInit {
 
       if (!retry) this.generationPhase.set('generating');
       const result = await this.service.generate(this.data().user, this.request);
+      const manifest = await this.verifiedManifest(result, true);
 
       if (!this.current) return;
 
       if (result.sourceRevision > this.sourceStatus().revision) this.sourceStatus.set({ revision: result.sourceRevision, pending: false });
-      this.setResult(result); this.chartRecordings.set(this.preparedRecordings);
+      this.setResult(result, manifest); this.chartRecordings.set(this.preparedRecordings);
       this.request = null; this.preparedRecordings = null; this.tab.set(0); this.haptics.success();
     } catch (error) {
       if (this.current) {
@@ -343,7 +368,12 @@ export class BenchmarkAnalysisComponent implements OnInit {
       const data = await this.service.recordings(this.data().user, this.eventId, result.activityIds, result.sourceRevision, result.sourceDigest);
 
       if (this.current && result === this.result()) this.chartRecordings.set(data.recordings);
-    } catch { if (this.current && result === this.result()) this.chartError.set(true); }
+    } catch (error) {
+      if (this.current && result === this.result()) {
+        if (error instanceof BenchmarkSourceChangedError) this.reportSourceManifest.set(null);
+        else this.chartError.set(true);
+      }
+    }
     finally { if (this.current && result === this.result()) this.loadingChart.set(false); }
   }
 

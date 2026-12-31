@@ -20,5 +20,5 @@ export const prepareBenchmarkEvidence = onCall({ region: FUNCTIONS_REGION, cors:
 
   const state = await readOwnerBenchmarkEvidenceState(request.auth.uid, parsed.data.input.eventId);
 
-  return { preparedAtMs: saved.preparedAtMs, status: state.status, sourceRevision: state.sourceRevision };
+  return { preparedAtMs: saved.preparedAtMs, status: state.status, sourceRevision: state.sourceRevision, savedReportCurrent: state.savedReportCurrent };
 });

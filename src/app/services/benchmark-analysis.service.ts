@@ -9,7 +9,7 @@ import {
   type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '@shared/benchmark-analysis';
 import { benchmarkEvidenceReadinessSchema, benchmarkSourceManifest, prepareBenchmarkEvidence, safeBenchmarkDeviceLabel, type BenchmarkEvidenceInput, type BenchmarkEvidenceReadiness } from '@shared/benchmark-evidence-snapshot';
-import type { AppEventInterface } from '@shared/app-event.interface';
+import { BenchmarkSourceChangedError, type AppEventInterface } from '@shared/app-event.interface';
 import { analyzeBenchmarkGroup, toBenchmarkRecording, type BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import { AppEventService } from './app.event.service';
 import { sha256Hex } from '../helpers/file-content-hash.helper';
@@ -76,7 +76,7 @@ export class BenchmarkAnalysisService {
 
     const sourceRevision = z.number().int().nonnegative().parse(source['benchmarkSourceRevision'] ?? 0);
 
-    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true, status: 'unavailable' };
+    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true, status: 'unavailable', savedReportCurrent: false };
   }
 
   private requestFromSaved(eventId: string, saved: BenchmarkSavedAnalysis): BenchmarkAnalysisRequest {
@@ -92,13 +92,13 @@ export class BenchmarkAnalysisService {
     this.requireOwner(user.uid);
 
     if (!result || result.benchmarkSourceWritePending || (expectedRevision !== undefined && (result.benchmarkSourceRevision ?? 0) !== expectedRevision)) {
-      throw new Error('The recordings changed. Reload the comparison.');
+      throw new BenchmarkSourceChangedError();
     }
 
     const sourceDigest = await sha256Hex([benchmarkSourceManifest(result)]);
     this.requireOwner(user.uid);
 
-    if (expectedDigest !== undefined && sourceDigest !== expectedDigest) throw new Error('The recordings changed. Reload the comparison.');
+    if (expectedDigest !== undefined && sourceDigest !== expectedDigest) throw new BenchmarkSourceChangedError();
 
     const all = result.getActivities();
     const activities = activityIds.map(id => all.find(activity => activity.getID() === id));
@@ -120,7 +120,7 @@ export class BenchmarkAnalysisService {
   }
 
   async saveEvidence(user: User, options: Omit<BenchmarkEvidenceInput, 'sourceRevision' | 'evidence' | 'windows' | 'deviceLabels'>,
-    shareDeviceLabels: boolean): Promise<Pick<BenchmarkEvidenceReadiness, 'status' | 'sourceRevision'>> {
+    shareDeviceLabels: boolean): Promise<Pick<BenchmarkEvidenceReadiness, 'status' | 'sourceRevision' | 'savedReportCurrent'>> {
     this.requireOwner(user.uid);
     const event = await getDocFromServer(doc(this.firestore, 'users', user.uid, 'events', options.eventId));
     const source = event.data();
@@ -133,12 +133,12 @@ export class BenchmarkAnalysisService {
     const deviceLabels = shareDeviceLabels ? activities.map(activity => safeBenchmarkDeviceLabel(activity.creator?.name)) : undefined;
     const input = prepareBenchmarkEvidence({ ...options, sourceRevision, deviceLabels }, recordings);
 
-    const response = await this.functions.call<{ input: BenchmarkEvidenceInput; sourceDigest: string }, Pick<BenchmarkEvidenceReadiness, 'status' | 'sourceRevision'>>('prepareBenchmarkEvidence', { input, sourceDigest },
+    const response = await this.functions.call<{ input: BenchmarkEvidenceInput; sourceDigest: string }, Pick<BenchmarkEvidenceReadiness, 'status' | 'sourceRevision' | 'savedReportCurrent'>>('prepareBenchmarkEvidence', { input, sourceDigest },
       { canExecute: () => this.isOwner(user.uid) });
 
     this.requireOwner(user.uid);
 
-    return benchmarkEvidenceReadinessSchema.pick({ status: true, sourceRevision: true }).strip().parse(response.data);
+    return benchmarkEvidenceReadinessSchema.pick({ status: true, sourceRevision: true, savedReportCurrent: true }).strip().parse(response.data);
   }
 
   async generate(user: User, request: BenchmarkAnalysisRequest): Promise<BenchmarkSavedAnalysis> {

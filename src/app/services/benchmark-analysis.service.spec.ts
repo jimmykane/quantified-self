@@ -50,9 +50,9 @@ describe('BenchmarkAnalysisService saved status', () => {
     authenticate('owner');
     // SAFETY: this service read path consumes only the synthetic user's uid.
     const user = { uid: 'owner' } as User;
-    call.mockResolvedValueOnce({ data: { status: 'current', sourceRevision: 7, pending: false, result: null } });
+    call.mockResolvedValueOnce({ data: { status: 'current', sourceRevision: 7, pending: false, result: null, savedReportCurrent: false } });
     call.mockResolvedValueOnce({ data: { status: 'historical', sourceRevision: 7, pending: false, result: null } });
-    expect(await service.load(user, 'comparison')).toMatchObject({ status: 'current', sourceRevision: 7 });
+    expect(await service.load(user, 'comparison')).toMatchObject({ status: 'current', sourceRevision: 7, savedReportCurrent: false });
     expect(await service.load(user, 'comparison')).toMatchObject({ status: 'historical', sourceRevision: 7 });
     expect(call).toHaveBeenCalledWith('prepareBenchmarkEvidence', { readinessFor: 'comparison' }, expect.objectContaining({ canExecute: expect.any(Function) }));
   });
