@@ -225,7 +225,7 @@ export function isLegacyDefaultDashboardPowerCurveTile(
     return false;
   }
 
-  const chartTile = tile as AppDashboardChartTileSettingsInterface;
+  const chartTile: AppDashboardChartTileSettingsInterface = tile;
   const normalizedFilters = normalizeDashboardTileEventFilters(chartTile.eventFilters, DASHBOARD_POWER_CURVE_DEFAULT_RANGE, []);
   const tileName = `${chartTile.name || ''}`.trim();
 

@@ -525,7 +525,7 @@ function resolveDashboardTrainingContextSummaries(
         return [];
       }
 
-      const metric = candidateMetric as DerivedTrainingContextSummary['metrics'][number];
+      const metric: DerivedTrainingContextSummary['metrics'][number] = candidateMetric;
       const metricValue = toFiniteNumber(metric.value);
       const sourceActivityCount = toFiniteNumber(metric.sourceActivityCount);
 
@@ -661,7 +661,7 @@ export function resolveDashboardTrainingSummaryContext(payload: unknown): Dashbo
         return null;
       }
 
-      const source = discipline as Partial<DerivedTrainingDisciplineSummary>;
+      const source: Partial<DerivedTrainingDisciplineSummary> = discipline;
 
       if (!isTrainingDiscipline(source.discipline)) {
         return null;
@@ -1171,7 +1171,7 @@ export function resolveDashboardTrainingBuildComparisonContext(payload: unknown)
       return [];
     }
 
-    const source = candidate as Partial<DerivedTrainingBuildComparisonDiscipline>;
+    const source: Partial<DerivedTrainingBuildComparisonDiscipline> = candidate;
 
     if (
       !isTrainingDiscipline(source.discipline)
@@ -1209,7 +1209,7 @@ export function resolveDashboardTrainingBuildComparisonContext(payload: unknown)
           return [];
         }
 
-        const comparison = candidate as Partial<DerivedTrainingBuildDurabilityComparison>;
+        const comparison: Partial<DerivedTrainingBuildDurabilityComparison> = candidate;
         const context = resolveTrainingDurabilityContext(comparison.context);
 
         const currentSummary = comparison.current === null
@@ -1321,7 +1321,7 @@ export function resolveDashboardTrainingSwimPerformanceContext(
       return null;
     }
 
-    const week = candidate as Partial<DerivedTrainingSwimWeek>;
+    const week: Partial<DerivedTrainingSwimWeek> = candidate;
     const weekStartMs = toFiniteNumber(week.weekStartMs);
     const activityCount = toFiniteNumber(week.activityCount);
     const distanceMeters = toFiniteNumber(week.distanceMeters);
@@ -1398,7 +1398,7 @@ export function resolveDashboardTrainingSwimPerformanceContext(
 
   return {
     asOfDayMs,
-    swolfContext: context === null ? null : { stroke, poolLengthMeters: poolLengthMeters as number },
+    swolfContext: context === null ? null : { stroke, poolLengthMeters: poolLengthMeters },
     weeks: weeks.sort((left, right) => left.weekStartMs - right.weekStartMs || left.environment.localeCompare(right.environment)),
   };
 }

@@ -107,7 +107,7 @@ export function resolveTrainingExplanationMetricPayload(
     dayBoundary: 'UTC', asOfDayMs, currentWindowDays: 28, baselineBlockCount: 3,
     excludesMergedEvents: true, excludesMissingDates: true, excludesFutureEvents: true,
     current,
-    baselineBlocks: baselineBlocks as DerivedTrainingExplanationWindow[],
+    baselineBlocks: baselineBlocks,
     baselineMedian,
     topContributors: topContributors as DerivedTrainingExplanationMetricPayload['topContributors'],
   };
@@ -149,7 +149,7 @@ export function resolveTrainingDurabilityMetricPayload(
   return {
     dayBoundary: 'UTC', asOfDayMs, currentWindowDays: 28, baselineBlockCount: 3, weeklyPointCount: 12,
     excludesMergedEvents: true, excludesFutureEvents: true, evidenceSource: 'persisted-activity-stat',
-    scopes: scopes as DerivedTrainingDurabilityScopeComparison[],
+    scopes: scopes,
   };
 }
 
@@ -183,7 +183,7 @@ function normalizeTrainingDurabilityWindowMetrics(
     return null;
   }
 
-  return { coverage, summaries: summaries as DerivedTrainingDurabilityContextSummary[] };
+  return { coverage, summaries: summaries };
 }
 
 function normalizeExplanationWindow(value: unknown): DerivedTrainingExplanationWindow | null {
@@ -229,7 +229,7 @@ function normalizeExplanationWindowMetrics(value: unknown): DerivedTrainingExpla
     parentEventCount, parentLoadEventCount, parentTrainingStressScore, parentLoadCoverage,
     childActivityCount, childLoadActivityCount, childTrainingStressScore, childLoadCoverage,
     sportLoads,
-    rhythms: rhythms as DerivedTrainingExplanationRhythm[],
+    rhythms: rhythms,
   };
 }
 
@@ -293,7 +293,7 @@ function normalizeSportLoads(
     return null;
   }
 
-  return loads as DerivedTrainingExplanationSportLoad[];
+  return loads;
 }
 
 function normalizeRhythm(value: unknown): DerivedTrainingExplanationRhythm | null {
@@ -344,10 +344,10 @@ function normalizeDurabilityScopeComparison(value: unknown): DerivedTrainingDura
   return {
     scope: scope as DerivedTrainingDurabilityScope,
     current,
-    baselineBlocks: baselineBlocks as DerivedTrainingDurabilityWindow[],
+    baselineBlocks: baselineBlocks,
     usual,
-    weeks: weeks as DerivedTrainingDurabilityWindow[],
-    recentSupportingEvents: recentSupportingEvents as DerivedTrainingDurabilityScopeComparison['recentSupportingEvents'],
+    weeks: weeks,
+    recentSupportingEvents: recentSupportingEvents,
   };
 }
 
@@ -484,11 +484,11 @@ function normalizeSupportingEvent(value: unknown): DerivedTrainingDurabilityScop
 
   return {
     activityId, eventId, label, startDayMs, startMs, contextKey,
-    decouplingPercent: values[0] as number | null,
-    outputRetentionPercent: values[1] as number | null,
-    heartRateDriftBpm: values[2] as number | null,
-    paceRetentionPercent: values[3] as number | null,
-    swolfChange: values[4] as number | null,
+    decouplingPercent: values[0],
+    outputRetentionPercent: values[1],
+    heartRateDriftBpm: values[2],
+    paceRetentionPercent: values[3],
+    swolfChange: values[4],
   };
 }
 

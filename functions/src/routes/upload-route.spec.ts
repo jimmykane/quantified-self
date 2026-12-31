@@ -298,10 +298,10 @@ function makeRequest(overrides?: {
 function makeResponse(): MockUploadRouteResponse {
   const json = vi.fn();
 
-  const response = {
+  const response: MockUploadRouteResponse = {
     json,
     status: vi.fn(),
-  } as MockUploadRouteResponse;
+  };
 
   response.status.mockImplementation(() => response);
 

@@ -89,7 +89,7 @@ export class DailyWorkoutSuggestionComponent {
   readonly plannedWorkout = computed(() => this.plannedWorkouts()[0] ?? null);
   readonly includedSuggestion = computed(() => this.status()?.result?.requestId === `daily-suggestion:${this.status()?.localDate}`);
   readonly canRegenerate = computed(() => this.status()?.state === 'ready' && this.status()?.result?.kind !== 'event-advice'
-    || this.plannedWorkouts().length === 1 && DAY_WORKOUT_SPORTS.includes(this.plannedWorkout()!.structure.sport as typeof DAY_WORKOUT_SPORTS[number]));
+    || this.plannedWorkouts().length === 1 && DAY_WORKOUT_SPORTS.includes(this.plannedWorkout()!.structure.sport));
   readonly plannedWorkoutRoute = computed(() => this.plannedWorkout() ? trainingPlansWorkoutRoute(this.plannedWorkout()!.id) : null);
   readonly plannedDeliveryWorkouts = computed(() => this.plannedWorkout() ? [this.plannedWorkout()!] : null);
   readonly plannedWorkoutPlan = computed(() => {
@@ -339,8 +339,8 @@ export class DailyWorkoutSuggestionComponent {
 
       if (!workout || this.plannedWorkouts().length !== 1 || workout.localDate !== controls.localDate || !this.canRegenerate()) return;
       await this.generation.open(uid, workout.localDate, workout.structure.sport, {
-        initialControls: { ...controls, sport: workout.structure.sport as typeof controls.sport, destinationPlanId: workout.planId,
-          purpose: 'suggest', timing: 'approximate', target: dayWorkoutTargets(workout.structure.sport as typeof controls.sport)[0] },
+        initialControls: { ...controls, sport: workout.structure.sport, destinationPlanId: workout.planId,
+          purpose: 'suggest', timing: 'approximate', target: dayWorkoutTargets(workout.structure.sport)[0] },
         replacement: { id: workout.id, revision: workout.revision, title: workout.title },
         canExecute: () => this.current(sequence, uid),
       });

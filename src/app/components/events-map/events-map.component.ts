@@ -633,7 +633,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       );
 
       if (matched) {
-        return matched as ActivityTypes;
+        return matched;
       }
     }
 

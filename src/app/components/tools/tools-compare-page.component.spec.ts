@@ -1080,7 +1080,7 @@ describe('ToolsComparePageComponent', () => {
       new File([new Uint8Array([index])], `file-${index}.fit`),
     );
 
-    (component as any).addFiles(files);
+    component['addFiles'](files);
 
     expect(component.selectedFiles()).toHaveLength(10);
   });
@@ -1091,7 +1091,7 @@ describe('ToolsComparePageComponent', () => {
     component.comparisonTitle.set('Locked title');
     component.isCreating.set(true);
 
-    (component as any).addFiles([
+    component['addFiles']([
       new File([new Uint8Array([2])], 'next.gpx'),
     ]);
     component.removeFile(0);
@@ -1130,7 +1130,7 @@ describe('ToolsComparePageComponent', () => {
       new File([new Uint8Array([2])], 'activity.fit', { lastModified: 1000 }),
     ];
 
-    (component as any).addFiles(files);
+    component['addFiles'](files);
 
     expect(component.selectedFiles()).toEqual(files);
   });
@@ -2243,7 +2243,7 @@ describe('ToolsComparePageComponent', () => {
     let dialogData: any;
     const afterClosed$ = new Subject<string[] | null>();
 
-    const dialogOpenSpy = vi.spyOn((component as any).dialog, 'open').mockImplementationOnce((_component, config) => {
+    const dialogOpenSpy = vi.spyOn(component['dialog'], 'open').mockImplementationOnce((_component, config) => {
       dialogData = config.data;
 
       return { afterClosed: () => afterClosed$ } as any;
@@ -2296,7 +2296,7 @@ describe('ToolsComparePageComponent', () => {
     expect(component.comparisonTagFilter()).toBe('Firmware');
     expect(component.filteredComparisonItems().map(item => item.id)).toEqual(['firmware-comparison']);
 
-    (component as any).updateComparisonEventInLoadedRows('firmware-comparison', (event: AppEventInterface) => {
+    component['updateComparisonEventInLoadedRows']('firmware-comparison', (event: AppEventInterface) => {
       event.tags = ['firmware'];
 
       return event;
@@ -2306,7 +2306,7 @@ describe('ToolsComparePageComponent', () => {
     expect(component.comparisonTagFilter()).toBe('firmware');
     expect(component.filteredComparisonItems().map(item => item.id)).toEqual(['firmware-comparison']);
 
-    (component as any).updateComparisonEventInLoadedRows('firmware-comparison', (event: AppEventInterface) => {
+    component['updateComparisonEventInLoadedRows']('firmware-comparison', (event: AppEventInterface) => {
       event.tags = [];
 
       return event;
@@ -2393,7 +2393,7 @@ describe('ToolsComparePageComponent', () => {
       referenceId: 'ref', testId: 'test', timestamp: new Date(), requiresRegeneration: true,
     } } } as any;
 
-    expect((component as any).resolveBenchmarkInitialSelection(event)).toEqual([activities[2], activities[1]]);
+    expect(component['resolveBenchmarkInitialSelection'](event)).toEqual([activities[2], activities[1]]);
   });
 
   it('shows retained reports as requiring regeneration and offers rerun for every metric', () => {
@@ -2407,7 +2407,7 @@ describe('ToolsComparePageComponent', () => {
       benchmarkResults: { 'old-a_old-b': result },
     } as any;
 
-    const row = (component as any).toComparisonListItem(event);
+    const row = component['toComparisonListItem'](event);
     expect(row.hasReport).toBe(true);
     expect(row.statusLabel).toBe('Regeneration required');
 
@@ -3016,7 +3016,7 @@ describe('ToolsComparePageComponent', () => {
         throw dialogError;
       }),
     };
-    const snackBarOpen = vi.spyOn((component as any).snackBar, 'open');
+    const snackBarOpen = vi.spyOn(component['snackBar'], 'open');
     component.comparisons.set([
       makeComparisonEvent('comparison-1', { privacy: 'private' }),
     ]);

@@ -139,7 +139,7 @@ describe('UploadRoutesToServiceComponent', () => {
         }
 
         Blob.prototype.stream = function () {
-            const stream = new (global as any).ReadableStream({
+            const stream = new global.ReadableStream({
                 start(controller: any) {
                     controller.enqueue(new Uint8Array([1, 2, 3]));
                     controller.close();

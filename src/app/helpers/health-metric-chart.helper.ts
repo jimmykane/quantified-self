@@ -487,7 +487,7 @@ export function buildHealthMetricEChartsOption(
     })) as typeof option.series;
   }
 
-  return option as ChartOption;
+  return option;
 }
 
 function buildPersonalRangeBandSeries(

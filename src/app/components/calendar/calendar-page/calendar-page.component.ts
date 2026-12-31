@@ -9,7 +9,6 @@ import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-i
 import { ActivatedRoute, ParamMap, Router, Scroll } from '@angular/router';
 
 import { catchError, combineLatest, distinctUntilChanged, filter, map, of, shareReplay, startWith, switchMap, take, type Subscription } from 'rxjs';
-import type { AppUserInterface } from '../../../models/app-user.interface';
 import { SharedModule } from '../../../modules/shared.module';
 import { AppUserService } from '../../../services/app.user.service';
 import { ActivityCalendarService } from '../../../services/activity-calendar.service';
@@ -162,7 +161,7 @@ export class CalendarPageComponent {
   private readonly dayRouteDateParam = toSignal(this.route.paramMap.pipe(map(params => params.get('date'))), {
     initialValue: this.route.snapshot.paramMap.get('date'),
   });
-  readonly currentUser = computed(() => this.userService.user() as AppUserInterface | null);
+  readonly currentUser = computed(() => this.userService.user());
   readonly hasTrainingPlanningUIAccess = computed(() => !!this.currentUser()?.uid);
   readonly goalsService = inject(TrainingGoalsService);
   readonly goalOwner = computed(() => this.currentUser()?.uid);

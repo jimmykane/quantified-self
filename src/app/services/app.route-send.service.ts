@@ -303,7 +303,7 @@ export class AppRouteSendService {
     routeCount: number,
     responses: SendRoutesToServiceResponse[],
   ): SendRoutesToServiceResponse {
-    const results = responses.flatMap(response => response.results) as SendRouteToServiceItemResult[];
+    const results: SendRouteToServiceItemResult[] = responses.flatMap(response => response.results);
     const successCount = results.filter(result => result.status === 'success').length;
     const skippedCount = results.filter(result => result.status === 'skipped').length;
     const failureCount = results.length - successCount - skippedCount;

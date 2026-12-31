@@ -222,14 +222,14 @@ export async function enrichSleepWithNightlyHrv(
   const accountKeys = new Map<string, Promise<string>>();
   const result: NightlyHrvSleepSession[] = [...sessions];
 
-  const groups = [] as Array<{
+  const groups: Array<{
     candidates: NightlyHrvSleepCandidate[];
     latest: NightlyHrvSleepCandidate;
     session: SleepSession;
     accountKey: string;
     identity: string;
     hasNativeHrv: boolean;
-  }>;
+  }> = [];
 
   for (const candidates of nightlyHrvSleepCandidateGroups(sessions)) {
     const latest = [...candidates].sort((left, right) => right.endTimeMs - left.endTimeMs

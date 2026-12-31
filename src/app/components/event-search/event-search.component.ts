@@ -527,7 +527,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     }
 
     if (dayjs.isDayjs(value)) {
-      const dayJsValue = value as Dayjs;
+      const dayJsValue: Dayjs = value;
       const dateValue = dayJsValue.toDate();
 
       return Number.isFinite(dateValue.getTime()) ? dateValue : null;

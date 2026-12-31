@@ -132,9 +132,9 @@ describe('EventCardSwimLengthsComponent', () => {
   it.each([6, 10])('renders each recorded 25-yard length of a %s-length interval inline without duplicating set headers', count => {
     const laps = [{}, {}] as LapInterface[];
 
-    const activity = { ...createActivity(Array.from({ length: count }, (_, index) => createSwimLength({
+    const activity: ActivityInterface = { ...createActivity(Array.from({ length: count }, (_, index) => createSwimLength({
       index: index + 1, lapIndex: 2, timerTime: 30, distance: 22.86, avgSpeed: null, strokes: 10,
-    }))), getLaps: () => laps } as ActivityInterface;
+    }))), getLaps: () => laps };
 
     component.lap = laps[1];
     component.selectedActivities = [activity];

@@ -1344,7 +1344,7 @@ describe('ActivitiesPageComponent', () => {
     expect(root.querySelector('.activity-table-loading-status')?.textContent).toContain('Loading activities');
 
     const makeRecord = (id: string, merged = false) => {
-      const record = EventImporterJSON.getEventFromJSON({ name: 'Sample ride', startDate: Date.now(), endDate: Date.now(), srcFileType: FileType.FIT, privacy: Privacy.Private, stats: {}, activities: [] }) as AppEventInterface;
+      const record: AppEventInterface = EventImporterJSON.getEventFromJSON({ name: 'Sample ride', startDate: Date.now(), endDate: Date.now(), srcFileType: FileType.FIT, privacy: Privacy.Private, stats: {}, activities: [] });
       record.setID(id); record.isMerge = merged;
       record.addStat(new DataActivityTypes([ActivityTypes.Cycling])); record.addStat(new DataDeviceNames([])); record.addStat(new DataDistance(1000));
 
@@ -1421,8 +1421,8 @@ describe('ActivitiesPageComponent', () => {
     expect(c.haptics.selection).not.toHaveBeenCalled(); expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     picker.close(); await settle(); expect(document.activeElement?.classList.contains('table-date-filter-button')).toBe(true);
 
-    const record = EventImporterJSON.getEventFromJSON({ name: 'Sample ride', startDate: Date.now(), endDate: Date.now(),
-      srcFileType: FileType.FIT, privacy: Privacy.Private, stats: {}, activities: [] }) as AppEventInterface;
+    const record: AppEventInterface = EventImporterJSON.getEventFromJSON({ name: 'Sample ride', startDate: Date.now(), endDate: Date.now(),
+      srcFileType: FileType.FIT, privacy: Privacy.Private, stats: {}, activities: [] });
 
     record.setID('empty-notice-example'); record.addStat(new DataActivityTypes([ActivityTypes.Cycling]));
     record.addStat(new DataDeviceNames([])); record.addStat(new DataDistance(1000));
@@ -1505,10 +1505,10 @@ describe('ActivitiesPageComponent', () => {
     c.user$.value.settings.dashboardSettings.tableSettings.eventsPerPage = 10;
 
     const data = Array.from({ length: 12 }, (_, i) => {
-      const record = EventImporterJSON.getEventFromJSON({
+      const record: AppEventInterface = EventImporterJSON.getEventFromJSON({
         name: 'Workout ' + i, startDate: Date.now(), endDate: Date.now(), srcFileType: FileType.FIT,
         description: null, isMerge: false, privacy: Privacy.Private, stats: {}, activities: [],
-      }) as AppEventInterface;
+      });
 
       record.setID('activity-' + i);
       record.addStat(new DataActivityTypes([ActivityTypes.Running]));

@@ -477,7 +477,7 @@ describe('EventCardComponent', () => {
         const initialComponent = initialFixture.componentInstance;
         initialComponent.currentUser.set(mockUser);
         initialComponent.targetUserID.set(mockUser.uid);
-        initialComponent.event.set(mockEvent as AppEventInterface);
+        initialComponent.event.set(mockEvent);
 
         expect(initialComponent.trainingImpact()).toMatchObject({
             availability: 'updating', message: 'Updating Training impact…', impact: null,
@@ -488,7 +488,7 @@ describe('EventCardComponent', () => {
     it('keeps owner hydration in updating and removes impact immediately when ownership changes', () => {
         const snapshots$ = new Subject<TrainingImpactSnapshotState>();
         mockTrainingImpactService.watch.mockReturnValueOnce(snapshots$.asObservable());
-        component.event.set(createEvent('loading', []) as AppEventInterface);
+        component.event.set(createEvent('loading', []));
         fixture.detectChanges();
         snapshots$.next({ status: 'private', formPoints: null });
         fixture.detectChanges();
@@ -532,7 +532,7 @@ describe('EventCardComponent', () => {
             getStat: type => type === DataRRRMSSD.type ? new DataRRRMSSD(12) : null,
         };
 
-        component.event.set({ ...mockEvent, ...classification, getActivities: () => [activity] } as AppEventInterface);
+        component.event.set({ ...mockEvent, ...classification, getActivities: () => [activity] });
         component.selectedActivitiesInstant.set([activity]);
         component.selectedActivitiesDebounced.set([activity]);
         fixture.detectChanges();
@@ -551,7 +551,7 @@ describe('EventCardComponent', () => {
 
     it.each([{ isMerge: false }, { isMerge: true, mergeType: 'multi' }])('shows HRV, performance charts, and Training impact for ordinary and sequential events %j', classification => {
         mockTrainingImpactService.watch.mockClear();
-        component.event.set({ ...mockEvent, ...classification } as AppEventInterface);
+        component.event.set({ ...mockEvent, ...classification });
         mockedShouldRenderIntensityZonesChart.mockReturnValue(true);
         component.selectedActivitiesInstant.set([{
             ...mockActivity, getStat: type => type === DataRRRMSSD.type ? new DataRRRMSSD(12) : null,
@@ -613,7 +613,7 @@ describe('EventCardComponent', () => {
             new Stream(DataLatitudeDegrees.type, [60, 60.001, 60.002]),
             new Stream(DataLongitudeDegrees.type, [24, 24.001, 24.002]),
         ]);
-        component.event.set(createEvent('evt1', [activity]) as AppEventInterface);
+        component.event.set(createEvent('evt1', [activity]));
         component.selectedActivitiesInstant.set([activity]);
         component.selectedActivitiesDebounced.set([activity]);
         fixture.detectChanges();

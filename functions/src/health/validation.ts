@@ -226,7 +226,7 @@ function nullableNonNegativeNumber(value: unknown, field: string): number | null
 
 function nullableNonNegativeSafeInteger(value: unknown, field: string): number | null | undefined {
     if (value === undefined || value === null) {
-        return value as null | undefined;
+        return value;
     }
 
     const normalized = safeInteger(value, field);
@@ -401,7 +401,7 @@ function validateGoal(
     field: string,
 ): HealthMetricGoal | null | undefined {
     if (value === undefined || value === null) {
-        return value as null | undefined;
+        return value;
     }
 
     const input = objectValue(value, field);
@@ -453,7 +453,7 @@ function validateMetricEntry(value: unknown, index: number): HealthMetricEntry {
         ...identity,
         quality: validateQuality(input.quality, `${field}.quality`),
         coverage: input.coverage === undefined || input.coverage === null
-            ? input.coverage as null | undefined
+            ? input.coverage
             : validateCoverage(input.coverage, `${field}.coverage`),
         device: validateDevice(input.device, `${field}.device`),
     };
@@ -556,7 +556,7 @@ function validateSampleSeries(
     );
 
     const canonicalUnit = input.canonicalUnit === undefined || input.canonicalUnit === null
-        ? input.canonicalUnit as null | undefined
+        ? input.canonicalUnit
         : enumValue(input.canonicalUnit, Object.values(HEALTH_UNITS), `${field}.canonicalUnit`);
 
     if (normalizationStatus === HEALTH_NORMALIZATION_STATUSES.Canonical

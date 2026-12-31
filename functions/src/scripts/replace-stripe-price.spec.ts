@@ -79,7 +79,7 @@ function makeStripeApiList(data: Stripe.Subscription[]): Stripe.ApiList<Stripe.S
         data,
         has_more: false,
         url: '/v1/subscriptions',
-    } as Stripe.ApiList<Stripe.Subscription>;
+    };
 }
 
 function makeProduct(overrides: Partial<Stripe.Product> = {}): Stripe.Product {

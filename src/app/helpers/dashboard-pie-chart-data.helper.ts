@@ -67,7 +67,7 @@ export function buildDashboardPieChartData(input: BuildDashboardPieChartDataInpu
   const valueType = input.chartDataValueType;
   const categoryType = input.chartDataCategoryType;
 
-  const thresholdPercent = Number.isFinite(input.thresholdPercent as number)
+  const thresholdPercent = Number.isFinite(input.thresholdPercent)
     ? Number(input.thresholdPercent)
     : 7;
 

@@ -23,7 +23,7 @@ function getNormalizedSourceSummary(route: FirestoreRouteJSON | null | undefined
         return null;
     }
 
-    const sourceSummary = route.sourceSummary as RouteSourceSummary;
+    const sourceSummary: RouteSourceSummary = route.sourceSummary;
 
     return normalizeNonEmptyString(sourceSummary.sourceType) ? sourceSummary : null;
 }

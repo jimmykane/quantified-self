@@ -179,9 +179,9 @@ describe('EventCardStatsGridComponent', () => {
 
     afterEach(() => {
         if (originalResizeObserver) {
-            (globalThis as any).ResizeObserver = originalResizeObserver;
+            globalThis.ResizeObserver = originalResizeObserver;
         } else {
-            delete (globalThis as any).ResizeObserver;
+            delete globalThis.ResizeObserver;
         }
 
         vi.restoreAllMocks();
@@ -1673,11 +1673,11 @@ describe('EventCardStatsGridComponent', () => {
         const tabGroupElement = createTabGroupElement([120, 220, 190]);
         component.summaryTabGroupRef = new ElementRef(tabGroupElement);
 
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
 
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('120px');
         component.selectedTabIndex = 2;
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('190px');
     });
 
@@ -1687,10 +1687,10 @@ describe('EventCardStatsGridComponent', () => {
         tabGroupElement.style.setProperty('--summary-tabs-body-min-height', '220px');
         vi.spyOn(component as any, 'isMobileViewport').mockReturnValue(true);
 
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
 
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('');
-        expect((component as any).lastAppliedMinHeightPx).toBe(0);
+        expect(component['lastAppliedMinHeightPx']).toBe(0);
     });
 
     it('should reduce shared min-height when intrinsic content gets shorter on wider resize', () => {
@@ -1698,13 +1698,13 @@ describe('EventCardStatsGridComponent', () => {
         const tabGroupElement = createTabGroupElementWithResizableIntrinsicHeights(intrinsicHeights);
         component.summaryTabGroupRef = new ElementRef(tabGroupElement);
 
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
 
         intrinsicHeights[0] = 120;
         intrinsicHeights[1] = 100;
 
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('120px');
     });
 
@@ -1713,15 +1713,15 @@ describe('EventCardStatsGridComponent', () => {
         const tabGroupElement = createTabGroupElement(heights);
         component.summaryTabGroupRef = new ElementRef(tabGroupElement);
 
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
 
         heights[0] = 219; // 1px delta should be ignored
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
 
         heights[0] = 216; // larger delta should be applied
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('216px');
     });
 
@@ -1730,12 +1730,12 @@ describe('EventCardStatsGridComponent', () => {
         const tabGroupElement = createTabGroupElement(heights);
         component.summaryTabGroupRef = new ElementRef(tabGroupElement);
 
-        (component as any).syncTabBodyHeight('allow_shrink');
+        component['syncTabBodyHeight']('allow_shrink');
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
 
         heights[0] = 180;
         heights[1] = 170;
-        (component as any).syncTabBodyHeight('only_grow');
+        component['syncTabBodyHeight']('only_grow');
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
     });
 
@@ -1750,11 +1750,11 @@ describe('EventCardStatsGridComponent', () => {
             { id: 'environment', label: 'Environment', metricTypes: [] },
         ] as any;
 
-        (component as any).syncTabBodyHeight('allow_shrink');
+        component['syncTabBodyHeight']('allow_shrink');
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
 
         tabGroupElement.style.setProperty('--summary-tabs-body-min-height', '220px');
-        (component as any).lastAppliedMinHeightPx = 220;
+        component['lastAppliedMinHeightPx'] = 220;
         component.onSelectedTabIndexChange(1);
 
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('292px');
@@ -1767,12 +1767,12 @@ describe('EventCardStatsGridComponent', () => {
             { id: 'overall', label: 'Overall', metricTypes: [] },
             { id: 'rr', label: 'R–R & HRV', metricTypes: [] },
         ] as any;
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('220px');
 
         component.onSelectedTabIndexChange(1);
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('120px');
-        (component as any).syncTabBodyHeight();
+        component['syncTabBodyHeight']();
         expect(tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height')).toBe('120px');
     });
 
@@ -1790,8 +1790,8 @@ describe('EventCardStatsGridComponent', () => {
 
         const syncSpy = vi.spyOn(component as any, 'syncTabBodyHeight');
 
-        (component as any).scheduleTabBodyHeightSync();
-        (component as any).scheduleTabBodyHeightSync();
+        component['scheduleTabBodyHeightSync']();
+        component['scheduleTabBodyHeightSync']();
 
         expect(rafSpy).toHaveBeenCalledTimes(1);
         expect(syncSpy).not.toHaveBeenCalled();
@@ -1805,18 +1805,18 @@ describe('EventCardStatsGridComponent', () => {
         vi.spyOn(component as any, 'isMobileViewport').mockReturnValue(true);
         const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame');
 
-        (component as any).scheduleTabBodyHeightSync();
+        component['scheduleTabBodyHeightSync']();
 
         expect(rafSpy).not.toHaveBeenCalled();
-        expect((component as any).measureRafId).toBeNull();
+        expect(component['measureRafId']).toBeNull();
     });
 
     it('should safely skip observer setup when ResizeObserver is unavailable', () => {
-        (globalThis as any).ResizeObserver = undefined;
+        globalThis.ResizeObserver = undefined;
         component.summaryTabGroupRef = new ElementRef(createTabGroupElement([120]));
 
-        expect(() => (component as any).setupTabBodyResizeObserver()).not.toThrow();
-        expect((component as any).resizeObserver).toBeNull();
+        expect(() => component['setupTabBodyResizeObserver']()).not.toThrow();
+        expect(component['resizeObserver']).toBeNull();
     });
 
     it('should observe tab group container to react to width-only resize changes', () => {
@@ -1824,12 +1824,12 @@ describe('EventCardStatsGridComponent', () => {
         component.summaryTabGroupRef = new ElementRef(tabGroupElement);
 
         const observeSpy = vi.fn();
-        (globalThis as any).ResizeObserver = vi.fn().mockImplementation(() => ({
+        globalThis.ResizeObserver = vi.fn().mockImplementation(() => ({
             observe: observeSpy,
             disconnect: vi.fn(),
         }));
 
-        (component as any).setupTabBodyResizeObserver();
+        component['setupTabBodyResizeObserver']();
 
         expect(observeSpy).toHaveBeenCalledWith(tabGroupElement);
     });
@@ -1837,7 +1837,7 @@ describe('EventCardStatsGridComponent', () => {
     it('should register and cleanup window resize listener', () => {
         const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
         const removeEventListenerSpy = vi.spyOn(window, 'removeEventListener');
-        (globalThis as any).ResizeObserver = vi.fn().mockImplementation(() => ({
+        globalThis.ResizeObserver = vi.fn().mockImplementation(() => ({
             observe: vi.fn(),
             disconnect: vi.fn(),
         }));
@@ -1846,15 +1846,15 @@ describe('EventCardStatsGridComponent', () => {
         component.ngAfterViewInit();
         component.ngOnDestroy();
 
-        expect(addEventListenerSpy).toHaveBeenCalledWith('resize', (component as any).windowResizeListener);
-        expect(removeEventListenerSpy).toHaveBeenCalledWith('resize', (component as any).windowResizeListener);
+        expect(addEventListenerSpy).toHaveBeenCalledWith('resize', component['windowResizeListener']);
+        expect(removeEventListenerSpy).toHaveBeenCalledWith('resize', component['windowResizeListener']);
     });
 
     it('should register and cleanup window load listener when page is not fully loaded yet', () => {
         const readyStateSpy = vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
         const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
         const removeEventListenerSpy = vi.spyOn(window, 'removeEventListener');
-        (globalThis as any).ResizeObserver = vi.fn().mockImplementation(() => ({
+        globalThis.ResizeObserver = vi.fn().mockImplementation(() => ({
             observe: vi.fn(),
             disconnect: vi.fn(),
         }));
@@ -1863,14 +1863,14 @@ describe('EventCardStatsGridComponent', () => {
         component.ngAfterViewInit();
         component.ngOnDestroy();
 
-        expect(addEventListenerSpy).toHaveBeenCalledWith('load', (component as any).windowLoadListener, { once: true });
-        expect(removeEventListenerSpy).toHaveBeenCalledWith('load', (component as any).windowLoadListener);
+        expect(addEventListenerSpy).toHaveBeenCalledWith('load', component['windowLoadListener'], { once: true });
+        expect(removeEventListenerSpy).toHaveBeenCalledWith('load', component['windowLoadListener']);
         readyStateSpy.mockRestore();
     });
 
     it('should disconnect observer and cancel pending frame on destroy', () => {
         const disconnectSpy = vi.fn();
-        (globalThis as any).ResizeObserver = vi.fn().mockImplementation(() => ({
+        globalThis.ResizeObserver = vi.fn().mockImplementation(() => ({
             observe: vi.fn(),
             disconnect: disconnectSpy,
         }));
@@ -1880,14 +1880,14 @@ describe('EventCardStatsGridComponent', () => {
         vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 77);
         const cancelSpy = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => { });
 
-        (component as any).setupTabBodyResizeObserver();
-        (component as any).scheduleTabBodyHeightSync();
+        component['setupTabBodyResizeObserver']();
+        component['scheduleTabBodyHeightSync']();
         component.ngOnDestroy();
 
         expect(disconnectSpy).toHaveBeenCalledTimes(1);
         expect(cancelSpy).toHaveBeenCalledWith(77);
-        expect((component as any).resizeObserver).toBeNull();
-        expect((component as any).measureRafId).toBeNull();
+        expect(component['resizeObserver']).toBeNull();
+        expect(component['measureRafId']).toBeNull();
     });
 
     it('should disable tab animation during prewarm and restore it after', () => {
@@ -1903,7 +1903,7 @@ describe('EventCardStatsGridComponent', () => {
         });
 
         expect(component.tabAnimationDuration).toBe('300ms');
-        (component as any).scheduleInitialTabsPrewarm();
+        component['scheduleInitialTabsPrewarm']();
 
         expect(prewarmSpy).toHaveBeenCalledTimes(1);
         expect(component.tabAnimationDuration).toBe('300ms');

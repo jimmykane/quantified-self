@@ -495,7 +495,7 @@ async function handleGarminAPIHealthData(
             if (descriptorKeys.has(descriptorKey)) continue;
             descriptorKeys.add(descriptorKey);
             pingDescriptors.push({
-                summaryType: summaryType as GarminSupportedSummaryType,
+                summaryType: summaryType,
                 providerUserId,
                 callbackURL: trustedCallbackURL,
             });

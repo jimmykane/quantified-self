@@ -50,7 +50,7 @@ describe('Wahoo Training HTTP boundary', () => {
     });
   it.each([[401, 'auth', true], [403, 'provider_access', true], [422, 'terminal', true], [500, 'uncertain', false], [408, 'uncertain', false], [202, 'uncertain', false]])(
     'classifies %s without leaking provider content', async (status, kind, rejected) => {
-      const fetcher = vi.fn(async () => new Response('private-response', { status: status as number }));
+      const fetcher = vi.fn(async () => new Response('private-response', { status: status }));
       await expect(createWahooTrainingClient(async () => authority(), fetcher)(post, vi.fn()))
         .rejects.toMatchObject({ kind, rejected, message: kind, diagnostics: { httpStatus: status } });
       expect(fetcher).toHaveBeenCalledTimes(1);

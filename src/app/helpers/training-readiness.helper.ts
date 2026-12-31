@@ -157,7 +157,7 @@ export function buildTrainingReadinessViewModel(
     confidenceText: `${capitalize(context.confidence)} confidence`,
     evidenceText: `${context.availableSignalCount}/${context.totalSignalCount} signals`,
     updatedText: Number.isFinite(options.calculatedAtMs)
-      ? `Calculated ${formatDateTime(options.calculatedAtMs as number, locale)}`
+      ? `Calculated ${formatDateTime(options.calculatedAtMs, locale)}`
       : 'Calculated from current evidence',
     detailText: evidenceWarnings.length
       ? `${evidenceWarnings.join(' ')} Refresh the page to retry.${options.isUpdating ? ' Other evidence is still updating.' : ''}`
@@ -260,7 +260,7 @@ function buildTrainingReadinessHistoryViewModel(
   }
 
   const referenceTimeMs = Number.isFinite(options.calculatedAtMs)
-    ? options.calculatedAtMs as number
+    ? options.calculatedAtMs
     : Date.now();
 
   const referenceDate = new Date(referenceTimeMs);
@@ -388,7 +388,7 @@ function formatUtcDate(value: number | null | undefined, locale?: string): strin
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(value as number));
+  }).format(new Date(value));
 }
 
 function capitalize(value: string): string {

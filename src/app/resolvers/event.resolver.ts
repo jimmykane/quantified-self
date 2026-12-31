@@ -181,6 +181,6 @@ export const eventResolver: ResolveFn<EventResolverData> = (
 
             return EMPTY;
         }),
-        map(result => result as EventResolverData)
+        map(result => result)
     );
 };

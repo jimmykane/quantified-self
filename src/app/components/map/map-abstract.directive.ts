@@ -36,7 +36,7 @@ export abstract class MapAbstractDirective extends LoadingAbstractDirective {
     const validPositions = positions.filter(p => p.latitudeDegrees !== 0 || p.longitudeDegrees !== 0);
 
     if (!validPositions.length) {
-      return <MapBoundsLiteral>{
+      return {
         east: 0,
         west: 0,
         north: 0,
@@ -60,7 +60,7 @@ export abstract class MapAbstractDirective extends LoadingAbstractDirective {
       return (acc.latitudeDegrees > latLongPair.latitudeDegrees) ? latLongPair : acc;
     });
 
-    const bounds = <MapBoundsLiteral>{
+    const bounds: MapBoundsLiteral = {
       east: mostEast.longitudeDegrees,
       west: mostWest.longitudeDegrees,
       north: mostNorth.latitudeDegrees,

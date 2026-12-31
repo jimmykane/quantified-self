@@ -92,7 +92,7 @@ describe('AppToolsComparisonService', () => {
 
   beforeEach(() => {
     fetchMock = vi.fn();
-    (globalThis as any).fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     authMock = {
       currentUser: {

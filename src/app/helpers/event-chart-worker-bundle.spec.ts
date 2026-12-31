@@ -89,7 +89,7 @@ describe('compiled event chart worker', () => {
     [false, false, XAxisTypes.Duration], [false, true, XAxisTypes.Distance],
     [false, false, XAxisTypes.Time], [true, false, XAxisTypes.Duration], [true, true, XAxisTypes.Distance],
   ])('matches the synchronous builder for swimming=%s, imperial=%s, axis=%s', (swimming, imperial, axis) => {
-    const input = snapshot(swimming as boolean, imperial as boolean, axis as XAxisTypes);
+    const input = snapshot(swimming, imperial, axis);
     const expected = buildEventChartPanelsFromSnapshot(input);
     expect(expected.length).toBeGreaterThan(0);
     const instance = worker();

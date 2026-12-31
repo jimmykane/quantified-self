@@ -148,7 +148,7 @@ describe('OnboardingComponent', () => {
         if (render) fixture.detectChanges();
         else component.ngOnInit();
         await fixture.whenStable();
-        await vi.waitFor(() => expect((component as any).advancing).toBe(false));
+        await vi.waitFor(() => expect(component['advancing']).toBe(false));
         vi.clearAllMocks();
     };
 
@@ -1095,7 +1095,7 @@ describe('OnboardingComponent', () => {
     it('keeps the goal choice for saved consent without a remembered intent', async () => {
         await setupComponent();
         component.user = {...mockUser, acceptedPrivacyPolicy:true, acceptedDataPolicy:true, acceptedTos:true} as any;
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
         expect(component.stage()).toBe('start');
         expect(mockUserService.setFreeTier).not.toHaveBeenCalled();
         expect(mockRouter.navigate).not.toHaveBeenCalled();
@@ -1106,7 +1106,7 @@ describe('OnboardingComponent', () => {
         component.user = { ...mockUser, acceptedPrivacyPolicy: true, acceptedDataPolicy: false, acceptedTos: true } as any;
         mockUserService.hasPaidAccess.mockResolvedValue(true);
         const finish = vi.spyOn(component, 'finishOnboarding');
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
         expect(component.stage()).toBe('start');
         expect(finish).not.toHaveBeenCalled();
     });
@@ -1114,7 +1114,7 @@ describe('OnboardingComponent', () => {
     it('does not check membership before the user is available', async () => {
         await setupComponent(false);
         component.user = undefined as any;
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
         expect(mockUserService.isPro).not.toHaveBeenCalled();
         expect(mockUserService.hasPaidAccess).not.toHaveBeenCalled();
     });
@@ -1570,7 +1570,7 @@ describe('OnboardingComponent', () => {
 
     it('should return empty string for empty form control name mapping', async () => {
         await setupComponent(false);
-        const mapped = (component as any).mapFormControlNameToUserProperty('');
+        const mapped = component['mapFormControlNameToUserProperty']('');
 
         expect(mapped).toBe('');
     });
@@ -1587,7 +1587,7 @@ describe('OnboardingComponent', () => {
         }] as any;
         const finishSpy = vi.spyOn(component as any, 'finishOnboarding').mockResolvedValue(undefined);
 
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
 
         expect(finishSpy).not.toHaveBeenCalled();
     });

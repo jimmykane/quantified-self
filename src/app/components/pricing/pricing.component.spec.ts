@@ -134,7 +134,7 @@ describe('PricingComponent', () => {
     });
 
     it('blocks checkout and Starter selection while the parent finishes onboarding', async () => {
-        (component as any).onboardingBusy = true;
+        component.onboardingBusy = true;
         const payment = TestBed.inject(AppPaymentService);
         const checkout = vi.spyOn(payment, 'appendCheckoutSession');
         const free = vi.spyOn(TestBed.inject(AppUserService), 'setFreeTier');
@@ -701,7 +701,7 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 17% vs monthly');
     });
@@ -743,7 +743,7 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 17% vs monthly');
     });
@@ -785,7 +785,7 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly_discounted') as StripePrice;
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly_discounted');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 50% vs monthly');
     });
@@ -827,8 +827,8 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const monthlyPrice = product.prices?.find((price) => price.id === 'price_pro_monthly') as StripePrice;
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_pro_yearly') as StripePrice;
+        const monthlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_pro_monthly');
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_pro_yearly');
 
         expect(component.shouldShowYearlySwitchHint(product, monthlyPrice)).toBe(true);
         expect(component.shouldShowYearlySwitchHint(product, yearlyPrice)).toBe(false);
@@ -1559,7 +1559,7 @@ describe('PricingComponent', () => {
     });
 
     it('should render the onboarding Continue for Free CTA only once even when the free product has multiple prices', () => {
-        const freeProductWithMultiplePrices = {
+        const freeProductWithMultiplePrices: StripeProduct = {
             id: 'free_tier',
             active: true,
             name: 'Free Forever',
@@ -1593,7 +1593,7 @@ describe('PricingComponent', () => {
                     recurring: { interval: 'year' }
                 }
             ]
-        } as StripeProduct;
+        };
 
         component.isOnboarding = true;
         component.currentRole = null;

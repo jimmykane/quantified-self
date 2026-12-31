@@ -90,7 +90,7 @@ export function calculateEventEChartsAxisRange(
   let max = maxRaw + padding;
 
   if (Number.isFinite(options.minFloor)) {
-    min = Math.max(options.minFloor as number, min);
+    min = Math.max(options.minFloor, min);
   }
 
   if (max <= min) {

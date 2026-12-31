@@ -10,13 +10,13 @@ describe('MapboxAutoResizeService', () => {
   beforeEach(() => {
     originalRequestAnimationFrame = globalThis.requestAnimationFrame;
     originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
-    (globalThis as any).requestAnimationFrame = (callback: FrameRequestCallback) => {
+    globalThis.requestAnimationFrame = (callback: FrameRequestCallback) => {
       callback(0);
 
       return 1;
     };
 
-    (globalThis as any).cancelAnimationFrame = vi.fn();
+    globalThis.cancelAnimationFrame = vi.fn();
 
     map = {
       on: vi.fn(),
@@ -33,8 +33,8 @@ describe('MapboxAutoResizeService', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).requestAnimationFrame = originalRequestAnimationFrame;
-    (globalThis as any).cancelAnimationFrame = originalCancelAnimationFrame;
+    globalThis.requestAnimationFrame = originalRequestAnimationFrame;
+    globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
   });
 
   it('binds map and window listeners and resizes on map events', () => {
@@ -68,7 +68,7 @@ describe('MapboxAutoResizeService', () => {
     const disconnect = vi.fn();
     const observe = vi.fn();
 
-    const OriginalResizeObserver = (globalThis as any).ResizeObserver;
+    const OriginalResizeObserver = globalThis.ResizeObserver;
     (globalThis as any).ResizeObserver = class {
       constructor(_cb: any) { }
       observe = observe;
@@ -87,6 +87,6 @@ describe('MapboxAutoResizeService', () => {
     expect(removeSpy).toHaveBeenCalledWith('orientationchange', expect.any(Function));
     expect(disconnect).toHaveBeenCalledTimes(1);
 
-    (globalThis as any).ResizeObserver = OriginalResizeObserver;
+    globalThis.ResizeObserver = OriginalResizeObserver;
   });
 });

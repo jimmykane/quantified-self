@@ -57,8 +57,8 @@ describe('AdminQueueStatsComponent', () => {
     let mockSnackBar: any;
     let mockDialog: any;
 
-    if (!(global as any).requestAnimationFrame) {
-        (global as any).requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(cb, 0);
+    if (!global.requestAnimationFrame) {
+        global.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(cb, 0);
     }
 
     beforeEach(async () => {
@@ -121,8 +121,8 @@ describe('AdminQueueStatsComponent', () => {
 
         fixture = TestBed.createComponent(AdminQueueStatsComponent);
         component = fixture.componentInstance;
-        (component as any).snackBar = mockSnackBar;
-        (component as any).dialog = mockDialog;
+        component['snackBar'] = mockSnackBar;
+        component['dialog'] = mockDialog;
         fixture.detectChanges();
     });
 

@@ -274,9 +274,9 @@ describe('RouteDetailComponent', () => {
     await TestBed.compileComponents();
     fixture = TestBed.createComponent(RouteDetailComponent);
     component = fixture.componentInstance;
-    (component as any).dialog = dialogMock;
-    (component as any).snackBar = snackBarMock;
-    (component as any).router = routerMock;
+    component['dialog'] = dialogMock;
+    component['snackBar'] = snackBarMock;
+    component['router'] = routerMock;
   });
 
   it.each(['missing', 'permission-denied'])('reports %s on a restored route without loading its source', reason => {

@@ -32,7 +32,7 @@ const ACTIVITY_TYPE_KEY_TO_CANONICAL = Object.keys(ActivityTypes).reduce((acc, k
     return acc;
   }
 
-  acc.set(key.trim().toLowerCase(), canonical as ActivityTypes);
+  acc.set(key.trim().toLowerCase(), canonical);
 
   return acc;
 }, new Map<string, ActivityTypes>());
@@ -40,7 +40,7 @@ const ACTIVITY_TYPE_KEY_TO_CANONICAL = Object.keys(ActivityTypes).reduce((acc, k
 const ACTIVITY_TYPE_VALUE_TO_CANONICAL = Array
   .from(new Set(Object.values(ActivityTypes) as ActivityTypes[]).values())
   .reduce((acc, value) => {
-    acc.set(value.trim().toLowerCase(), value as ActivityTypes);
+    acc.set(value.trim().toLowerCase(), value);
 
     return acc;
   }, new Map<string, ActivityTypes>());
@@ -59,7 +59,7 @@ const normalizeActivityType = (activityType: ActivityTypes): ActivityTypes => {
   const exactKeyMatch = ActivityTypes[normalizedInput as keyof typeof ActivityTypes];
 
   if (exactKeyMatch) {
-    return exactKeyMatch as ActivityTypes;
+    return exactKeyMatch;
   }
 
   const normalizedLookupKey = normalizedInput.toLowerCase();

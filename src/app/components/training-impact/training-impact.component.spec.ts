@@ -178,7 +178,7 @@ describe('TrainingImpactComponent', () => {
     [Number.EPSILON, '0'], [-Number.EPSILON, '0'], [0.0049, '0'], [-0.0049, '0'],
   ])('renders the net day change %s without confusing it with the workout contribution', (change, expected) => {
     const view = session();
-    view.impact!.day = { ...view.impact!.day, ctlChange: change as number };
+    view.impact!.day = { ...view.impact!.day, ctlChange: change };
     const element = render(view, 'strip').nativeElement as HTMLElement;
     expect(element.querySelector('.training-impact-session-metrics > div:last-child strong')?.textContent).toBe(expected);
     expect(element.querySelector('.training-impact-session-metrics > div:nth-child(2) strong')?.textContent).toBe('+2');

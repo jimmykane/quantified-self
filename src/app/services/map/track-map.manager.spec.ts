@@ -138,7 +138,7 @@ describe('TrackMapManager', () => {
     }));
     expect(markerFactory.createHomeMarker).toHaveBeenCalledWith('#1e88e5');
     expect(markerFactory.createFlagMarker).toHaveBeenCalledWith('#1e88e5');
-    expect((manager as any).extraMarkers.get('route-1')).toHaveLength(1);
+    expect(manager['extraMarkers'].get('route-1')).toHaveLength(1);
   });
 
   it('accepts only finite coordinates within geographic bounds', () => {
@@ -213,8 +213,8 @@ describe('TrackMapManager', () => {
 
     expect(map.removeLayer).not.toHaveBeenCalled();
     expect(map.removeSource).not.toHaveBeenCalled();
-    expect((manager as any).startMarkers.size).toBe(0);
-    expect((manager as any).endMarkers.size).toBe(0);
+    expect(manager['startMarkers'].size).toBe(0);
+    expect(manager['endMarkers'].size).toBe(0);
     expect((manager as any).map).toBeNull();
   });
 
@@ -500,7 +500,7 @@ describe('TrackMapManager', () => {
       id: 'route-preview-combined-line',
       paint: expect.objectContaining({ 'line-color': ['get', 'strokeColor'] }),
     }));
-    expect((combinedManager as any).extraMarkers.size).toBe(0);
+    expect(combinedManager['extraMarkers'].size).toBe(0);
 
     const clickBinding = map.on.mock.calls.find((call: any[]) => (
       call[0] === 'click' && call[1] === 'route-preview-combined-hit'
@@ -624,7 +624,7 @@ describe('TrackMapManager', () => {
 
     expect(markerFactory.createCursorMarker).toHaveBeenCalledTimes(1);
     expect(markerFactory.createCursorMarker).toHaveBeenCalledWith('#1e88e5');
-    expect(Array.from((manager as any).cursorMarkers.keys())).toEqual(['valid']);
+    expect(Array.from(manager['cursorMarkers'].keys())).toEqual(['valid']);
   });
 
   it('can suppress endpoint markers while keeping custom markers for dense route files', () => {

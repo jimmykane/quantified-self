@@ -42,7 +42,6 @@ import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import dayjs, { type Dayjs } from 'dayjs';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { TrainingWorkoutAddedService } from '../../services/training-workout-added.service';
-import type { AppUserInterface } from '../../models/app-user.interface';
 import { SharedModule } from '../../modules/shared.module';
 import { AppUserService } from '../../services/app.user.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
@@ -299,7 +298,7 @@ export class PlansWorkspaceComponent {
     { value: 'distance', label: 'Distance' },
     { value: 'manual', label: 'Lap button press' },
   ];
-  readonly currentUser = computed(() => this.userService.user() as AppUserInterface | null);
+  readonly currentUser = computed(() => this.userService.user());
   readonly editorIsSwimming = computed(() => isSwimmingWorkoutSportV1(this.editor()?.value.sport));
   readonly editorIsStrength = computed(() => !!this.editor()?.strength || !!this.editor()?.strengthLoading || !!this.editor()?.strengthLoadFailed
     || this.editor()?.value.sport === ActivityTypes.StrengthTraining);
@@ -2712,10 +2711,10 @@ export class PlansWorkspaceComponent {
 
         if (confirmed && feedbackAllowed()) {
           try {
-            const extendedRequest = {
+            const extendedRequest: MutateTrainingScheduleRequestV1 = {
               ...request,
               operation: { ...request.operation, confirmPlanRangeExtension: true },
-            } as MutateTrainingScheduleRequestV1;
+            };
 
             if (this.generatedSaveRequest?.mutationId === request.mutationId) this.generatedSaveRequest = extendedRequest;
 

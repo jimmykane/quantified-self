@@ -113,7 +113,7 @@ async function handleHistoryRequest(
   }
 
   diagnostics.failureStage = 'request_validation';
-  const { startDate: startDateStr, endDate: endDateStr, background, notification: notificationValue } = (request.data ?? {}) as HistoryToQueueRequest;
+  const { startDate: startDateStr, endDate: endDateStr, background, notification: notificationValue } = (request.data ?? {});
   diagnostics.mode = background === true ? 'background' : background === false || background === undefined ? 'legacy' : 'invalid';
   diagnostics.notificationRequested = notificationValue !== undefined;
 

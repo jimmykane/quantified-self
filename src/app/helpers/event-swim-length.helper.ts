@@ -153,7 +153,7 @@ export function getActivitySwimLengths(activity: ActivityInterface | null | unde
     return [];
   }
 
-  const activityWithSwimLengths = activity as ActivityWithSwimLengths;
+  const activityWithSwimLengths: ActivityWithSwimLengths = activity;
 
   const rawSwimLengths = typeof activityWithSwimLengths.getSwimLengths === 'function'
     ? activityWithSwimLengths.getSwimLengths()

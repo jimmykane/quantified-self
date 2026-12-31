@@ -12,7 +12,7 @@ import { AdminUserAnalyticsStore } from './admin-user-analytics.store';
 import { LoggerService } from './logger.service';
 
 const stats = { total: 10 } as UserCountStats;
-const growth = { months: 12, buckets: [], totals: { registeredUsers: 2, onboardedUsers: 1 } } as UserGrowthTrendResponse;
+const growth: UserGrowthTrendResponse = { months: 12, buckets: [], totals: { registeredUsers: 2, onboardedUsers: 1 } };
 const subscriptions = { months: 12, buckets: [], totals: { net: 1 } } as SubscriptionHistoryTrendResponse;
 const history = { days: 365, snapshots: [] } as unknown as AdminDashboardHistoryResponse;
 

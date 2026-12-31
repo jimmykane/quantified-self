@@ -183,7 +183,7 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
             return '';
           }
 
-          const week = pointsByTime.get(time as number);
+          const week = pointsByTime.get(time);
 
           const rows = [
             { label: 'Pool', point: week?.pool || null },
@@ -200,7 +200,7 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
           });
 
           return renderDashboardEChartsTooltipCard(style, {
-            title: formatDashboardWeekRangeLabel(time as number, undefined, 'UTC'),
+            title: formatDashboardWeekRangeLabel(time, undefined, 'UTC'),
             rows,
           });
         },

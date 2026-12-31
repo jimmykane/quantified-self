@@ -241,7 +241,7 @@ export async function runDailyWorkoutSuggestion(value: unknown, context: { auth?
       },
     });
 
-    await dependencies.store.replace(uid, preferences, input.expectedRequestId as string, request.controls, result);
+    await dependencies.store.replace(uid, preferences, input.expectedRequestId, request.controls, result);
 
     return (await currentDailyWorkoutSuggestionStatus(uid, dependencies)).status;
   }

@@ -3397,7 +3397,7 @@ async function processHistoryGuardedSleepQueueItem(queueItem: SleepSyncQueueItem
                         queueItem,
                         suuntoAuthorityBaseline,
                         suuntoHealthLifecycleGuards,
-                        writeBatch as readonly SuuntoHealthResult[],
+                        writeBatch,
                     );
 
                     writeResults = writeAttempt.result;

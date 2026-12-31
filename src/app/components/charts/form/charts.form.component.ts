@@ -628,15 +628,15 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   private formatRoundedValue(value: number | null | undefined): string {
-    return Number.isFinite(value as number) ? `${Math.round(value as number)}` : '--';
+    return Number.isFinite(value) ? `${Math.round(value)}` : '--';
   }
 
   private formatSignedRoundedValue(value: number | null | undefined): string {
-    if (!Number.isFinite(value as number)) {
+    if (!Number.isFinite(value)) {
       return '--';
     }
 
-    const rounded = Math.round(value as number);
+    const rounded = Math.round(value);
 
     if (rounded > 0) {
       return `+${rounded}`;

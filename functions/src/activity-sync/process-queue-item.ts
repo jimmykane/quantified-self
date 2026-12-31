@@ -403,7 +403,7 @@ async function getPendingDisconnectServiceForRoute(
     }
 
     const [sourceMeta, destinationMeta] = await Promise.all([
-        getServiceConnectionMeta(userID, route.sourceServiceName as ServiceNames),
+        getServiceConnectionMeta(userID, route.sourceServiceName),
         getServiceConnectionMeta(userID, route.destinationServiceName),
     ]);
 
@@ -2265,7 +2265,7 @@ export async function processActivitySyncQueueItem(
                     userID: queueItem.userID,
                     routeId: queueItem.routeId as ActivitySyncRouteId,
                     settingsKind: 'activitySyncRoutes',
-                    serviceNames: [route.sourceServiceName as ServiceNames, route.destinationServiceName],
+                    serviceNames: [route.sourceServiceName, route.destinationServiceName],
                     isCurrent: currentQueueItem => isSameActivitySyncProviderState(currentQueueItem, queueItem),
                 });
 

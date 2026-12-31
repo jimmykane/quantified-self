@@ -107,7 +107,7 @@ describe('MetricHistoryChartComponent', () => {
       expect(option().tooltip.triggerOn).toBe('mousemove|click');
       const image = fixture.nativeElement.querySelector('[role="img"]') as HTMLElement;
       Object.defineProperties(image, { clientWidth: { value: 200, configurable: true }, clientHeight: { value: 38 } });
-      const resize = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+      const resize: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
       mobile = true;
       resize();
       await vi.waitFor(() => expect(option().tooltip.triggerOn).toBe('click'));

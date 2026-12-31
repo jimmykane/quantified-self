@@ -907,7 +907,7 @@ export interface HealthSyncStateUpdate {
 
 function optionalSyncTime(value: unknown, field: string): number | null | undefined {
     if (value === undefined || value === null) {
-        return value as null | undefined;
+        return value;
     }
 
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {

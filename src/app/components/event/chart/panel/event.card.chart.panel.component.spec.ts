@@ -1064,7 +1064,7 @@ describe('EventCardChartPanelComponent', () => {
         const seriesIndex = overlay ? 1 : 0;
 
         const expectVisible = (seconds: number, y: number) => {
-          const pixel = rendered.convertToPixel({ seriesIndex }, [x(seconds), y]) as number[];
+          const pixel: number[] = rendered.convertToPixel({ seriesIndex }, [x(seconds), y]);
           expect(rendered.containPixel({ gridIndex: 0 }, pixel)).toBe(true);
         };
 
@@ -1549,7 +1549,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
 
     chart.dispatchAction.mockClear();
 
@@ -1718,7 +1718,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
 
     chart.dispatchAction.mockClear();
 
@@ -1751,7 +1751,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
 
     try {
       dispatchChartTouch('touchstart', [createTouch(1, 25, 100)]);
@@ -3129,7 +3129,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
 
     const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1] as any;
     expect(option?.dataZoom?.[0]?.disabled).toBe(false);
@@ -3170,7 +3170,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
 
     chart.dispatchAction.mockClear();
 
@@ -4856,7 +4856,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
     const bubbleContextMenuSpy = vi.fn();
     const bubbleClickSpy = vi.fn();
     hostElement.addEventListener('contextmenu', bubbleContextMenuSpy);
@@ -4907,7 +4907,7 @@ describe('EventCardChartPanelComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
 
     const rightContextMenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
     expect(component.chartDiv.nativeElement.dispatchEvent(rightContextMenu)).toBe(false);

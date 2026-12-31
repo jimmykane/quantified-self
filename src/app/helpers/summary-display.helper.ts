@@ -15,7 +15,7 @@ import {
 import { SummaryPrimaryInfoMetric } from '../components/shared/summary-primary-info/summary-primary-info.component';
 
 export const isSwimmingActivityType = (activityType: unknown): boolean => {
-  const resolvedActivityType = ActivityTypesHelper.resolveActivityType(activityType) as ActivityTypes | null;
+  const resolvedActivityType: ActivityTypes | null = ActivityTypesHelper.resolveActivityType(activityType);
 
   if (!resolvedActivityType) {
     return false;

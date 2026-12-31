@@ -26,7 +26,7 @@ export function connectionIncident(service: string, meta: Record<string, unknown
     || !isPushId(meta.reconnectNotificationId) || typeof meta.reconnectNotificationStartedAtMs !== 'number' || !Number.isSafeInteger(meta.reconnectNotificationStartedAtMs)
     || meta.reconnectNotificationStartedAtMs <= 0 || typeof meta.providerUserId !== 'string' || !meta.providerUserId) return null;
 
-  return { service: service as ConnectionService, id: meta.reconnectNotificationId,
+  return { service: service, id: meta.reconnectNotificationId,
     observedAt: meta.reconnectNotificationStartedAtMs, providerUserId: meta.providerUserId };
 }
 

@@ -227,7 +227,7 @@ describe('BenchmarkBottomSheetComponent', () => {
             nativeElement: document.createElement('div'),
         } as any;
 
-        await (component as any).buildSharePayload();
+        await component['buildSharePayload']();
 
         expect(shareServiceMock.shareBenchmarkAsImage).toHaveBeenCalledWith(
             expect.any(HTMLElement),
@@ -246,7 +246,7 @@ describe('BenchmarkBottomSheetComponent', () => {
             nativeElement: document.createElement('div'),
         } as any;
 
-        await (component as any).buildSharePayload();
+        await component['buildSharePayload']();
 
         expect(shareServiceMock.shareBenchmarkAsImage).toHaveBeenCalledWith(
             expect.any(HTMLElement),
