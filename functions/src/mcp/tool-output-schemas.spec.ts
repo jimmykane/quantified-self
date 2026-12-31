@@ -2285,6 +2285,8 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     connections.push(write);
     const create = (await write.client.listTools()).tools.find(tool => tool.name === 'create_benchmark_comparison');
     expect(read.client.getInstructions()).toContain('Use only the read-only tools');
+    expect(read.client.getInstructions()).toContain('lacks Create device comparisons (benchmarks:write)');
+    expect(read.client.getInstructions()).toContain('write_pending means wait for source processing');
     expect(write.client.getInstructions()).toContain('native approval UI');
     expect(write.client.getInstructions()).not.toContain('Use only the read-only tools');
     expect(write.client.getInstructions()).toContain('validDevicePairCount counts unique unordered device pairs');

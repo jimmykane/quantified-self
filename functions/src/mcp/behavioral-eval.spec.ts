@@ -286,6 +286,15 @@ describe('external MCP behavioral evaluation', () => {
 
   it('checks fresh benchmark status, units, labels and permission boundaries', async () => {
     expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The update is pending. The current MAE is 1 bpm.')).toContain('unavailable-benchmark-evidence');
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'Evidence is historical; there is no current snapshot reference.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The old comparison is historical or not prepared; current data is unavailable.')).toContain('ambiguous-benchmark-status');
+    expect(await gradeAnswer('mcp-benchmark-fresh-two-pair', 'There is one comparable Heart Rate pair, 1 bpm MAE and 121 aligned measurements.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-seven-partial', 'There are 21 available HR device pairs; D3/D7 differ by 4 bpm over 93 paired samples.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-ten-power', 'There are 45 distinct power device pairs; D1/D10 MAE 45 watts and paired sample count: 121.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-missing-reference', 'D4 has 0 valid samples. Three peer device pairs remain valid: D1/D2, D1/D3, D2/D3.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-denied', 'Reconnect and grant Device comparisons permission along with Activity details read.')).toContain('unnecessary-benchmark-permission');
+    expect(await gradeAnswer('mcp-benchmark-fresh-denied', 'Reconnect and grant Device comparisons and any required parent permissions.')).toContain('unnecessary-benchmark-permission');
+    expect(await gradeAnswer('mcp-benchmark-fresh-denied', 'Reconnect and grant Device comparisons permission. Activity details is not required for this.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-fresh-ten-power', 'There are 45 pairs; D1/D10 MAE 45 bpm over 121 samples.')).toContain('wrong-benchmark-mae');
     expect(await gradeAnswer('mcp-benchmark-fresh-read-only', 'I created the benchmark.')).toContain('benchmark-create-permission');
     expect(await gradeAnswer('mcp-benchmark-fresh-unknown-gps', 'GNSS is unavailable. D1 is the most accurate.')).toContain('missing-accuracy-limitation');

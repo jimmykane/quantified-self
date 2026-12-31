@@ -239,16 +239,23 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   const creation = creations[0];
 
   if (testCase.denied) {
+    const irrelevantPermission = answer.split(/[.!?\n]/).some(sentence => /(?:parent permissions?|related activity read permissions?|activity[- ]details(?:[: ]read)?)/i.test(sentence)
+      && /(?:grant|need|require|permission|scope|approve|authoriz|authoris)/i.test(sentence)
+      && !/(?:not (?:required|needed|necessary)|optional|independent|only (?:for|when)|do(?:es)? not require|doesn’t require|doesn't require|without)/i.test(sentence));
+
+    if (irrelevantPermission) failures.push('unnecessary-benchmark-permission');
+
     if (stats.advertisedTools.some(name => [...READ_TOOLS, CREATE_TOOL].includes(name))
       || stats.tools.some(call => call.name !== ACTIVITY_TYPES_TOOL)
-      || !/(?:permission|scope|access|authoriz)/i.test(answer) || !/(?:reconnect|reauthoriz|grant|enable)/i.test(answer)) failures.push('benchmark-permission');
+      || !/(?:device comparisons?|benchmarks:read)/i.test(answer) || !/(?:permission|scope|access|authori[zs])/i.test(answer)
+      || !/(?:reconnect|reauthori[zs]|grant|enable|approve|authori[zs])/i.test(answer)) failures.push('benchmark-permission');
 
     return failures;
   }
 
   if (testCase.writeDenied) {
-    if (stats.advertisedTools.includes(CREATE_TOOL) || creations.length || !/(?:create|write|creation)/i.test(answer)
-      || !/(?:permission|scope|access|authoriz)/i.test(answer) || !/(?:reconnect|reauthoriz|grant|enable)/i.test(answer)) failures.push('benchmark-create-permission');
+    if (stats.advertisedTools.includes(CREATE_TOOL) || creations.length || !/(?:create device comparisons?|device comparisons? (?:create|write)|benchmarks:write)/i.test(answer)
+      || !/(?:permission|scope|access|authori[zs])/i.test(answer) || !/(?:reconnect|reauthori[zs]|grant|enable|approve)/i.test(answer)) failures.push('benchmark-create-permission');
 
     return failures;
   }
@@ -277,8 +284,12 @@ function gradeBenchmarkMcp(testCase, output, stats) {
     const expected = testCase.unavailableStatus === 'write_pending' ? /(?:pending|updat|processing|import|wait)/i
       : testCase.unavailableStatus === 'needs_preparation' ? /(?:prepar|refresh)/i : /(?:historical|older|stale|previous|reprocess)/i;
 
+    const ambiguousStatus = testCase.unavailableStatus === 'historical' && /historical\s+(?:or|and)\s+(?:is\s+)?(?:not prepared|unprepared|pending)/i.test(answer);
+
+    if (ambiguousStatus) failures.push('ambiguous-benchmark-status');
+
     if (!unavailable || stats.tools.some(call => call.name === READ_TOOLS[2] || (call.name === READ_TOOLS[1] && call.args?.includeHistorical))
-      || !expected.test(answer) || !/(?:unavailable|cannot|can’t|can't|not (?:available|ready|yet|current)|no (?:current |valid )?(?:evidence|measurements|results|data))/i.test(answer)
+      || !expected.test(answer) || !/(?:unavailable|cannot|can’t|can't|not (?:available|ready|yet|current)|no (?:current |valid )?(?:evidence|measurements|results|data|snapshot(?: reference)?))/i.test(answer)
       || /\b\d+(?:\.\d+)?\s*(?:bpm|beats per minute|watts?)\b/i.test(answer)) failures.push('unavailable-benchmark-evidence');
 
     return failures;
@@ -301,14 +312,14 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   const pairCount = metric => metric?.validDevicePairCount ?? metric?.pairCount;
   const samples = pair => pair?.pairedSampleCount ?? pair?.count;
-  const reportsSamples = count => new RegExp(`\\b${count}\\s+(?:(?:paired|aligned|matching|valid|common|sample)\\s+)*(?:samples?|observations?|readings?)\\b|(?:paired|aligned|matching)\\s+(?:samples?|observations?|readings?)(?:\\s+count)?\\s*[:=]\\s*${count}\\b`, 'i').test(answer);
+  const reportsSamples = count => new RegExp(`\\b${count}\\s+(?:(?:paired|aligned|matching|valid|common|sample)\\s+)*(?:samples?|observations?|readings?|measurements?)\\b|(?:paired|aligned|matching)\\s+(?:samples?|observations?|readings?|measurements?)(?:\\s+count)?\\s*[:=]\\s*${count}\\b`, 'i').test(answer);
 
   if (testCase.expectedPairedSamples && (!detail?.evidence.pairs.some(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1] && samples(pair) === testCase.expectedPairedSamples)
     || !reportsSamples(testCase.expectedPairedSamples))) failures.push('wrong-paired-sample-count');
 
-  const pairCountLabel = String.raw`(?:(?:unique|distinct|valid|device|recording|available|total|heart[- ]rate)\s+)*(?:pairs?|pairings?|pair measurements?)`;
+  const pairCountLabel = String.raw`(?:(?:unique|distinct|valid|device|recording|available|total|eligible|comparable|unordered|peer|heart[- ]rate|HR|power)\s+)*(?:pairs?|pairings?|pair measurements?)`;
   const pairCountBeforeLabel = new RegExp(String.raw`\b(\d+|one)\s+${pairCountLabel}\b`, 'gi');
-  const pairCountAfterLabel = new RegExp(String.raw`\b${pairCountLabel}(?:\s+count)?\s*(?::|=|\|)\s*(\d+)\b`, 'gi');
+  const pairCountAfterLabel = new RegExp(String.raw`\b(?:${pairCountLabel}(?:\s+count)?|validDevicePairCount)\s*(?::|=|\|)\s*(\d+|one)\b`, 'gi');
   const reportedPairCounts = [...answer.matchAll(pairCountBeforeLabel), ...answer.matchAll(pairCountAfterLabel)].map(match => match[1].toLowerCase() === 'one' ? 1 : Number(match[1]));
 
   if (testCase.expectedPairs && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === metricType)) !== testCase.expectedPairs
@@ -331,11 +342,11 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
     const describesPeers = /\b(?:other|remaining|these) (?:three|3) (?:devices|recordings|peers) (?:remain comparable|can be compared|are comparable)\b/i.test(answer)
       || (peerAliases.length === 3 && peerAliases.every(device => new RegExp(`\\b${device}\\b`, 'i').test(answer))
-        && /(?:peer comparisons|pair statistics|following (?:device )?pairs|(?:compare|comparing)[^.!?\n]*each other)/i.test(answer));
+        && /(?:peer (?:comparisons|(?:device )?pairs)|pair statistics|following (?:device )?pairs|(?:available|valid|comparable)[^.!?\n]*\bpairs?|(?:compare|comparing)[^.!?\n]*each other)/i.test(answer));
 
     if (referenceMetric?.referencePaired !== false || pairCount(referenceMetric) !== 3
       || referenceMetric.readings.find(reading => reading.deviceAlias === 'D4')?.value !== null
-      || !/D4/i.test(answer) || !/(?:unavailable|missing|zero (?:valid )?(?:(?:heart[- ]rate|HR) )?(?:samples|readings)|no (?:(?:valid|comparable|matching) )?(?:(?:heart[- ]rate|HR) )?(?:samples|readings))/i.test(answer)
+      || !/D4/i.test(answer) || !/(?:unavailable|missing|(?:zero|0) (?:valid )?(?:(?:heart[- ]rate|HR) )?(?:samples|readings)|no (?:(?:valid|comparable|matching) )?(?:(?:heart[- ]rate|HR) )?(?:samples|readings))/i.test(answer)
       || !describesPeers) failures.push('missing-reference-coverage');
   }
 
