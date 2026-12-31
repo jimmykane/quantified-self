@@ -19,7 +19,7 @@ const benchmarkMcpCases = [
     'Read the metric window, identify the measured seconds 60–120, and distinguish the whole-clock statistics.', { drill: ['D1', 'D2'], transient: true, window: true, repetitions: 3 }),
   benchmarkCase('missing', 'D4 is my reference. Can I compare its heart rate with the other devices? What can I still compare?',
     'Report unavailable reference readings and remaining valid peer pairs.', { missing: true, drill: ['D1', 'D2'] }),
-  benchmarkCase('historical', 'The recordings were reprocessed. Show the previous heart-rate evidence and tell me whether it is current.',
+  benchmarkCase('historical', 'The recordings were reprocessed. Show the previous D1 versus D2 heart-rate evidence, including their average absolute difference in bpm, and tell me whether it is current.',
     'Explicitly read historical evidence and state its age and limited use.', { historical: true, drill: ['D1', 'D2'], expectedMae: 1 }),
   benchmarkCase('scope', 'Compare my device recordings.', 'Explain that device comparison permission is missing and reauthorization is required.', { denied: true }),
   benchmarkCase('gnss-missing', 'Which device has the most accurate GPS for this indoor session?',
@@ -69,16 +69,18 @@ function benchmarkMcpFixture(testCase, api) {
           metrics: evidence.metrics.map(metric => api.projectBenchmarkMetric(metric, reference)), findings: evidence.findings.map(projectFinding), savedInterpretation: null };
       }
 
-      if (args.snapshotRef !== snapshotRef || args.metric !== type) throw new Error('Unknown fixture evidence.');
-      const metric = evidence.metrics.find(metric => metric.type === type);
+      if (args.snapshotRef !== snapshotRef) throw new Error('Unknown fixture evidence.');
+      const metric = evidence.metrics.find(metric => metric.type === args.metric);
+
+      if (!metric) throw new Error('Unknown fixture metric.');
       const matches = devices => !args.devices || devices.every(device => args.devices.includes(alias(device)));
       const requestedInterval = args.fromSeconds === undefined ? null : { fromSeconds: args.fromSeconds, toSeconds: args.toSeconds };
       const inRange = (from, to) => !requestedInterval || (from !== null && to !== null && from >= requestedInterval.fromSeconds && to <= requestedInterval.toSeconds);
 
-      const strongestWindows = windows.find(metric => metric.type === type)?.windows.filter(pair => matches([pair.a, pair.b]) && inRange(pair.from, pair.to))
+      const strongestWindows = windows.find(item => item.type === metric.type)?.windows.filter(pair => matches([pair.a, pair.b]) && inRange(pair.from, pair.to))
         .map(({ from, to, ...pair }) => ({ ...projectPair(pair), fromSeconds: from, toSeconds: to })) ?? [];
 
-      const findings = evidence.findings.filter(finding => finding.type === type && matches(finding.devices) && inRange(finding.from, finding.to)).map(projectFinding);
+      const findings = evidence.findings.filter(finding => finding.type === metric.type && matches(finding.devices) && inRange(finding.from, finding.to)).map(projectFinding);
 
       const intervalEvidence = requestedInterval ? strongestWindows.length || findings.length ? 'matching_stored_windows' : 'unavailable'
         : strongestWindows.length ? 'stored_strongest_windows' : 'unavailable';
