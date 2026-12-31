@@ -1,3 +1,4 @@
+import { queryTestElements } from '../../test-support/dom-elements';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
@@ -22,7 +23,7 @@ describe('NotFoundComponent', () => {
 
   it('renders a helpful not-found message and recovery links', () => {
     const text = fixture.nativeElement.textContent as string;
-    const links = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href'));
 
     expect(text).toContain('Page not found');

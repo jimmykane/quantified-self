@@ -1,3 +1,4 @@
+import type { CallableHandlerInput } from '../shared/callable-policy';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
@@ -29,7 +30,7 @@ import {
 } from './route-persistence';
 
 interface ReprocessRouteRequest {
-  routeId: string;
+  routeId?: unknown;
 }
 
 interface ReprocessRouteResult {
@@ -42,11 +43,7 @@ interface ReprocessRouteResult {
   pointCount: number;
 }
 
-export const reprocessRoute = onCall({
-  region: FUNCTIONS_MANIFEST.reprocessRoute.region,
-  ...ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
-  cors: ALLOWED_CORS_ORIGINS,
-}, async (request): Promise<ReprocessRouteResult> => {
+export async function handleReprocessRoute(request: CallableHandlerInput<ReprocessRouteRequest>): Promise<ReprocessRouteResult> {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -54,7 +51,7 @@ export const reprocessRoute = onCall({
   enforceAppCheck(request);
 
   const userID = request.auth.uid;
-  const routeId = `${(request.data as ReprocessRouteRequest | undefined)?.routeId || ''}`.trim();
+  const routeId = `${request.data?.routeId || ''}`.trim();
 
   if (!routeId) {
     throw new HttpsError('invalid-argument', 'routeId is required.');
@@ -79,7 +76,13 @@ export const reprocessRoute = onCall({
     logger.error('[reprocessRoute] Failed to reprocess route', { userID, routeId, error });
     throw new HttpsError('internal', 'Could not reprocess route.');
   }
-});
+}
+
+export const reprocessRoute = onCall({
+  region: FUNCTIONS_MANIFEST.reprocessRoute.region,
+  ...ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
+  cors: ALLOWED_CORS_ORIGINS,
+}, handleReprocessRoute);
 
 export async function reprocessRouteFromOriginalFile(
   userID: string,

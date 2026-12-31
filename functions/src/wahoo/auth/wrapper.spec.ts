@@ -97,7 +97,7 @@ vi.mock('../account', () => ({
 import {
   deauthorizeWahooAPI,
   getWahooAPIAuthRequestTokenRedirectURI,
-  getWahooAPIConnectionAccount,
+  handleGetWahooAPIConnectionAccount as getWahooAPIConnectionAccount,
   requestAndSetWahooAPIAccessToken,
 } from './wrapper';
 import * as logger from 'firebase-functions/logger';
@@ -263,7 +263,7 @@ describe('Wahoo Auth Wrapper', () => {
     await expect(getWahooAPIConnectionAccount({
       auth: { uid: 'user-1' },
       app: { appId: 'app-1' },
-    } as any)).resolves.toEqual({ providerUserId: '60462' });
+    })).resolves.toEqual({ providerUserId: '60462' });
 
     expect(mocks.getActiveWahooTokenSnapshot).not.toHaveBeenCalled();
   });
@@ -272,13 +272,13 @@ describe('Wahoo Auth Wrapper', () => {
     await expect(getWahooAPIConnectionAccount({
       auth: { uid: 'user-1' },
       app: { appId: 'app-1' },
-    } as any)).resolves.toEqual({ providerUserId: null });
+    })).resolves.toEqual({ providerUserId: null });
 
     expect(mocks.getActiveWahooTokenSnapshot).toHaveBeenCalledWith('user-1');
   });
 
   it('requires an authenticated user before reading the server-only token record', async () => {
-    await expect(getWahooAPIConnectionAccount({ app: { appId: 'app-1' } } as any))
+    await expect(getWahooAPIConnectionAccount({ app: { appId: 'app-1' } }))
       .rejects.toThrow('User must be authenticated.');
 
     expect(mocks.getServiceConnectionMeta).not.toHaveBeenCalled();

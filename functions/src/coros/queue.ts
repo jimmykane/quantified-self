@@ -1,3 +1,4 @@
+import type { WebhookStatusResponse } from '../shared/webhook-http.types';
 import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
@@ -56,6 +57,19 @@ interface COROSWorkoutComponent {
 
 interface COROSWebhookPayload {
   sportDataList?: unknown;
+}
+
+interface COROSWebhookRequest {
+  method: string;
+  get(name: string): string | undefined;
+  rawBody?: Buffer;
+  body?: unknown;
+}
+
+type COROSWebhookResponsePayload = typeof WEBHOOK_RESPONSES[keyof typeof WEBHOOK_RESPONSES];
+
+interface COROSWebhookResponse extends WebhookStatusResponse<COROSWebhookResponsePayload> {
+  set(name: string, value: string): void;
 }
 
 export class InvalidCOROSWorkoutPayloadError extends Error {
@@ -197,8 +211,8 @@ function normalizeWorkoutSummary(value: unknown, overrideOpenId?: string): COROS
   };
 }
 
-function parseWebhookBody(req: functions.https.Request): COROSWebhookPayload {
-  const rawBody = (req as functions.https.Request & { rawBody?: Buffer }).rawBody;
+function parseWebhookBody(req: COROSWebhookRequest): COROSWebhookPayload {
+  const rawBody = req.rawBody;
 
   if (Buffer.isBuffer(rawBody) && rawBody.length > 0) {
     if (rawBody.length > MAX_COROS_WEBHOOK_BODY_BYTES) {
@@ -226,18 +240,14 @@ function countMissingFitUrls(workouts: COROSWorkoutSummary[]): number {
 }
 
 function sendWebhookResponse(
-  res: functions.Response,
+  res: COROSWebhookResponse,
   status: number,
-  payload: typeof WEBHOOK_RESPONSES[keyof typeof WEBHOOK_RESPONSES],
+  payload: COROSWebhookResponsePayload,
 ): void {
   res.status(status).send(payload);
 }
 
-export const insertCOROSAPIWorkoutDataToQueue = functions.region(FUNCTIONS_REGION).runWith({
-  timeoutSeconds: 300,
-  memory: '256MB',
-  secrets: FUNCTION_SECRET_BINDINGS.insertCOROSAPIWorkoutDataToQueue,
-}).https.onRequest(async (req, res) => {
+export async function handleInsertCOROSAPIWorkoutDataToQueue(req: COROSWebhookRequest, res: COROSWebhookResponse): Promise<void> {
   if (req.method === 'GET') {
     sendWebhookResponse(res, 200, WEBHOOK_RESPONSES.success);
 
@@ -353,7 +363,13 @@ export const insertCOROSAPIWorkoutDataToQueue = functions.region(FUNCTIONS_REGIO
     missingFitUrlCount: countMissingFitUrls(normalizedWorkouts),
   });
   sendWebhookResponse(res, 200, WEBHOOK_RESPONSES.success);
-});
+}
+
+export const insertCOROSAPIWorkoutDataToQueue = functions.region(FUNCTIONS_REGION).runWith({
+  timeoutSeconds: 300,
+  memory: '256MB',
+  secrets: FUNCTION_SECRET_BINDINGS.insertCOROSAPIWorkoutDataToQueue,
+}).https.onRequest(handleInsertCOROSAPIWorkoutDataToQueue);
 
 export async function convertCOROSWorkoutsToQueueItems(
   workouts: unknown[],

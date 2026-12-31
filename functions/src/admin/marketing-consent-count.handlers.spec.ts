@@ -7,6 +7,7 @@ import {
     mockFirestore,
     mockListUsers,
 } from './test-utils/admin-test-harness';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 describe('getUserCount marketing consent', () => {
     beforeEach(() => {
@@ -83,11 +84,11 @@ describe('getUserCount marketing consent', () => {
             collectionGroup: mockCollectionGroup,
         });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: {},
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' },
-        } as unknown as CallableRequest<unknown>;
+        });
 
         const handler = getUserCount as unknown as (
             input: CallableRequest<unknown>

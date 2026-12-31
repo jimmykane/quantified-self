@@ -1,5 +1,6 @@
 'use strict';
 
+import type { CallableHandlerInput } from '../shared/callable-policy';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -911,12 +912,7 @@ export async function uploadGPXRouteToSuuntoApp(
 /**
  * Uploads a route to the Suunto app
  */
-export const importRouteToSuuntoApp = onCall({
-  region: FUNCTIONS_MANIFEST.importRouteToSuuntoApp.region,
-  secrets: FUNCTION_SECRET_BINDINGS.importRouteToSuuntoApp,
-  cors: ALLOWED_CORS_ORIGINS,
-  ...ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
-}, async (request) => {
+export async function handleImportRouteToSuuntoApp(request: CallableHandlerInput<SuuntoRouteUploadRequest>) {
 
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
@@ -933,7 +929,7 @@ export const importRouteToSuuntoApp = onCall({
 
   try {
     await assertSuuntoRouteUploadUserActive(userID, 'before_manual_route_parsing');
-    const gpxContent = await getSuuntoManualRouteGPXContent(request.data as SuuntoRouteUploadRequest);
+    const gpxContent = await getSuuntoManualRouteGPXContent(request.data);
     await uploadGPXRouteToSuuntoApp(userID, gpxContent);
 
     return { status: 'success' };
@@ -984,11 +980,18 @@ export const importRouteToSuuntoApp = onCall({
 
     throw new HttpsError('internal', 'Upload failed due to service errors.');
   }
-});
+}
+
+export const importRouteToSuuntoApp = onCall({
+  region: FUNCTIONS_MANIFEST.importRouteToSuuntoApp.region,
+  secrets: FUNCTION_SECRET_BINDINGS.importRouteToSuuntoApp,
+  cors: ALLOWED_CORS_ORIGINS,
+  ...ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
+}, handleImportRouteToSuuntoApp);
 
 type SuuntoRouteUploadRequest = ManualRouteUploadRequest;
 
-async function getSuuntoManualRouteGPXContent(payload: SuuntoRouteUploadRequest): Promise<string> {
+async function getSuuntoManualRouteGPXContent(payload: SuuntoRouteUploadRequest | null | undefined): Promise<string> {
   const sourcePayload = decodeManualRouteUpload(payload?.file);
 
   // Older browser clients gzip their GPX and omit a filename. Keep accepting that

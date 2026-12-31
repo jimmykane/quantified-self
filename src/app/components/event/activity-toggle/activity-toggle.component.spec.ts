@@ -144,7 +144,7 @@ describe('ActivityToggleComponent', () => {
 
     setRequiredInputs(renderedActivity, [selectedClone]);
 
-    component.onActivitySelect({ checked: true } as MatSlideToggleChange, renderedActivity);
+    component.onActivitySelect({ checked: true }, renderedActivity);
 
     expect(mockSelectionService.selectedActivities.select).not.toHaveBeenCalled();
     expect(mockSelectionService.selectedActivities.deselect).not.toHaveBeenCalled();

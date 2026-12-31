@@ -121,7 +121,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
         },
       },
       options: [],
-    } as any);
+    });
 
     expect(component.selectedDeviceKey()).toBe('suunto race');
     expect(component.customColorValue()).toBe('#ABCDEF');

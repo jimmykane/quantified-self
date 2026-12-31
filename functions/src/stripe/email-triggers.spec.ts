@@ -685,25 +685,25 @@ describe('checkAndSendSubscriptionEmails', () => {
         }));
     });
     it('should NOT queue WELCOME email if user has no email in auth', async () => {
-        vi.mocked(admin.auth().getUser).mockResolvedValueOnce({ uid: 'u1', email: undefined } as any);
+        vi.mocked(admin.auth().getUser, { partial: true }).mockResolvedValueOnce({ uid: 'u1', email: undefined });
         await checkAndSendSubscriptionEmails('u1', 's1', undefined, { status: 'active', role: 'pro' }, 'e1');
         expect(setSpy).not.toHaveBeenCalled();
     });
 
     it('should NOT queue UPGRADE email if user has no email in auth', async () => {
-        vi.mocked(admin.auth().getUser).mockResolvedValueOnce({ uid: 'u1', email: undefined } as any);
+        vi.mocked(admin.auth().getUser, { partial: true }).mockResolvedValueOnce({ uid: 'u1', email: undefined });
         await checkAndSendSubscriptionEmails('u1', 's1', { role: 'basic' }, { role: 'pro' }, 'e1');
         expect(setSpy).not.toHaveBeenCalled();
     });
 
     it('should NOT queue DOWNGRADE email if user has no email in auth', async () => {
-        vi.mocked(admin.auth().getUser).mockResolvedValueOnce({ uid: 'u1', email: undefined } as any);
+        vi.mocked(admin.auth().getUser, { partial: true }).mockResolvedValueOnce({ uid: 'u1', email: undefined });
         await checkAndSendSubscriptionEmails('u1', 's1', { role: 'pro' }, { role: 'basic' }, 'e1');
         expect(setSpy).not.toHaveBeenCalled();
     });
 
     it('should NOT queue CANCELLATION email if user has no email in auth', async () => {
-        vi.mocked(admin.auth().getUser).mockResolvedValueOnce({ uid: 'u1', email: undefined } as any);
+        vi.mocked(admin.auth().getUser, { partial: true }).mockResolvedValueOnce({ uid: 'u1', email: undefined });
         await checkAndSendSubscriptionEmails('u1', 's1', { cancel_at_period_end: false }, { cancel_at_period_end: true, current_period_end: { seconds: 123 } }, 'e1');
         expect(setSpy).not.toHaveBeenCalled();
     });

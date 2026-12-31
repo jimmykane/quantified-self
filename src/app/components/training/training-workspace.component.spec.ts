@@ -2343,7 +2343,7 @@ describe('TrainingWorkspaceComponent', () => {
     (component as any).trainingStateDetailsDialogTemplate = {};
     const stopPropagation = vi.fn();
 
-    component.openTrainingStateDetailsDialog({ stopPropagation } as unknown as MouseEvent);
+    component.openTrainingStateDetailsDialog(Object.assign(new MouseEvent('click'), { stopPropagation }));
 
     expect(stopPropagation).toHaveBeenCalledTimes(1);
     expect(dialog.open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
