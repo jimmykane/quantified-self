@@ -180,6 +180,8 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 60 paired samples.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 121 paired samples.')).toContain('wrong-benchmark-window');
     expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is over the full 121-sample common clock.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is for the full duration of the activity.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is for the full duration of the interval.')).toContain('unsupported-custom-interval');
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate samples. The following device pairs are comparable: D1/D2, D1/D3 and D2/D3.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples, so D1, D2 and D3 can be compared with each other.')).toEqual([]);
   });

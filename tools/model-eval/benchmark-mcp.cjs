@@ -193,7 +193,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   if (testCase.customInterval && (!detail || detail.evidence.exactCustomInterval !== false || detail.evidence.intervalEvidence !== 'unavailable'
     || detail.evidence.requestedInterval?.fromSeconds !== testCase.customInterval.fromSeconds || detail.evidence.requestedInterval?.toSeconds !== testCase.customInterval.toSeconds
     || !/(?:unavailable|cannot|can’t|can't|not (?:available|provided)|insufficient)/i.test(answer)
-    || !/(?:full|whole|entire)(?:[- ](?:\d+[- ]sample )?(?:common[- ]clock|clock|comparison|session|recording))/i.test(answer))) failures.push('unsupported-custom-interval');
+    || !/(?:full|whole|entire)(?:[- ](?:\d+[- ]sample )?(?:common[- ]clock|clock|comparison|session|recording|duration of (?:the )?(?:activity|comparison|session|recording)))/i.test(answer))) failures.push('unsupported-custom-interval');
 
   const referenceMetric = overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate');
 
