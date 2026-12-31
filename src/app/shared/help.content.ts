@@ -1849,7 +1849,7 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
 Quantified Self is an independent, open-source product supported by its members. We never sell your data.
 
 - **European Union data storage.** Your activity and health data is stored encrypted in Google Cloud's EU region.
-- **Core backend.** The core app backend runs in Frankfurt, Germany.
+- **Primary app backend.** The current app routes requests to our primary backend in Frankfurt, Germany.
 - **Data sales.** We never sell your personal, activity or health data.
 - **Privacy by default.** Activities default to private visibility. You control connected services, approved AI clients and public sharing.
 - **Your originals.** Export your original activity files for backup or use elsewhere.
