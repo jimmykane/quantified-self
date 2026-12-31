@@ -23,9 +23,9 @@ const event = (id: string, stats: Record<string, number>, startDate = new Date(2
 } as EventInterface);
 
 const input = () => ({ window: { startMs: start.getTime(), endExclusiveMs: end.getTime() }, startLocalDate: '2026-10-05', endLocalDate: '2026-10-11',
-  events: { status: 'ready' as const, complete: true, data: [] as EventInterface[] },
-  schedule: { status: 'ready' as const, complete: true, data: { state: { activePlanId: 'active' }, workouts: [] as ScheduledWorkoutV1[] } },
-  completions: { status: 'ready' as const, complete: true, data: [] as TrainingWorkoutCompletionV1[] } });
+  events: { status: 'ready' as const, complete: true, data: [] },
+  schedule: { status: 'ready' as const, complete: true, data: { state: { activePlanId: 'active' }, workouts: [] } },
+  completions: { status: 'ready' as const, complete: true, data: [] } });
 
 describe('Calendar period summaries', () => {
   it('partitions current active/standalone workouts with exact links taking precedence over skipped', () => {

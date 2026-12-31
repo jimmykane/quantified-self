@@ -81,7 +81,7 @@ describe('PublicSeoPageComponent', () => {
     guideFixture.detectChanges();
 
     const text = guideFixture.nativeElement.textContent as string;
-    const steps = Array.from(guideFixture.nativeElement.querySelectorAll('.how-to-list li')) as HTMLElement[];
+    const steps = Array.from(guideFixture.nativeElement.querySelectorAll('.how-to-list li'));
 
     expect(text).toContain('Step-by-step workflow');
     expect(steps.length).toBe(PUBLIC_SEO_PAGES.syncGarminToSuunto.howToSteps?.length);

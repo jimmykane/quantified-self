@@ -242,7 +242,7 @@ describe('EventActionsComponent', () => {
             const closed = new Subject<boolean>();
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => closed });
             const work = component[action]();
-            component.event = { ...component.event, getID: () => 'other-event' } as any;
+            component.event = { ...component.event, getID: () => 'other-event' };
             closed.next(true);
             await work;
             expect(mockEventService.getEventAndActivitiesOnce).not.toHaveBeenCalled();
@@ -420,7 +420,7 @@ describe('EventActionsComponent', () => {
         mockEventService.getEventAsGPXBloB.mockReturnValue(new Promise<Blob>(resolve => finish = resolve));
         const work = component.downloadGPX();
         await vi.waitFor(() => expect(mockEventService.getEventAsGPXBloB).toHaveBeenCalledOnce());
-        component.event = { ...component.event, getID: () => 'other-event' } as any;
+        component.event = { ...component.event, getID: () => 'other-event' };
         finish(new Blob());
         await work;
         expect(mockFileService.downloadFile).not.toHaveBeenCalled();

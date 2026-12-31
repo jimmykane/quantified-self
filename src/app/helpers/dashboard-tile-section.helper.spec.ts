@@ -147,7 +147,7 @@ describe('resolveDashboardTileSection', () => {
       kpiTile,
       powerTile,
       firstActivityTile,
-    ]).map(tile => (tile as TileSettingsInterface & { name?: string }).name);
+    ]).map(tile => (tile).name);
 
     expect(orderedNames).toEqual(['Calendar', 'ACWR', 'Power', 'Duration', 'Distance', 'Map']);
   });

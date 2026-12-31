@@ -924,7 +924,7 @@ describe('EventCardStatsGridComponent', () => {
             type: ActivityTypes.Cycling,
             getStat: () => null,
             getStatsAsArray: () => [durationStat],
-        } as any;
+        };
 
         const eventStatsSpy = vi.fn(() => new Map());
 

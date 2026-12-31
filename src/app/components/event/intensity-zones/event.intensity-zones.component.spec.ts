@@ -325,19 +325,19 @@ describe('EventIntensityZonesComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     document.body.classList.remove('dark-theme');
@@ -377,7 +377,7 @@ describe('EventIntensityZonesComponent', () => {
   });
 
   it('should sanitize nullish activities input before conversion', async () => {
-    component.activities = undefined as unknown as any;
+    component.activities = undefined;
 
     fixture.detectChanges();
     await waitForChartStabilization();
@@ -719,7 +719,7 @@ describe('EventIntensityZonesComponent', () => {
       rafCallbacks.push(callback);
       rafHandle += 1;
       return rafHandle;
-    }) as typeof requestAnimationFrame;
+    });
 
     fixture.detectChanges();
     await waitForChartStabilization();

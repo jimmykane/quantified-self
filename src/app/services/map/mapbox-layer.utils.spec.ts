@@ -88,8 +88,8 @@ describe('mapbox-layer.utils', () => {
       addLayer: vi.fn((layer: any) => existing.add(layer.id)),
     };
 
-    ensureLayer(map as any, { id: 'track-layer-1', type: 'line', source: 'track-source-1' });
-    ensureLayer(map as any, { id: 'track-layer-1', type: 'line', source: 'track-source-1' });
+    ensureLayer(map, { id: 'track-layer-1', type: 'line', source: 'track-source-1' });
+    ensureLayer(map, { id: 'track-layer-1', type: 'line', source: 'track-source-1' });
 
     expect(map.addLayer).toHaveBeenCalledTimes(1);
   });

@@ -298,7 +298,7 @@ describe('DashboardComponent', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-history-import-cards')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('app-history-import-cards').getAttribute('placement')).toBe('dashboard');
-        component.targetUser = new User('another-owner') as AppUserInterface;
+        component.targetUser = new User('another-owner');
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-history-import-cards')).toBeNull();
     });
@@ -323,7 +323,7 @@ describe('DashboardComponent', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-notification-offer')).toBeNull();
         component.dashboardActionPrompts = [];
-        component.targetUser = new User('another-owner') as AppUserInterface;
+        component.targetUser = new User('another-owner');
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-notification-offer')).toBeNull();
     });
@@ -607,7 +607,7 @@ describe('DashboardComponent', () => {
     });
 
     it('does not show the no-activity dashboard state on another user dashboard', async () => {
-        component.targetUser = new User('other-user') as AppUserInterface;
+        component.targetUser = new User('other-user');
         mockEventService.hasAnyActivity.mockResolvedValue(false);
 
         fixture.detectChanges();
@@ -693,7 +693,7 @@ describe('DashboardComponent', () => {
 
     it('does not show service connection prompt on another user dashboard', async () => {
         mockUser.stripeRole = 'pro';
-        component.targetUser = new User('other-user') as AppUserInterface;
+        component.targetUser = new User('other-user');
 
         fixture.detectChanges();
         await fixture.whenStable();
@@ -858,7 +858,7 @@ describe('DashboardComponent', () => {
 
     it('does not show activity auto-sync prompt on another user dashboard', async () => {
         mockUser.stripeRole = 'pro';
-        component.targetUser = new User('other-user') as AppUserInterface;
+        component.targetUser = new User('other-user');
         mockUser.settings.appSettings = {};
         mockUser.settings.serviceSyncSettings = {
             activitySyncRoutes: {

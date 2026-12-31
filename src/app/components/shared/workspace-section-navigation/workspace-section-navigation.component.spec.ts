@@ -106,7 +106,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       scheduledScroll = callback;
       return 1;
-    }) as typeof requestAnimationFrame;
+    });
     component.activeSection = 'profile';
     (component as any).mobileSectionTabs = {
       get: vi.fn(() => ({

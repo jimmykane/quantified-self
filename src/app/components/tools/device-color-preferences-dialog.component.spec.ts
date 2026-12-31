@@ -246,7 +246,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     expect(deviceColorPreferenceServiceMock.applyDeviceColorChanges).not.toHaveBeenCalled();
 
     const resetButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Reset to Automatic')) as HTMLButtonElement;
+      .find(button => button.textContent?.includes('Reset to Automatic'));
 
     resetButton.click();
     fixture.detectChanges();

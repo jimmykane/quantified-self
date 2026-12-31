@@ -143,7 +143,7 @@ describe('ActivitiesTogglesComponent', () => {
       isMerge: true,
       getActivities: () => [a1, a2],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1, a2]);
@@ -200,7 +200,7 @@ describe('ActivitiesTogglesComponent', () => {
     const c2 = fixture2.componentInstance;
     const a1 = createActivity('a1', 'Garmin', '111');
     const a2 = createActivity('a2', 'Wahoo', '222');
-    const event = { getID: () => 'event-2', isMerge: true, getActivities: () => [a1, a2], addStat: vi.fn() } as any;
+    const event = { getID: () => 'event-2', isMerge: true, getActivities: () => [a1, a2], addStat: vi.fn() };
     fixture2.componentRef.setInput('event', event);
     fixture2.componentRef.setInput('selectedActivities', [a1, a2]);
     fixture2.componentRef.setInput('isOwner', false);
@@ -221,7 +221,7 @@ describe('ActivitiesTogglesComponent', () => {
       hasBenchmark: true,
       getActivities: () => [a1],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1]);
@@ -242,7 +242,7 @@ describe('ActivitiesTogglesComponent', () => {
       hasBenchmark: false,
       getActivities: () => [a1],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1]);
@@ -349,7 +349,7 @@ describe('ActivitiesTogglesComponent', () => {
       isMerge: true,
       getActivities: () => [noIdA, noIdB],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [noIdA]);

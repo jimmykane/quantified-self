@@ -12,7 +12,7 @@ import { AppCheckReadinessService } from './app-check-readiness.service';
 import { AppProcessingService } from './app.processing.service';
 import { ACTIVITY_SEND_LIMITS } from '@shared/activity-send';
 
-const streams = vi.hoisted(() => ({ reads: [] as Array<Subject<unknown>>, data: vi.fn(), count: vi.fn(), doc: vi.fn() }));
+const streams = vi.hoisted(() => ({ reads: [], data: vi.fn(), count: vi.fn(), doc: vi.fn() }));
 
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, collection: vi.fn(), doc: vi.fn(), limit: vi.fn(), orderBy: vi.fn(), where: vi.fn(), query: vi.fn(), onSnapshot: vi.fn((_query, _options, next, error) => {
   const subscription = streams.data().subscribe({ next, error });

@@ -117,7 +117,7 @@ function queueItem(queueRevision: string, overrides: Record<string, unknown> = {
     providerUserId: 'suunto-user-1',
     userID: 'firebase-user-1',
     ...overrides,
-  } as SleepSyncQueueItemInterface;
+  };
 }
 
 describe('Sleep queue revision lease', () => {

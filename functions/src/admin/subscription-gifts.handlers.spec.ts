@@ -275,7 +275,7 @@ describe('admin subscription gift callables', () => {
         }));
         mockStripeRetrieve.mockImplementation(async () => currentSubscription);
         mockStripeUpdate.mockImplementation(async (_id: string, params: Stripe.SubscriptionUpdateParams) => {
-            const target = params.trial_end as number;
+            const target = params.trial_end;
             currentSubscription = buildSubscription({
                 status: 'trialing',
                 billing_cycle_anchor: target,

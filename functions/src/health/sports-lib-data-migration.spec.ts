@@ -425,7 +425,7 @@ describe('Health and sleep Sports Lib data migration', () => {
     });
 
     it.each([
-        { flags: [] as string[] },
+        { flags: [] },
         { flags: ['--remove-legacy-scalars'] },
     ])('stops before an invalid document and every unexecuted candidate with flags $flags', async ({ flags }) => {
         const migration = buildHealthSportsLibDataMigrationDecision(healthDocument());

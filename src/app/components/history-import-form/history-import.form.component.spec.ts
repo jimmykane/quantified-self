@@ -2413,7 +2413,7 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {
                 didLastHistoryImport: Date.now(),
                 processedActivitiesFromLastHistoryImportCount: HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT,
-            } as UserServiceMetaInterface;
+            };
             component.isPro = true;
 
             component['processChanges']();
@@ -2434,7 +2434,7 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {
                 didLastHistoryImport: Date.now() - (2 * 24 * 60 * 60 * 1000),
                 processedActivitiesFromLastHistoryImportCount: HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT,
-            } as UserServiceMetaInterface;
+            };
             component.isPro = true;
 
             component['processChanges']();

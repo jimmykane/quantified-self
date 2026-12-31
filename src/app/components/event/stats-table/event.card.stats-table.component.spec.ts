@@ -225,7 +225,7 @@ describe('EventCardStatsTableComponent', () => {
         } as unknown as ActivityInterface;
 
         mockEventService.getEventMetaDataKeys.mockReturnValue(NEVER);
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
         component.selectedActivities = [garminActivity];
         component.ngOnChanges({});
 
@@ -374,7 +374,7 @@ describe('EventCardStatsTableComponent', () => {
     });
 
     it('should use value header when event is not a merge and there is one activity', () => {
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
 
         const activity = {
             ...mockActivity,
@@ -390,7 +390,7 @@ describe('EventCardStatsTableComponent', () => {
     });
 
     it('should hide activity header label when event is not a merge and there is one activity', () => {
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
         component.selectedActivities = [mockActivity];
         component.ngOnChanges({});
 
@@ -419,7 +419,7 @@ describe('EventCardStatsTableComponent', () => {
     });
 
     it('should NOT add difference column when event is not a merge', () => {
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
 
         const stat = {
             getType: () => 'Power',
@@ -553,7 +553,7 @@ describe('EventCardStatsTableComponent', () => {
             getID: () => 'act2'
         } as unknown as ActivityInterface;
 
-        component.event = { ...mockEvent, isMerge: true } as EventInterface;
+        component.event = { ...mockEvent, isMerge: true };
         component.selectedActivities = [activity1, activity2];
         component.ngOnChanges({});
 
@@ -605,7 +605,7 @@ describe('EventCardStatsTableComponent', () => {
             getID: () => 'act1'
         } as unknown as ActivityInterface;
 
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
         component.selectedActivities = [activity];
         component.ngOnChanges({});
 
@@ -624,7 +624,7 @@ describe('EventCardStatsTableComponent', () => {
             getStatsAsArray: () => [distance], getStat: (type: string) => type === distance.getType() ? distance : null,
         } as unknown as ActivityInterface;
 
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
         component.selectedActivities = [activity];
         component.userUnitSettings = { ...mockUserUnitSettings, distanceUnits: DistanceUnits.Miles };
         component.ngOnChanges({});
@@ -640,7 +640,7 @@ describe('EventCardStatsTableComponent', () => {
         const potential = new DataPotentialStaminaAvg(0);
         const stats = [stamina, minimum, potential];
         const savedStats = stats.map(stat => stat.toJSON());
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
         component.selectedActivities = [{
             ...mockActivity,
             creator: { name: 'Custom name', manufacturer },
@@ -697,7 +697,7 @@ describe('EventCardStatsTableComponent', () => {
             getID: () => 'act1'
         } as unknown as ActivityInterface;
 
-        component.event = { ...mockEvent, isMerge: false } as EventInterface;
+        component.event = { ...mockEvent, isMerge: false };
         component.selectedActivities = [activity];
         component.ngOnChanges({});
 

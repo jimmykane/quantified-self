@@ -23,7 +23,7 @@ describe('EventStatsBottomSheetComponent', () => {
         bottom: height,
         left: 0,
         toJSON: () => ({})
-    } as DOMRect);
+    });
 
     beforeEach(async () => {
         bottomSheetRefMock = {

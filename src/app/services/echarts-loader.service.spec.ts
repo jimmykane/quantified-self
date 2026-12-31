@@ -111,11 +111,11 @@ describe('EChartsLoaderService', () => {
       if (typeof listener === 'function') {
         windowEventListeners.set(type, listener);
       }
-    }) as typeof window.addEventListener);
+    }));
 
     vi.spyOn(window, 'removeEventListener').mockImplementation(((type: string) => {
       windowEventListeners.delete(type);
-    }) as typeof window.removeEventListener);
+    }));
 
     Object.defineProperty(window, 'visualViewport', {
       configurable: true,
@@ -148,13 +148,13 @@ describe('EChartsLoaderService', () => {
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     Object.defineProperty(window, 'visualViewport', {

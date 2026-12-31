@@ -145,19 +145,19 @@ describe('ChartsColumnsComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     document.body.classList.remove('dark-theme');
@@ -1060,7 +1060,7 @@ describe('ChartsColumnsComponent', () => {
       Number.isNaN(Number(key))
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
-    )) as string;
+    ));
 
     const normalizedActivityType = (ActivityTypes as any)[activityTypeAlias] as ActivityTypes;
     component.data = [

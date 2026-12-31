@@ -874,14 +874,14 @@ describe('SummariesComponent', () => {
 
   it('migrates an owner calendar once and preserves a later manual resize', async () => {
     const calendar = { type: TileTypes.Chart, order: 1, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
-      size: { columns: 1, rows: 1 } } as any;
+      size: { columns: 1, rows: 1 } };
 
     const other = { type: TileTypes.Map, order: 0, size: { columns: 2, rows: 2 } };
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [other, calendar] } } } as any;
     component.eventUser = { uid: 'owner-user' } as any;
     const save = vi.spyOn(TestBed.inject(DashboardConfigurationService), 'save').mockResolvedValue(undefined);
     await component.ngOnChanges({ user: { currentValue: component.user, previousValue: null,
-      firstChange: true, isFirstChange: () => true } as any });
+      firstChange: true, isFirstChange: () => true } });
     expect(component.user.settings.dashboardSettings.tiles).toEqual([other, { ...calendar, size: { columns: 4, rows: 1 } }]);
     expect(component.user.settings.dashboardSettings.calendarDayContextLayoutVersion).toBe(1);
     expect(save).toHaveBeenCalledWith('owner-user', expect.any(Object), {
@@ -889,21 +889,21 @@ describe('SummariesComponent', () => {
     });
     component.user.settings.dashboardSettings.tiles[1].size = { columns: 2, rows: 1 };
     await component.ngOnChanges({ user: { currentValue: component.user, previousValue: component.user,
-      firstChange: false, isFirstChange: () => false } as any });
+      firstChange: false, isFirstChange: () => false } });
     expect(component.user.settings.dashboardSettings.tiles[1].size).toEqual({ columns: 2, rows: 1 });
     expect(save).toHaveBeenCalledTimes(1);
   });
 
   it('restores an unsaved calendar width without changing other settings', async () => {
     const calendar = { type: TileTypes.Chart, order: 0, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
-      size: { columns: 1, rows: 1 } } as any;
+      size: { columns: 1, rows: 1 } };
 
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [calendar], showTodaySummary: true } } } as any;
     component.eventUser = { uid: 'owner-user' } as any;
     vi.spyOn(TestBed.inject(DashboardConfigurationService), 'save').mockRejectedValueOnce(new Error('offline'));
     const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
     await component.ngOnChanges({ user: { currentValue: component.user, previousValue: null,
-      firstChange: true, isFirstChange: () => true } as any });
+      firstChange: true, isFirstChange: () => true } });
     await Promise.resolve();
     expect(component.user.settings.dashboardSettings.tiles[0].size).toEqual({ columns: 1, rows: 1 });
     expect(component.user.settings.dashboardSettings.calendarDayContextLayoutVersion).toBeUndefined();
@@ -976,7 +976,7 @@ describe('SummariesComponent', () => {
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.dashboard-today-greeting')).toBeNull();
 
     component.user.settings.dashboardSettings.showTodaySummary = true;
-    fixture.componentRef.setInput('eventUser', { uid: 'other-user' } as any);
+    fixture.componentRef.setInput('eventUser', { uid: 'other-user' });
     fixture.componentRef.setInput('showActions', true);
     fixture.detectChanges();
     expect(component.isOwnerDashboard).toBe(false);
@@ -1047,7 +1047,7 @@ describe('SummariesComponent', () => {
       uid: 'owner-user',
       displayName: 'Morgan Lee',
       settings: { dashboardSettings: { tiles: [] } },
-    } as any;
+    };
 
     fixture.componentRef.setInput('user', previousUser);
     fixture.componentRef.setInput('eventUser', previousUser);
@@ -3042,7 +3042,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(buildDashboardTileViewModelsSpy).toHaveBeenCalledWith({
@@ -3135,7 +3135,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(buildDashboardTileViewModelsSpy).toHaveBeenCalledWith(expect.objectContaining({
@@ -3233,13 +3233,13 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
       eventUser: {
         currentValue: component.eventUser,
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(2);
@@ -3572,7 +3572,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(component.tileEventLoadingByOrder[0]).toBe(true);
@@ -3648,13 +3648,13 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
       eventUser: {
         currentValue: component.eventUser,
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(mockEventService.getEventSummariesBy).not.toHaveBeenCalled();
@@ -3743,7 +3743,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     mockEventService.getEventSummariesBy.mockClear();
 
@@ -3815,7 +3815,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(1);
 
@@ -3854,7 +3854,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     mockEventService.getEventSummariesBy.mockClear();
     mockDialog.open.mockReturnValueOnce({ afterClosed: () => of(false) });
@@ -3955,7 +3955,7 @@ describe('SummariesComponent', () => {
     const previous = component.user;
     component.user = owner('user-2');
     await component.ngOnChanges({ user: { previousValue: previous, currentValue: component.user,
-      firstChange: false, isFirstChange: () => false } as any });
+      firstChange: false, isFirstChange: () => false } });
     component.tiles = [{ ...component.user.settings.dashboardSettings.tiles[0], kind: 'chart' }] as any;
     const second = component.onCalendarViewChange(0, '30d');
     completions[0]();
@@ -4121,7 +4121,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(component.sleepTrendRange).toBe('14d');
@@ -4153,7 +4153,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     mockSleepService.watchForDashboard.mockClear();
 
@@ -4193,7 +4193,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     mockSleepService.watchForDashboard.mockClear();
     buildDashboardTileViewModelsSpy.mockClear();
@@ -4216,7 +4216,7 @@ describe('SummariesComponent', () => {
         previousValue: originalUser,
         firstChange: false,
         isFirstChange: () => false,
-      } as any,
+      },
     });
 
     expect(component.sleepTrendRange).toBe('30d');
@@ -4246,7 +4246,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     mockSleepService.watchForDashboard.mockClear();
 
@@ -4307,7 +4307,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
     buildDashboardTileViewModelsSpy.mockClear();
 
@@ -4363,7 +4363,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     const readinessStream = sleepStreams.find(({ startMs, endMs }) => (
@@ -4443,7 +4443,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     expect(component.sleepTrendRange).toBe('1y');
@@ -4513,7 +4513,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     component.user.settings.dashboardSettings.tiles[0].chartType = ChartTypes.ColumnsVertical;
@@ -4558,7 +4558,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     component.ngDoCheck();
@@ -4822,7 +4822,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     component.user.settings.dashboardSettings.tiles.pop();
@@ -4956,7 +4956,7 @@ describe('SummariesComponent', () => {
         previousValue: previousUser,
         firstChange: false,
         isFirstChange: () => false,
-      } as any,
+      },
     });
 
     expect(mockEventService.getEventSummariesBy).not.toHaveBeenCalled();
@@ -5243,7 +5243,7 @@ describe('SummariesComponent', () => {
         previousValue: null,
         firstChange: true,
         isFirstChange: () => true,
-      } as any,
+      },
     });
 
     theme$.next(AppThemes.Normal);

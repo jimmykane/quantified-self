@@ -203,7 +203,7 @@ vi.mock('firebase-admin', () => {
 // Import the function under test
 import {
     getSuuntoActivityUploadStatus,
-    importActivityToSuuntoApp,
+    handleImportActivityToSuuntoApp as importActivityToSuuntoApp,
     recordSuccessfulSuuntoActivityUploadForQueueItem,
     resumeSuuntoActivityBlobUpload,
     uploadActivityFileToSuunto,
@@ -212,11 +212,7 @@ import { ActivitySyncOutboundFingerprintSkippedForDeletedUserError } from '../ac
 import { ProviderOperationError } from '../shared/provider-operation-error';
 
 // Helper to create mock request
-function createMockRequest(overrides: Partial<{
-    auth: { uid: string } | null;
-    app: object | null;
-    data: any;
-}> = {}) {
+function createMockRequest(overrides: Partial<Parameters<typeof importActivityToSuuntoApp>[0]> = {}) {
     return {
         auth: overrides.auth !== undefined ? overrides.auth : { uid: 'test-user-id' },
         app: overrides.app !== undefined ? overrides.app : { appId: 'test-app' },
@@ -317,7 +313,7 @@ describe('importActivityToSuuntoApp', () => {
         });
 
         // Execute
-        const result = await importActivityToSuuntoApp(request as any);
+        const result = await importActivityToSuuntoApp(request);
 
         // Assertions
         expect(utilsMocks.hasProAccess).toHaveBeenCalledWith('test-user-id');
@@ -408,7 +404,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: Buffer.from('data').toString('base64') },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'failed-precondition',
             message: 'Account is being deleted or no longer exists.',
         });
@@ -430,7 +426,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: Buffer.from('data').toString('base64') },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'unauthenticated',
         });
         expect(outboundFingerprintMocks.recordActivitySyncOutboundFingerprint).not.toHaveBeenCalled();
@@ -454,7 +450,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: fileContent.toString('base64') }
         });
 
-        await importActivityToSuuntoApp(request as any);
+        await importActivityToSuuntoApp(request);
 
         expect(requestMocks.post).toHaveBeenCalledWith(expect.objectContaining({
             headers: expect.objectContaining({
@@ -487,7 +483,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: base64File }
         });
 
-        const result = await importActivityToSuuntoApp(request as any);
+        const result = await importActivityToSuuntoApp(request);
 
         // Assertions - should return success with ALREADY_EXISTS code
         expect(result).toEqual(expect.objectContaining({
@@ -515,7 +511,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: fileContent.toString('base64') }
         });
 
-        const result = await importActivityToSuuntoApp(request as any);
+        const result = await importActivityToSuuntoApp(request);
 
         expect(requestMocks.post).toHaveBeenCalledTimes(2);
         expect(result).toEqual(expect.objectContaining({
@@ -545,7 +541,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: fileContent.toString('base64') }
         });
 
-        const result = await importActivityToSuuntoApp(request as any);
+        const result = await importActivityToSuuntoApp(request);
 
         expect(requestMocks.put).toHaveBeenCalledTimes(2);
         expect(result).toEqual(expect.objectContaining({
@@ -588,7 +584,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: fileContent.toString('base64') }
         });
 
-        const result = await importActivityToSuuntoApp(request as any);
+        const result = await importActivityToSuuntoApp(request);
 
         expect(putAttempts).toBe(2);
         expect(result).toEqual(expect.objectContaining({
@@ -623,7 +619,7 @@ describe('importActivityToSuuntoApp', () => {
                 data: { file: fileContent.toString('base64') }
             });
 
-            const uploadPromise = importActivityToSuuntoApp(request as any);
+            const uploadPromise = importActivityToSuuntoApp(request);
             await vi.runAllTimersAsync();
             const result = await uploadPromise;
 
@@ -658,7 +654,7 @@ describe('importActivityToSuuntoApp', () => {
                 data: { file: fileContent.toString('base64') }
             });
 
-            const rejection = expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+            const rejection = expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
                 code: 'unavailable',
                 message: 'Suunto activity upload is temporarily unavailable. Please retry.'
             });
@@ -692,7 +688,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: fileContent.toString('base64') }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'failed-precondition',
             message: 'Unsupported FIT file format'
         });
@@ -713,7 +709,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: fileContent.toString('base64') }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'unavailable',
             message: 'Suunto activity upload is temporarily unavailable. Please retry.'
         });
@@ -727,7 +723,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: Buffer.from('rate-limited').toString('base64') },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'resource-exhausted',
             message: 'Suunto activity upload is temporarily unavailable. Please retry.',
         });
@@ -1256,7 +1252,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: Buffer.from('terminal-auth-data').toString('base64') },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'unauthenticated',
             details: { retryMode: 'none' },
         });
@@ -1295,7 +1291,7 @@ describe('importActivityToSuuntoApp', () => {
             },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'unauthenticated',
             details: {
                 retryMode: 'resume',
@@ -1367,7 +1363,7 @@ describe('importActivityToSuuntoApp', () => {
                 data: { file: Buffer.from('direct-resume-data').toString('base64') },
             });
 
-            const rejection = expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+            const rejection = expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
                 code: 'unavailable',
                 details: {
                     retryMode: 'resume',
@@ -1468,7 +1464,7 @@ describe('importActivityToSuuntoApp', () => {
                 },
             });
 
-            const uploadPromise = importActivityToSuuntoApp(request as any);
+            const uploadPromise = importActivityToSuuntoApp(request);
             await vi.runAllTimersAsync();
             await expect(uploadPromise).resolves.toMatchObject({
                 status: 'success',
@@ -1515,7 +1511,7 @@ describe('importActivityToSuuntoApp', () => {
                 },
             });
 
-            const uploadPromise = importActivityToSuuntoApp(request as any);
+            const uploadPromise = importActivityToSuuntoApp(request);
 
             const rejection = expect(uploadPromise).rejects.toMatchObject({
                 code: 'unavailable',
@@ -1566,7 +1562,7 @@ describe('importActivityToSuuntoApp', () => {
                 },
             });
 
-            const uploadPromise = importActivityToSuuntoApp(request as any);
+            const uploadPromise = importActivityToSuuntoApp(request);
 
             const rejection = expect(uploadPromise).rejects.toMatchObject({
                 code: 'unavailable',
@@ -1593,7 +1589,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: 'not-base64!' },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'invalid-argument',
             message: 'File content is not valid base64.',
         });
@@ -1611,7 +1607,7 @@ describe('importActivityToSuuntoApp', () => {
             },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'invalid-argument',
         });
 
@@ -1629,7 +1625,7 @@ describe('importActivityToSuuntoApp', () => {
             },
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'invalid-argument',
         });
 
@@ -1671,7 +1667,7 @@ describe('importActivityToSuuntoApp', () => {
 
         await expect(importActivityToSuuntoApp(createMockRequest({
             data: { file: Buffer.from('data').toString('base64') },
-        }) as any)).rejects.toMatchObject({
+        }))).rejects.toMatchObject({
             code: 'unavailable',
             details: { retryMode: 'restart' },
         });
@@ -1758,7 +1754,7 @@ describe('importActivityToSuuntoApp', () => {
             const base64File = fileContent.toString('base64');
             const request = createMockRequest({ data: { file: base64File } });
 
-            const uploadPromise = importActivityToSuuntoApp(request as any);
+            const uploadPromise = importActivityToSuuntoApp(request);
             await vi.runAllTimersAsync();
             const result = await uploadPromise;
             // It should recover if subsequent call works
@@ -1844,7 +1840,7 @@ describe('importActivityToSuuntoApp', () => {
 
         await expect(importActivityToSuuntoApp(createMockRequest({
             data: { file: Buffer.from('FIT').toString('base64') },
-        }) as any)).rejects.toMatchObject({
+        }))).rejects.toMatchObject({
             code: 'failed-precondition',
             message: 'Suunto disconnect is pending.',
         });
@@ -1872,13 +1868,13 @@ describe('importActivityToSuuntoApp', () => {
         const request = createMockRequest({ data: { file: base64File } });
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('unavailable');
             expect(e.message).toBe('Suunto activity upload is temporarily unavailable. Please retry.');
         }
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'unavailable',
         });
     });
@@ -2115,10 +2111,10 @@ describe('importActivityToSuuntoApp', () => {
                 },
             });
 
-            const firstUpload = importActivityToSuuntoApp(request as any);
+            const firstUpload = importActivityToSuuntoApp(request);
             await vi.runAllTimersAsync();
             await firstUpload;
-            const secondUpload = importActivityToSuuntoApp(request as any);
+            const secondUpload = importActivityToSuuntoApp(request);
             await vi.runAllTimersAsync();
             await secondUpload;
 
@@ -2138,10 +2134,10 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: 'base64data' }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('unauthenticated');
         }
@@ -2153,10 +2149,10 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: 'base64data' }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('failed-precondition');
         }
@@ -2169,10 +2165,10 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: 'base64data' }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('permission-denied');
             expect(e.message).toBe(PRO_REQUIRED_MESSAGE);
@@ -2184,10 +2180,10 @@ describe('importActivityToSuuntoApp', () => {
             data: {}
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('invalid-argument');
         }
@@ -2198,10 +2194,10 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: '' } // Empty base64 string
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('invalid-argument');
         }
@@ -2212,7 +2208,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: Buffer.alloc((20 * 1024 * 1024) + 1).toString('base64') }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toMatchObject({
+        await expect(importActivityToSuuntoApp(request)).rejects.toMatchObject({
             code: 'invalid-argument',
             message: 'Cannot upload activity because the size is greater than 20MB'
         });
@@ -2233,10 +2229,10 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: base64File }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('internal');
         }
@@ -2259,10 +2255,10 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: base64File }
         });
 
-        await expect(importActivityToSuuntoApp(request as any)).rejects.toThrow();
+        await expect(importActivityToSuuntoApp(request)).rejects.toThrow();
 
         try {
-            await importActivityToSuuntoApp(request as any);
+            await importActivityToSuuntoApp(request);
         } catch (e: any) {
             expect(e.code).toBe('internal');
         }
@@ -2292,7 +2288,7 @@ describe('importActivityToSuuntoApp', () => {
             data: { file: base64File }
         });
 
-        await importActivityToSuuntoApp(request as any);
+        await importActivityToSuuntoApp(request);
 
         // Verification of Firestore call
         const admin = await import('firebase-admin');

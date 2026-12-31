@@ -860,7 +860,7 @@ describe('MCP data service', () => {
       uid: 'user-1',
       connectionId: 'connection-1',
       appBaseUrl: 'https://quantified-self.io',
-      tags: [' Race ', 'race'] as string[],
+      tags: [' Race ', 'race'],
       tagMatch: 'any' as const,
       limit: 1,
     };

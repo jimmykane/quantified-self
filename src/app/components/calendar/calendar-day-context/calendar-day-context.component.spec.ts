@@ -487,7 +487,7 @@ describe('CalendarDayContextComponent', () => {
     expect(healthWatch).not.toHaveBeenCalled();
     fixture.componentRef.setInput('standaloneDayPage', false);
     const emptyDay = data('2026-09-13');
-    const activities = signal({ status: 'ready' as 'ready' | 'loading' | 'error', day: emptyDay.day });
+    const activities = signal({ status: 'ready', day: emptyDay.day });
     fixture.componentRef.setInput('data', { ...emptyDay, activities });
 
     for (const calmMonth of [false, true]) {
@@ -573,7 +573,7 @@ describe('CalendarDayContextComponent', () => {
       score: { value: 74 }, stageDurationsSeconds: { deep: 7200, light: 14_400, rem: 5400, awake: 1800 },
       vitals: { averageHeartRateBpm: 58 },
       source: { provider: 'SuuntoApp' },
-    }] } as typeof emptyEvidence); fixture.detectChanges();
+    }] }); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-health-sleep-stage-summary')?.textContent).toContain('Sleep stages');
     expect(fixture.nativeElement.querySelector('.calendar-day-context-sleep-stages')?.textContent).toContain('Suunto · overnight sleep');
     expect(fixture.nativeElement.querySelector('#day-sleep-stages')?.getAttribute('aria-label'))

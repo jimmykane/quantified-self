@@ -83,7 +83,7 @@ describe('EventCardChartPanelComponent', () => {
     resize: vi.fn(),
     dispose: vi.fn(),
     isDisposed: vi.fn().mockReturnValue(false),
-  } as any;
+  };
 
   const eChartsLoaderMock = {
     init: vi.fn().mockResolvedValue(chart),
@@ -117,7 +117,7 @@ describe('EventCardChartPanelComponent', () => {
     component.panel = { ...component.panel!, series: ['solid', 'dashed', 'dotted', 'dash-dot'].map((lineStyle, index) => ({
       ...base, id: `device-${index}`, activityID: `device-${index}`, activityName: `Device ${index + 1}`, lineStyle,
     })) } as any;
-    component.overlayPanel = { ...component.panel, dataType: DataAltitude.type, displayName: 'Altitude' } as any;
+    component.overlayPanel = { ...component.panel, dataType: DataAltitude.type, displayName: 'Altitude' };
     await renderComponent();
     const option = getRenderedOption();
     expect(option.series.slice(0, 4).map((series: any) => series.lineStyle.type)).toEqual(['solid', 'dashed', 'dotted', [8, 3, 2, 3]]);
@@ -1315,7 +1315,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -1479,7 +1479,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2076,7 +2076,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2449,7 +2449,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2527,7 +2527,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2583,7 +2583,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2710,7 +2710,7 @@ describe('EventCardChartPanelComponent', () => {
           gradeColorSourceType: 'Grade Smooth',
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2778,7 +2778,7 @@ describe('EventCardChartPanelComponent', () => {
           gradeColorSourceType: 'Grade Smooth',
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2818,7 +2818,7 @@ describe('EventCardChartPanelComponent', () => {
           gradeColorSourceType: 'Grade Smooth',
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -3579,7 +3579,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     const getDataInstanceSpy = vi.spyOn(DynamicDataLoader, 'getDataInstanceFromDataType').mockImplementation((_type: string, value: number) => ({
       getDisplayValue: () => value.toFixed(0),
@@ -3631,7 +3631,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     const getDataInstanceSpy = vi.spyOn(DynamicDataLoader, 'getDataInstanceFromDataType').mockImplementation((_type: string, value: number) => ({
       getDisplayValue: () => value.toFixed(0),
@@ -4204,7 +4204,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -4249,7 +4249,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -4291,7 +4291,7 @@ describe('EventCardChartPanelComponent', () => {
           gradeColorSourceType: 'Grade Smooth',
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -4348,7 +4348,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 

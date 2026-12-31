@@ -1988,7 +1988,7 @@ describe('TracksComponent', () => {
           return slowHydrationSubject.asObservable();
         }
 
-        return of(eventB as any);
+        return of(eventB);
       });
 
       const firstLoad = (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Running]);
@@ -2000,7 +2000,7 @@ describe('TracksComponent', () => {
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.lastMonth, [ActivityTypes.Running]);
       await waitForAsyncWork();
 
-      slowHydrationSubject.next(hydratedEventA as any);
+      slowHydrationSubject.next(hydratedEventA);
       slowHydrationSubject.complete();
       await firstLoad;
       await waitForAsyncWork();
@@ -2098,7 +2098,7 @@ describe('TracksComponent', () => {
 
       component.onDetectedTripSelected(createDetectedTrip({
         eventIds: ['preserve-selected-trip-event'],
-      }) as any);
+      }));
       resolveMapRenderTick();
       await load;
 
@@ -2206,7 +2206,7 @@ describe('TracksComponent', () => {
   describe('Trip detection suggestions', () => {
     it('renders both peek panels when user has detected trips', () => {
       component.user = mockUser as any;
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2312,13 +2312,13 @@ describe('TracksComponent', () => {
           locationLabel: 'Oldest trip',
           startDate: new Date('2022-11-08T00:00:00Z'),
           endDate: new Date('2022-11-16T00:00:00Z'),
-        }) as any,
+        }),
         createDetectedTrip({
           tripId: 'trip-newest',
           locationLabel: 'Newest trip',
           startDate: new Date('2024-11-08T00:00:00Z'),
           endDate: new Date('2024-11-16T00:00:00Z'),
-        }) as any,
+        }),
       ]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
@@ -2371,7 +2371,7 @@ describe('TracksComponent', () => {
 
     it('toggles detected-trips panel state without changing settings', () => {
       component.hasEvaluatedTripDetection.set(true);
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedTripsPanelExpanded.set(true);
       fixture.detectChanges();
 
@@ -2665,7 +2665,7 @@ describe('TracksComponent', () => {
     });
 
     it('falls back to "Trip" when location label resolution returns null', () => {
-      component.detectedTrips.set([createDetectedTrip({ locationLabel: null }) as any]);
+      component.detectedTrips.set([createDetectedTrip({ locationLabel: null })]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2751,7 +2751,7 @@ describe('TracksComponent', () => {
     it('should fit bounds when a detected trip is clicked without changing settings', () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
       const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2771,7 +2771,7 @@ describe('TracksComponent', () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
       component['trackCoordinatesByEventId'].set('event-1', [[85, 27.7], [85.2, 27.8]]);
       component['trackCoordinatesByEventId'].set('event-2', [[85.3, 27.81], [85.5, 27.9]]);
-      component.detectedTrips.set([createDetectedTrip({ eventIds: ['event-1', 'event-2'] }) as any]);
+      component.detectedTrips.set([createDetectedTrip({ eventIds: ['event-1', 'event-2'] })]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2787,7 +2787,7 @@ describe('TracksComponent', () => {
     });
 
     it('should render a home entry above the trip list when a home area exists', () => {
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2813,7 +2813,7 @@ describe('TracksComponent', () => {
     it('should select home from the peek card and clear the trip area overlay', () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
       const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2849,7 +2849,7 @@ describe('TracksComponent', () => {
 
     it('should temporarily clear the selected trip overlay when the home entry is hovered', () => {
       const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2880,7 +2880,7 @@ describe('TracksComponent', () => {
 
     it('should highlight the hovered detected trip area from the peek card', () => {
       const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2897,7 +2897,7 @@ describe('TracksComponent', () => {
 
     it('should clear the trip area highlight when hover ends and no trip is selected', () => {
       const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2924,7 +2924,7 @@ describe('TracksComponent', () => {
             south: 27.60,
             north: 27.80,
           },
-        }) as any,
+        }),
         createDetectedTrip({
           tripId: 'trip-hovered',
           destinationId: 'destination-hovered',
@@ -2937,7 +2937,7 @@ describe('TracksComponent', () => {
             south: 48.75,
             north: 48.95,
           },
-        }) as any,
+        }),
       ]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
@@ -2962,7 +2962,7 @@ describe('TracksComponent', () => {
     });
 
     it('should mark the selected detected trip button', () => {
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
