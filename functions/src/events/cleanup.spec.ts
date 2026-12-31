@@ -84,7 +84,6 @@ const {
             getFiles: getFilesMock,
             deleteFiles: deleteFilesMock,
         })),
-         
     };
 
     const loggerErrorMock = vi.fn();
