@@ -1,6 +1,7 @@
 'use strict';
 
 import type { CallableHandlerInput } from '../shared/callable-policy';
+import type { SignedWebhookRequest, WebhookHeaderSource, WebhookStatusResponse } from '../shared/webhook-http.types';
 import * as functions from 'firebase-functions/v1';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -60,7 +61,7 @@ function logRouteQueueResult(notificationId: string, queueItemId: string, outcom
   try { logger.info('[SuuntoRouteWebhook] Queue result', { notificationId, queueItemId, outcome }); } catch { /* best effort */ }
 }
 
-function getRequestHeader(req: functions.https.Request, headerName: string): string | null {
+function getRequestHeader(req: WebhookHeaderSource, headerName: string): string | null {
   const headerValue = typeof req.get === 'function' ? req.get(headerName) : req.headers[headerName.toLowerCase()];
 
   if (Array.isArray(headerValue)) {
@@ -131,11 +132,7 @@ async function updateSuuntoRouteImportMeta(
   }, { merge: true });
 }
 
-export const insertSuuntoAppRouteToQueue = functions.region(FUNCTIONS_REGION).runWith({
-  timeoutSeconds: 60,
-  memory: '256MB',
-  secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppRouteToQueue,
-}).https.onRequest(async (req, res) => {
+export async function handleInsertSuuntoAppRouteToQueue(req: SignedWebhookRequest, res: WebhookStatusResponse): Promise<void> {
   const signature = getRequestHeader(req, 'X-HMAC-SHA256-Signature');
 
   if (!verifySuuntoWebhookSignature(req.rawBody, signature)) {
@@ -256,7 +253,13 @@ export const insertSuuntoAppRouteToQueue = functions.region(FUNCTIONS_REGION).ru
     });
     res.status(500).send();
   }
-});
+}
+
+export const insertSuuntoAppRouteToQueue = functions.region(FUNCTIONS_REGION).runWith({
+  timeoutSeconds: 60,
+  memory: '256MB',
+  secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppRouteToQueue,
+}).https.onRequest(handleInsertSuuntoAppRouteToQueue);
 
 export async function handleAddSuuntoAppRoutesToQueue(request: CallableHandlerInput<unknown>): Promise<SuuntoRouteCatchUpResponse> {
   enforceAppCheck(request);

@@ -90,7 +90,7 @@ vi.mock('firebase-admin/firestore', () => ({
   },
 }));
 
-import { handleAddSuuntoAppRoutesToQueue as addSuuntoAppRoutesToQueue, insertSuuntoAppRouteToQueue } from './route-sync';
+import { handleAddSuuntoAppRoutesToQueue as addSuuntoAppRoutesToQueue, handleInsertSuuntoAppRouteToQueue as insertSuuntoAppRouteToQueue } from './route-sync';
 
 function createWebhookResponse() {
   const response = {
@@ -327,7 +327,7 @@ describe('Suunto route sync', () => {
       body: {},
       get: vi.fn().mockReturnValue('bad-signature'),
       headers: {},
-    } as any, response as any);
+    }, response);
 
     expect(response.status).toHaveBeenCalledWith(403);
     expect(enqueueRouteSyncQueueItemMock).not.toHaveBeenCalled();
@@ -349,7 +349,7 @@ describe('Suunto route sync', () => {
       },
       get: vi.fn().mockReturnValue('valid-signature'),
       headers: {},
-    } as any, response as any);
+    }, response);
 
     expect(enqueueRouteSyncQueueItemMock).toHaveBeenCalledWith(expect.objectContaining({
       sourceServiceName: ServiceNames.SuuntoApp,
@@ -377,7 +377,7 @@ describe('Suunto route sync', () => {
       },
       get: vi.fn().mockReturnValue('valid-signature'),
       headers: {},
-    } as any, skippedResponse as any);
+    }, skippedResponse);
 
     expect(skippedResponse.status).toHaveBeenCalledWith(200);
   });
@@ -399,7 +399,7 @@ describe('Suunto route sync', () => {
       },
       get: vi.fn().mockReturnValue('valid-signature'),
       headers: {},
-    } as any, response as any);
+    }, response);
 
     expect(response.status).toHaveBeenCalledWith(200);
     expect(enqueueRouteSyncQueueItemMock).toHaveBeenCalledTimes(2);
@@ -432,7 +432,7 @@ describe('Suunto route sync', () => {
       },
       get: vi.fn().mockReturnValue('valid-signature'),
       headers: {},
-    } as any, response as any);
+    }, response);
 
     expect(response.status).toHaveBeenCalledWith(500);
     expect(enqueueRouteSyncQueueItemMock).toHaveBeenCalledTimes(2);
@@ -452,7 +452,7 @@ describe('Suunto route sync', () => {
     )).mockResolvedValueOnce({ enqueued: false, queueItemId, reason: 'already_pending' });
 
     const failed = createWebhookResponse();
-    await insertSuuntoAppRouteToQueue(request as any, failed as any);
+    await insertSuuntoAppRouteToQueue(request, failed);
     const failure = vi.mocked(logger.error).mock.calls.at(-1)?.[1] as Record<string, unknown>;
     expect(failed.status).toHaveBeenCalledWith(500);
     expect(failure).toEqual({ notificationId: expect.stringMatching(/^[a-f0-9]{64}$/), phase: 'enqueue',
@@ -460,7 +460,7 @@ describe('Suunto route sync', () => {
     expect(logger.info).not.toHaveBeenCalledWith('Fanned out signed Suunto route webhook.', expect.anything());
 
     const recovered = createWebhookResponse();
-    await insertSuuntoAppRouteToQueue(request as any, recovered as any);
+    await insertSuuntoAppRouteToQueue(request, recovered);
     expect(recovered.status).toHaveBeenCalledWith(200);
     expect(logger.info).toHaveBeenCalledWith('[SuuntoRouteWebhook] Queue result', {
       notificationId: failure.notificationId, queueItemId, outcome: 'already_pending',
@@ -491,7 +491,7 @@ describe('Suunto route sync', () => {
       });
     const response = createWebhookResponse();
     await insertSuuntoAppRouteToQueue({ body: { username: 'shared-user', route: { id: 'shared-route' } },
-      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} } as any, response as any);
+      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} }, response);
     const failedId = await buildRouteSyncQueueItemId(ServiceNames.SuuntoApp, 'shared-user', 'shared-route', failedUserID);
     const successfulUserID = recipients[0] === failedUserID ? recipients[1] : recipients[0];
     const successfulId = await buildRouteSyncQueueItemId(ServiceNames.SuuntoApp, 'shared-user', 'shared-route', successfulUserID);
@@ -510,7 +510,7 @@ describe('Suunto route sync', () => {
     resolveActiveSuuntoWebhookUserIDsMock.mockRejectedValueOnce(Object.assign(new Error('private lookup failure'), { code: 14 }));
     const response = createWebhookResponse();
     await insertSuuntoAppRouteToQueue({ body: { username: 'private-user', route: { id: 'private-id' } },
-      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} } as any, response as any);
+      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} }, response);
     expect(response.status).toHaveBeenCalledWith(500);
     expect(enqueueRouteSyncQueueItemMock).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith('[SuuntoRouteWebhook] Notification failed', {
@@ -527,7 +527,7 @@ describe('Suunto route sync', () => {
     enqueueRouteSyncQueueItemMock.mockReset().mockResolvedValue({ ...result, queueItemId: 'ignored' });
     const response = createWebhookResponse();
     await insertSuuntoAppRouteToQueue({ body: { username: 'suunto-user', route: { id: 'route-id' } },
-      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} } as any, response as any);
+      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} }, response);
     expect(response.status).toHaveBeenCalledWith(200);
     expect(logger.info).toHaveBeenCalledWith('[SuuntoRouteWebhook] Queue result', {
       notificationId: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -539,7 +539,7 @@ describe('Suunto route sync', () => {
     vi.mocked(logger.info).mockImplementationOnce(() => { throw new Error('logging unavailable'); });
     const response = createWebhookResponse();
     await insertSuuntoAppRouteToQueue({ body: { username: 'suunto-user', route: { id: 'route-id' } },
-      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} } as any, response as any);
+      rawBody: Buffer.from('payload'), get: vi.fn(), headers: {} }, response);
     expect(enqueueRouteSyncQueueItemMock).toHaveBeenCalledTimes(1);
     expect(response.status).toHaveBeenCalledWith(200);
     expect(logger.error).not.toHaveBeenCalled();
