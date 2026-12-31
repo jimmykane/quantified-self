@@ -2554,7 +2554,7 @@ describe('sleep queue', () => {
         },
         {
             summaryType: 'dailies', summaryIndex: 1, field: 'maxStressLevel',
-            reason: 'out_of_range', valueType: 'number', numericValue: 0,
+            reason: 'out_of_range', valueType: 'number', numericValue: -1,
             valueDisposition: 'included', sampleOffsetSeconds: null,
         },
         {

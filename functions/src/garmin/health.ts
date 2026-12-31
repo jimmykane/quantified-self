@@ -640,7 +640,7 @@ function optionalDailyStressLevel(
   index: number,
   field: 'averageStressLevel' | 'maxStressLevel',
 ): number | null {
-  const minimum = field === 'averageStressLevel' ? -2 : 1;
+  const minimum = field === 'averageStressLevel' ? -2 : 0;
 
   try {
     return optionalNumber(summary, field, minimum, 100, true);
