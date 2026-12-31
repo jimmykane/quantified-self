@@ -39,6 +39,14 @@ interface LiteralCounts {
 
 const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 
+function templateStyleCounts(source: string) {
+  const fragments = source.split(/<!--[\s\S]*?-->/g);
+  const inline = fragments.flatMap(fragment => fragment.match(INLINE_STYLE_ATTRIBUTE) ?? []);
+  const literalColour = fragments.flatMap(fragment => fragment.match(/\[style\.[\w.-]+\]\s*=\s*"[^"]*#[0-9a-fA-F]{3,8}\b[^"]*"/g) ?? []);
+
+  return { inline: inline.length, literalColour: literalColour.length };
+}
+
 function countLiterals(source: string): LiteralCounts {
   const css = stripComments(source);
   let tokens = 0;
@@ -234,14 +242,19 @@ describe('design token guardrail', () => {
     const violations: string[] = [];
 
     for (const { file, source } of templates) {
-      const markup = source.replace(/<!--[\s\S]*?-->/g, '');
-      const inline = markup.match(INLINE_STYLE_ATTRIBUTE) ?? [];
-      const literalColour = markup.match(/\[style\.[\w.-]+\]\s*=\s*"[^"]*#[0-9a-fA-F]{3,8}\b[^"]*"/g) ?? [];
+      const { inline, literalColour } = templateStyleCounts(source);
 
-      if (inline.length || literalColour.length) violations.push(`${file}: ${inline.length} inline styles, ${literalColour.length} literal style colours`);
+      if (inline || literalColour) violations.push(`${file}: ${inline} inline styles, ${literalColour} literal style colours`);
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it('audits template fragments independently without reading or joining commented markup', () => {
+    const source = '<div style="gap: 6px"></div><!-- <i style="color: red" [style.color]="\'#ddd\'"></i> -->' +
+      '<span [style.color]="\'#aaa\'"></span><div sty<!-- comment -->le="gap: 6px"></div>';
+
+    expect(templateStyleCounts(source)).toEqual({ inline: 1, literalColour: 1 });
   });
 
   it('uses shared icon dimensions for matching component inputs', () => {

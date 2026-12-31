@@ -43,6 +43,11 @@
           <h3>Weekly schedule</h3>
           <small>Weekly training time</small>
           <div #workloadChart class="workload" role="img" aria-label="Scheduled time by week"></div>
+          <ul class="cdk-visually-hidden" role="list" aria-label="Weekly training time totals">
+            @for (load of workloads(); track $index) {
+              <li>Week {{ $index + 1 }}: {{ load.text }}@if (load.partial) { · incomplete duration total }</li>
+            }
+          </ul>
           @if (hasPartialWorkloads()) { <small>Faded bars show the covered time for weeks with incomplete duration totals.</small> }
           <app-compact-select label="Week" [options]="weekOptions()" [value]="weekKey()" [disabled]="busy()" (selectionChange)="selectWeek($event)" />
           @for (phase of weekPhases(); track phase.id) {
