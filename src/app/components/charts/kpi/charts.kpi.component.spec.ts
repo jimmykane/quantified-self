@@ -34,6 +34,7 @@ import {
   DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE,
   DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE,
 } from '../../../helpers/dashboard-special-chart-types';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-loading-overlay',
@@ -233,7 +234,7 @@ describe('ChartsKpiComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(component.title).toBe('Monotony / Strain');
     expect(component.titleDisplay).toBe('Monotony / Strain');
     expect(nativeElement.querySelector('.kpi-layout-row')).not.toBeNull();
@@ -307,7 +308,7 @@ describe('ChartsKpiComponent', () => {
     await component['refreshChart']();
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     const overlay = getLoadingOverlay();
 
     expect(component.showNoDataError).toBe(false);
@@ -329,7 +330,7 @@ describe('ChartsKpiComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     const overlay = getLoadingOverlay();
 
     expect(component.showNoDataError).toBe(false);
@@ -518,7 +519,7 @@ describe('ChartsKpiComponent', () => {
     expect(component.primaryValueText).toBe('Balanced');
     expect(component.primaryValueIsText).toBe(true);
     expect(component.secondaryValueText).toBe('Easy 64% / Moderate 22% / Hard 14%');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.kpi-value')?.classList.contains('kpi-value-text')).toBe(true);
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.kpi-value')?.classList.contains('kpi-value-text')).toBe(true);
   });
 
   it('renders Form +7d readiness KPI presentation', async () => {
@@ -914,7 +915,7 @@ describe('ChartsKpiComponent', () => {
       ...dialogRefStub,
     });
 
-    const infoButton = fixture.debugElement.query(By.css('.title-info-button')).nativeElement as HTMLButtonElement;
+    const infoButton = requireTestElement(fixture.debugElement.query(By.css('.title-info-button')).nativeElement, HTMLButtonElement);
     infoButton.click();
 
     expect(openSpy).toHaveBeenCalledTimes(1);

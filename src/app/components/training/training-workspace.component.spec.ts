@@ -43,6 +43,7 @@ import { By } from '@angular/platform-browser';
 import type { TimelineNoteChartContext } from '../../helpers/timeline-notes-chart.helper';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { buildDashboardFormPointsFromDailyLoads } from '../../helpers/dashboard-form.helper';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-timeline-notes-workspace', standalone: true, template: '<button>Timeline notes</button>' })
 class TimelineNotesWorkspaceStubComponent { context = signal<TimelineNoteChartContext | null>(null); }
@@ -262,7 +263,7 @@ describe('TrainingWorkspaceComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('#training-title')?.textContent?.trim()).toBe('Training');
     expect(element.querySelector('.qs-page-header__leading-icon')?.textContent?.trim()).toBe('monitoring');
     expect(element.querySelector('.qs-page-header__subtitle')?.textContent).toContain('Data through');
@@ -324,7 +325,7 @@ describe('TrainingWorkspaceComponent', () => {
     const recoveryContext = element.querySelector('.training-recovery-context');
     const importedRecovery = recoveryContext?.querySelector('.training-readiness-imported-recovery');
     const sleepHistory = recoveryContext?.querySelector('.training-recovery-history');
-    const sleepHistoryDetails = sleepHistory?.querySelector('#training-recovery-history-details') as HTMLElement | null;
+    const sleepHistoryDetails = optionalTestElement(sleepHistory?.querySelector('#training-recovery-history-details'), HTMLElement);
     expect(recoveryContext?.querySelector('#training-recovery-context-title')?.textContent).toContain('Recovery context');
     expect(element.querySelector('.training-readiness-source')?.nextElementSibling).toBe(recoveryContext);
     expect(importedRecovery?.textContent).toContain('Recovery left');
@@ -336,7 +337,7 @@ describe('TrainingWorkspaceComponent', () => {
     expect(sleepHistoryDetails?.hidden).toBe(true);
     expect((importedRecovery as HTMLElement | null)?.hidden).toBe(false);
     expect(element.querySelector('#training-recovery-history-details .training-readiness-imported-recovery')).toBeNull();
-    const sleepDetailsButton = sleepHistory?.querySelector('button') as HTMLButtonElement | null;
+    const sleepDetailsButton = optionalTestElement(sleepHistory?.querySelector('button'), HTMLButtonElement);
     expect(sleepDetailsButton?.textContent).toContain('Show sleep details');
     sleepDetailsButton?.click();
     fixture.detectChanges();
@@ -520,7 +521,7 @@ describe('TrainingWorkspaceComponent', () => {
     const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    const trigger = fixture.nativeElement.querySelector('.training-all-sports-selector') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.training-all-sports-selector'), HTMLButtonElement);
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(trigger.textContent).toContain('All sports');
     expect(trigger.classList).toContain('mat-mdc-button');
@@ -530,12 +531,12 @@ describe('TrainingWorkspaceComponent', () => {
     fixture.detectChanges();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(haptics.selection).toHaveBeenCalledOnce();
-    (overlay.querySelector('[aria-label="View Cycling"]') as HTMLButtonElement).click();
+    requireTestElement(overlay.querySelector('[aria-label="View Cycling"]'), HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedTrainingDestination).toBe('cycling');
     expect(trigger.textContent).toContain('Cycling');
     const selectedOption = fixture.componentInstance.selectedTrainingDestinationOption!;
-    const sportIcon = trigger.querySelector('mat-icon:not([iconPositionEnd])') as HTMLElement;
+    const sportIcon = requireTestElement(trigger.querySelector('mat-icon:not([iconPositionEnd])'), HTMLElement);
     expect(sportIcon.textContent?.trim()).toBe(selectedOption.materialIcon);
     const expectedColour = document.createElement('span');
     expect(selectedOption.iconColor).toBeTruthy();
@@ -546,7 +547,7 @@ describe('TrainingWorkspaceComponent', () => {
     trigger.click();
     fixture.detectChanges();
     expect(haptics.selection).toHaveBeenCalledTimes(3);
-    const selectedItem = overlay.querySelector('[aria-label="View Cycling"]') as HTMLButtonElement;
+    const selectedItem = requireTestElement(overlay.querySelector('[aria-label="View Cycling"]'), HTMLButtonElement);
     expect(selectedItem.getAttribute('aria-checked')).toBe('true');
     selectedItem.click();
     fixture.detectChanges();
@@ -727,7 +728,7 @@ describe('TrainingWorkspaceComponent', () => {
     fixture.detectChanges();
 
     const cards = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.training-insight-panel'),
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll<HTMLElement>('.training-insight-panel'),
     );
 
     const sportCards = cards.filter(card => (
@@ -745,7 +746,7 @@ describe('TrainingWorkspaceComponent', () => {
     expect(globalCards).toHaveLength(2);
     expect(globalCards.every(card => card.querySelector('app-activity-type-icon') === null)).toBe(true);
 
-    const overviewCard = (fixture.nativeElement as HTMLElement)
+    const overviewCard = requireTestElement(fixture.nativeElement, HTMLElement)
       .querySelector<HTMLElement>('.training-overview-sport-panel');
 
     expect(overviewCard?.textContent).toContain('Workouts');
@@ -826,7 +827,7 @@ describe('TrainingWorkspaceComponent', () => {
       const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
       fixture.detectChanges();
 
-      const statePanel = fixture.nativeElement.querySelector('.training-state-panel') as HTMLElement;
+      const statePanel = requireTestElement(fixture.nativeElement.querySelector('.training-state-panel'), HTMLElement);
       expect(statePanel.textContent).toContain('Building');
       expect(statePanel.textContent).toContain('Updating from the latest completed TSS calculation');
       expect(statePanel.querySelector('.training-state-value-row > strong')?.textContent?.trim()).toBe('Building');
@@ -956,7 +957,7 @@ describe('TrainingWorkspaceComponent', () => {
         Number.MAX_SAFE_INTEGER,
         { heartRateScope: 'readiness' },
       );
-      const panel = fixture.nativeElement.querySelector('.training-readiness-panel') as HTMLElement;
+      const panel = requireTestElement(fixture.nativeElement.querySelector('.training-readiness-panel'), HTMLElement);
       expect(panel.textContent).toContain('Readiness today');
       expect(panel.textContent).toContain('Ready');
       expect(panel.textContent).toContain('4/4 signals');
@@ -1074,7 +1075,7 @@ describe('TrainingWorkspaceComponent', () => {
 
     const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
     fixture.detectChanges();
-    const panel = fixture.nativeElement.querySelector('.training-readiness-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.training-readiness-panel'), HTMLElement);
 
     expect(panel.textContent).toContain('showing available load signals only');
     expect(panel.textContent).toContain('Recorded sleep evidence could not be loaded');
@@ -1136,7 +1137,7 @@ describe('TrainingWorkspaceComponent', () => {
 
     const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
     fixture.detectChanges();
-    const panel = fixture.nativeElement.querySelector('.training-readiness-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.training-readiness-panel'), HTMLElement);
 
     expect(panel.textContent).toContain('90/100');
     expect(panel.textContent).not.toContain('88/100');
@@ -1585,7 +1586,7 @@ describe('TrainingWorkspaceComponent', () => {
     const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.textContent).toContain('Cycling');
     expect(element.querySelectorAll('.training-build-card')).toHaveLength(1);
     const benchmarkAction = element.querySelector('.training-build-benchmark-action');
@@ -1641,7 +1642,7 @@ describe('TrainingWorkspaceComponent', () => {
 
     const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
     fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(fixture.componentInstance.trainingDurabilityScopes[0].contexts).toHaveLength(1);
     expect(element.querySelector('app-training-durability-trajectory-chart')).not.toBeNull();
@@ -1748,7 +1749,7 @@ describe('TrainingWorkspaceComponent', () => {
 
     const fixture = TestBed.createComponent(TrainingWorkspaceComponent);
     fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(element.querySelectorAll('.training-build-card')).toHaveLength(1);
     expect(element.querySelectorAll('.training-mix-panel')).toHaveLength(1);
@@ -3033,7 +3034,7 @@ describe('TrainingWorkspaceComponent', () => {
     } as any);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const benchmarkAction = element.querySelector('.training-build-benchmark-action');
     expect(benchmarkAction?.getAttribute('aria-label')).toBe('Change Cycling benchmark');
     expect(benchmarkAction?.querySelector('.training-build-benchmark-action-label')?.textContent?.trim())
@@ -3178,13 +3179,13 @@ describe('TrainingWorkspaceComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.derivedState.formNow?.value).toBe(8.5);
     expect(fixture.componentInstance.trainingComparisonState).toBe('updating');
-    const routeStatus = fixture.nativeElement.querySelector('.training-derived-metrics-status') as HTMLElement | null;
+    const routeStatus = optionalTestElement(fixture.nativeElement.querySelector('.training-derived-metrics-status'), HTMLElement);
     const pageHeader = routeStatus?.closest('.training-page-header');
     const firstSection = fixture.nativeElement.querySelector('.training-section');
     expect(routeStatus?.textContent).toContain('Refreshing derived metrics');
     expect(routeStatus?.textContent).toContain('Available last completed values');
-    const statusToggle = fixture.nativeElement.querySelector('.training-update-toggle') as HTMLButtonElement;
-    const statusDetails = fixture.nativeElement.querySelector('#training-update-details') as HTMLElement;
+    const statusToggle = requireTestElement(fixture.nativeElement.querySelector('.training-update-toggle'), HTMLButtonElement);
+    const statusDetails = requireTestElement(fixture.nativeElement.querySelector('#training-update-details'), HTMLElement);
     expect(statusToggle.getAttribute('aria-expanded')).toBe('false');
     expect(statusToggle.getAttribute('aria-controls')).toBe(statusDetails.id);
     expect(statusToggle.querySelector('mat-icon')?.classList).toContain('training-update-spinning');
@@ -3220,7 +3221,7 @@ describe('TrainingWorkspaceComponent', () => {
       },
     });
     fixture.detectChanges();
-    const retryButton = fixture.nativeElement.querySelector('.training-derived-metrics-retry') as HTMLButtonElement;
+    const retryButton = requireTestElement(fixture.nativeElement.querySelector('.training-derived-metrics-retry'), HTMLButtonElement);
     expect(fixture.nativeElement.querySelector('.training-derived-metrics-status')?.textContent)
       .toContain('Derived metrics update failed');
     expect(statusToggle.querySelector('mat-icon')?.classList).not.toContain('training-update-spinning');
@@ -3246,8 +3247,8 @@ describe('TrainingWorkspaceComponent', () => {
     expect(haptics.selection).toHaveBeenCalledTimes(3);
     derivedState$.next(createRouteReadyDerivedState({ trainingSummaryStatus: 'processing' }));
     fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('#training-update-details') as HTMLElement).hidden).toBe(true);
-    (fixture.nativeElement.querySelector('.training-update-toggle') as HTMLButtonElement).click();
+    expect(requireTestElement(fixture.nativeElement.querySelector('#training-update-details'), HTMLElement).hidden).toBe(true);
+    requireTestElement(fixture.nativeElement.querySelector('.training-update-toggle'), HTMLButtonElement).click();
     user$.next({ uid: 'user-2' });
     fixture.detectChanges();
     expect(fixture.componentInstance.derivedMetricsStatusExpanded()).toBe(false);

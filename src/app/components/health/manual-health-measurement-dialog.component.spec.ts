@@ -16,6 +16,7 @@ import {
   ManualHealthMeasurementDialogComponent,
   type ManualHealthMeasurementDialogData,
 } from './manual-health-measurement-dialog.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('ManualHealthMeasurementDialogComponent', () => {
   let haptics: { selection: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -137,7 +138,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
   it('explains invalid typed weight and clears the error when corrected without rounding decimals', async () => {
     const component = await create({ metricId: HEALTH_METRIC_IDS.BodyWeight, unitSettings: null });
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('[formControlName="canonicalValue"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('[formControlName="canonicalValue"]'), HTMLInputElement);
     input.value = '0';
     input.dispatchEvent(new Event('input'));
     input.dispatchEvent(new Event('blur'));
@@ -437,7 +438,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
       fixture.detectChanges();
       expect([...fixture.nativeElement.querySelectorAll('[matTextSuffix]')].map((node: HTMLElement) => node.textContent.trim()))
         .toEqual([new DataBloodPressureSystolic(120).getDisplayUnit(), new DataBloodPressureDiastolic(80).getDisplayUnit(), new DataPulseRate(65).getDisplayUnit()]);
-      const action = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+      const action = requireTestElement(fixture.nativeElement.querySelector('button[type="submit"]'), HTMLButtonElement);
       expect(action.getAttribute('form')).toBe('manual-health-measurement-form');
     },
   );

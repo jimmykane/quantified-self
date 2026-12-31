@@ -14,6 +14,7 @@ import { TrainingReadinessTrendChartComponent } from '../training/training-readi
 import { TrainingPowerSystemsTrendChartComponent } from '../training/training-power-systems-trend-chart.component';
 import { TrainingDurabilityTrajectoryChartComponent } from '../training/training-durability-trajectory-chart.component';
 import { TrainingExplorerPreviewComponent } from './training-explorer-preview.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('TrainingExplorerPreviewComponent', () => {
   const theme = signal(AppThemes.Normal);
@@ -93,7 +94,7 @@ describe('TrainingExplorerPreviewComponent', () => {
     const fixture = TestBed.createComponent(TrainingExplorerPreviewComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    const running = fixture.nativeElement.querySelector('button[role="radio"]') as HTMLButtonElement;
+    const running = requireTestElement(fixture.nativeElement.querySelector('button[role="radio"]'), HTMLButtonElement);
     running.click();
     fixture.detectChanges();
     await fixture.whenStable();

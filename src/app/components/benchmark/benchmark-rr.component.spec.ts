@@ -19,6 +19,7 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { BenchmarkRRComponent } from './benchmark-rr.component';
 import { RR_STAT_TOOLTIPS } from '../../constants/rr-metrics';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 function recording(name: string, raw = false) {
   const activity = EventImporterJSON.getActivityFromJSON({
@@ -118,7 +119,7 @@ describe('benchmark R–R panel', () => {
     fixture.componentRef.setInput('activities', activities);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const panel = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
 
     async function openCharts() {
       if (!panel.expanded()) host.querySelector<HTMLButtonElement>('.rr-disclosure')!.click();

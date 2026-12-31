@@ -9,6 +9,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppUserService } from '../../../services/app.user.service';
 import { ConnectionHistoryOptionComponent, ConnectionHistoryStatusComponent } from './connection-history.component';
 import { RecordedHistoryStartService } from '../../../services/recorded-history-start.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 const users = { retryConnectionHistoryImport: vi.fn(), user: signal<{ uid: string; isAnonymous?: boolean } | null>({ uid: 'owner' }) };
@@ -50,7 +51,7 @@ describe('recent history option', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.history-range-button')!;
+    const trigger = requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>('.history-range-button')!;
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const choices = () => Array.from(overlay.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
     const open = async () => { trigger.click(); await settle(); };
@@ -271,7 +272,7 @@ describe('recent history status', () => {
     fixture.componentRef.setInput('status', {...status, active: true, canRetry: false, steps: [{...status.steps[0],
       status: 'retrying', count: 128, message: 'History scan finished. Workouts: 1 waiting to retry.'}]});
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('mat-expansion-panel')).toBeNull();
     expect(host.querySelector('app-history-import-summary')).not.toBeNull();
     expect(host.querySelector('.history-step')?.textContent).toContain('Activities');

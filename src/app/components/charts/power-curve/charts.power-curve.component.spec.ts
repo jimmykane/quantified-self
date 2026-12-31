@@ -7,6 +7,7 @@ import { ChartsPowerCurveComponent } from './charts.power-curve.component';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 import type { DashboardPowerCurveContext } from '../../../helpers/dashboard-power-curve.helper';
+import { optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ChartsPowerCurveComponent', () => {
   let fixture: ComponentFixture<ChartsPowerCurveComponent>;
@@ -241,7 +242,7 @@ describe('ChartsPowerCurveComponent', () => {
 
   it('uses compact labels when a desktop dashboard tile is narrow', async () => {
     fixture.detectChanges();
-    const chartElement = fixture.nativeElement.querySelector('.power-curve-chart') as HTMLDivElement;
+    const chartElement = optionalTestElement(fixture.nativeElement.querySelector('.power-curve-chart'), HTMLDivElement);
     Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 258 });
 
     fixture.componentRef.setInput('powerCurve', makePowerCurveContext());

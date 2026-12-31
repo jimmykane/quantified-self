@@ -31,6 +31,7 @@ import { TrainingDeliveryButtonComponent } from './training-delivery-button.comp
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 const sdk = vi.hoisted(() => ({ authState: vi.fn() }));
 
@@ -243,7 +244,7 @@ describe('DayWorkoutDialogComponent', () => {
     loadPowerReference.mockResolvedValueOnce({ kind: 'imported-ftp', sport: ActivityTypes.Cycling, family: 'cycling',
       source: 'garmin enduro 3', lastSeenAtMs: Date.parse('2026-10-25T23:30Z'), reference: { kind: 'functional-threshold-power', watts: 205 } });
     const fixture = await render(), component = fixture.componentInstance;
-    const notice = fixture.nativeElement.querySelector('.power-notice') as HTMLElement;
+    const notice = requireTestElement(fixture.nativeElement.querySelector('.power-notice'), HTMLElement);
     expect(notice.textContent).toContain('Imported FTP 205 watt · Garmin Enduro 3 · Last seen');
     expect(notice.textContent).toMatch(/Last seen (Oct 26, 2026|26 Oct 2026)/);
     expect(notice.textContent).toContain('not a new FTP test');
@@ -276,7 +277,7 @@ describe('DayWorkoutDialogComponent', () => {
     component.set('sport', ActivityTypes.Cycling); component.set('target', 'power');
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); haptics.selection.mockClear();
 
-    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.power-notice button')]
+    const button = [...requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll<HTMLButtonElement>('.power-notice button')]
       .find(button => button.textContent.includes('Use Garmin power zones'))!;
 
     button.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -573,13 +574,13 @@ describe('DayWorkoutDialogComponent', () => {
     const data = configureDailyDelivery();
     const fixture = await render(), component = fixture.componentInstance;
     expect(component.primaryLabel()).toBe('Add & send');
-    const deliveryChoice = fixture.nativeElement.querySelector('.daily-delivery') as HTMLElement;
+    const deliveryChoice = requireTestElement(fixture.nativeElement.querySelector('.daily-delivery'), HTMLElement);
     expect(deliveryChoice.textContent).toContain('Saved services · Garmin');
     expect(deliveryChoice.textContent).toContain('Skip sending today');
     expect(deliveryChoice.querySelector('[aria-label="Daily workout delivery services"]')).toBeNull();
     expect(deliveryChoice.querySelector('mat-slide-toggle')).toBeNull();
     expect(deliveryChoice.querySelector('button')).toBeNull();
-    expect((deliveryChoice.querySelector('input') as HTMLInputElement).checked).toBe(false);
+    expect(requireTestElement(deliveryChoice.querySelector('input'), HTMLInputElement).checked).toBe(false);
     expect(deliveryChoice.compareDocumentPosition(fixture.nativeElement.querySelector('.review')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(mutateWithDelivery).not.toHaveBeenCalled(); expect(mutate).not.toHaveBeenCalled();
     exportDailySuggestionDialogQa(fixture.nativeElement, 'daily-suggestion-add-and-send');
@@ -640,7 +641,7 @@ describe('DayWorkoutDialogComponent', () => {
   });
   it('skips sending today without changing saved destinations or future approvals', async () => {
     const data = configureDailyDelivery(); const fixture = await render(), component = fixture.componentInstance;
-    const skip = fixture.nativeElement.querySelector('.daily-delivery input[type="checkbox"]') as HTMLInputElement;
+    const skip = requireTestElement(fixture.nativeElement.querySelector('.daily-delivery input[type="checkbox"]'), HTMLInputElement);
     haptics.selection.mockClear(); expect(haptics.success).not.toHaveBeenCalled();
     skip.click(); fixture.detectChanges();
     expect(component.primaryLabel()).toBe('Add workout'); expect(haptics.selection).toHaveBeenCalledOnce();
@@ -661,7 +662,7 @@ describe('DayWorkoutDialogComponent', () => {
     data.dailyDelivery = saved; data.savePreferences = vi.fn().mockResolvedValue(undefined);
     const writeSettings = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
     const fixture = await render(), component = fixture.componentInstance;
-    const skip = fixture.nativeElement.querySelector('.daily-delivery input[type="checkbox"]') as HTMLInputElement;
+    const skip = requireTestElement(fixture.nativeElement.querySelector('.daily-delivery input[type="checkbox"]'), HTMLInputElement);
     skip.click(); fixture.detectChanges();
 
     if (outcome !== 'success') mutate.mockRejectedValueOnce({ code: outcome === 'uncertain' ? 'functions/deadline-exceeded' : 'functions/aborted' });
@@ -705,7 +706,7 @@ describe('DayWorkoutDialogComponent', () => {
 
     for (const state of ['generate', 'save', 'uncertain'] as const) {
       component.busy.set(state === 'uncertain' ? null : state); component.saveUncertain.set(state === 'uncertain'); fixture.detectChanges();
-      expect((fixture.nativeElement.querySelector('.daily-delivery input') as HTMLInputElement).disabled).toBe(true);
+      expect(requireTestElement(fixture.nativeElement.querySelector('.daily-delivery input'), HTMLInputElement).disabled).toBe(true);
       component.setSkipSendingToday(true); expect(component.skipSendingToday()).toBe(false);
     }
 
@@ -1076,8 +1077,8 @@ describe('DayWorkoutDialogComponent', () => {
     expect(generate.mock.calls[0][1].controls).toMatchObject({ trainingContext: true, timelineContext: true, usePreviousWeights: true, goalsContext: true });
     component.showSettings.set(true); fixture.detectChanges(); haptics.selection.mockClear();
 
-    const choice = (label: string) => [...fixture.nativeElement.querySelectorAll('#day-workout-personalization mat-checkbox')]
-      .find((element: HTMLElement) => element.textContent?.trim() === label)!.querySelector('input') as HTMLInputElement;
+    const choice = (label: string) => optionalTestElement([...fixture.nativeElement.querySelectorAll('#day-workout-personalization mat-checkbox')]
+      .find((element: HTMLElement) => element.textContent?.trim() === label)!.querySelector('input'), HTMLInputElement);
 
     choice('Timeline notes').click(); fixture.detectChanges();
     expect(component.controls()).toMatchObject({ trainingContext: true, timelineContext: false });
@@ -1092,7 +1093,7 @@ describe('DayWorkoutDialogComponent', () => {
   });
   it('shows every data choice selected initially and disables derived readiness when a source is turned off', async () => {
     const fixture = await render(); const component = fixture.componentInstance;
-    const region = fixture.nativeElement.querySelector('#day-workout-personalization') as HTMLElement;
+    const region = requireTestElement(fixture.nativeElement.querySelector('#day-workout-personalization'), HTMLElement);
     expect(region.hidden).toBe(false);
     expect(component.contextSelection()).toBe('All selected');
     const inputs = [...region.querySelectorAll('mat-checkbox input')];
@@ -1110,8 +1111,8 @@ describe('DayWorkoutDialogComponent', () => {
   it('starts Training routine selected, preserves its opt-out and requires activity evidence', async () => {
     const fixture = await render(); const component = fixture.componentInstance;
 
-    const routine = () => [...fixture.nativeElement.querySelectorAll('mat-checkbox')]
-      .find((element: HTMLElement) => element.textContent?.trim() === 'Training routine')!.querySelector('input') as HTMLInputElement;
+    const routine = () => optionalTestElement([...fixture.nativeElement.querySelectorAll('mat-checkbox')]
+      .find((element: HTMLElement) => element.textContent?.trim() === 'Training routine')!.querySelector('input'), HTMLInputElement);
 
     expect(routine().checked).toBe(true); expect(routine().disabled).toBe(false);
     haptics.selection.mockClear(); routine().click(); fixture.detectChanges();
@@ -1140,7 +1141,7 @@ describe('DayWorkoutDialogComponent', () => {
   });
   it('focuses review on the prescription while keeping options and context inspectable without discarding it', async () => {
     const fixture = await render(); const component = fixture.componentInstance;
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const button = (label: string) => [...element.querySelectorAll('button')].find(item => item.textContent?.trim() === label)!;
     expect(element.querySelector('fieldset')!.hidden).toBe(false);
     const personalization = element.querySelector('#day-workout-personalization')!;
@@ -1163,9 +1164,9 @@ describe('DayWorkoutDialogComponent', () => {
     expect(element.querySelector('fieldset')!.hidden).toBe(false);
     expect(button('Hide options').getAttribute('aria-expanded')).toBe('true');
     expect(component.result()).toBe(draft);
-    const context = element.querySelector('#day-workout-context-details') as HTMLElement;
+    const context = requireTestElement(element.querySelector('#day-workout-context-details'), HTMLElement);
     expect(context.hidden).toBe(true);
-    haptics.selection.mockClear(); (element.querySelector('.summary-disclosure-control') as HTMLButtonElement).click(); fixture.detectChanges();
+    haptics.selection.mockClear(); requireTestElement(element.querySelector('.summary-disclosure-control'), HTMLButtonElement).click(); fixture.detectChanges();
     expect(context.hidden).toBe(false); expect(context.textContent).toContain('No usable existing Feeling/RPE');
     expect(context.textContent).toContain('Current freshness (Form)');
     expect(context.textContent).toContain('Recorded HRV');
@@ -1175,7 +1176,7 @@ describe('DayWorkoutDialogComponent', () => {
     expect(component.result()).toBeNull(); expect(element.querySelector('fieldset')!.hidden).toBe(false);
     await component.generate(); fixture.detectChanges();
     expect(element.querySelector('fieldset')!.hidden).toBe(true);
-    expect((element.querySelector('#day-workout-context-details') as HTMLElement).hidden).toBe(true);
+    expect(requireTestElement(element.querySelector('#day-workout-context-details'), HTMLElement).hidden).toBe(true);
   });
   it('offers explicit rest marking and keeps the easy-session alternative behind one generation', async () => {
     const fixture = await render(); const component = fixture.componentInstance;
@@ -1200,7 +1201,7 @@ describe('DayWorkoutDialogComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Existing workouts stay unchanged.');
     expect(fixture.nativeElement.textContent).not.toContain('Inherits plan sync');
     exportDailySuggestionDialogQa(fixture.nativeElement, 'ai-rest-review');
-    const action = fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]') as HTMLButtonElement;
+    const action = requireTestElement(fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]'), HTMLButtonElement);
     action.click(); await fixture.whenStable(); fixture.detectChanges();
     expect(setCalendarRestDay).toHaveBeenCalledExactlyOnceWith('owner', '2026-10-28', true, 0, expect.any(Function));
     expect(setCalendarRestDay.mock.calls[0][4]()).toBe(true);
@@ -1218,7 +1219,7 @@ describe('DayWorkoutDialogComponent', () => {
     const pending = component.primaryAction(); await vi.waitFor(() => expect(setCalendarRestDay).toHaveBeenCalledOnce());
     fixture.detectChanges();
     expect(component.primaryLabel()).toBe('Marking…');
-    expect((fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]') as HTMLButtonElement).disabled).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]'), HTMLButtonElement).disabled).toBe(true);
     await component.primaryAction();
     expect(data.onAdded).not.toHaveBeenCalled(); expect(close).not.toHaveBeenCalled();
     finish(); await pending;
@@ -1293,7 +1294,7 @@ describe('DayWorkoutDialogComponent', () => {
     let reject!: (error: unknown) => void;
     generate.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
     const pending = component.generate(); fixture.detectChanges();
-    const action = fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]') as HTMLButtonElement;
+    const action = requireTestElement(fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]'), HTMLButtonElement);
     expect(action.textContent).toContain('Generating…'); expect(action.disabled).toBe(true);
     reject(new Error('Response lost')); await pending; fixture.detectChanges();
     expect(action.textContent).toContain('Retry generation'); expect(action.disabled).toBe(false);
@@ -1344,7 +1345,7 @@ describe('DayWorkoutDialogComponent', () => {
     component.set('localDate', '2026-11-02'); await component.generate();
     mutate.mockRejectedValueOnce({ code: 'functions/unavailable' }); await component.add();
     expect(component.saveUncertain()).toBe(true); fixture.detectChanges();
-    const retry = fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]') as HTMLButtonElement;
+    const retry = requireTestElement(fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]'), HTMLButtonElement);
     expect(retry.textContent).toContain('Retry Add'); expect(retry.disabled).toBe(false);
     const command = mutate.mock.calls[0][0]; expect(command.operation.confirmPlanRangeExtension).toBe(true);
     schedule.next({ ...schedule.value, state: { ...schedule.value.state, revision: 8 } });

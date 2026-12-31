@@ -8,6 +8,7 @@ import {
   TrainingMobileDestinationSheetComponent,
   type TrainingMobileDestinationSheetData,
 } from './training-mobile-destination-sheet.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('TrainingMobileDestinationSheetComponent', () => {
   let fixture: ComponentFixture<TrainingMobileDestinationSheetComponent>;
@@ -48,7 +49,7 @@ describe('TrainingMobileDestinationSheetComponent', () => {
   });
 
   it('puts automatic shortcuts first and sorts the remaining sports', () => {
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
 
     const shortcuts = Array.from(
       element.querySelectorAll<HTMLElement>('.training-mobile-destination-shortcuts [data-destination]'),
@@ -68,7 +69,7 @@ describe('TrainingMobileDestinationSheetComponent', () => {
   });
 
   it('returns a one-tap destination selection', () => {
-    (fixture.nativeElement.querySelector('[data-destination="running"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[data-destination="running"]'), HTMLButtonElement).click();
 
     expect(bottomSheetRef.dismiss).toHaveBeenCalledWith({
       kind: 'destination',
@@ -86,7 +87,7 @@ describe('TrainingMobileDestinationSheetComponent', () => {
   });
 
   it('closes without changing the destination', () => {
-    (fixture.nativeElement.querySelector('[aria-label="Close training view picker"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="Close training view picker"]'), HTMLButtonElement).click();
 
     expect(bottomSheetRef.dismiss).toHaveBeenCalledWith();
   });

@@ -49,6 +49,7 @@ import {
     VerticalSpeedUnits,
     WeightUnits, ElevationUnits,
 } from '@sports-alliance/sports-lib';
+import { optionalTestElement } from '../../test-support/dom-elements';
 
 
 
@@ -662,7 +663,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         fixture.detectChanges();
 
-        const emailLine = fixture.nativeElement.querySelector('.user-email') as HTMLElement | null;
+        const emailLine = optionalTestElement(fixture.nativeElement.querySelector('.user-email'), HTMLElement);
         expect(emailLine).toBeTruthy();
         expect(emailLine?.textContent).toContain('runner@example.com');
     });

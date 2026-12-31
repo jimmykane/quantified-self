@@ -7,6 +7,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { buildHealthNoteComparisonExample } from '../../public-seo/health-preview.data';
 import { ChartSourcePickerComponent } from '../chart-source-picker/chart-source-picker.component';
 import { NoteComparisonSummaryComponent } from './note-comparison-summary.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('shared note comparison summary', () => {
   async function render() {
@@ -24,7 +25,7 @@ describe('shared note comparison summary', () => {
     fixture.componentRef.setInput('summaryId', 'note-summary'); fixture.componentRef.setInput('scopeKey', 'owner:note');
     fixture.detectChanges();
 
-    return { fixture, rows, host: fixture.nativeElement as HTMLElement, haptics };
+    return { fixture, rows, host: requireTestElement(fixture.nativeElement, HTMLElement), haptics };
   }
 
   it('shows three precomputed differences, sources and coverage with a neutral rail and collapsed medians', async () => {

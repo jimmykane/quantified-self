@@ -10,6 +10,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppTimelineNotesService, type TimelineNotesPage } from '../../services/app.timeline-notes.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { TimelineNoteComparisonsPageComponent } from './timeline-note-comparisons-page.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const note: TimelineNote = { id: 'a'.repeat(64), title: 'Stopped late coffee', details: 'Private detail', category: 'other',
   startDate: '2026-09-30', endDate: null, timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
@@ -47,7 +48,7 @@ describe('Note comparisons landing page', () => {
     const fixture = await render();
     expect(fixture.nativeElement.querySelector('main').classList.contains('qs-workspace-page')).toBe(true);
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Note comparisons');
-    const link = fixture.nativeElement.querySelector('a.comparison-note') as HTMLAnchorElement;
+    const link = requireTestElement(fixture.nativeElement.querySelector('a.comparison-note'), HTMLAnchorElement);
     expect(link.getAttribute('href')).toBe(`/health/compare/${note.id}`);
     expect(link.textContent).toContain(note.title); expect(link.textContent).toContain(comparisonDateLabel(note.startDate));
     expect(link.textContent).toContain('Ongoing'); expect(fixture.nativeElement.textContent).not.toContain('Private detail');

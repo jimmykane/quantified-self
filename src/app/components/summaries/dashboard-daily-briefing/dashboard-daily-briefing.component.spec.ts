@@ -5,6 +5,7 @@ import { AppUserService } from '../../../services/app.user.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import type { AppUserInterface } from '../../../models/app-user.interface';
 import type { HealthChangeSignal } from '../../../helpers/health-change-summary.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const owner = { uid: 'owner' } as AppUserInterface;
 
@@ -22,7 +23,7 @@ describe('Dashboard daily briefing', () => {
     const fixture = TestBed.createComponent(DashboardDailyBriefingComponent);
     fixture.componentRef.setInput('user', user); fixture.componentRef.setInput('signals', evidence); fixture.detectChanges();
 
-    return { fixture, authenticated, haptics, host: fixture.nativeElement as HTMLElement };
+    return { fixture, authenticated, haptics, host: requireTestElement(fixture.nativeElement, HTMLElement) };
   }
 
   it('renders one colored sentence as an accessible Today details control without duplicate metrics', () => {

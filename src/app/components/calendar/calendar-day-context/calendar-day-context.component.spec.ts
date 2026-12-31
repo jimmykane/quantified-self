@@ -27,6 +27,7 @@ import { CalendarDayContextComponent } from './calendar-day-context.component';
 import { TrainingPlansService, type CurrentTrainingScheduleV1 } from '../../../services/training-plans.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import type { TrainingRestDayV1 } from '@shared/training-rest-days';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 function data(dateKey: string): CalendarDayDetailsData {
   const model = buildActivityCalendarViewModel([], { view: 'month', anchorDate: new Date(`${dateKey}T12:00:00`), locale: 'en-US' });
@@ -300,7 +301,7 @@ describe('CalendarDayContextComponent', () => {
     expect(fixture.componentInstance.dashboardDayIsEmpty()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Rest day'); expect(haptics.selection).not.toHaveBeenCalled();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const button = fixture.nativeElement.querySelector('[aria-label="Manage this rest day in Plans"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Manage this rest day in Plans"]'), HTMLButtonElement);
     button.click(); expect(navigate).toHaveBeenCalledWith(['/training/plans/plan', 'plan'], { queryParams: { date: '2026-10-25' } });
     expect(haptics.selection).toHaveBeenCalledOnce();
     viewer.set({ uid: 'other' }); fixture.detectChanges();
@@ -361,7 +362,7 @@ describe('CalendarDayContextComponent', () => {
     await openMenu();
     expect(dayWorkouts.canGenerate).toHaveBeenCalledWith('2026-10-25');
     expect(generateButton()).toBeDefined();
-    const library = document.querySelector('a[href="/training/plans/library?date=2026-10-25"]') as HTMLAnchorElement;
+    const library = optionalTestElement(document.querySelector('a[href="/training/plans/library?date=2026-10-25"]'), HTMLAnchorElement);
     expect(library?.textContent).toContain('Add from library');
     const prepareReturn = vi.spyOn(TestBed.inject(CalendarDayDetailsNavigationService), 'prepareReturn');
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -472,7 +473,7 @@ describe('CalendarDayContextComponent', () => {
       expect(fixture.nativeElement.querySelector('[aria-label="Activities on selected day"] [mat-list-item]')).toBeNull();
       expect(fixture.nativeElement.querySelector('app-training-impact')).toBeNull();
       haptics.selection.mockClear(); prepareReturn.mockClear();
-      (ride.querySelector('.calendar-activity-tag-label') as HTMLElement).click();
+      requireTestElement(ride.querySelector('.calendar-activity-tag-label'), HTMLElement).click();
       expect(haptics.selection).toHaveBeenCalledOnce();
       expect(prepareReturn).toHaveBeenCalledOnce();
 
@@ -751,8 +752,8 @@ describe('CalendarDayContextComponent', () => {
       } }],
     });
     fixture.detectChanges();
-    const activityLink = fixture.nativeElement.querySelector('[aria-label="Activities on selected day"] a.calendar-day-context-preview-entry') as HTMLAnchorElement;
-    const workoutLink = fixture.nativeElement.querySelector('[aria-label="Planned workouts on selected day"] .calendar-day-context-plan a') as HTMLAnchorElement;
+    const activityLink = optionalTestElement(fixture.nativeElement.querySelector('[aria-label="Activities on selected day"] a.calendar-day-context-preview-entry'), HTMLAnchorElement);
+    const workoutLink = optionalTestElement(fixture.nativeElement.querySelector('[aria-label="Planned workouts on selected day"] .calendar-day-context-plan a'), HTMLAnchorElement);
     expect(activityLink?.getAttribute('href')).toContain('/event/training-event');
     expect(workoutLink?.getAttribute('href')).toBe('/training/plans/workout/workout-1');
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -777,7 +778,7 @@ describe('CalendarDayContextComponent', () => {
       fixture.componentRef.setInput('data', { ...fixture.componentInstance.data(), scheduleSource: () => null });
       TestBed.inject(TrainingWorkoutDuplicateService).duplicate = duplicate;
       fixture.detectChanges();
-      const duplicateButton = fixture.nativeElement.querySelector('.calendar-day-context-preview-plan > button') as HTMLButtonElement;
+      const duplicateButton = requireTestElement(fixture.nativeElement.querySelector('.calendar-day-context-preview-plan > button'), HTMLButtonElement);
       expect(duplicateButton.querySelector('.calendar-day-context-duplicate-icon mat-icon')?.textContent?.trim()).toBe('content_copy');
       duplicateButton.click(); fixture.detectChanges();
       expect(duplicateButton.disabled).toBe(true);

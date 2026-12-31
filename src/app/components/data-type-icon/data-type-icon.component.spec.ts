@@ -108,6 +108,7 @@ import { DataTypeIconComponent } from './data-type-icon.component';
 import { RR_METRICS, RR_STAT_TOOLTIPS } from '../../constants/rr-metrics';
 import { HeaderStatsComponent } from '../header-stats/header-stats.component';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('DataTypeIconComponent', () => {
   const familyIcons = [
@@ -242,7 +243,7 @@ describe('DataTypeIconComponent', () => {
     const fixture = TestBed.createComponent(DataTypeIconComponent);
     fixture.componentRef.setInput('dataType', 'Minimum vertical speed in feet per hour');
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('mat-icon')?.textContent?.trim()).toBe('unfold_more_double');
     expect(host.querySelector('[data-letters]')).toBeNull();
     fixture.componentRef.setInput('dataType', 'Unknown provider metric with a long name');

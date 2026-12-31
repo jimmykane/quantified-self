@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminUserKpiGridComponent } from './admin-user-kpi-grid.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('AdminUserKpiGridComponent', () => {
     let fixture: ComponentFixture<AdminUserKpiGridComponent>;
@@ -38,7 +39,7 @@ describe('AdminUserKpiGridComponent', () => {
         expect(text).toContain('1,234');
         expect(text).toContain('Marketing Opt-ins');
         expect(text).toContain('Unavailable');
-        const breakdown = (fixture.nativeElement as HTMLElement).querySelector('.kpi-breakdown');
+        const breakdown = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.kpi-breakdown');
         expect(breakdown?.getAttribute('aria-label')).toBe('Active users by plan');
         expect(breakdown?.textContent).toContain('Free');
         expect(breakdown?.textContent).toContain('1,000');

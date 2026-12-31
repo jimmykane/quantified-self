@@ -19,6 +19,7 @@ import { AppUserSettingsQueryService } from '../../../services/app.user-settings
 import { AppEventColorService } from '../../../services/color/app.event.color.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { normalizeEventDetailsSettings } from '../../../helpers/event-lap-table-columns.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 async function setupPicker(order = [DataDuration.type, DataDistance.type, DataPaceAvg.type], multisport = false, family: 'running' | 'swimming' = 'running') {
   const settings = signal(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: { [family]: order } }));
@@ -59,7 +60,7 @@ async function setupPicker(order = [DataDuration.type, DataDistance.type, DataPa
     fixture.detectChanges();
   };
 
-  const trigger = fixture.nativeElement.querySelector('button[aria-label="Choose lap columns"]') as HTMLButtonElement;
+  const trigger = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Choose lap columns"]'), HTMLButtonElement);
   trigger.focus();
   trigger.click();
   await settle();

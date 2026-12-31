@@ -18,6 +18,7 @@ import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 import { AdminUserGrowthChartComponent } from './admin-user-growth-chart.component';
 import { AdminUserOverviewComponent } from './admin-user-overview.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('AdminUserOverviewComponent', () => {
     let fixture: ComponentFixture<AdminUserOverviewComponent>;
@@ -57,7 +58,7 @@ describe('AdminUserOverviewComponent', () => {
     });
 
     it('loads and renders the complete analytics profile', () => {
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
 
         expect(analytics.refreshAll).toHaveBeenCalledOnce();
         expect(component.kpiCards()).toHaveLength(20);

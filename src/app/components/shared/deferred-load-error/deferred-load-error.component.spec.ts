@@ -6,6 +6,7 @@ import { AppWindowService } from '../../../services/app.window.service';
 import { LoggerService } from '../../../services/logger.service';
 import { DeferredLoadErrorComponent } from './deferred-load-error.component';
 import type { DeferredLoadArea } from '../../../helpers/deferred-load.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('deferred-load recovery', () => {
   const reload = vi.fn(), selection = vi.fn(), error = vi.fn(), captureMessage = vi.fn();
@@ -58,7 +59,7 @@ describe('deferred-load recovery', () => {
   });
   it('reloads only on explicit action, prevents double dispatch and permits retry after cancelled navigation', async () => {
     vi.useFakeTimers();
-    const fixture = render(), button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const fixture = render(), button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     button.click(); fixture.detectChanges();
     expect(reload).toHaveBeenCalledOnce(); expect(selection).toHaveBeenCalledOnce();
     expect(button.disabled).toBe(true); expect(button.getAttribute('aria-busy')).toBe('true');
@@ -70,7 +71,7 @@ describe('deferred-load recovery', () => {
   });
   it('recovers a blocked reload with one failure feedback and a browser-reload explanation', () => {
     vi.useFakeTimers(); reload.mockImplementationOnce(() => { throw Error('navigation blocked'); });
-    const fixture = render(), button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const fixture = render(), button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     button.click(); fixture.detectChanges();
     expect(reload).toHaveBeenCalledOnce(); expect(selection).toHaveBeenCalledOnce(); expect(error).toHaveBeenCalledOnce();
     expect(button.disabled).toBe(false); expect(fixture.nativeElement.textContent).toContain('Use your browser\'s reload control');

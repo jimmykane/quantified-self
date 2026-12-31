@@ -43,6 +43,7 @@ import {
   DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE,
 } from '../../../helpers/dashboard-special-chart-types';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../../helpers/echarts-tooltip-interaction.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-columns-chart',
@@ -589,7 +590,7 @@ describe('TileChartComponent', () => {
 
     fixture.detectChanges();
 
-    const headerControls = fixture.nativeElement.querySelector('.tile-header-controls') as HTMLElement;
+    const headerControls = requireTestElement(fixture.nativeElement.querySelector('.tile-header-controls'), HTMLElement);
     expect(headerControls).toBeTruthy();
     expect(headerControls.querySelector('.tile-event-filter-controls')).toBeTruthy();
     expect(headerControls.querySelector('.actions')).toBeTruthy();
@@ -642,7 +643,7 @@ describe('TileChartComponent', () => {
     const compareSelector = getRangeSelectorComponents().find(selector => selector.ariaLabel === 'Select Power Curve comparison');
     expect(compareSelector).toBeTruthy();
     expect(compareSelector?.value).toBe('best30d');
-    expect((fixture.nativeElement.querySelector('section') as HTMLElement).classList.contains('tile-has-stacked-mobile-controls')).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement).classList.contains('tile-has-stacked-mobile-controls')).toBe(true);
     compareSelector?.valueChange.emit('best90d');
     expect(compareModes).toEqual(['best90d']);
   });
@@ -653,7 +654,7 @@ describe('TileChartComponent', () => {
 
     fixture.detectChanges();
 
-    expect((fixture.nativeElement.querySelector('section') as HTMLElement).classList.contains('tile-has-header-controls')).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement).classList.contains('tile-has-header-controls')).toBe(true);
   });
 
   it('should not offset compact KPI row loading shades', () => {
@@ -663,7 +664,7 @@ describe('TileChartComponent', () => {
 
     fixture.detectChanges();
 
-    expect((fixture.nativeElement.querySelector('section') as HTMLElement).classList.contains('tile-has-header-controls')).toBe(false);
+    expect(requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement).classList.contains('tile-has-header-controls')).toBe(false);
   });
 
   it('should hide event filter controls for derived chart tiles', () => {

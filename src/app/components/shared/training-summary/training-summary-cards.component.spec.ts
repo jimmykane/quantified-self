@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { TrainingSummaryCardsComponent } from './training-summary-cards.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('TrainingSummaryCardsComponent', () => {
   let fixture: ComponentFixture<TrainingSummaryCardsComponent>;
@@ -33,7 +34,7 @@ describe('TrainingSummaryCardsComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const summaryGroup = element.querySelector('.training-summary-grid');
     expect(summaryGroup?.getAttribute('role')).toBe('group');
     expect(summaryGroup?.getAttribute('aria-label')).toBe('Current Training overview');
@@ -56,7 +57,7 @@ describe('TrainingSummaryCardsComponent', () => {
     }]);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('.training-summary-grid--preview')).toBeTruthy();
     expect(element.querySelector('.qs-glass-card-panel')).toBeNull();
     expect(element.querySelector('article')?.getAttribute('role')).toBe('status');

@@ -5,6 +5,7 @@ import { MatMenu, MatMenuModule } from '@angular/material/menu';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChartRangeSelectorComponent } from './chart-range-selector.component';
+import { requireTestElement, optionalTestElement } from '../../../../test-support/dom-elements';
 
 describe('ChartRangeSelectorComponent', () => {
   let fixture: ComponentFixture<ChartRangeSelectorComponent>;
@@ -29,10 +30,10 @@ describe('ChartRangeSelectorComponent', () => {
   it('renders the selected full and compact labels with a centered dropdown icon', () => {
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('.chart-range-selector-button') as HTMLButtonElement;
-    const label = fixture.nativeElement.querySelector('.chart-range-selector-label-full') as HTMLElement;
-    const compactLabel = fixture.nativeElement.querySelector('.chart-range-selector-label-compact') as HTMLElement;
-    const icon = fixture.nativeElement.querySelector('.chart-range-selector-icon') as HTMLElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.chart-range-selector-button'), HTMLButtonElement);
+    const label = requireTestElement(fixture.nativeElement.querySelector('.chart-range-selector-label-full'), HTMLElement);
+    const compactLabel = requireTestElement(fixture.nativeElement.querySelector('.chart-range-selector-label-compact'), HTMLElement);
+    const icon = optionalTestElement(fixture.nativeElement.querySelector('.chart-range-selector-icon'), HTMLElement);
     const menu = fixture.debugElement.query(By.directive(MatMenu));
 
     expect(button).toBeTruthy();
@@ -68,7 +69,7 @@ describe('ChartRangeSelectorComponent', () => {
 
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('.chart-range-selector-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.chart-range-selector-button'), HTMLButtonElement);
     expect(component.selectedValue).toBe('thisWeek');
     expect(button.getAttribute('aria-label')).toBe('Select chart window: This week');
 

@@ -14,6 +14,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppThemeService } from '../../services/app.theme.service';
 import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('public Health overview', () => {
   let fixture: ComponentFixture<HealthOverviewPreviewComponent>;
@@ -54,7 +55,7 @@ describe('public Health overview', () => {
   it('preserves category choice and restores focus when opening sample history and returning', async () => {
     const overview = fixture.debugElement.query(By.directive(HealthCategoryOverviewComponent)).componentInstance;
     overview.selectCategory('body'); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('button[aria-label="View Body weight history"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="View Body weight history"]'), HTMLButtonElement);
     button.focus(); button.click(); fixture.detectChanges(); await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('app-health-category-overview').hidden).toBe(true);
     expect(document.activeElement?.id).toBe('health-sample-history-title');
@@ -78,8 +79,8 @@ describe('public Health overview', () => {
   });
 
   it('returns focus to the opened metric when a pointer click leaves focus on a category control', async () => {
-    const category = fixture.nativeElement.querySelector('mat-chip-option button') as HTMLButtonElement;
-    const historyButton = fixture.nativeElement.querySelector('button[aria-label="View Body weight history"]') as HTMLButtonElement;
+    const category = requireTestElement(fixture.nativeElement.querySelector('mat-chip-option button'), HTMLButtonElement);
+    const historyButton = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="View Body weight history"]'), HTMLButtonElement);
     category.focus();
     // A click need not focus its button. Retained focus is not the navigation origin.
     historyButton.click(); fixture.detectChanges(); await fixture.whenStable();

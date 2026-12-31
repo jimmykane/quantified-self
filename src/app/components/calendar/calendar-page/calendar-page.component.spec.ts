@@ -36,6 +36,7 @@ import { ActivityRangeTableSectionComponent } from '../../event-table/activity-r
 import { CalendarPageComponent } from './calendar-page.component';
 import { TrainingImpactService } from '../../../services/training-impact.service';
 import { LoggerService } from '../../../services/logger.service';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-activity-range-table-section',
@@ -475,7 +476,7 @@ describe('CalendarPageComponent', () => {
     const router = TestBed.inject(Router); router.resetConfig([{ path: 'dashboard', children: [] }]);
     const fixture = TestBed.createComponent(CalendarPageComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.calendar-day-back') as HTMLAnchorElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.calendar-day-back'), HTMLAnchorElement).click();
     expect(dayDetailsNavigation.prepareReturn).toHaveBeenCalledWith('/dashboard', '2026-08-04', surface,
       { view: '30d', anchor: '2026-08-15' });
     await fixture.whenStable();
@@ -592,7 +593,7 @@ describe('CalendarPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.calendar-family-volume-copy strong')?.textContent?.trim())
       .toBe('Running');
     expect(fixture.nativeElement.querySelector('.calendar-family-volume-value')?.textContent?.trim()).toBe('1h');
-    expect((fixture.nativeElement.querySelector('.calendar-family-volume-fill') as HTMLElement)?.style.width)
+    expect(optionalTestElement(fixture.nativeElement.querySelector('.calendar-family-volume-fill'), HTMLElement)?.style.width)
       .toBe('100%');
 
     const recordedTotals = [...fixture.nativeElement.querySelectorAll('.calendar-family-volume > app-activity-calendar-volume-list .calendar-family-volume-stat')]

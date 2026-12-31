@@ -23,6 +23,7 @@ import {
 } from '../../../../helpers/dashboard-special-chart-types';
 import { DASHBOARD_AUTO_TILE_ACTIVITY_CALENDAR_SOURCE } from '../../../../helpers/dashboard-auto-tile.helper';
 import { getDashboardChartCatalog } from '../../../../helpers/dashboard-chart-catalog.helper';
+import { requireTestElement } from '../../../../test-support/dom-elements';
 
 describe('TileChartActionsComponent', () => {
   let component: TileChartActionsComponent;
@@ -106,7 +107,7 @@ describe('TileChartActionsComponent', () => {
   ])('renders type-specific actions for %s and updates when inputs change', async (chartType, label, noun) => {
     expect(hapticsMock.selection).not.toHaveBeenCalled();
     fixture.componentRef.setInput('chartType', chartType); fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     expect(trigger.getAttribute('aria-label')).toBe(`${label} actions`);
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector('[role="menu"]')!;
@@ -160,7 +161,7 @@ describe('TileChartActionsComponent', () => {
     [DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE, 'calendar'],
   ])('includes Remove %s in keyboard navigation and persists it once', async (chartType, noun) => {
     fixture.componentRef.setInput('chartType', chartType); fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
@@ -181,7 +182,7 @@ describe('TileChartActionsComponent', () => {
     ['columns', 'Columns: 1', '2 columns'],
     ['rows', 'Rows: 1', '2 rows'],
   ])('opens %s with arrow keys and saves the selected size once', async (dimension, label, choice) => {
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
@@ -208,7 +209,7 @@ describe('TileChartActionsComponent', () => {
   });
 
   it('opens with one feedback and no temporary global overflow override', async () => {
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.click();
     fixture.detectChanges();
     expect(document.getElementById('panel-fix')).toBeNull();
@@ -271,7 +272,7 @@ describe('TileChartActionsComponent', () => {
     }));
     const save = component.changeTileColumnSize({ value: 2 }).catch(error => error);
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute('aria-busy')).toBe('true');
     expect(trigger.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Saving dashboard changes');

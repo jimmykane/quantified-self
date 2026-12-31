@@ -14,6 +14,7 @@ import { getViewportConstrainedTooltipPosition } from '../../../helpers/echarts-
 import { AppChartSettingsLocalStorageService } from '../../../services/storage/app.chart.settings.local.storage.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 vi.mock('../../../helpers/intensity-zones-chart-data-helper', () => ({
   convertIntensityZonesStatsToEchartsData: vi.fn(),
@@ -214,7 +215,7 @@ describe('EventIntensityZonesComponent', () => {
     await waitForChartStabilization();
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.intensity-metrics-trigger')).toBeNull();
     expect(host.querySelector('.intensity-metric-legend')?.textContent).toContain('Heart rate');
     expect(host.querySelector('.intensity-zones-chart')?.getAttribute('aria-hidden')).toBeNull();
@@ -282,11 +283,11 @@ describe('EventIntensityZonesComponent', () => {
     fixture.detectChanges();
     await waitForChartStabilization();
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.intensity-metrics-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.intensity-metrics-trigger'), HTMLButtonElement);
     trigger.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const choice = document.querySelector('button[role="menuitemcheckbox"]') as HTMLButtonElement;
+    const choice = requireTestElement(document.querySelector('button[role="menuitemcheckbox"]'), HTMLButtonElement);
     expect(choice.getAttribute('aria-checked')).toBe('true');
     choice.click();
     fixture.detectChanges();

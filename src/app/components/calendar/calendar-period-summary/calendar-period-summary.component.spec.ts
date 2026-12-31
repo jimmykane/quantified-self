@@ -5,6 +5,7 @@ import { CalendarPeriodSummaryComponent } from './calendar-period-summary.compon
 import { ActivityTypes, DataAscent, DataDistance, DataDuration, type EventInterface } from '@sports-alliance/sports-lib';
 import type { ScheduledWorkoutV1 } from '@shared/training-plans';
 import { writeFileSync } from 'node:fs';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const workout: ScheduledWorkoutV1 = {
   schemaVersion: 1, id: 'synthetic', planId: null, localDate: '2026-10-06', lifecycle: 'planned', title: 'Easy run',
@@ -76,7 +77,7 @@ describe('Calendar period summary presentation', () => {
   it('starts planning closed with counts visible and uses the same flexible header size when expanded', async () => {
     const value = input(); value.schedule.data.workouts = [workout];
     const fixture = await render(buildCalendarPeriodSummary(value));
-    const header = fixture.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('mat-expansion-panel-header'), HTMLElement);
     expect(header.textContent).toContain('1 scheduled');
     expect(header.textContent).toContain('1 remaining');
     expect(header.getAttribute('aria-expanded')).toBe('false');

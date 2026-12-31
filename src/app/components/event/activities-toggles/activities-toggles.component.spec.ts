@@ -17,6 +17,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoggerService } from '../../../services/logger.service';
 import { ActivityTypes, DataDistance, DataDuration, DistanceUnits, EventImporterJSON, FileType, Privacy } from '@sports-alliance/sports-lib';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const createActivity = (id: string, creatorName: string, serialNumber: string, swInfo = ''): any => ({
   getID: () => id,
@@ -263,7 +264,7 @@ describe('ActivitiesTogglesComponent', () => {
     setupInputs(true);
     const toggleSpy = vi.spyOn(component, 'toggleActivity');
 
-    const firstEditButton = fixture.nativeElement.querySelector('.chip-device-edit-button') as HTMLButtonElement;
+    const firstEditButton = requireTestElement(fixture.nativeElement.querySelector('.chip-device-edit-button'), HTMLButtonElement);
     firstEditButton.click();
 
     expect(toggleSpy).not.toHaveBeenCalled();

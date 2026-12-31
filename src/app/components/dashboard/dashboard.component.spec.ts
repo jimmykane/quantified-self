@@ -34,6 +34,7 @@ import { APP_STORAGE } from '../../services/storage/app.storage.token';
 import { MemoryStorage } from '../../services/storage/memory.storage';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import type { ConnectionHistoryStatus, ConnectionHistoryStatusProjection, HistoryResource } from '@shared/connection-history';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 function historyStatus(status: ConnectionHistoryStatus, resources: HistoryResource[] = ['sleep']): ConnectionHistoryStatusProjection {
     return {
@@ -331,9 +332,9 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const projectedSearch = fixture.nativeElement.querySelector(
+        const projectedSearch = optionalTestElement(fixture.nativeElement.querySelector(
             'app-event-table app-event-search[event-table-filters].table-toolbar-layout.compact-filter-layout'
-        ) as HTMLElement;
+        ), HTMLElement);
 
         expect(projectedSearch).toBeTruthy();
         const emptyAction = fixture.nativeElement.querySelector('app-event-table [event-table-empty-action]');
@@ -362,8 +363,8 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const summaries = fixture.nativeElement.querySelector('app-summaries') as HTMLElement;
-        const eventTable = fixture.nativeElement.querySelector('app-event-table') as HTMLElement;
+        const summaries = requireTestElement(fixture.nativeElement.querySelector('app-summaries'), HTMLElement);
+        const eventTable = optionalTestElement(fixture.nativeElement.querySelector('app-event-table'), HTMLElement);
         const template = readFileSync(resolve(process.cwd(), 'src/app/components/dashboard/dashboard.component.html'), 'utf8');
 
         expect(summaries).toBeTruthy();
@@ -531,8 +532,8 @@ describe('DashboardComponent', () => {
         expect(component.showNoActivityDashboardState).toBe(true);
         expect(text).toContain('No activities yet');
         expect(text).toContain('Connect a service or upload an activity.');
-        const emptyState = fixture.nativeElement.querySelector('.dashboard-no-activity') as HTMLElement;
-        const actionPrompts = fixture.nativeElement.querySelector('app-dashboard-action-prompts') as HTMLElement;
+        const emptyState = requireTestElement(fixture.nativeElement.querySelector('.dashboard-no-activity'), HTMLElement);
+        const actionPrompts = optionalTestElement(fixture.nativeElement.querySelector('app-dashboard-action-prompts'), HTMLElement);
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'unitSetup')).toBe(false);
         expect(emptyState.compareDocumentPosition(actionPrompts) & Node.DOCUMENT_POSITION_FOLLOWING)
             .toBe(Node.DOCUMENT_POSITION_FOLLOWING);

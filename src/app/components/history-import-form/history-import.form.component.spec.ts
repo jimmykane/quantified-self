@@ -33,6 +33,7 @@ import { HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT } from '@shared/history-import.
 import dayjs from 'dayjs';
 import { SleepSyncState } from '@shared/sleep';
 import type { ConnectionHistoryStatusProjection } from '@shared/connection-history';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('../../services/app.event.service');
 
@@ -279,7 +280,7 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         component.formGroup.get('accepted')!.setValue(true);
-        const input = fixture.debugElement.query(By.css(`input[formControlName="${field}"]`)).nativeElement as HTMLInputElement;
+        const input = requireTestElement(fixture.debugElement.query(By.css(`input[formControlName="${field}"]`)).nativeElement, HTMLInputElement);
         const date = dayjs().subtract(field === 'startDate' ? 10 : 2, 'day');
         input.value = date.format('MM/DD/YYYY');
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -669,7 +670,7 @@ describe('HistoryImportFormComponent', () => {
             expect(fixture.nativeElement.textContent).toContain('Closing this dialog does not cancel it');
 
             if (domain === 'activity') expect(component.formGroup.disabled).toBe(true);
-            else expect((fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement).disabled).toBe(true);
+            else expect(requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement).disabled).toBe(true);
             await submit(domain);
             expect(call).toHaveBeenCalledTimes(1);
             const nextAllowedAtMs = Date.now() + 7 * 86_400_000;
@@ -1168,7 +1169,7 @@ describe('HistoryImportFormComponent', () => {
 
                 expect(component.formGroup.disabled).toBe(true);
                 expect(component.isActivityHistoryImportRunning()).toBe(false);
-                const timing = fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]') as HTMLElement;
+                const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]'), HTMLElement);
                 expect(timing).not.toBeNull();
                 expect(timing.textContent).toContain('Last requested: ' + formatDate(component.userMetaForService!.didLastHistoryImport!, 'medium', 'en-US'));
                 expect(timing.textContent).toContain('Next available: ' + formatDate(component.nextImportAvailableDate, 'medium', 'en-US'));
@@ -1662,7 +1663,7 @@ describe('HistoryImportFormComponent', () => {
         expect(text).toContain('Import Sleep history');
         expect(text).not.toContain('Import Sleep & 24/7 Health history');
         expect(text).not.toContain('available 24/7 Health metrics');
-        const sleepButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
+        const sleepButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
         expect(sleepButton.disabled).toBe(false);
     });
 
@@ -1682,8 +1683,8 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const pendingButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
-        const pendingSection = fixture.nativeElement.querySelector('.sleep-backfill-section') as HTMLElement;
+        const pendingButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
+        const pendingSection = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-section'), HTMLElement);
         expect(pendingButton.disabled).toBe(true);
         expect(pendingButton.textContent).toContain('Checking Health availability');
         expect(pendingSection.getAttribute('aria-label')).toBe('Checking Suunto import scope');
@@ -1697,7 +1698,7 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const resolvedButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
+        const resolvedButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
         expect(resolvedButton.disabled).toBe(false);
         expect(resolvedButton.textContent).toContain('Import Sleep & 24/7 Health history');
     });
@@ -1714,8 +1715,8 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const failedButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
-        const failedSection = fixture.nativeElement.querySelector('.sleep-backfill-section') as HTMLElement;
+        const failedButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
+        const failedSection = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-section'), HTMLElement);
         expect(failedButton.disabled).toBe(true);
         expect(failedButton.textContent).toContain('Health availability unavailable');
         expect(failedButton.textContent).not.toContain('Import Sleep history');
@@ -1739,7 +1740,7 @@ describe('HistoryImportFormComponent', () => {
 
         expect(mockUserService.getSuuntoHealthSyncAvailabilityForCurrentUser).toHaveBeenCalledTimes(2);
         expect(component.healthAvailabilityState()).toBe('unavailable');
-        const retriedButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
+        const retriedButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
         expect(retriedButton.disabled).toBe(false);
         expect(retriedButton.textContent).toContain('Import Sleep history');
     });
@@ -1835,7 +1836,7 @@ describe('HistoryImportFormComponent', () => {
         const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
         const sleepButton = buttons.find(button => button.textContent?.includes('Import Sleep history'));
         expect(sleepButton?.disabled).toBe(true);
-        const timing = fixture.nativeElement.querySelector('[aria-label="Sleep history import timing"]') as HTMLElement;
+        const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Sleep history import timing"]'), HTMLElement);
         expect(timing.textContent).toContain('Last requested: ' + formatDate(lastRequestedAt, 'medium', 'en-US'));
         expect(timing.textContent).toContain('Next available: ' + formatDate(nextAllowedAt, 'medium', 'en-US'));
         expect(timing.textContent).not.toContain('Available now');
@@ -2421,7 +2422,7 @@ describe('HistoryImportFormComponent', () => {
             expect(component.isAllowedToDoHistoryImport).toBe(false);
             expect(component.formGroup.disabled).toBe(true);
             expect(fixture.nativeElement.textContent).toContain('500 activities scheduled from the last import.');
-            const timing = fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]') as HTMLElement;
+            const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]'), HTMLElement);
             expect(timing.textContent).toContain('Last requested:');
             expect(timing.textContent).toContain('Next available:');
             expect(timing.textContent).not.toContain('Cooldown');

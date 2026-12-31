@@ -14,6 +14,7 @@ import { LoggerService } from '../../services/logger.service';
 import { HealthMetricSeriesChartComponent } from '../health/health-metric-series-chart.component';
 import { NoteComparisonSummaryComponent } from '../shared/note-comparison-summary/note-comparison-summary.component';
 import { HealthNoteComparisonPreviewComponent } from './health-note-comparison-preview.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('HealthNoteComparisonPreviewComponent', () => {
   async function render() {
@@ -83,7 +84,7 @@ describe('HealthNoteComparisonPreviewComponent', () => {
     const fixture = await render();
     const chart = fixture.nativeElement.querySelector('app-health-metric-series-chart');
     const model = fixture.componentInstance.model();
-    const details = fixture.nativeElement.querySelector('#sample-note-comparison-details') as HTMLElement;
+    const details = requireTestElement(fixture.nativeElement.querySelector('#sample-note-comparison-details'), HTMLElement);
     expect(details.hidden).toBe(true);
     fixture.nativeElement.querySelector('[aria-controls="sample-note-comparison-details"]').click(); fixture.detectChanges();
     expect(details.hidden).toBe(false);

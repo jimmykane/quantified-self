@@ -9,6 +9,7 @@ import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { DeferredLoadErrorComponent } from '../../shared/deferred-load-error/deferred-load-error.component';
 import { LoggerService } from '../../../services/logger.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-tile-map-actions',
@@ -115,7 +116,7 @@ describe('TileMapComponent', () => {
 
     fixture.detectChanges();
 
-    const headerControls = fixture.nativeElement.querySelector('.tile-header-controls') as HTMLElement;
+    const headerControls = requireTestElement(fixture.nativeElement.querySelector('.tile-header-controls'), HTMLElement);
     expect(headerControls).toBeTruthy();
     expect(headerControls.querySelector('.tile-event-filter-controls')).toBeTruthy();
     expect(headerControls.querySelector('.actions')).toBeTruthy();
@@ -138,9 +139,9 @@ describe('TileMapComponent', () => {
   it('should render map controls in a header and keep the map inside the body', async () => {
     await renderMap();
     await (await fixture.getDeferBlocks())[0].render(DeferBlockState.Complete);
-    const section = fixture.nativeElement.querySelector('section') as HTMLElement;
-    const header = fixture.nativeElement.querySelector('.tile-map-header') as HTMLElement;
-    const body = fixture.nativeElement.querySelector('.tile-map-body') as HTMLElement;
+    const section = requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement);
+    const header = requireTestElement(fixture.nativeElement.querySelector('.tile-map-header'), HTMLElement);
+    const body = requireTestElement(fixture.nativeElement.querySelector('.tile-map-body'), HTMLElement);
 
     expect(section.classList.contains('tile-map-layout')).toBe(true);
     expect(section.classList.contains('tile-has-header-controls')).toBe(false);
@@ -159,8 +160,8 @@ describe('TileMapComponent', () => {
     fixture.detectChanges();
     await (await fixture.getDeferBlocks())[0].render(DeferBlockState.Complete);
 
-    const header = fixture.nativeElement.querySelector('.tile-map-header') as HTMLElement;
-    const body = fixture.nativeElement.querySelector('.tile-map-body') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.tile-map-header'), HTMLElement);
+    const body = requireTestElement(fixture.nativeElement.querySelector('.tile-map-body'), HTMLElement);
     expect(header.querySelector('.tile-map-title')?.textContent?.trim()).toBe('Routes');
     expect(header.querySelector('.tile-event-filter-controls')).toBeNull();
     expect(fixture.debugElement.query(By.directive(MockDashboardTileEventFiltersComponent))).toBeNull();

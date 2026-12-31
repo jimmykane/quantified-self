@@ -26,6 +26,7 @@ import { WahooRouteAccessReconnectDialogComponent } from '../wahoo-route-access-
 import type { TrainingDeliverySummary } from '../../helpers/training-delivery-summary.helper';
 import { GARMIN_WORKOUT_NOT_FOUND_ISSUE } from '@shared/training-provider-delivery';
 import { TrainingWorkoutDuplicateService } from '../../services/training-workout-duplicate.service';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('Training provider delivery controls', () => {
   const user = signal<{ uid: string } | null>({ uid: 'owner' });
@@ -117,7 +118,7 @@ describe('Training provider delivery controls', () => {
       expect(icon.nativeElement.querySelector('svg')).not.toBeNull();
       expect(component.showTooltip).toBe(false);
       expect(component.iconWidth).toBe(48); expect(component.iconHeight).toBe(16);
-      const manage = icon.nativeElement.closest('app-compact-row')?.querySelector('button[compactRowAction]') as HTMLButtonElement;
+      const manage = requireTestElement(icon.nativeElement.closest('app-compact-row')?.querySelector('button[compactRowAction]'), HTMLButtonElement);
       expect(manage.textContent?.trim()).toBe('Manage');
       expect(manage.getAttribute('aria-label')).toBe(`Manage ${fixture.componentInstance.rows()[index].displayLabel} sync`);
     });
@@ -231,8 +232,8 @@ describe('Training provider delivery controls', () => {
       plans: [{ id: 'p', name: 'Winter build', revision: 2, lifecycle: 'active' }],
       workouts: [{ id: 'w', planId: 'p', title: 'Morning run', localDate: '2026-09-10', revision: 2 }] }) } });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
-    const garmin = (fixture.nativeElement.querySelector('button[aria-label="Manage Garmin Connect sync"]') as HTMLElement).closest('app-compact-row')!;
-    const suunto = (fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]') as HTMLElement).closest('app-compact-row')!;
+    const garmin = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Garmin Connect sync"]'), HTMLElement).closest('app-compact-row')!;
+    const suunto = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]'), HTMLElement).closest('app-compact-row')!;
     expect(garmin.textContent).toContain('Sync enabled');
     expect(garmin.querySelector('.delivery-provider-state')?.classList).toContain('delivery-provider-state--enabled');
     expect(garmin.textContent).toContain('Sent · automatic checking unavailable');
@@ -260,7 +261,7 @@ describe('Training provider delivery controls', () => {
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
       plans: [{ id: 'p', name: 'Winter build', revision: 2, lifecycle: 'active' }], workouts: [] }) } });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
-    const wahoo = (fixture.nativeElement.querySelector('button[aria-label="Manage Wahoo sync"]') as HTMLElement).closest('app-compact-row')!;
+    const wahoo = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Wahoo sync"]'), HTMLElement).closest('app-compact-row')!;
     expect(wahoo.textContent).toContain('All 3 upcoming workouts synced · 2 earlier workouts');
     expect(wahoo.textContent).not.toContain('mixed delivery states');
     planSummaries.set([{ provider: 'wahoo', planFocus: { totalWorkouts: 3, syncedWorkouts: 2,
@@ -280,14 +281,14 @@ describe('Training provider delivery controls', () => {
       { ...status, id: 'suunto-delivery', provider: 'suunto' }] }));
     fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delivery-provider-overview')).not.toBeNull();
-    const manage = fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]') as HTMLButtonElement;
+    const manage = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]'), HTMLButtonElement);
     manage.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delivery-provider-overview')).toBeNull();
     expect(fixture.nativeElement.querySelector('h2').textContent).toContain('Suunto');
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.delivery-dialog-title'));
     expect(fixture.nativeElement.textContent).toContain('All services');
     expect(haptics.selection).toHaveBeenCalledTimes(1);
-    (fixture.nativeElement.querySelector('.delivery-provider-back') as HTMLButtonElement).click(); fixture.detectChanges();
+    requireTestElement(fixture.nativeElement.querySelector('.delivery-provider-back'), HTMLButtonElement).click(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delivery-provider-overview')).not.toBeNull();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[data-delivery-provider="suunto"]'));
@@ -483,18 +484,18 @@ describe('Training provider delivery controls', () => {
     expect(fixture.nativeElement.textContent).not.toContain('A provider copy exists');
     expect(fixture.nativeElement.querySelectorAll('.delivery-status-label')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.delivery-provider-settings').textContent).not.toContain('today and the next six days');
-    const guidance = fixture.nativeElement.querySelector('#delivery-guidance-details') as HTMLElement;
+    const guidance = requireTestElement(fixture.nativeElement.querySelector('#delivery-guidance-details'), HTMLElement);
     expect(guidance.hidden).toBe(true); expect(guidance.textContent).toContain('today and the next six days');
-    const review = fixture.nativeElement.querySelector('button[aria-label="Review workout changes for Suunto"]') as HTMLButtonElement | null;
+    const review = optionalTestElement(fixture.nativeElement.querySelector('button[aria-label="Review workout changes for Suunto"]'), HTMLButtonElement);
     expect(review).toBeNull();
 
     if (!paused) expect(fixture.nativeElement.textContent).toContain('Retry workout sync');
     expect(fixture.nativeElement.querySelector('.delivery-actions').textContent).not.toContain('Stop workout sync');
     expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
     expect(haptics.selection).not.toHaveBeenCalled();
-    const more = fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]') as HTMLButtonElement;
+    const more = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]'), HTMLButtonElement);
     more.click(); fixture.detectChanges(); await fixture.whenStable();
-    const exclude = document.querySelector('[role="menuitem"]') as HTMLButtonElement;
+    const exclude = requireTestElement(document.querySelector('[role="menuitem"]'), HTMLButtonElement);
     expect(exclude.textContent?.trim()).toBe('Exclude from plan sync');
     expect(document.querySelector('[role="menu"]')?.classList.contains('qs-menu-panel')).toBe(true);
     exclude.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -506,7 +507,7 @@ describe('Training provider delivery controls', () => {
     expect(haptics.selection).toHaveBeenCalledTimes(2);
     fixture.componentInstance.cancelReview(); fixture.detectChanges();
     fixture.componentInstance.phase.set('saving'); fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]'), HTMLButtonElement).disabled).toBe(true);
   });
   it('keeps legacy mapping warnings visible and offers refresh without a separate approval', async () => {
     service.isReady.mockImplementation(provider => provider === 'suunto');
@@ -882,7 +883,7 @@ describe('Training provider delivery controls', () => {
     expect(service.mutate).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain('Preview change');
     expect(fixture.nativeElement.querySelector('#delivery-time-zone').hidden).toBe(true);
-    const consent = fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]') as HTMLButtonElement;
+    const consent = requireTestElement(fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]'), HTMLButtonElement);
     expect(Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>)
       .map(button => button.textContent?.trim())).toEqual(['Cancel', scope === 'plan' ? 'Enable plan sync' : 'Send workout']);
     expect(consent.textContent?.trim()).toBe(scope === 'plan' ? 'Enable plan sync' : 'Send workout');
@@ -1222,8 +1223,8 @@ describe('Training provider delivery controls', () => {
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
 
     for (const id of ['delivery-attempt-delivery', 'delivery-guidance-details']) {
-      const button = fixture.nativeElement.querySelector('button[aria-controls="' + id + '"]') as HTMLButtonElement;
-      const region = fixture.nativeElement.querySelector('#' + id) as HTMLElement;
+      const button = requireTestElement(fixture.nativeElement.querySelector('button[aria-controls="' + id + '"]'), HTMLButtonElement);
+      const region = requireTestElement(fixture.nativeElement.querySelector('#' + id), HTMLElement);
       expect(button.getAttribute('aria-expanded')).toBe('false'); expect(region.hidden).toBe(true);
       button.click(); fixture.detectChanges();
       expect(button.getAttribute('aria-expanded')).toBe('true'); expect(region.hidden).toBe(false);
@@ -1375,7 +1376,7 @@ describe('Training provider delivery controls', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Resume workout sync');
     expect(fixture.nativeElement.textContent).not.toContain('Sync off');
     expect(haptics.selection).not.toHaveBeenCalled();
-    (fixture.nativeElement.querySelector('button[aria-controls="delivery-attempt-delivery"]') as HTMLElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('button[aria-controls="delivery-attempt-delivery"]'), HTMLElement).click();
     expect(haptics.selection).toHaveBeenCalledOnce();
   });
   it.each(['send', 'stop'] as const)('shows permission repair with zero mapping warnings when reviewing %s', async action => {
@@ -1745,9 +1746,9 @@ describe('Training provider delivery controls', () => {
     expect(document.body.textContent).not.toContain('Last checked:');
     expect(document.querySelector('.delivery-list')?.getAttribute('aria-label')).toBe('Suunto workout delivery records');
     expect(ref.componentInstance.swimmingGuideStructure()?.sport).toBe(ActivityTypes.Swimming);
-    (document.querySelector('app-suunto-swimming-guide-settings > button[aria-controls]') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('app-suunto-swimming-guide-settings > button[aria-controls]'), HTMLButtonElement).click();
     TestBed.inject(ApplicationRef).tick();
-    const availabilityToggle = document.querySelector('button[aria-controls$="-availability"]') as HTMLButtonElement;
+    const availabilityToggle = requireTestElement(document.querySelector('button[aria-controls$="-availability"]'), HTMLButtonElement);
     availabilityToggle.click();
     render('suunto-swim-fields'); render('suunto-swim-fields-dark');
     expect(document.getElementById(availabilityToggle.getAttribute('aria-controls')!)?.hasAttribute('hidden')).toBe(false);
@@ -1786,7 +1787,7 @@ describe('Training provider delivery controls', () => {
       data: { scope: 'workout', id: 'w', title: 'Winter endurance workout' }, width: '640px', maxWidth: '95vw',
     });
     await TestBed.inject(ApplicationRef).whenStable(); render('suunto-review'); render('suunto-review-dark');
-    const menuButton = document.querySelector('button[aria-label="More Suunto workout sync actions"]') as HTMLButtonElement;
+    const menuButton = requireTestElement(document.querySelector('button[aria-label="More Suunto workout sync actions"]'), HTMLButtonElement);
     menuButton.focus();
     menuButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     // JSDOM does not synthesize the native click following a keyboard activation.
@@ -1794,7 +1795,7 @@ describe('Training provider delivery controls', () => {
     await TestBed.inject(ApplicationRef).whenStable(); render('suunto-review-menu'); render('suunto-review-menu-dark');
     expect(document.querySelector('[role="menuitem"]')?.textContent).toContain('Exclude from plan sync');
     expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
-    (document.querySelector('[role="menuitem"]') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('[role="menuitem"]'), HTMLButtonElement).click();
     await TestBed.inject(ApplicationRef).whenStable(); render('suunto-exclude'); render('suunto-exclude-dark');
     expect(ref.componentInstance.draft()?.action).toBe('stop');
     ref.close();

@@ -13,6 +13,7 @@ import type { DashboardSleepTrendPoint } from '../../../helpers/dashboard-sleep-
 import { AppColors } from '../../../services/color/app.colors';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ChartsSleepTrendComponent', () => {
   let fixture: ComponentFixture<ChartsSleepTrendComponent>;
@@ -186,7 +187,7 @@ describe('ChartsSleepTrendComponent', () => {
   });
 
   it('thins the default 14-day sleep labels in a narrow desktop card', async () => {
-    const chartElement = fixture.nativeElement.querySelector('.sleep-chart') as HTMLDivElement;
+    const chartElement = optionalTestElement(fixture.nativeElement.querySelector('.sleep-chart'), HTMLDivElement);
     Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 440 });
 
     const points = Array.from({ length: 14 }, (_, index) => buildSleepPoint({
@@ -234,7 +235,7 @@ describe('ChartsSleepTrendComponent', () => {
     })) as unknown as typeof window.matchMedia;
 
     try {
-      const chartElement = fixture.nativeElement.querySelector('.sleep-chart') as HTMLDivElement;
+      const chartElement = optionalTestElement(fixture.nativeElement.querySelector('.sleep-chart'), HTMLDivElement);
       Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 360 });
 
       const points = Array.from({ length: 14 }, (_, index) => buildSleepPoint({
@@ -287,7 +288,7 @@ describe('ChartsSleepTrendComponent', () => {
     })) as unknown as typeof window.matchMedia;
 
     try {
-      const chartElement = fixture.nativeElement.querySelector('.sleep-chart') as HTMLDivElement;
+      const chartElement = optionalTestElement(fixture.nativeElement.querySelector('.sleep-chart'), HTMLDivElement);
       Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 360 });
 
       const points = Array.from({ length: 14 }, (_, index) => {
@@ -399,7 +400,7 @@ describe('ChartsSleepTrendComponent', () => {
 
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const rangeMenuButton = element.querySelector('.chart-range-selector-button');
     const reservedHeader = element.querySelector('.sleep-header.sleep-header-reserve-actions');
     const controlsInTitleRow = element.querySelector('.title-row .sleep-controls');

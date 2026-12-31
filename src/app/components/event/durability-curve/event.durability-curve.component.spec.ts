@@ -13,6 +13,7 @@ import { getOrCreateEChartsTooltipHost } from '../../../helpers/echarts-tooltip-
 import { getViewportConstrainedTooltipPosition } from '../../../helpers/echarts-tooltip-position.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../../helpers/echarts-tooltip-interaction.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('EventDurabilityCurveComponent', () => {
   let fixture: ComponentFixture<EventDurabilityCurveComponent>;
@@ -519,7 +520,7 @@ describe('EventDurabilityCurveComponent', () => {
     await waitForChartStabilization();
     fixture.detectChanges();
 
-    const toggle = fixture.nativeElement.querySelector('.durability-summary-toggle') as HTMLButtonElement;
+    const toggle = requireTestElement(fixture.nativeElement.querySelector('.durability-summary-toggle'), HTMLButtonElement);
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.nativeElement.querySelector('.durability-summary-list')).toBeNull();

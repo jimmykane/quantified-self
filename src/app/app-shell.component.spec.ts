@@ -38,6 +38,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { AppThemes } from '@sports-alliance/sports-lib';
+import { optionalTestElement } from './test-support/dom-elements';
 
 const { WhatsNewDialogStub } = vi.hoisted(() => ({
     WhatsNewDialogStub: class WhatsNewDialogStub {},
@@ -867,8 +868,8 @@ describe('AppShellComponent', () => {
         fixture.detectChanges();
 
         const expectedTopOffsetPx = `${component.bannerHeight + APP_SHELL_HEADER_HEIGHT_PX}px`;
-        const wrapper = fixture.nativeElement.querySelector('.app-layout-wrapper') as HTMLElement | null;
-        const scrollContent = fixture.nativeElement.querySelector('.app-shell-scroll-content') as HTMLElement | null;
+        const wrapper = optionalTestElement(fixture.nativeElement.querySelector('.app-layout-wrapper'), HTMLElement);
+        const scrollContent = optionalTestElement(fixture.nativeElement.querySelector('.app-shell-scroll-content'), HTMLElement);
         expect(wrapper).toBeTruthy();
         expect(scrollContent).toBeTruthy();
         expect(component.layoutTopOffsetPx).toBe(component.bannerHeight + APP_SHELL_HEADER_HEIGHT_PX);
@@ -887,8 +888,8 @@ describe('AppShellComponent', () => {
         component.onBannerHeightChanged(36);
         fixture.detectChanges();
 
-        const wrapper = fixture.nativeElement.querySelector('.app-layout-wrapper') as HTMLElement | null;
-        const scrollContent = fixture.nativeElement.querySelector('.app-shell-scroll-content') as HTMLElement | null;
+        const wrapper = optionalTestElement(fixture.nativeElement.querySelector('.app-layout-wrapper'), HTMLElement);
+        const scrollContent = optionalTestElement(fixture.nativeElement.querySelector('.app-shell-scroll-content'), HTMLElement);
         expect(wrapper).toBeTruthy();
         expect(scrollContent).toBeTruthy();
         expect(wrapper?.style.getPropertyValue('--qs-layout-top-offset')).toBe('0px');
@@ -978,7 +979,7 @@ describe('AppShellComponent', () => {
         component['lastShellScrollTop'] = 0;
         fixture.detectChanges();
 
-        const shellScroller = fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content') as HTMLElement | null;
+        const shellScroller = optionalTestElement(fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content'), HTMLElement);
         expect(shellScroller).toBeTruthy();
 
         const nestedPanel = document.createElement('div');
@@ -1029,7 +1030,7 @@ describe('AppShellComponent', () => {
         component['lastShellScrollTop'] = 120;
         fixture.detectChanges();
 
-        const shellScroller = fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content') as HTMLElement | null;
+        const shellScroller = optionalTestElement(fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content'), HTMLElement);
         expect(shellScroller).toBeTruthy();
 
         if (shellScroller) {
@@ -1407,7 +1408,7 @@ describe('AppShellComponent', () => {
         mockRemoteConfigService.maintenanceMode.set(false);
         fixture.detectChanges();
 
-        const sidenavContent = fixture.nativeElement.querySelector('mat-sidenav-content') as HTMLElement | null;
+        const sidenavContent = optionalTestElement(fixture.nativeElement.querySelector('mat-sidenav-content'), HTMLElement);
         const banner = sidenavContent?.querySelector('app-impersonation-banner');
         expect(banner).toBeTruthy();
     });
@@ -1585,7 +1586,7 @@ describe('AppShellComponent', () => {
         fixture.detectChanges();
         component.headerHidden = true;
 
-        const shellScroller = fixture.nativeElement.querySelector('.mat-drawer-content') as HTMLElement | null;
+        const shellScroller = optionalTestElement(fixture.nativeElement.querySelector('.mat-drawer-content'), HTMLElement);
 
         if (shellScroller) {
             shellScroller.scrollTop = 120;

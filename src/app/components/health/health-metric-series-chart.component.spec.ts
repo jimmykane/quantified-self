@@ -18,6 +18,7 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { HealthMetricSeriesChartComponent } from './health-metric-series-chart.component';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../helpers/echarts-tooltip-interaction.helper';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -111,7 +112,7 @@ describe('HealthMetricSeriesChartComponent', () => {
   });
 
   it('renders through the shared ECharts host instead of a custom SVG', () => {
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.health-metric-series-chart')).toBeTruthy();
     expect(host.querySelector('svg')).toBeNull();
     expect(eChartsLoader.init).toHaveBeenCalledWith(expect.any(HTMLDivElement), 'light', undefined);
@@ -244,7 +245,7 @@ describe('HealthMetricSeriesChartComponent', () => {
         (call[1] as { series?: Array<{ id?: string }> })?.series?.some(item => item.id === 'hrv-personal-range-band'))).toBe(true);
     });
 
-    const chart = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="img"]');
+    const chart = requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLElement>('[role="img"]');
     expect(chart?.getAttribute('aria-label')).toContain('Outside personal range. 7-day average 58 ms.');
 
     const option = eChartsLoader.setOption.mock.calls
