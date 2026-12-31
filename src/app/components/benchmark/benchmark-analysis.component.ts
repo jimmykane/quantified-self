@@ -89,7 +89,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
   readonly stale = computed(() => {
     const result = this.result();
 
-    return !!result && (this.pendingSource() || this.sourceStatus().revision !== result.sourceRevision
+    return !!result && (!result.sourceDigest || this.pendingSource() || this.sourceStatus().revision !== result.sourceRevision
       || result.activityIds.some(id => !this.choices().some(choice => choice.id === id)));
   });
   readonly tab = signal(0);
@@ -336,7 +336,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
   async ensureChart(): Promise<void> {
     const result = this.result();
 
-    if (!result || this.stale() || this.chartRecordings() || this.loadingChart()) return;
+    if (!result?.sourceDigest || this.stale() || this.chartRecordings() || this.loadingChart()) return;
     this.loadingChart.set(true); this.chartError.set(false);
 
     try {

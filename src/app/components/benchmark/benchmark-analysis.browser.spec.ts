@@ -591,3 +591,78 @@ it('returns from analysis and benchmark routes to their comparison before the li
     expect(await evaluate('document.body.dataset.generations')).toBe('0');
   }, { spaRoutes: true });
 }, 90_000);
+
+it('keeps a legacy saved analysis readable without charts after a same-revision source replacement', async () => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    async function continueStage(stage: string) {
+      await waitFor(() => evaluate(`document.body.dataset.analysisStage === ${JSON.stringify(stage)}`), stage);
+      await evaluate(`document.dispatchEvent(new CustomEvent('benchmark-fixture-continue', { detail: 'ok' }))`);
+    }
+
+    async function clickText(text: string, selector: string) {
+      await waitFor(() => evaluate(`(() => {
+        const control = [...document.querySelectorAll(${JSON.stringify(selector)})].find(item => item.textContent?.includes(${JSON.stringify(text)}) && !item.disabled);
+        if (!control) return false;
+        control.click();
+        return true;
+      })()`), text);
+    }
+
+    async function openTab(label: string) {
+      await clickText(label, 'app-benchmark-analysis [role="tab"]');
+      await waitFor(() => evaluate(`(() => {
+        const group = document.querySelector('app-benchmark-analysis mat-tab-group');
+        return group?.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() === ${JSON.stringify(label)}
+          && !group.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running');
+      })()`), `${label} tab`);
+    }
+
+    await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison/benchmark/analysis', url).href });
+    await continueStage('load');
+    await clickText('Generate AI analysis', 'app-benchmark-analysis button');
+    await continueStage('prepare');
+    await continueStage('generate');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary')`), 'saved synthetic report');
+
+    const before = await evaluate(`(() => {
+      const report = JSON.parse(sessionStorage.getItem('benchmark-fixture-analysis'));
+      const original = { requestId: report.requestId, revision: report.sourceRevision, findings: report.evidence.findings.length, sourceDigest: report.sourceDigest };
+      delete report.sourceDigest;
+      sessionStorage.setItem('benchmark-fixture-analysis', JSON.stringify(report));
+      sessionStorage.setItem('benchmark-fixture-source-generation', '2');
+      return original;
+    })()`);
+
+    expect(before.sourceDigest).toMatch(/^[a-f0-9]{64}$/);
+    await send('Page.reload');
+    await continueStage('load');
+    await waitFor(() => evaluate(`document.body.innerText.includes('The source recordings for this saved analysis cannot be verified.')`), 'legacy report source status');
+
+    const reopened = await evaluate(`(() => {
+      const component = ng.getComponent(document.querySelector('app-benchmark-analysis'));
+      return { requestId: component.result().requestId, reportRevision: component.result().sourceRevision,
+        eventRevision: component.data().event.benchmarkSourceRevision, generation: component.data().event.originalFiles[0].generation,
+        findings: component.findings().length, stale: component.stale() };
+    })()`);
+
+    expect(reopened).toEqual({ requestId: before.requestId, reportRevision: before.revision, eventRevision: before.revision,
+      generation: '2', findings: before.findings, stale: true });
+
+    await openTab('Findings');
+    expect(await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`)).toBe(before.findings);
+    expect(await evaluate(`document.body.innerText.includes('Inspect the measured differences and relevant coverage.')`)).toBe(true);
+    expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
+    expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
+    await openTab('Metrics');
+    expect(await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .device-table tbody tr').length`)).toBe(4);
+    await clickText('', '.mat-mdc-tab-body-active app-compact-select button');
+    await clickText('Heart Rate', '[role="menuitemradio"]');
+    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .matrix-scroll')`), 'saved difference matrix');
+    expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
+    expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
+    await openTab('Report');
+    await clickText('Copy report', 'app-benchmark-analysis button');
+    expect(await evaluate(`document.body.dataset.copied.startsWith('Historical AI benchmark analysis')`)).toBe(true);
+    expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('1');
+  }, { spaRoutes: true });
+}, 120_000);

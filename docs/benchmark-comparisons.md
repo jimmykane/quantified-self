@@ -108,7 +108,8 @@ bounded replay lease/receipt state in `users/{uid}/events/{eventId}/metaData/ben
 server transactions validate event identity, selected activities, source revision, pending barrier and account deletion before
 publishing. The app supplies the digest of the hydrated source manifest with new analysis requests. Admission and finalization
 validate that digest against the current files, and the saved report retains it privately. Reparse or a same-revision source
-replacement makes prior bound analysis historical. A report without a verified digest remains available to its owner. The
+replacement makes prior bound analysis historical. Reports remain readable and copyable; chart overlays require a verified
+matching source digest. The
 existing metadata cleanup removes this leaf when its event is deleted. Public benchmark sharing does not expose it.
 
 The local model-evaluation runner has a separate `benchmark` suite of eight synthetic scenarios, including two dense long-session comparisons, each with three

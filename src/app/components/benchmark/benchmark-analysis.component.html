@@ -80,7 +80,16 @@
       <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">sync</mat-icon><span>The recordings are being updated.</span><button mat-button [disabled]="generating()" (click)="load()">Reload</button></div>
     }
     @if (result()) {
-      @if (stale()) { <div class="inline-status qs-overlay-section" role="status"><mat-icon aria-hidden="true">history</mat-icon><span>The recordings have changed. Generate an updated analysis to view the charts.</span></div> }
+      @if (stale()) {
+        <div class="inline-status qs-overlay-section" role="status">
+          <mat-icon aria-hidden="true">history</mat-icon>
+          @if (result()?.sourceDigest) {
+            <span>The recordings have changed. Generate an updated analysis to view the charts.</span>
+          } @else {
+            <span>The source recordings for this saved analysis cannot be verified. Generate an updated analysis to view the charts.</span>
+          }
+        </div>
+      }
       <mat-tab-group [selectedIndex]="tab()" (selectedIndexChange)="selectTab($event)" dynamicHeight>
         <mat-tab label="Overview">
           <div class="tab-content">
