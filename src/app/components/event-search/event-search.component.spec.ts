@@ -279,6 +279,48 @@ describe('Merged toolbar filter rendering', () => {
     expect(host.requests).toHaveLength(1);
   });
 
+  it('keeps the accepted My Tracks dates when a rejected calendar range is followed by a sport selection', async () => {
+    const fixture = TestBed.createComponent(MergedFilterTestHost);
+    const host = fixture.componentInstance;
+    host.toolbar = false;
+    host.availableSports = [ActivityTypes.Cycling];
+    const render = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
+    await render();
+    const accepted = getDatesForDateRange(host.range, host.weekStart);
+    const picker = fixture.debugElement.query(By.directive(MatDateRangePicker)).injector.get(MatDateRangePicker);
+    picker.startAt = dayjs('2019-01-01');
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const adapter = fixture.debugElement.query(By.directive(MatDateRangeInput)).injector.get<DateAdapter<Dayjs>>(DateAdapter);
+    const element: HTMLElement = fixture.nativeElement;
+    const trigger = element.querySelector<HTMLButtonElement>('.table-date-filter-button')!;
+    trigger.click(); await render();
+    [...overlay.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(option => option.textContent?.includes('Custom dates'))!.click(); await render();
+
+    const clickDay = async (date: string) => {
+      const label = adapter.format(dayjs(date), 'LL');
+      [...overlay.querySelectorAll<HTMLElement>('[aria-label]')].find(element => element.getAttribute('aria-label') === label)!.click();
+      await render();
+    };
+
+    await clickDay('2019-01-01');
+    overlay.querySelector<HTMLButtonElement>('.mat-calendar-period-button')!.click(); await render();
+    [...overlay.querySelectorAll<HTMLButtonElement>('mat-multi-year-view .mat-calendar-body-cell')].find(button => button.textContent?.trim() === '2026')!.click(); await render();
+    overlay.querySelector<HTMLButtonElement>('mat-year-view .mat-calendar-body-cell')!.click(); await render();
+    await clickDay('2026-01-01');
+    overlay.querySelector<HTMLButtonElement>('button[matDateRangePickerApply]')!.click(); await render();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('up to 5 years');
+    expect(host.requests).toEqual([]);
+    expect(trigger.textContent).toContain('This week');
+
+    fixture.nativeElement.querySelector('button[aria-label="Sports: All sports"]').click(); await render();
+    overlay.querySelector<HTMLElement>('mat-list-option[aria-label="Cycling"]')!.click(); await render();
+    expect(host.requests).toEqual([expect.objectContaining({
+      activityTypes: [ActivityTypes.Cycling], dateRange: host.range,
+      startDate: accepted.startDate, endDate: accepted.endDate,
+    })]);
+  });
+
   it.each([undefined, null])('handles a missing My Tracks sport filter (%s) and later hydration without searching', async savedSports => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     const host = fixture.componentInstance;
@@ -506,11 +548,12 @@ describe('EventSearchComponent', () => {
     expect(emit).toHaveBeenCalledOnce();
     const previousStart = component.selectedStartDate;
     await component.onCompactDateRangeChange(DateRanges.custom);
-    component.searchFormGroup.patchValue({ startDate: dayjs('2026-09-01'), endDate: dayjs('2026-09-02') });
-    component.cancelCompactCustomRange();
+    component.compactRangeForm.patchValue({ startDate: dayjs('2026-09-01'), endDate: dayjs('2026-09-02') });
     expect(component.startDateControl.value).toEqual(previousStart);
     expect(emit).toHaveBeenCalledOnce();
-    component.searchFormGroup.patchValue({ startDate: dayjs('2026-09-01'), endDate: dayjs('2026-09-02') });
+    await component.onCompactDateRangeChange(DateRanges.custom);
+    expect(component.compactRangeForm.get('startDate')?.value).toEqual(previousStart);
+    component.compactRangeForm.patchValue({ startDate: dayjs('2026-09-01'), endDate: dayjs('2026-09-02') });
     await component.applyCompactCustomRange();
     expect(emit).toHaveBeenCalledTimes(2);
     expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ dateRange: DateRanges.custom }));

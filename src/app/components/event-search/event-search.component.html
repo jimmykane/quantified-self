@@ -24,11 +24,11 @@
     <div class="toolbar-controls">
       @if (showDatePicker) {
         <app-table-date-filter [options]="compactDateRangeOptions" [value]="selectedDateRange" [customValue]="dateRanges.custom" [allValue]="dateRanges.all"
-          [rangeForm]="searchFormGroup" startControlName="startDate" endControlName="endDate"
+          [rangeForm]="compactRangeForm" startControlName="startDate" endControlName="endDate"
           [startDate]="startDateControl.value" [endDate]="endDateControl.value" [disabled]="isLoading"
           invalidRangeMessage="Choose valid dates, up to 5 years, with the end on or after the start."
           (selectionChange)="onCompactDateRangeChange($event)" (applied)="applyCompactCustomRange()"
-          (cancelled)="cancelCompactCustomRange()" (cleared)="clearCompactCustomRange()" />
+          (cleared)="clearCompactCustomRange()" />
       }
       @if (showActivityTypePicker) {
         <app-activity-filter-picker label="Sports" allLabel="All sports" searchLabel="Search sports" [textButton]="true" triggerIcon="directions_run"

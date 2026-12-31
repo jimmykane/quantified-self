@@ -82,6 +82,10 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
   @Output() searchChange: EventEmitter<Search> = new EventEmitter<Search>();
 
   public searchFormGroup!: UntypedFormGroup;
+  public readonly compactRangeForm = new UntypedFormGroup({
+    startDate: new UntypedFormControl(null),
+    endDate: new UntypedFormControl(null),
+  }, { validators: [startDateToEndDateValidator, maxDateDistanceValidator] });
   public dateRanges = DateRanges;
   public currentYear = new Date().getFullYear();
   public toolbarDateRangeOptions: DateRangeShortcutOption[] = [];
@@ -228,20 +232,27 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
   }
 
   async onCompactDateRangeChange(value: DateRanges): Promise<void> {
-    if (this.isLoading || value === DateRanges.custom || value === this.selectedDateRange) return;
+    if (this.isLoading) return;
+
+    if (value === DateRanges.custom) {
+      this.compactRangeForm.reset({ startDate: this.startDateControl.value, endDate: this.endDateControl.value });
+
+      return;
+    }
+
+    if (value === this.selectedDateRange) return;
     await this.selectDateRange(value);
   }
 
   async applyCompactCustomRange(): Promise<void> {
-    if (this.isLoading || this.searchFormGroup.invalid) return;
+    const startDate = this.coerceDate(this.compactRangeForm.get('startDate')?.value);
+    const endDate = this.coerceDate(this.compactRangeForm.get('endDate')?.value);
+
+    if (this.isLoading || this.compactRangeForm.invalid || !startDate || !endDate) return;
+    this.searchFormGroup.patchValue({ startDate, endDate }, { emitEvent: false });
     this.hapticsService?.selection();
     this.selectedDateRange = DateRanges.custom;
     await this.search();
-  }
-
-  cancelCompactCustomRange(): void {
-    const { startDate, endDate } = this.resolveCurrentRangeDates();
-    this.searchFormGroup.patchValue({ startDate, endDate }, { emitEvent: false });
   }
 
   async clearCompactCustomRange(): Promise<void> {
