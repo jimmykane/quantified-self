@@ -16,6 +16,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { SeoService } from '../../services/seo.service';
 import { PUBLIC_PRICING_FAQS, PUBLIC_PRICING_SHARED_FEATURES } from './public-pricing.content';
 import { membershipReturnUrl } from '../../helpers/membership-selection.helper';
+import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 
 type PublicPlanRole = 'free' | 'pro';
 
@@ -74,6 +75,7 @@ const PUBLIC_PLAN_COPY: Record<PublicPlanRole, { title: string; subtitle: string
     selector: 'app-public-pricing',
     standalone: true,
     imports: [
+        AppChartSharedModule,
         CommonModule,
         MatCardModule,
         MatButtonToggleModule,

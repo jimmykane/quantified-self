@@ -1,4 +1,14 @@
 <footer class="public-footer" aria-label="Quantified Self site footer">
+  <div class="public-footer__trust">
+    <div class="public-footer__trust-content">
+      <img src="assets/icons/eu-flag.svg" width="48" height="32" alt="" />
+      <div class="public-footer__trust-copy">
+        <p><strong>EU-hosted. Independently built.</strong></p>
+        <p>We never sell your data. Your activity and health data is stored in the EU.</p>
+      </div>
+      <a mat-button routerLink="/help" fragment="data-and-privacy" (click)="onLinkClick()">Privacy &amp; data</a>
+    </div>
+  </div>
   <div class="public-footer__content">
     <section class="public-footer__brand" aria-labelledby="footer-brand-title">
       <h2 class="public-footer__wordmark">
@@ -19,7 +29,7 @@
         <li><a routerLink="/features/activity-map">Activity map</a></li>
         <li><a routerLink="/features/supported-activities">Supported activity types</a></li>
         <li><a routerLink="/features/mcp-server">MCP server</a></li>
-        <li><a href="https://developers.quantified-self.io/" (click)="onDevelopersClick()">Developers</a></li>
+        <li><a href="https://developers.quantified-self.io/" (click)="onLinkClick()">Developers</a></li>
         <li><a routerLink="/integrations">Integrations</a></li>
         <li><a routerLink="/integrations/wahoo">Wahoo integration</a></li>
         <li><a routerLink="/tools">Workout data tools</a></li>

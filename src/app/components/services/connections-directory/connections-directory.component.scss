@@ -21,6 +21,19 @@ h2 { font: var(--mat-sys-title-medium); font-weight: 600; margin: var(--space-5)
   @include surfaces.panel-frame(var(--radius-lg), $color: var(--services-surface-border));
   overflow: clip;
 }
+.connection-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+  padding: var(--space-4);
+  background: var(--mat-sys-surface-container-low);
+  @include surfaces.panel-frame(var(--radius-lg), $color: var(--services-surface-border));
+}
+.connection-privacy img { flex: none; border-radius: var(--radius-xs); }
+.connection-privacy > div { min-width: 0; }
+.connection-privacy h3 { margin: 0 0 var(--space-1); font: var(--mat-sys-title-small); }
+.connection-privacy p { margin: 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .issue {
   display: flex;
   align-items: center;

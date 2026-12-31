@@ -85,6 +85,14 @@
     }
   </div>
 </section>
+<aside class="connection-privacy" aria-labelledby="connection-privacy-title">
+  <img src="assets/icons/eu-flag.svg" width="36" height="24" alt="" />
+  <div>
+    <h3 id="connection-privacy-title">Where your imported data goes</h3>
+    <p>Imported activity and health data is stored encrypted in the EU. You choose which services to connect and can disconnect them at any time.</p>
+    <a mat-button routerLink="/help" fragment="data-and-privacy" appHapticTap>Data and connection privacy <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+  </div>
+</aside>
 @if (mcp(); as app) {
   <section aria-labelledby="connected-apps">
     <h2 id="connected-apps">Connected apps</h2>

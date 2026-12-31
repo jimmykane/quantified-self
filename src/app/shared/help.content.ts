@@ -1844,7 +1844,21 @@ Suunto, COROS, and Wahoo history imports continue in the background. Check Histo
     icon: 'shield',
     title: 'Data & Privacy',
     summary: 'Manage analytics consent, account deletion, and privacy-related requests.',
-    content: `## Privacy controls
+    content: `## Where your data lives
+
+Quantified Self is an independent, open-source product supported by its members. We never sell your data.
+
+| Commitment | What it means |
+| --- | --- |
+| European Union data storage | Your activity and health data is stored encrypted in Google Cloud's EU region. |
+| Core backend | The core app backend runs in Frankfurt, Germany. |
+| Data sales | We never sell your personal, activity or health data. |
+| Privacy by default | Activities default to private visibility. You control connected services, approved AI clients and public sharing. |
+| Your originals | Export your original activity files for backup or use elsewhere. |
+
+When you choose to use connected services or AI features, the data needed for those features may be processed by their providers under their respective policies. See the [Privacy Policy](/privacy) for details.
+
+## Privacy controls
 
 - Profile and activity visibility is managed by the platform and is not configurable in the app UI.
 - Event and saved comparison sharing is manual. Use **Share link** on an event or saved comparison to create a public URL.
