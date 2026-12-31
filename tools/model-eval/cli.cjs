@@ -49,7 +49,7 @@ function cleanRevision(checkout) {
   return git(checkout, ['rev-parse', 'HEAD']);
 }
 
-function loadApi(checkout, suite) {
+function loadApi(checkout, suite, selected) {
   const compiled = join(checkout, 'functions', 'lib');
   const assistant = name => require(join(compiled, 'functions', 'src', 'assistant', `${name}.js`));
   const mcp = name => require(join(compiled, 'functions', 'src', 'mcp', `${name}.js`));
@@ -86,9 +86,18 @@ function loadApi(checkout, suite) {
     api.createMcpClient = () => new Client({ name: 'quantified-self-external-evaluation', version: '1.0.0' });
     api.createMcpTransportPair = () => InMemoryTransport.createLinkedPair();
     api.mcpSkill = readFileSync(join(checkout, 'plugins', 'quantified-self', 'skills', 'analyze-quantified-self-training', 'SKILL.md'), 'utf8');
-    api.mcpBenchmarkSkill = readFileSync(join(checkout, 'plugins', 'quantified-self', 'skills', 'analyze-quantified-self-activity', 'SKILL.md'), 'utf8');
-    api.prepareBenchmarkEvidence = require(join(compiled, 'shared', 'benchmark-evidence-snapshot.js')).prepareBenchmarkEvidence;
-    api.projectBenchmarkMetric = mcp('benchmark.service').projectBenchmarkMetric;
+
+    if (selected.some(testCase => testCase.benchmark)) {
+      const skill = join(checkout, 'plugins', 'quantified-self', 'skills', 'analyze-quantified-self-activity', 'SKILL.md');
+      const snapshot = join(compiled, 'shared', 'benchmark-evidence-snapshot.js');
+
+      if (existsSync(skill)) api.mcpBenchmarkSkill = readFileSync(skill, 'utf8');
+
+      if (existsSync(snapshot)) {
+        api.prepareBenchmarkEvidence = require(snapshot).prepareBenchmarkEvidence;
+        api.projectBenchmarkMetric = mcp('benchmark.service').projectBenchmarkMetric;
+      }
+    }
   }
 
   return api;
@@ -164,7 +173,7 @@ async function run(args) {
 
   for (const key of geminiKeyVariables) process.env[key] = developmentKey;
 
-  const api = loadApi(checkout, values.suite);
+  const api = loadApi(checkout, values.suite, selected);
   const startedAt = new Date().toISOString();
   const rows = [];
 

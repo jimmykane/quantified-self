@@ -29,6 +29,10 @@ const benchmarkMcpCases = [
 ];
 
 function benchmarkMcpFixture(testCase, api) {
+  if (!api.prepareBenchmarkEvidence || !api.projectBenchmarkMetric) {
+    throw Object.assign(new Error('The selected revision predates benchmark evidence.'), { code: 'unavailable' });
+  }
+
   const size = testCase.deviceCount, startMs = Date.parse(startTime), type = 'Heart Rate';
   const activityIds = Array.from({ length: size }, (_, i) => `synthetic-device-${i}`);
 

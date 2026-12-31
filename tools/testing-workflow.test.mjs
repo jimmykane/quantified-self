@@ -206,6 +206,20 @@ test('the real model CLI runs with dependencies only in the selected revision', 
     assert.equal(comparison.status, 0, comparison.stderr);
     assert.match(comparison.stdout, /pass \| pass/);
   }
+
+  const mixedReport = resolve(directory, 'mixed-mcp.json');
+
+  const mixed = cli('run', '--live', '--github-actions', '--suite', 'mcp', '--case', 'mcp-exact-form',
+    '--case', 'mcp-benchmark-four', '--checkout', baseline, '--out', mixedReport);
+
+  assert.equal(mixed.status, 1, mixed.stderr);
+
+  const mixedRows = JSON.parse(readFileSync(mixedReport, 'utf8')).rows;
+  assert.equal(mixedRows.find(row => row.id === 'mcp-exact-form').verdict, 'pass');
+
+  const benchmarkRow = mixedRows.find(row => row.id === 'mcp-benchmark-four');
+  assert.deepEqual(benchmarkRow.failures, ['execution-failed:unavailable']);
+  assert.equal(benchmarkRow.modelRounds, 0);
 });
 
 test('model evaluation preserves the blinded report on a new regression', t => {
