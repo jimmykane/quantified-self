@@ -382,7 +382,7 @@ describe('CalendarDayDetailsComponent', () => {
       .toEqual(['chevron_right', 'chevron_right']);
     const sportIcons = [...fixture.nativeElement.querySelectorAll('.calendar-day-entry app-activity-type-icon')];
     expect(sportIcons).toHaveLength(2);
-    expect(sportIcons.every(icon => icon.getAttribute('size') === '20px' && icon.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(sportIcons.every(icon => icon.getAttribute('size') === 'var(--qs-icon-size-lg)' && icon.getAttribute('aria-hidden') === 'true')).toBe(true);
     const plannedRow = fixture.nativeElement.querySelector('.calendar-day-planned-item');
     expect(plannedRow.querySelector('button')).toBeNull();
     expect(plannedRow.querySelector('.calendar-day-planned-accent')).toBeNull();

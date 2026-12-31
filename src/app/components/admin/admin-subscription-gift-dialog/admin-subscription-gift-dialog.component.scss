@@ -6,7 +6,7 @@
 
 .gift-dialog-content {
     display: grid;
-    gap: 1rem;
+    gap: var(--space-4);
     width: min(42rem, 100%);
     min-width: 0;
 }
@@ -22,7 +22,7 @@
 }
 
 .identity-block {
-    gap: 0.75rem;
+    gap: var(--space-3);
 }
 
 .identity-block > mat-icon {
@@ -52,9 +52,9 @@
 
 .message-block,
 .loading-block {
-    gap: 0.6rem;
-    padding: 0.75rem;
-    border-radius: 0.75rem;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
     background: var(--mat-sys-surface-container);
 }
 
@@ -70,33 +70,33 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 1rem;
+    gap: var(--space-4);
 }
 
 .preview-section,
 .history-section {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
 }
 
 .section-title-row,
 .history-heading {
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: var(--space-3);
 }
 
 .preview-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+    gap: var(--space-3);
 }
 
 .preview-grid > div,
 .history-item {
     display: grid;
-    gap: 0.25rem;
-    padding: 0.75rem;
-    @include surfaces.panel-frame(0.75rem);
+    gap: var(--space-1);
+    padding: var(--space-3);
+    @include surfaces.panel-frame(var(--radius-md));
 }
 
 .preview-grid span,
@@ -115,7 +115,7 @@
 }
 
 .history-item + .history-item {
-    margin-top: 0.25rem;
+    margin-top: var(--space-1);
 }
 
 .reason-field {
@@ -124,7 +124,7 @@
 
 .action-content {
     justify-content: center;
-    gap: 0.4rem;
+    gap: var(--space-2);
     line-height: 1;
 }
 

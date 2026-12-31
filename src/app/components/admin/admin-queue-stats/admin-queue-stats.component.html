@@ -22,7 +22,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">waiting in Firestore</span>
+                <span class="stat-subtitle">waiting in Firestore</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Tasks currently in flight or scheduled in the workout ingestion Cloud Tasks queue.">
@@ -34,7 +34,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: workout</span>
+                <span class="stat-subtitle">queue: workout</span>
             </mat-card>
             <mat-card class="app-stat-card status-success">
                 <div class="app-stat-header">
@@ -56,13 +56,12 @@
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
             </mat-card>
-            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.dlq"
-                style="background: rgba(244, 67, 54, 0.1);">
+            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.dlq">
                 <div class="app-stat-header">
-                    <mat-icon style="color: #f44336;">error_outline</mat-icon>
-                    <span style="color: #f44336;">Dead Letter Queue (Ingestion)</span>
+                    <mat-icon>error_outline</mat-icon>
+                    <span>Dead Letter Queue (Ingestion)</span>
                 </div>
-                <div class="app-stat-value" *ngIf="!loading" style="color: #f44336;">{{ stats?.dlq?.total ?? 0 }}</div>
+                <div class="app-stat-value" *ngIf="!loading">{{ stats?.dlq?.total ?? 0 }}</div>
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
@@ -76,7 +75,7 @@
                     <span>Throughput (1h)</span>
                 </div>
                 <div class="app-stat-value">{{ stats?.advanced?.throughput ?? 0 }}</div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">items processed</span>
+                <span class="stat-subtitle">items processed</span>
             </mat-card>
 
             <mat-card class="app-stat-card status-pending">
@@ -85,15 +84,15 @@
                     <span>Max Lag</span>
                 </div>
                 <div class="app-stat-value">{{ formatDuration(stats?.advanced?.maxLagMs || 0) }}</div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">oldest pending</span>
+                <span class="stat-subtitle">oldest pending</span>
             </mat-card>
         </div>
 
         <div class="pipeline-grid">
-            <mat-card style="margin-bottom: 0;">
+            <mat-card>
                 <h3 class="chart-header">Retry Distribution (Pending Items)</h3>
 
-                <div class="spinner-container" *ngIf="loading" style="height: 180px; justify-content: center;">
+                <div class="spinner-container queue-chart-loading" *ngIf="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
@@ -107,7 +106,7 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container" *ngIf="stats?.dlq?.total" style="margin-bottom: 24px;">
+        <mat-card class="table-container queue-failure-card" *ngIf="stats?.dlq?.total">
             <h3 class="card-title">Recent Failures Analysis (Last 50)</h3>
             <div class="failures-analysis-container">
                 <div class="analysis-column">
@@ -130,7 +129,7 @@
                     <h4 class="subsection-title">Top Errors</h4>
                     <div *ngFor="let item of stats?.advanced?.topErrors" class="analysis-item">
                         <span class="analysis-error-text" [matTooltip]="item.error">{{ item.error }}</span>
-                        <span class="status-badge disabled" style="flex-shrink: 0; margin-left: 8px;">{{ item.count
+                        <span class="status-badge disabled">{{ item.count
                             }}</span>
                     </div>
                     <div *ngIf="!stats?.advanced?.topErrors?.length" class="empty-state">
@@ -140,17 +139,16 @@
             </div>
         </mat-card>
 
-        <mat-card class="table-container" *ngIf="stats?.providers?.length" style="margin-bottom: 0;">
+        <mat-card class="table-container queue-final-card" *ngIf="stats?.providers?.length">
             <h3 class="card-title">Provider Queue Status (Ingestion)</h3>
             <div class="table-wrapper">
                 <table mat-table [dataSource]="stats?.providers || []">
                     <ng-container matColumnDef="provider">
                         <th mat-header-cell *matHeaderCellDef> Provider </th>
                         <td mat-cell *matCellDef="let stat">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <img [src]="getServiceLogo(stat.name)" [alt]="stat.name"
-                                    style="height: 24px; width: 24px;">
-                                <span style="font-weight: 500;">{{ stat.name }}</span>
+                            <div class="queue-provider-cell">
+                                <img [src]="getServiceLogo(stat.name)" [alt]="stat.name" class="queue-provider-logo">
+                                <span class="queue-provider-name">{{ stat.name }}</span>
                             </div>
                         </td>
                     </ng-container>
@@ -158,7 +156,7 @@
                     <ng-container matColumnDef="pending">
                         <th mat-header-cell *matHeaderCellDef> Pending </th>
                         <td mat-cell *matCellDef="let stat">
-                            <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="queue-status-cell">
                                 <span class="status-dot" [class.active]="stat.pending > 0"></span>
                                 {{ stat.pending }}
                             </div>
@@ -167,7 +165,7 @@
 
                     <ng-container matColumnDef="succeeded">
                         <th mat-header-cell *matHeaderCellDef> Succeeded </th>
-                        <td mat-cell *matCellDef="let stat" style="color: #4caf50;"> {{ stat.succeeded }} </td>
+                        <td mat-cell *matCellDef="let stat" class="queue-success-value"> {{ stat.succeeded }} </td>
                     </ng-container>
 
                     <ng-container matColumnDef="stuck">
@@ -175,8 +173,7 @@
                             Stuck
                         </th>
                         <td mat-cell *matCellDef="let stat">
-                            <span [style.color]="stat.stuck > 0 ? '#ff9800' : 'inherit'"
-                                [style.fontWeight]="stat.stuck > 0 ? '500' : 'normal'">
+                            <span [class.queue-warning-value]="stat.stuck > 0">
                                 {{ stat.stuck }}
                             </span>
                         </td>
@@ -186,8 +183,7 @@
                         <th mat-header-cell *matHeaderCellDef matTooltip="Failed jobs in Dead Letter Queue"> Dead
                         </th>
                         <td mat-cell *matCellDef="let stat">
-                            <span [style.color]="stat.dead > 0 ? '#f44336' : 'inherit'"
-                                [style.fontWeight]="stat.dead > 0 ? '500' : 'normal'">
+                            <span [class.queue-error-value]="stat.dead > 0">
                                 {{ stat.dead }}
                             </span>
                         </td>
@@ -281,7 +277,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">waiting in Firestore</span>
+                <span class="stat-subtitle">waiting in Firestore</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Tasks currently in flight or scheduled in the activity sync Cloud Tasks queue.">
@@ -293,7 +289,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: activity sync</span>
+                <span class="stat-subtitle">queue: activity sync</span>
             </mat-card>
             <mat-card class="app-stat-card status-success">
                 <div class="app-stat-header">
@@ -326,13 +322,12 @@
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
             </mat-card>
-            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.activitySync"
-                style="background: rgba(244, 67, 54, 0.1);">
+            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.activitySync">
                 <div class="app-stat-header">
-                    <mat-icon style="color: #f44336;">error_outline</mat-icon>
-                    <span style="color: #f44336;">Dead Letter Queue (Sync)</span>
+                    <mat-icon>error_outline</mat-icon>
+                    <span>Dead Letter Queue (Sync)</span>
                 </div>
-                <div class="app-stat-value" *ngIf="!loading" style="color: #f44336;">{{ stats?.activitySync?.dead ?? 0 }}</div>
+                <div class="app-stat-value" *ngIf="!loading">{{ stats?.activitySync?.dead ?? 0 }}</div>
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
@@ -349,7 +344,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">items processed</span>
+                <span class="stat-subtitle">items processed</span>
             </mat-card>
 
             <mat-card class="app-stat-card status-pending">
@@ -361,7 +356,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">oldest pending</span>
+                <span class="stat-subtitle">oldest pending</span>
             </mat-card>
         </div>
 
@@ -401,10 +396,10 @@
         </mat-card>
 
         <div class="pipeline-grid" *ngIf="queueView === 'activity-sync'">
-            <mat-card style="margin-bottom: 0;">
+            <mat-card>
                 <h3 class="chart-header">Retry Distribution (Pending Items)</h3>
 
-                <div class="spinner-container" *ngIf="loading" style="height: 180px; justify-content: center;">
+                <div class="spinner-container queue-chart-loading" *ngIf="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
@@ -418,9 +413,8 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container"
-            *ngIf="(stats?.activitySync?.dlqByContext?.length || 0) > 0 || (stats?.activitySync?.advanced?.topErrors?.length || 0) > 0"
-            style="margin-bottom: 0;">
+        <mat-card class="table-container queue-final-card"
+            *ngIf="(stats?.activitySync?.dlqByContext?.length || 0) > 0 || (stats?.activitySync?.advanced?.topErrors?.length || 0) > 0">
             <h3 class="card-title">Recent Activity Sync Failures (Last 50)</h3>
             <div class="failures-analysis-container">
                 <div class="analysis-column">
@@ -434,7 +428,7 @@
                     <h4 class="subsection-title">Top Errors</h4>
                     <div *ngFor="let item of stats?.activitySync?.advanced?.topErrors" class="analysis-item">
                         <span class="analysis-error-text" [matTooltip]="item.error">{{ item.error }}</span>
-                        <span class="status-badge disabled" style="flex-shrink: 0; margin-left: 8px;">{{ item.count }}</span>
+                        <span class="status-badge disabled">{{ item.count }}</span>
                     </div>
                     <div *ngIf="!stats?.activitySync?.advanced?.topErrors?.length" class="empty-state">
                         No errors recorded
@@ -460,7 +454,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">waiting in Firestore</span>
+                <span class="stat-subtitle">waiting in Firestore</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Tasks currently in flight or scheduled in the route delivery sync Cloud Tasks queue.">
@@ -472,7 +466,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: route delivery sync</span>
+                <span class="stat-subtitle">queue: route delivery sync</span>
             </mat-card>
             <mat-card class="app-stat-card status-success">
                 <div class="app-stat-header">
@@ -493,7 +487,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">disabled or intentionally skipped</span>
+                <span class="stat-subtitle">disabled or intentionally skipped</span>
             </mat-card>
             <mat-card class="app-stat-card status-error">
                 <div class="app-stat-header">
@@ -516,13 +510,12 @@
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
             </mat-card>
-            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.routeDeliverySync"
-                style="background: rgba(244, 67, 54, 0.1);">
+            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.routeDeliverySync">
                 <div class="app-stat-header">
-                    <mat-icon style="color: #f44336;">error_outline</mat-icon>
-                    <span style="color: #f44336;">Dead Letter Queue (Route Delivery)</span>
+                    <mat-icon>error_outline</mat-icon>
+                    <span>Dead Letter Queue (Route Delivery)</span>
                 </div>
-                <div class="app-stat-value" *ngIf="!loading" style="color: #f44336;">{{ stats?.routeDeliverySync?.dead ?? 0 }}</div>
+                <div class="app-stat-value" *ngIf="!loading">{{ stats?.routeDeliverySync?.dead ?? 0 }}</div>
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
@@ -539,7 +532,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">successful deliveries</span>
+                <span class="stat-subtitle">successful deliveries</span>
             </mat-card>
 
             <mat-card class="app-stat-card status-pending">
@@ -551,15 +544,15 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">oldest pending</span>
+                <span class="stat-subtitle">oldest pending</span>
             </mat-card>
         </div>
 
         <div class="pipeline-grid" *ngIf="queueView === 'route-delivery-sync'">
-            <mat-card style="margin-bottom: 0;">
+            <mat-card>
                 <h3 class="chart-header">Retry Distribution (Pending Items)</h3>
 
-                <div class="spinner-container" *ngIf="loading" style="height: 180px; justify-content: center;">
+                <div class="spinner-container queue-chart-loading" *ngIf="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
@@ -573,9 +566,8 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container"
-            *ngIf="(stats?.routeDeliverySync?.dlqByContext?.length || 0) > 0 || (stats?.routeDeliverySync?.advanced?.topErrors?.length || 0) > 0"
-            style="margin-bottom: 24px;">
+        <mat-card class="table-container queue-failure-card"
+            *ngIf="(stats?.routeDeliverySync?.dlqByContext?.length || 0) > 0 || (stats?.routeDeliverySync?.advanced?.topErrors?.length || 0) > 0">
             <h3 class="card-title">Recent Route Delivery Sync Failures (Last 50)</h3>
             <div class="failures-analysis-container">
                 <div class="analysis-column">
@@ -589,7 +581,7 @@
                     <h4 class="subsection-title">Top Errors</h4>
                     <div *ngFor="let item of stats?.routeDeliverySync?.advanced?.topErrors" class="analysis-item">
                         <span class="analysis-error-text" [matTooltip]="item.error">{{ item.error }}</span>
-                        <span class="status-badge disabled" style="flex-shrink: 0; margin-left: 8px;">{{ item.count }}</span>
+                        <span class="status-badge disabled">{{ item.count }}</span>
                     </div>
                     <div *ngIf="!stats?.routeDeliverySync?.advanced?.topErrors?.length" class="empty-state">
                         No errors recorded
@@ -615,7 +607,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">waiting in Firestore</span>
+                <span class="stat-subtitle">waiting in Firestore</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Tasks currently in flight or scheduled in the route sync Cloud Tasks queue.">
@@ -627,7 +619,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: route sync</span>
+                <span class="stat-subtitle">queue: route sync</span>
             </mat-card>
             <mat-card class="app-stat-card status-success">
                 <div class="app-stat-header">
@@ -648,7 +640,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">up to date or intentionally skipped</span>
+                <span class="stat-subtitle">up to date or intentionally skipped</span>
             </mat-card>
             <mat-card class="app-stat-card status-error">
                 <div class="app-stat-header">
@@ -660,13 +652,12 @@
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
             </mat-card>
-            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.routeSync"
-                style="background: rgba(244, 67, 54, 0.1);">
+            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.routeSync">
                 <div class="app-stat-header">
-                    <mat-icon style="color: #f44336;">error_outline</mat-icon>
-                    <span style="color: #f44336;">Dead Letter Queue (Route Sync)</span>
+                    <mat-icon>error_outline</mat-icon>
+                    <span>Dead Letter Queue (Route Sync)</span>
                 </div>
-                <div class="app-stat-value" *ngIf="!loading" style="color: #f44336;">{{ stats?.routeSync?.dead ?? 0 }}</div>
+                <div class="app-stat-value" *ngIf="!loading">{{ stats?.routeSync?.dead ?? 0 }}</div>
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
@@ -683,7 +674,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">success + skipped</span>
+                <span class="stat-subtitle">success + skipped</span>
             </mat-card>
 
             <mat-card class="app-stat-card status-pending">
@@ -695,15 +686,15 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">oldest pending</span>
+                <span class="stat-subtitle">oldest pending</span>
             </mat-card>
         </div>
 
         <div class="pipeline-grid" *ngIf="queueView === 'route-sync'">
-            <mat-card style="margin-bottom: 0;">
+            <mat-card>
                 <h3 class="chart-header">Retry Distribution (Pending Items)</h3>
 
-                <div class="spinner-container" *ngIf="loading" style="height: 180px; justify-content: center;">
+                <div class="spinner-container queue-chart-loading" *ngIf="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
@@ -717,9 +708,8 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container"
-            *ngIf="(stats?.routeSync?.dlqByContext?.length || 0) > 0 || (stats?.routeSync?.advanced?.topErrors?.length || 0) > 0"
-            style="margin-bottom: 24px;">
+        <mat-card class="table-container queue-failure-card"
+            *ngIf="(stats?.routeSync?.dlqByContext?.length || 0) > 0 || (stats?.routeSync?.advanced?.topErrors?.length || 0) > 0">
             <h3 class="card-title">Recent Route Sync Failures (Last 50)</h3>
             <div class="failures-analysis-container">
                 <div class="analysis-column">
@@ -733,7 +723,7 @@
                     <h4 class="subsection-title">Top Errors</h4>
                     <div *ngFor="let item of stats?.routeSync?.advanced?.topErrors" class="analysis-item">
                         <span class="analysis-error-text" [matTooltip]="item.error">{{ item.error }}</span>
-                        <span class="status-badge disabled" style="flex-shrink: 0; margin-left: 8px;">{{ item.count }}</span>
+                        <span class="status-badge disabled">{{ item.count }}</span>
                     </div>
                     <div *ngIf="!stats?.routeSync?.advanced?.topErrors?.length" class="empty-state">
                         No errors recorded
@@ -759,7 +749,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">waiting in Firestore</span>
+                <span class="stat-subtitle">waiting in Firestore</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Tasks currently in flight or scheduled in the Sleep and Health sync Cloud Tasks queue.">
@@ -771,7 +761,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: sleep sync</span>
+                <span class="stat-subtitle">queue: sleep sync</span>
             </mat-card>
             <mat-card class="app-stat-card status-success">
                 <div class="app-stat-header">
@@ -792,7 +782,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">{{ getSleepDisabledProvidersLabel() }}</span>
+                <span class="stat-subtitle">{{ getSleepDisabledProvidersLabel() }}</span>
             </mat-card>
             <mat-card class="app-stat-card status-error">
                 <div class="app-stat-header">
@@ -804,13 +794,12 @@
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
             </mat-card>
-            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.sleepSync"
-                style="background: rgba(244, 67, 54, 0.1);">
+            <mat-card class="app-stat-card status-dlq" *ngIf="stats?.sleepSync">
                 <div class="app-stat-header">
-                    <mat-icon style="color: #f44336;">error_outline</mat-icon>
-                    <span style="color: #f44336;">Dead Letter Queue (Sleep)</span>
+                    <mat-icon>error_outline</mat-icon>
+                    <span>Dead Letter Queue (Sleep)</span>
                 </div>
-                <div class="app-stat-value" *ngIf="!loading" style="color: #f44336;">{{ stats?.sleepSync?.dead ?? 0 }}</div>
+                <div class="app-stat-value" *ngIf="!loading">{{ stats?.sleepSync?.dead ?? 0 }}</div>
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
@@ -827,7 +816,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">items processed</span>
+                <span class="stat-subtitle">items processed</span>
             </mat-card>
 
             <mat-card class="app-stat-card status-pending">
@@ -839,15 +828,15 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">oldest pending</span>
+                <span class="stat-subtitle">oldest pending</span>
             </mat-card>
         </div>
 
         <div class="pipeline-grid" *ngIf="queueView === 'sleep-sync'">
-            <mat-card style="margin-bottom: 0;">
+            <mat-card>
                 <h3 class="chart-header">Retry Distribution (Pending Items)</h3>
 
-                <div class="spinner-container" *ngIf="loading" style="height: 180px; justify-content: center;">
+                <div class="spinner-container queue-chart-loading" *ngIf="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
@@ -861,9 +850,8 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container"
-            *ngIf="(stats?.sleepSync?.dlqByContext?.length || 0) > 0 || (stats?.sleepSync?.advanced?.topErrors?.length || 0) > 0"
-            style="margin-bottom: 24px;">
+        <mat-card class="table-container queue-failure-card"
+            *ngIf="(stats?.sleepSync?.dlqByContext?.length || 0) > 0 || (stats?.sleepSync?.advanced?.topErrors?.length || 0) > 0">
             <h3 class="card-title">Recent Sleep &amp; Health Sync Failures (Last 50)</h3>
             <div class="failures-analysis-container">
                 <div class="analysis-column">
@@ -877,7 +865,7 @@
                     <h4 class="subsection-title">Top Errors</h4>
                     <div *ngFor="let item of stats?.sleepSync?.advanced?.topErrors" class="analysis-item">
                         <span class="analysis-error-text" [matTooltip]="item.error">{{ item.error }}</span>
-                        <span class="status-badge disabled" style="flex-shrink: 0; margin-left: 8px;">{{ item.count }}</span>
+                        <span class="status-badge disabled">{{ item.count }}</span>
                     </div>
                     <div *ngIf="!stats?.sleepSync?.advanced?.topErrors?.length" class="empty-state">
                         No errors recorded
@@ -886,17 +874,16 @@
             </div>
         </mat-card>
 
-        <mat-card class="table-container" *ngIf="stats?.sleepSync?.providers?.length" style="margin-bottom: 0;">
+        <mat-card class="table-container queue-final-card" *ngIf="stats?.sleepSync?.providers?.length">
             <h3 class="card-title">Provider Queue Status (Sleep)</h3>
             <div class="table-wrapper">
                 <table mat-table [dataSource]="stats?.sleepSync?.providers || []">
                     <ng-container matColumnDef="provider">
                         <th mat-header-cell *matHeaderCellDef> Provider </th>
                         <td mat-cell *matCellDef="let stat">
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <img [src]="getServiceLogo(stat.provider)" [alt]="stat.provider"
-                                    style="height: 24px; width: 24px;">
-                                <span style="font-weight: 500;">{{ stat.provider }}</span>
+                            <div class="queue-provider-cell">
+                                <img [src]="getServiceLogo(stat.provider)" [alt]="stat.provider" class="queue-provider-logo">
+                                <span class="queue-provider-name">{{ stat.provider }}</span>
                             </div>
                         </td>
                     </ng-container>
@@ -904,7 +891,7 @@
                     <ng-container matColumnDef="pending">
                         <th mat-header-cell *matHeaderCellDef> Pending </th>
                         <td mat-cell *matCellDef="let stat">
-                            <div style="display: flex; align-items: center; gap: 8px;">
+                            <div class="queue-status-cell">
                                 <span class="status-dot" [class.active]="stat.pending > 0"></span>
                                 {{ stat.pending }}
                             </div>
@@ -913,7 +900,7 @@
 
                     <ng-container matColumnDef="succeeded">
                         <th mat-header-cell *matHeaderCellDef> Succeeded </th>
-                        <td mat-cell *matCellDef="let stat" style="color: #4caf50;"> {{ stat.succeeded }} </td>
+                        <td mat-cell *matCellDef="let stat" class="queue-success-value"> {{ stat.succeeded }} </td>
                     </ng-container>
 
                     <ng-container matColumnDef="providerDisabled">
@@ -926,8 +913,7 @@
                             Stuck
                         </th>
                         <td mat-cell *matCellDef="let stat">
-                            <span [style.color]="stat.stuck > 0 ? '#ff9800' : 'inherit'"
-                                [style.fontWeight]="stat.stuck > 0 ? '500' : 'normal'">
+                            <span [class.queue-warning-value]="stat.stuck > 0">
                                 {{ stat.stuck }}
                             </span>
                         </td>
@@ -937,8 +923,7 @@
                         <th mat-header-cell *matHeaderCellDef matTooltip="Failed jobs in Dead Letter Queue"> Dead
                         </th>
                         <td mat-cell *matCellDef="let stat">
-                            <span [style.color]="stat.dead > 0 ? '#f44336' : 'inherit'"
-                                [style.fontWeight]="stat.dead > 0 ? '500' : 'normal'">
+                            <span [class.queue-error-value]="stat.dead > 0">
                                 {{ stat.dead }}
                             </span>
                         </td>
@@ -1037,7 +1022,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: normal reparse</span>
+                <span class="stat-subtitle">queue: normal reparse</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Tasks currently in flight or scheduled in the heavy sports-lib reparse Cloud Tasks queue.">
@@ -1049,7 +1034,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: heavy reparse</span>
+                <span class="stat-subtitle">queue: heavy reparse</span>
             </mat-card>
             <mat-card class="app-stat-card status-pending">
                 <div class="app-stat-header">
@@ -1173,7 +1158,7 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container" style="margin-bottom: 0;">
+        <mat-card class="table-container queue-final-card">
             <h3 class="card-title">Event Reparse Attention &amp; History</h3>
             <div class="table-wrapper" *ngIf="reparseFailureRows.length > 0; else noReparseFailuresTemplate">
                 <table mat-table [dataSource]="reparseFailureRows">
@@ -1269,7 +1254,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">queue: route reparse</span>
+                <span class="stat-subtitle">queue: route reparse</span>
             </mat-card>
             <mat-card class="app-stat-card status-pending">
                 <div class="app-stat-header">
@@ -1383,7 +1368,7 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container" style="margin-bottom: 0;">
+        <mat-card class="table-container queue-final-card">
             <h3 class="card-title">Recent Route Reparse Failures</h3>
             <div class="table-wrapper" *ngIf="routeReparseFailureRows.length > 0; else noRouteReparseFailuresTemplate">
                 <table mat-table [dataSource]="routeReparseFailureRows">
@@ -1441,7 +1426,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">coalesces invalidations</span>
+                <span class="stat-subtitle">coalesces invalidations</span>
             </mat-card>
             <mat-card class="app-stat-card status-info"
                 matTooltip="Derived snapshot build tasks currently in flight or scheduled after ingress coalescing.">
@@ -1453,7 +1438,7 @@
                 <div class="app-spinner-mini" *ngIf="loading">
                     <mat-spinner diameter="24"></mat-spinner>
                 </div>
-                <span class="stat-subtitle" style="font-size: 0.75rem; opacity: 0.8;">builds snapshots</span>
+                <span class="stat-subtitle">builds snapshots</span>
             </mat-card>
             <mat-card class="app-stat-card status-pending">
                 <div class="app-stat-header">
@@ -1529,7 +1514,7 @@
             </mat-card>
         </div>
 
-        <mat-card class="table-container" style="margin-bottom: 0;">
+        <mat-card class="table-container queue-final-card">
             <h3 class="card-title">Recent Derived Metrics Failures</h3>
             <div class="table-wrapper" *ngIf="getDerivedMetricsFailureRows().length > 0; else noDerivedFailuresTemplate">
                 <table mat-table [dataSource]="getDerivedMetricsFailureRows()">

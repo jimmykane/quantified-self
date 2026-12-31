@@ -1,9 +1,22 @@
-:host { display: block; }
-p { line-height: 1.5; }
-.load-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
-.load-settings-grid.thresholds-only { grid-template-columns: minmax(0, 1fr); }
-.load-settings-family { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+@use '../../../styles/typography' as typography;
+
+:host { display: block; min-width: 0; container-type: inline-size; }
+p { @include typography.supporting-text; }
+:host > p { margin-bottom: var(--space-3); }
+p[role="alert"] { color: var(--mat-sys-error); }
+h4, h5 { font: var(--mat-sys-title-medium); font-weight: 600; }
+h4 { margin: 0 0 var(--space-3); }
 h5 { margin: 0; }
-button { height: auto; min-height: 40px; white-space: normal; }
+.load-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.load-settings-family { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.load-settings-family + .load-settings-family {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding-top: var(--space-4);
+}
+button { height: auto; min-height: var(--qs-filter-hit-size); white-space: normal; }
+.load-settings-family > button { align-self: flex-end; max-width: 100%; }
 .ftp-suggestion p { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 760px) { .load-settings-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (min-width: 760px) {
+  .load-settings-grid:not(.thresholds-only) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .load-settings-family + .load-settings-family { border-top: 0; padding-top: 0; }
+}

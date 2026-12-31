@@ -1413,7 +1413,7 @@ describe('SummariesComponent', () => {
     expect(titleRowRules[0][1]).toContain('align-items: center;');
     expect(titleRowRules[0][1]).toContain('flex-direction: row;');
     expect(titleRowRules[0][1]).toContain('flex-wrap: nowrap;');
-    expect(titleRowRules[0][1]).toContain('gap: 0.5rem;');
+    expect(titleRowRules[0][1]).toContain('gap: var(--space-2);');
     expect(titleRowRules[0][1]).toContain('min-width: 0;');
     expect(styles.match(/\.dashboard-section-title-block > mat-icon\s*\{([^}]+)\}/)?.[1])
       .toContain('flex: 0 0 auto;');
@@ -1440,7 +1440,7 @@ describe('SummariesComponent', () => {
     expect(styles).toContain('.dashboard-today-calendar-button');
     expect(styles).toContain('font: var(--mat-sys-body-medium);');
     expect(styles).toContain('color: var(--mat-sys-on-surface-variant);');
-    expect(styles).toContain('margin: 0.35rem 0 0;');
+    expect(styles).toContain('margin: var(--space-1) 0 0;');
     expect(styles).not.toContain('margin: -0.35rem 0 0.75rem;');
     expect(styles).not.toContain('.dashboard-calendar-link');
   });

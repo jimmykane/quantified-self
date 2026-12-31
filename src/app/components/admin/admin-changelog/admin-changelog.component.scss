@@ -2,37 +2,6 @@
 
 :host {
     display: block;
-    min-height: 100%;
-}
-
-.admin-container {
-    padding: 2rem;
-    max-width: 1200px;
-    margin: 0 auto;
-
-    @include bp.xsmall {
-        padding: 1rem;
-    }
-}
-
-.header-container {
-    margin-bottom: 2rem;
-    animation: fadeIn 0.5s ease-out;
-
-    .header-content {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-
-        h1 {
-            margin: 0;
-            font: var(--mat-sys-headline-large);
-
-            @include bp.xsmall {
-                font: var(--mat-sys-headline-medium);
-            }
-        }
-    }
 }
 
 .post-summary {
@@ -42,23 +11,18 @@
     opacity: 0.8;
 }
 
-.premium-subtitle {
-    margin: 4px 0 0 0;
-    color: var(--mat-sys-on-surface-variant);
-    opacity: 0.8;
-}
-
 .dashboard-section {
     animation: fadeIn 0.6s ease-out;
 }
 
 .editor-card {
-    padding: 1.5rem;
-    margin-bottom: 2rem;
+    margin-block-start: var(--space-4);
+    padding: var(--space-6);
+    margin-bottom: var(--space-8);
 
     @include bp.xsmall {
-        padding: 1rem;
-        margin-bottom: 1.5rem;
+        padding: var(--space-4);
+        margin-bottom: var(--space-6);
     }
 }
 
@@ -66,15 +30,15 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
-    margin-top: 2rem;
+    margin-bottom: var(--space-6);
+    margin-top: var(--space-8);
 
     h2 {
         font: var(--mat-sys-headline-small);
         margin: 0;
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: var(--space-3);
 
         @include bp.xsmall {
             font: var(--mat-sys-title-medium);
@@ -90,7 +54,7 @@
 // Custom Form Row override for specifically 3-item row
 .form-row {
     display: flex;
-    gap: 16px;
+    gap: var(--space-4);
     flex-wrap: wrap;
     align-items: flex-start;
 
@@ -104,11 +68,11 @@
         align-items: center;
         // Match the height of mat-form-field to center the checkbox vertically
         min-height: 56px;
-        padding-top: 8px; // Offset for form field label space
+        padding-top: var(--space-2); // Offset for form field label space
     }
 
     @include bp.xsmall {
-        gap: 8px;
+        gap: var(--space-2);
     }
 }
 
@@ -130,14 +94,14 @@
 }
 
 .empty-table-state {
-    padding: 2rem;
+    padding: var(--space-8);
     text-align: center;
     color: var(--mat-sys-on-surface-variant);
 }
 
 table {
     width: 100%;
-    background: transparent !important;
+    --mat-table-background-color: transparent;
 }
 
 th.mat-header-cell {
@@ -145,18 +109,15 @@ th.mat-header-cell {
     font: var(--mat-sys-label-medium);
     text-transform: uppercase;
 
-    :host-context(.dark-theme) & {
-        background: rgba(255, 255, 255, 0.05);
-    }
 }
 
 td.mat-cell {
-    padding: 16px;
+    padding: var(--space-4);
 }
 
 .type-badge {
-    padding: 4px 10px;
-    border-radius: 20px;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--qs-glass-panel-radius);
     font: var(--mat-sys-label-small);
     text-transform: uppercase;
     display: inline-block;
@@ -178,8 +139,8 @@ td.mat-cell {
 }
 
 .status-badge {
-    padding: 4px 10px;
-    border-radius: 20px;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--qs-glass-panel-radius);
     font: var(--mat-sys-label-small);
     display: inline-block;
 
@@ -196,25 +157,15 @@ td.mat-cell {
 
 // Editor & Preview Tabs
 .description-tabs {
-    margin-top: 8px;
-    border-radius: 12px;
-    overflow: visible;
+    margin-top: var(--space-2);
+}
 
-    ::ng-deep {
-        .mat-mdc-tab-body-wrapper {
-            // Ensure wrapper allows visible overflow if possible, but crucial part is spacing
-            overflow: visible;
-        }
+.description-tab-content {
+    padding: var(--space-6);
+    min-width: 0;
 
-        .mat-mdc-tab-body-content {
-            // Add significant padding to push content away from clipping edges
-            padding: 24px;
-            overflow: visible !important;
-        }
-
-        .mat-mdc-tab-header {
-            margin-bottom: 0; // Spacing handled by padding now
-        }
+    .editor-field {
+        width: 100%;
     }
 }
 
@@ -222,8 +173,8 @@ td.mat-cell {
     min-height: 250px;
     max-height: 500px;
     overflow-y: auto;
-    padding: 12px;
-    border-radius: 12px;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
     background: var(--mat-sys-surface-container-lowest);
 
     .preview-empty {
@@ -241,16 +192,12 @@ td.mat-cell {
 }
 
 @include bp.xsmall {
-    .header-container .header-content {
-        align-items: flex-start;
-    }
-
     .section-title {
-        margin-top: 1.5rem;
+        margin-top: var(--space-6);
     }
 
     .section-title h2 {
-        gap: 8px;
+        gap: var(--space-2);
     }
 
     .qs-form-actions {

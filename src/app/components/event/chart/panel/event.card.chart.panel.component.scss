@@ -48,7 +48,7 @@
 .event-chart-panel__title {
   display: flex;
   align-items: baseline;
-  gap: var(--space-0-5) 6px;
+  gap: var(--space-0-5) var(--space-2);
   min-width: 0;
   flex: 1 1 auto;
   flex-wrap: wrap;
@@ -93,7 +93,7 @@
 .event-chart-panel__overlay-option {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -112,7 +112,7 @@
 .event-chart-panel__series-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) 10px;
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
 }
 
@@ -138,7 +138,7 @@
 .event-chart-panel__series-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   min-width: 0;
   font-family: var(--qs-font-numeric);
   font-size: 0.8rem;
@@ -203,7 +203,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-2);
   font-family: var(--qs-font-numeric);
 }
 
@@ -253,7 +253,7 @@
 .event-chart-panel__stats-card-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 

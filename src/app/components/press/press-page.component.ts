@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signa
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
+import { SummaryDisclosureComponent } from '../shared/summary-disclosure/summary-disclosure.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { FEATURED_PRESS_REFERENCES, PRESS_COVERAGE_GROUPS, PressCoverageGroupId, PressReference } from './press-coverage.content';
 import { PressPublicationMarkComponent } from './press-publication-mark.component';
@@ -9,7 +10,7 @@ import { PressPublicationMarkComponent } from './press-publication-mark.componen
 @Component({
   selector: 'app-press-page',
   standalone: true,
-  imports: [MatButtonModule, MatIconModule, AppChartSharedModule, PressPublicationMarkComponent],
+  imports: [MatButtonModule, MatIconModule, AppChartSharedModule, PressPublicationMarkComponent, SummaryDisclosureComponent],
   templateUrl: './press-page.component.html',
   styleUrls: ['./press-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

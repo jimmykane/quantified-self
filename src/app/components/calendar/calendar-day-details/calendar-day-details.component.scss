@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '@angular/material' as mat;
 @use '../calendar-day-presentation' as day;
 
@@ -161,9 +163,9 @@ a.calendar-day-entry-item .calendar-day-entry-title {
 
 .calendar-day-item-meta {
   align-self: center;
-  width: 20px;
-  height: 20px;
-  font-size: 20px;
+  width: var(--qs-icon-size-lg);
+  height: var(--qs-icon-size-lg);
+  font-size: var(--qs-icon-size-lg);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -180,7 +182,7 @@ mat-action-list {
 
 .calendar-day-event-supporting {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   overflow: visible;
   white-space: normal;
 }
@@ -196,7 +198,7 @@ mat-action-list {
   letter-spacing: 0;
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .calendar-day-details-content {
     padding: var(--space-3);
   }

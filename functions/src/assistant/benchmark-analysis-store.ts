@@ -7,7 +7,7 @@ import {
   BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '../../../shared/benchmark-analysis';
 import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
-import { DataDistance, DataGNSSDistance, DataRRRMSSD } from '@sports-alliance/sports-lib/metrics';
+import { benchmarkSourceDigest, validateBenchmarkTotals } from '../events/benchmark-evidence-store';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { finalizeAssistantQuotaReservationInTransaction, type AssistantQuotaReservation } from './quota';
 
@@ -16,12 +16,15 @@ const RECEIPT_RETENTION_MS = 7 * 86_400_000;
 interface Receipt { id: string; fingerprint: string; createdAtMs: number; status: 'running' | 'done' | 'failed'; }
 
 const receiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), status: z.enum(['running', 'done', 'failed']) });
-const pendingSchema = z.strictObject({ id: z.string(), token: z.string(), startedAtMs: z.number(), eventCreatedAt: z.number(), sourceRevision: z.number().int().nonnegative() });
+
+const pendingSchema = z.strictObject({ id: z.string(), token: z.string(), startedAtMs: z.number(), eventCreatedAt: z.number(), sourceRevision: z.number().int().nonnegative(),
+  sourceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional() });
+
 const stateSchema = z.object({ result: benchmarkSavedAnalysisSchema.nullable(), pending: pendingSchema.nullable(), receipts: z.array(receiptSchema), eventCreatedAt: z.number() });
 
 interface State {
   result: BenchmarkSavedAnalysis | null;
-  pending: { id: string; token: string; startedAtMs: number; eventCreatedAt: number; sourceRevision: number } | null;
+  pending: z.infer<typeof pendingSchema> | null;
   receipts: Receipt[];
 }
 
@@ -32,30 +35,15 @@ export interface BenchmarkAnalysisStore {
   finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: null): Promise<void>;
 }
 
-function requireActive(state: State, request: BenchmarkAnalysisRequest, token: string, eventCreatedAt: number, now: number): void {
+function requireActive(state: State, request: BenchmarkAnalysisRequest, token: string, eventCreatedAt: number, now: number, sourceDigest: string): void {
   if (state.pending?.id !== request.requestId || state.pending.token !== token || state.pending.eventCreatedAt !== eventCreatedAt || state.pending.sourceRevision !== request.sourceRevision
+    || (state.pending.sourceDigest !== undefined && state.pending.sourceDigest !== sourceDigest)
     || now - state.pending.startedAtMs >= BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Analysis expired. Generate again.');
-}
-
-function validateTotals(request: BenchmarkAnalysisRequest, snapshots: FirebaseFirestore.DocumentSnapshot[]): void {
-  for (const type of [DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type]) {
-    const metric = request.evidence.metrics.find(item => item.type === type);
-
-    if (!metric) continue;
-    snapshots.forEach((snapshot, device) => {
-      const stored = z.number().finite().safeParse(snapshot.data()?.stats?.[type]).data;
-      const submitted = metric.values[device];
-
-      if (stored !== undefined && (submitted === null || Math.abs(stored - submitted) > 0.01)) {
-        throw new HttpsError('failed-precondition', 'Recorded totals changed. Reload the comparison.');
-      }
-    });
-  }
 }
 
 export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now): BenchmarkAnalysisStore {
   async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
-    action: (state: State, eventCreatedAt: number, now: number) => { value: T; write?: boolean },
+    action: (state: State, eventCreatedAt: number, now: number, sourceDigest: string) => { value: T; write?: boolean },
     beforeWrite?: (database: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>): Promise<T> {
     const database = db();
     const event = database.doc(`users/${uid}/events/${request.eventId}`);
@@ -79,14 +67,23 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         throw new HttpsError('failed-precondition', 'The selected comparison changed or is unavailable. Reload the recordings.');
       }
 
-      validateTotals(request, activities);
+      let sourceDigest: string;
+
+      try { sourceDigest = benchmarkSourceDigest(source); }
+      catch { throw new HttpsError('failed-precondition', 'The comparison source cannot be verified. Reload the recordings.'); }
+
+      if (request.sourceDigest !== undefined && request.sourceDigest !== sourceDigest) {
+        throw new HttpsError('failed-precondition', 'The comparison source changed. Reload the recordings.');
+      }
+
+      validateBenchmarkTotals(request, activities);
       const previous = stateSnapshot.exists ? stateSchema.parse(stateSnapshot.data()) : undefined;
 
       const state: State = previous?.eventCreatedAt === eventCreatedAt ? {
         result: previous.result, pending: previous.pending, receipts: previous.receipts.filter(item => item.createdAtMs > now - RECEIPT_RETENTION_MS),
       } : { result: null, pending: null, receipts: [] };
 
-      const result = action(state, eventCreatedAt, now);
+      const result = action(state, eventCreatedAt, now, sourceDigest);
 
       if (result.write) {
         const value = { ...state, eventCreatedAt, updatedAt: Timestamp.fromMillis(now) };
@@ -104,7 +101,7 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
   }
 
   return {
-    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, eventCreatedAt, now) => {
+    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
       const fingerprint = createHash('sha256').update(JSON.stringify(request)).digest('hex');
       const receipt = state.receipts.find(item => item.id === request.requestId);
 
@@ -121,24 +118,29 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
           { reason: BENCHMARK_TERMINAL_RECEIPT_REASON });
       }
 
-      if (state.pending && state.pending.sourceRevision === request.sourceRevision && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Another analysis is generating.');
+      if (state.pending && state.pending.sourceRevision === request.sourceRevision
+        && (state.pending.sourceDigest === undefined || state.pending.sourceDigest === sourceDigest)
+        && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Another analysis is generating.');
 
       if (state.receipts.length >= 128) throw new HttpsError('resource-exhausted', 'Too many recent analyses. Try again later.');
       const token = randomUUID();
-      state.pending = { id: request.requestId, token, startedAtMs: now, eventCreatedAt, sourceRevision: request.sourceRevision };
+      state.pending = { id: request.requestId, token, startedAtMs: now, eventCreatedAt, sourceRevision: request.sourceRevision, sourceDigest };
       state.receipts.push({ id: request.requestId, fingerprint, createdAtMs: now, status: 'running' });
 
       return { value: { token, eventCreatedAt, fingerprint }, write: true };
     }),
-    assertActive: (uid, request, token) => transaction(uid, request, (state, eventCreatedAt, now) => {
-      requireActive(state, request, token, eventCreatedAt, now);
+    assertActive: (uid, request, token) => transaction(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
+      requireActive(state, request, token, eventCreatedAt, now, sourceDigest);
 
       return { value: undefined };
     }),
-    finish: (uid, request, token, response, reservation?: AssistantQuotaReservation) => transaction(uid, request, (state, eventCreatedAt, now) => {
+    finish: (uid, request, token, response, reservation?: AssistantQuotaReservation) => transaction(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
       if (response && (!reservation || reservation.userID !== uid)) throw new HttpsError('internal', 'Analysis allowance is unavailable.');
 
-      requireActive(state, request, token, eventCreatedAt, now);
+      requireActive(state, request, token, eventCreatedAt, now, sourceDigest);
+
+      if (response && response.sourceDigest !== request.sourceDigest) throw new HttpsError('internal', 'Analysis source verification is unavailable.');
+
       const receipt = state.receipts.find(item => item.id === request.requestId);
 
       if (!receipt) throw new HttpsError('aborted', 'Analysis expired.');

@@ -5,40 +5,40 @@
 :host { display: block; min-width: 0; }
 :host([hidden]) { display: none; }
 
-.health-overview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.health-overview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
 .health-overview-heading h2 { font: var(--mat-sys-title-large); font-weight: 600; margin: 0; }
 .health-overview-heading p, .health-overview-empty {
   @include typography.supporting-text;
 }
-.health-overview-caption { display: flex; align-items: center; gap: 0.5rem; }
+.health-overview-caption { display: flex; align-items: center; gap: var(--space-2); }
 .health-overview-save-status { display: flex; align-items: center; width: 16px; height: 16px; flex: 0 0 16px; }
-mat-chip-listbox { display: block; margin-bottom: 1rem; }
-.health-overview-highlights { margin-bottom: 1rem; }
-.health-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1rem; }
+mat-chip-listbox { display: block; margin-bottom: var(--space-4); }
+.health-overview-highlights { margin-bottom: var(--space-4); }
+.health-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--space-4); }
 .health-overview-card {
   min-width: 0;
-  --health-overview-card-inset: 1rem;
+  --health-overview-card-inset: var(--space-4);
   --health-overview-plot-height: 220px;
   --qs-dashboard-chart-content-inset: var(--health-overview-card-inset);
 }
 .health-overview-card[hidden] { display: none; }
 mat-card-header { padding: var(--health-overview-card-inset) var(--health-overview-card-inset) 0; }
-mat-card-title { display: flex; align-items: center; gap: 0.5rem; font: var(--mat-sys-title-medium); min-width: 0; }
+mat-card-title { display: flex; align-items: center; gap: var(--space-2); font: var(--mat-sys-title-medium); min-width: 0; }
 mat-card-title span { overflow-wrap: anywhere; }
 mat-card-title mat-icon { flex: 0 0 24px; color: var(--mat-sys-primary); }
-mat-card-content { flex: 1; min-width: 0; padding: 0.5rem 0 0; }
-mat-card-actions { padding: 0.5rem var(--health-overview-card-inset); }
+mat-card-content { flex: 1; min-width: 0; padding: var(--space-2) 0 0; }
+mat-card-actions { padding: var(--space-2) var(--health-overview-card-inset); }
 mat-card-actions button { padding-inline: 0; min-height: 44px; }
-.health-overview-empty { grid-column: 1 / -1; padding-block: 1rem; }
-.health-category-browse { margin-top: 1.25rem; }
-.health-category-browse h3 { font: var(--mat-sys-title-small); margin: 0 0 0.5rem; }
-.health-category-links { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
-.health-category-link-content { display: flex; align-items: center; justify-content: center; gap: 0.5rem; white-space: normal; }
+.health-overview-empty { grid-column: 1 / -1; padding-block: var(--space-4); }
+.health-category-browse { margin-top: var(--space-5); }
+.health-category-browse h3 { font: var(--mat-sys-title-small); margin: 0 0 var(--space-2); }
+.health-category-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.health-category-link-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); white-space: normal; }
 .health-category-link-content mat-icon { flex: 0 0 20px; @include icons.size(var(--qs-icon-size-lg)); }
 .health-category-count { color: var(--mat-sys-on-surface-variant); font-family: var(--qs-font-numeric); }
 
 @media (max-width: 980px) { .health-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
-  .health-overview-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 0.75rem; }
-  .health-overview-card { --health-overview-card-inset: 0.75rem; --health-overview-plot-height: 200px; }
+  .health-overview-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: var(--space-3); }
+  .health-overview-card { --health-overview-card-inset: var(--space-3); --health-overview-plot-height: 200px; }
 }

@@ -4,7 +4,7 @@
 
 :host {
   display: block;
-  margin-top: 1rem;
+  margin-top: var(--space-4);
   touch-action: pan-y;
   user-select: none;
 }
@@ -12,7 +12,7 @@
 .dashboard-preview {
   container-type: inline-size;
   overflow: hidden;
-  @include surfaces.panel-surface(18px, var(--mat-sys-surface-container-lowest));
+  @include surfaces.panel-surface(var(--qs-glass-panel-radius), var(--mat-sys-surface-container-lowest));
 }
 
 .dashboard-preview__header,
@@ -23,13 +23,13 @@
 
 .dashboard-preview__header {
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 0.85rem;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 
   > div {
     display: grid;
-    gap: 0.15rem;
+    gap: var(--space-0-5);
   }
 
   strong {
@@ -41,7 +41,7 @@
 .dashboard-preview__arrange {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.72rem;
 
@@ -52,8 +52,8 @@
 
 .dashboard-preview__tiles {
   display: grid;
-  gap: 0.45rem;
-  padding: 0.55rem;
+  gap: var(--space-2);
+  padding: var(--space-2);
   background: var(--mat-sys-surface-container-low);
 }
 
@@ -67,17 +67,17 @@
 }
 
 .dashboard-preview__handle {
-  width: 16px;
-  height: 16px;
-  margin-left: 0.3rem;
+  width: var(--qs-icon-size-sm);
+  height: var(--qs-icon-size-sm);
+  margin-left: var(--space-1);
   color: var(--mat-sys-outline);
-  font-size: 16px;
+  font-size: var(--qs-icon-size-sm);
 }
 
 .dashboard-preview__detail-tiles {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.45rem;
+  gap: var(--space-2);
 }
 
 .dashboard-preview__detail-tile {
@@ -93,9 +93,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 0 0.45rem 0 0.6rem;
+  padding: 0 var(--space-2) 0 var(--space-2);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.7rem;
@@ -104,7 +104,7 @@
   span {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--space-1);
     min-width: 0;
   }
 
@@ -212,15 +212,15 @@
 
 .dashboard-preview__types {
   justify-content: space-around;
-  gap: 0.35rem;
-  padding: 0.65rem 0.5rem;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
   border-top: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
 
   span {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
+    gap: var(--space-1);
     font-size: 0.67rem;
     font-weight: 550;
   }

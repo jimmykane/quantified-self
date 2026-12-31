@@ -1,8 +1,11 @@
-import { DataAltitude, DataLatitudeDegrees, DataLongitudeDegrees, DataSpeed } from '@sports-alliance/sports-lib/metrics';
+import { z } from 'zod';
+import type { ActivityInterface } from '@sports-alliance/sports-lib';
+import { DataAltitude, DataHeartRate, DataLatitudeDegrees, DataLongitudeDegrees, DataSpeed } from '@sports-alliance/sports-lib/metrics';
 import {
   BENCHMARK_ANALYSIS_MAX_DEVICES, BENCHMARK_ANALYSIS_MAX_FINDINGS, BENCHMARK_GPS_METRIC, BENCHMARK_METRIC_TYPES, BENCHMARK_TOTAL_METRICS,
   type BenchmarkEvidence, type BenchmarkFinding, type BenchmarkMetric, type BenchmarkPair, type BenchmarkAlignment,
 } from './benchmark-analysis';
+import { detectBenchmarkQualityIssues } from './benchmark-quality';
 
 export interface BenchmarkRecording {
   startMs: number;
@@ -12,6 +15,35 @@ export interface BenchmarkRecording {
   totals: Readonly<Record<string, number | null>>;
   quality: readonly { type: string; kind: 'dropout' | 'stuck' | 'cadence_lock'; startMs: number; duration: number }[];
 }
+
+const GROUP_RECORDING_STREAMS = new Set([...BENCHMARK_METRIC_TYPES, 'HeartRate', DataLatitudeDegrees.type, DataLongitudeDegrees.type]);
+const GROUP_QUALITY_STREAMS = new Set([...BENCHMARK_METRIC_TYPES, 'HeartRate']);
+
+export function toBenchmarkRecording(activity: ActivityInterface): BenchmarkRecording {
+  const streams = Object.fromEntries(activity.getAllStreams().filter(stream => GROUP_RECORDING_STREAMS.has(stream.type))
+    .map(stream => [stream.type, activity.getStreamData(stream.type)]));
+
+  if (streams['HeartRate'] && !streams[DataHeartRate.type]) streams[DataHeartRate.type] = streams['HeartRate'];
+
+  const totals = Object.fromEntries(BENCHMARK_TOTAL_METRICS.map(type => {
+    const stat = activity.getStat(type);
+    const value = stat && stat.getValue();
+
+    return [type, z.number().finite().safeParse(value).data ?? null];
+  }));
+
+  const quality = detectBenchmarkQualityIssues(activity, undefined, GROUP_QUALITY_STREAMS).filter(issue => issue.timestamp && issue.duration).map(issue => ({
+    type: issue.streamType === 'HeartRate' ? DataHeartRate.type : issue.streamType,
+    kind: issue.type, startMs: issue.timestamp!.getTime(), duration: issue.duration!,
+  }));
+
+  return { startMs: activity.startDate.getTime(), endMs: activity.endDate.getTime(),
+    indexAt: timeMs => activity.getDateIndex(new Date(timeMs)), streams, totals, quality };
+}
+
+export type BenchmarkPairWindow = BenchmarkPair & { from: number; to: number };
+
+export type BenchmarkMetricWindows = { type: BenchmarkMetric['type']; windows: BenchmarkPairWindow[] };
 
 type Finding = Omit<BenchmarkFinding, 'id'>;
 
@@ -148,7 +180,7 @@ function round(value: number | null): number | null {
 
 /** A bounded common-clock sample pass, shared by the app and synthetic model evaluations. */
 export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[], reference: number | null,
-  autoAlignTime: boolean): BenchmarkEvidence {
+  autoAlignTime: boolean, collectWindows?: (metric: BenchmarkMetricWindows) => void): BenchmarkEvidence {
   if (recordings.length < 2 || recordings.length > BENCHMARK_ANALYSIS_MAX_DEVICES
     || (reference !== null && (!Number.isInteger(reference) || reference < 0 || reference >= recordings.length))) {
     throw new Error('Choose between two and ten recordings.');
@@ -233,7 +265,7 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
         const to = Math.min(duration, (i + 1) * stepSeconds);
 
         for (const [index, pair] of window.entries()) {
-          if (reference !== null && pair.a !== reference && pair.b !== reference) continue;
+          if (!collectWindows && reference !== null && pair.a !== reference && pair.b !== reference) continue;
 
           const previous = strongestWindowByPair.get(index);
 
@@ -278,8 +310,18 @@ export function analyzeBenchmarkGroup(recordings: readonly BenchmarkRecording[],
       additional.push(pairFinding(type, best, [best.meanA, best.meanB], (gps ? best.mae <= 10 : isAgreement(best, best.meanA, best.meanB)) ? 'agreement' : 'difference'));
     }
 
+    if (collectWindows) {
+      collectWindows({ type, windows: [...strongestWindowByPair.values()].map(({ pair, from, to }) => {
+        const detail = pair.result(gps)!;
+
+        return { ...detail, from, to, mae: round(detail.mae)!, meanA: round(detail.meanA), meanB: round(detail.meanB),
+          bias: round(detail.bias), correlation: round(detail.correlation) };
+      }) });
+    }
+
     // A large steady difference cannot displace a qualifying localized difference on another pair.
     const strongestWindow = [...strongestWindowByPair.values()].flatMap(candidate => {
+      if (reference !== null && candidate.pair.a !== reference && candidate.pair.b !== reference) return [];
       const overall = validPairs.find(item => item.a === candidate.pair.a && item.b === candidate.pair.b);
 
       return overall && candidate.pair.mae > overall.mae * 1.5 ? [{ ...candidate, excess: candidate.pair.mae - overall.mae }] : [];

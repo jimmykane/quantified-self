@@ -21,7 +21,10 @@ let nextCalculationDetailsId = 0;
   templateUrl: './training-impact.component.html',
   styleUrls: ['./training-impact.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.training-impact-host--strip]': "variant() === 'strip'" },
+  host: {
+    '[class.training-impact-host--strip]': "variant() === 'strip'",
+    '[class.training-impact-host--summary]': "variant() === 'summary'",
+  },
 })
 export class TrainingImpactComponent {
   private readonly locale = inject(LOCALE_ID);

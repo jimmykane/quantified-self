@@ -36,7 +36,7 @@ h1 {
 }
 
 h2 {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   font: var(--mat-sys-headline-small);
   font-weight: 700;
   line-height: 1.1;
@@ -60,7 +60,7 @@ h2 {
 
 .section-heading {
   max-width: 46rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .section-heading p {
@@ -72,25 +72,25 @@ h2 {
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   grid-auto-rows: minmax(0, 1fr);
   align-items: stretch;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .integration-card {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-height: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
 .feature-callout-card {
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
 }
 
 .feature-callout-card mat-card-header {
   align-items: center;
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--space-2);
 }
 
 .feature-callout-card mat-card-content p {
@@ -103,7 +103,7 @@ h2 {
 .feature-callout-card mat-card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .feature-callout-icon {
@@ -116,7 +116,7 @@ h2 {
 
 .integration-card mat-card-header {
   align-items: center;
-  padding-bottom: 0.5rem;
+  padding-bottom: var(--space-2);
 }
 
 .integration-card mat-card-title {
@@ -127,7 +127,7 @@ h2 {
 .integration-card mat-card-content {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 0;
 }
 
@@ -142,7 +142,7 @@ h2 {
 }
 
 .integration-card ul {
-  padding-left: 1.2rem;
+  padding-left: var(--space-5);
 }
 
 .provider-avatar {
@@ -153,7 +153,7 @@ h2 {
 
 @media (max-width: 48rem) {
   .integrations-hub-page {
-    padding: 0.25rem 0.875rem 1.5rem;
+    padding: var(--space-1) var(--space-4) var(--space-6);
   }
 
   h1 {
@@ -166,7 +166,7 @@ h2 {
 
   .hero-section,
   .content-section {
-    padding: 1rem 0;
+    padding: var(--space-4) 0;
   }
 
   .hero-actions a {

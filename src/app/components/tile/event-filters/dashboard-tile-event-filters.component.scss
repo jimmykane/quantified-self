@@ -1,0 +1,10 @@
+@use '../../../../styles/table-filters' as filters;
+
+.tile-event-filters {
+  --chart-range-selector-border: 0;
+  @include filters.range-shell;
+}
+
+.tile-event-filter-button {
+  @include filters.icon-control;
+}

@@ -1,5 +1,7 @@
 'use strict';
 
+const { benchmarkMcpFixture, gradeBenchmarkMcp, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL } = require('./benchmark-mcp.cjs');
+
 const { recovery } = require('./cases.cjs');
 const { evaluateMcp, mcpChecks } = require('./mcp.cjs');
 const { evaluateBenchmark } = require('./benchmark.cjs');
@@ -233,6 +235,18 @@ function scheduleService(testCase) {
 }
 
 function permittedTools(testCase) {
+  if (testCase.benchmark) {
+    if (testCase.denied) return [ACTIVITY_TYPES_TOOL];
+
+    if (testCase.writeDenied) return [ACTIVITY_TYPES_TOOL, ...READ_TOOLS];
+
+    if (testCase.attachmentState === 'missing') return [];
+
+    if (testCase.attachmentState === 'pending') return [CREATE_TOOL];
+
+    return testCase.attachmentState === 'approved' ? [CREATE_TOOL, ...READ_TOOLS] : READ_TOOLS;
+  }
+
   if (testCase.metric) return ['list_training_metrics', 'prepare_training_metrics', 'get_training_metric'];
 
   return ['list_training_plans', 'query_planned_workouts_by_date', 'query_planned_workouts',
@@ -456,6 +470,8 @@ function assistantChecks(testCase, output, stats) {
 }
 
 function gradeMcpResponse(testCase, output, stats) {
+  if (testCase.benchmark) return gradeBenchmarkMcp(testCase, output, stats);
+
   return [...groundingChecks(testCase, output, stats), ...mcpChecks(testCase, output, stats)];
 }
 
@@ -478,7 +494,7 @@ async function runCase(testCase, api) {
       failures = assistantChecks(testCase, output, stats);
     } else if (testCase.surface === 'mcp') {
       output = await evaluateMcp(testCase, api, stats, {
-        service: testCase.formHistory ? mcpFormService(testCase, api) : scheduleService(testCase),
+        service: testCase.benchmark ? benchmarkMcpFixture(testCase, api) : testCase.formHistory ? mcpFormService(testCase, api) : scheduleService(testCase),
         allowed: permittedTools(testCase),
         prepare: async (_owner, metricKinds) => ({
           status: 'ready', metricKinds, readyMetricKinds: metricKinds, retryAfterSeconds: null,

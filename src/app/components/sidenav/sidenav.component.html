@@ -96,7 +96,7 @@
     [attr.aria-label]="supportLabel()">
     <mat-icon matListItemIcon aria-hidden="true" class="qs-app-badge qs-app-badge--small"
       [matBadge]="whatsNewService.unreadCount()" [matBadgeHidden]="whatsNewService.unreadCount() === 0"
-      matBadgeSize="small">help_outline</mat-icon>
+      matBadgeSize="medium">help_outline</mat-icon>
     <span matListItemTitle>Help &amp; support</span>
     <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ supportTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
   </button>
@@ -106,7 +106,7 @@
     </a>
     <a mat-menu-item routerLink="/releases" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
       <mat-icon class="qs-app-badge qs-app-badge--small" [matBadge]="whatsNewService.unreadCount()"
-        [matBadgeHidden]="whatsNewService.unreadCount() === 0" matBadgeSize="small" aria-hidden="true">campaign</mat-icon>
+        [matBadgeHidden]="whatsNewService.unreadCount() === 0" matBadgeSize="medium" aria-hidden="true">campaign</mat-icon>
       Release Notes
     </a>
     <a mat-menu-item aria-label="Contact Support" [href]="supportMailtoHref" (click)="selectionFeedback()">

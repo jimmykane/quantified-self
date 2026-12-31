@@ -1,6 +1,6 @@
-<main #assistantPage class="assistant-page">
+<main #assistantPage class="assistant-page qs-workspace-page" aria-labelledby="assistant-title">
   <div class="assistant-header">
-    <app-page-header title="Assistant" variant="compact">
+    <app-page-header title="Assistant" titleId="assistant-title" variant="compact">
       <div pageHeaderActions class="assistant-header-actions">
         <a mat-icon-button routerLink="/help" fragment="ai-insights" aria-label="Assistant help" matTooltip="Assistant help">
           <mat-icon>help_outline</mat-icon>
@@ -138,50 +138,32 @@
             }
 
             @if (message.evidence?.length) {
-              <details class="evidence-panel">
-                <summary>
-                  <mat-icon aria-hidden="true">verified</mat-icon>
-                  <span>Data used</span>
-                  <span class="evidence-count">{{ message.evidence?.length }}</span>
-                </summary>
-                <div class="evidence-list">
+              <app-summary-disclosure class="evidence-panel" [title]="'Data used · ' + message.evidence!.length"
+                [headingLevel]="4" [summaryId]="'assistant-evidence-' + message.id" [scopeKey]="message.id" [detailsAvailable]="true">
+                <div summaryDetails class="evidence-list">
                   @for (evidence of message.evidence; track $index) {
-                    <mat-card appearance="outlined" class="evidence-item">
-                      <mat-card-content>
-                        <header class="evidence-item-header">
-                          <span class="evidence-source-icon" aria-hidden="true">
-                            <mat-icon>database</mat-icon>
-                          </span>
-                          <span class="evidence-source-copy">
-                            <strong>{{ evidence.title }}</strong>
-                            <span>{{ evidence.summary }}</span>
-                          </span>
-                        </header>
-                        @if (evidence.facts.length) {
-                          <dl>
-                            @for (fact of evidence.facts; track fact.label) {
-                              <div>
-                                <dt>{{ fact.label }}</dt>
-                                <dd>{{ fact.value }}</dd>
-                              </div>
-                            }
-                          </dl>
-                        }
-                        @if (evidence.links.length) {
-                          <div class="evidence-links">
-                            @for (link of evidence.links; track link.url) {
-                              <a mat-button [href]="link.url" target="_blank" rel="noopener">
-                                <mat-icon>open_in_new</mat-icon>
-                                {{ link.label }}
-                              </a>
-                            }
-                          </div>
-                        }
-                      </mat-card-content>
-                    </mat-card>
+                    <app-compact-row class="evidence-item" [title]="evidence.title" [summary]="evidence.summary"
+                      [headingLevel]="4" icon="database" layout="stacked" density="compact">
+                      @if (evidence.facts.length) {
+                        <dl>
+                          @for (fact of evidence.facts; track fact.label) {
+                            <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+                          }
+                        </dl>
+                      }
+                      @if (evidence.links.length) {
+                        <div class="evidence-links">
+                          @for (link of evidence.links; track link.url) {
+                            <a mat-button [href]="link.url" target="_blank" rel="noopener">
+                              <mat-icon>open_in_new</mat-icon>{{ link.label }}
+                            </a>
+                          }
+                        </div>
+                      }
+                    </app-compact-row>
                   }
                 </div>
-              </details>
+              </app-summary-disclosure>
             }
           </article>
         }

@@ -9,8 +9,8 @@ describe('SummaryPrimaryInfoComponent layout styles', () => {
       'utf8',
     );
 
-    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, 24px);');
-    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, 12px);');
+    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, var(--space-6));');
+    expect(summaryStyles).toContain('padding-top: var(--summary-primary-info-padding-top, var(--space-3));');
   });
 
   it('bounds projected metrics and actions so summary content can wrap instead of overflowing', () => {
@@ -28,7 +28,8 @@ describe('SummaryPrimaryInfoComponent layout styles', () => {
     expect(summaryStyles).toContain('max-width: 100%;');
     expect(summaryStyles).toContain('flex: 1 1 360px;');
     expect(summaryStyles).toContain('@include bp.max-1024');
-    expect(summaryStyles).toContain('.summary-primary-info .identity-section {\n    flex: 0 1 auto;');
+    expect(summaryStyles).toContain('.summary-primary-info .identity-section {\n    flex: 1 1 180px;');
+    expect(summaryStyles).not.toContain('.summary-primary-info .summary-actions {\n    position: absolute;');
     expect(metricsStyles).toContain('flex-wrap: wrap;');
     expect(metricsStyles).toContain('min-width: 0;');
     expect(metricsStyles).toContain('text-overflow: ellipsis;');

@@ -1058,9 +1058,11 @@ contracts are unchanged; these are event-view calculations.
 
 Workspace page headers use the shared content and action slots, with wrapping context and subtitles at narrow widths.
 The Training scope picker keeps its accessible viewing announcement and saved shortcuts. Visually, the current
-sport and timeframe carry the scope. Activity table date navigation, sport/tag filtering, and compact selectors use
-the same outlined control height with grouped previous/range/next buttons. My Tracks keeps its direct date shortcuts
-and date range form, with 40px fine-pointer and 48px coarse-pointer targets and Material selected-state colours.
+sport and timeframe carry the scope. Activity tables, Dashboard charts, Health, Routes and Saved comparisons use
+one compact outlined control family, with 40px visible filter buttons and 48px touch targets. Date navigation groups
+use a single outer outline. The chart controls have a dedicated row at narrow widths so chart titles remain readable.
+My Tracks offers its existing calendar-week, calendar-month, rolling, year, all-date and custom-date choices in the shared date menu.
+Searchable sport, device and tag choices retain their full labels and searchable dialogs.
 Connections, Assistant, the Training plan library and saved-route detail use the shared page header.
 Material table headings use the secondary text colour and sentence case. Numeric activity, lap, swim-length, jump,
 dive, comparison, route and recorded Health readings are end-aligned with tabular figures. Identifier, source,
@@ -1111,7 +1113,7 @@ The header keeps action groups aligned to the inline end, wrapping together when
 from the header even in embedded browsers that deny native fullscreen. The fallback moves the live map into a full-window
 CDK overlay, preserving its camera and track controls, and restores the map on exit or Escape. Performance chart headers
 use readable Material title and body typography in Event Details while dashboard cards retain their compact treatment.
-Multi-metric intensity plots reserve enough height for recorded percentage badges and retain that height when metrics are hidden.
+Multi-metric intensity plots use compact bars and percentage badges, with a 280px plot for three recorded metrics across seven zones on phones. The plot retains enough height for every recorded badge when some metrics are hidden.
 Summary tabs preserve scrolling, category selection and touch targets.
 At tablet widths, activity details set `--summary-primary-info-metrics-order` to keep summary actions beside the
 identity and place the hero metrics below them, rather than creating a third header row.
@@ -2425,6 +2427,11 @@ The column header scrolls with the activity rows in this layout. An accepted pag
 into view and focuses the table region. Programmatic resets and restored list state keep their existing scroll/focus
 behavior. Dashboard, Calendar and other callers retain the bounded embedded table with its sticky header. Filtering,
 sorting, totals, row actions, pagination and saved preferences use the same component and code paths in both layouts.
+
+Period totals are a full-width inline disclosure below the activity table's scroll region, with time, distance and ascent
+visible while collapsed. Expanding displays the sport breakdown in the page flow with the same metrics and coverage.
+The disclosure uses all matching activities across paginator pages. Its width and vertical scrolling are independent
+of the activity columns, including when the embedded Dashboard table owns its own row scrolling.
 
 Saved comparisons and Routes follow the same vertical scrolling model. Their table shells grow with the rows,
 keep native horizontal overflow and let vertical wheel and touch gestures reach the page. Saved comparisons

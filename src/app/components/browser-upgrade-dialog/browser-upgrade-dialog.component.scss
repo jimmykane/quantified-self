@@ -8,5 +8,5 @@ mat-dialog-content p:last-child {
 
 mat-dialog-actions {
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }

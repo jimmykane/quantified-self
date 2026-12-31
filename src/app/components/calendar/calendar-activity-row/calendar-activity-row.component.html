@@ -1,6 +1,6 @@
 <ng-template #content>
   <app-activity-type-icon class="calendar-day-context-preview-icon" [activityType]="activity().activityType"
-    size="20px" aria-hidden="true" />
+    size="var(--qs-icon-size-lg)" aria-hidden="true" />
   <div class="calendar-day-context-preview-copy">
     <span class="calendar-day-context-preview-title">{{ activity().name }}</span>
     @if (activity().tags.length) {

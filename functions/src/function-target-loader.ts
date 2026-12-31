@@ -252,6 +252,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   generateDayWorkout: (): typeof import('./assistant/day-workout-callable') => module.require('./assistant/day-workout-callable'),
   // SAFETY: this owner module exports the callable target registered in the function manifest.
   generateBenchmarkAnalysis: () => module.require('./assistant/benchmark-analysis-callable') as FunctionModule,
+  prepareBenchmarkEvidence: (): typeof import('./events/benchmark-evidence-callable') => module.require('./events/benchmark-evidence-callable'),
   assistantChat: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
   cancelAssistantChat: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
   backfillActivitySyncRoute: (): typeof import('./activity-sync/backfill') => module.require('./activity-sync/backfill'),

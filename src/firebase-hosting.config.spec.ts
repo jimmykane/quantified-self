@@ -662,7 +662,7 @@ describe('Firebase Hosting configuration', () => {
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-31');
     // Inactivity policy extends the cutoff for new warnings and preserves existing notice deadlines.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-29');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-31');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
@@ -677,7 +677,7 @@ describe('Firebase Hosting configuration', () => {
     // Published 10.23.0 was created and updated on Nov 11; see docs/public-pricing-prerender.md.
     expect(sitemapLastmodForUrl(`${siteOrigin}/releases`)).toBe('2026-11-11');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/ai-insights`)).toBe('2026-12-22');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/features/mcp-server`)).toBe('2026-12-24');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/features/mcp-server`)).toBe('2026-12-31');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations`)).toBe('2026-09-02');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/garmin`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/suunto`)).toBe('2026-12-17');
@@ -764,9 +764,9 @@ describe('Firebase Hosting configuration', () => {
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-31');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-29');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-29');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2026-12-29');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-31');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-31');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2026-12-31');
   });
 
   it('keeps client-rendered routes out of the sitemap and noindexed at the hosting layer', () => {
@@ -888,7 +888,8 @@ describe('Firebase Hosting configuration', () => {
   it('keeps startup metrics hidden by default and outside the app root across bootstrap', () => {
     const indexHtml = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
 
-    expect(indexHtml).toMatch(/<app-root>[\s\S]*?class="qs-app-boot-screen qs-app-boot-screen--pending"[\s\S]*?<\/app-root>\s*<div class="qs-startup-metrics" hidden aria-hidden="true">/);
+    expect(indexHtml).toMatch(/<style>[^<]*\.qs-startup-metrics\s*\{\s*display:\s*none;\s*\}[^<]*<\/style>/);
+    expect(indexHtml).toMatch(/<app-root>[\s\S]*?class="qs-app-boot-screen qs-app-boot-screen--pending"[\s\S]*?<\/app-root>\s*<div class="qs-startup-metrics" aria-hidden="true">/);
     expect(indexHtml.match(/class="qs-startup-metric"/g)).toHaveLength(4);
   });
 

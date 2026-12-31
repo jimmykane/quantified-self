@@ -1178,17 +1178,14 @@ describe('TileChartComponent', () => {
   });
 
   it('should size the Calendar route action like other compact tile-header buttons', () => {
-    const stylePath = resolve(process.cwd(), 'src/app/components/tile/tile.abstract.css');
+    const stylePath = resolve(process.cwd(), 'src/app/components/tile/tile.abstract.scss');
     const styles = readFileSync(stylePath, 'utf8');
     const buttonRule = styles.match(/\.calendar-route-action,\s*\.drag-handle-indicator\s*\{([^}]*)\}/)?.[1];
-    const iconRule = styles.match(/\.calendar-route-action mat-icon,\s*\.drag-handle-indicator mat-icon\s*\{([^}]*)\}/)?.[1];
+    const filters = readFileSync(resolve(process.cwd(), 'src/styles/_table-filters.scss'), 'utf8');
 
-    expect(buttonRule).toContain('width: 24px;');
-    expect(buttonRule).toContain('height: 24px;');
-    expect(buttonRule).toContain('--mat-icon-button-state-layer-size: 24px;');
-    expect(iconRule).toContain('width: var(--qs-icon-size-md);');
-    expect(iconRule).toContain('height: var(--qs-icon-size-md);');
-    expect(iconRule).toContain('font-size: var(--qs-icon-size-md);');
+    expect(buttonRule).toContain('@include filters.icon-control;');
+    expect(filters).toContain('--mat-icon-button-touch-target-size: var(--qs-filter-hit-size);');
+    expect(filters).toContain('font-size: var(--qs-icon-size-md);');
   });
 
   it('should render a visible drag handle button for desktop drag mode', () => {
@@ -1199,7 +1196,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should provide the shared loading overlay offset from tile styles', () => {
-    const stylePath = resolve(process.cwd(), 'src/app/components/tile/tile.abstract.css');
+    const stylePath = resolve(process.cwd(), 'src/app/components/tile/tile.abstract.scss');
     const styles = readFileSync(stylePath, 'utf8');
 
     expect(styles).toContain('.tile-has-header-controls {');
@@ -1209,6 +1206,6 @@ describe('TileChartComponent', () => {
     expect(styles).toContain('z-index: 20;');
     expect(styles).toContain('.tile-has-stacked-mobile-controls {');
     expect(styles).toContain('--tile-header-controls-height: 48px;');
-    expect(styles).toContain('--power-curve-mobile-header-reserve-right: 214px;');
+    expect(styles).toContain('--qs-chart-header-action-reserve: 0px;');
   });
 });

@@ -182,7 +182,7 @@
             @let summary = section.id === 'notifications' ? notificationPanel()?.summary() : sectionSummaries()[section.id];
             {{ summary || section.description }}
             @if (section.scope && saveStates[section.scope].dirty) {
-              <small>{{ saveStates[section.scope].error || 'Unsaved changes' }}</small>
+              <small [class.settings-save-status--error]="!!saveStates[section.scope].error">{{ saveStates[section.scope].error || 'Unsaved changes' }}</small>
             }
           </span>
           <button mat-button type="button" class="settings-manage" [id]="'settings-' + section.id + '-title'"
@@ -205,7 +205,7 @@
         }
       </ng-template>
       <ng-template #saveStatus let-state="state">
-        <span class="settings-save-status" [class.settings-save-status--error]="!!state.error"
+        <span class="settings-save-status" [class.settings-save-status--error]="!!state.error || state.invalid"
           [attr.role]="state.error ? 'alert' : 'status'" [attr.aria-live]="state.error ? 'assertive' : 'polite'">
           @if (state.saving) { Saving changes… }
           @else if (state.error) { {{ state.error }} }
@@ -218,7 +218,7 @@
         <ng-template #trainingLoadSettings>
           <div class="settings-panel-body">
             @defer (when activeSection === 'training') {
-              <app-training-load-settings [uid]="user.uid" [unitSettings]="user.settings.unitSettings"></app-training-load-settings>
+              <app-training-load-settings [uid]="user.uid" [unitSettings]="user.settings?.unitSettings ?? undefined"></app-training-load-settings>
             } @placeholder {
               <p class="settings-section-loading" role="status">Loading training load settings…</p>
             } @error {
@@ -242,14 +242,14 @@
         <ng-template #dashboardSettings>
           <div class="settings-panel-body">
 
-            <app-activity-types-multi-select class="settings-sport-picker" label="Exclude Ascent for Sport Types"
+            <app-activity-types-multi-select [compactField]="false" label="Exclude Ascent for Sport Types"
               emptyLabel="None excluded" [selectedActivityTypes]="userSettingsFormGroup.get('removeAscentForActivitiesSummaries').value"
               [lockedActivityTypes]="mandatoryAscentExclusions" lockedOptionDescription="Required exclusion"
               hint="Ascent data will be hidden for these activities in summaries. Required exclusions stay selected."
               [disabled]="isDeleting"
               (selectedActivityTypesChange)="changeElevationExclusions('ascent', $event)"></app-activity-types-multi-select>
 
-            <app-activity-types-multi-select class="settings-sport-picker" label="Exclude Descent for Sport Types"
+            <app-activity-types-multi-select [compactField]="false" label="Exclude Descent for Sport Types"
               emptyLabel="None excluded" [selectedActivityTypes]="userSettingsFormGroup.get('removeDescentForActivitiesSummaries').value"
               [lockedActivityTypes]="mandatoryDescentExclusions" lockedOptionDescription="Required exclusion"
               hint="Descent data will be hidden for these activities in summaries. Required exclusions stay selected."
@@ -371,23 +371,23 @@
 
             <div class="settings-slider-grid">
               <div class="settings-slider-block">
-                <p>Line Width</p>
+                <p>Line Width <output>{{ userSettingsFormGroup.get('chartStrokeWidth').value }} px</output></p>
                 <mat-slider [max]="10" [min]="0.5" [step]="0.5" discrete>
-                  <input matSliderThumb formControlName="chartStrokeWidth" (valueChange)="onPreferenceChange()">
+                  <input matSliderThumb aria-label="Chart line width in pixels" formControlName="chartStrokeWidth" (valueChange)="onPreferenceChange()">
                 </mat-slider>
-                <div class="settings-toggle-block">
-                  <label [for]="patterns.buttonId">Distinct line patterns</label>
-                  <mat-slide-toggle #patterns aria-label="Distinct line patterns" formControlName="useDistinctComparisonLinePatterns"
-                    matTooltip="Use solid, dashed, dotted, and dash-dot device lines in merged and benchmark charts. Off by default."
-                    (change)="onDistinctLinePatternsChange($event.checked)" />
-                </div>
               </div>
               <div class="settings-slider-block">
-                <p>Fill Intensity</p>
+                <p>Fill Opacity <output>{{ userSettingsFormGroup.get('chartFillOpacity').value | percent:'1.0-0' }}</output></p>
                 <mat-slider [max]="1" [min]="0" [step]="0.1" discrete>
-                  <input matSliderThumb formControlName="chartFillOpacity" (valueChange)="onPreferenceChange()">
+                  <input matSliderThumb aria-label="Chart fill opacity" formControlName="chartFillOpacity" (valueChange)="onPreferenceChange()">
                 </mat-slider>
               </div>
+            </div>
+            <div class="settings-toggle-block">
+              <label [for]="patterns.buttonId">Distinct line patterns</label>
+              <mat-slide-toggle #patterns aria-label="Distinct line patterns" formControlName="useDistinctComparisonLinePatterns"
+                matTooltip="Use solid, dashed, dotted, and dash-dot device lines in merged and benchmark charts. Off by default."
+                (change)="onDistinctLinePatternsChange($event.checked)" />
             </div>
             <mat-divider></mat-divider>
             <h3 class="settings-subsection-title">Chart watermark</h3>

@@ -11,15 +11,15 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  padding: 24px;
-  padding-inline: var(--summary-primary-info-padding-inline, 24px);
-  padding-top: var(--summary-primary-info-padding-top, 24px);
-  padding-bottom: var(--summary-primary-info-padding-bottom, 24px);
+  padding: var(--space-6);
+  padding-inline: var(--summary-primary-info-padding-inline, var(--space-6));
+  padding-top: var(--summary-primary-info-padding-top, var(--space-6));
+  padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-6));
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  gap: 20px;
+  gap: var(--space-5);
   font-family: 'Inter', sans-serif;
   line-height: 1.25;
 }
@@ -27,7 +27,7 @@
 .identity-section {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: var(--space-5);
   max-width: 100%;
   min-width: 0;
   flex: 1 1 240px;
@@ -42,13 +42,13 @@
   align-items: center;
   justify-content: center;
   background: var(--mat-sys-surface-container-high);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   color: var(--mat-sys-primary);
 }
 
 .activity-icon-container--clickable {
   cursor: pointer;
-  transition: transform 0.2s ease;
+  transition: transform var(--motion-duration-medium) ease;
 }
 
 .activity-icon-container--clickable:hover {
@@ -69,24 +69,6 @@
   right: -4px;
 }
 
-.summary-icon-badge .privacy-mini-wrapper {
-  background: var(--mat-sys-surface);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.summary-icon-badge .privacy-mini-wrapper ::ng-deep mat-icon {
-  font-size: var(--qs-icon-size-xs);
-  width: var(--qs-icon-size-xs);
-  height: var(--qs-icon-size-xs);
-  line-height: var(--qs-icon-size-xs);
-}
-
 .summary-icon-badge:empty {
   display: none;
 }
@@ -94,7 +76,7 @@
 .text-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 100%;
   min-width: 0;
 }
@@ -103,7 +85,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
   color: var(--mat-sys-on-surface);
   font-size: 1.1rem;
@@ -128,7 +110,7 @@
 .chips-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   max-width: 100%;
   min-width: 0;
@@ -141,9 +123,9 @@
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-  padding: 2px 10px;
+  padding: var(--space-0-5) var(--space-3);
   min-height: 22px;
-  border-radius: 20px;
+  border-radius: var(--qs-glass-panel-radius);
   font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -156,7 +138,7 @@
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   text-transform: uppercase;
-  padding-inline: 12px;
+  padding-inline: var(--space-3);
   width: max-content;
   max-width: 100%;
   flex: 0 0 auto;
@@ -168,7 +150,7 @@
   align-self: stretch;
   background: var(--mat-sys-outline-variant);
   opacity: 0.5;
-  margin: 8px 0;
+  margin: var(--space-2) 0;
   flex: 0 0 auto;
 }
 
@@ -194,26 +176,25 @@ app-hero-metrics {
 }
 
 .summary-primary-info--force-mobile {
-  flex-direction: column;
   position: relative;
-  padding: 12px;
-  padding-inline: var(--summary-primary-info-padding-inline, 12px);
-  padding-top: var(--summary-primary-info-padding-top, 12px);
-  padding-bottom: var(--summary-primary-info-padding-bottom, 12px);
-  gap: 12px;
-  align-items: stretch;
+  padding: var(--space-3);
+  padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
+  padding-top: var(--summary-primary-info-padding-top, var(--space-3));
+  padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
+  gap: var(--space-3);
+  align-items: flex-start;
 }
 
 .summary-primary-info--force-mobile .identity-section {
-  flex: 0 1 auto;
-  gap: 12px;
+  flex: 1 1 180px;
+  gap: var(--space-3);
   padding-right: 0px;
 }
 
 .summary-primary-info--force-mobile .activity-icon-container {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
 }
 
@@ -235,28 +216,23 @@ app-hero-metrics {
 }
 
 .summary-primary-info--force-mobile app-hero-metrics {
+  flex-basis: 100%;
+  order: 1;
   width: 100%;
   justify-content: space-evenly;
-  padding: var(--qs-hero-metrics-padding, 12px);
-  padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 12px));
-  padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, 12px));
+  padding: var(--qs-hero-metrics-padding, var(--space-3));
+  padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
+  padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-3)));
   border-radius: var(--radius-md);
-  gap: 16px;
-  margin: 0;
-}
-
-.summary-primary-info--force-mobile .summary-actions {
-  position: absolute;
-  top: 12px;
-  right: var(--summary-primary-info-padding-inline, 12px);
+  gap: var(--space-4);
   margin: 0;
 }
 
 @include bp.max-900 {
   app-hero-metrics {
-    gap: 16px;
-    padding: var(--qs-hero-metrics-padding, 0 10px);
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 10px));
+    gap: var(--space-4);
+    padding: var(--qs-hero-metrics-padding, 0 var(--space-3));
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
   }
 }
 
@@ -276,26 +252,26 @@ app-hero-metrics {
 
 @include bp.max-768 {
   .summary-primary-info {
-    flex-direction: column;
     position: relative;
-    padding: 12px;
-    padding-inline: var(--summary-primary-info-padding-inline, 12px);
-    padding-top: var(--summary-primary-info-padding-top, 12px);
-    padding-bottom: var(--summary-primary-info-padding-bottom, 12px);
-    gap: 16px;
-    align-items: stretch;
+    padding: var(--space-3);
+    padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
+    padding-top: var(--summary-primary-info-padding-top, var(--space-3));
+    padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
+    gap: var(--space-4);
+    align-items: flex-start;
   }
 
+  // Let the action group wrap onto its own row when the identity and touch targets cannot fit together.
   .summary-primary-info .identity-section {
-    flex: 0 1 auto;
-    gap: 12px;
+    flex: 1 1 180px;
+    gap: var(--space-3);
     padding-right: 0px;
   }
 
   .summary-primary-info .activity-icon-container {
     width: 48px;
     height: 48px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     flex-shrink: 0;
   }
 
@@ -317,31 +293,26 @@ app-hero-metrics {
   }
 
   .summary-primary-info app-hero-metrics {
+    order: 1;
     width: 100%;
     justify-content: space-evenly;
-    padding: var(--qs-hero-metrics-padding, 16px);
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 16px));
-    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, 16px));
+    padding: var(--qs-hero-metrics-padding, var(--space-4));
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-4)));
+    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-4)));
     border-radius: var(--radius-md);
-    gap: 20px;
+    gap: var(--space-5);
     margin: 0;
   }
 
-  .summary-primary-info .summary-actions {
-    position: absolute;
-    top: 12px;
-    right: var(--summary-primary-info-padding-inline, 12px);
-    margin: 0;
-  }
 }
 
 @include bp.max-480 {
   .summary-primary-info {
-    padding: 12px;
-    padding-inline: var(--summary-primary-info-padding-inline, 12px);
-    padding-top: var(--summary-primary-info-padding-top, 12px);
-    padding-bottom: var(--summary-primary-info-padding-bottom, 12px);
-    gap: 12px;
+    padding: var(--space-3);
+    padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
+    padding-top: var(--summary-primary-info-padding-top, var(--space-3));
+    padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
+    gap: var(--space-3);
   }
 
   .summary-primary-info .identity-section {
@@ -349,9 +320,9 @@ app-hero-metrics {
   }
 
   .summary-primary-info app-hero-metrics {
-    padding: var(--qs-hero-metrics-padding, 12px);
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, 12px));
-    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, 12px));
-    gap: 16px;
+    padding: var(--qs-hero-metrics-padding, var(--space-3));
+    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
+    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-3)));
+    gap: var(--space-4);
   }
 }

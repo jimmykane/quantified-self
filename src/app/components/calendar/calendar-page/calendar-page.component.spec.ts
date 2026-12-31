@@ -34,6 +34,7 @@ import { CalendarDayDetailsNavigationService } from '../../../services/calendar-
 import { TrainingPlansService, type CurrentTrainingScheduleV1 } from '../../../services/training-plans.service';
 import { ActivityRangeTableSectionComponent } from '../../event-table/activity-range-table-section.component';
 import { CalendarPageComponent } from './calendar-page.component';
+import { formatActivityCalendarDateParam } from '../../../helpers/activity-calendar.helper';
 import { TrainingImpactService } from '../../../services/training-impact.service';
 import { LoggerService } from '../../../services/logger.service';
 import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
@@ -433,6 +434,13 @@ describe('CalendarPageComponent', () => {
     });
     expect(fixture.componentInstance.timelineNoteRange()).toEqual({ startDate: '2026-08-03', endDate: '2026-08-03' });
     expect(fixture.nativeElement.querySelector('app-activity-range-table-section')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calendar-period-navigation [aria-label="Go to today"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calendar-selected-day.qs-glass-card-panel')).toBeNull();
+    const todayAction = fixture.debugElement.query(By.css('.calendar-day-toolbar button[aria-label="Go to today"]'));
+
+    todayAction.nativeElement.click();
+    expect(navigate).toHaveBeenCalledWith(['/calendar/day', formatActivityCalendarDateParam(new Date())]);
+    expect(haptics.selection).toHaveBeenCalledOnce();
   });
 
   it('keeps mode and period on Full day return, including browser Back and Forward', async () => {
@@ -673,16 +681,16 @@ describe('CalendarPageComponent', () => {
     }));
   });
 
-  it('provides compact and labeled Material actions for returning to today', () => {
+  it('keeps the Today action in the period toolbar to leave period navigation centered', () => {
     const fixture = TestBed.createComponent(CalendarPageComponent);
     fixture.detectChanges();
 
-    const desktopButton = fixture.nativeElement.querySelector('.calendar-today-button--desktop');
-    const mobileButton = fixture.nativeElement.querySelector('.calendar-today-button--mobile');
+    const today = fixture.nativeElement.querySelector('.calendar-page-header button[aria-label="Go to today"]');
 
-    expect(desktopButton?.textContent).toContain('Today');
-    expect(mobileButton?.getAttribute('aria-label')).toBe('Go to today');
-    expect(mobileButton?.querySelector('mat-icon')?.textContent).toContain('today');
+    expect(today?.textContent).toContain('Today');
+    expect(today?.querySelector('mat-icon')?.textContent).toContain('today');
+    expect(fixture.nativeElement.querySelector('.calendar-period-navigation [aria-label="Go to today"]')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('button[aria-label="Go to today"]')).toHaveLength(1);
   });
 
   it('selects an activity day inline and updates the linkable route date', async () => {

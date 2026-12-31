@@ -16,7 +16,7 @@
 
 .chart-intro {
   flex: 0 0 auto;
-  padding: 0 2px 2px 0;
+  padding: 0 var(--space-0-5) var(--space-0-5) 0;
   text-align: right;
 }
 
@@ -59,8 +59,8 @@
 @media (pointer: coarse) {
   .intensity-metrics-trigger { min-height: var(--qs-tap-min); }
 }
-.intensity-metric-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 20px; padding-bottom: 4px; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
-.intensity-metric-key { display: inline-flex; align-items: center; gap: 6px; }
-.intensity-metric-swatch { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; }
-.intensity-metrics-empty { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; padding: 8px; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
-.intensity-metrics-save-error { margin: 0 0 4px; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
+.intensity-metric-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); min-height: 20px; padding-bottom: var(--space-1); font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
+.intensity-metric-key { display: inline-flex; align-items: center; gap: var(--space-2); }
+.intensity-metric-swatch { width: 8px; height: 8px; border-radius: var(--radius-circle); flex: 0 0 8px; }
+.intensity-metrics-empty { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; padding: var(--space-2); color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
+.intensity-metrics-save-error { margin: 0 0 var(--space-1); color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }

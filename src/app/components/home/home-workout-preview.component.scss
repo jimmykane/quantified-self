@@ -2,7 +2,7 @@
   container-type: inline-size;
   display: block;
   min-width: 0;
-  margin-top: 1rem;
+  margin-top: var(--space-4);
   touch-action: pan-y;
   user-select: none;
 }
@@ -11,22 +11,22 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 1fr;
-  gap: 1rem;
+  gap: var(--space-4);
 
   app-event-card-chart-panel {
     --event-chart-panel-height: 108px;
     box-sizing: border-box;
     display: block;
     height: 100%;
-    padding: 0.55rem 0.65rem 0.25rem;
+    padding: var(--space-2) var(--space-3) var(--space-1);
   }
 }
 
 .workout-preview__performance {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
 
   app-event-durability-curve,
   app-event-intensity-zones,
@@ -36,7 +36,7 @@
     box-sizing: border-box;
     display: block;
     min-width: 0;
-    padding: 0.55rem 0.65rem 0.35rem;
+    padding: var(--space-2) var(--space-3) var(--space-1);
   }
 
   app-event-durability-curve {

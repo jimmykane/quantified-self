@@ -14,7 +14,7 @@
   min-height: 0;
   min-width: 0;
   box-sizing: border-box;
-  padding: 8px var(--qs-dashboard-chart-outer-inset, 10px) 8px;
+  padding: var(--space-2) var(--qs-dashboard-chart-outer-inset, var(--space-3)) var(--space-2);
   overflow: hidden;
 }
 
@@ -29,14 +29,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 @mixin title-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;

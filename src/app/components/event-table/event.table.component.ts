@@ -39,7 +39,7 @@ import { ActivityInterface } from '@sports-alliance/sports-lib';
 import { Privacy } from '@sports-alliance/sports-lib';
 import { User } from '@sports-alliance/sports-lib';
 import { debounceTime, map } from 'rxjs/operators';
-import { BehaviorSubject, combineLatest, defer, firstValueFrom, race, Subject, Subscription } from 'rxjs';
+import { firstValueFrom, race, Subject, Subscription } from 'rxjs';
 import { rowsAnimation } from '../../animations/animations';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { AppUserService } from '../../services/app.user.service';
@@ -72,16 +72,6 @@ import { getTagLibraryActivityName } from '../../helpers/event-tag-library.helpe
 import { resolveEventDisplayName } from '../../helpers/event-display-name.helper';
 import { buildTrainingLogTotals, type TrainingLogSportTotal, type TrainingLogTotal } from '../../helpers/activity-training-log.helper';
 import { DataGradeAdjustedPaceAvg } from '@sports-alliance/sports-lib/metrics';
-
-interface ActivityTableTotalRow {
-  'Sport Total': TrainingLogTotal;
-  'Total Sport'?: string;
-  'Overall Total': boolean;
-  'Total Row ID': string;
-  Color: string;
-  Duration: string; Distance: string; Ascent: string;
-  'Total Coverage': Record<string, string>;
-}
 
 interface EventTableRowCacheEntry {
   event: EventRead;
@@ -166,13 +156,12 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   periodTotal: TrainingLogTotal | null = null;
   totalsExpanded = false;
   private static nextTotalsID = 0;
-  private readonly totalsID = `activity-totals-${EventTableComponent.nextTotalsID++}`;
-  sportTotalRowIDs = '';
-  totalSportColumn = 'Start Date';
-  private readonly totalRows = new BehaviorSubject<ActivityTableTotalRow[]>([]);
-  readonly renderedRows$ = defer(() => combineLatest([this.data.connect(), this.totalRows]).pipe(
-    map(([rows, totals]) => [...rows, ...totals]),
-  ));
+  readonly totalsDetailsID = `activity-totals-${EventTableComponent.nextTotalsID++}`;
+  readonly totalMetrics = [
+    { key: 'duration', label: 'Time' },
+    { key: 'distance', label: 'Distance' },
+    { key: 'ascent', label: 'Ascent' },
+  ] as const;
   readonly columnLabels: Record<string, string> = {
     'Start Date': 'Date', 'Activity Types': 'Activity', 'Average Speed': 'Pace / speed',
     [DataGradeAdjustedPaceAvg.type]: 'GAP', 'Average Heart Rate': 'Avg HR', 'Recovery Time': 'Recovery',
@@ -380,7 +369,6 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.sportTotals = [];
       this.periodTotal = null;
       this.totalsExpanded = false;
-      this.totalRows.next([]);
       this.mutationLoading.set(false);
     }
 
@@ -779,7 +767,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
    * Helper to handle cell clicks safely for strict templates
    */
   public onCellClick(event: Event, row: any, column: string): void {
-    if (row['Sport Total']) return;
+    if (!row) return;
 
     if (column === 'Checkbox') {
       event.preventDefault();
@@ -788,11 +776,8 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     }
   }
 
-  trackByEventId = (index: number, row: StatRowElement | ActivityTableTotalRow): string | number => {
-    if (!row) return index;
-
-    if (row['Sport Total']) return row['Total Row ID'];
-    const event: EventRead | undefined = ('Event' in row ? row.Event : undefined);
+  trackByEventId = (index: number, row: StatRowElement | null): string | number => {
+    const event = row?.Event;
 
     return event?.getID ? event.getID() : index;
   }
@@ -1355,7 +1340,6 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         ...(this.canManageEvents ? ['Checkbox'] : []), 'Start Date', 'Name',
         ...this.libraryColumns, 'Tags', ...(this.showRowActions ? ['Actions'] : []),
       ];
-      this.totalSportColumn = 'Name';
 
       return;
     }
@@ -1394,7 +1378,6 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
       return true;
     });
-    this.totalSportColumn = this.displayedColumns.includes('Activity Types') ? 'Activity Types' : 'Start Date';
   }
 
   async saveEventDescription(description: string, event: EventRead) {
@@ -1700,20 +1683,6 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     this.sportTotals = totals.sports;
     this.periodTotal = totals.overall;
-    this.sportTotalRowIDs = this.sportTotals.map((_, index) => `${this.totalsID}-${index}`).join(' ');
-
-    const row = (total: TrainingLogTotal, sport: string | undefined, id: string): ActivityTableTotalRow => ({
-      'Sport Total': total, 'Total Sport': sport, 'Overall Total': !sport, 'Total Row ID': id,
-      Color: sport ? this.eventColorService.getColorForActivityTypeByActivityTypeGroup(
-        ActivityTypesHelper.resolveActivityType(sport) || ActivityTypes.unknown) : '',
-      Duration: total.duration.value, Distance: total.distance.value, Ascent: total.ascent.value,
-      'Total Coverage': { Duration: total.duration.coverage, Distance: total.distance.coverage, Ascent: total.ascent.coverage },
-    });
-
-    this.totalRows.next(totals.overall ? [
-      row(totals.overall, undefined, this.totalsID),
-      ...this.sportTotals.map((total, index) => row(total, total.sport, `${this.totalsID}-${index}`)),
-    ] : []);
   }
 
   toggleSportTotals(): void {
@@ -1800,7 +1769,6 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     this.rowCache.clear();
     this.data.disconnect();
-    this.totalRows.complete();
   }
 
   isSticky(column: string) {

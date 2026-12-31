@@ -201,9 +201,9 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       selected: !applyMetricPreferences || !this.hiddenMetricTypes.has(series.type),
     }));
     this.selectedMetricCount = this.metricOptions.filter(metric => metric.selected).length;
-    // Reserve room for every recorded metric badge, even when some metrics are temporarily hidden.
+    // Keep room for all recorded metrics while using the compact badge and bar layout.
     this.selectablePlotMinimumHeight = this.allowMetricSelection && this.orientation === 'horizontal' && this.metricOptions.length > 1
-      ? this.chartData.zones.length * (this.metricOptions.length * 18 + 8)
+      ? this.chartData.zones.length * (this.metricOptions.length * (this.isMobile ? 12 : 13) + 4)
       : null;
     this.changeDetector.markForCheck();
   }
@@ -229,6 +229,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     const rightInset = 0;
     const zoneAxisRichStyles = this.createZoneAxisRichStyles(data.zones);
     const zoneBulletRichStyles = this.createZoneBulletRichStyles(data.zones);
+    const compact = this.allowMetricSelection && this.orientation === 'horizontal';
 
     const zoneBackgroundColors = data.zones.map(zone =>
       this.toTransparentColor(this.eventColorService.getColorForZoneHex(zone), zoneBackgroundOpacity)
@@ -245,7 +246,9 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         type: 'bar',
         name: displayName,
         data: seriesEntry.values,
-        barMaxWidth: 18,
+        barMaxWidth: compact ? (isMobile ? 12 : 14) : 18,
+        barGap: compact ? (isMobile ? '10%' : '15%') : undefined,
+        barCategoryGap: compact ? '8%' : undefined,
         clip: false,
         itemStyle: {
           color: this.getSeriesColor(seriesEntry.type),
@@ -479,37 +482,30 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     borderRadius: number;
     color: string;
     fontWeight: number;
+    fontSize?: number;
     align: 'center';
     verticalAlign: 'middle';
     lineHeight: number;
     padding: number[];
   }> {
     const compactBadge = this.allowMetricSelection && this.orientation === 'horizontal';
-    const bulletLineHeight = compactBadge ? 12 : this.isMobile ? 14 : 16;
+    const bulletLineHeight = compactBadge ? 11 : this.isMobile ? 14 : 16;
 
-    return zones.reduce((styles, zone, zoneIndex) => {
+    return zones.reduce<ReturnType<EventIntensityZonesComponent['createZoneBulletRichStyles']>>((styles, zone, zoneIndex) => {
       styles[`zone_${zoneIndex}`] = {
         backgroundColor: this.eventColorService.getColorForZoneHex(zone),
         borderRadius: 6,
         color: '#ffffff',
         fontWeight: 600,
+        fontSize: compactBadge ? (this.isMobile ? 10 : 11) : undefined,
         align: 'center',
         verticalAlign: 'middle',
         lineHeight: bulletLineHeight,
-        padding: compactBadge ? [1, 4, 1, 4] : [2, 6, 2, 6],
+        padding: compactBadge ? [0, 4, 0, 4] : [2, 6, 2, 6],
       };
 
       return styles;
-    }, {} as Record<string, {
-      backgroundColor: string;
-      borderRadius: number;
-      color: string;
-      fontWeight: number;
-      align: 'center';
-      verticalAlign: 'middle';
-      lineHeight: number;
-      padding: number[];
-    }>);
+    }, {});
   }
 
   private formatPercentage(value: number): number {

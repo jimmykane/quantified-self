@@ -15,11 +15,28 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         const shell = document.querySelector('.route-table-shell');
         shell.scrollIntoView({ block: 'start' });
         const rect = shell.getBoundingClientRect();
+        const row = shell.querySelector('.route-table-row');
+        const cell = getComputedStyle(row.querySelector('td'));
+        const header = shell.querySelector('.mat-mdc-header-row');
+        const swatch = document.createElement('span');
+        swatch.hidden = true;
+        swatch.style.backgroundColor = 'var(--mat-sys-surface-bright)';
+        shell.append(swatch);
+        const shadedHeader = getComputedStyle(header).backgroundColor === getComputedStyle(swatch).backgroundColor;
+        swatch.remove();
         return {
           height: shell.clientHeight, contentHeight: shell.scrollHeight,
           width: shell.clientWidth, contentWidth: shell.scrollWidth,
           pageWidth: document.documentElement.scrollWidth,
           pageTop: document.scrollingElement.scrollTop,
+          frame: getComputedStyle(shell).borderTopWidth,
+          divider: cell.borderBottomWidth,
+          headerHeight: shell.querySelector('th').getBoundingClientRect().height,
+          shadedHeader,
+          font: getComputedStyle(header.querySelector('th')).fontFamily,
+          rowHeight: row.getBoundingClientRect().height,
+          thumbnailHeight: row.querySelector('.route-preview-thumbnail').getBoundingClientRect().height,
+          hasThumbnail: !!row.querySelector('.route-preview-thumbnail-line'),
           x: rect.left + 140, y: rect.top + 180,
         };
       })()`);
@@ -27,6 +44,13 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
       assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
       assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
+      assert.equal(layout.frame, '1px', 'The workspace table retains its shared perimeter');
+      assert.equal(layout.divider, '1px', 'Row dividers remain visible');
+      assert.equal(layout.headerHeight, width < 960 ? 41 : 40, 'The compact header matches Activities');
+      assert.ok(layout.shadedHeader && layout.font.includes('Barlow Condensed'), 'Routes share the Activities header surface and typography');
+      assert.ok(layout.rowHeight <= (width < 960 ? 48 : 44), `Compact rows at ${width}px: ${layout.rowHeight}`);
+      assert.equal(layout.thumbnailHeight, width < 960 ? 44 : 36);
+      assert.ok(layout.hasThumbnail, 'Real route previews remain within the compact rows');
 
       await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: layout.x, y: layout.y, deltaX: 0, deltaY: 400 });
       await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${layout.pageTop}`), 'vertical page movement over route rows');

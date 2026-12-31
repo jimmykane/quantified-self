@@ -1,0 +1,59 @@
+@use '../../../../styles/table-filters' as filters;
+
+.tile-actions-menu-shell {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-2);
+}
+
+.tile-actions-divider {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  margin: var(--space-2) 0;
+}
+
+.tile-action-menu-item {
+  border-radius: var(--radius-sm);
+  color: var(--mat-sys-on-surface);
+  height: 42px;
+  min-height: 42px;
+  padding: 0 var(--space-3);
+}
+
+.tile-action-menu-item mat-icon {
+  color: var(--mat-sys-on-surface-variant);
+  margin-right: var(--space-3);
+}
+
+.tile-delete-menu-item,
+.tile-delete-menu-item mat-icon {
+  color: var(--mat-sys-error);
+}
+
+.tile-delete-menu-item:hover {
+  background: color-mix(in srgb, var(--mat-sys-error) 10%, transparent);
+}
+
+/* Legacy copy/add header styles kept for the optional tile action header component. */
+.first {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-2);
+  padding: var(--space-3) var(--space-3);
+}
+
+.first button {
+  width: 100%;
+}
+
+.first mat-icon {
+  margin-right: var(--space-2);
+}
+
+button[mat-icon-button],
+.tile-actions-trigger {
+  box-sizing: border-box;
+  align-self: center;
+  border-radius: var(--radius-circle);
+  @include filters.icon-control;
+}

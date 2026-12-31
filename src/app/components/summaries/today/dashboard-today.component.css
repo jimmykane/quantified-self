@@ -2,7 +2,7 @@
   background: var(--qs-surface-raised, var(--mat-sys-surface-container-low));
   border: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
   border-radius: var(--radius-md);
-  margin: 0 0 0.85rem;
+  margin: 0 0 var(--space-3);
   min-width: 0;
   overflow: hidden;
 }
@@ -11,7 +11,7 @@
 
 .dashboard-today-card > app-daily-workout-suggestion {
   display: block;
-  padding-inline: 0.85rem;
+  padding-inline: var(--space-3);
 }
 
 .dashboard-current-state-top {
@@ -49,8 +49,8 @@
 
 .dashboard-training-state-caption {
   color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-medium) !important;
-  line-height: 1.35 !important;
+  font: var(--mat-sys-body-medium);
+  line-height: 1.35;
 }
 
 .dashboard-current-state-primary > span,
@@ -69,15 +69,15 @@
 
 .dashboard-training-state-scale {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   grid-template-columns: repeat(6, minmax(16px, 1fr));
-  margin-top: 0.7rem;
+  margin-top: var(--space-3);
   max-width: 320px;
 }
 
 .dashboard-training-state-scale > span {
   background: var(--mat-sys-surface-container-highest);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   block-size: 8px;
 }
 
@@ -113,7 +113,7 @@
 .dashboard-training-state-scale-labels {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.35rem;
+  margin-top: var(--space-1);
   max-width: 320px;
 }
 
@@ -121,7 +121,7 @@
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 
 .dashboard-readiness-primary-value b,
@@ -141,15 +141,15 @@
   border-top: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
   box-sizing: border-box;
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   grid-template-columns: minmax(260px, 0.75fr) minmax(280px, 1.25fr);
   min-block-size: 3.75rem;
-  padding: 0.65rem 1rem;
+  padding: var(--space-3) var(--space-4);
 }
 
 .dashboard-readiness-recovery-placeholder > span {
   background: var(--mat-sys-surface-container-highest);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   block-size: 0.45rem;
 }
 
@@ -175,11 +175,11 @@
 .dashboard-readiness-score {
   align-items: center;
   display: grid;
-  margin: 0.45rem 0 0.35rem;
+  margin: var(--space-2) 0 var(--space-1);
   min-block-size: 8px;
   max-width: 390px;
 }
-.dashboard-current-state-row dl app-metric-indicator { display: block; margin: 0.35rem 0; max-width: 170px; width: 100%; }
+.dashboard-current-state-row dl app-metric-indicator { display: block; margin: var(--space-1) 0; max-width: 170px; width: 100%; }
 
 .dashboard-current-state-row dl {
   display: flex;
@@ -195,7 +195,7 @@
   box-sizing: border-box;
   min-block-size: 6.25rem;
   min-width: 0;
-  padding: 0.9rem 0.75rem;
+  padding: var(--space-4) var(--space-3);
 }
 
 .dashboard-current-state-row dl > div:first-child {
@@ -211,7 +211,7 @@
   font-size: 0.95rem;
   font-weight: 600;
   line-height: 1.25;
-  margin: 0.3rem 0 0;
+  margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
 }
 
@@ -220,7 +220,7 @@
   display: block;
   font-size: var(--qs-text-fine);
   line-height: 1.2;
-  margin-top: 0.15rem;
+  margin-top: var(--space-0-5);
 }
 
 .dashboard-readiness-night-context {
@@ -239,14 +239,14 @@
   align-items: end;
   block-size: 1.75rem;
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
   inline-size: min(100%, 170px);
-  margin-top: 0.35rem;
+  margin-top: var(--space-1);
 }
 
 .dashboard-today-history-bars > span {
   background: var(--mat-sys-outline);
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   flex: 1 1 0;
   min-block-size: 3px;
   min-inline-size: 4px;
@@ -302,18 +302,18 @@
 .dashboard-today-load-value,
 .dashboard-today-sleep-value,
 .dashboard-today-overnight-hr-value,
-.dashboard-hrv-status { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem; }
+.dashboard-hrv-status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
 .dashboard-today-sleep-duration { font-size: 0.85em; font-weight: 400; white-space: nowrap; }
 .dashboard-overnight-hr-reading { white-space: nowrap; }
 .dashboard-overnight-hr-kind { font-size: 0.7em; font-weight: 400; color: var(--mat-sys-on-surface-variant); }
-.dashboard-current-state-row .dashboard-hrv-status { margin-top: 0.15rem; }
+.dashboard-current-state-row .dashboard-hrv-status { margin-top: var(--space-0-5); }
 .dashboard-current-state-row .dashboard-hrv-status small { margin-top: 0; }
 .dashboard-direction-cue {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
-  padding: 0.15rem 0.4rem;
-  border-radius: 6px;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--qs-today-cue-color);
   background: color-mix(in srgb, var(--qs-today-cue-color) 12%, transparent);
   font-size: 0.8rem;
@@ -343,15 +343,15 @@
   }
 
   .dashboard-current-state-primary {
-    padding: 0.65rem 0.85rem;
+    padding: var(--space-3) var(--space-3);
   }
 
   .dashboard-training-state-scale {
-    margin-top: 0.5rem;
+    margin-top: var(--space-2);
   }
 
   .dashboard-training-state-scale-labels {
-    margin-top: 0.25rem;
+    margin-top: var(--space-1);
   }
 
   .dashboard-current-state-row dl,
@@ -361,7 +361,7 @@
   }
 
   .dashboard-current-state-row dl > div {
-    padding: 0.65rem 0.75rem;
+    padding: var(--space-3) var(--space-3);
   }
 
   .dashboard-current-state-row app-metric-indicator {
@@ -371,7 +371,7 @@
 
   .dashboard-readiness-recovery-band {
     min-block-size: 3.25rem;
-    padding: 0.5rem 0.85rem;
+    padding: var(--space-2) var(--space-3);
   }
 }
 
@@ -408,9 +408,9 @@
     align-items: stretch;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--space-2);
     min-block-size: 5.25rem;
-    padding: 0.8rem 1rem;
+    padding: var(--space-3) var(--space-4);
   }
 
   .dashboard-readiness-recovery-placeholder {
@@ -452,23 +452,23 @@
 .dashboard-current-state-row dl > div:nth-child(4n + 1) { border-left: 0; }
 @media (max-width: 720px) { .dashboard-current-state-row dl > div:nth-child(odd) { border-left: 0; } }
 
-.dashboard-today-empty { padding: 1rem; }
-.dashboard-today-empty p { font: var(--mat-sys-title-small); margin: 0 0 0.25rem; }
+.dashboard-today-empty { padding: var(--space-4); }
+.dashboard-today-empty p { font: var(--mat-sys-title-small); margin: 0 0 var(--space-1); }
 .dashboard-today-empty small { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
-.dashboard-today-empty button { display: flex; margin-top: 0.5rem; }
+.dashboard-today-empty button { display: flex; margin-top: var(--space-2); }
 
 
 .dashboard-today-activities {
-  margin: 0 1rem;
-  padding-block: 0.5rem 0.75rem;
+  margin: 0 var(--space-4);
+  padding-block: var(--space-2) var(--space-3);
   border-top: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
   min-width: 0;
 }
 .dashboard-today-activities header,
-.dashboard-today-activities-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+.dashboard-today-activities-status { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .dashboard-today-activities h3 { margin: 0; font: var(--mat-sys-title-small); }
-.dashboard-today-activities p { margin: 0.25rem 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
-.dashboard-today-activity-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1.5rem; list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.dashboard-today-activities p { margin: var(--space-1) 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
+.dashboard-today-activity-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-6); list-style: none; margin: var(--space-1) 0 0; padding: 0; }
 .dashboard-today-activity-list li { min-width: 0; }
 @media (max-width: 720px) {
   .dashboard-today-activity-list { grid-template-columns: minmax(0, 1fr); }

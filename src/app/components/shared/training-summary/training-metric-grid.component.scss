@@ -1,3 +1,5 @@
+@use 'training-summary-presentation' as presentation;
+
 :host {
   display: block;
   min-width: 0;
@@ -50,7 +52,7 @@
 }
 
 .training-metric-grid dd {
-  margin: 5px 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--training-card-stat-font-size, 1.25rem);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -62,7 +64,7 @@
 }
 
 .training-metric-grid small {
-  margin-top: .25rem;
+  margin-top: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font-size: .7rem;
   line-height: 1.3;
@@ -73,9 +75,11 @@
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
+.training-metric-grid--preview-load { @include presentation.preview-metric-columns; }
+
 .training-metric-grid--preview-load > div,
 .training-metric-grid--preview-context > div {
-  padding: .9rem 1rem;
+  padding: var(--space-4) var(--space-4);
 }
 
 .training-metric-grid--preview-load > div:nth-child(n + 5) {
@@ -94,7 +98,7 @@
 
 .training-metric-grid--preview-load dd,
 .training-metric-grid--preview-context dd {
-  margin-top: .3rem;
+  margin-top: var(--space-1);
   font-size: 1.35rem;
   font-weight: 650;
   line-height: 1.1;
@@ -103,8 +107,7 @@
 // A desktop side panel can be narrower than a phone's full-width grid.
 // Match the column count and dividers to this component, not the viewport.
 @container (max-width: 640px) {
-  .training-metric-grid--workspace,
-  .training-metric-grid--preview-load {
+  .training-metric-grid--workspace {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
