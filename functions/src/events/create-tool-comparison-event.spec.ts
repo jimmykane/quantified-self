@@ -4,6 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Response } from 'express';
 import type { Request } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
+import * as admin from 'firebase-admin';
 import { USAGE_LIMITS } from '../../../shared/limits';
 import {
   TOOL_COMPARISON_EVENT_ID_HEADER,
@@ -223,7 +224,7 @@ vi.mock('../shared/activity-processing-config', async () => {
   };
 });
 
-import { createToolComparisonEvent } from './create-tool-comparison-event';
+import { createToolComparisonEvent, createToolComparisonFromPayload } from './create-tool-comparison-event';
 
 type ComparisonRequestDouble = Pick<Request, 'method' | 'rawBody' | 'header'>;
 
@@ -242,6 +243,7 @@ interface TestFile {
 
 interface TestActivity {
   creator: { name: string };
+  getAllStreams: () => [];
   getID: () => string | null;
   setID: (id: string) => TestActivity;
 }
@@ -261,6 +263,7 @@ function makeActivity(label: string, initialActivityID: string | null = null): T
 
   const activity: TestActivity = {
     creator: { name: label },
+    getAllStreams: () => [],
     getID: vi.fn(() => activityID),
     setID: vi.fn((id: string) => {
       activityID = id;
@@ -467,6 +470,29 @@ describe('createToolComparisonEvent', () => {
     hoisted.mockSuuntoSMLImporter.getFromXML.mockImplementation(async () => makeParsedEvent('sml'));
     hoisted.mockSuuntoSMLImporter.getFromJSONString.mockImplementation(async () => makeParsedEvent('sml-json'));
     hoisted.mockMergeEvents.mockImplementation((events: TestParsedEvent[]) => makeMergedEvent(events));
+  });
+
+  it.each([2, 4, 10])('uses the existing upload writer for %i authorized attached recordings', async count => {
+    const files = Array.from({ length: count }, (_, index) => ({ bytes: Buffer.from([1, index]), extension: 'fit', originalFilename: `synthetic-${index}.fit` }));
+    const request = makeRequest({ files });
+    const authorize = vi.fn(async () => undefined);
+    const db = admin.firestore();
+    // SAFETY: this mock authorization callback never accesses the transaction's Firestore methods.
+    const tx = { getAll: vi.fn() } as FirebaseFirestore.Transaction;
+    // SAFETY: the upload admission uses the existing Firestore fixture and this transaction method only.
+    const scopedDb = { ...db, runTransaction: async <T>(operation: (transaction: FirebaseFirestore.Transaction) => Promise<T>) => operation(tx) } as FirebaseFirestore.Firestore;
+    vi.mocked(admin.firestore).mockReturnValueOnce(db).mockReturnValueOnce(scopedDb);
+
+    const result = await createToolComparisonFromPayload('user-1', request.rawBody, request.header('X-Tool-Comparison-Files-Encoded'),
+      undefined, undefined, { authorize, maxDecompressedBytes: 64 * 1024 * 1024, maxSelectedSamples: 2_000_000 });
+
+    expect(result).toMatchObject({ eventId: generateExpectedComparisonEventID('user-1', files), sourceFilesCount: count, activitiesCount: count, alreadyExists: false });
+    expect(authorize).toHaveBeenCalled();
+    expect(hoisted.mockFITImporter.getFromArrayBuffer).toHaveBeenCalledTimes(count);
+    expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
+    expect(hoisted.mockSetEventDocumentIfUserActive).toHaveBeenCalledWith('user-1', 'tool_comparison_metadata',
+      expect.anything(), expect.objectContaining({ activitiesCount: count }), { merge: true }, undefined, authorize);
+    expect(hoisted.mockVerifyIdToken).not.toHaveBeenCalled();
   });
 
   it('registers with activity processing runtime limits', () => {

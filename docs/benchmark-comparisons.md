@@ -115,3 +115,33 @@ with `run --suite benchmark --live --repeat-high-risk --case CASE_ID --out REPOR
 key and clean committed checkout. Keep held-out cases separate from tuning and use the existing blinded `compare` report.
 Offline coverage checks the production schema, evidence, replay and quota boundaries; live evaluation records model rounds,
 tokens and latency and is separate from required CI. No public MCP contract or scope changes are involved.
+
+## External AI benchmark evidence
+
+A device comparison can be prepared independently of Assistant generation. The shared `prepareBenchmarkEvidence`
+calculation reuses the bounded common clock, device-pair measurements, quality findings and strongest qualifying
+window per pair and metric. Tools / Compare saves this snapshot from the activities already parsed for a new upload.
+Automatic preparation is bounded to two million materialized stream samples. If preparation is unavailable after upload, the comparison itself remains saved. For an older or changed comparison,
+open its analysis settings and choose **Prepare comparison evidence**. The app reloads the recordings once and sends
+only the validated numeric snapshot; the owner may explicitly include bounded device model labels. Existing saved AI
+results supply group measurements when no current separate snapshot exists. The free path uses no Assistant model or
+credit reservation. Explicit AI generation retains its existing charge-on-successful-save behavior.
+
+The owner-private `metaData/benchmarkEvidence` leaf stores one latest result (maximum 256 KiB), with selected activity
+IDs, event creation time, source revision, digest of stored original-file metadata, measurement version and prepared
+numeric evidence. The server validates the common-clock domain, selected recordings, persisted totals, window bounds,
+source revision, pending barrier, owner and deletion state before saving. App preparation also pins the source
+manifest when loading the recordings. A source rewrite makes previous evidence historical. The MCP read projection
+never exposes the digest, activity IDs, original paths or whole Firestore documents. Historical evidence can be viewed
+with explicit historical selection; current sample links are withheld. Reprepare only when requested. Existing event
+metadata cleanup handles the new leaf.
+
+See [MCP device comparisons](mcp-server.md#device-benchmark-comparisons) for the external read and attachment-create
+permissions, source budgets, privacy and focused interval semantics.
+
+The local synthetic two-hour fixture (7,201 comparison points and all 16 metrics) measured 78 applicable pair rows
+and 25.47 KiB of serialized evidence for four devices, versus 585 rows and 130.47 KiB for ten devices. On the local
+Node 22 test run, the bounded group pass took 0.99 and 3.69 seconds respectively; these are illustrative timings under
+shared workstation load, excluding original-file parsing and Firestore writes. An overview core serialized to 12.49
+and 18.20 KiB respectively, before protocol framing. Preparation writes one snapshot; normal external reads incur
+only bounded document reads and projection work, with no QS model call or original-file download.

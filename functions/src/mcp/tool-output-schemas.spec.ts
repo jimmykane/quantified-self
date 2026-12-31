@@ -597,6 +597,23 @@ function createFixtureDataService(
 
   // SAFETY: Exhaustive mock service is completed below; fixtures are validated against the real public schemas.
   const service = {
+    readBenchmark: vi.fn(async (tool: string) => {
+      const comparisonRef = 'opaque-comparison', snapshotRef = 'opaque-evidence';
+
+      const metric = { metric: 'Heart Rate', canonicalUnit: 'beats_per_minute', measurement: 'overlap_mean',
+        readings: [{ deviceAlias: 'D1', value: 140, validSamples: 60 }, { deviceAlias: 'D2', value: 142, validSamples: 60 }], pairCount: 1, referencePaired: null };
+
+      if (tool === 'list_benchmark_comparisons') return { comparisons: [{ comparisonRef, startTime: '2026-07-01T08:00:00Z', recordingCount: 2, sourceWritePending: false }], nextCursor: null, scanComplete: true, includesLegacy: false };
+
+      if (tool === 'get_benchmark_comparison') return { comparisonRef, snapshotRef, status: 'current', startTime: '2026-07-01T08:00:00Z', preparedAtMs: DAY_MS,
+        reference: null, clock: { durationSeconds: 59, stepSeconds: 1, expectedSamples: 60 },
+        devices: ['D1', 'D2'].map(alias => ({ alias, displayLabel: null, alignment: 'disabled', offsetSeconds: 0, activityRef: null, activityOffsetSeconds: null })),
+        metrics: [metric], findings: [], savedInterpretation: null };
+
+      return { comparisonRef, snapshotRef, status: 'current', metric, pairs: [{ a: 'D1', b: 'D2', count: 60, mae: 2, meanA: 140, meanB: 142, bias: 2, correlation: null }],
+        findings: [], strongestWindows: [], requestedInterval: null, pairStatisticsScope: 'full_common_clock', intervalEvidence: 'stored_strongest_windows', exactCustomInterval: false };
+    }),
+    createBenchmark: vi.fn().mockResolvedValue({ comparisonRef: 'opaque-comparison', recordingCount: 2, sourceFileCount: 2, alreadyExists: false }),
     trainingThresholds: vi.fn(async (tool: string) => {
       const thresholds = { functionalThresholdPower: { value: 220, unit: 'watt', displayValue: '220', displayUnit: 'watt' },
         lactateThresholdHR: { value: 165, unit: 'bpm', displayValue: '165', displayUnit: 'bpm' },
@@ -1467,6 +1484,11 @@ const successfulToolArguments: Record<
   PublicMcpToolName,
   Record<string, unknown>
 > = {
+  list_benchmark_comparisons: {},
+  get_benchmark_comparison: { comparisonRef: 'opaque-comparison' },
+  get_benchmark_metric: { comparisonRef: 'opaque-comparison', snapshotRef: 'opaque-evidence', metric: 'Heart Rate' },
+  create_benchmark_comparison: { files: [{ file_id: 'file-1', file_name: 'device1.fit', download_url: 'https://files.oaiusercontent.com/file-1' },
+    { file_id: 'file-2', file_name: 'device2.fit', download_url: 'https://files.oaiusercontent.com/file-2' }] },
   get_training_thresholds: { family: 'running' },
   preview_training_threshold_change: { policyRef: 'opaque-threshold-policy', mutationId: '123e4567-e89b-42d3-a456-426614174000', changes: { runningPace: { paceSeconds: 270, distanceUnit: 'km' },
     lactateThresholdHR: 165, restingHeartRate: 55, maxHeartRate: 190, hrAlgorithm: 'BANISTER' } },
@@ -2250,6 +2272,22 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     }).success).toBe(false);
   });
 
+  it('isolates benchmark permissions, file metadata, and strict private fields', async () => {
+    const dataService = createFixtureDataService();
+    const read = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.BenchmarksRead]);
+    connections.push(read);
+    expect((await read.client.listTools()).tools.map(tool => tool.name)).toEqual(expect.arrayContaining(['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric']));
+    expect((await read.client.listTools()).tools.map(tool => tool.name)).not.toContain('create_benchmark_comparison');
+    const write = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.BenchmarksRead, MCP_OAUTH_SCOPES.BenchmarksWrite]);
+    connections.push(write);
+    const create = (await write.client.listTools()).tools.find(tool => tool.name === 'create_benchmark_comparison');
+    expect(create?._meta?.['openai/fileParams']).toEqual(['files']);
+    expect(create?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
+    const registry = createMcpOutputSchemaRegistry({ activityLocation: false, routeLocation: false });
+    const evidence = await dataService.readBenchmark('get_benchmark_comparison', { uid: 'user-1', connectionId: 'connection-1', scopes: ['benchmarks:read'], arguments: {} });
+    expect(registry.get_benchmark_comparison.safeParse({ ...evidence, sourceDigest: 'private' }).success).toBe(false);
+  });
+
   it('advertises strict schemas within each explicit discovery budget', async () => {
     const dataService = createFixtureDataService();
     const connection = await connectFixtureServer(dataService);
@@ -2340,10 +2378,12 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     ].includes(tool.name));
 
     expect(Buffer.byteLength(JSON.stringify(explicitLocationTools), 'utf8')).toBeLessThan(12 * 1024);
+    const benchmarkTools = tools.filter(tool => ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric', 'create_benchmark_comparison'].includes(tool.name));
+    expect(Buffer.byteLength(JSON.stringify(benchmarkTools), 'utf8')).toBeLessThan(32 * 1024);
     expect(Buffer.byteLength(JSON.stringify(tools.filter(tool => !planTools.includes(tool) && !planWriteTools.includes(tool)
       && !healthTools.includes(tool) && !noteTools.includes(tool) && !sampleTools.includes(tool)
       && !contentWriteTools.includes(tool) && !readinessTools.includes(tool)
-      && !trainingImpactTools.includes(tool) && !manualTools.includes(tool) && !thresholdTools.includes(tool) && !enduranceTools.includes(tool) && !v3StreamTools.includes(tool) && !goalTools.includes(tool) && !templateTools.includes(tool) && !explicitLocationTools.includes(tool))), 'utf8'))
+      && !trainingImpactTools.includes(tool) && !manualTools.includes(tool) && !thresholdTools.includes(tool) && !enduranceTools.includes(tool) && !v3StreamTools.includes(tool) && !goalTools.includes(tool) && !templateTools.includes(tool) && !explicitLocationTools.includes(tool) && !benchmarkTools.includes(tool))), 'utf8'))
       .toBeLessThan(256 * 1024);
     collectObjectSchemas(tools.map(tool => tool.outputSchema))
       .forEach(schema => expect(schema.additionalProperties).toBe(false));

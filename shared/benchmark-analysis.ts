@@ -106,7 +106,7 @@ export const benchmarkSavedAnalysisSchema = z.strictObject({
 
 export type BenchmarkSavedAnalysis = z.infer<typeof benchmarkSavedAnalysisSchema>;
 
-export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): BenchmarkAnalysisRequest {
+export function validateBenchmarkDomain(request: Pick<BenchmarkAnalysisRequest, 'activityIds' | 'reference' | 'autoAlignTime' | 'evidence'>): void {
   const { activityIds, reference, evidence } = request;
   const size = activityIds.length;
 
@@ -182,6 +182,11 @@ export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): Ben
     }
 
   }
+
+}
+
+export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): BenchmarkAnalysisRequest {
+  validateBenchmarkDomain(request);
 
   if (new TextEncoder().encode(JSON.stringify(request)).length > BENCHMARK_ANALYSIS_MAX_REQUEST_BYTES) throw new Error('Evidence is too large.');
 

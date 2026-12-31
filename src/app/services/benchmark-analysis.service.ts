@@ -2,16 +2,17 @@ import { Injectable, inject } from '@angular/core';
 import { z } from 'zod';
 import { Auth, authState } from 'app/firebase/auth';
 import { Firestore, doc, getDocFromServer } from 'app/firebase/firestore';
-import { DataDistance, DataGNSSDistance, DataHeartRate, DataRRRMSSD, type ActivityInterface, type User } from '@sports-alliance/sports-lib';
+import { type ActivityInterface, type User } from '@sports-alliance/sports-lib';
 import { catchError, distinctUntilChanged, firstValueFrom, map, of, switchMap } from 'rxjs';
 import {
   benchmarkSavedAnalysisSchema, benchmarkRequestSchema, validateBenchmarkRequest, validateBenchmarkInterpretation,
   type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '@shared/benchmark-analysis';
+import { benchmarkEvidenceSnapshotSchema, benchmarkSourceManifest, prepareBenchmarkEvidence, safeBenchmarkDeviceLabel, type BenchmarkEvidenceInput } from '@shared/benchmark-evidence-snapshot';
 import type { AppEventInterface } from '@shared/app-event.interface';
-import { analyzeBenchmarkGroup, type BenchmarkRecording } from '@shared/benchmark-group-evidence';
+import { analyzeBenchmarkGroup, toBenchmarkRecording, type BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import { AppEventService } from './app.event.service';
-import { AppBenchmarkService } from './app.benchmark.service';
+import { sha256Hex } from '../helpers/file-content-hash.helper';
 import { AppFunctionsService } from './app.functions.service';
 
 @Injectable({ providedIn: 'root' })
@@ -19,7 +20,6 @@ export class BenchmarkAnalysisService {
   private readonly auth = inject(Auth);
   private readonly firestore = inject(Firestore);
   private readonly events = inject(AppEventService);
-  private readonly benchmark = inject(AppBenchmarkService);
   private readonly functions = inject(AppFunctionsService);
 
   isOwner(uid: string): boolean { return !!uid && this.auth.currentUser?.uid === uid; }
@@ -41,13 +41,14 @@ export class BenchmarkAnalysisService {
     if (!this.isOwner(uid)) throw new Error('Sign in to your comparison account.');
   }
 
-  async load(user: User, eventId: string): Promise<{ result: BenchmarkSavedAnalysis | null; sourceRevision: number; pending: boolean }> {
+  async load(user: User, eventId: string): Promise<{ result: BenchmarkSavedAnalysis | null; sourceRevision: number; pending: boolean; preparedRevision?: number }> {
     this.requireOwner(user.uid);
     const path = ['users', user.uid, 'events', eventId] as const;
 
-    const [event, state] = await Promise.all([
+    const [event, state, prepared] = await Promise.all([
       getDocFromServer(doc(this.firestore, ...path)),
       getDocFromServer(doc(this.firestore, ...path, 'metaData', 'benchmarkAnalysis')),
+      getDocFromServer(doc(this.firestore, ...path, 'metaData', 'benchmarkEvidence')).catch(() => null),
     ]);
 
     this.requireOwner(user.uid);
@@ -65,7 +66,10 @@ export class BenchmarkAnalysisService {
 
     const sourceRevision = z.number().int().nonnegative().parse(source['benchmarkSourceRevision'] ?? 0);
 
-    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true };
+    const snapshot = benchmarkEvidenceSnapshotSchema.safeParse(prepared?.data()?.['result']);
+
+    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true,
+      preparedRevision: snapshot.success ? snapshot.data.sourceRevision : result?.sourceRevision };
   }
 
   private requestFromSaved(eventId: string, saved: BenchmarkSavedAnalysis): BenchmarkAnalysisRequest {
@@ -89,7 +93,7 @@ export class BenchmarkAnalysisService {
 
     if (activities.some(activity => !activity)) throw new Error('Some selected recordings are unavailable.');
     const selected = activities.filter((activity): activity is ActivityInterface => !!activity);
-    const recordings = selected.map(activity => this.toRecording(activity));
+    const recordings = selected.map(toBenchmarkRecording);
 
     return { activities: selected, recordings, sourceRevision: result.benchmarkSourceRevision ?? 0 };
   }
@@ -99,6 +103,26 @@ export class BenchmarkAnalysisService {
     const evidence = analyzeBenchmarkGroup(recordings, options.reference, options.autoAlignTime);
 
     return { request: validateBenchmarkRequest(benchmarkRequestSchema.parse({ ...options, sourceRevision, evidence })), recordings };
+  }
+
+  async saveEvidence(user: User, options: Omit<BenchmarkEvidenceInput, 'sourceRevision' | 'evidence' | 'windows' | 'deviceLabels'>,
+    shareDeviceLabels: boolean): Promise<number> {
+    this.requireOwner(user.uid);
+    const event = await getDocFromServer(doc(this.firestore, 'users', user.uid, 'events', options.eventId));
+    const source = event.data();
+
+    if (!source || source['benchmarkSourceWritePending'] === true) throw new Error('The comparison changed. Reload the recordings.');
+    const sourceDigest = await sha256Hex([benchmarkSourceManifest(source)]);
+
+    if (!sourceDigest) throw new Error('Secure source verification is unavailable.');
+    const { activities, recordings, sourceRevision } = await this.recordings(user, options.eventId, options.activityIds, source['benchmarkSourceRevision'] ?? 0);
+    const deviceLabels = shareDeviceLabels ? activities.map(activity => safeBenchmarkDeviceLabel(activity.creator?.name)) : undefined;
+    const input = prepareBenchmarkEvidence({ ...options, sourceRevision, deviceLabels }, recordings);
+    await this.functions.call<{ input: BenchmarkEvidenceInput; sourceDigest: string }, { preparedAtMs: number }>('prepareBenchmarkEvidence', { input, sourceDigest },
+      { canExecute: () => this.isOwner(user.uid) });
+    this.requireOwner(user.uid);
+
+    return sourceRevision;
   }
 
   async generate(user: User, request: BenchmarkAnalysisRequest): Promise<BenchmarkSavedAnalysis> {
@@ -114,24 +138,4 @@ export class BenchmarkAnalysisService {
     return result;
   }
 
-  private toRecording(activity: ActivityInterface): BenchmarkRecording {
-    const streams = Object.fromEntries(activity.getAllStreams().map(stream => [stream.type, activity.getStreamData(stream.type)]));
-
-    if (streams['HeartRate'] && !streams[DataHeartRate.type]) streams[DataHeartRate.type] = streams['HeartRate'];
-
-    const totals = Object.fromEntries([DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type].map(type => {
-      const stat = activity.getStat(type);
-      const value = stat && stat.getValue();
-
-      return [type, z.number().finite().safeParse(value).data ?? null];
-    }));
-
-    const quality = this.benchmark.detectQualityIssues(activity).filter(issue => issue.timestamp && issue.duration).map(issue => ({
-      type: issue.streamType === 'HeartRate' ? DataHeartRate.type : issue.streamType,
-      kind: issue.type, startMs: issue.timestamp!.getTime(), duration: issue.duration!,
-    }));
-
-    return { startMs: activity.startDate.getTime(), endMs: activity.endDate.getTime(),
-      indexAt: timeMs => activity.getDateIndex(new Date(timeMs)), streams, totals, quality };
-  }
 }

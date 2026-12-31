@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "candidateSha256": "95d37de657857468c5f5574930867d059867c41ebce05391c5750c2c81cb4480",
+  "candidateSha256": "c0dfe29f883d087a9d1ff61cf8e9e14097020abee1a0f64178a60dc2f489c293",
   "lifecycleAction": "developer-refresh",
-  "summary": "Retains pending Sports Lib, Training and plans, calendar goals, thresholds, Health and HR preferences, readiness v5, scheduling, coaching credit and v3 streams. Retires unregistered reflections. Clarifies current/historical Form. External ordinary activity, jump and route listings withhold coordinates; explicit location-only variants require dependent scopes. Registered schemas remain compatible. Backend release and rescan required.",
+  "summary": "Retains Sports Lib, Training/plans, goals, thresholds, Health/HR preferences, readiness v5, scheduling, coaching credit and v3 streams. Retires unregistered reflections; clarifies current/historical Form. Ordinary activity, jump and route listings withhold coordinates; location variants require dependent scopes. Adds scoped device benchmark reads and approved attachment creation with free measured evidence. Registered schemas compatible; backend release and rescan required.",
   "rescanRequired": true
 }

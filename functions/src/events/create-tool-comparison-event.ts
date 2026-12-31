@@ -16,6 +16,7 @@ import {
   assertEventWriteUserActive,
   hasProAccess,
   setEventDocumentIfUserActive,
+  type SetEventWriteOptions,
 } from '../utils';
 import { EventWriter, FirestoreAdapter, OriginalFile, StorageAdapter } from '../shared/event-writer';
 import { saveChecksummedStorageFile } from '../shared/storage-file-save';
@@ -26,7 +27,6 @@ import { sportsLibVersionToCode } from '../reparse/sports-lib-reparse.service';
 import { USAGE_LIMITS } from '../../../shared/limits';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { sanitizeEventFirestoreWritePayload } from '../../../shared/firestore-write-sanitizer';
-import type { AppEventInterface } from '../../../shared/app-event.interface';
 import { preserveEventTagsOnRewrite } from '../../../shared/event-tags';
 import {
   TOOL_COMPARISON_EVENT_ID_HEADER,
@@ -46,11 +46,15 @@ import {
 import { parseActivityFilePayload } from '../shared/activity-file-parser';
 import { getActivityParserDiagnostics } from '../shared/activity-parser-diagnostics';
 import { getUserDeletionGuardState } from '../shared/user-deletion-guard';
+import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
+import { toBenchmarkRecording } from '../../../shared/benchmark-group-evidence';
+import { benchmarkSourceDigest, saveBenchmarkEvidence } from './benchmark-evidence-store';
 
 const FILE_MANIFEST_HEADER = 'X-Tool-Comparison-Files-Encoded';
 const TITLE_HEADER = 'X-Tool-Comparison-Title-Encoded';
 const MIN_COMPARISON_FILES = 2;
 const MAX_COMPARISON_FILES = 10;
+const MAX_AUTOMATIC_EVIDENCE_SAMPLES = 2_000_000;
 const MAX_TOOL_COMPARISON_UPLOAD_BYTES = 30 * 1024 * 1024;
 const MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES = MAX_ACTIVITY_DECOMPRESSED_BYTES;
 const MAX_FILE_MANIFEST_HEADER_BYTES = 16 * 1024;
@@ -85,6 +89,7 @@ interface MergedComparisonWriteData {
   originalFiles: OriginalFile[];
   activitiesCount: number;
   benchmarkDevices: string[];
+  deviceLabels?: (string | null)[];
 }
 
 interface PreparedComparisonFile {
@@ -118,7 +123,7 @@ type ComparisonConflictReason = 'account_deletion_in_progress' | 'account_setup_
   | 'duplicate_file_content' | 'comparison_file_mismatch' | 'existing_non_benchmark_event'
   | 'account_unavailable_during_persistence';
 
-class HttpStatusError extends Error {
+export class HttpStatusError extends Error {
   constructor(public readonly status: number, message: string, public readonly conflictReason?: ComparisonConflictReason) {
     super(message);
     this.name = 'HttpStatusError';
@@ -219,7 +224,7 @@ function resolveStoredExtension(resolvedExtension: string, payload: Buffer): str
   return baseExtension;
 }
 
-function maybeDecompressPayloadForParsing(payload: Buffer, resolvedExtension: string): Buffer {
+function maybeDecompressPayloadForParsing(payload: Buffer, resolvedExtension: string, maximumBytes = MAX_ACTIVITY_DECOMPRESSED_BYTES): Buffer {
   const shouldDecompress = resolvedExtension.endsWith('.gz') || hasGzipMagic(payload);
 
   if (!shouldDecompress) {
@@ -227,19 +232,19 @@ function maybeDecompressPayloadForParsing(payload: Buffer, resolvedExtension: st
   }
 
   try {
-    return gunzipSync(payload, { maxOutputLength: MAX_ACTIVITY_DECOMPRESSED_BYTES });
+    return gunzipSync(payload, { maxOutputLength: maximumBytes });
   } catch (error) {
     logger.warn('[createToolComparisonEvent] Gzip decompression failed', {
       error,
       compressedBytes: payload.length,
-      maxDecompressedBytes: MAX_ACTIVITY_DECOMPRESSED_BYTES,
+      maxDecompressedBytes: maximumBytes,
       resolvedExtension,
     });
 
     if ((error as { code?: unknown } | undefined)?.code === 'ERR_BUFFER_TOO_LARGE') {
       throw new HttpStatusError(
         400,
-        `File is too large after decompression. Maximum decompressed size is ${MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL}.`,
+        `File is too large after decompression. Maximum decompressed size is ${maximumBytes === MAX_ACTIVITY_DECOMPRESSED_BYTES ? MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL : `${maximumBytes / 1024 / 1024}MB`}.`,
       );
     }
 
@@ -611,7 +616,9 @@ async function countActivitiesForEvent(userID: string, eventID: string): Promise
   return getNonNegativeInteger(countSnapshot.data().count) ?? 0;
 }
 
-function getFirestoreAdapter(userID: string): FirestoreAdapter {
+type ComparisonAuthorization = NonNullable<SetEventWriteOptions['assertWriteAuthorizationInTransaction']>;
+
+function getFirestoreAdapter(userID: string, authorize?: ComparisonAuthorization): FirestoreAdapter {
   return {
     setDoc: async (path: string[], data: unknown) => {
       const documentPath = path.join('/');
@@ -623,6 +630,7 @@ function getFirestoreAdapter(userID: string): FirestoreAdapter {
         data,
         undefined,
         isEventDocument ? preserveEventTagsOnRewrite : undefined,
+        ...(authorize ? [authorize] as const : []),
       );
     },
     createBlob: (data: Uint8Array) => Buffer.from(data),
@@ -630,10 +638,16 @@ function getFirestoreAdapter(userID: string): FirestoreAdapter {
   };
 }
 
-function getStorageAdapter(userID: string): StorageAdapter {
+function getStorageAdapter(userID: string, authorize?: ComparisonAuthorization): StorageAdapter {
   return {
     uploadFile: async (path: string, data: unknown) => {
       await assertEventWriteUserActive(userID, `tool_comparison_original_file_upload:${path}`);
+
+      if (authorize) {
+        const db = admin.firestore();
+        await db.runTransaction(tx => authorize(db, tx));
+      }
+
       const file = admin.storage().bucket().file(path);
       await saveChecksummedStorageFile(file, data as Buffer);
       const [metadata] = await file.getMetadata();
@@ -644,7 +658,7 @@ function getStorageAdapter(userID: string): StorageAdapter {
   };
 }
 
-async function persistProcessingMetadata(userID: string, eventID: string): Promise<void> {
+async function persistProcessingMetadata(userID: string, eventID: string, authorize?: ComparisonAuthorization): Promise<void> {
   const processingPayload: ProcessingMetaData = {
     processingEntity: EVENT_PROCESSING_ENTITY,
     sportsLibVersion: SPORTS_LIB_VERSION,
@@ -658,6 +672,7 @@ async function persistProcessingMetadata(userID: string, eventID: string): Promi
     admin.firestore().doc(`users/${userID}/events/${eventID}/metaData/processing`),
     processingPayload,
     { merge: true },
+    undefined, authorize,
   );
 }
 
@@ -766,6 +781,7 @@ function extractBenchmarkDevicesFromActivities(activities: unknown[]): string[] 
 function prepareComparisonFilesForParsing(
   rawBody: Buffer,
   normalizedFiles: NormalizedComparisonFile[],
+  maximumDecompressedBytes = MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES,
 ): PreparedComparisonFile[] {
   const preparedFiles: PreparedComparisonFile[] = [];
   const seenHashByFilename = new Map<string, string>();
@@ -773,13 +789,16 @@ function prepareComparisonFilesForParsing(
 
   for (const file of normalizedFiles) {
     const rawBytes = rawBody.subarray(file.startOffset, file.endOffset);
-    const payloadForParsing = maybeDecompressPayloadForParsing(rawBytes, file.extension);
+    const remaining = maximumDecompressedBytes - totalDecompressedBytes;
+
+    if (remaining <= 0) throw new HttpStatusError(400, 'Combined files exceed the decompression limit.');
+    const payloadForParsing = maybeDecompressPayloadForParsing(rawBytes, file.extension, maximumDecompressedBytes === MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES ? maximumDecompressedBytes : remaining);
     totalDecompressedBytes += payloadForParsing.length;
 
-    if (totalDecompressedBytes > MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES) {
+    if (totalDecompressedBytes > maximumDecompressedBytes) {
       throw new HttpStatusError(
         400,
-        `Combined files are too large after decompression. Maximum decompressed size is ${MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL}.`,
+        `Combined files are too large after decompression. Maximum decompressed size is ${maximumDecompressedBytes === MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES ? MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL : `${maximumDecompressedBytes / 1024 / 1024}MB`}.`,
       );
     }
 
@@ -813,10 +832,14 @@ function generateComparisonEventID(userID: string, preparedFiles: PreparedCompar
 
 async function parseComparisonFiles(
   preparedFiles: PreparedComparisonFile[],
+  maxSelectedSamples?: number,
+  assertWithinBudget?: () => void,
 ): Promise<ParsedComparisonFile[]> {
   const parsedFiles: ParsedComparisonFile[] = [];
+  let samples = 0;
 
   for (const [fileIndex, preparedFile] of preparedFiles.entries()) {
+    assertWithinBudget?.();
     const { file, payloadForParsing, rawBytes } = preparedFile;
     let event: EventInterface;
 
@@ -837,10 +860,17 @@ async function parseComparisonFiles(
       throw new HttpStatusError(400, `Could not parse uploaded file${file.originalFilename ? `: ${file.originalFilename}` : ''}.`);
     }
 
+    assertWithinBudget?.();
     const activities = event.getActivities?.() || [];
 
     if (activities.length === 0) {
       throw new HttpStatusError(400, `Uploaded file has no activities${file.originalFilename ? `: ${file.originalFilename}` : ''}.`);
+    }
+
+    if (maxSelectedSamples !== undefined) {
+      samples += activities.reduce((sum, activity) => sum + activity.getAllStreams().reduce((count, stream) => count + stream.getData().length, 0), 0);
+
+      if (samples > maxSelectedSamples) throw new HttpStatusError(400, 'Comparison exceeds the MCP recording sample limit. Use Tools / Compare.');
     }
 
     parsedFiles.push({
@@ -861,10 +891,16 @@ async function buildMergedComparisonWriteData(params: {
   preparedFiles: PreparedComparisonFile[];
   mergedEventID: string;
   comparisonTitle: string;
+  maxSelectedSamples?: number;
+  fileLabels?: (string | null)[];
+  assertWithinBudget?: () => void;
 }): Promise<MergedComparisonWriteData> {
-  const parsedFiles = await parseComparisonFiles(params.preparedFiles);
+  const parsedFiles = await parseComparisonFiles(params.preparedFiles, params.maxSelectedSamples, params.assertWithinBudget);
   const sourceEvents = parsedFiles.map(file => file.event);
   const originalFiles = parsedFiles.map(file => file.originalFile);
+
+  const labels = new Map(params.fileLabels ? parsedFiles.flatMap((file, index) => file.event.getActivities()
+    .map(activity => [activity, params.fileLabels?.[index] ?? null] as const)) : []);
 
   const mergedEvent = EventUtilities.mergeEvents(sourceEvents);
   mergedEvent.setID(params.mergedEventID);
@@ -875,6 +911,14 @@ async function buildMergedComparisonWriteData(params: {
 
   const activities = mergedEvent.getActivities();
 
+  if (params.maxSelectedSamples !== undefined) {
+    const samples = activities.reduce((sum, activity) => sum + activity.getAllStreams().reduce((count, stream) => count + stream.getData().length, 0), 0);
+
+    if (activities.length > MAX_COMPARISON_FILES || samples > params.maxSelectedSamples) {
+      throw new HttpStatusError(400, 'Comparison exceeds the MCP recording or sample limit. Use Tools / Compare.');
+    }
+  }
+
   for (let i = 0; i < activities.length; i++) {
     activities[i].setID(await generateActivityID(params.mergedEventID, i));
   }
@@ -884,6 +928,7 @@ async function buildMergedComparisonWriteData(params: {
     originalFiles,
     activitiesCount: activities.length,
     benchmarkDevices: extractBenchmarkDevicesFromActivities(activities),
+    deviceLabels: params.fileLabels ? activities.map(activity => labels.get(activity) ?? null) : undefined,
   };
 }
 
@@ -894,6 +939,7 @@ async function finalizeToolComparisonMetadata(params: {
   activitiesCount: number;
   benchmarkDevices: string[];
   comparisonTitle: string;
+  authorize?: ComparisonAuthorization;
 }): Promise<void> {
   const comparisonMetadataPayload = sanitizeEventFirestoreWritePayload({
     isMerge: true,
@@ -913,8 +959,9 @@ async function finalizeToolComparisonMetadata(params: {
       admin.firestore().doc(`users/${params.userID}/events/${params.eventID}`),
       comparisonMetadataPayload,
       { merge: true },
+      undefined, params.authorize,
     ),
-    persistProcessingMetadata(params.userID, params.eventID),
+    persistProcessingMetadata(params.userID, params.eventID, params.authorize),
   ]);
 
   const failures = results
@@ -1109,6 +1156,204 @@ async function deleteLinkedActivitiesBeforeComparisonRewrite(userID: string, eve
   );
 }
 
+export async function createToolComparisonFromPayload(userID: string, rawBody: Buffer | undefined, manifestHeader: string | undefined,
+  titleHeader?: string, eventHint?: string, options: { authorize?: ComparisonAuthorization; maxDecompressedBytes?: number; maxSelectedSamples?: number; fileLabels?: (string | null)[]; maxParseMs?: number } = {}) {
+  const { authorize, maxDecompressedBytes, maxSelectedSamples, fileLabels } = options;
+  const startedAt = Date.now();
+
+  const assertWithinBudget = () => {
+    if (options.maxParseMs !== undefined && Date.now() - startedAt > options.maxParseMs) {
+      throw new HttpStatusError(408, 'Comparison processing exceeded the MCP time limit. Use Tools / Compare.');
+    }
+  };
+
+  await assertComparisonWriteAllowedForUser(userID);
+
+  if (authorize) {
+    const db = admin.firestore();
+    await db.runTransaction(tx => authorize(db, tx));
+  }
+
+  if (!rawBody || rawBody.length === 0) {
+    throw new HttpStatusError(400, 'File payload is empty.');
+  }
+
+  if (rawBody.length > MAX_TOOL_COMPARISON_UPLOAD_BYTES) {
+    throw new HttpStatusError(
+      400,
+      `Combined file payload is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum combined size is 30MB.`,
+    );
+  }
+
+  const manifest = parseFileManifest(manifestHeader);
+  const normalizedFiles = normalizeManifestFiles(manifest, rawBody.length);
+  const comparisonTitle = resolveComparisonTitle(titleHeader, normalizedFiles);
+  const eventIDHint = normalizeToolComparisonEventIDHint(eventHint);
+  const { currentCount, uploadLimit } = await resolveUploadQuotaStateForUser(userID);
+  const isOverUploadLimit = uploadLimit !== null && currentCount >= uploadLimit;
+  // Reject new over-limit uploads before gzip decompression/hashing. Existing
+  // comparison retries can use the deterministic hint for a cheap lookup, but
+  // any repair/rewrite still recomputes and verifies the ID from the payload.
+
+  let preparedFiles: PreparedComparisonFile[] | null = null;
+  let mergedEventID: string;
+  let existingComparisonEvent: ExistingComparisonEventData;
+
+  const prepareFilesAndResolveEventID = (): PreparedComparisonFile[] => {
+    if (!preparedFiles) {
+      preparedFiles = prepareComparisonFilesForParsing(rawBody, normalizedFiles, maxDecompressedBytes);
+    }
+
+    const resolvedEventID = generateComparisonEventID(userID, preparedFiles);
+
+    if (resolvedEventID !== mergedEventID) {
+      throw new HttpStatusError(409, 'Uploaded files do not match the existing comparison.', 'comparison_file_mismatch');
+    }
+
+    return preparedFiles;
+  };
+
+  if (isOverUploadLimit && eventIDHint) {
+    mergedEventID = eventIDHint;
+    existingComparisonEvent = await getExistingComparisonEventData(userID, mergedEventID);
+  } else if (isOverUploadLimit && !authorize) {
+    throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
+  } else {
+    preparedFiles = prepareComparisonFilesForParsing(rawBody, normalizedFiles, maxDecompressedBytes);
+    mergedEventID = generateComparisonEventID(userID, preparedFiles);
+    existingComparisonEvent = await getExistingComparisonEventData(userID, mergedEventID);
+  }
+
+  if (isOverUploadLimit && !existingComparisonEvent.exists) {
+    throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
+  }
+
+  let mergedComparisonWriteData: MergedComparisonWriteData | null = null;
+
+  const getMergedComparisonWriteData = async (): Promise<MergedComparisonWriteData> => {
+    if (!mergedComparisonWriteData) {
+      const resolvedPreparedFiles = prepareFilesAndResolveEventID();
+      mergedComparisonWriteData = await buildMergedComparisonWriteData({
+        preparedFiles: resolvedPreparedFiles,
+        mergedEventID,
+        comparisonTitle,
+        maxSelectedSamples, fileLabels, assertWithinBudget,
+      });
+    }
+
+    return mergedComparisonWriteData;
+  };
+
+  if (existingComparisonEvent.exists) {
+    if (!existingComparisonEvent.isBenchmarkComparison) {
+      throw new HttpStatusError(409, 'A different event already exists for this comparison.', 'existing_non_benchmark_event');
+    }
+
+    await assertComparisonWriteAllowedForUser(userID);
+
+    if (authorize) {
+      const count = await countActivitiesForEvent(userID, mergedEventID);
+
+      if (!canRepairWithoutExpectedActivityCount(existingComparisonEvent, normalizedFiles.length)
+        || count !== existingComparisonEvent.activitiesCount || !existingComparisonEvent.hasProcessingMetadata) {
+        throw new HttpStatusError(409, 'This comparison needs repair in Tools / Compare.');
+      }
+
+      return { eventId: mergedEventID, mergeType: 'benchmark' as const, sourceFilesCount: normalizedFiles.length,
+        activitiesCount: count, uploadLimit, uploadCountAfterWrite: currentCount, alreadyExists: true };
+    }
+
+    const needsExpectedActivitiesCount = !canRepairWithoutExpectedActivityCount(
+      existingComparisonEvent,
+      normalizedFiles.length,
+    );
+
+    const expectedComparisonWriteData = needsExpectedActivitiesCount
+      ? await getMergedComparisonWriteData()
+      : null;
+
+    const expectedActivitiesCount = expectedComparisonWriteData?.activitiesCount;
+
+    const repairResult = await repairExistingComparisonMetadata({
+      userID,
+      eventID: mergedEventID,
+      existingComparisonEvent,
+      sourceFilesCount: normalizedFiles.length,
+      expectedActivitiesCount,
+      benchmarkDevices: expectedComparisonWriteData?.benchmarkDevices,
+      comparisonTitle,
+    });
+
+    if (!repairResult.needsRewrite) {
+      return {
+        eventId: mergedEventID,
+        mergeType: 'benchmark' as const,
+        sourceFilesCount: repairResult.comparisonEvent.sourceFilesCount ?? normalizedFiles.length,
+        activitiesCount: repairResult.comparisonEvent.activitiesCount ?? 0,
+        uploadLimit,
+        uploadCountAfterWrite: currentCount,
+        alreadyExists: true,
+      };
+    }
+
+    logger.warn('[createToolComparisonEvent] Rewriting incomplete existing comparison.', {
+      userID,
+      eventID: mergedEventID,
+    });
+    await deleteLinkedActivitiesBeforeComparisonRewrite(userID, mergedEventID);
+  }
+
+  const comparisonWriteData = await getMergedComparisonWriteData();
+  assertWithinBudget();
+
+  await assertComparisonWriteAllowedForUser(userID);
+  const writer = new EventWriter(getFirestoreAdapter(userID, authorize), getStorageAdapter(userID, authorize));
+
+  const uploadedSources = await writer.writeAllEventData(
+    userID,
+    comparisonWriteData.mergedEvent,
+    comparisonWriteData.originalFiles,
+  );
+
+  await finalizeToolComparisonMetadata({
+    userID,
+    eventID: mergedEventID,
+    sourceFilesCount: comparisonWriteData.originalFiles.length,
+    activitiesCount: comparisonWriteData.activitiesCount,
+    benchmarkDevices: comparisonWriteData.benchmarkDevices,
+    comparisonTitle,
+    authorize,
+  });
+
+  // The upload already has every selected stream in memory. Failure to prepare
+  // evidence never changes a successful comparison upload into a failed one.
+  if (!existingComparisonEvent.exists && uploadedSources?.length) {
+    try {
+      const activities = comparisonWriteData.mergedEvent.getActivities();
+
+      if (activities.length >= 2 && activities.length <= MAX_COMPARISON_FILES
+        && activities.reduce((sum, activity) => sum + activity.getAllStreams().reduce((count, stream) => count + stream.getData().length, 0), 0) <= MAX_AUTOMATIC_EVIDENCE_SAMPLES) {
+        const input = prepareBenchmarkEvidence({ eventId: mergedEventID, activityIds: activities.map(activity => activity.getID()!),
+          sourceRevision: 0, reference: null, autoAlignTime: true, deviceLabels: comparisonWriteData.deviceLabels }, activities.map(toBenchmarkRecording));
+
+        await saveBenchmarkEvidence(userID, input, 'upload', { expectedDigest: benchmarkSourceDigest({ originalFiles: uploadedSources }), authorize });
+      }
+    } catch {
+      logger.info('[createToolComparisonEvent] Deterministic evidence unavailable; owner can prepare it in the app.');
+    }
+  }
+
+  return {
+    eventId: mergedEventID,
+    mergeType: 'benchmark' as const,
+    sourceFilesCount: comparisonWriteData.originalFiles.length,
+    activitiesCount: comparisonWriteData.activitiesCount,
+    uploadLimit,
+    uploadCountAfterWrite: existingComparisonEvent.exists ? currentCount : currentCount + 1,
+    alreadyExists: false,
+  };
+}
+
 export const createToolComparisonEvent = onRequest({
   region: FUNCTIONS_MANIFEST.createToolComparisonEvent.region,
   ...ACTIVITY_PROCESSING_HTTPS_RUNTIME_OPTIONS,
@@ -1123,155 +1368,11 @@ export const createToolComparisonEvent = onRequest({
   try {
     const userID = await verifyFirebaseUserIDFromAuthorizationHeader(getRequestHeader(request, 'authorization'));
     await verifyAppCheckHeader(getRequestHeader(request, 'X-Firebase-AppCheck'));
-    await assertComparisonWriteAllowedForUser(userID);
 
-    const rawBody = request.rawBody;
+    const result = await createToolComparisonFromPayload(userID, request.rawBody, getRequestHeader(request, FILE_MANIFEST_HEADER),
+      getRequestHeader(request, TITLE_HEADER), getRequestHeader(request, TOOL_COMPARISON_EVENT_ID_HEADER));
 
-    if (!rawBody || rawBody.length === 0) {
-      throw new HttpStatusError(400, 'File payload is empty.');
-    }
-
-    if (rawBody.length > MAX_TOOL_COMPARISON_UPLOAD_BYTES) {
-      throw new HttpStatusError(
-        400,
-        `Combined file payload is too large (${(rawBody.length / 1024 / 1024).toFixed(1)}MB). Maximum combined size is 30MB.`,
-      );
-    }
-
-    const manifest = parseFileManifest(getRequestHeader(request, FILE_MANIFEST_HEADER));
-    const normalizedFiles = normalizeManifestFiles(manifest, rawBody.length);
-    const comparisonTitle = resolveComparisonTitle(getRequestHeader(request, TITLE_HEADER), normalizedFiles);
-    const eventIDHint = normalizeToolComparisonEventIDHint(getRequestHeader(request, TOOL_COMPARISON_EVENT_ID_HEADER));
-    const { currentCount, uploadLimit } = await resolveUploadQuotaStateForUser(userID);
-    const isOverUploadLimit = uploadLimit !== null && currentCount >= uploadLimit;
-    // Reject new over-limit uploads before gzip decompression/hashing. Existing
-    // comparison retries can use the deterministic hint for a cheap lookup, but
-    // any repair/rewrite still recomputes and verifies the ID from the payload.
-
-    let preparedFiles: PreparedComparisonFile[] | null = null;
-    let mergedEventID: string;
-    let existingComparisonEvent: ExistingComparisonEventData;
-
-    const prepareFilesAndResolveEventID = (): PreparedComparisonFile[] => {
-      if (!preparedFiles) {
-        preparedFiles = prepareComparisonFilesForParsing(rawBody, normalizedFiles);
-      }
-
-      const resolvedEventID = generateComparisonEventID(userID, preparedFiles);
-
-      if (resolvedEventID !== mergedEventID) {
-        throw new HttpStatusError(409, 'Uploaded files do not match the existing comparison.', 'comparison_file_mismatch');
-      }
-
-      return preparedFiles;
-    };
-
-    if (isOverUploadLimit && eventIDHint) {
-      mergedEventID = eventIDHint;
-      existingComparisonEvent = await getExistingComparisonEventData(userID, mergedEventID);
-    } else if (isOverUploadLimit) {
-      throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
-    } else {
-      preparedFiles = prepareComparisonFilesForParsing(rawBody, normalizedFiles);
-      mergedEventID = generateComparisonEventID(userID, preparedFiles);
-      existingComparisonEvent = await getExistingComparisonEventData(userID, mergedEventID);
-    }
-
-    if (isOverUploadLimit && !existingComparisonEvent.exists) {
-      throw new HttpStatusError(429, `Upload limit reached for your tier. You have ${currentCount} events. Limit is ${uploadLimit}.`);
-    }
-
-    let mergedComparisonWriteData: MergedComparisonWriteData | null = null;
-
-    const getMergedComparisonWriteData = async (): Promise<MergedComparisonWriteData> => {
-      if (!mergedComparisonWriteData) {
-        const resolvedPreparedFiles = prepareFilesAndResolveEventID();
-        mergedComparisonWriteData = await buildMergedComparisonWriteData({
-          preparedFiles: resolvedPreparedFiles,
-          mergedEventID,
-          comparisonTitle,
-        });
-      }
-
-      return mergedComparisonWriteData;
-    };
-
-    if (existingComparisonEvent.exists) {
-      if (!existingComparisonEvent.isBenchmarkComparison) {
-        throw new HttpStatusError(409, 'A different event already exists for this comparison.', 'existing_non_benchmark_event');
-      }
-
-      await assertComparisonWriteAllowedForUser(userID);
-
-      const needsExpectedActivitiesCount = !canRepairWithoutExpectedActivityCount(
-        existingComparisonEvent,
-        normalizedFiles.length,
-      );
-
-      const expectedComparisonWriteData = needsExpectedActivitiesCount
-        ? await getMergedComparisonWriteData()
-        : null;
-
-      const expectedActivitiesCount = expectedComparisonWriteData?.activitiesCount;
-
-      const repairResult = await repairExistingComparisonMetadata({
-        userID,
-        eventID: mergedEventID,
-        existingComparisonEvent,
-        sourceFilesCount: normalizedFiles.length,
-        expectedActivitiesCount,
-        benchmarkDevices: expectedComparisonWriteData?.benchmarkDevices,
-        comparisonTitle,
-      });
-
-      if (!repairResult.needsRewrite) {
-        response.status(200).json({
-          eventId: mergedEventID,
-          mergeType: 'benchmark',
-          sourceFilesCount: repairResult.comparisonEvent.sourceFilesCount ?? normalizedFiles.length,
-          activitiesCount: repairResult.comparisonEvent.activitiesCount ?? 0,
-          uploadLimit,
-          uploadCountAfterWrite: currentCount,
-          alreadyExists: true,
-        });
-
-        return;
-      }
-
-      logger.warn('[createToolComparisonEvent] Rewriting incomplete existing comparison.', {
-        userID,
-        eventID: mergedEventID,
-      });
-      await deleteLinkedActivitiesBeforeComparisonRewrite(userID, mergedEventID);
-    }
-
-    const comparisonWriteData = await getMergedComparisonWriteData();
-
-    await assertComparisonWriteAllowedForUser(userID);
-    const writer = new EventWriter(getFirestoreAdapter(userID), getStorageAdapter(userID));
-    await writer.writeAllEventData(
-      userID,
-      comparisonWriteData.mergedEvent as unknown as AppEventInterface,
-      comparisonWriteData.originalFiles,
-    );
-    await finalizeToolComparisonMetadata({
-      userID,
-      eventID: mergedEventID,
-      sourceFilesCount: comparisonWriteData.originalFiles.length,
-      activitiesCount: comparisonWriteData.activitiesCount,
-      benchmarkDevices: comparisonWriteData.benchmarkDevices,
-      comparisonTitle,
-    });
-
-    response.status(200).json({
-      eventId: mergedEventID,
-      mergeType: 'benchmark',
-      sourceFilesCount: comparisonWriteData.originalFiles.length,
-      activitiesCount: comparisonWriteData.activitiesCount,
-      uploadLimit,
-      uploadCountAfterWrite: existingComparisonEvent.exists ? currentCount : currentCount + 1,
-      alreadyExists: false,
-    });
+    response.status(200).json(result);
   } catch (error) {
     if (error instanceof HttpStatusError) {
       if (error.status === 409) {

@@ -179,6 +179,15 @@ describe('MCP HTTP scope enforcement', () => {
     }
   });
 
+  it.each(['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric', 'create_benchmark_comparison'])(
+    'checks independent benchmark scopes before dispatching %s', name => {
+      expect(requiredScopesForRequest({ method: 'tools/call', params: { name } })).toEqual([
+        MCP_OAUTH_SCOPES.BenchmarksRead,
+        ...(name === 'create_benchmark_comparison' ? [MCP_OAUTH_SCOPES.BenchmarksWrite] : []),
+      ]);
+    },
+  );
+
   it.each([MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.SleepRead])(
     'keeps above-range HRV informational with only %s access', async scope => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

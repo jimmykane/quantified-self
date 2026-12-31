@@ -88,6 +88,7 @@ event.benchmarkResults = previousPairs;
 
 let generated = Number(sessionStorage.getItem('benchmark-fixture-requests') || '0');
 let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-model-generations') || '0');
+let preparedRevision: number | undefined;
 let successfulGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
 
 const terminalReceipts = new Set<string>();
@@ -124,7 +125,13 @@ const service = {
   load: async () => {
     await waitForFixture('load');
 
-    return { result: saved, sourceRevision: event.benchmarkSourceRevision ?? 0, pending: event.benchmarkSourceWritePending === true };
+    return { result: saved, sourceRevision: event.benchmarkSourceRevision ?? 0, pending: event.benchmarkSourceWritePending === true, preparedRevision };
+  },
+  saveEvidence: async () => {
+    await waitForFixture('free-prepare');
+    preparedRevision = event.benchmarkSourceRevision ?? 0;
+
+    return preparedRevision;
   },
   prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'evidence'>) => {
     await waitForFixture('prepare');

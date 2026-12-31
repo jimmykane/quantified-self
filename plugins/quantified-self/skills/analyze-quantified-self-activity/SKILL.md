@@ -1,6 +1,6 @@
 ---
 name: analyze-quantified-self-activity
-description: Analyze one or more authorized Quantified Self activities and, when separately granted, change their shared event tags, title, or description through MCP. Use for individual workouts, activity renaming, activity tags, activity descriptions, activity summaries, canonical metrics, laps, MTB jumps, swim lengths, pace or power charts, detailed workout samples, interval analysis, breadcrumb traces, or finding activities near a place; use the training skill for aggregate trends across many activities.
+description: Analyze one or more authorized Quantified Self activities and, when separately granted, change their shared event tags, title, or description through MCP. Use for individual workouts, activity renaming, activity tags, activity descriptions, activity summaries, canonical metrics, laps, MTB jumps, swim lengths, pace or power charts, detailed workout samples, interval analysis, breadcrumb traces, finding activities near a place, or hardware device benchmark comparisons; use the training skill for aggregate trends across many activities.
 ---
 
 # Analyze Activity Performance
@@ -9,6 +9,14 @@ For planned/upcoming workouts, route to the Training skill's planning workflow b
 activities, resolve opaque public references and request only the detail needed for the question.
 
 ## Workflow
+
+For a hardware benchmark, discover the separately authorized device-comparison tools. Read the chosen comparison's
+measured overview, then focus on the relevant metric, device pair and measured elapsed interval. Preserve coverage,
+canonical units, alignment, nulls and evidence freshness. Agreement describes relative consistency; accuracy requires
+independent ground truth. If evidence needs preparation, direct the owner to the free comparison action in QS. If the
+user explicitly selects two to ten attachments, discover the create capability with the dependent write grant and
+native client approval. Never invent file references or device model labels. Check saved comparisons after an uncertain
+creation reply. This workflow consumes zero QS Assistant credits.
 
 1. Find the target activity and retain its opaque activity reference. Discover canonical activity types when the user
    names a sport, then apply the server-side activity-type filter. For “latest” or “last,” omit date selectors and

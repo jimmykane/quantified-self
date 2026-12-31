@@ -45,6 +45,15 @@
         </div>
         <div class="generation-line">
           <div>
+            <strong>External AI comparison</strong>
+            <p class="secondary" role="status">{{ evidenceStatus() }}. Preparation uses zero Assistant credits.</p>
+            <mat-checkbox [checked]="shareDeviceLabels()" [disabled]="generating()" (change)="toggleShareDeviceLabels($event.checked)">Include displayed device labels</mat-checkbox>
+            @if (evidenceError()) { <p role="alert">{{ evidenceError() }}</p> }
+          </div>
+          <button mat-stroked-button [disabled]="!canPrepare()" (click)="prepareExternalEvidence()">Prepare comparison evidence</button>
+        </div>
+        <div class="generation-line">
+          <div>
             @if (quota(); as balance) { <strong>{{ balance.remainingCount }} Assistant credits remaining</strong> }
             @else { <span class="secondary">Credit balance unavailable. <button mat-button [disabled]="generating()" (click)="load()">Reload</button></span> }
             <p class="secondary">AI uses measurement summaries and elapsed times. Original activity files and GPS coordinates are excluded.</p>

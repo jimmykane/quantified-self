@@ -625,6 +625,12 @@ function clientAssertionParams(assertion: string) {
 }
 
 describe('MCP OAuth service', () => {
+  it('requires the read parent for device comparison creation', () => {
+    expect(normalizeOAuthScopes('benchmarks:read')).toEqual([MCP_OAUTH_SCOPES.BenchmarksRead]);
+    expect(normalizeOAuthScopes('benchmarks:read benchmarks:write')).toEqual([MCP_OAUTH_SCOPES.BenchmarksRead, MCP_OAUTH_SCOPES.BenchmarksWrite]);
+    expect(() => normalizeOAuthScopes('benchmarks:write')).toThrow('Dependent permissions');
+  });
+
   it('accepts the public ChatGPT plugin authorization scopes and retains explicit user consent', async () => {
     const submission = JSON.parse(readFileSync(
       new URL('../../../plugins/quantified-self/mcp.submission.json', import.meta.url),

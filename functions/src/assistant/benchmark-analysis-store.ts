@@ -7,7 +7,7 @@ import {
   BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '../../../shared/benchmark-analysis';
 import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
-import { DataDistance, DataGNSSDistance, DataRRRMSSD } from '@sports-alliance/sports-lib/metrics';
+import { validateBenchmarkTotals } from '../events/benchmark-evidence-store';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { finalizeAssistantQuotaReservationInTransaction, type AssistantQuotaReservation } from './quota';
 
@@ -37,22 +37,6 @@ function requireActive(state: State, request: BenchmarkAnalysisRequest, token: s
     || now - state.pending.startedAtMs >= BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Analysis expired. Generate again.');
 }
 
-function validateTotals(request: BenchmarkAnalysisRequest, snapshots: FirebaseFirestore.DocumentSnapshot[]): void {
-  for (const type of [DataDistance.type, DataGNSSDistance.type, DataRRRMSSD.type]) {
-    const metric = request.evidence.metrics.find(item => item.type === type);
-
-    if (!metric) continue;
-    snapshots.forEach((snapshot, device) => {
-      const stored = z.number().finite().safeParse(snapshot.data()?.stats?.[type]).data;
-      const submitted = metric.values[device];
-
-      if (stored !== undefined && (submitted === null || Math.abs(stored - submitted) > 0.01)) {
-        throw new HttpsError('failed-precondition', 'Recorded totals changed. Reload the comparison.');
-      }
-    });
-  }
-}
-
 export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now): BenchmarkAnalysisStore {
   async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
     action: (state: State, eventCreatedAt: number, now: number) => { value: T; write?: boolean },
@@ -79,7 +63,7 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         throw new HttpsError('failed-precondition', 'The selected comparison changed or is unavailable. Reload the recordings.');
       }
 
-      validateTotals(request, activities);
+      validateBenchmarkTotals(request, activities);
       const previous = stateSnapshot.exists ? stateSchema.parse(stateSnapshot.data()) : undefined;
 
       const state: State = previous?.eventCreatedAt === eventCreatedAt ? {

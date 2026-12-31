@@ -222,6 +222,12 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'four default recordings');
     await expectCompactLayout();
     await screenshot('05-configuration-phone');
+    const priorGenerationCount = await evaluate('document.body.dataset.modelGenerations');
+    await click('Prepare comparison evidence');
+    await finishStage('free-prepare', 'Preparing comparison evidence…');
+    await waitFor(() => evaluate("document.body.innerText.includes('Evidence available through MCP')"), 'saved free comparison evidence');
+    expect(await evaluate('document.body.dataset.modelGenerations')).toBe(priorGenerationCount);
+    await screenshot('05a-free-evidence-phone');
     await click('', '.analysis-controls mat-select');
     await click('Device Delta', 'mat-option');
     await waitFor(() => evaluate(`document.body.innerText.includes('3 recordings')`), 'phone recording deselection');

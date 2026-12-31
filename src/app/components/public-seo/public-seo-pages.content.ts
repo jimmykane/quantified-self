@@ -718,6 +718,11 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
             copy: 'Find recent activities by sport or exact event tag, read their tags, compare recorded metrics, and inspect workout summaries, laps, swim lengths, MTB jumps, chart-ready data, and paginated detailed activity samples.',
           },
           {
+            icon: 'compare_arrows',
+            title: 'Device benchmark comparisons',
+            copy: 'Compare two to ten recording devices with measured agreement, signal coverage and focused intervals. Compatible MCP clients can also save a comparison from approved attached files. Independent read and create permissions apply, and comparison evidence uses zero Quantified Self Assistant credits.',
+          },
+          {
             icon: 'bedtime',
             title: 'Sleep, readiness, and daily context',
             copy: 'Review sleep duration, score, stages, HRV, sleeping heart rate, blood oxygen, respiration, readiness, and recent training trends when those signals are available.',

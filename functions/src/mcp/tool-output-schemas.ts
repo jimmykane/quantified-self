@@ -1,3 +1,4 @@
+import { BENCHMARK_TOOLS, BENCHMARK_OUTPUTS } from './benchmark.schemas';
 import { activityStreamSeriesSchema } from './activity-stream.schema';
 import { TEMPLATE_TOOLS, TEMPLATE_OUTPUTS } from './plan-templates.schemas';
 import { GOAL_TOOLS, GOAL_OUTPUTS } from './training-goals.schemas';
@@ -63,6 +64,7 @@ import {
 } from './content-write.schemas';
 
 export const PUBLIC_MCP_TOOL_NAMES = [
+  ...BENCHMARK_TOOLS,
   ...TRAINING_THRESHOLD_TOOLS,
   ...GOAL_TOOLS,
   ...TEMPLATE_TOOLS,
@@ -1737,7 +1739,7 @@ function chartDataOutput(includeLocation: boolean, series: z.ZodType = chartSeri
  */
 export function createMcpOutputSchemaRegistry(scope: McpOutputSchemaScope) {
   const registry = {
-    list_health_metrics: MCP_HEALTH_CATALOG_SCHEMA,
+    ...BENCHMARK_OUTPUTS,    list_health_metrics: MCP_HEALTH_CATALOG_SCHEMA,
     query_health_metric: MCP_HEALTH_QUERY_SCHEMA,
     get_hrv_personal_range: MCP_HRV_RANGE_SCHEMA,
     get_activity_description: z.strictObject({

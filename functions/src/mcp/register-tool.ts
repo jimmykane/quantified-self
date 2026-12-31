@@ -34,6 +34,7 @@ export function registerMcpTool<Input extends z.ZodType>(
     outputSchema: z.ZodType;
     annotations: ToolAnnotations;
     inputSchemaReuse?: 'inline' | 'ref';
+    _meta?: { 'openai/fileParams': string[] };
   },
   callback: ToolCallback<StandardSchemaWithJSON<z.input<Input>, z.output<Input>>>,
 ): void {
