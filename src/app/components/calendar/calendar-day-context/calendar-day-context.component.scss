@@ -4,7 +4,7 @@
 @use '../calendar-day-presentation' as day;
 
 :host { display: block; min-width: 0; }
-:host(.calendar-day-context--dashboard) { container-type: inline-size; }
+:host(.calendar-day-context--dashboard), :host(.calendar-day-context--standalone) { container-type: inline-size; }
 .calendar-day-context { min-width: 0; color: var(--mat-sys-on-surface); }
 .calendar-day-context-loading { min-height: 270px; }
 .calendar-day-context-loading-title { display: block; margin-bottom: var(--space-5); font: var(--mat-sys-title-medium); }
@@ -25,7 +25,7 @@
 .calendar-day-context-totals span { display: block; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
 .calendar-day-context-totals strong { display: block; margin-top: var(--space-0-5); overflow-wrap: anywhere; font-family: var(--qs-font-numeric); font-size: 18px; font-weight: 600; line-height: 1.15; }
 .calendar-day-context-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.calendar-day-context-health--full .calendar-day-context-metrics { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.calendar-day-context-health--full .calendar-day-context-metrics { @include day.full-day-metric-grid; }
 .calendar-day-context-health-heading { margin-bottom: var(--space-3); }
 .calendar-day-context-health-heading h3 { margin: 0; font: var(--mat-sys-title-medium); }
 .calendar-day-context-metric { min-width: 0; border-top: 1px solid var(--mat-sys-outline-variant); padding-top: var(--space-2); }
@@ -130,7 +130,6 @@
   .calendar-day-context-header { align-items: flex-start; }
   .calendar-day-context-header a { font: var(--mat-sys-label-small); }
   .calendar-day-context-metrics { gap: var(--space-3); }
-  .calendar-day-context-health--full .calendar-day-context-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .calendar-day-context-health--full .calendar-day-context-metrics > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .calendar-day-timeline-item { grid-template-columns: minmax(54px, 68px) 20px minmax(0, 1fr) auto; gap: var(--space-2); }
   .calendar-day-timeline-item--activity { grid-template-columns: minmax(54px, 68px) minmax(0, 1fr); }

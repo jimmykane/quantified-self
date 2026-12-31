@@ -55,6 +55,7 @@ interface HealthState {
     '[class.calendar-day-context--dashboard]': 'dashboardTile()',
     '[class.calendar-day-context--calm-month]': 'calmMonth()',
     '[class.calendar-day-context--compact]': 'compact()',
+    '[class.calendar-day-context--standalone]': 'standaloneDayPage()',
   },
   imports: [TrainingGoalsDayComponent, SharedModule, ActivityCalendarVolumeListComponent, HealthSleepStageSummaryComponent, TrainingImpactComponent, CalendarActivityRowComponent],
   templateUrl: './calendar-day-context.component.html',

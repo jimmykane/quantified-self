@@ -1,4 +1,5 @@
 @use '../../../styles/icon-primitives' as icons;
+@use '../calendar/calendar-day-presentation' as day;
 
 :host {
   display: block;
@@ -18,9 +19,31 @@
 .training-impact--summary {
   margin-top: 0;
   margin-bottom: var(--space-4);
+
+  header {
+    justify-content: space-between;
+  }
+
+  header > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h3 {
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-title-medium);
+  }
+
+  header strong {
+    margin-top: var(--space-1);
+    font: var(--mat-sys-body-medium);
+  }
+
+  .training-impact-icon { order: 1; }
+  .training-impact-metrics { @include day.full-day-metric-grid; }
 }
 
-:host(.training-impact-host--strip) {
+:host(.training-impact-host--strip), :host(.training-impact-host--summary) {
   container-type: inline-size;
 }
 

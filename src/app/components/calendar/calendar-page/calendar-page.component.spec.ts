@@ -34,6 +34,7 @@ import { CalendarDayDetailsNavigationService } from '../../../services/calendar-
 import { TrainingPlansService, type CurrentTrainingScheduleV1 } from '../../../services/training-plans.service';
 import { ActivityRangeTableSectionComponent } from '../../event-table/activity-range-table-section.component';
 import { CalendarPageComponent } from './calendar-page.component';
+import { formatActivityCalendarDateParam } from '../../../helpers/activity-calendar.helper';
 import { TrainingImpactService } from '../../../services/training-impact.service';
 import { LoggerService } from '../../../services/logger.service';
 
@@ -421,6 +422,13 @@ describe('CalendarPageComponent', () => {
     });
     expect(fixture.componentInstance.timelineNoteRange()).toEqual({ startDate: '2026-08-03', endDate: '2026-08-03' });
     expect(fixture.nativeElement.querySelector('app-activity-range-table-section')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calendar-period-navigation [aria-label="Go to today"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.calendar-selected-day.qs-glass-card-panel')).toBeNull();
+    const todayAction = fixture.debugElement.query(By.css('.calendar-day-toolbar button[aria-label="Go to today"]'));
+
+    todayAction.nativeElement.click();
+    expect(navigate).toHaveBeenCalledWith(['/calendar/day', formatActivityCalendarDateParam(new Date())]);
+    expect(haptics.selection).toHaveBeenCalledOnce();
   });
 
   it('keeps mode and period on Full day return, including browser Back and Forward', async () => {

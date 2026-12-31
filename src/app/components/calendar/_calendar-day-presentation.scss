@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 // Shared by the full day, Dashboard/Calendar day previews, and day sheet.
 // Keep surface-specific layout and density in their components.
 @mixin supporting-text {
@@ -14,6 +16,16 @@
 
 @mixin compact-metric-value {
   font-size: 19px;
+}
+
+@mixin full-day-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+
+  @container (min-width: #{bp.$bp-min-768}) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @mixin navigation-link($color: var(--mat-sys-primary)) {
