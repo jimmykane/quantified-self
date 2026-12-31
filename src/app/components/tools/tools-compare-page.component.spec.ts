@@ -1677,7 +1677,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('keeps saved comparison bulk actions within the horizontal scroller and allows page scrolling', () => {
-    const styles = compile('src/app/components/tools/tools-compare-page.component.scss').css;
+    const styles = compile('src/app/components/tools/tools-compare-page.component.scss', { loadPaths: ['node_modules'] }).css;
     const tableShellStyles = styles.match(/\.comparison-table-shell\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
     const selectionToolbarStyles = styles.match(/\.comparison-selection-toolbar\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
 
@@ -3206,7 +3206,7 @@ describe('ToolsComparePageComponent', () => {
     expect(rowDefinition).toContain('tabindex="0"');
     expect(styles).toContain('.comparison-table-row');
     expect(styles).toContain('cursor: pointer;');
-    expect(styles).toContain('.comparison-table-row:hover');
+    expect(readFileSync('src/styles/_table-controls.scss', 'utf8')).toContain('.mat-mdc-row:hover > .mat-mdc-cell:not(.mat-column-sticky)');
     expect(styles).toContain('.comparison-table-row:focus-visible');
   });
 

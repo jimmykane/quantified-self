@@ -425,6 +425,7 @@ h2 {
 .comparison-table {
   width: 100%;
   min-width: var(--comparison-table-min-width);
+  @include tableControls.workspace-table-presentation;
 }
 
 .comparison-table th {
@@ -520,11 +521,6 @@ h2 {
   width: 8.5rem;
   padding-right: var(--space-2);
   text-align: right;
-}
-
-.comparison-table td,
-.comparison-table th {
-  padding-right: var(--space-3);
 }
 
 .comparison-table td {
@@ -1028,19 +1024,13 @@ button.benchmark-summary-stack:disabled {
   transition: background-color var(--motion-duration-short) ease;
 }
 
-.comparison-table-row:hover {
-  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
-}
-
 .comparison-table-row:focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: -2px;
 }
 
 mat-paginator {
-  @include surfaces.panel-outline();
-  border-top: 0;
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  @include tableControls.workspace-table-paginator;
 }
 
 @include bp.max-768 {

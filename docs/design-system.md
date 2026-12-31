@@ -232,6 +232,8 @@ Component styles use the shared Sass modules in `src/styles/` for presentation t
 
 Use `panel-surface`, `panel-frame` or `panel-outline` for ordinary custom content panels according to the existing surface and radius. Material cards use the shared card styles automatically. A theme can set `--qs-panel-outline-color` to override ordinary panel outlines. It is intentionally undefined in the current theme so each panel resolves to its existing outline color. Interactive control borders, selection indicators, separators and overlay outlines have their own presentation roles.
 
+Full-page Activities, Saved comparisons and Routes tables use the workspace surface, a 40px header and 1px theme-aware row dividers. Saved comparisons and Routes use the shared table presentation and horizontal scroll shell; their rows can expand for multi-line content and route previews. Embedded Activities tables keep their bounded panel presentation.
+
 For CSS typography, use `--qs-font-numeric` for the standard Barlow Condensed stack or `--qs-font-numeric-face` when a component has an explicit fallback. The `--qs-icon-size-{xs,sm,md,lg,xl}` tokens represent 14, 16, 18, 20 and 24px glyph boxes. Use the `size` mixin for equal width, height and font size. Keep accessible button hit areas independent of glyph dimensions.
 
 Use the existing shared components for page headings, compact rows, loading overlays, deferred errors and status content. Component-specific geometry and semantic states stay close to the consuming feature. The global Sass entry point controls theme and stylesheet ordering, with shared modules defining presentation.

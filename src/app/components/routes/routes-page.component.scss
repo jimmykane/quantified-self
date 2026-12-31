@@ -127,6 +127,7 @@
 .route-table {
   min-width: var(--route-table-min-width);
   width: 100%;
+  @include tableControls.workspace-table-presentation;
 }
 
 .route-selection-toolbar {
@@ -176,27 +177,16 @@
   white-space: nowrap;
 }
 
-.route-table td,
-.route-table th {
-  padding-right: var(--space-3);
-  vertical-align: middle;
-}
-
 .route-table td {
   font-family: var(--qs-font-numeric);
   font-size: 0.95rem;
   line-height: 1.25rem;
-  padding-bottom: var(--space-3);
-  padding-top: var(--space-3);
+  padding-block: var(--space-2);
 }
 
 .route-table-row {
   cursor: pointer;
   transition: background-color var(--motion-duration-short) ease;
-}
-
-.route-table-row:hover {
-  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
 }
 
 .route-table-row:focus-visible {

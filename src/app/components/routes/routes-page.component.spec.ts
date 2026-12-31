@@ -199,7 +199,7 @@ describe('RoutesPageComponent', () => {
             'utf8',
         );
 
-        const styles = compile('src/app/components/routes/routes-page.component.scss').css;
+        const styles = compile('src/app/components/routes/routes-page.component.scss', { loadPaths: ['node_modules'] }).css;
 
         expect(template).toContain('class="route-table-shell" tabindex="0"');
         expect(template).not.toContain('class="route-table-scroll"');

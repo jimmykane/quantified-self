@@ -1,5 +1,5 @@
 @use 'breakpoints' as bp;
-@use 'surface-primitives' as surfaces;
+@use '@angular/material' as mat;
 
 @mixin comparisonTableControlsLayout($includeDeviceColorsButton: false) {
   .comparison-table-controls {
@@ -62,11 +62,33 @@
 }
 
 @mixin scroll-shell {
-  background: var(--mat-sys-surface-container-lowest);
-  @include surfaces.panel-frame(var(--radius-sm));
+  background: transparent;
   max-width: 100%;
   min-width: 0;
   overflow: auto;
+}
+
+@mixin workspace-table-presentation {
+  @include mat.table-overrides((
+    header-container-height: 40px,
+    row-item-outline-color: var(--mat-sys-outline-variant),
+  ));
+
+  td, th {
+    padding-inline: var(--space-2);
+    vertical-align: middle;
+
+    @include bp.handset-or-tablet-portrait {
+      padding-inline: var(--space-1);
+    }
+  }
+}
+
+@mixin workspace-table-paginator {
+  @include mat.paginator-overrides((
+    container-background-color: transparent,
+    container-text-color: var(--mat-sys-on-surface-variant),
+  ));
 }
 
 @mixin selection-toolbar {

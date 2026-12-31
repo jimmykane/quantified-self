@@ -3,6 +3,7 @@
 @use '../../../styles/surface-primitives' as surfaces;
 
 @use '../../../styles/breakpoints' as bp;
+@use '../../../styles/table-controls' as tableControls;
 @use '@angular/material' as mat;
 
 // Density uses Material's public tokens; phone controls retain their normal touch targets.
@@ -633,7 +634,7 @@ mat-icon {
 
 /* Paginator styling to match glass theme */
 mat-paginator {
-  @include mat.paginator-overrides((container-background-color: transparent, container-text-color: var(--mat-sys-on-surface-variant)));
+  @include tableControls.workspace-table-paginator;
 }
 
 

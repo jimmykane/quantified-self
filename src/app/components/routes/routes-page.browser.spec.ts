@@ -15,11 +15,15 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         const shell = document.querySelector('.route-table-shell');
         shell.scrollIntoView({ block: 'start' });
         const rect = shell.getBoundingClientRect();
+        const cell = getComputedStyle(shell.querySelector('td'));
         return {
           height: shell.clientHeight, contentHeight: shell.scrollHeight,
           width: shell.clientWidth, contentWidth: shell.scrollWidth,
           pageWidth: document.documentElement.scrollWidth,
           pageTop: document.scrollingElement.scrollTop,
+          frame: getComputedStyle(shell).borderTopWidth,
+          divider: cell.borderBottomWidth,
+          headerHeight: shell.querySelector('th').getBoundingClientRect().height,
           x: rect.left + 140, y: rect.top + 180,
         };
       })()`);
@@ -27,6 +31,9 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
       assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
       assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
+      assert.equal(layout.frame, '0px', 'The full-page table uses the workspace surface');
+      assert.equal(layout.divider, '1px', 'Row dividers remain visible');
+      assert.equal(layout.headerHeight, 41, 'The 40px header and 1px divider match Activities');
 
       await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: layout.x, y: layout.y, deltaX: 0, deltaY: 400 });
       await waitFor(() => evaluate(`document.scrollingElement.scrollTop > ${layout.pageTop}`), 'vertical page movement over route rows');
