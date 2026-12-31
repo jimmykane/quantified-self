@@ -4,18 +4,32 @@ import { join } from 'node:path';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../../tools/angular-browser-test.mjs';
 
-it('aligns the day title, goal action, impact and recovery sections at phone and desktop widths', async () => {
+it('aligns Calendar navigation, day metrics and the Training preview at phone and desktop widths', async () => {
   await withAngularBrowser(new URL('./calendar-day-alignment.browser.ts', import.meta.url), 'app-calendar-day-alignment-browser',
     async ({ send, evaluate, url }) => {
-      for (const [width, dark] of [[320, false], [390, true], [1280, false], [1280, true]] as const) {
+      const open = async (path: string, width: number, dark: boolean, ready: string) => {
         const mobile = width < 500;
         await send('Emulation.setDeviceMetricsOverride', { width, height: 900, mobile, deviceScaleFactor: 1 });
         await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 1 });
-        await send('Page.navigate', { url });
-        await waitFor(() => evaluate(`!!document.querySelector('.training-impact--summary .training-impact-metrics')
-          && !!document.querySelector('.calendar-day-context-health-heading')`), 'loaded Calendar day');
+        await send('Page.navigate', { url: new URL(path, url).href });
+        await waitFor(() => evaluate(ready), `${path} at ${width}px`);
         await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
         await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+      };
+
+      const capture = async (name: string) => {
+        const evidence = process.env.QS_CALENDAR_EVIDENCE_DIR;
+
+        if (!evidence) return;
+
+        const screenshot = await send('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(evidence, `${name}.png`), Buffer.from(screenshot.data, 'base64'));
+      };
+
+      for (const [width, dark] of [[320, false], [390, true], [1280, false], [1280, true]] as const) {
+        const mobile = width < 500;
+        await open('/calendar/day/2026-12-28', width, dark, `!!document.querySelector('.training-impact--summary .training-impact-metrics')
+          && !!document.querySelector('.calendar-day-context-health-heading')`);
 
         const layout = await evaluate(`(() => {
           const element = selector => document.querySelector(selector);
@@ -54,12 +68,87 @@ it('aligns the day title, goal action, impact and recovery sections at phone and
         assert.ok(layout.goalTarget && layout.actionGap >= 0 && layout.actionGap <= 8 && layout.fits, `Actions remain aligned and usable: ${JSON.stringify(layout)}`);
         console.log(`Calendar day at ${width}px (${dark ? 'dark' : 'light'}):`, JSON.stringify(layout));
 
-        const evidence = process.env.QS_CALENDAR_EVIDENCE_DIR;
+        await capture(`day-${width}-${dark ? 'dark' : 'light'}`);
+      }
 
-        if (evidence) {
-          const screenshot = await send('Page.captureScreenshot', { format: 'png' });
-          await writeFile(join(evidence, `day-${width}-${dark ? 'dark' : 'light'}.png`), Buffer.from(screenshot.data, 'base64'));
+      for (const width of [320, 390, 1280]) {
+        for (const view of ['month', 'week', '30d', 'year', 'tile-month', 'tile-30d']) {
+          const tile = view.startsWith('tile-');
+          const path = tile ? `/calendar-${view}` : `/calendar?view=${view}&date=2026-12-28`;
+          const selector = tile ? '.activity-calendar-tile-navigation' : '.calendar-period-navigation';
+          const titleSelector = tile ? `${selector} > span` : `${selector} h2`;
+          await open(path, width, width === 390, `!!document.querySelector('${titleSelector}')`);
+
+          const navigation = await evaluate(`(() => {
+            const nav = document.querySelector('${selector}');
+            const title = document.querySelector('${titleSelector}');
+            const today = document.querySelector('button[aria-label="Go to today"]');
+            const n = nav.getBoundingClientRect(), t = title.getBoundingClientRect(), a = today.getBoundingClientRect();
+            return {
+              offset: Math.abs((n.left + n.right - t.left - t.right) / 2),
+              readable: title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1,
+              todayOutside: !nav.contains(today),
+              todayCount: document.querySelectorAll('button[aria-label="Go to today"]').length,
+              touchTarget: Math.min(a.width, a.height) >= ${width < 500 ? 48 : 40},
+              fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
+            };
+          })()`);
+
+          assert.ok(navigation.offset <= 1 && navigation.readable && navigation.todayOutside && navigation.todayCount === 1
+            && navigation.touchTarget && navigation.fits, `${view} at ${width}px: ${JSON.stringify(navigation)}`);
+          console.log(`Calendar ${view} at ${width}px:`, JSON.stringify(navigation));
+
+          if (width === 390 && ['month', 'tile-month'].includes(view)) await capture(`${view}-${width}`);
         }
+      }
+
+      for (const width of [390, 600, 1280]) {
+        await open('/calendar/day/2026-12-28', width, width === 390, `!!document.querySelector('.calendar-day-context-health--full .calendar-day-context-metrics')`);
+
+        const ready = await evaluate(`(() => {
+          const grid = document.querySelector('.calendar-day-context-health--full .calendar-day-context-metrics');
+          return { columns: getComputedStyle(grid).gridTemplateColumns, count: grid.children.length };
+        })()`);
+
+        await open('/calendar/day/2026-12-28?holdHealth=1', width, width === 390, `!!document.querySelector('.calendar-day-context-loading-metrics')`);
+
+        const pending = await evaluate(`(() => {
+          const grid = document.querySelector('.calendar-day-context-loading-metrics');
+          return { columns: getComputedStyle(grid).gridTemplateColumns, count: grid.children.length };
+        })()`);
+
+        assert.deepEqual(pending, ready, `Loading and ready health grids match at ${width}px`);
+        console.log(`Calendar day loading at ${width}px:`, JSON.stringify(pending));
+
+        if (width === 600) await capture('loading-600');
+      }
+
+      for (const [width, limit] of [[320, 1024], [390, 1024], [1280, 600], [1280, 1024]] as const) {
+        await open('/training-preview', width, width < 500, `!!document.querySelector('.training-metric-grid--preview-load')`);
+        await evaluate(`document.querySelector('app-training-snapshot-preview').style.maxWidth = '${limit}px'; true`);
+        await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
+
+        const preview = await evaluate(`(() => {
+          const labels = selector => [...document.querySelectorAll(selector)].slice(0, 4).map(el => el.getBoundingClientRect().left);
+          const columns = selector => getComputedStyle(document.querySelector(selector)).gridTemplateColumns.split(' ').length;
+          const summary = labels('.training-summary-grid--preview .training-metric-label');
+          const load = labels('.training-metric-grid--preview-load dt');
+          const context = labels('.training-metric-grid--preview-context dt');
+          const contextColumns = columns('.training-metric-grid--preview-context');
+          return {
+            summaryColumns: columns('.training-summary-grid--preview'),
+            loadColumns: columns('.training-metric-grid--preview-load'),
+            aligned: summary.every((left, index) => Math.abs(left - load[index]) <= 1),
+            contextAligned: context.every((left, index) => Math.abs(left - load[contextColumns === 1 ? 0 : index]) <= 1),
+            fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
+          };
+        })()`);
+
+        assert.ok(preview.summaryColumns === preview.loadColumns && preview.aligned && preview.contextAligned && preview.fits,
+          `Training preview at ${width}px, ${limit}px container: ${JSON.stringify(preview)}`);
+        console.log(`Training preview at ${width}px, ${limit}px container:`, JSON.stringify(preview));
+
+        if (width === 390 || (width === 1280 && limit === 600)) await capture(`training-${width}-${limit}`);
       }
     }, { spaRoutes: true });
 }, 180_000);

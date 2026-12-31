@@ -1,18 +1,25 @@
 import { provideHttpClient } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { provideRouter, RouterOutlet } from '@angular/router';
-import { ActivityTypes, AppThemes, FileType, Privacy } from '@sports-alliance/sports-lib';
+import { ActivatedRoute, provideRouter, RouterOutlet } from '@angular/router';
+import { ActivityTypes, AppThemes, FileType, Privacy, User } from '@sports-alliance/sports-lib';
 import { AppEventSummary } from '@shared/event-summary';
 import { buildTrainingLoadPoints } from '@shared/training-load';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { Auth } from 'app/firebase/auth';
-import { Subject, of } from 'rxjs';
+import { NEVER, Subject, of } from 'rxjs';
 import { BenchmarkModule } from '../../../modules/benchmark.module';
 import { ActivityCalendarService } from '../../../services/activity-calendar.service';
+import { AppAnalyticsService } from '../../../services/app.analytics.service';
+import { AppBenchmarkFlowService } from '../../../services/app.benchmark-flow.service';
+import { AppEventMergeService } from '../../../services/app.event-merge.service';
+import { AppEventService } from '../../../services/app.event.service';
+import { AppFileService } from '../../../services/app.file.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { AppOriginalFileDownloadService } from '../../../services/app.original-file-download.service';
+import { AppProcessingService } from '../../../services/app.processing.service';
 import { AppThemeService } from '../../../services/app.theme.service';
 import { AppTimelineNotesService } from '../../../services/app.timeline-notes.service';
 import { AppUserService } from '../../../services/app.user.service';
@@ -20,11 +27,15 @@ import { AppEventColorService } from '../../../services/color/app.event.color.se
 import { CalendarDayDetailsNavigationService } from '../../../services/calendar-day-details-navigation.service';
 import { CalendarDayHealthService } from '../../../services/calendar-day-health.service';
 import { DayWorkoutService } from '../../../services/day-workout.service';
+import { EventTagCatalogService } from '../../../services/event-tag-catalog.service';
+import { EventTagService } from '../../../services/event-tag.service';
 import { LoggerService } from '../../../services/logger.service';
 import { TrainingGoalsService } from '../../../services/training-goals.service';
 import { TrainingImpactService } from '../../../services/training-impact.service';
 import { TrainingPlansService, type CurrentTrainingScheduleV1 } from '../../../services/training-plans.service';
 import { TrainingWorkoutDuplicateService } from '../../../services/training-workout-duplicate.service';
+import { TrainingSnapshotPreviewComponent } from '../../shared/training-summary/training-snapshot-preview.component';
+import { ActivityCalendarTileComponent } from '../activity-calendar-tile/activity-calendar-tile.component';
 import { CalendarPageComponent } from './calendar-page.component';
 
 const user = { uid: 'synthetic-calendar-athlete', settings: { unitSettings: getDefaultUserUnitSettings() } };
@@ -66,11 +77,39 @@ class CalendarDayAlignmentBrowserFixture {
   }
 }
 
+@Component({
+  selector: 'app-calendar-tile-alignment-browser',
+  standalone: true,
+  imports: [ActivityCalendarTileComponent],
+  template: `
+    <main class="qs-workspace-page">
+      <app-activity-calendar-tile [user]="tileUser" [view]="view" [dayContextEnabled]="true"
+        [fillHeight]="false" [initialDateKey]="'2026-12-28'" [showPeriodTotals]="true" />
+    </main>
+  `,
+})
+class CalendarTileAlignmentBrowserRoute {
+  readonly tileUser = Object.assign(new User(user.uid), { settings: user.settings });
+  readonly view = inject(ActivatedRoute).snapshot.data['view'] === '30d' ? '30d' : 'month';
+}
+
+@Component({
+  selector: 'app-training-preview-alignment-browser',
+  standalone: true,
+  imports: [TrainingSnapshotPreviewComponent],
+  template: '<main class="qs-workspace-page"><app-training-snapshot-preview /></main>',
+})
+class TrainingPreviewAlignmentBrowserRoute {}
+
 bootstrapApplication(CalendarDayAlignmentBrowserFixture, {
   providers: [
     provideAnimations(), provideHttpClient(),
     provideRouter([
       { path: 'calendar/day/:date', component: CalendarPageComponent, data: { calendarMode: 'day' } },
+      { path: 'calendar', component: CalendarPageComponent },
+      { path: 'calendar-tile-month', component: CalendarTileAlignmentBrowserRoute, data: { view: 'month' } },
+      { path: 'calendar-tile-30d', component: CalendarTileAlignmentBrowserRoute, data: { view: '30d' } },
+      { path: 'training-preview', component: TrainingPreviewAlignmentBrowserRoute },
       { path: '', redirectTo: 'calendar/day/2026-12-28', pathMatch: 'full' },
     ]),
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
@@ -78,13 +117,24 @@ bootstrapApplication(CalendarDayAlignmentBrowserFixture, {
     { provide: AppUserService, useValue: { user: signal(user), user$: of(user) } },
     { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
     { provide: ActivityCalendarService, useValue: { watchEvents: () => of(events), watchSummaryEvents: () => of({ events, complete: true }) } },
+    { provide: AppEventService, useValue: { getEventSummariesBy: () => of([]) } },
+    { provide: AppEventMergeService, useValue: {} },
+    { provide: AppFileService, useValue: {} },
+    { provide: AppOriginalFileDownloadService, useValue: {} },
+    { provide: AppProcessingService, useValue: {} },
+    { provide: AppBenchmarkFlowService, useValue: {} },
+    { provide: AppAnalyticsService, useValue: { logEvent: () => undefined } },
+    { provide: EventTagService, useValue: { getTags: () => [] } },
+    { provide: EventTagCatalogService, useValue: { listAllTags: async () => [] } },
     { provide: TrainingPlansService, useValue: {
       watchSchedule: () => of(schedule), watchCalendarSchedule: () => of(schedule),
       watchWorkoutCompletions: () => of([]), watchWorkoutCompletionsForWorkouts: () => of([]),
     } },
     { provide: TrainingImpactService, useValue: { watch: () => of({ status: 'ready', formPoints }) } },
     { provide: CalendarDayHealthService, useValue: {
-      watch: () => of({ sessions: [], hrvSeries: [], derived: null, sleepError: false, hrvError: false, readinessError: false, recoveryError: false }),
+      watch: () => new URLSearchParams(location.search).has('holdHealth')
+        ? NEVER
+        : of({ sessions: [], hrvSeries: [], derived: null, sleepError: false, hrvError: false, readinessError: false, recoveryError: false }),
     } },
     { provide: CalendarDayDetailsNavigationService, useValue: {
       restorationFor: () => null, workoutDestinationFor: () => null, consumeRestoration: () => true,

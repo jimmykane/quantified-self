@@ -1,5 +1,6 @@
 @use '../../../../styles/breakpoints' as bp;
 @use '../../../../styles/table-filters' as filters;
+@use '../calendar-day-presentation' as day;
 
 :host {
   display: block;
@@ -40,10 +41,8 @@
 }
 
 .activity-calendar-tile-navigation {
-  display: grid;
+  @include day.centered-period-navigation;
   min-height: var(--qs-filter-hit-size);
-  grid-template-columns: var(--qs-filter-hit-size) minmax(0, 1fr) var(--qs-filter-hit-size);
-  align-items: center;
   margin-bottom: var(--space-1);
 }
 
@@ -134,7 +133,6 @@ app-activity-calendar-grid {
   .activity-calendar-month-pane { min-width: 0; height: auto; flex: none; }
   app-activity-calendar-grid { min-height: 0; flex: none; overflow: visible; }
   app-calendar-day-context { box-sizing: border-box; position: absolute; grid-column: 2; grid-row: 1; inset: 0; min-width: 0; min-height: 0; padding-left: var(--space-4); border-left: 1px solid var(--mat-sys-outline-variant); }
-  .activity-calendar-tile-navigation { grid-template-columns: var(--qs-filter-hit-size) minmax(0, 1fr) repeat(2, var(--qs-filter-hit-size)); }
   .activity-calendar-tile-navigation > span { white-space: normal; }
 }
 @container (max-width: 900px) {
@@ -154,7 +152,14 @@ app-activity-calendar-grid {
   margin-bottom: var(--space-1);
 }
 
-.activity-calendar-view-controls app-training-goals-button { margin-inline-start: auto; }
+.activity-calendar-view-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+
+  button[mat-icon-button] { @include filters.icon-control; }
+}
 
 .calendar-period-totals-strip {
   display: grid;

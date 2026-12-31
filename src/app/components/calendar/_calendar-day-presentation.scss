@@ -2,6 +2,12 @@
 
 // Shared by the full day, Dashboard/Calendar day previews, and day sheet.
 // Keep surface-specific layout and density in their components.
+@mixin centered-period-navigation {
+  display: grid;
+  grid-template-columns: var(--qs-filter-hit-size) minmax(0, 1fr) var(--qs-filter-hit-size);
+  align-items: center;
+}
+
 @mixin supporting-text {
   display: block;
   color: var(--mat-sys-on-surface-variant);

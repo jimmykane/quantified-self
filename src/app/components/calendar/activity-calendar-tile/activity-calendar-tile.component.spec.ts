@@ -299,9 +299,14 @@ describe('ActivityCalendarTileComponent', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const previous = new Date(selected); previous.setDate(previous.getDate() - 30);
     expect(fixture.componentInstance.selectedDay()!.date.getTime()).toBe(previous.getTime());
-    fixture.componentInstance.goToToday();
+    const today = fixture.nativeElement.querySelector('.activity-calendar-view-actions button[aria-label="Go to today"]');
+
+    expect(today).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.activity-calendar-tile-navigation [aria-label="Go to today"]')).toBeNull();
+    today.click();
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.componentInstance.selectedDay()!.isToday).toBe(true);
+    expect(haptics.selection).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.calendarModel().months[0].days.filter(day => day.inPrimaryPeriod).map(day => day.dateKey))
       .toEqual(latest.map(day => day.dateKey));
     expect(watchEvents.mock.calls.every(([, range]) => Math.round((range.endExclusiveMs - range.startMs) / 86400000) <= 42)).toBe(true);

@@ -49,7 +49,7 @@
       <span class="calendar-day-context-loading-title">Loading day details…</span>
       @if (!hideDayHealth()) {
         <div class="calendar-day-context-loading-metrics" aria-hidden="true">
-          @for (metric of ['Readiness', 'Sleep', 'HRV', 'Recovery left']; track metric) {
+          @for (metric of loadingHealthMetricLabels(); track metric) {
             <div><span>{{ metric }}</span><i></i><i></i></div>
           }
         </div>
