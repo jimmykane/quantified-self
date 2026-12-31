@@ -565,7 +565,7 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
                 <div><dt>Authorization</dt><dd>OAuth with PKCE</dd></div>
                 <div><dt>Partner access</dt><dd>Read-only, per user</dd></div>
                 <div><dt>Cloud provider</dt><dd>Google Cloud</dd></div>
-                <div><dt>Data storage</dt><dd>European Union</dd></div>
+                <div><dt>Activity and health data</dt><dd>European Union</dd></div>
               </dl>
             </div>
             <section class="guide-step">
@@ -586,8 +586,9 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
               <h2>Infrastructure</h2>
               <div>
                 <p>
-                  Quantified Self stores application data and connected service records on Google Cloud
-                  in the European Union. Google encrypts this data at rest.
+                  Athletes’ activity and health data is stored encrypted at rest in Google Cloud’s European
+                  Union region. Our activity database is hosted in Frankfurt, Germany. We never sell athletes’
+                  personal, activity or health data.
                 </p>
                 <p>
                   Some features use other providers. When an authorized MCP client searches by place name,
@@ -633,6 +634,10 @@ const lines = series.map(({ metric, canonicalUnit, values, xValues }) => ({
               <a class="company-name" href="https://quantified-self.io/">Quantified Self</a>
               <span>Ioannina, Greece</span>
               <a href="mailto:contact@quantified-self.io">contact@quantified-self.io</a>
+              <p class="footer-privacy">
+                <img src="assets/eu-flag.svg" width="24" height="16" alt="" />
+                Independently built. EU-hosted activity and health data. We never sell athlete data.
+              </p>
             </address>
             <nav aria-labelledby="footer-developers">
               <h2 id="footer-developers">Developers</h2>
