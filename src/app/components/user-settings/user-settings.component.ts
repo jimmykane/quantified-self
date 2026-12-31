@@ -77,7 +77,8 @@ const presetControls = [
   'paceUnitsToUse', 'swimPaceUnitsToUse', 'verticalSpeedUnitsToUse',
 ];
 
-const unitControls = [...presetControls, 'weightUnitsToUse'];
+const independentUnitControls = ['weightUnitsToUse'];
+const unitControls = [...presetControls, ...independentUnitControls];
 
 const saveScopeControls: Record<SettingsSaveScope, readonly string[]> = {
   preferences: ['formatLocale', 'startOfTheWeek', 'eventsPerPage'],
@@ -562,9 +563,13 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   }
 
   private saveControlNames(scope: SettingsSaveScope): readonly string[] {
-    return scope === 'preferences' && this.stagedUnitPreset
-      ? [...saveScopeControls.preferences, ...presetControls]
-      : saveScopeControls[scope];
+    if (this.stagedUnitPreset) {
+      if (scope === 'preferences') return [...saveScopeControls.preferences, ...presetControls];
+
+      if (scope === 'units') return independentUnitControls;
+    }
+
+    return saveScopeControls[scope];
   }
 
   private saveState(scope: SettingsSaveScope): SettingsSaveState {

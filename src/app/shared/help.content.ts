@@ -1880,7 +1880,8 @@ Vertical speed keeps its own rate preference.
 individual preferences such as elevation, weight or swim pace. Mixed choices are labelled **Custom**.
 Choosing a preset replaces the individual distance, elevation, speed, pace, swim pace, and vertical speed choices; weight,
 week start, and regional format remain independent. Save a preset using **Save changes** in Preferences. Individual unit
-choices use **Save changes** in Customize units, including any preset you customize before saving it. Your name and
+choices use **Save changes** in Customize units, including any preset you customize before saving it. Saving weight leaves
+a pending preset in Preferences. Your name and
 identity details are in the profile summary at the top of Settings;
 custom watermark text is in **Charts & summaries**. Account deletion is in **Data management** at the bottom of Settings.
 

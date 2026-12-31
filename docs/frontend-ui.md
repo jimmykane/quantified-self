@@ -645,8 +645,9 @@ submitted draft, so concurrent account refreshes and newer local edits are prese
 block saving an unrelated area. A saved regional format waits for the entire account form to be clean before reloading.
 
 Unit presets edit their full coupled unit bundle and preserve independent weight, week start and regional format.
-Editing a preset field in Customize units moves the staged bundle into that editor. Its drafts and validation stay independent
-of Preferences, and either preset can be reapplied. Chart line continuity remains an atomic pair when either field is edited.
+An explicitly staged preset belongs to Preferences until a shared unit edit in Customize units transfers the bundle into
+that editor. Saving weight leaves a preset staged in Preferences. Drafts and validation stay scoped to their editor,
+and either preset can be reapplied. Chart line continuity remains an atomic pair when either field is edited.
 Explicit consent off values persist as false booleans; untouched consent settings are omitted from account updates. This is a presentation and save-scoping change using the existing settings fields,
 Training settings editors and public contracts; there are no new MCP tools, actions, scopes or read projections.
 
