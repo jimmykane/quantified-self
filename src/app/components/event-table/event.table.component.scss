@@ -7,28 +7,14 @@
 @use '../../../styles/table-filters' as filters;
 @use '@angular/material' as mat;
 
-// Density uses Material's public tokens; phone controls retain their normal touch targets.
 .activity-table {
-  @include mat.table-overrides((row-item-container-height: 48px, header-container-height: 40px));
-  @include bp.medium-and-up {
-    @include mat.table-overrides((row-item-container-height: 40px));
-    @include mat.icon-button-overrides((state-layer-size: 36px, icon-size: 20px));
-    @include mat.checkbox-overrides((state-layer-size: 32px, touch-target-display: none));
-  }
-  :is(td[mat-cell], th[mat-header-cell]) {
-    padding: 0 var(--space-2);
-
-    @include bp.handset-or-tablet-portrait {
-      padding-inline: var(--space-1);
-    }
-  }
+  @include tableControls.compact-table-presentation;
   // Size to visible content rather than stretching a short column selection.
   table.mat-mdc-table { width: max-content; min-width: 0; }
 }
-.event-table-column-heading { display: flex; align-items: center; gap: var(--space-1); }
+.event-table-column-heading { @include tableControls.column-heading; }
 .event-table-numeric-column { text-align: end; font-variant-numeric: tabular-nums; }
 .event-table-numeric-column .event-table-column-heading { justify-content: flex-end; flex: 1; }
-.event-table-column-heading app-data-type-icon { display: flex; flex-shrink: 0; color: var(--mat-sys-on-surface); }
 .activity-total-row { background: var(--mat-sys-surface-container); cursor: default; }
 .activity-total-row[hidden] { display: none; }
 .activity-period-total-row { background: var(--mat-sys-secondary-container); }
@@ -232,7 +218,7 @@
 }
 
 .mat-column-Checkbox {
-  width: 50px;
+  @include tableControls.selection-column;
 }
 
 .mat-column-Tags,
@@ -277,9 +263,7 @@
 .cdk-column-Start-Date,
 .mat-column-start-date,
 .cdk-column-start-date {
-  min-width: 120px;
-  width: auto;
-  white-space: nowrap;
+  @include tableControls.date-column;
 }
 
 @include bp.handset-or-tablet-portrait {
@@ -322,15 +306,6 @@
     display: none;
   }
 
-  .mat-column-Start-Date,
-  .cdk-column-Start-Date,
-  .mat-column-start-date,
-  .cdk-column-start-date {
-    min-width: 60px;
-    width: 84px;
-    max-width: 84px;
-  }
-
   // Fit the summary in the same Date column as the activity rows.
   .activity-total-toggle {
     @include mat.button-overrides((
@@ -344,40 +319,8 @@
   .activity-total-summary-count { padding-inline-start: 0; }
 }
 
-@include bp.medium-and-up {
-
-  .mat-column-Start-Date,
-  .cdk-column-Start-Date,
-  .mat-column-start-date,
-  .cdk-column-start-date {
-    min-width: 120px;
-    width: 120px;
-  }
-}
-
-/* Standardize cell behavior */
-.event-table-header {
-  // App container tokens are translucent; sticky content needs a solid surface.
-  background: var(--mat-sys-surface-bright);
-}
-
 .event-table-header > th {
   opacity: 1;
-}
-
-.mat-mdc-header-cell,
-.mat-mdc-cell {
-  font-family: var(--qs-font-numeric);
-  white-space: nowrap;
-  border-bottom-color: var(--mat-sys-outline-variant);
-}
-
-.mat-mdc-row {
-  transition: background-color 0.2s;
-}
-
-.mat-mdc-row:hover {
-  background-color: var(--mat-sys-surface-container-low);
 }
 
 
@@ -439,7 +382,6 @@
 
 @include bp.xsmall {
 
-  .mat-column-Checkbox,
   .mat-column-Privacy,
   .mat-column-Actions {
     width: 44px;
@@ -543,9 +485,6 @@ mat-icon {
     min-width: 100%;
   }
 
-  .event-table-header {
-    background: transparent;
-  }
 }
 
 .event-activity-cell {

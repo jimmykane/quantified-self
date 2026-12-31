@@ -425,29 +425,12 @@ h2 {
 .comparison-table {
   width: 100%;
   min-width: var(--comparison-table-min-width);
-  @include tableControls.workspace-table-presentation;
-}
-
-.comparison-table th {
-  white-space: nowrap;
+  @include tableControls.compact-table-presentation;
 }
 
 .comparison-header-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  line-height: 1;
+  @include tableControls.column-heading;
   vertical-align: middle;
-}
-
-.comparison-header-label app-data-type-icon,
-.comparison-header-label .comparison-header-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--mat-sys-on-surface-variant);
-  flex: 0 0 auto;
 }
 
 .comparison-header-icon {
@@ -461,10 +444,11 @@ h2 {
 }
 
 .comparison-table .mat-column-select {
-  width: 3.25rem;
-  padding-right: var(--space-1);
-  padding-left: var(--space-2);
-  text-align: center;
+  @include tableControls.selection-column;
+}
+
+.comparison-table .mat-column-date {
+  @include tableControls.date-column;
 }
 
 .comparison-table .mat-column-description {
@@ -475,6 +459,12 @@ h2 {
   width: 7.5rem;
   min-width: 7.5rem;
   max-width: 7.5rem;
+
+  @include bp.xsmall {
+    width: 72px;
+    min-width: 72px;
+    max-width: 72px;
+  }
 }
 
 .comparison-table .mat-column-devices {
@@ -524,12 +514,7 @@ h2 {
 }
 
 .comparison-table td {
-  font-family: var(--qs-font-numeric);
-  font-size: 0.95rem;
   line-height: 1.25rem;
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
-  vertical-align: middle;
 }
 
 .title-cell {
@@ -557,7 +542,7 @@ h2 {
 
 .summary-stack {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
   min-height: 2.75rem;
   align-content: center;
   min-width: 0;
@@ -955,6 +940,31 @@ button.benchmark-summary-stack:disabled {
   white-space: nowrap;
 }
 
+.comparison-tags-mobile-summary { display: none; }
+
+@include bp.xsmall {
+  .tags-summary-button {
+    justify-content: center;
+    min-width: 44px;
+    width: 100%;
+    height: 44px;
+    padding-inline: 0;
+  }
+
+  .tags-summary-button :is(.tag-pill-list, .tag-placeholder, .tags-action-icon) {
+    display: none;
+  }
+
+  .comparison-tags-mobile-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-0-5);
+
+    mat-icon { @include icons.size(var(--qs-icon-size-lg)); }
+    > span { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); font-weight: 600; }
+  }
+}
+
 .status-cell,
 .sharing-cell,
 .row-actions {
@@ -1021,7 +1031,6 @@ button.benchmark-summary-stack:disabled {
 
 .comparison-table-row {
   cursor: pointer;
-  transition: background-color var(--motion-duration-short) ease;
 }
 
 .comparison-table-row:focus-visible {

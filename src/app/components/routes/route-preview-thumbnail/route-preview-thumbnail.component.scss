@@ -1,8 +1,11 @@
 @use '../../../../styles/surface-primitives' as surfaces;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
   display: inline-flex;
   flex: 0 0 auto;
+  vertical-align: middle;
+  line-height: 0;
 }
 
 .route-preview-thumbnail {
@@ -15,6 +18,11 @@
   justify-content: center;
   overflow: hidden;
   width: 76px;
+
+  @include bp.medium-and-up {
+    height: 36px;
+    width: 62px;
+  }
 }
 
 .route-preview-thumbnail-svg {

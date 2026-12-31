@@ -72,6 +72,46 @@ it('aligns numeric activity readings, keeps exclusion icons visible, and suppres
       assert.ok(excluded.iconRight <= excluded.textLeft);
       assert.ok(columns.ascents.some(reading => reading.iconRight === null));
       console.log(`${version} verified numeric activity cell alignment at ${width}px`);
+
+      const layouts = [];
+
+      for (const mode of ['page', 'dashboard']) {
+        await send('Page.navigate', { url: `${url}?layout=${mode}` });
+        await waitFor(() => evaluate('document.querySelectorAll(".activity-row").length === 2'), 'editable activity rows');
+        await evaluate(`document.body.classList.toggle('dark-theme', ${width < 500}); document.fonts.ready.then(() => true)`);
+
+        const layout = await evaluate(`(() => {
+          const wrapper = document.querySelector('.table-wrapper');
+          const header = wrapper.querySelector('.event-table-header');
+          const row = wrapper.querySelector('.activity-row');
+          const swatch = document.createElement('span');
+          swatch.hidden = true;
+          swatch.style.backgroundColor = 'var(--mat-sys-surface-bright)';
+          wrapper.append(swatch);
+          const shadedHeader = getComputedStyle(header).backgroundColor === getComputedStyle(swatch).backgroundColor;
+          swatch.remove();
+          const rect = element => element.getBoundingClientRect();
+          return {
+            shadedHeader, headerHeight: rect(header).height, rowHeight: rect(row).height,
+            font: getComputedStyle(header.querySelector('th')).fontFamily,
+            checkboxWidth: rect(row.querySelector('.mat-column-Checkbox')).width,
+            dateWidth: rect(row.querySelector('.mat-column-Start-Date')).width,
+            tagHeight: rect(row.querySelector('.event-tags-cell-button')).height,
+            bounded: getComputedStyle(wrapper).maxHeight !== 'none',
+          };
+        })()`);
+
+        assert.ok(layout.shadedHeader && layout.font.includes('Barlow Condensed'), `${mode} uses the shared header style at ${width}px`);
+        assert.equal(layout.bounded, mode === 'dashboard', `${mode} retains its vertical scroll owner`);
+        layouts.push(layout);
+      }
+
+      const [page, dashboard] = layouts;
+      assert.equal(page.headerHeight, dashboard.headerHeight);
+      assert.equal(page.rowHeight, dashboard.rowHeight);
+      assert.equal(page.checkboxWidth, dashboard.checkboxWidth);
+      assert.equal(page.dateWidth, dashboard.dateWidth);
+      assert.equal(page.tagHeight, dashboard.tagHeight);
     }
   });
 }, 90_000);

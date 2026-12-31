@@ -72,19 +72,76 @@
   overflow: auto;
 }
 
-@mixin workspace-table-presentation {
+// Activities is the reference for both embedded and workspace data tables.
+@mixin compact-table-presentation {
   @include mat.table-overrides((
     header-container-height: 40px,
+    row-item-container-height: 48px,
     row-item-outline-color: var(--mat-sys-outline-variant),
   ));
 
-  td, th {
-    padding-inline: var(--space-2);
+  @include bp.medium-and-up {
+    @include mat.table-overrides((row-item-container-height: 40px));
+    @include mat.icon-button-overrides((state-layer-size: 36px, icon-size: 20px));
+    @include mat.checkbox-overrides((state-layer-size: 32px, touch-target-display: none));
+  }
+
+  :is(td[mat-cell], th[mat-header-cell]) {
+    padding: 0 var(--space-2);
     vertical-align: middle;
+    font-family: var(--qs-font-numeric);
+    white-space: nowrap;
+    border-bottom-color: var(--mat-sys-outline-variant);
 
     @include bp.handset-or-tablet-portrait {
       padding-inline: var(--space-1);
     }
+  }
+
+  // Sticky and scrolling headings share the same opaque theme surface.
+  .mat-mdc-header-row {
+    background: var(--mat-sys-surface-bright);
+  }
+
+  .mat-mdc-row {
+    transition: background-color var(--motion-duration-medium) ease;
+
+    &:hover { background-color: var(--mat-sys-surface-container-low); }
+  }
+}
+
+@mixin column-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+
+  > :is(mat-icon, app-data-type-icon) {
+    display: flex;
+    flex-shrink: 0;
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+@mixin selection-column {
+  width: 50px;
+  text-align: start;
+
+  @include bp.xsmall {
+    width: 44px;
+    min-width: 44px;
+  }
+}
+
+@mixin date-column {
+  min-width: 120px;
+  width: 120px;
+  white-space: nowrap;
+
+  @include bp.handset-or-tablet-portrait {
+    min-width: 84px;
+    width: 84px;
+    max-width: 84px;
   }
 }
 

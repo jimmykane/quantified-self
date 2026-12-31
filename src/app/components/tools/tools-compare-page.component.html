@@ -792,8 +792,14 @@
                 [matTooltipDisabled]="passiveComparisonTableTooltipsDisabled()"
                 matTooltipTouchGestures="off"
                 [disabled]="bulkActionInProgress()"
-                [attr.aria-label]="item.benchmarkReviewTags.length > 0 ? 'Edit comparison tags' : 'Add comparison tags'"
+                [attr.aria-label]="item.benchmarkReviewTags.length > 0 ? 'Edit comparison tags: ' + item.benchmarkReviewTagsTitle : 'Add comparison tags'"
                 (click)="openBenchmarkReviewTagsDialog(item)">
+                <span class="comparison-tags-mobile-summary" aria-hidden="true">
+                  <mat-icon>sell</mat-icon>
+                  @if (item.benchmarkReviewTags.length > 0) {
+                  <span>{{ item.benchmarkReviewTags.length }}</span>
+                  }
+                </span>
                 @if (item.benchmarkReviewTags.length > 0) {
                 <span class="tag-pill-list">
                   @for (tag of item.benchmarkReviewTags; track tag) {

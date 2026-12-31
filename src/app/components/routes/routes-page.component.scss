@@ -127,7 +127,7 @@
 .route-table {
   min-width: var(--route-table-min-width);
   width: 100%;
-  @include tableControls.workspace-table-presentation;
+  @include tableControls.compact-table-presentation;
 }
 
 .route-selection-toolbar {
@@ -173,20 +173,12 @@
   width: 1.1rem;
 }
 
-.route-table th {
-  white-space: nowrap;
-}
-
 .route-table td {
-  font-family: var(--qs-font-numeric);
-  font-size: 0.95rem;
   line-height: 1.25rem;
-  padding-block: var(--space-2);
 }
 
 .route-table-row {
   cursor: pointer;
-  transition: background-color var(--motion-duration-short) ease;
 }
 
 .route-table-row:focus-visible {
@@ -195,21 +187,8 @@
 }
 
 .route-header-label {
-  align-items: center;
-  display: inline-flex;
-  gap: var(--space-1);
-  line-height: 1;
-  min-width: 0;
+  @include tableControls.column-heading;
   vertical-align: middle;
-}
-
-.route-header-label mat-icon,
-.route-header-label app-data-type-icon {
-  align-items: center;
-  color: var(--mat-sys-on-surface-variant);
-  display: inline-flex;
-  flex: 0 0 auto;
-  justify-content: center;
 }
 
 .route-header-label mat-icon {
@@ -225,20 +204,21 @@
 }
 
 .route-table .mat-column-select {
-  padding-left: var(--space-2);
-  padding-right: var(--space-1);
-  text-align: center;
-  width: 3.25rem;
+  @include tableControls.selection-column;
 }
 
 .route-table .mat-column-preview {
-  width: 6.25rem;
-  min-width: 6.25rem;
+  width: 80px;
+  min-width: 80px;
+
+  @include bp.medium-and-up {
+    width: 76px;
+    min-width: 76px;
+  }
 }
 
 .route-table .mat-column-date {
-  width: 8rem;
-  min-width: 8rem;
+  @include tableControls.date-column;
 }
 
 .route-table .mat-column-name {
@@ -274,10 +254,6 @@
 .route-table :is(.mat-column-distance, .mat-column-ascent, .mat-column-descent, .mat-column-minGrade, .mat-column-maxGrade, .mat-column-pointCount) {
   text-align: end;
   font-variant-numeric: tabular-nums;
-}
-
-.route-table td:is(.mat-column-distance, .mat-column-ascent, .mat-column-descent, .mat-column-minGrade, .mat-column-maxGrade, .mat-column-pointCount) {
-  font-family: var(--qs-font-numeric);
 }
 
 .route-table .mat-column-originalFilename {
@@ -449,8 +425,4 @@
     --route-table-min-width: 1060px;
   }
 
-  .route-table .mat-column-preview {
-    min-width: 5.5rem;
-    width: 5.5rem;
-  }
 }

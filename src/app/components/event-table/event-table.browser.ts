@@ -9,6 +9,8 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { BenchmarkModule } from '../../modules/benchmark.module';
 import { AppEventService } from '../../services/app.event.service';
 import { AppEventMergeService } from '../../services/app.event-merge.service';
+import { AppEventReprocessService } from '../../services/app.event-reprocess.service';
+import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import { AppUserService } from '../../services/app.user.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppFileService } from '../../services/app.file.service';
@@ -18,6 +20,7 @@ import { AppProcessingService } from '../../services/app.processing.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { CalendarDayDetailsNavigationService } from '../../services/calendar-day-details-navigation.service';
 import { EventTagService } from '../../services/event-tag.service';
 import { EventTagCatalogService } from '../../services/event-tag-catalog.service';
 
@@ -25,11 +28,15 @@ import { EventTagCatalogService } from '../../services/event-tag-catalog.service
   selector: 'app-event-table-browser-fixture',
   standalone: false,
   template: `
-    <app-event-table [user]="user" [targetUser]="user" [events]="events" [showActions]="false" [hideGeneratedNames]="true" presentation="browse"></app-event-table>
+    <app-event-table [user]="user" [targetUser]="interactive ? null : user" [events]="events"
+      [showActions]="interactive" [hideGeneratedNames]="true" [pageLayout]="layout === 'page'"
+      [presentation]="interactive ? 'dashboard' : 'browse'"></app-event-table>
   `,
 })
 class EventTableBrowserFixture {
   readonly user = new User('synthetic');
+  readonly layout = new URLSearchParams(location.search).get('layout');
+  readonly interactive = this.layout === 'page' || this.layout === 'dashboard';
   readonly events = [1000, 100000].map((distance, index) => {
     const startDate = Date.UTC(2026, 8, 16 + index, 12);
     const activityType = index === 0 ? ActivityTypes.Running : ActivityTypes.Cycling;
@@ -77,6 +84,9 @@ class EventTableBrowserFixture {
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppEventService, useValue: {} },
     { provide: AppEventMergeService, useValue: {} },
+    { provide: AppEventReprocessService, useValue: {} },
+    { provide: AppEventSharingService, useValue: {} },
+    { provide: CalendarDayDetailsNavigationService, useValue: {} },
     { provide: AppUserService, useValue: {} },
     { provide: AppEventColorService, useValue: {
       getColorForActivityTypeByActivityTypeGroup: () => '#fdd300',
@@ -89,8 +99,8 @@ class EventTableBrowserFixture {
     { provide: AppBenchmarkFlowService, useValue: {} },
     { provide: AppAnalyticsService, useValue: { logEvent: () => undefined } },
     { provide: AppHapticsService, useValue: { selection: () => undefined } },
-    { provide: EventTagService, useValue: {} },
-    { provide: EventTagCatalogService, useValue: {} },
+    { provide: EventTagService, useValue: { getTags: () => [] } },
+    { provide: EventTagCatalogService, useValue: { listAllTags: async () => [] } },
   ],
 })
 class EventTableBrowserModule implements DoBootstrap {

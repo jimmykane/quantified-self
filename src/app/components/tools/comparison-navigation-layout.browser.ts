@@ -81,7 +81,7 @@ class ComparisonNavigationLayoutBrowserFixture {
     { provide: AppBenchmarkFlowService, useValue: {} },
     { provide: AppHapticsService, useValue: { selection: () => undefined } },
     { provide: AppProcessingService, useValue: {} },
-    { provide: BenchmarkReviewService, useValue: { getEventTags: () => [] } },
+    { provide: BenchmarkReviewService, useValue: { getEventTags: (event: { getID: () => string }) => event.getID() === 'comparison-0' ? ['Firmware', 'Outdoor'] : [] } },
     { provide: AppEventSharingService, useValue: {} },
     { provide: AppEventService, useValue: { getActivitiesOnceByEventsWithOptions: () => of(new Map()) } },
     { provide: AppEventColorService, useValue: {

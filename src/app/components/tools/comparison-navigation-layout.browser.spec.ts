@@ -125,7 +125,18 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
         const shell = document.querySelector('.comparison-table-shell');
         shell.scrollIntoView({ block: 'start' });
         const rect = shell.getBoundingClientRect();
-        const cell = getComputedStyle(shell.querySelector('td'));
+        const row = shell.querySelector('.comparison-table-row');
+        const cell = getComputedStyle(row.querySelector('td'));
+        const header = shell.querySelector('.mat-mdc-header-row');
+        const swatch = document.createElement('span');
+        swatch.hidden = true;
+        swatch.style.backgroundColor = 'var(--mat-sys-surface-bright)';
+        shell.append(swatch);
+        const shadedHeader = getComputedStyle(header).backgroundColor === getComputedStyle(swatch).backgroundColor;
+        swatch.remove();
+        const tagged = [...shell.querySelectorAll('.tags-summary-button')].find(button => button.getAttribute('aria-label').includes('Firmware'));
+        const compactTags = tagged.querySelector('.comparison-tags-mobile-summary');
+        const pills = tagged.querySelector('.tag-pill-list');
         return {
           height: shell.clientHeight, contentHeight: shell.scrollHeight,
           width: shell.clientWidth, contentWidth: shell.scrollWidth,
@@ -134,6 +145,14 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
           frame: getComputedStyle(shell).borderTopWidth,
           divider: cell.borderBottomWidth,
           headerHeight: shell.querySelector('th').getBoundingClientRect().height,
+          shadedHeader,
+          font: getComputedStyle(header.querySelector('th')).fontFamily,
+          rowHeight: row.getBoundingClientRect().height,
+          tagCount: compactTags.querySelector('span').textContent.trim(),
+          mobileTagsVisible: compactTags.getBoundingClientRect().width > 0,
+          tagPillsVisible: pills.getBoundingClientRect().width > 0,
+          tagButtonHeight: tagged.getBoundingClientRect().height,
+          tagNames: tagged.getAttribute('aria-label'),
           x: rect.left + 100, y: rect.top + 180,
           exploreLink: !!document.querySelector('.explore-qs-link'),
         };
@@ -144,7 +163,15 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
       assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
       assert.equal(layout.frame, '0px', 'The full-page table uses the workspace surface');
       assert.equal(layout.divider, '1px', 'Row dividers remain visible');
-      assert.equal(layout.headerHeight, 41, 'The 40px header and 1px divider match Activities');
+      assert.equal(layout.headerHeight, touch ? 41 : 40, 'The compact header matches Activities');
+      assert.ok(layout.shadedHeader && layout.font.includes('Barlow Condensed'), 'Comparisons share the Activities header surface and typography');
+      assert.ok(layout.rowHeight <= 68 && layout.rowHeight >= 48, `Compact rows with two device summaries at ${width}px: ${layout.rowHeight}`);
+      assert.equal(layout.tagCount, '2');
+      assert.equal(layout.mobileTagsVisible, touch, 'Phone tags use the compact icon and count');
+      assert.equal(layout.tagPillsVisible, !touch, 'Desktop tags retain the label previews');
+      assert.ok(layout.tagNames.includes('Firmware') && layout.tagNames.includes('Outdoor'));
+
+      if (touch) assert.ok(layout.tagButtonHeight >= 44, 'The compact tag button retains its touch target');
       assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
 
       await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: layout.x, y: layout.y, deltaX: 0, deltaY: 400 });

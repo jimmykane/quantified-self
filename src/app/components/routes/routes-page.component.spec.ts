@@ -185,7 +185,7 @@ describe('RoutesPageComponent', () => {
         expect(styles).toContain('min-width: 12rem;');
         expect(styles).toContain('max-width: 16rem;');
         expect(styles).toContain('.route-table .mat-column-preview');
-        expect(styles).toContain('width: 6.25rem;');
+        expect(styles).toMatch(/\.route-table \.mat-column-preview\s*\{[^}]*width: 80px;/);
         expect(styles).toContain('.route-table .mat-column-sourceService');
         expect(styles).toContain('.route-source-service-cell');
         expect(styles).toContain('.route-original-file-cell');
