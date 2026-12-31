@@ -640,13 +640,23 @@ describe('ActivitiesPageComponent', () => {
     c.user$.value.settings.dashboardSettings.tableSettings.selectedColumns = savedColumns;
     c.user$.value.settings.dashboardSettings.tableSettings.eventsPerPage = 25;
     c.params$.next(convertToParamMap({ view: 'training-log' }));
-    const records = Array.from({ length: 27 }, (_, index) => new AppEventSummary({ id: `log-${index}`,
-      name: index < 26 ? `Run ${index}` : 'Ride', startDate: Date.now(), endDate: Date.now(),
-      srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private,
-      stats: { 'Activity Types': [index < 26 ? ActivityTypes.Running : ActivityTypes.Cycling], Duration: 3600, Distance: 10_000,
-        Ascent: 100, 'Average Speed': 3, ...(index < 26 ? { [DataGradeAdjustedPaceAvg.type]: index === 0 ? 280 : 300 } : {}),
-        'Average Cadence': 170 },
-    }));
+
+    const records = Array.from({ length: 27 }, (_, index) => {
+      const stats: ConstructorParameters<typeof AppEventSummary>[0]['stats'] = {
+        'Activity Types': [index < 26 ? ActivityTypes.Running : ActivityTypes.Cycling], Distance: 10_000,
+        Ascent: 100, 'Average Speed': 3, 'Average Cadence': 170,
+      };
+
+      if (index !== 0) stats.Duration = 3600;
+
+      if (index < 26) stats[DataGradeAdjustedPaceAvg.type] = index === 0 ? 280 : 300;
+
+      return new AppEventSummary({ id: `log-${index}`,
+        name: index < 26 ? `Run ${index}` : 'Ride', startDate: Date.now(), endDate: Date.now(),
+        srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private, stats,
+      });
+    });
+
     const hydrate = vi.spyOn(EventImporterJSON, 'getEventFromJSON');
     c.events.getEventSummariesBy.mockReturnValue(of(records)); await render(c);
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
@@ -655,11 +665,15 @@ describe('ActivitiesPageComponent', () => {
     expect(table.displayedColumns).toContain('Shared');
     expect(table.tablePageSize).toBe(25);
     expect(table.sportTotals.map(row => [row.sport, row.count])).toEqual([['Cycling', 1], ['Running', 26]]);
-    const visibleTotalRows = () => c.fixture.nativeElement.querySelectorAll('tr.activity-total-row:not([hidden])');
+    const totalsPanel: HTMLElement = c.fixture.nativeElement.querySelector('.activity-totals');
+    const visibleSportRows = () => totalsPanel.querySelectorAll('.activity-total-details:not([hidden]) .activity-total-sport');
     expect(table.totalsExpanded).toBe(false);
-    expect(visibleTotalRows()).toHaveLength(1);
+    expect(visibleSportRows()).toHaveLength(0);
+    expect(totalsPanel.closest('.table-wrapper')).toBeNull();
     expect(table.periodTotal?.count).toBe(27);
     expect(table.periodTotal?.distance.value).toBe(imperial ? '167.81 mi' : '270.00 Km');
+    expect(totalsPanel.querySelector('.activity-total-overall')?.textContent).toContain(table.periodTotal?.distance.value);
+    expect(totalsPanel.querySelector('.activity-total-overall .activity-total-coverage')?.textContent.trim()).toBe('26/27 activities');
     const activityCount = c.fixture.nativeElement.querySelectorAll('tr.activity-row').length;
     const metricReads = records.map(record => vi.spyOn(record, 'getStat'));
     const selections = c.haptics.selection.mock.calls.length;
@@ -667,25 +681,28 @@ describe('ActivitiesPageComponent', () => {
     expect(expandTotals.getAttribute('aria-expanded')).toBe('false');
     expandTotals.click(); await render(c);
     expect(expandTotals.getAttribute('aria-expanded')).toBe('true');
-    expect(visibleTotalRows()).toHaveLength(3);
+    expect(visibleSportRows()).toHaveLength(2);
     expect(c.haptics.selection).toHaveBeenCalledTimes(selections + 1);
     expect(c.fixture.nativeElement.querySelectorAll('tr.activity-row')).toHaveLength(activityCount);
     expect(table.data.data).toHaveLength(27);
     for (const read of metricReads) expect(read).not.toHaveBeenCalled();
-    for (const id of expandTotals.getAttribute('aria-controls')!.split(' ')) {
-      expect(c.fixture.nativeElement.querySelector(`[id="${id}"]`)?.hidden).toBe(false);
-    }
+    const details = c.fixture.nativeElement.querySelector(`[id="${expandTotals.getAttribute('aria-controls')}"]`);
+    expect(details?.hidden).toBe(false);
     expandTotals.click(); await render(c);
-    expect(visibleTotalRows()).toHaveLength(1);
+    expect(visibleSportRows()).toHaveLength(0);
+    expect(details?.hidden).toBe(true);
     expect(expandTotals.getAttribute('aria-expanded')).toBe('false');
     expandTotals.click(); await render(c);
     expect(c.fixture.nativeElement.querySelectorAll('table[mat-table]')).toHaveLength(1);
-    expect(c.fixture.nativeElement.querySelector('tr.activity-total-row').textContent).toContain('Totals');
-    const totalNames = () => [...c.fixture.nativeElement.querySelectorAll('tr.activity-total-row:not(.activity-period-total-row) .activity-total-name')]
-      .map((name: HTMLElement) => name.textContent?.trim());
+    expect(totalsPanel.textContent).toContain('Totals');
+
+    const totalNames = () => [...totalsPanel.querySelectorAll<HTMLElement>('.activity-total-sport .activity-total-name')]
+      .map(name => name.textContent?.trim());
+
     expect(totalNames()).toEqual(['Cycling', 'Running']);
-    expect(c.fixture.nativeElement.querySelectorAll('tr.activity-total-row .mat-column-Activity-Types app-activity-type-icon')).toHaveLength(2);
-    expect(c.fixture.nativeElement.querySelector('tr.activity-total-row app-activity-type-icon mat-icon').style.color).toBe('rgb(18, 52, 86)');
+    expect(totalsPanel.querySelectorAll('.activity-total-sport app-activity-type-icon')).toHaveLength(2);
+    expect(totalsPanel.querySelector('.activity-total-sport .activity-total-coverage')?.textContent.trim()).toBe('25/26 activities');
+    expect(totalsPanel.querySelector<HTMLElement>('.activity-total-sport app-activity-type-icon mat-icon')?.style.color).toBe('rgb(18, 52, 86)');
     const gap = table.data.data.find(row => row.Event.getID() === 'log-0')[DataGradeAdjustedPaceAvg.type];
     expect(gap).toBe(imperial ? '07:30 min/m' : '04:40 min/km');
     expect(table.data.data.find(row => row.Event.getID() === 'log-26')[DataGradeAdjustedPaceAvg.type]).toBe('');
@@ -697,7 +714,7 @@ describe('ActivitiesPageComponent', () => {
     table.paginator.nextPage(); await render(c);
     expect(wrapper.scrollIntoView).toHaveBeenCalledOnce();
     expect(table.sportTotals.find(row => row.sport === 'Running')?.count).toBe(26);
-    expect(visibleTotalRows()).toHaveLength(3);
+    expect(visibleSportRows()).toHaveLength(2);
     table.search('Run 0'); await render(c);
     expect(table.sportTotals.map(row => [row.sport, row.count])).toEqual([['Running', 1]]);
     table.clearSearch(); await render(c);
@@ -706,7 +723,8 @@ describe('ActivitiesPageComponent', () => {
       .filter(row => row[DataGradeAdjustedPaceAvg.type] !== '')[0].Event.getID()).toBe('log-0');
     await table.selectedColumnsChange(['Distance']); await render(c);
     expect(totalNames()).toEqual(['Cycling', 'Running']);
-    expect(c.fixture.nativeElement.querySelectorAll('tr.activity-total-row .mat-column-Start-Date app-activity-type-icon')).toHaveLength(2);
+    expect(totalsPanel.querySelectorAll('.activity-total-sport app-activity-type-icon')).toHaveLength(2);
+    expect([...totalsPanel.querySelectorAll('.activity-total-overall dt')].map(label => label.textContent?.trim())).toEqual(['Time', 'Distance', 'Ascent']);
     await table.selectedColumnsChange(savedColumns); await render(c);
     expect(table.displayedColumns).toContain(DataGradeAdjustedPaceAvg.type);
     expect(c.user$.value.settings.dashboardSettings.tableSettings.selectedColumns).toEqual(savedColumns);

@@ -37,13 +37,19 @@ class EventTableBrowserFixture {
   readonly user = new User('synthetic');
   readonly layout = new URLSearchParams(location.search).get('layout');
   readonly interactive = this.layout === 'page' || this.layout === 'dashboard';
-  readonly events = [1000, 100000].map((distance, index) => {
-    const startDate = Date.UTC(2026, 8, 16 + index, 12);
-    const activityType = index === 0 ? ActivityTypes.Running : ActivityTypes.Cycling;
+  readonly longList = new URLSearchParams(location.search).has('long');
+  readonly sports = [
+    ActivityTypes['Circuit Training'], ActivityTypes.Cycling, ActivityTypes.Hiking, ActivityTypes.IndoorCycling,
+    ActivityTypes.IndoorRowing, ActivityTypes.MountainBiking, ActivityTypes.Running, ActivityTypes.StrengthTraining,
+    ActivityTypes.TrailRunning, ActivityTypes.Walking,
+  ];
+  readonly events = (this.longList ? Array.from({ length: 36 }, (_, index) => 6000 + index * 1000) : [1000, 100000]).map((distance, index) => {
+    const startDate = Date.UTC(2026, 8, this.longList ? 30 - index : 16 + index, 12);
+    const activityType = this.longList ? this.sports[index % this.sports.length] : index === 0 ? ActivityTypes.Running : ActivityTypes.Cycling;
 
     return new AppEventSummary({
       id: 'activity-' + index,
-      name: index === 0 ? 'New Event' : 'Afternoon ride',
+      name: this.longList || index === 0 ? 'New Event' : 'Afternoon ride',
       startDate,
       endDate: startDate + 3_600_000,
       srcFileType: FileType.FIT,
@@ -68,14 +74,27 @@ class EventTableBrowserFixture {
 
     settings.dashboardSettings.tableSettings = {
       selectedColumns: ['Activity Types', 'Distance', 'Duration', 'Ascent'],
-      active: 'Distance',
+      active: this.longList ? 'Start Date' : 'Distance',
       direction: 'desc',
-      eventsPerPage: 10,
+      eventsPerPage: this.longList ? 50 : 10,
     };
     settings.summariesSettings.removeAscentForEventTypes = [ActivityTypes.Running];
     this.user.settings = settings;
   }
 }
+
+const activityColors = new Map<string, string>([
+  [ActivityTypes['Circuit Training'], '#f63a80'],
+  [ActivityTypes.Cycling, '#ff7842'],
+  [ActivityTypes.Hiking, '#4dcc85'],
+  [ActivityTypes.IndoorCycling, '#ff7842'],
+  [ActivityTypes.IndoorRowing, '#f63a80'],
+  [ActivityTypes.MountainBiking, '#c7dd27'],
+  [ActivityTypes.Running, '#fdd300'],
+  [ActivityTypes.StrengthTraining, '#f63a80'],
+  [ActivityTypes.TrailRunning, '#c7dd27'],
+  [ActivityTypes.Walking, '#4dcc85'],
+]);
 
 @NgModule({
   imports: [BrowserModule, RouterModule.forRoot([], { initialNavigation: 'disabled' }), EventTableModule, BenchmarkModule],
@@ -89,7 +108,7 @@ class EventTableBrowserFixture {
     { provide: CalendarDayDetailsNavigationService, useValue: {} },
     { provide: AppUserService, useValue: {} },
     { provide: AppEventColorService, useValue: {
-      getColorForActivityTypeByActivityTypeGroup: () => '#fdd300',
+      getColorForActivityTypeByActivityTypeGroup: (sport: string) => activityColors.get(sport) || '#f63a80',
       getGradientForActivityTypeGroup: () => '',
     } },
     { provide: AppFileService, useValue: {} },

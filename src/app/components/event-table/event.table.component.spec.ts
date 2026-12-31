@@ -835,6 +835,7 @@ describe('EventTableComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('.table-toolbar')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.activity-totals')).toBeNull();
         expect(component.displayedColumns).not.toContain('Checkbox');
         expect(component.displayedColumns).toContain('Actions');
         expect(component.displayedColumns).not.toContain('Shared');
@@ -935,6 +936,7 @@ describe('EventTableComponent', () => {
         await settle();
         expect(fixture.nativeElement.querySelector('.activity-table-empty-copy').textContent).toContain('No activities to show');
         expect(fixture.nativeElement.querySelector('.activity-table-empty-copy p')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.activity-totals')).toBeNull();
         expect(fixture.nativeElement.querySelector('mat-paginator').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('app-loading-overlay')).toBeNull();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();

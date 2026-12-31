@@ -142,7 +142,7 @@
     }
     <ng-content select="[event-table-load-error]"></ng-content>
     <div #tableWrapper class="table-wrapper" tabindex="0" role="region" aria-label="Activity table">
-      <table mat-table [attr.inert]="tableIsLoading ? '' : null" [dataSource]="showInitialLoading ? loadingRows : renderedRows$" [trackBy]="trackByEventId" matSort [matSortActive]="tableSortActive"
+      <table mat-table [attr.inert]="tableIsLoading ? '' : null" [dataSource]="showInitialLoading ? loadingRows : data" [trackBy]="trackByEventId" matSort [matSortActive]="tableSortActive"
         [matSortDirection]="tableSortDirection" matSortDisableClear>
         @for (column of displayedColumns; track column; let isFirst = $first; let isLast = $last) {
         <ng-container [matColumnDef]="column" [sticky]="isSticky(column)" [stickyEnd]="isStickyEnd(column)">
@@ -169,38 +169,9 @@
           </th>
           }
           <td mat-cell *matCellDef="let row" (click)="onCellClick($event, row, column)"
-            [class.activity-total-fallback-cell]="!!row?.['Sport Total'] && column === 'Start Date' && totalSportColumn === column"
             [class.event-activity-cell]="isLibraryPresentation && column === 'Name'"
             [class.event-table-numeric-column]="numericStatColumns.has(column)">
-            @if (row?.['Sport Total']; as total) {
-              @if (row['Overall Total'] && column === 'Start Date') {
-                <span class="activity-total-label">
-                  <button mat-button type="button" class="activity-total-toggle" [attr.aria-expanded]="totalsExpanded"
-                    [attr.aria-controls]="sportTotalRowIDs" [attr.aria-label]="totalsExpanded ? 'Hide totals by sport' : 'Show totals by sport'"
-                    (click)="$event.stopPropagation(); toggleSportTotals()">
-                    <mat-icon aria-hidden="true">{{ totalsExpanded ? 'expand_more' : 'chevron_right' }}</mat-icon>Totals
-                  </button>
-                  <small class="activity-total-summary-count">{{ total.count | number }} {{ total.count === 1 ? 'activity' : 'activities' }}</small>
-                </span>
-              } @else if (row['Overall Total'] && column === totalSportColumn) {
-                <span class="activity-total-name">All sports</span>
-              } @else if (column === totalSportColumn) {
-                <span class="activity-total-sport" matTooltip="Period totals across all matching activities and pages; merged comparisons are excluded.">
-                  <app-activity-type-icon [activityType]="row['Total Sport']" size="var(--qs-icon-size-lg)" aria-hidden="true"></app-activity-type-icon>
-                  <span class="activity-total-copy">
-                    <span class="activity-total-name">{{ row['Total Sport'] }}</span>
-                    @if (column === 'Start Date') {
-                      <small>{{ total.count | number }} {{ total.count === 1 ? 'activity' : 'activities' }}</small>
-                    }
-                  </span>
-                </span>
-              } @else if (column === 'Start Date') {
-                <span class="activity-total-label"><small>{{ total.count | number }} {{ total.count === 1 ? 'activity' : 'activities' }}</small></span>
-              } @else if (column === 'Duration' || column === 'Distance' || column === 'Ascent') {
-                {{ row[column] }}
-                @if (row['Total Coverage'][column]) { <small class="activity-total-coverage">{{ row['Total Coverage'][column] }}</small> }
-              }
-            } @else if (showInitialLoading) {
+            @if (showInitialLoading) {
               <span class="activity-table-skeleton" [class.activity-table-skeleton--icon]="column === 'Checkbox' || column === 'Actions' || column === 'Shared'" aria-hidden="true"></span>
             } @else {
             @if (isLibraryPresentation && column === 'Name') {
@@ -338,14 +309,12 @@
 
         <tr mat-header-row class="event-table-header" *matHeaderRowDef="displayedColumns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns;"
-          [attr.data-history-row]="tableIsLoading || row?.['Sport Total'] ? null : activityHistoryPath(row.Event)"
-          [attr.id]="row?.['Total Row ID'] || null" [hidden]="row?.['Sport Total'] && !row['Overall Total'] && !totalsExpanded"
-          [routerLink]="tableIsLoading || row?.['Sport Total'] ? null : ['/user', (targetUser && targetUser.uid) || user.uid, 'event', row.Event.getID()]"
-          [info]="tableIsLoading || row?.['Sport Total'] ? undefined : { ownerID: targetUser?.uid || user.uid, activityPreview: row.Event }"
-          [class.merged]="!showInitialLoading && row['Merged Event']" [style.--row-gradient]="showInitialLoading ? null : row['Sport Total'] ? row.Color : row['Gradient']"
-          [class.activity-row]="!showInitialLoading && !row?.['Sport Total']" [class.activity-total-row]="!!row?.['Sport Total']" [class.activity-table-skeleton-row]="showInitialLoading"
-          [class.activity-period-total-row]="!!row?.['Overall Total']"
-          [attr.aria-hidden]="showInitialLoading ? true : null" [class.normal-row]="!row?.['Sport Total']">
+          [attr.data-history-row]="tableIsLoading ? null : activityHistoryPath(row.Event)"
+          [routerLink]="tableIsLoading ? null : ['/user', (targetUser && targetUser.uid) || user.uid, 'event', row.Event.getID()]"
+          [info]="tableIsLoading ? undefined : { ownerID: targetUser?.uid || user.uid, activityPreview: row.Event }"
+          [class.merged]="!showInitialLoading && row['Merged Event']" [style.--row-gradient]="showInitialLoading ? null : row['Gradient']"
+          [class.activity-row]="!showInitialLoading" [class.activity-table-skeleton-row]="showInitialLoading"
+          [attr.aria-hidden]="showInitialLoading ? true : null" class="normal-row">
         </tr>
 
         <!-- Row shown when there is no matching data. -->
@@ -372,6 +341,59 @@
       </div>
     }
   </div>
+
+  @if (periodTotal; as total) {
+    <section class="activity-totals" aria-label="Activity totals">
+      <button mat-button type="button" class="activity-total-toggle" [attr.aria-expanded]="totalsExpanded"
+        [attr.aria-controls]="totalsDetailsID" [attr.aria-label]="totalsExpanded ? 'Hide totals by sport' : 'Show totals by sport'"
+        [attr.aria-describedby]="totalsDetailsID + '-count ' + totalsDetailsID + '-scope'" (click)="toggleSportTotals()">
+        <span class="activity-total-toggle-content">
+          <mat-icon aria-hidden="true">summarize</mat-icon>
+          <span class="activity-total-heading">
+            <span class="activity-total-title">Totals</span>
+            <span class="activity-total-count" [id]="totalsDetailsID + '-count'">All sports · {{ total.count | number }} {{ total.count === 1 ? 'activity' : 'activities' }}</span>
+          </span>
+          <mat-icon aria-hidden="true">{{ totalsExpanded ? 'expand_less' : 'expand_more' }}</mat-icon>
+        </span>
+      </button>
+      <span class="cdk-visually-hidden" [id]="totalsDetailsID + '-scope'">Period totals across all matching activities and pages; merged comparisons are excluded.</span>
+      <dl class="activity-total-metrics activity-total-overall">
+        @for (metric of totalMetrics; track metric.key) {
+          <div class="activity-total-metric">
+            <dt>{{ metric.label }}</dt>
+            <dd>{{ total[metric.key].value }}</dd>
+            @if (total[metric.key].coverage) { <dd class="activity-total-coverage">{{ total[metric.key].coverage }}</dd> }
+          </div>
+        }
+      </dl>
+      <div class="activity-total-details" [id]="totalsDetailsID" [hidden]="!totalsExpanded">
+        <h3 class="activity-total-breakdown-heading">By sport</h3>
+        <div class="activity-total-metrics activity-total-column-headings" aria-hidden="true">
+          @for (metric of totalMetrics; track metric.key) { <span>{{ metric.label }}</span> }
+        </div>
+        <ul class="activity-total-sports">
+          @for (sport of sportTotals; track sport.sport) {
+            <li class="activity-total-sport">
+              <div class="activity-total-sport-heading">
+                <app-activity-type-icon [activityType]="sport.sport" size="var(--qs-icon-size-lg)" aria-hidden="true"></app-activity-type-icon>
+                <span class="activity-total-name">{{ sport.sport }}</span>
+                <span class="activity-total-count">{{ sport.count | number }} {{ sport.count === 1 ? 'activity' : 'activities' }}</span>
+              </div>
+              <dl class="activity-total-metrics activity-total-sport-metrics">
+                @for (metric of totalMetrics; track metric.key) {
+                  <div class="activity-total-metric">
+                    <dt class="cdk-visually-hidden">{{ metric.label }}</dt>
+                    <dd>{{ sport[metric.key].value }}</dd>
+                    @if (sport[metric.key].coverage) { <dd class="activity-total-coverage">{{ sport[metric.key].coverage }}</dd> }
+                  </div>
+                }
+              </dl>
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
 
   <div class="activity-table-footer" [hidden]="showEmptyNotice">
     <div class="activity-table-loading-status" role="status" aria-live="polite">

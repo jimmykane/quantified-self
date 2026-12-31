@@ -2421,6 +2421,11 @@ into view and focuses the table region. Programmatic resets and restored list st
 behavior. Dashboard, Calendar and other callers retain the bounded embedded table with its sticky header. Filtering,
 sorting, totals, row actions, pagination and saved preferences use the same component and code paths in both layouts.
 
+Period totals are a full-width inline disclosure below the activity table's scroll region, with time, distance and ascent
+visible while collapsed. Expanding displays the sport breakdown in the page flow with the same metrics and coverage.
+The disclosure uses all matching activities across paginator pages. Its width and vertical scrolling are independent
+of the activity columns, including when the embedded Dashboard table owns its own row scrolling.
+
 Saved comparisons and Routes follow the same vertical scrolling model. Their table shells grow with the rows,
 keep native horizontal overflow and let vertical wheel and touch gestures reach the page. Saved comparisons
 hides the upload panel while keeping the New comparison draft mounted for a return to that section.
