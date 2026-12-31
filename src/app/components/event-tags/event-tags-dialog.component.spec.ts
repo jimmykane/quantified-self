@@ -69,7 +69,7 @@ describe('EventTagsDialogComponent', () => {
   });
 
   it('uses success feedback after saving tags', async () => {
-    component.selectSuggestion({ option: { value: 'Race' } } as any);
+    component.selectSuggestion({ option: { value: 'Race' } });
 
     await component.apply();
 
@@ -80,7 +80,7 @@ describe('EventTagsDialogComponent', () => {
 
   it('uses error feedback when saving tags fails', async () => {
     save.mockRejectedValueOnce(new Error('offline'));
-    component.selectSuggestion({ option: { value: 'Race' } } as any);
+    component.selectSuggestion({ option: { value: 'Race' } });
 
     await component.apply();
 

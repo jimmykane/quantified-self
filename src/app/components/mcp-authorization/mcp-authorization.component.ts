@@ -110,7 +110,7 @@ export class McpAuthorizationComponent implements OnInit {
     }
   }
 
-  toggleScope(scope: McpScope, event: MatCheckboxChange): void {
+  toggleScope(scope: McpScope, event: Pick<MatCheckboxChange, 'checked'>): void {
     const previous = this.selectedScopes();
     this.selectedScopes.update((scopes) => {
       if (event.checked) {

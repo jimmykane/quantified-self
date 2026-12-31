@@ -284,7 +284,7 @@ describe('EventCardChartActionsComponent', () => {
     component.isSavingZoneColors = true;
     component.onColorIntensityZoneLinesChange(change());
     component.isSavingZoneColors = false;
-    component.onColorIntensityZoneLinesChange({ checked: true, source: { checked: true } } as MatSlideToggleChange);
+    component.onColorIntensityZoneLinesChange({ checked: true, source: { checked: true } });
     component.user = null;
     component.onColorIntensityZoneLinesChange(change());
     expect(emit).not.toHaveBeenCalled();

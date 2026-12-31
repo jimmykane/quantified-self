@@ -57,7 +57,7 @@ import * as logger from 'firebase-functions/logger';
 import {
   convertCOROSWorkoutsToQueueItems,
   getCOROSQueueItemFromWorkout,
-  insertCOROSAPIWorkoutDataToQueue,
+  handleInsertCOROSAPIWorkoutDataToQueue as insertCOROSAPIWorkoutDataToQueue,
   InvalidCOROSWorkoutPayloadError,
 } from './queue';
 
@@ -317,8 +317,8 @@ describe('coros/queue', () => {
     it('acknowledges the unauthenticated GET health check', async () => {
       const response = createResponse();
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ method: 'GET', headers: { client: '', secret: '' } }) as never,
-        response as never,
+        createRequest({ method: 'GET', headers: { client: '', secret: '' } }),
+        response,
       );
       expect(response.status).toHaveBeenCalledWith(200);
       expect(response.send).toHaveBeenCalledWith({ message: 'ok', result: '0000' });
@@ -327,7 +327,7 @@ describe('coros/queue', () => {
 
     it('rejects unsupported methods', async () => {
       const response = createResponse();
-      await insertCOROSAPIWorkoutDataToQueue(createRequest({ method: 'PUT' }) as never, response as never);
+      await insertCOROSAPIWorkoutDataToQueue(createRequest({ method: 'PUT' }), response);
       expect(response.set).toHaveBeenCalledWith('Allow', 'GET, POST');
       expect(response.status).toHaveBeenCalledWith(405);
       expect(response.send).toHaveBeenCalledWith(expect.objectContaining({ result: '1002' }));
@@ -338,7 +338,7 @@ describe('coros/queue', () => {
       await insertCOROSAPIWorkoutDataToQueue(createRequest({
         body: { sportDataList: [regularWorkout()] },
         headers: { secret: 'wrong' },
-      }) as never, response as never);
+      }), response);
       expect(response.status).toHaveBeenCalledWith(401);
       expect(response.send).toHaveBeenCalledWith(expect.objectContaining({ result: '1001' }));
       expect(mockAddToQueueForCOROS).not.toHaveBeenCalled();
@@ -347,8 +347,8 @@ describe('coros/queue', () => {
     it('returns a non-success result for malformed or empty payloads', async () => {
       const response = createResponse();
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ body: { sportDataList: [] } }) as never,
-        response as never,
+        createRequest({ body: { sportDataList: [] } }),
+        response,
       );
       expect(response.status).toHaveBeenCalledWith(400);
       expect(response.send).toHaveBeenCalledWith(expect.objectContaining({ result: '1002' }));
@@ -359,8 +359,8 @@ describe('coros/queue', () => {
       const rawBody = Buffer.alloc((8 * 1024 * 1024) + 1, 0x20);
 
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ body: {}, rawBody }) as never,
-        response as never,
+        createRequest({ body: {}, rawBody }),
+        response,
       );
 
       expect(response.status).toHaveBeenCalledWith(400);
@@ -380,7 +380,7 @@ describe('coros/queue', () => {
             triathlonItemList: components,
           })),
         },
-      }) as never, response as never);
+      }), response);
 
       expect(response.status).toHaveBeenCalledWith(400);
       expect(response.send).toHaveBeenCalledWith(expect.objectContaining({ result: '1002' }));
@@ -399,8 +399,8 @@ describe('coros/queue', () => {
         .replace('"__PLAN_ID__"', '443847671331979261'));
 
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ body: {}, rawBody }) as never,
-        response as never,
+        createRequest({ body: {}, rawBody }),
+        response,
       );
 
       expect(response.status).toHaveBeenCalledWith(200);
@@ -417,8 +417,8 @@ describe('coros/queue', () => {
       mockAddToQueueForCOROS.mockRejectedValueOnce(Object.assign(new Error('not connected'), { name: errorName }));
       const response = createResponse();
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ body: { sportDataList: [regularWorkout()] } }) as never,
-        response as never,
+        createRequest({ body: { sportDataList: [regularWorkout()] } }),
+        response,
       );
       expect(response.status).toHaveBeenCalledWith(200);
       expect(response.send).toHaveBeenCalledWith(expect.objectContaining({ result: '0000' }));
@@ -428,8 +428,8 @@ describe('coros/queue', () => {
       mockAddToQueueForCOROS.mockRejectedValueOnce(new Error('firestore unavailable'));
       const response = createResponse();
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ body: { sportDataList: [regularWorkout()] } }) as never,
-        response as never,
+        createRequest({ body: { sportDataList: [regularWorkout()] } }),
+        response,
       );
       expect(response.status).toHaveBeenCalledWith(503);
       expect(response.send).toHaveBeenCalledWith(expect.objectContaining({ result: '2001' }));
@@ -455,7 +455,7 @@ describe('coros/queue', () => {
             labelId: `${418173315956375500n + BigInt(index)}`,
           })),
         },
-      }) as never, response as never);
+      }), response);
 
       await vi.waitFor(() => expect(mockAddToQueueForCOROS).toHaveBeenCalledTimes(10));
       expect(maximumActiveCalls).toBe(10);
@@ -490,7 +490,7 @@ describe('coros/queue', () => {
       // SAFETY: These fixtures implement the request rawBody/get/method and response status/send interfaces used by the handler.
       await insertCOROSAPIWorkoutDataToQueue(createRequest({
         rawBody: Buffer.from(JSON.stringify({ sportDataList: workouts })),
-      }) as never, response as never);
+      }), response);
 
       expect(mockAddToQueueForCOROS).toHaveBeenCalledTimes(workouts.length);
       expect(new Set(mockAddToQueueForCOROS.mock.calls.map(([item]) => item.id)).size).toBe(workouts.length);
@@ -509,8 +509,8 @@ describe('coros/queue', () => {
       };
 
       await insertCOROSAPIWorkoutDataToQueue(
-        createRequest({ body: requestBody }) as never,
-        response as never,
+        createRequest({ body: requestBody }),
+        response,
       );
 
       expect(response.status).toHaveBeenCalledWith(200);

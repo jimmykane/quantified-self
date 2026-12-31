@@ -1,5 +1,15 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 
+/** Fields consumed by callable handlers independently of the transport wrapper. */
+export interface CallableHandlerContext {
+  auth?: { uid: string } | null;
+  app?: { appId: string } | null;
+}
+
+export interface CallableHandlerInput<Data> extends CallableHandlerContext {
+  data?: Data | null;
+}
+
 // Keep callable admission policy independent of activity/import utilities so
 // latency-sensitive endpoints can load it without the rest of the backend.
 export const ALLOWED_CORS_ORIGINS: (string | RegExp)[] = [

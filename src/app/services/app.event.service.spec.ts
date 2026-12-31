@@ -2187,7 +2187,7 @@ describe('AppEventService', () => {
 
         beforeEach(() => {
             // Default mocks
-            vi.mocked(getMetadata).mockResolvedValue({ generation: testGeneration } as any);
+            vi.mocked(getMetadata, { partial: true }).mockResolvedValue({ generation: testGeneration });
             vi.mocked(mocks.getBytes).mockResolvedValue(testBuffer);
             // @ts-expect-error - mock private service method for test
             service.fileService.decompressIfNeeded = vi.fn().mockResolvedValue(testBuffer);
@@ -2241,7 +2241,7 @@ describe('AppEventService', () => {
         });
 
         it('should fallback to download if cache get fails', async () => {
-            vi.mocked(getMetadata).mockResolvedValue({ generation: testGeneration } as any);
+            vi.mocked(getMetadata, { partial: true }).mockResolvedValue({ generation: testGeneration });
             mockCacheService.getFile.mockRejectedValue(new Error('Cache Error'));
 
             const result = await service.downloadFile(testPath);

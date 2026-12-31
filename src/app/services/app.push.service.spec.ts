@@ -696,7 +696,7 @@ describe('one-import notification device consent', () => {
   it('rejects missing, revoked and cross-account consent', async () => {
     const service = await enabled();
     await expect(service.historyNotificationTarget('other')).rejects.toThrow();
-    vi.mocked(getDocFromServer).mockResolvedValueOnce({ data: () => undefined } as never);
+    vi.mocked(getDocFromServer, { partial: true }).mockResolvedValueOnce({ data: () => undefined });
     await expect(service.historyNotificationTarget('owner')).rejects.toThrow();
   });
 });

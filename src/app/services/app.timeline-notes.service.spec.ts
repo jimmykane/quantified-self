@@ -69,7 +69,7 @@ describe('AppTimelineNotesService', () => {
     TestBed.configureTestingModule({ providers: [AppTimelineNotesService, { provide: Firestore, useValue: {} },
       { provide: AppAuthService, useValue: auth }, { provide: AppFunctionsService, useValue: functions }, { provide: AppUserService, useValue: users }] });
     service = TestBed.inject(AppTimelineNotesService);
-    vi.mocked(getDocsFromServer).mockResolvedValue({ docs: [], size: 0 } as never);
+    vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [], size: 0 });
   });
   let clock: ReturnType<typeof vi.spyOn>;
   afterEach(() => clock?.mockRestore());
@@ -114,7 +114,7 @@ describe('AppTimelineNotesService', () => {
     finish[0].reject(new Error('offline')); finish[1].resolve({ docs: [], size: 0 });
     expect((await failure).map(result => result.status)).toEqual(['rejected', 'rejected']);
     expect(service.cachedRange('owner', range)).toEqual(known);
-    vi.mocked(getDocsFromServer).mockResolvedValue({ docs: [], size: 0 } as never);
+    vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [], size: 0 });
     expect((await service.loadRange('owner', range, true)).notes).toEqual([]);
     expect(getDocsFromServer).toHaveBeenCalledTimes(6);
   });

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Request, Response } from 'express';
 import * as logger from 'firebase-functions/logger';
 import { authenticateGarminWebhook } from './webhook-auth';
 
@@ -24,7 +23,7 @@ describe('Garmin webhook authentication', () => {
     Object.defineProperty(request, 'body', { get() { throw new Error('body accessed'); } });
     Object.defineProperty(request, 'rawBody', { get() { throw new Error('rawBody accessed'); } });
 
-    return { accepted: authenticateGarminWebhook(request as Request, response as unknown as Response, functionName), response };
+    return { accepted: authenticateGarminWebhook(request, response, functionName), response };
   }
 
   it.each([`/${SECRET}/API`, `/${FUNCTION}/${SECRET}/API`])('accepts the exact protected path %s', path => {

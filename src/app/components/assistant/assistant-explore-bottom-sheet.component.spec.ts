@@ -20,7 +20,7 @@ import { AssistantExploreBottomSheetComponent } from './assistant-explore-bottom
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { compile } from 'sass';
-import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 describe('AssistantExploreBottomSheetComponent', () => {
   let fixture: ComponentFixture<AssistantExploreBottomSheetComponent>;
@@ -59,9 +59,7 @@ describe('AssistantExploreBottomSheetComponent', () => {
   });
 
   it('renders every supported example as an accessible prompt choice', () => {
-    const buttons = Array.from(
-      fixture.nativeElement.querySelectorAll('.assistant-explore-prompts button'),
-    ) as HTMLButtonElement[];
+    const buttons = queryTestElements(fixture.nativeElement, '.assistant-explore-prompts button', HTMLButtonElement);
 
     expect(buttons).toHaveLength(ASSISTANT_PROMPT_CARDS.length);
     expect(buttons[0].textContent).toContain('Create a plan');
@@ -99,9 +97,11 @@ describe('AssistantExploreBottomSheetComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Turn on Training plans before allowing changes');
     expect(fixture.nativeElement.querySelectorAll('.assistant-training-access app-compact-row')).toHaveLength(3);
 
-    const changeToggles = Array.from(fixture.nativeElement.querySelectorAll(
+    const changeToggles = queryTestElements(
+      fixture.nativeElement,
       '[aria-label^="Training plan changes"], [aria-label^="Training delivery changes"]',
-    )) as HTMLButtonElement[];
+      HTMLButtonElement,
+    );
 
     expect(changeToggles).toHaveLength(2);
     expect(changeToggles.every(changeToggle => changeToggle.disabled)).toBe(true);
@@ -153,9 +153,7 @@ describe('AssistantExploreBottomSheetComponent', () => {
   });
 
   it('selects today\'s workout without enabling optional data or change access', () => {
-    const buttons = Array.from(
-      fixture.nativeElement.querySelectorAll('.assistant-explore-prompts button'),
-    ) as HTMLButtonElement[];
+    const buttons = queryTestElements(fixture.nativeElement, '.assistant-explore-prompts button', HTMLButtonElement);
 
     buttons.at(-1)!.click();
 

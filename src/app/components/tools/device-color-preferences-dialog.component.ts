@@ -30,6 +30,8 @@ export interface DeviceColorPreferencesDialogData {
   initialDeviceKey?: string | null;
 }
 
+type DeviceSelectionOption = Pick<MatSelectionListChange['options'][number], 'value'>;
+
 @Component({
   selector: 'app-device-color-preferences-dialog',
   standalone: true,
@@ -98,7 +100,7 @@ export class DeviceColorPreferencesDialogComponent {
     this.haptics.selection();
   }
 
-  onDeviceSelectionChange(event: MatSelectionListChange): void {
+  onDeviceSelectionChange(event: { source: { selectedOptions: { selected: readonly DeviceSelectionOption[] } }; options: readonly DeviceSelectionOption[] }): void {
     const selectedOption = event.source.selectedOptions.selected[0] || event.options[0];
     const deviceKey = selectedOption?.value;
 

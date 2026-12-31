@@ -1282,7 +1282,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ]
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2008,7 +2008,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
 
     await renderComponent();
 
@@ -2040,7 +2040,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
     component.overlayPanel = {
       dataType: DataAltitude.type,
       displayName: 'Altitude',
@@ -3085,7 +3085,7 @@ describe('EventCardChartPanelComponent', () => {
     ];
     await renderComponent();
 
-    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1] as any;
+    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1];
     expect(option?.tooltip?.show).toBe(false);
     expect(option?.xAxis?.show).toBe(false);
     expect(option?.grid).toEqual(expect.objectContaining({
@@ -3132,7 +3132,7 @@ describe('EventCardChartPanelComponent', () => {
       toJSON: () => ({}),
     });
 
-    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1] as any;
+    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1];
     expect(option?.dataZoom?.[0]?.disabled).toBe(false);
     chart.dispatchAction.mockClear();
 
@@ -3218,7 +3218,7 @@ describe('EventCardChartPanelComponent', () => {
     });
     await flushQueuedChartRefreshes();
 
-    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1] as any;
+    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1];
     expect(option?.series?.[0]?.data).toEqual(component.zoomBarOverviewData);
   });
 
@@ -3362,7 +3362,7 @@ describe('EventCardChartPanelComponent', () => {
     component.showZoomBar = false;
     await renderComponent();
 
-    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1] as any;
+    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1];
     expect(Array.isArray(option?.xAxis)).toBe(true);
     expect(option?.xAxis).toHaveLength(0);
     expect(Array.isArray(option?.yAxis)).toBe(true);
@@ -3766,7 +3766,7 @@ describe('EventCardChartPanelComponent', () => {
     component.waterMark = 'Dimitrios';
     await renderComponent();
 
-    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1] as any;
+    const option = eChartsLoaderMock.setOption.mock.calls.at(-1)?.[1];
     expect(option?.graphic).toBeUndefined();
   });
 
@@ -4041,7 +4041,7 @@ describe('EventCardChartPanelComponent', () => {
     });
     await flushQueuedChartRefreshes();
 
-    option = eChartsLoaderMock.setOption.mock.calls.findLast(([, candidate]) => candidate?.series)?.[1] as any;
+    option = eChartsLoaderMock.setOption.mock.calls.findLast(([, candidate]) => candidate?.series)?.[1];
     expect(option?.series?.[0]?.markLine?.data).toEqual([]);
   });
 
@@ -4075,7 +4075,7 @@ describe('EventCardChartPanelComponent', () => {
     });
     await flushQueuedChartRefreshes();
 
-    option = eChartsLoaderMock.setOption.mock.calls.findLast(([, candidate]) => candidate?.series)?.[1] as any;
+    option = eChartsLoaderMock.setOption.mock.calls.findLast(([, candidate]) => candidate?.series)?.[1];
     expect(option?.series?.[0]?.markLine?.data).toEqual([]);
   });
 
@@ -4496,7 +4496,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
     await renderComponent();
 
     const tooltipHtml = (component as any).formatTooltip([
@@ -4552,7 +4552,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
     await renderComponent();
 
     const tooltipHtml = (component as any).formatTooltip([
@@ -4601,7 +4601,7 @@ describe('EventCardChartPanelComponent', () => {
           ],
         }
       ],
-    } as any;
+    };
     await renderComponent();
 
     const tooltipHtml = (component as any).formatTooltip([

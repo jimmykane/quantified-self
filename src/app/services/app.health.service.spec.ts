@@ -176,10 +176,10 @@ describe('AppHealthService', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(getDocsFromServer).mockReset();
-        vi.mocked(getDocs).mockResolvedValue({ docs: [] } as never);
+        vi.mocked(getDocs, { partial: true }).mockResolvedValue({ docs: [] });
         vi.mocked(collectionData).mockReturnValue(of([]));
-        vi.mocked(getCountFromServer).mockResolvedValue({ data: () => ({ count: 0 }) } as never);
-        vi.mocked(getDocsFromServer).mockResolvedValue({ docs: [] } as never);
+        vi.mocked(getCountFromServer, { partial: true }).mockResolvedValue({ data: () => ({ count: 0 }) });
+        vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [] });
         functions = { call: vi.fn() };
         TestBed.configureTestingModule({
             providers: [
@@ -339,7 +339,7 @@ describe('AppHealthService', () => {
         await expect(service.loadManualBloodPressure('', 'a'.repeat(64), 1)).rejects.toThrow();
         await expect(service.loadManualBloodPressure('user-1', '../other', 1)).rejects.toThrow();
         expect(getDocsFromServer).not.toHaveBeenCalled();
-        vi.mocked(getDocsFromServer).mockResolvedValue({ docs: [] } as never);
+        vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [] });
         await expect(service.loadManualBloodPressure('user-1', 'a'.repeat(64), 1)).rejects.toThrow('no longer available');
     });
 
@@ -481,7 +481,7 @@ describe('AppHealthService', () => {
     });
 
     it('discovers metrics across all stored history with one bounded indexed count per metric', async () => {
-        vi.mocked(getCountFromServer).mockImplementation(async target => {
+        vi.mocked(getCountFromServer, { partial: true }).mockImplementation(async target => {
             const constraints = (target as {
                 constraints?: Array<{ type?: string; value?: unknown }>;
             }).constraints || [];
@@ -493,7 +493,7 @@ describe('AppHealthService', () => {
                 ? 1
                 : 0;
 
-            return { data: () => ({ count }) } as never;
+            return { data: () => ({ count }) };
         });
 
         await expect(service.loadAvailableMetricIds('user-1')).resolves.toEqual([

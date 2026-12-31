@@ -233,7 +233,7 @@ describe('McpAuthorizationComponent', () => {
     });
     expect(fixture.nativeElement.textContent).toContain('sensitive health or personal information');
     expect(functions.call).toHaveBeenCalledTimes(1);
-    component.toggleScope('training-plans:read', { checked: false } as never);
+    component.toggleScope('training-plans:read', { checked: false });
     await component.approve();
     expect(functions.call).toHaveBeenLastCalledWith('decideMcpAuthorization', {
       requestId: 'training-request', approved: true, grantedScopes: ['metrics:read'],
@@ -249,7 +249,7 @@ describe('McpAuthorizationComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('explicit request to remove older, uncompleted service copies');
     expect(fixture.nativeElement.textContent).toContain('never deletes recorded activities');
     expect(fixture.nativeElement.textContent).toContain('removal does not require Pro');
-    fixture.componentInstance.toggleScope('training-delivery:write', { checked: false } as never);
+    fixture.componentInstance.toggleScope('training-delivery:write', { checked: false });
     await fixture.componentInstance.approve();
     expect(functions.call).toHaveBeenLastCalledWith('decideMcpAuthorization', {
       requestId: 'deletion-request', approved: true, grantedScopes: ['training-plans:read', 'training-plans:write'],
@@ -267,7 +267,7 @@ describe('McpAuthorizationComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Provider imports cannot be changed');
     expect(fixture.nativeElement.textContent).toContain('Deletion cannot be undone');
     expect(fixture.nativeElement.textContent).toContain('Existing connections must reauthorize');
-    component.toggleScope('measurements:write', { checked: false } as never);
+    component.toggleScope('measurements:write', { checked: false });
     await component.approve();
     expect(functions.call).toHaveBeenLastCalledWith('decideMcpAuthorization', {
       requestId: 'manual-request', approved: true, grantedScopes: ['measurements:read'],
@@ -356,13 +356,13 @@ describe('McpAuthorizationComponent', () => {
       grantedScopes: ['activity-details:read', 'activity-descriptions:read', 'activity-location:read'],
     });
     component.deciding.set(null);
-    component.toggleScope('activity-details:read', { checked: false } as never);
+    component.toggleScope('activity-details:read', { checked: false });
     expect(component.selectedScopes()).toEqual([]);
     expect(option()).toMatchObject({ selected: false, disabled: true });
-    component.toggleScope('activity-descriptions:read', { checked: true } as never);
+    component.toggleScope('activity-descriptions:read', { checked: true });
     expect(component.selectedScopes()).toEqual([]);
     expect(haptics.selection).toHaveBeenCalledTimes(1);
-    component.toggleScope('activity-details:read', { checked: true } as never);
+    component.toggleScope('activity-details:read', { checked: true });
     expect(option()).toMatchObject({ selected: false, disabled: false });
     expect(haptics.selection).toHaveBeenCalledTimes(2);
   });
@@ -412,8 +412,8 @@ describe('McpAuthorizationComponent', () => {
     expect(component.scopeOptions().find(option => option.scope === 'events:write'))
       .toMatchObject({ selected: true, disabled: false, title: 'Change events' });
 
-    component.toggleScope('timeline-notes:read', { checked: false } as never);
-    component.toggleScope('activity-details:read', { checked: false } as never);
+    component.toggleScope('timeline-notes:read', { checked: false });
+    component.toggleScope('activity-details:read', { checked: false });
     expect(component.selectedScopes()).toEqual([]);
     expect(component.scopeOptions().find(option => option.scope === 'timeline-notes:write'))
       .toMatchObject({ selected: false, disabled: true });
@@ -456,7 +456,7 @@ describe('McpAuthorizationComponent', () => {
     const fixture = TestBed.createComponent(McpAuthorizationComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.componentInstance.toggleScope('timeline-notes:read', { checked: false } as never);
+    fixture.componentInstance.toggleScope('timeline-notes:read', { checked: false });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.mcp-authorization__actions button').disabled).toBe(true);
     await fixture.componentInstance.approve();
@@ -526,11 +526,11 @@ describe('McpAuthorizationComponent', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
     const healthOption = fixture.componentInstance.scopeOptions().find(option => option.scope === 'health:read');
     expect(healthOption?.selected).toBe(true);
-    fixture.componentInstance.toggleScope('health:read', { checked: false } as never);
+    fixture.componentInstance.toggleScope('health:read', { checked: false });
     expect(haptics.selection).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.selectedScopes()).not.toContain('health:read');
     expect(fixture.componentInstance.selectedScopes()).toContain('measurements:read');
-    fixture.componentInstance.toggleScope('health:read', { checked: false } as never);
+    fixture.componentInstance.toggleScope('health:read', { checked: false });
     expect(haptics.selection).toHaveBeenCalledTimes(1);
   });
 
@@ -541,11 +541,11 @@ describe('McpAuthorizationComponent', () => {
 
     fixture.componentInstance.toggleScope(
       'activity-details:read',
-      { checked: false } as never,
+      { checked: false },
     );
     fixture.componentInstance.toggleScope(
       'routes:read',
-      { checked: false } as never,
+      { checked: false },
     );
 
     expect(fixture.componentInstance.selectedScopes()).not.toContain(

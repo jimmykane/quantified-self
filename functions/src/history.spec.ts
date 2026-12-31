@@ -593,9 +593,9 @@ describe('history', () => {
         });
 
         it.each([401, 403])('refreshes the same Suunto token once after history HTTP %s', async statusCode => {
-            vi.mocked(tokens.getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' } as any)
-                .mockResolvedValueOnce({ accessToken: 'refreshed-token', userName: 'testUser' } as any);
+            vi.mocked(tokens.getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' })
+                .mockResolvedValueOnce({ accessToken: 'refreshed-token', userName: 'testUser' });
             vi.mocked(requestHelper.get).mockReset()
                 .mockRejectedValueOnce({ statusCode })
                 .mockResolvedValueOnce(JSON.stringify({ payload: [{ workoutKey: 'w1' }] }));
@@ -679,9 +679,9 @@ describe('history', () => {
 
         it('never retries history with a different Suunto account', async () => {
             vi.mocked(requestHelper.get).mockReset().mockRejectedValueOnce({ statusCode: 403 });
-            vi.mocked(tokens.getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' } as any)
-                .mockResolvedValueOnce({ accessToken: 'new-token', userName: 'different-account' } as any);
+            vi.mocked(tokens.getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' })
+                .mockResolvedValueOnce({ accessToken: 'new-token', userName: 'different-account' });
 
             await expect(history.addHistoryToQueue('uid', ServiceNames.SuuntoApp, new Date(), new Date()))
                 .rejects.toThrow('Suunto history account changed during token refresh.');
@@ -693,8 +693,8 @@ describe('history', () => {
         it('preserves an untrusted refresh failure named like a disconnect refusal without another provider read', async () => {
             const error = Object.assign(new Error('Synthetic token failure'), { name: 'TokenUseSkippedForPendingDisconnectError' });
             vi.mocked(requestHelper.get).mockReset().mockRejectedValueOnce({ statusCode: 403 });
-            vi.mocked(tokens.getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' } as any)
+            vi.mocked(tokens.getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'testUser' })
                 .mockRejectedValueOnce(error);
 
             await expect(history.addHistoryToQueue('uid', ServiceNames.SuuntoApp, new Date(), new Date())).rejects.toBe(error);
@@ -909,7 +909,7 @@ describe('history', () => {
 
             hoisted.transactionGetAllMock.mockResolvedValue([{ exists: true, data: () => completed }]);
             hoisted.getMock.mockResolvedValue({ id: 'token1' });
-            vi.mocked(tokens.getTokenData).mockResolvedValue({ accessToken: 't', userName: 'account', openId: 'account' } as any);
+            vi.mocked(tokens.getTokenData, { partial: true }).mockResolvedValue({ accessToken: 't', userName: 'account', openId: 'account' });
             vi.mocked(requestHelper.get).mockResolvedValue(serviceName === ServiceNames.SuuntoApp
                 ? JSON.stringify({ payload: [{ workoutKey: 'workout' }] })
                 : JSON.stringify({ result: '0000', message: 'OK', data: [{ workoutID: 'workout' }] }));

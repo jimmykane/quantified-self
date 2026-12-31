@@ -135,7 +135,7 @@ describe('AppRouteService', () => {
     });
 
     it('counts routes from the user scoped routes collection', async () => {
-        vi.mocked(getCountFromServer).mockResolvedValue({ data: () => ({ count: 7 }) } as any);
+        vi.mocked(getCountFromServer, { partial: true }).mockResolvedValue({ data: () => ({ count: 7 }) });
 
         await expect(service.getRouteCount({ uid: 'user-1' })).resolves.toBe(7);
 
