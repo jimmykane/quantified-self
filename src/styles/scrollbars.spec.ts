@@ -35,6 +35,7 @@ describe('native scrollbars', () => {
       'src/app/app-shell.component.scss',
       'src/app/components/training/training-workspace.component.scss',
       'src/app/components/shared/workspace-section-navigation/workspace-section-navigation.component.scss',
+      'src/app/components/press/press-page.component.scss',
     ]) {
       const source = readFileSync(resolve(process.cwd(), file), 'utf8');
       expect(source).toContain('scrollbar-width: none');
