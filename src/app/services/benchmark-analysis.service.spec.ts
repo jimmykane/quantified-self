@@ -6,6 +6,7 @@ import { Auth } from 'app/firebase/auth';
 import { Firestore } from 'app/firebase/firestore';
 import { ActivityTypes, DataHeartRate, EventImporterJSON, Stream, XAxisTypes, type User } from '@sports-alliance/sports-lib';
 import { benchmarkSourceManifest } from '@shared/benchmark-evidence-snapshot';
+import { benchmarkSavedAnalysisSchema } from '@shared/benchmark-analysis';
 import { AppBenchmarkService } from './app.benchmark.service';
 import { AppEventService } from './app.event.service';
 import { AppFunctionsService } from './app.functions.service';
@@ -89,6 +90,23 @@ describe('BenchmarkAnalysisService saved status', () => {
     expect(prepared.request).toMatchObject({ sourceRevision: 7, sourceDigest: expectedDigest });
     expect(prepared.recordings).toHaveLength(2);
     expect(await service.recordings(user, 'comparison', activityIds, 7, expectedDigest)).toMatchObject({ sourceDigest: expectedDigest });
+
+    const { eventId: _eventId, ...request } = prepared.request;
+
+    const report = benchmarkSavedAnalysisSchema.parse({ ...request, version: 1, signature: 'a'.repeat(64), eventCreatedAt: startDate.getTime(), generatedAtMs: startDate.getTime(),
+      interpretation: { summary: 'Synthetic agreement', metrics: request.evidence.metrics.map(metric => ({ type: metric.type,
+        evidenceIds: [request.evidence.findings.find(finding => finding.type === metric.type)!.id], interpretation: 'Compare readings.' })),
+        findings: request.evidence.findings.map(finding => ({ id: finding.id, interpretation: 'Inspect the evidence.' })) } });
+
+    const load = vi.spyOn(service, 'load');
+    const readiness = { status: 'current' as const, sourceRevision: 7, pending: false, result: report, savedReportCurrent: true };
+    load.mockResolvedValueOnce(readiness);
+    load.mockResolvedValueOnce({ ...readiness, result: { ...report, requestId: '00000000-0000-4000-8000-000000000002' } });
+    load.mockResolvedValueOnce({ ...readiness, savedReportCurrent: false });
+
+    expect(await service.isSavedReportCurrent(user, 'comparison', report)).toBe(true);
+    expect(await service.isSavedReportCurrent(user, 'comparison', report)).toBe(false);
+    expect(await service.isSavedReportCurrent(user, 'comparison', report)).toBe(false);
     source.originalFiles[0].generation = '2';
     await expect(service.recordings(user, 'comparison', activityIds, 7, expectedDigest)).rejects.toThrow('recordings changed');
   });

@@ -72,10 +72,14 @@ event.toolSource = 'tools/compare';
 
 event.benchmarkSourceRevision = Number(sessionStorage.getItem('benchmark-fixture-source-revision') || '0');
 
-event.originalFiles = [{ path: 'synthetic-source.fit', startDate: new Date(startMs), generation: sessionStorage.getItem('benchmark-fixture-source-generation') || '1' }];
+function fixtureOriginalFile() {
+  return { path: 'synthetic-source.fit', startDate: new Date(startMs), generation: sessionStorage.getItem('benchmark-fixture-source-generation') || '1' };
+}
+
+event.originalFiles = [fixtureOriginalFile()];
 
 async function fixtureSourceDigest(): Promise<string> {
-  const digest = await sha256Hex([benchmarkSourceManifest(event)]);
+  const digest = await sha256Hex([benchmarkSourceManifest({ originalFiles: [fixtureOriginalFile()] })]);
 
   if (!digest) throw new Error('Fixture source verification unavailable.');
 
@@ -131,6 +135,12 @@ async function waitForFixture(stage: string): Promise<FixtureOutcome> {
   return outcome;
 }
 
+async function fixtureSavedReportCurrent(report: BenchmarkSavedAnalysis | null): Promise<boolean> {
+  return !!report && !!saved && saved.requestId === report.requestId && saved.signature === report.signature
+    && !event.benchmarkSourceWritePending && document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true'
+    && report.sourceRevision === (event.benchmarkSourceRevision ?? 0) && report.sourceDigest === await fixtureSourceDigest();
+}
+
 const service = {
   ownerChanges: () => of(true), isOwner: () => true,
   observeSavedAnalysis: () => savedStatus$.asObservable(),
@@ -141,14 +151,19 @@ const service = {
     const pending = event.benchmarkSourceWritePending === true;
 
     const currentPrepared = preparedRevision === sourceRevision
-      || sessionStorage.getItem('benchmark-fixture-prepared-generation') === event.originalFiles?.[0]?.generation;
+      || sessionStorage.getItem('benchmark-fixture-prepared-generation') === fixtureOriginalFile().generation;
 
     const sourceUnchanged = document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true';
-    const savedReportCurrent = !pending && sourceUnchanged && saved?.sourceRevision === sourceRevision && saved.sourceDigest === await fixtureSourceDigest();
+    const savedReportCurrent = await fixtureSavedReportCurrent(saved);
     const hasEvidence = currentPrepared || preparedRevision !== undefined || !!saved;
     const currentEvidence = sourceUnchanged && (currentPrepared || savedReportCurrent);
 
     return { result: saved, sourceRevision, pending, savedReportCurrent, status: pending ? 'write_pending' : !hasEvidence ? 'needs_preparation' : currentEvidence ? 'current' : 'historical' };
+  },
+  isSavedReportCurrent: async (_user: User, _eventId: string, report: BenchmarkSavedAnalysis) => {
+    document.body.dataset['reportCopyChecks'] = String(Number(document.body.dataset['reportCopyChecks'] || '0') + 1);
+
+    return fixtureSavedReportCurrent(report);
   },
   saveEvidence: async () => {
     await waitForFixture('free-prepare');
@@ -156,7 +171,7 @@ const service = {
     delete document.body.dataset['benchmarkEvidenceSourceChanged'];
 
     return { status: 'current', sourceRevision: preparedRevision,
-      savedReportCurrent: saved?.sourceRevision === preparedRevision && saved.sourceDigest === await fixtureSourceDigest() };
+      savedReportCurrent: await fixtureSavedReportCurrent(saved) };
   },
   prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'sourceDigest' | 'evidence'>) => {
     await waitForFixture('prepare');

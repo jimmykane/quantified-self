@@ -187,7 +187,7 @@
         <mat-tab label="Report">
           <div class="tab-content">
             <app-compact-row title="Comparison report" layout="stacked" density="compact" [mobileActionFullWidth]="true">
-              <button compactRowAction mat-button (click)="copyReport()"><mat-icon>content_copy</mat-icon>{{ copied() ? 'Copied' : 'Copy report' }}</button>
+              <button compactRowAction mat-button [disabled]="copying()" (click)="copyReport()"><mat-icon>content_copy</mat-icon>{{ copying() ? 'Checking report…' : copied() ? 'Copied' : 'Copy report' }}</button>
               <p class="body-text">{{ overall() }}</p>
             </app-compact-row>
             @for (section of reportSections(); track section.type) {

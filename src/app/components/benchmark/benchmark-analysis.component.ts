@@ -107,6 +107,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
   readonly metricType = signal<string | null>(null);
   readonly focus = signal<{ start: number; end: number } | null>(null);
   readonly copied = signal(false);
+  readonly copying = signal(false);
   readonly configurationOpen = signal(true);
   readonly darkTheme = computed(() => this.theme.appTheme() === AppThemes.Dark);
   readonly units = computed(() => normalizeUserUnitSettings(this.data().user.settings?.unitSettings));
@@ -410,7 +411,24 @@ export class BenchmarkAnalysisComponent implements OnInit {
   toggleConfiguration(): void { this.configurationOpen.update(value => !value); this.haptics.selection(); }
 
   resetFocus(): void { this.focus.set(null); this.haptics.selection(); }
-  copyReport(): void {
+  async copyReport(): Promise<void> {
+    const result = this.result();
+
+    if (!result || !this.current || this.copying()) return;
+
+    if (!this.stale()) {
+      this.copying.set(true);
+      let verified = false;
+
+      try { verified = await this.service.isSavedReportCurrent(this.data().user, this.eventId, result); }
+      catch { /* Without fresh confirmation, the saved report can still be copied as historical. */ }
+      finally { this.copying.set(false); }
+
+      if (!this.current || this.result() !== result) return;
+
+      if (!verified) this.reportSourceManifest.set(null);
+    }
+
     const text = [this.stale() ? 'Historical AI benchmark analysis' : 'AI benchmark analysis', this.overall(), ...this.reportSections().flatMap(section => [section.type, section.interpretation,
       ...section.findings.map(item => `${item.title}: ${item.detail}. ${item.interpretation}`)]),
     this.measurementContext(), 'Measurements describe recorded agreement and differences. Accuracy requires an independent reference.'].join('\n');

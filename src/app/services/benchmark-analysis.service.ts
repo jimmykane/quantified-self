@@ -79,6 +79,16 @@ export class BenchmarkAnalysisService {
     return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true, status: 'unavailable', savedReportCurrent: false };
   }
 
+  async isSavedReportCurrent(user: User, eventId: string, report: BenchmarkSavedAnalysis): Promise<boolean> {
+    const state = await this.load(user, eventId);
+    const saved = state.result;
+
+    return state.savedReportCurrent === true && !!report.sourceDigest && !!saved
+      && saved.requestId === report.requestId && saved.signature === report.signature
+      && saved.eventCreatedAt === report.eventCreatedAt && saved.sourceRevision === report.sourceRevision
+      && saved.sourceDigest === report.sourceDigest;
+  }
+
   private requestFromSaved(eventId: string, saved: BenchmarkSavedAnalysis): BenchmarkAnalysisRequest {
     return { eventId, requestId: saved.requestId, activityIds: saved.activityIds, sourceRevision: saved.sourceRevision, sourceDigest: saved.sourceDigest,
       reference: saved.reference, autoAlignTime: saved.autoAlignTime, language: saved.language, evidence: saved.evidence };

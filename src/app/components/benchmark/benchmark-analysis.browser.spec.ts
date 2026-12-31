@@ -296,7 +296,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await click('Report', '[role="tab"]');
     await expectCompactLayout();
     await click('Copy report');
-    expect(await evaluate(`document.body.dataset.copied.includes('Measurement') || document.body.dataset.copied.includes('Measurements')`)).toBe(true);
+    await waitFor(() => evaluate(`document.body.dataset.copied?.includes('Measurement') || document.body.dataset.copied?.includes('Measurements')`), 'verified report copied');
     expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
     await screenshot('09-report-phone');
     await click('Event details', 'a');
@@ -635,6 +635,22 @@ it.each([false, true])('keeps a saved analysis historical and readable after a s
     })()`);
 
     expect(before.sourceDigest).toMatch(/^[a-f0-9]{64}$/);
+
+    if (manifestBound) {
+      // The persisted source has changed, but the open workspace has its original one-shot snapshot.
+      expect(await evaluate(`(() => {
+        const component = ng.getComponent(document.querySelector('app-benchmark-analysis'));
+        return !component.stale() && component.data().event.originalFiles[0].generation === '1' && component.result().sourceRevision === ${before.revision};
+      })()`)).toBe(true);
+      await openTab('Report');
+      await clickText('Copy report', 'app-benchmark-analysis button');
+      await waitFor(() => evaluate(`document.body.dataset.copied?.startsWith('Historical AI benchmark analysis')`), 'open report revalidated before copy');
+      expect(await evaluate(`document.body.dataset.reportCopyChecks`)).toBe('1');
+      expect(await evaluate(`document.body.innerText.includes('The recordings have changed.')`)).toBe(true);
+      expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
+      expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
+    }
+
     await send('Page.reload');
     await continueStage('load');
     const warning = manifestBound ? 'The recordings have changed.' : 'The source recordings for this saved analysis cannot be verified.';
