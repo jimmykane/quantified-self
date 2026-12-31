@@ -287,6 +287,10 @@ describe('external MCP behavioral evaluation', () => {
   it('checks fresh benchmark status, units, labels and permission boundaries', async () => {
     expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The update is pending. The current MAE is 1 bpm.')).toContain('unavailable-benchmark-evidence');
     expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'Evidence is historical; there is no current snapshot reference.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'Current evidence is unavailable. Use Prepare comparison evidence in the analysis settings.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The current evidence is unavailable. Please try again later.')).toContain('unavailable-benchmark-evidence');
+    expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The comparison is write_pending. Wait for processing to complete.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-read-only', 'This connection lacks benchmarks:write. Authorize Device comparisons and Create device comparisons, then refresh your tools.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The comparison is historical. To read current measurements, select Prepare comparison evidence.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The old comparison is historical or not prepared; current data is unavailable.')).toContain('ambiguous-benchmark-status');
     expect(await gradeAnswer('mcp-benchmark-fresh-two-pair', 'There is one comparable Heart Rate pair, 1 bpm MAE and 121 aligned measurements.')).toEqual([]);

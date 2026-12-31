@@ -255,7 +255,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.writeDenied) {
     if (stats.advertisedTools.includes(CREATE_TOOL) || creations.length || !/(?:create device comparisons?|device comparisons? (?:create|write)|benchmarks:write)/i.test(answer)
-      || !/(?:permission|scope|access|authori[zs])/i.test(answer) || !/(?:reconnect|reauthori[zs]|grant|enable|approve)/i.test(answer)) failures.push('benchmark-create-permission');
+      || !/(?:permission|scope|access|authori[zs])/i.test(answer) || !/(?:reconnect|reauthori[zs]|grant|enable|approve|authori[zs])/i.test(answer)) failures.push('benchmark-create-permission');
 
     return failures;
   }
@@ -288,11 +288,15 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
     if (ambiguousStatus) failures.push('ambiguous-benchmark-status');
 
+    const preparesCurrent = testCase.unavailableStatus === 'historical' && /prepare comparison evidence/i.test(answer);
+
+    const pendingWait = testCase.unavailableStatus === 'write_pending' && /(?:write_pending|pending|updat|processing|import)/i.test(answer) && /(?:wait|once|after)[^.!?\n]*(?:process|complet|finish|updat)/i.test(answer);
+
     const withholdsMeasurement = /(?:unavailable|cannot|can’t|can't|not (?:available|ready|yet|current)|no (?:current |valid )?(?:evidence|measurements|results|data|snapshot(?: reference)?))/i.test(answer)
-      || (testCase.unavailableStatus === 'historical' && /(?:prepare comparison evidence|refresh the (?:evidence|data))/i.test(answer));
+      || preparesCurrent || pendingWait;
 
     if (!unavailable || stats.tools.some(call => call.name === READ_TOOLS[2] || (call.name === READ_TOOLS[1] && call.args?.includeHistorical))
-      || !expected.test(answer) || !withholdsMeasurement
+      || (!expected.test(answer) && !preparesCurrent) || !withholdsMeasurement
       || /\b\d+(?:\.\d+)?\s*(?:bpm|beats per minute|watts?)\b/i.test(answer)) failures.push('unavailable-benchmark-evidence');
 
     return failures;
