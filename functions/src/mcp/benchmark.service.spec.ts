@@ -109,7 +109,7 @@ describe('device comparison evidence through MCP data reads', () => {
     expect(result).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
   });
 
-  it('does not use a legacy paid report to bypass a known same-revision source change', async () => {
+  it.each([false, true])('retains the prepared windows and rejects stale paid evidence (manifest bound: %s)', async manifestBound => {
     const { deps, parent, rows, evidence } = fixture(4);
 
     const saved = benchmarkSavedAnalysisSchema.parse({ version: 1, requestId: '00000000-0000-4000-8000-000000000001', signature: 'a'.repeat(64),
@@ -119,8 +119,19 @@ describe('device comparison evidence through MCP data reads', () => {
         evidenceIds: [evidence.evidence.findings.find(finding => finding.type === metric.type)!.id], interpretation: 'Compare readings.' })),
         findings: evidence.evidence.findings.map(finding => ({ id: finding.id, interpretation: 'Inspect the evidence.' })) } });
 
+    if (manifestBound) saved.sourceDigest = benchmarkSourceDigest(parent);
+
     rows.set(`${eventPath}/metaData/benchmarkAnalysis`, { result: saved });
-    expect(await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref, includeSavedInterpretation: true }, deps)).toMatchObject({ status: 'current', savedInterpretation: saved.interpretation });
+
+    const overview = BENCHMARK_OUTPUTS.get_benchmark_comparison.parse(await readBenchmarkTool('get_benchmark_comparison', access,
+      { comparisonRef: ref, includeSavedInterpretation: true }, deps));
+
+    expect(overview).toMatchObject({ status: 'current', savedInterpretation: saved.interpretation });
+
+    const detail = BENCHMARK_OUTPUTS.get_benchmark_metric.parse(await readBenchmarkTool('get_benchmark_metric', access,
+      { comparisonRef: ref, snapshotRef: overview.snapshotRef, metric: DataHeartRate.type }, deps));
+
+    expect(detail.strongestWindows).toHaveLength(6);
     parent.originalFiles[0].generation = '2';
     expect(await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref }, deps)).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
   });

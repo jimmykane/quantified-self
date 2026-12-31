@@ -340,7 +340,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
     this.loadingChart.set(true); this.chartError.set(false);
 
     try {
-      const data = await this.service.recordings(this.data().user, this.eventId, result.activityIds, result.sourceRevision);
+      const data = await this.service.recordings(this.data().user, this.eventId, result.activityIds, result.sourceRevision, result.sourceDigest);
 
       if (this.current && result === this.result()) this.chartRecordings.set(data.recordings);
     } catch { if (this.current && result === this.result()) this.chartError.set(true); }

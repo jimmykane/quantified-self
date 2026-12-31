@@ -61,7 +61,7 @@ function fromSaved(value: BenchmarkSavedAnalysis | undefined): (EvidenceCandidat
         correlation: finding.correlation, from: finding.from, to: finding.to }];
     }) }));
 
-  return { ...saved, preparedAtMs: saved.generatedAtMs, windows, sourceDigest: null, signature: digest(saved), savedAnalysis: saved };
+  return { ...saved, preparedAtMs: saved.generatedAtMs, windows, sourceDigest: saved.sourceDigest ?? null, signature: digest(saved), savedAnalysis: saved };
 }
 
 export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firestore, uid: string, eventId: string, authorize: () => Promise<void>) {
@@ -93,10 +93,9 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
   try { sourceDigest = benchmarkSourceDigest(data); } catch { /* Malformed source metadata cannot establish current evidence. */ }
 
   const revision = data.benchmarkSourceRevision ?? 0;
-  const knownSourceChange = candidates.some(candidate => candidate.sourceRevision === revision && candidate.sourceDigest !== null && candidate.sourceDigest !== sourceDigest);
 
   const possibleCurrent = candidates.filter(candidate => sourceDigest !== null && candidate.sourceRevision === revision
-    && (candidate.sourceDigest ? candidate.sourceDigest === sourceDigest : !knownSourceChange));
+    && candidate.sourceDigest === sourceDigest);
 
   const activityIds = [...new Set(possibleCurrent.flatMap(candidate => candidate.activityIds))];
   const activities = activityIds.length ? await db.getAll(...activityIds.map(id => db.doc(`users/${uid}/activities/${id}`)), { fieldMask: ['eventID', 'startDate'] }) : [];
@@ -115,7 +114,9 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
     && digest(a.evidence) === digest(b.evidence);
   // Retain the fuller pair-window snapshot when an equivalent paid result exists.
 
-  const selected = latest ? (available.length ? available : candidates).find(candidate => candidate.sourceDigest && sameEvidence(candidate, latest)) ?? latest : null;
+  const selected = latest && preparedCandidate && (available.length ? available : candidates).includes(preparedCandidate)
+    && sameEvidence(preparedCandidate, latest) ? preparedCandidate : latest;
+
   const current = selected && available.includes(selected) ? selected : undefined;
 
   const status = pending ? 'write_pending' as const : current ? 'current' as const : selected ? 'historical' as const : 'needs_preparation' as const;

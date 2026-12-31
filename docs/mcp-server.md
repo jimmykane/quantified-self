@@ -3427,8 +3427,9 @@ are available. With a separate `activity-details:read` grant, a current comparis
 files may provide opaque activity references and elapsed-time mappings for the existing activity sample tools. Those
 reads retain their cumulative four-file, 12 MiB raw, 64 MiB decompressed, 250,000-sample and 20-second limits. Larger
 comparisons retain all available prepared group pairs (45 for ten devices) and measured windows without a new source
-parse. Current evidence requires matching creation/source revision and activity ownership; pending writes withhold the
-measurements. Explicit historical reads retain measured results and never provide current sample links.
+parse. Current evidence requires matching creation/source revision, a verified source manifest digest and activity ownership.
+Saved reports without a verified source digest are historical. Pending writes withhold the measurements. Explicit historical
+reads retain measured results and never provide current sample links.
 
 Creation uses user-attached file references from supported MCP hosts. ChatGPT file input metadata declares a top-level
 array of two to ten file objects. Creation uses native client approval and rechecks the owner and grant during

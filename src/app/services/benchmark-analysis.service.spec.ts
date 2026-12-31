@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
+import { createHash, webcrypto } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Auth } from 'app/firebase/auth';
 import { Firestore } from 'app/firebase/firestore';
-import type { User } from '@sports-alliance/sports-lib';
+import { ActivityTypes, DataHeartRate, EventImporterJSON, Stream, XAxisTypes, type User } from '@sports-alliance/sports-lib';
+import { benchmarkSourceManifest } from '@shared/benchmark-evidence-snapshot';
 import { AppBenchmarkService } from './app.benchmark.service';
 import { AppEventService } from './app.event.service';
 import { AppFunctionsService } from './app.functions.service';
@@ -26,20 +28,21 @@ function setup() {
   const state$ = new Subject<boolean>();
 
   const observeSavedBenchmarkAnalysis = vi.fn(() => state$);
+  const getEventActivitiesAndAllStreams = vi.fn();
   const call = vi.fn();
   TestBed.configureTestingModule({ providers: [
     BenchmarkAnalysisService,
     { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
-    { provide: AppEventService, useValue: { observeSavedBenchmarkAnalysis } }, { provide: AppBenchmarkService, useValue: {} },
+    { provide: AppEventService, useValue: { observeSavedBenchmarkAnalysis, getEventActivitiesAndAllStreams } }, { provide: AppBenchmarkService, useValue: {} },
     { provide: AppFunctionsService, useValue: { call } },
   ] });
 
   function authenticate(uid: string | null) { users$.next(uid ? { uid } : null); }
 
-  return { service: TestBed.inject(BenchmarkAnalysisService), state$, authenticate, observeSavedBenchmarkAnalysis, call };
+  return { service: TestBed.inject(BenchmarkAnalysisService), state$, authenticate, observeSavedBenchmarkAnalysis, getEventActivitiesAndAllStreams, call };
 }
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe('BenchmarkAnalysisService saved status', () => {
   it('uses the owner backend freshness decision even when the source revision did not change', async () => {
@@ -52,6 +55,42 @@ describe('BenchmarkAnalysisService saved status', () => {
     expect(await service.load(user, 'comparison')).toMatchObject({ status: 'current', sourceRevision: 7 });
     expect(await service.load(user, 'comparison')).toMatchObject({ status: 'historical', sourceRevision: 7 });
     expect(call).toHaveBeenCalledWith('prepareBenchmarkEvidence', { readinessFor: 'comparison' }, expect.objectContaining({ canExecute: expect.any(Function) }));
+  });
+
+  it('pins the hydrated source manifest for generation and rejects replacement recordings for a saved report at the same revision', async () => {
+    const { service, authenticate, getEventActivitiesAndAllStreams } = setup();
+    vi.stubGlobal('crypto', webcrypto);
+    authenticate('owner');
+    // SAFETY: this service read path consumes only the synthetic user's uid.
+    const user = { uid: 'owner' } as User;
+    const startDate = new Date('2026-01-01T10:00:00Z');
+    const activityIds = ['first', 'second'];
+
+    const activities = activityIds.map((id, device) => {
+      const activity = EventImporterJSON.getActivityFromJSON({
+        name: id, startDate: startDate.getTime(), endDate: startDate.getTime() + 120_000, type: ActivityTypes.Running,
+        creator: { name: id, devices: [] }, powerMeter: false, trainer: false, stats: {}, laps: [], events: [], intensityZones: [],
+        streams: [{ type: DataHeartRate.type, data: Array.from({ length: 121 }, (_, i) => 100 + i % 20 + device) }],
+      });
+
+      activity.setID(id);
+      activity.addStream(new Stream(XAxisTypes.Time, Array.from({ length: 121 }, (_, i) => startDate.getTime() + i * 1000)));
+
+      return activity;
+    });
+
+    const source = { originalFiles: [{ path: 'synthetic-source', generation: '1' }], benchmarkSourceRevision: 7, getActivities: () => activities };
+    getEventActivitiesAndAllStreams.mockReturnValue(of(source));
+    const expectedDigest = createHash('sha256').update(benchmarkSourceManifest(source)).digest('hex');
+
+    const prepared = await service.prepare(user, { eventId: 'comparison', activityIds, requestId: '00000000-0000-4000-8000-000000000001',
+      reference: null, autoAlignTime: false, language: 'en' });
+
+    expect(prepared.request).toMatchObject({ sourceRevision: 7, sourceDigest: expectedDigest });
+    expect(prepared.recordings).toHaveLength(2);
+    expect(await service.recordings(user, 'comparison', activityIds, 7, expectedDigest)).toMatchObject({ sourceDigest: expectedDigest });
+    source.originalFiles[0].generation = '2';
+    await expect(service.recordings(user, 'comparison', activityIds, 7, expectedDigest)).rejects.toThrow('recordings changed');
   });
 
   it('only watches the requested owner and updates after a result is saved', () => {

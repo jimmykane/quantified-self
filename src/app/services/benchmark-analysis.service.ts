@@ -80,12 +80,12 @@ export class BenchmarkAnalysisService {
   }
 
   private requestFromSaved(eventId: string, saved: BenchmarkSavedAnalysis): BenchmarkAnalysisRequest {
-    return { eventId, requestId: saved.requestId, activityIds: saved.activityIds, sourceRevision: saved.sourceRevision,
+    return { eventId, requestId: saved.requestId, activityIds: saved.activityIds, sourceRevision: saved.sourceRevision, sourceDigest: saved.sourceDigest,
       reference: saved.reference, autoAlignTime: saved.autoAlignTime, language: saved.language, evidence: saved.evidence };
   }
 
-  async recordings(user: User, eventId: string, activityIds: string[], expectedRevision?: number): Promise<{
-    activities: ActivityInterface[]; recordings: BenchmarkRecording[]; sourceRevision: number;
+  async recordings(user: User, eventId: string, activityIds: string[], expectedRevision?: number, expectedDigest?: string): Promise<{
+    activities: ActivityInterface[]; recordings: BenchmarkRecording[]; sourceRevision: number; sourceDigest: string | null;
   }> {
     this.requireOwner(user.uid);
     const result: AppEventInterface | null = await firstValueFrom(this.events.getEventActivitiesAndAllStreams(user, eventId));
@@ -95,6 +95,11 @@ export class BenchmarkAnalysisService {
       throw new Error('The recordings changed. Reload the comparison.');
     }
 
+    const sourceDigest = await sha256Hex([benchmarkSourceManifest(result)]);
+    this.requireOwner(user.uid);
+
+    if (expectedDigest !== undefined && sourceDigest !== expectedDigest) throw new Error('The recordings changed. Reload the comparison.');
+
     const all = result.getActivities();
     const activities = activityIds.map(id => all.find(activity => activity.getID() === id));
 
@@ -102,14 +107,16 @@ export class BenchmarkAnalysisService {
     const selected = activities.filter((activity): activity is ActivityInterface => !!activity);
     const recordings = selected.map(toBenchmarkRecording);
 
-    return { activities: selected, recordings, sourceRevision: result.benchmarkSourceRevision ?? 0 };
+    return { activities: selected, recordings, sourceRevision: result.benchmarkSourceRevision ?? 0, sourceDigest };
   }
 
-  async prepare(user: User, options: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'evidence'>): Promise<{ request: BenchmarkAnalysisRequest; recordings: BenchmarkRecording[] }> {
-    const { recordings, sourceRevision } = await this.recordings(user, options.eventId, options.activityIds);
+  async prepare(user: User, options: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'sourceDigest' | 'evidence'>): Promise<{ request: BenchmarkAnalysisRequest; recordings: BenchmarkRecording[] }> {
+    const { recordings, sourceRevision, sourceDigest } = await this.recordings(user, options.eventId, options.activityIds);
+
+    if (!sourceDigest) throw new Error('Secure source verification is unavailable.');
     const evidence = analyzeBenchmarkGroup(recordings, options.reference, options.autoAlignTime);
 
-    return { request: validateBenchmarkRequest(benchmarkRequestSchema.parse({ ...options, sourceRevision, evidence })), recordings };
+    return { request: validateBenchmarkRequest(benchmarkRequestSchema.parse({ ...options, sourceRevision, sourceDigest, evidence })), recordings };
   }
 
   async saveEvidence(user: User, options: Omit<BenchmarkEvidenceInput, 'sourceRevision' | 'evidence' | 'windows' | 'deviceLabels'>,
@@ -122,7 +129,7 @@ export class BenchmarkAnalysisService {
     const sourceDigest = await sha256Hex([benchmarkSourceManifest(source)]);
 
     if (!sourceDigest) throw new Error('Secure source verification is unavailable.');
-    const { activities, recordings, sourceRevision } = await this.recordings(user, options.eventId, options.activityIds, source['benchmarkSourceRevision'] ?? 0);
+    const { activities, recordings, sourceRevision } = await this.recordings(user, options.eventId, options.activityIds, source['benchmarkSourceRevision'] ?? 0, sourceDigest);
     const deviceLabels = shareDeviceLabels ? activities.map(activity => safeBenchmarkDeviceLabel(activity.creator?.name)) : undefined;
     const input = prepareBenchmarkEvidence({ ...options, sourceRevision, deviceLabels }, recordings);
 

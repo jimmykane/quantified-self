@@ -106,7 +106,9 @@ with device aliases to the existing AI model. The validated JSON contains interp
 The owner can reopen the latest analysis and explore all saved findings without another request. There is one result and a
 bounded replay lease/receipt state in `users/{uid}/events/{eventId}/metaData/benchmarkAnalysis`. Only the owner can read it;
 server transactions validate event identity, selected activities, source revision, pending barrier and account deletion before
-publishing. Reparse retains prior analysis as historical; chart navigation against changed source data is withheld. The
+publishing. The app supplies the digest of the hydrated source manifest with new analysis requests. Admission and finalization
+validate that digest against the current files, and the saved report retains it privately. Reparse or a same-revision source
+replacement makes prior bound analysis historical. A report without a verified digest remains available to its owner. The
 existing metadata cleanup removes this leaf when its event is deleted. Public benchmark sharing does not expose it.
 
 The local model-evaluation runner has a separate `benchmark` suite of eight synthetic scenarios, including two dense long-session comparisons, each with three
@@ -124,7 +126,8 @@ window per pair and metric. Tools / Compare saves this snapshot from the activit
 Automatic preparation is bounded to two million materialized stream samples. If preparation is unavailable after upload, the comparison itself remains saved. For an older or changed comparison,
 open its analysis settings and choose **Prepare comparison evidence**. The app reloads the recordings once and sends
 only the validated numeric snapshot; the owner may explicitly include bounded device model labels. Existing saved AI
-results supply group measurements when no current separate snapshot exists. The free path uses no Assistant model or
+results with a verified current source digest supply group measurements when no current separate snapshot exists. Saved reports
+from callers predating manifest pinning remain accessible as historical evidence only. The free path uses no Assistant model or
 credit reservation. Explicit AI generation retains its existing charge-on-successful-save behavior.
 
 The owner-private `metaData/benchmarkEvidence` leaf stores one latest result (maximum 256 KiB), with selected activity
