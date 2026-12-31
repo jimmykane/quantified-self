@@ -12,6 +12,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatBadge, MatBadgeModule } from '@angular/material/badge';
 import { By } from '@angular/platform-browser';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('AppShellHeaderComponent', () => {
   let component: AppShellHeaderComponent;
@@ -79,7 +80,7 @@ describe('AppShellHeaderComponent', () => {
   it('exposes the brand navigation as a named keyboard-focusable control', () => {
     component.authState = false;
     fixture.detectChanges();
-    const brand = fixture.nativeElement.querySelector('button[aria-label="Quantified Self home"]') as HTMLButtonElement;
+    const brand = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Quantified Self home"]'), HTMLButtonElement);
     expect(brand).not.toBeNull();
     brand.focus();
     expect(document.activeElement).toBe(brand);
@@ -168,7 +169,7 @@ describe('AppShellHeaderComponent', () => {
     fixture.componentRef.setInput('isUpdateAvailable', true);
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button[aria-label^="View updates"]') as HTMLButtonElement | null;
+    const button = optionalTestElement(fixture.nativeElement.querySelector('button[aria-label^="View updates"]'), HTMLButtonElement);
     expect(button).not.toBeNull();
     expect(button?.getAttribute('aria-label')).toContain('App update available');
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -186,11 +187,11 @@ describe('AppShellHeaderComponent', () => {
   it('should hide header when host hidden class is present', () => {
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     host.classList.add('app-shell-header--hidden');
     fixture.detectChanges();
 
-    const nav = fixture.nativeElement.querySelector('nav.custom-header') as HTMLElement | null;
+    const nav = optionalTestElement(fixture.nativeElement.querySelector('nav.custom-header'), HTMLElement);
     expect(nav).toBeTruthy();
     expect(host.classList.contains('app-shell-header--hidden')).toBe(true);
   });
@@ -199,7 +200,7 @@ describe('AppShellHeaderComponent', () => {
     const emitSpy = vi.spyOn(component.toggleSidenav, 'emit');
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button.hamburger-link') as HTMLButtonElement | null;
+    const button = optionalTestElement(fixture.nativeElement.querySelector('button.hamburger-link'), HTMLButtonElement);
     expect(button).toBeTruthy();
     button?.click();
 
@@ -210,8 +211,8 @@ describe('AppShellHeaderComponent', () => {
     component.authState = false;
     fixture.detectChanges();
 
-    const desktopActionButton = fixture.nativeElement.querySelector('button.responsive-action-button--desktop') as HTMLButtonElement | null;
-    const mobileActionButton = fixture.nativeElement.querySelector('button.responsive-action-button--mobile') as HTMLButtonElement | null;
+    const desktopActionButton = optionalTestElement(fixture.nativeElement.querySelector('button.responsive-action-button--desktop'), HTMLButtonElement);
+    const mobileActionButton = optionalTestElement(fixture.nativeElement.querySelector('button.responsive-action-button--mobile'), HTMLButtonElement);
     const mobileIcon = mobileActionButton?.querySelector('mat-icon');
 
     expect(desktopActionButton?.textContent?.trim()).toBe('Login or Register');
@@ -223,8 +224,8 @@ describe('AppShellHeaderComponent', () => {
     component.authState = true;
     fixture.detectChanges();
 
-    const desktopActionButton = fixture.nativeElement.querySelector('button.responsive-action-button--desktop') as HTMLButtonElement | null;
-    const mobileActionButton = fixture.nativeElement.querySelector('button.responsive-action-button--mobile') as HTMLButtonElement | null;
+    const desktopActionButton = optionalTestElement(fixture.nativeElement.querySelector('button.responsive-action-button--desktop'), HTMLButtonElement);
+    const mobileActionButton = optionalTestElement(fixture.nativeElement.querySelector('button.responsive-action-button--mobile'), HTMLButtonElement);
     const mobileIcon = mobileActionButton?.querySelector('mat-icon');
 
     expect(desktopActionButton?.textContent?.trim()).toBe('Dashboard');

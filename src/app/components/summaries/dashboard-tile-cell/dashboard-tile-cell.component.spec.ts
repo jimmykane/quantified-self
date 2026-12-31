@@ -3,6 +3,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DashboardTileCellComponent } from './dashboard-tile-cell.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('DashboardTileCellComponent', () => {
   let fixture: ComponentFixture<DashboardTileCellComponent>;
@@ -24,7 +25,7 @@ describe('DashboardTileCellComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.classList.contains('dashboard-grid-tile')).toBe(true);
     expect(host.style.gridColumn).toBe('span 2');
     expect(host.style.gridRow).toBe('span 3');
@@ -37,7 +38,7 @@ describe('DashboardTileCellComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.style.gridColumn).toBe('span 2');
     expect(host.style.gridRow).toBe('span 1');
   });
@@ -49,7 +50,7 @@ describe('DashboardTileCellComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.style.gridColumn).toBe('span 1');
     expect(host.style.gridRow).toBe('span 1');
   });

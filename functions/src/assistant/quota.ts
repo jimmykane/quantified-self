@@ -604,7 +604,7 @@ export async function getAssistantQuotaStatus(
   const snapshot = await getUsageDocRef(db, userID, resolvedWindow.periodDocId).get();
 
   const usageDoc = normalizeUsageDoc(
-    snapshot as FirebaseFirestore.DocumentSnapshot,
+    snapshot,
     dependencies.now().getTime(),
   );
 
@@ -674,8 +674,8 @@ export async function reserveAssistantQuotaForRequest(
     periodDocId: resolvedWindow.periodDocId,
     role: resolvedWindow.status.role,
     limit: resolvedWindow.status.limit,
-    periodStart: resolvedWindow.status.periodStart as string,
-    periodEnd: resolvedWindow.status.periodEnd as string,
+    periodStart: resolvedWindow.status.periodStart,
+    periodEnd: resolvedWindow.status.periodEnd,
     periodKind: resolvedWindow.status.periodKind,
     resetMode: resolvedWindow.status.resetMode,
     isEligible: resolvedWindow.status.isEligible,

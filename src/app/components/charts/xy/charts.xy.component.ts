@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import type { EChartsType } from 'echarts/core';
 import {
-  ActivityTypes,
   ChartDataCategoryTypes,
   ChartDataValueTypes,
   TimeIntervals,
@@ -468,7 +467,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
   private getPointColor(point: DashboardCartesianPoint, index: number): string {
     if (this.chartDataCategoryType === ChartDataCategoryTypes.ActivityType) {
       if (point.activityType) {
-        return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType as ActivityTypes);
+        return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType);
       }
 
       return this.dateTypePalette[index % this.dateTypePalette.length];

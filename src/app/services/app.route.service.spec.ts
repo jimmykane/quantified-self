@@ -37,7 +37,7 @@ vi.mock('app/firebase/firestore', async (importOriginal) => {
 
 describe('AppRouteService', () => {
     let service: AppRouteService;
-    const firestoreMock = {} as Firestore;
+    const firestoreMock = {};
     let originalFileHydrationServiceMock: Pick<AppOriginalFileHydrationService, 'downloadFile'>;
 
     beforeEach(() => {
@@ -343,7 +343,7 @@ describe('AppRouteService', () => {
             pointCount: 0,
             routes: [],
             originalFile: { path: 'users/user-1/routes/route-1/original.gpx', startDate: new Date() },
-        } as any);
+        });
 
         expect(updateDoc).not.toHaveBeenCalled();
     });

@@ -24,7 +24,7 @@ describe('ProcessingIndicatorComponent', () => {
 
         mockProcessingService = {
             jobs$: allJobsSubject.asObservable(),
-            removeJob: (() => { }) as any
+            removeJob: (() => { })
         };
 
         await TestBed.configureTestingModule({

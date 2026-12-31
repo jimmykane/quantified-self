@@ -79,7 +79,7 @@ function makeStripeApiList(data: Stripe.Subscription[]): Stripe.ApiList<Stripe.S
         data,
         has_more: false,
         url: '/v1/subscriptions',
-    } as Stripe.ApiList<Stripe.Subscription>;
+    };
 }
 
 function makeProduct(overrides: Partial<Stripe.Product> = {}): Stripe.Product {
@@ -144,7 +144,7 @@ describe('replace-stripe-price script', () => {
         mockProductsRetrieve.mockResolvedValue(makeProduct());
         mockProductsUpdate.mockResolvedValue(makeProduct({ default_price: 'price_new' }));
         mockSubscriptionsList.mockResolvedValue(makeStripeApiList([]));
-        mockSubscriptionsUpdate.mockResolvedValue({ id: 'sub_1' } as Stripe.Subscription);
+        mockSubscriptionsUpdate.mockResolvedValue({ id: 'sub_1' });
     });
 
     it('dry-run should not mutate Stripe resources', async () => {
@@ -537,7 +537,7 @@ describe('replace-stripe-price script', () => {
         );
         mockSubscriptionsUpdate
             .mockRejectedValueOnce(Object.assign(new Error('Too many requests'), { statusCode: 429 }))
-            .mockResolvedValueOnce({ id: 'sub_retry' } as Stripe.Subscription);
+            .mockResolvedValueOnce({ id: 'sub_retry' });
 
         const summary = await runReplaceStripePriceScript(
             ['--old-price', 'price_old', '--new-unit-amount', '199', '--execute'],

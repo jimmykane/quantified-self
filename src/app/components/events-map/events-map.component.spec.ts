@@ -13,7 +13,6 @@ import {
   DataLatitudeDegrees,
   DataLongitudeDegrees,
   DataPaceAvg,
-  DataPositionInterface,
   DataStartPosition,
   EventInterface,
   User,
@@ -75,7 +74,7 @@ describe('EventsMapComponent', () => {
   const createEvent = (eventId: string, latitudeDegrees = 40.64, longitudeDegrees = 22.94): EventInterface => {
     const startPosition = {
       getValue: () => ({ latitudeDegrees, longitudeDegrees }),
-    } as DataStartPosition;
+    };
 
     const event = {
       getID: () => eventId,
@@ -310,10 +309,10 @@ describe('EventsMapComponent', () => {
   });
 
   it('normalizes lowercase event activity type before resolving marker color', async () => {
-    const cyclingEvent = {
+    const cyclingEvent: EventInterface = {
       ...createEvent('event-lower'),
       getActivityTypesAsArray: () => ['cycling'],
-    } as EventInterface;
+    };
 
     component.events = [cyclingEvent];
 
@@ -358,13 +357,13 @@ describe('EventsMapComponent', () => {
       getSquashedPositionData: vi.fn().mockReturnValue([
         { latitudeDegrees: 40.64, longitudeDegrees: 22.94 },
         { latitudeDegrees: 40.66, longitudeDegrees: 22.96 },
-      ] as DataPositionInterface[]),
+      ]),
     };
 
     const populatedEvent = {
       ...clickedEvent,
       getActivities: () => [populatedActivity],
-    } as EventInterface;
+    };
 
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
@@ -397,7 +396,7 @@ describe('EventsMapComponent', () => {
           getSquashedPositionData: () => [],
         },
       ],
-    } as EventInterface;
+    };
 
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
@@ -428,7 +427,7 @@ describe('EventsMapComponent', () => {
           ],
         },
       ],
-    } as EventInterface;
+    };
 
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
@@ -739,7 +738,7 @@ describe('EventsMapComponent', () => {
 
   it('should use mytracks-like popup metric slots without activities count', () => {
     const event = createEvent('event-1');
-    (event as any).getActivities = () => [];
+    event.getActivities = () => [];
     (event as any).getDuration = () => ({ getType: () => DataDuration.type, getDisplayValue: () => '42:10', getDisplayUnit: () => '' });
     (event as any).getDistance = () => ({ getType: () => DataDistance.type, getDisplayValue: () => '10.0', getDisplayUnit: () => 'km' });
     (event as any).getStat = (type: string) => {

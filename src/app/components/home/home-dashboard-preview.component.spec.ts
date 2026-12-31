@@ -18,6 +18,7 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../helpers/echarts-tooltip-interaction.helper';
 import { HomeDashboardPreviewComponent } from './home-dashboard-preview.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('HomeDashboardPreviewComponent', () => {
   let fixture: ComponentFixture<HomeDashboardPreviewComponent>;
@@ -63,7 +64,7 @@ describe('HomeDashboardPreviewComponent', () => {
       .map(debugElement => debugElement.componentInstance as ChartsKpiComponent);
 
     const text = fixture.nativeElement.textContent as string;
-    const clusterMap = fixture.nativeElement.querySelector('.dashboard-preview__cluster-map') as HTMLElement;
+    const clusterMap = requireTestElement(fixture.nativeElement.querySelector('.dashboard-preview__cluster-map'), HTMLElement);
     const clusterMarkers = fixture.nativeElement.querySelectorAll('.dashboard-preview__cluster');
 
     expect(kpiComponents.map(component => component.chartType)).toEqual([

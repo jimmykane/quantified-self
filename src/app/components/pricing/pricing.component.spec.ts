@@ -65,6 +65,7 @@ class MockMatDialog {
 }
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('PricingComponent', () => {
     let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -80,7 +81,7 @@ describe('PricingComponent', () => {
     };
 
     const authServiceMock = {
-        user$: of(acceptedPoliciesUser as any),
+        user$: of(acceptedPoliciesUser),
         currentUser: { uid: 'test-uid' }
     };
 
@@ -88,7 +89,7 @@ describe('PricingComponent', () => {
     beforeEach(async () => {
         routeParams = new BehaviorSubject(convertToParamMap({}));
         haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
         authServiceMock.currentUser = { uid: 'test-uid' };
 
         await TestBed.configureTestingModule({
@@ -134,7 +135,7 @@ describe('PricingComponent', () => {
     });
 
     it('blocks checkout and Starter selection while the parent finishes onboarding', async () => {
-        (component as any).onboardingBusy = true;
+        component.onboardingBusy = true;
         const payment = TestBed.inject(AppPaymentService);
         const checkout = vi.spyOn(payment, 'appendCheckoutSession');
         const free = vi.spyOn(TestBed.inject(AppUserService), 'setFreeTier');
@@ -278,7 +279,7 @@ describe('PricingComponent', () => {
 
     it('preserves sync intent if required policies must be completed first', async () => {
         routeParams.next(convertToParamMap({ setup: 'sync' }));
-        authServiceMock.user$ = of({ ...acceptedPoliciesUser, acceptedTos: false } as any);
+        authServiceMock.user$ = of({ ...acceptedPoliciesUser, acceptedTos: false });
         await component.subscribe('price_pro');
         expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/onboarding'], {
             queryParams: { returnUrl: '/services?setup=sync' },
@@ -324,7 +325,7 @@ describe('PricingComponent', () => {
         expect(!!fixture.nativeElement.querySelector('.pricing-intro')).toBe(!isOnboarding);
         expect(Array.from(fixture.nativeElement.querySelectorAll('.plan-title') as NodeListOf<HTMLElement>)
             .map(heading => heading.textContent?.trim())).toEqual(['Pro', 'Starter']);
-        const firstCard = fixture.nativeElement.querySelector('.product-card') as HTMLElement;
+        const firstCard = requireTestElement(fixture.nativeElement.querySelector('.product-card'), HTMLElement);
         const billing = firstCard.querySelector('.plan-billing')!;
         const features = firstCard.querySelector('.features-list')!;
         expect(billing.compareDocumentPosition(features) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -701,7 +702,7 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 17% vs monthly');
     });
@@ -743,7 +744,7 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 17% vs monthly');
     });
@@ -785,7 +786,7 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly_discounted') as StripePrice;
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly_discounted');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 50% vs monthly');
     });
@@ -827,8 +828,8 @@ describe('PricingComponent', () => {
             ]
         };
 
-        const monthlyPrice = product.prices?.find((price) => price.id === 'price_pro_monthly') as StripePrice;
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_pro_yearly') as StripePrice;
+        const monthlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_pro_monthly');
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_pro_yearly');
 
         expect(component.shouldShowYearlySwitchHint(product, monthlyPrice)).toBe(true);
         expect(component.shouldShowYearlySwitchHint(product, yearlyPrice)).toBe(false);
@@ -1131,7 +1132,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: false,
             acceptedTos: true
-        } as any);
+        });
 
         await component.subscribe({ id: 'price_123', currency: 'USD', unit_amount: 1000 });
 
@@ -1159,7 +1160,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: false,
             acceptedDataPolicy: true,
             acceptedTos: true
-        } as any);
+        });
 
         await component.selectFreeTier();
 
@@ -1200,7 +1201,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: false,
             acceptedDataPolicy: true,
             acceptedTos: true
-        } as any);
+        });
 
         await component.selectFreeTier();
 
@@ -1237,7 +1238,7 @@ describe('PricingComponent', () => {
         const logSpy = vi.spyOn(analyticsService, 'logBeginCheckout');
         const price = { id: 'price_123', currency: 'USD', unit_amount: 1000 };
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.subscribe(price);
 
@@ -1250,7 +1251,7 @@ describe('PricingComponent', () => {
         const userService = TestBed.inject(AppUserService);
         const setFreeTierSpy = vi.spyOn(userService, 'setFreeTier').mockResolvedValue();
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.selectFreeTier();
 
@@ -1261,7 +1262,7 @@ describe('PricingComponent', () => {
     it('should emit loading state changes while selectFreeTier is running', async () => {
         const userService = TestBed.inject(AppUserService);
         vi.spyOn(userService, 'setFreeTier').mockResolvedValue(undefined);
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
         const loadingStateSpy = vi.fn();
         component.loadingStateChange.subscribe(loadingStateSpy);
 
@@ -1279,7 +1280,7 @@ describe('PricingComponent', () => {
         const planSelectedSpy = vi.spyOn(component.planSelected, 'emit');
         const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.selectFreeTier();
 
@@ -1508,7 +1509,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const currentPlanButton = fixture.nativeElement.querySelector('button.current-plan-button') as HTMLButtonElement | null;
+        const currentPlanButton = optionalTestElement(fixture.nativeElement.querySelector('button.current-plan-button'), HTMLButtonElement);
 
         expect(currentPlanButton).toBeTruthy();
         expect(currentPlanButton?.disabled).toBe(true);
@@ -1559,7 +1560,7 @@ describe('PricingComponent', () => {
     });
 
     it('should render the onboarding Continue for Free CTA only once even when the free product has multiple prices', () => {
-        const freeProductWithMultiplePrices = {
+        const freeProductWithMultiplePrices: StripeProduct = {
             id: 'free_tier',
             active: true,
             name: 'Free Forever',
@@ -1593,7 +1594,7 @@ describe('PricingComponent', () => {
                     recurring: { interval: 'year' }
                 }
             ]
-        } as StripeProduct;
+        };
 
         component.isOnboarding = true;
         component.currentRole = null;
@@ -1634,7 +1635,7 @@ describe('PricingComponent', () => {
 
         const prices = products.flatMap(product => product.prices ?? []);
 
-        const getButtons = () => Array.from((fixture.nativeElement as HTMLElement)
+        const getButtons = () => Array.from(requireTestElement(fixture.nativeElement, HTMLElement)
             .querySelectorAll<HTMLButtonElement>('.plan-price-section button'));
 
         beforeEach(async () => {
@@ -1797,7 +1798,7 @@ describe('PricingComponent', () => {
 
         fixture.detectChanges();
 
-        const continueForFreeButton = fixture.nativeElement.querySelector('button.continue-free-button') as HTMLButtonElement | null;
+        const continueForFreeButton = optionalTestElement(fixture.nativeElement.querySelector('button.continue-free-button'), HTMLButtonElement);
 
         expect(continueForFreeButton).toBeTruthy();
         expect(continueForFreeButton?.disabled).toBe(true);
@@ -1885,7 +1886,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const currentPlanButton = fixture.nativeElement.querySelector('button.current-plan-button') as HTMLButtonElement | null;
+        const currentPlanButton = optionalTestElement(fixture.nativeElement.querySelector('button.current-plan-button'), HTMLButtonElement);
 
         expect(currentPlanButton).toBeTruthy();
         expect(currentPlanButton?.disabled).toBe(true);
@@ -1940,7 +1941,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
+        const title = optionalTestElement(fixture.nativeElement.querySelector('.manage-title'), HTMLElement);
         expect(content).toContain('Pro Membership');
         expect(content).toContain('One included daily workout suggestion');
         expect(content).toContain('Opt in from Dashboard Today');
@@ -2040,7 +2041,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
+        const title = optionalTestElement(fixture.nativeElement.querySelector('.manage-title'), HTMLElement);
         expect(title?.textContent).toContain('Pro Membership');
         expect(title?.textContent).toContain('Yearly');
         expect(content).not.toContain('Current billing cadence:');

@@ -77,7 +77,7 @@ export async function currentDeliveryEntry(db: Firestore, tx: Transaction, uid: 
     || typeof meta.providerUserId !== 'string' || !meta.providerUserId || account && account !== meta.providerUserId
     || candidate.kind === 'automatic' && (Number(meta.lastDisconnectedAt) >= candidate.createdAt
       || Number(meta.activityNotificationConnectedAtMs) >= candidate.createdAt)) return null;
-  const previous = candidate as Partial<DeliveryEntry>;
+  const previous: Partial<DeliveryEntry> = candidate;
 
   if (consent && consent.connectionGeneration !== meta.connectionStateGeneration
     || previous.connectionGeneration && previous.connectionGeneration !== meta.connectionStateGeneration) return null;

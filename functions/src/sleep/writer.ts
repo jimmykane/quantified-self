@@ -312,9 +312,9 @@ function shouldKeepExistingSleepSession(existing: SleepSession, incoming: SleepM
     const sleepStages = [SLEEP_STAGES.Deep, SLEEP_STAGES.Light, SLEEP_STAGES.Rem];
     const knownStages = [...sleepStages, SLEEP_STAGES.Awake];
     const existingSleepStageSeconds = stageDurationSeconds(existing, sleepStages);
-    const incomingSleepStageSeconds = stageDurationSeconds(incoming as Pick<SleepSession, 'stageDurationsSeconds'>, sleepStages);
+    const incomingSleepStageSeconds = stageDurationSeconds(incoming, sleepStages);
     const existingKnownStageSeconds = stageDurationSeconds(existing, knownStages);
-    const incomingKnownStageSeconds = stageDurationSeconds(incoming as Pick<SleepSession, 'stageDurationsSeconds'>, knownStages);
+    const incomingKnownStageSeconds = stageDurationSeconds(incoming, knownStages);
 
     if (existingKnownStageSeconds > 0 && incomingKnownStageSeconds === 0) {
         return true;

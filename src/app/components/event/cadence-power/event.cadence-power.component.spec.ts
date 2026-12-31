@@ -53,7 +53,7 @@ describe('EventCadencePowerComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
 
     class ResizeObserverMock {
       observe = vi.fn();
@@ -166,20 +166,20 @@ describe('EventCadencePowerComponent', () => {
 
     mockService.buildCadencePowerSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [{ duration: 60, cadence: 92, power: 340, density: 0.9 }],
       },
       {
-        activity: { getID: () => 'a2' } as any,
+        activity: { getID: () => 'a2' },
         activityId: 'a2',
         label: 'Run',
         points: [{ duration: 60, cadence: 88, power: 300, density: 0.7 }],
       },
     ]);
 
-    component.ngOnChanges({ activities: { currentValue: [], previousValue: [], firstChange: false, isFirstChange: () => false } as any });
+    component.ngOnChanges({ activities: { currentValue: [], previousValue: [], firstChange: false, isFirstChange: () => false } });
     await waitForChartStabilization();
 
     expect(getLastOption().legend.show).toBe(true);
@@ -188,7 +188,7 @@ describe('EventCadencePowerComponent', () => {
   it('should produce different point colors by density', async () => {
     mockService.buildCadencePowerSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [

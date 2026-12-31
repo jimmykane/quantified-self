@@ -33,6 +33,7 @@ import { AppPaymentService, StripeProduct } from '../../services/app.payment.ser
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportProgressService } from '../../services/history-import-progress.service';
 import { buildHistoryImportItems, type HistoryImportProgressItem } from '../../helpers/history-import-progress.helper';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-services-coros', template: '', standalone: true })
 class CorosStatusStub {
@@ -209,7 +210,7 @@ describe('ServicesComponent', () => {
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
 
         if (!isPro) {
-            (fixture.nativeElement.querySelector('.service-data-flow__upgrade') as HTMLButtonElement).click();
+            requireTestElement(fixture.nativeElement.querySelector('.service-data-flow__upgrade'), HTMLButtonElement).click();
             expect(mockRouter.navigate).toHaveBeenCalledWith(['/subscriptions']);
             expect(mockHapticsService.selection).toHaveBeenCalledOnce();
             expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
@@ -549,15 +550,15 @@ describe('ServicesComponent', () => {
 
     it('defaults non-Pro users to MCP and Pro users to Garmin without overriding explicit provider links', () => {
         component.hasProAccess = false;
-        expect((component as any).getSectionFromServiceName(null)).toBe('mcp');
-        expect((component as any).getSectionFromServiceName('unknown')).toBe('mcp');
-        expect((component as any).getSectionFromServiceName(ServiceNames.GarminAPI)).toBe('garmin');
-        expect((component as any).getSectionFromServiceName(ServiceNames.SuuntoApp)).toBe('suunto');
-        expect((component as any).getSectionFromServiceName(ServiceNames.COROSAPI)).toBe('coros');
-        expect((component as any).getSectionFromServiceName(ServiceNames.WahooAPI)).toBe('wahoo');
+        expect(component['getSectionFromServiceName'](null)).toBe('mcp');
+        expect(component['getSectionFromServiceName']('unknown')).toBe('mcp');
+        expect(component['getSectionFromServiceName'](ServiceNames.GarminAPI)).toBe('garmin');
+        expect(component['getSectionFromServiceName'](ServiceNames.SuuntoApp)).toBe('suunto');
+        expect(component['getSectionFromServiceName'](ServiceNames.COROSAPI)).toBe('coros');
+        expect(component['getSectionFromServiceName'](ServiceNames.WahooAPI)).toBe('wahoo');
 
         component.hasProAccess = true;
-        expect((component as any).getSectionFromServiceName(null)).toBe('garmin');
+        expect(component['getSectionFromServiceName'](null)).toBe('garmin');
     });
 
     it('should expose service navigation sections in display order', () => {
@@ -617,7 +618,7 @@ describe('ServicesComponent', () => {
     });
 
     it('maps the Suunto query parameter to the Suunto panel', () => {
-        expect((component as any).getSectionFromServiceName(ServiceNames.SuuntoApp)).toBe('suunto');
+        expect(component['getSectionFromServiceName'](ServiceNames.SuuntoApp)).toBe('suunto');
     });
 
     it('selects MCP through a stable query parameter', async () => {
@@ -629,7 +630,7 @@ describe('ServicesComponent', () => {
             queryParams: { serviceName: 'mcp' },
             queryParamsHandling: '',
         });
-        expect((component as any).getSectionFromServiceName('mcp')).toBe('mcp');
+        expect(component['getSectionFromServiceName']('mcp')).toBe('mcp');
     });
 
     it('keeps full provider labels in the shared Material tab selector', () => {
@@ -751,7 +752,7 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
-        const upgradeButton = dataFlow.querySelector('.service-data-flow__upgrade') as HTMLButtonElement;
+        const upgradeButton = optionalTestElement(dataFlow.querySelector('.service-data-flow__upgrade'), HTMLButtonElement);
 
         expect(dataFlow.textContent).toContain('Unlock provider data flow with Pro');
         expect(dataFlow.textContent).not.toContain('Connect a service below');
@@ -787,9 +788,9 @@ describe('ServicesComponent', () => {
     it('starts the data-flow panel collapsed and lets the user expand it', () => {
         fixture.detectChanges();
 
-        const dataFlowHeader = fixture.nativeElement.querySelector(
+        const dataFlowHeader = requireTestElement(fixture.nativeElement.querySelector(
             '.service-data-flow mat-expansion-panel-header',
-        ) as HTMLElement;
+        ), HTMLElement);
 
         expect(dataFlowHeader.getAttribute('aria-expanded')).toBe('false');
 
@@ -1012,13 +1013,13 @@ describe('ServicesComponent', () => {
         component.setServiceConnectionState('suunto', true);
         fixture.detectChanges();
 
-        const activityRoute = fixture.nativeElement.querySelector(
+        const activityRoute = requireTestElement(fixture.nativeElement.querySelector(
             '.provider-data-flow-matrix__route--activity',
-        ) as HTMLButtonElement;
+        ), HTMLButtonElement);
 
-        const routeDelivery = fixture.nativeElement.querySelector(
+        const routeDelivery = requireTestElement(fixture.nativeElement.querySelector(
             '.provider-data-flow-matrix__route--route',
-        ) as HTMLButtonElement;
+        ), HTMLButtonElement);
 
         expect(activityRoute.getAttribute('aria-label')).toBe('Manage activity delivery from Garmin to Suunto App, On');
         activityRoute.click();
@@ -1964,7 +1965,7 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
         component.activeSection = section;
         fixture.detectChanges();
-        const overview = fixture.nativeElement.querySelector('.service-detail:not([hidden]) .service-overview') as HTMLElement;
+        const overview = requireTestElement(fixture.nativeElement.querySelector('.service-detail:not([hidden]) .service-overview'), HTMLElement);
         expect(overview.querySelectorAll('.service-overview-card')).toHaveLength(component.serviceOverviewCardsBySection[section].length);
         expect(overview.querySelector('.service-overview-card__detail')).toBeNull();
         expect(overview.textContent).not.toContain('cooldown');

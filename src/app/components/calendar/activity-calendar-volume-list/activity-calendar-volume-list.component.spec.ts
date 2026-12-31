@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ActivityCalendarVolumeListComponent } from './activity-calendar-volume-list.component';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ActivityCalendarVolumeListComponent', () => {
   it('renders shared duration bars and available statistics', async () => {
@@ -31,7 +32,7 @@ describe('ActivityCalendarVolumeListComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.calendar-family-volume-track')?.getAttribute('role'))
       .toBe('progressbar');
-    expect((fixture.nativeElement.querySelector('.calendar-family-volume-fill') as HTMLElement)?.style.width)
+    expect(optionalTestElement(fixture.nativeElement.querySelector('.calendar-family-volume-fill'), HTMLElement)?.style.width)
       .toBe('100%');
     expect([...fixture.nativeElement.querySelectorAll('.calendar-family-volume-stat')]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'))).toEqual([
@@ -71,7 +72,7 @@ describe('ActivityCalendarVolumeListComponent', () => {
     fixture.componentInstance.rowSelected.subscribe(selected);
     fixture.detectChanges();
 
-    const link = fixture.nativeElement.querySelector('.calendar-family-volume-row--link') as HTMLAnchorElement;
+    const link = requireTestElement(fixture.nativeElement.querySelector('.calendar-family-volume-row--link'), HTMLAnchorElement);
     expect(link.getAttribute('href')).toBe('/user/user-1/event/event-1');
     expect(link.getAttribute('aria-label')).toContain('Open activity');
     expect(link.querySelector('mat-icon.calendar-family-volume-row-meta')).toBeNull();

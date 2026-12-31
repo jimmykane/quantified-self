@@ -449,7 +449,7 @@ export function buildDashboardCartesianPoints(
     && contiguousPoints[0].time !== null
     && shouldPadSingleDatePoint(chartDataTimeInterval)
   ) {
-    const anchorTime = contiguousPoints[0].time as number;
+    const anchorTime: number = contiguousPoints[0].time;
     const anchorDate = resolveIntervalBucketStartDate(new Date(anchorTime), chartDataTimeInterval);
     const previousTime = getPreviousIntervalDate(anchorDate, chartDataTimeInterval).getTime();
     const nextTime = getNextIntervalDate(anchorDate, chartDataTimeInterval).getTime();

@@ -6,6 +6,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
 import type { MarketingCampaignListResponse, MarketingCampaignView } from '../../../../../shared/admin-marketing';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 const listing: MarketingCampaignListResponse = { campaigns: [], dailyCap: 10, usedToday: 0, utcDate: '2026-09-23' };
 
@@ -43,7 +44,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance;
-    const input = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#campaign-sender-name')!;
+    const input = () => requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLInputElement>('#campaign-sender-name')!;
     expect(input().value).toBe('Dimitrios from Quantified Self');
     expect(input().maxLength).toBe(120);
     component.choose(pausedCampaign, false); fixture.detectChanges();
@@ -82,7 +83,7 @@ describe('AdminMarketingComponent', () => {
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const input = root.querySelector<HTMLInputElement>('#campaign-sender-name')!;
 
     const edit = async (value: string) => {
@@ -251,11 +252,11 @@ describe('AdminMarketingComponent', () => {
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance;
-    const header = () => (fixture.nativeElement as HTMLElement).querySelector('.campaign-header');
+    const header = () => requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.campaign-header');
     expect(header()?.querySelector('button')).toBeNull();
     component.choose({ ...pausedCampaign, status: 'draft' }, false);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    let button = header()?.querySelector('button') as HTMLButtonElement;
+    let button = requireTestElement(header()?.querySelector('button'), HTMLButtonElement);
     expect(button.textContent).toContain('Delete draft');
     component.busy = 'Deleting campaign'; component.deletingCampaignId.set(pausedCampaign.id); fixture.detectChanges();
     expect(header()?.querySelector('button')).toBe(button);
@@ -268,11 +269,11 @@ describe('AdminMarketingComponent', () => {
     expect(dialog.open).not.toHaveBeenCalled();
     component.loading.set(false);
     component.choose({ ...pausedCampaign, status: 'deleting' }, false); fixture.detectChanges();
-    button = header()?.querySelector('button') as HTMLButtonElement;
+    button = optionalTestElement(header()?.querySelector('button'), HTMLButtonElement);
     expect(button.textContent).toContain('Retry deletion');
     expect(component.canEdit).toBe(false);
     expect(component.canSendTest).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Clone');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).not.toContain('Clone');
     component.choose(pausedCampaign, false); fixture.detectChanges();
     expect(header()?.querySelector('button')).toBeNull();
     fixture.destroy();
@@ -303,9 +304,9 @@ describe('AdminMarketingComponent', () => {
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     fixture.componentInstance.choose(ready, false); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const rows = root.querySelectorAll('.campaign-list-item');
-    const deletion = rows[0].querySelector('button[aria-label]') as HTMLButtonElement;
+    const deletion = requireTestElement(rows[0].querySelector('button[aria-label]'), HTMLButtonElement);
     expect(deletion.getAttribute('aria-label')).toBe(`Delete draft: ${target.name}`);
     expect(deletion.closest('.campaign-row')).toBeNull();
     expect(rows[1].querySelector('button[aria-label]')?.getAttribute('aria-label')).toBe(`Delete campaign: ${ready.name}`);
@@ -381,7 +382,7 @@ describe('AdminMarketingComponent', () => {
     const { call, haptics } = setup(vi.fn(() => pending));
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.querySelector('.initial-loading')?.textContent).toContain('Loading campaigns');
     expect(root.querySelector('main')?.getAttribute('aria-busy')).toBe('true');
     expect(root.querySelector('.workspace')).toBeNull();
@@ -412,7 +413,7 @@ describe('AdminMarketingComponent', () => {
     reject(new Error('Unable to load campaigns'));
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Unable to load campaigns');
     expect(root.querySelector('.initial-loading')).toBeNull();
     expect(root.querySelector('.workspace')).toBeNull();
@@ -458,7 +459,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const editor = root.querySelector('app-marketing-rich-editor');
     const refresh = component.refresh();
     fixture.detectChanges();
@@ -575,7 +576,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(component.scheduleMode).toBe('daily');
     expect(component.scheduleTimeZone).toBe('Europe/Helsinki');
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -678,7 +679,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.querySelector<HTMLInputElement>('input[maxlength="180"]')?.disabled).toBe(true);
     expect(root.querySelector('[aria-label="Campaign email body"]')?.getAttribute('contenteditable')).toBe('false');
     expect(root.querySelector<HTMLInputElement>('input[maxlength="80"]')?.disabled).toBe(true);
@@ -705,7 +706,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
 
     const action = (label: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('.actions button'))
       .find(button => button.textContent?.trim() === label)!;
@@ -760,7 +761,7 @@ describe('AdminMarketingComponent', () => {
     expect(component.canResume).toBe(true);
     expect(component.selected?.lastTestMailId).toBe(pausedCampaign.lastTestMailId);
     expect(component.notice).toContain('existing successful test');
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(Array.from(root.querySelectorAll<HTMLButtonElement>('.actions button'))
       .find(button => button.textContent?.trim() === 'Resume')?.disabled).toBe(false);
     expect(call.mock.calls.some(([name]) => name === 'sendMarketingTest')).toBe(false);
@@ -904,7 +905,7 @@ describe('AdminMarketingComponent', () => {
     const { call } = setup();
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
 
     for (const id of ['campaign-internal-name', 'campaign-subject', 'campaign-sender-name']) {
       const input = root.querySelector<HTMLInputElement>(`#${id}`);
@@ -939,7 +940,7 @@ describe('AdminMarketingComponent', () => {
     const component = fixture.componentInstance;
     component.choose(pausedCampaign, false);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const subject = root.querySelector<HTMLInputElement>('#campaign-subject')!;
     subject.value = 'My edited subject'; subject.dispatchEvent(new Event('input', { bubbles: true }));
     const recipient = root.querySelector<HTMLInputElement>('#campaign-test-recipient')!;
@@ -968,8 +969,8 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('.test-send input[type="email"]') as HTMLInputElement;
-    const button = fixture.nativeElement.querySelector('.test-send button') as HTMLButtonElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('.test-send input[type="email"]'), HTMLInputElement);
+    const button = requireTestElement(fixture.nativeElement.querySelector('.test-send button'), HTMLButtonElement);
     input.value = 'not-an-email';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
@@ -1047,7 +1048,7 @@ describe('AdminMarketingComponent', () => {
       await vi.advanceTimersByTimeAsync(900);
       fixture.detectChanges();
       const frame = fixture.nativeElement.querySelector('iframe');
-      const headers = fixture.nativeElement.querySelector('.preview-headers') as HTMLElement;
+      const headers = requireTestElement(fixture.nativeElement.querySelector('.preview-headers'), HTMLElement);
       expect(headers.textContent).toContain('Dimitrios from Quantified Self <updates@quantified-self.io>');
       expect(headers.textContent).toContain('Dimitrios <dimitrios@quantified-self.io>');
       expect(frame?.getAttribute('srcdoc')).toContain('<style>body{color:#123456}</style>');

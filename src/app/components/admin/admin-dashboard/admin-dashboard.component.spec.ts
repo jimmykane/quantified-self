@@ -25,6 +25,7 @@ import { AdminUserAnalyticsStore } from '../../../services/admin-user-analytics.
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { By } from '@angular/platform-browser';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 interface ChangelogServiceMock {
     changelogs: WritableSignal<ChangelogPost[]>;
@@ -336,7 +337,7 @@ describe('AdminDashboardComponent', () => {
     });
     it('links directly to the dedicated inactive accounts route', () => {
         createComponent();
-        const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/admin/inactive-accounts"]');
+        const link = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('a[href="/admin/inactive-accounts"]');
         expect(link?.textContent).toContain('Inactive accounts');
     });
 
@@ -357,7 +358,7 @@ describe('AdminDashboardComponent', () => {
     it('should render user KPIs, queue rows, maintenance cards, and changelog summary', () => {
         createComponent();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Active 24h');
         expect(text).toContain('Active 7d');
         expect(text).toContain('Active 30d');
@@ -396,7 +397,7 @@ describe('AdminDashboardComponent', () => {
         }));
         createComponent();
 
-        const elements = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row, .queue-card')]
+        const elements = [...requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('tr.mat-mdc-row, .queue-card')]
             .filter(element => element.textContent?.includes('Connection history'));
 
         expect(elements).toHaveLength(2);
@@ -454,10 +455,10 @@ describe('AdminDashboardComponent', () => {
         const row = component.queueRows().find(item => item.id === 'training-delivery');
         expect(row?.severity).toBe('warning');
 
-        const tableRow = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row')]
+        const tableRow = [...requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('tr.mat-mdc-row')]
             .find(element => element.textContent?.includes('Training Delivery'));
 
-        const card = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.queue-card')]
+        const card = [...requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.queue-card')]
             .find(element => element.textContent?.includes('Training Delivery'));
 
         expect(tableRow?.textContent).toContain('—');
@@ -490,7 +491,7 @@ describe('AdminDashboardComponent', () => {
         adminServiceSpy.getQueueStats.mockReturnValue(throwError(() => new Error('queue failed')));
         createComponent();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Queue stats are unavailable.');
         expect(text).toContain('Unavailable');
         expect(text).toContain('Queue stats could not load');
@@ -505,7 +506,7 @@ describe('AdminDashboardComponent', () => {
         userAnalyticsSpy.trendWarning.set('User growth trend is unavailable.');
         createComponent();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Total Users');
         expect(text).toContain('12-Month Growth');
         expect(text).toContain('User growth trend is unavailable.');
@@ -517,7 +518,7 @@ describe('AdminDashboardComponent', () => {
         userAnalyticsSpy.historyError.set('User history is unavailable.');
         createComponent();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Total Users');
         expect(text).toContain('User history is unavailable.');
         expect(text).not.toContain('User KPIs are unavailable.');
@@ -527,7 +528,7 @@ describe('AdminDashboardComponent', () => {
         adminServiceSpy.getFinancialStats.mockReturnValue(throwError(() => new Error('financial failed')));
         createComponent();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Paid Invoices');
         expect(text).toContain('Unavailable');
         expect(text).toContain('Financial stats are unavailable.');

@@ -19,6 +19,7 @@ import type { PublicFeaturePreviewKey } from './public-feature-preview.types';
 import { chartViewportQueue } from '../../helpers/chart-viewport-queue';
 import { AppWindowService } from '../../services/app.window.service';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('PublicFeaturePreviewComponent', () => {
   let fixture: ComponentFixture<PublicFeaturePreviewComponent>;
@@ -116,7 +117,7 @@ describe('PublicFeaturePreviewComponent', () => {
     fixture.componentRef.setInput('previewKey', previewKey);
     fixture.detectChanges();
 
-    return fixture.nativeElement as HTMLElement;
+    return requireTestElement(fixture.nativeElement, HTMLElement);
   }
 
   it.each([
@@ -198,7 +199,7 @@ describe('PublicFeaturePreviewComponent', () => {
       subscribeToViewportResize: () => () => undefined, attachMobileSeriesTapFeedback: () => () => undefined,
     } });
     const element = renderPlaceholder('training-hero');
-    const reservation = element.querySelector('.preview-content--hero') as HTMLElement;
+    const reservation = requireTestElement(element.querySelector('.preview-content--hero'), HTMLElement);
     expect(reservation).toBeTruthy();
     expect(element.classList.contains('preview--hero')).toBe(true);
     expect(reservation.querySelector('.preview-placeholder--hero')).toBeTruthy();

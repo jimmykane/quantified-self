@@ -54,6 +54,6 @@ describe('loggedInGuard', () => {
         // Expect UrlTree
         expect(canMatch).not.toBe(true);
         expect(canMatch).not.toBe(false);
-        expect((canMatch as any).toString()).toContain('/dashboard');
+        expect(canMatch.toString()).toContain('/dashboard');
     });
 });

@@ -66,7 +66,7 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
   const batchTransport = transport.batch;
 
   if (!Number.isInteger(batchTransport.maxSize) || batchTransport.maxSize < 1 || batchTransport.maxSize > 30) return null;
-  const destinationKey = seedData.destinationKey as string;
+  const destinationKey: string = seedData.destinationKey;
   const operationKind = seedData.operationKind as 'upsert' | 'remove';
   const batchId = randomUUID();
   const leaseId = randomUUID();

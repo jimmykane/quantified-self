@@ -58,7 +58,7 @@ describe('EChartsHostController', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, listener: EventListenerOrEventListenerObject) => {
@@ -264,7 +264,7 @@ describe('EChartsHostController', () => {
       eChartsLoader: loader as any,
     });
 
-    const didSet = controller.setOption({} as any, { notMerge: true });
+    const didSet = controller.setOption({}, { notMerge: true });
 
     expect(didSet).toBe(false);
     expect(loader.setOption).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('EChartsHostController', () => {
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 180 });
 
     await controller.init(container);
-    const didSet = controller.setOption({ series: [] } as any, { notMerge: true, lazyUpdate: true });
+    const didSet = controller.setOption({ series: [] }, { notMerge: true, lazyUpdate: true });
     controller.scheduleResize();
 
     expect(didSet).toBe(true);
@@ -501,7 +501,7 @@ describe('EChartsHostController', () => {
     await controller.init(container); await controller.init(container);
     expect(loader.init).toHaveBeenCalledOnce();
     expect(resizeObserverRecords).toHaveLength(0);
-    const viewportChanged = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+    const viewportChanged: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
     viewportChanged(); frames.shift()!(0);
     viewportChanged(); frames.shift()!(16);
     expect(onContainerResize).toHaveBeenCalledExactlyOnceWith({ width: 800, height: 400 });

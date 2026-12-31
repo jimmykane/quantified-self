@@ -4,7 +4,6 @@ import {
   type ActivityTypeGroup,
   ChartDataCategoryTypes,
   ChartDataValueTypes,
-  ChartTypes,
   TileChartSettingsInterface,
   TileSettingsInterface,
   TileTypes,
@@ -127,7 +126,7 @@ export function buildDashboardPowerCurveAutoTileForScope(
     type: TileTypes.Chart,
     order,
     size,
-    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as unknown as ChartTypes,
+    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
     dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -225,7 +224,7 @@ export function isLegacyDefaultDashboardPowerCurveTile(
     return false;
   }
 
-  const chartTile = tile as AppDashboardChartTileSettingsInterface;
+  const chartTile: AppDashboardChartTileSettingsInterface = tile;
   const normalizedFilters = normalizeDashboardTileEventFilters(chartTile.eventFilters, DASHBOARD_POWER_CURVE_DEFAULT_RANGE, []);
   const tileName = `${chartTile.name || ''}`.trim();
 

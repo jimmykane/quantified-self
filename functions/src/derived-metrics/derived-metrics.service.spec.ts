@@ -574,11 +574,11 @@ describe('fetchTrainingBuildSleepDocs', () => {
                     type: ActivityTypes.Cycling,
                     stats: {},
                 }),
-            }] as any,
+            }],
             [{
                 id: 'winter-event',
                 data: () => ({ startDate: raceStartMs, name: 'Winter event' }),
-            }] as any,
+            }],
         );
 
         await fetchTrainingBuildSleepDocs(
@@ -870,7 +870,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             }),
         ];
 
-        const result = buildBodyWeightTrendMetricPayload(workoutDocs as any, nowMs, healthDocs as any);
+        const result = buildBodyWeightTrendMetricPayload(workoutDocs, nowMs, healthDocs);
 
         expect(result.sourceEventCount).toBe(2);
         expect(result.payload.series).toHaveLength(2);
@@ -903,7 +903,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             }),
         }];
 
-        const result = buildBodyWeightTrendMetricPayload(workoutDocs as any, nowMs, [], true);
+        const result = buildBodyWeightTrendMetricPayload(workoutDocs, nowMs, [], true);
 
         expect(result.sourceEventCount).toBe(0);
         expect(result.payload.series).toEqual([]);
@@ -931,7 +931,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             weightDoc('previous-two', -9, 71.1),
             weightDoc('invalid-weight', -3, -20),
             weightDoc('future-weight', 1, 65),
-        ] as any, nowMs);
+        ], nowMs);
 
         expect(result.sourceEventCount).toBe(6);
         expect(result.payload).toMatchObject({
@@ -985,7 +985,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             },
         ]);
 
-        const result = buildBodyWeightTrendMetricPayload(docs as any, nowMs);
+        const result = buildBodyWeightTrendMetricPayload(docs, nowMs);
 
         expect(result.payload).toMatchObject({
             median7dKg: 70,
@@ -1054,7 +1054,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         ];
 
-        const result = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
+        const result = buildTrainingReadinessMetricPayload([], 0, docs, nowMs);
         const today = result.payload.points[result.payload.points.length - 1];
         const staleDay = result.payload.points.find(point => point.dayMs === Date.UTC(2026, 6, 13));
 
@@ -1118,7 +1118,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             buildDoc('part-2', sleepDate, Date.UTC(2026, 8, 28, 0, 1), Date.UTC(2026, 8, 28, 4), 40),
         ];
 
-        const today = buildTrainingReadinessMetricPayload([], 0, [...baseline, ...fragments] as any, nowMs)
+        const today = buildTrainingReadinessMetricPayload([], 0, [...baseline, ...fragments], nowMs)
             .payload.points.at(-1);
 
         expect(today).toMatchObject({ sleepScore: 80, availableSignalCount: 2 });
@@ -1176,7 +1176,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }) },
         ];
 
-        const today = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs).payload.points.at(-1);
+        const today = buildTrainingReadinessMetricPayload([], 0, docs, nowMs).payload.points.at(-1);
 
         expect(today).toMatchObject({ sleepScore: 82, latestSleepAtMs: firstEndTimeMs + (4 * 60 * 60 * 1000) });
         expect(today?.averageHeartRateRatio).toBeCloseTo(70 / 60);
@@ -1195,7 +1195,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 vitals: { averageHrvMs: 40 } }) };
         });
 
-        const { payload } = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
+        const { payload } = buildTrainingReadinessMetricPayload([], 0, docs, nowMs);
         expect(payload.points[payload.points.length - 1]).toMatchObject({ score: null, availableSignalCount: 0,
             latestSleepAtMs: null, hrvPersonalRange: null, hrvRatio: null });
         expect(payload.legacyPoints![payload.legacyPoints!.length - 1]).toMatchObject({ score: null,
@@ -1245,8 +1245,8 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         };
 
-        const legacyDocs = [legacy] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
-        const newDocs = [newOnly] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
+        const legacyDocs: Parameters<typeof buildTrainingReadinessMetricPayload>[2] = [legacy];
+        const newDocs: Parameters<typeof buildTrainingReadinessMetricPayload>[2] = [newOnly];
         const legacyResult = buildTrainingReadinessMetricPayload([], 0, legacyDocs, nowMs);
         const newResult = buildTrainingReadinessMetricPayload([], 0, newDocs, nowMs);
 
@@ -1273,7 +1273,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         };
 
-        const malformedDocs = [malformed] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
+        const malformedDocs: Parameters<typeof buildTrainingReadinessMetricPayload>[2] = [malformed];
 
         expect(buildTrainingReadinessMetricPayload([], 0, malformedDocs, nowMs)).toEqual(
             buildTrainingReadinessMetricPayload([], 0, [], nowMs),
@@ -1299,7 +1299,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         }));
 
-        const result = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
+        const result = buildTrainingReadinessMetricPayload([], 0, docs, nowMs);
         const today = result.payload.points.at(-1);
 
         expect(today).toMatchObject({
@@ -1333,11 +1333,11 @@ describe('buildTrainingReadinessMetricPayload', () => {
         });
 
         const forward = buildTrainingReadinessMetricPayload(
-            [], 0, [sleepDoc('alpha', 70), sleepDoc('zulu', 90)] as any, nowMs,
+            [], 0, [sleepDoc('alpha', 70), sleepDoc('zulu', 90)], nowMs,
         );
 
         const reverse = buildTrainingReadinessMetricPayload(
-            [], 0, [sleepDoc('zulu', 90), sleepDoc('alpha', 70)] as any, nowMs,
+            [], 0, [sleepDoc('zulu', 90), sleepDoc('alpha', 70)], nowMs,
         );
 
         expect(forward.payload.points.at(-1)?.sleepScore).toBe(90);
@@ -1378,7 +1378,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
                     vitals: {},
                 }),
             },
-        ] as any, nowMs);
+        ], nowMs);
 
         expect(result.payload.points.at(-1)).toMatchObject({
             sleepScore: 84,
@@ -1419,7 +1419,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
         const result = buildTrainingReadinessMetricPayload([], 0, [
             buildDoc('invalid', Number.MAX_SAFE_INTEGER, -100, -80, -20),
             buildDoc('valid', 2 * 60 * 60, 60, 55, 44),
-        ] as any, nowMs);
+        ], nowMs);
 
         expect(result.payload.points.at(-1)).toMatchObject({
             sleepScore: 80,
@@ -1453,12 +1453,12 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             timezoneOffsetSeconds: 0, vitals: { overnightHrvMs: 50 + i },
         }) }));
 
-        const original = buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs, sleep(25_200) as any);
+        const original = buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs, sleep(25_200));
         expect(original.payload.disciplines.find(d => d.discipline === 'running')?.status).toBe('ready');
 
         for (const docs of [sleep(28_800), sleep(28_800).slice(1), []]) {
-            const refreshed = refreshTrainingBuildComparisonRecovery(original.payload, docs as any);
-            expect(refreshed).toEqual(buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs + 1000, docs as any).payload);
+            const refreshed = refreshTrainingBuildComparisonRecovery(original.payload, docs);
+            expect(refreshed).toEqual(buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs + 1000, docs).payload);
             expect(refreshed.recovery).not.toEqual(original.payload.recovery);
             expect(refreshed.disciplines[0].current).toEqual(original.payload.disciplines[0].current);
         }
@@ -1508,7 +1508,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     vitals: { overnightHrvMs: 100 },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload([], {
             trainingSettings: {
@@ -1585,7 +1585,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             ];
         }).flat();
 
-        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs as any);
+        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs);
 
         expect(result.payload.recovery.current).toMatchObject({
             provider: 'SuuntoApp',
@@ -1631,7 +1631,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             ];
         }).flat();
 
-        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs as any);
+        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs);
 
         expect(result.payload.recovery.current).toMatchObject({
             recordedNightCount: 5,
@@ -1667,7 +1667,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const sleepDocs = [
             ...buildProviderNights('SuuntoApp', Date.UTC(2026, 2, 11), 42, 'reference'),
             ...buildProviderNights('GarminAPI', Date.UTC(2026, 5, 3), 14, 'current'),
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(
             [],
@@ -1733,7 +1733,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as unknown as FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>[],
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1771,7 +1771,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current.bedtimeVariationMinutes).toBe(120);
@@ -1805,7 +1805,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1841,7 +1841,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as unknown as FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>[],
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1875,7 +1875,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1912,7 +1912,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1972,7 +1972,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2039,7 +2039,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2073,7 +2073,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 startDate: Date.UTC(2024, index, 1),
                 stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
             }),
-        })) as any;
+        }));
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2100,7 +2100,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 startDate: Date.UTC(2024, 0, index + 1),
                 stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
             }),
-        })) as any;
+        }));
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2138,7 +2138,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2185,7 +2185,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2580,7 +2580,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
         const result = buildTrainingCapacityMetricPayload(
             buildTrainingActivitySources(docs),
             nowMs,
-            healthDocs as any,
+            healthDocs,
         );
 
         const running = result.payload.disciplines.find(item => item.discipline === 'running');
@@ -3721,7 +3721,7 @@ describe('buildTrainingPowerSystemsMetricPayload', () => {
             }),
         ];
 
-        const joined = joinTrainingActivitySources(activities as never, events as never, {
+        const joined = joinTrainingActivitySources(activities, events, {
             includeUnclassified: true,
         });
 
@@ -4375,7 +4375,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
         const result = buildTrainingSummaryMetricPayload(buildTrainingActivitySources([
             createEvent(currentDay, ActivityTypes.Training, 'Suunto'),
-            createEvent(currentDay, 'Chores' as ActivityTypes, 'Garmin'),
+            createEvent(currentDay, 'Chores', 'Garmin'),
             createEvent(currentDay, ActivityTypes.Triathlon, 'Garmin'),
         ]), nowMs);
 
@@ -4546,8 +4546,8 @@ describe('training explanation and durability metrics', () => {
             activityDoc('merged-child', 'merged', { startDate: currentDayMs, type: ActivityTypes.Running, stats: {} }),
         ];
 
-        const activities = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
-        const result = buildTrainingExplanationMetricPayload(eventDocs as never, activities, nowMs);
+        const activities = joinTrainingActivitySources(activityDocs, eventDocs);
+        const result = buildTrainingExplanationMetricPayload(eventDocs, activities, nowMs);
 
         expect(result.sourceEventCount).toBe(4);
         expect(result.payload.current).toMatchObject({
@@ -4598,7 +4598,7 @@ describe('training explanation and durability metrics', () => {
         }));
 
         const result = buildTrainingExplanationMetricPayload(
-            events as never, joinTrainingActivitySources(activities as never, events as never), nowMs,
+            events, joinTrainingActivitySources(activities, events), nowMs,
         );
 
         expect(result.payload.current).toMatchObject({
@@ -4631,8 +4631,8 @@ describe('training explanation and durability metrics', () => {
         ];
 
         const result = buildTrainingExplanationMetricPayload(
-            events as never,
-            joinTrainingActivitySources(activities as never, events as never),
+            events,
+            joinTrainingActivitySources(activities, events),
             nowMs,
         );
 
@@ -5099,11 +5099,11 @@ describe('activity-level Training sources and swimming performance', () => {
                 startDate, type: sport, stats: { [DataDuration.type]: 6_000, 'Training Stress Score': 90 },
             })];
 
-            const activities = joinTrainingActivitySources(docs as never, events as never);
+            const activities = joinTrainingActivitySources(docs, events);
             const summary = buildTrainingSummaryMetricPayload(activities, nowMs);
             expect(summary.sourceEventCount).toBe(0);
             expect(summary.payload.disciplines.every(item => item.current28d.activityCount === 0)).toBe(true);
-            expect(buildTrainingExplanationMetricPayload(events as never, activities, nowMs).payload.current)
+            expect(buildTrainingExplanationMetricPayload(events, activities, nowMs).payload.current)
                 .toMatchObject({ parentTrainingStressScore: 90, childTrainingStressScore: 90 });
             expect(activities[0].activityData).toMatchObject({ type: sport, stats: { 'Training Stress Score': 90 } });
         });
@@ -5134,11 +5134,11 @@ describe('activity-level Training sources and swimming performance', () => {
             activityDoc('merged-child', 'merged', { startDate, type: ActivityTypes.Cycling, stats: {} }),
         ];
 
-        const activities = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+        const activities = joinTrainingActivitySources(activityDocs, eventDocs);
 
         const classifiedActivities = joinTrainingActivitySources(
-            activityDocs as never,
-            eventDocs as never,
+            activityDocs,
+            eventDocs,
             { includeUnclassified: false },
         );
 
@@ -5211,7 +5211,7 @@ describe('activity-level Training sources and swimming performance', () => {
             stats: {},
         })];
 
-        const sources = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+        const sources = joinTrainingActivitySources(activityDocs, eventDocs);
 
         expect(sources[0].startMs).toBe(startDate);
         expect(sources[0]).not.toHaveProperty('metricData');
@@ -5219,7 +5219,7 @@ describe('activity-level Training sources and swimming performance', () => {
         expect(buildTrainingSummaryMetricPayload(sources, Date.UTC(2026, 6, 14)).payload.disciplines[0].current28d)
             .toMatchObject({ activityCount: 1, durationSeconds: 0 });
         expect(buildTrainingExplanationMetricPayload(
-            eventDocs as never,
+            eventDocs,
             sources,
             Date.UTC(2026, 6, 14),
         ).payload.current).toMatchObject({
@@ -5249,7 +5249,7 @@ describe('activity-level Training sources and swimming performance', () => {
             stats: { [DataFTP.type]: 222 },
         })];
 
-        const sources = joinTrainingActivitySources(activityDocs as never, eventDocs as never);
+        const sources = joinTrainingActivitySources(activityDocs, eventDocs);
         const capacity = buildTrainingCapacityMetricPayload(sources, nowMs);
 
         expect(sources[0].activityData).not.toHaveProperty('sourceServiceName');
@@ -5305,7 +5305,7 @@ describe('activity-level Training sources and swimming performance', () => {
         ];
 
         const result = buildTrainingSwimPerformanceMetricPayload(
-            joinTrainingActivitySources(activities as never, events as never),
+            joinTrainingActivitySources(activities, events),
             nowMs,
         );
 
@@ -5372,7 +5372,7 @@ describe('activity-level Training sources and swimming performance', () => {
             }),
         ];
 
-        const joined = joinTrainingActivitySources(activities as never, events as never);
+        const joined = joinTrainingActivitySources(activities, events);
 
         const result = buildTrainingBuildComparisonMetricPayload(joined, {
             trainingSettings: {
@@ -6379,7 +6379,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
 
         await writeDerivedMetricSnapshotsReady('user-1', [DERIVED_METRIC_KINDS.Form,
             DERIVED_METRIC_KINDS.Acwr, DERIVED_METRIC_KINDS.MonotonyStrain, DERIVED_METRIC_KINDS.TrainingSummary],
-        { formDocs: sources as never, trainingActivities: buildTrainingActivitySources(sources), recoveryNowDocs: [] },
+        { formDocs: sources, trainingActivities: buildTrainingActivitySources(sources), recoveryNowDocs: [] },
         { buildAtMs: nowMs });
         expect(findPersistedPayload(DERIVED_METRIC_KINDS.Form).payload).toMatchObject({ dailyLoads: [
             { dayMs: Date.UTC(2026, 0, 3), load: 7.6, activityCount: 2 },
@@ -6680,7 +6680,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                     id: `source-${index}`,
                     data: () => ({ ...doc.data(), stats: { ...doc.data().stats, [DataActivityTypes.type]: [ActivityTypes.Running] } }),
                 }))),
-                recoveryNowDocs: [] as any,
+                recoveryNowDocs: [],
             },
             {
                 builtFromEventMutationVersion: 42,
@@ -6803,7 +6803,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             ],
             {
                 formDocs: formDocs as any,
-                recoveryNowDocs: [] as any,
+                recoveryNowDocs: [],
             },
         );
 
@@ -6867,7 +6867,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             [DERIVED_METRIC_KINDS.EfficiencyDelta4w],
             {
                 formDocs: formDocs as any,
-                recoveryNowDocs: [] as any,
+                recoveryNowDocs: [],
             },
         );
 
@@ -6890,8 +6890,8 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                 DERIVED_METRIC_KINDS.EfficiencyDelta4w,
             ],
             {
-                formDocs: [] as any,
-                recoveryNowDocs: [] as any,
+                formDocs: [],
+                recoveryNowDocs: [],
             },
         );
 

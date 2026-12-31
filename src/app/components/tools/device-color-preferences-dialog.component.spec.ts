@@ -12,6 +12,7 @@ import {
 } from './device-color-preferences-dialog.component';
 import { AppDeviceColorPreferenceService } from '../../services/color/app-device-color-preference.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('DeviceColorPreferencesDialogComponent', () => {
   let fixture: ComponentFixture<DeviceColorPreferencesDialogComponent>;
@@ -84,7 +85,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     createComponent();
     await fixture.whenStable();
     fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(element.querySelector('mat-selection-list')).toBeTruthy();
     expect(element.querySelectorAll('mat-list-option')).toHaveLength(2);
@@ -96,7 +97,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
 
   it('keeps device selection in a bounded scroll area inside the dialog', () => {
     createComponent();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const dialogContent = element.querySelector('mat-dialog-content');
     const deviceList = dialogContent?.querySelector('mat-selection-list.device-color-list');
 
@@ -131,7 +132,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     component.selectPalette('standard');
     fixture.detectChanges();
 
-    const paletteButton = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Use Blue (#16B4EA)"]') as HTMLButtonElement;
+    const paletteButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('[aria-label="Use Blue (#16B4EA)"]'), HTMLButtonElement);
     paletteButton.click();
     fixture.detectChanges();
 
@@ -148,7 +149,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     createComponent({ devices: ['One', 'Two', 'Three', 'Four'].map(key => ({ key, label: key })) });
     expect(haptics.selection).not.toHaveBeenCalled();
 
-    const presetButton = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+    const presetButton = [...requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('button')]
       .find(button => button.textContent?.includes('Use Okabe–Ito preset'))!;
 
     presetButton.click();
@@ -236,7 +237,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
   it('stages a custom color and reset without saving until apply', async () => {
     createComponent();
 
-    const colorInput = (fixture.nativeElement as HTMLElement).querySelector('input[type="color"]') as HTMLInputElement;
+    const colorInput = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('input[type="color"]'), HTMLInputElement);
     colorInput.value = '#445566';
     colorInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -260,7 +261,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
 
   it('keeps the editor open and shows a snackbar when save fails', async () => {
     createComponent();
-    const snackBarOpenSpy = vi.spyOn((component as any).snackBar, 'open');
+    const snackBarOpenSpy = vi.spyOn(component['snackBar'], 'open');
     deviceColorPreferenceServiceMock.applyDeviceColorChanges.mockRejectedValueOnce(new Error('write failed'));
 
     component.setSelectedDeviceColor('#16B4EA');

@@ -275,7 +275,7 @@ describe('ChartsFreshnessForecastComponent', () => {
       dispatchEvent: vi.fn(),
     }));
 
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+    window.matchMedia = matchMediaSpy;
 
     try {
       component.forecast = {

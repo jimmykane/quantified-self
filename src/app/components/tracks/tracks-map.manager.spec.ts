@@ -1207,7 +1207,7 @@ describe('TracksMapManager', () => {
             const coordinates = [[0, 0], [1, 1]];
 
             manager.setIsDarkTheme(true);
-            manager.setMapStyle('satellite' as any);
+            manager.setMapStyle('satellite');
             manager.addTrackFromActivity(mockActivity, coordinates);
 
             const glowCall = mockMap.addLayer.mock.calls.find(call => call[0]?.id === 'track-layer-glow-123');
@@ -1226,7 +1226,7 @@ describe('TracksMapManager', () => {
             const coordinates = [[0, 0], [1, 1]];
 
             manager.setIsDarkTheme(true);
-            manager.setMapStyle('default' as any);
+            manager.setMapStyle('default');
             manager.addTrackFromActivity(mockActivity, coordinates);
 
             const glowCall = mockMap.addLayer.mock.calls.find(call => call[0]?.id === 'track-layer-glow-123');

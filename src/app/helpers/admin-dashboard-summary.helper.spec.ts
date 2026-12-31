@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { MaintenanceStatus, QueueStats } from '../services/admin.service';
-import type { ChangelogPost } from '../services/app.whats-new.service';
 import {
     buildAdminDashboardChangelogSummary,
     buildAdminDashboardHealthSummary,
@@ -314,7 +313,7 @@ describe('admin-dashboard-summary helper', () => {
         const changelogSummary = buildAdminDashboardChangelogSummary([
             { id: 'old', title: 'Old', description: '', date: new Date('2026-01-01T00:00:00Z'), published: true, type: 'minor' },
             { id: 'new', title: 'New Draft', description: '', date: new Date('2026-02-01T00:00:00Z'), published: false, type: 'patch' },
-        ] as ChangelogPost[]);
+        ]);
 
         expect(maintenanceCards.find(card => card.id === 'beta')?.severity).toBe('error');
         expect(changelogSummary).toMatchObject({
@@ -328,7 +327,7 @@ describe('admin-dashboard-summary helper', () => {
     it('does not treat drafts as the latest published release', () => {
         const changelogSummary = buildAdminDashboardChangelogSummary([
             { id: 'draft', title: 'Upcoming Draft', description: '', date: new Date('2026-03-01T00:00:00Z'), published: false, type: 'patch' },
-        ] as ChangelogPost[]);
+        ]);
 
         expect(changelogSummary).toMatchObject({
             total: 1,

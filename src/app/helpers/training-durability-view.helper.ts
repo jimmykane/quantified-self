@@ -296,7 +296,7 @@ function addMetric(
   const semanticDelta = delta === null
     ? null
     : direction === 'absolute-inverse'
-      ? Math.abs(current as number) - Math.abs(usual as number)
+      ? Math.abs(current) - Math.abs(usual)
       : delta;
 
   const tone = semanticDelta === null || Math.abs(semanticDelta) < 0.05

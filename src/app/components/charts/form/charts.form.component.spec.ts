@@ -115,7 +115,7 @@ describe('ChartsFormComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockChart = {
@@ -334,7 +334,7 @@ describe('ChartsFormComponent', () => {
   });
 
   it('should show updating no-data messaging while form derived metrics are pending', async () => {
-    component.formStatus = 'stale' as any;
+    component.formStatus = 'stale';
     component.data = [];
 
     fixture.detectChanges();
@@ -537,7 +537,7 @@ describe('ChartsFormComponent', () => {
       dispatchEvent: vi.fn(),
     }));
 
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+    window.matchMedia = matchMediaSpy;
 
     try {
       fixture.detectChanges();

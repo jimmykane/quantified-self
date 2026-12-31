@@ -351,7 +351,7 @@ export class TileChartComponent extends TileAbstractDirective {
   }
 
   onDerivedRangeSelection(value: unknown): void {
-    const nextRange = normalizeDashboardDerivedChartRange(value) as AppDashboardDerivedChartRange;
+    const nextRange: AppDashboardDerivedChartRange = normalizeDashboardDerivedChartRange(value);
 
     if (nextRange === this.selectedDerivedChartRange) {
       return;

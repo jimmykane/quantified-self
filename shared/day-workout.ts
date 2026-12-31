@@ -172,7 +172,7 @@ export function parseGenerateDayWorkoutRequest(value: unknown, now = new Date())
     if (!Object.prototype.hasOwnProperty.call(c, key)) continue;
 
     if (typeof c[key] !== 'boolean') throw new Error('Choose valid personalization options.');
-    signals[key] = c[key] as boolean;
+    signals[key] = c[key];
   }
 
   if ('garminPowerAveragingSeconds' in c && (!GARMIN_POWER_AVERAGING_SECONDS.includes(c.garminPowerAveragingSeconds as GarminPowerAveragingSeconds)

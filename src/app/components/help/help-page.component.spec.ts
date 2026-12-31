@@ -10,6 +10,7 @@ import { HELP_ACTIONS, HELP_SECTIONS } from '../../shared/help.content';
 import { MarkdownPipe } from '../../helpers/markdown.pipe';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { routes } from '../../app.routing.module';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('HelpPageComponent', () => {
   let component: HelpPageComponent;
@@ -58,8 +59,8 @@ describe('HelpPageComponent', () => {
     await vi.waitFor(() => expect(component.renderedSectionContent()['plans-and-billing']).toBeTruthy());
     fixture.detectChanges();
     haptics.selection.mockClear();
-    const copy = fixture.nativeElement.querySelector('.section-copy') as HTMLElement;
-    const link = copy.querySelector('a[href="https://billing.stripe.com/p/login/3cI7sLf5ObXy84o8OqcIE00"]') as HTMLAnchorElement;
+    const copy = requireTestElement(fixture.nativeElement.querySelector('.section-copy'), HTMLElement);
+    const link = optionalTestElement(copy.querySelector('a[href="https://billing.stripe.com/p/login/3cI7sLf5ObXy84o8OqcIE00"]'), HTMLAnchorElement);
     expect(link?.textContent).toBe('open the Stripe billing portal');
     expect(copy.querySelector('a[href="/subscriptions"]')).toBeTruthy();
     expect(haptics.selection).not.toHaveBeenCalled();

@@ -116,7 +116,7 @@ describe('RouteDetailComponent', () => {
         { latitudeDegrees: 40.2, longitudeDegrees: 22.2 },
       ]),
       getStat: vi.fn((type: string) => type === DataDistance.type ? { getValue: () => 1200 } : undefined),
-    } as unknown as RouteInterface;
+    };
 
     const routeFile = {
       name: 'Parsed Route File',
@@ -274,9 +274,9 @@ describe('RouteDetailComponent', () => {
     await TestBed.compileComponents();
     fixture = TestBed.createComponent(RouteDetailComponent);
     component = fixture.componentInstance;
-    (component as any).dialog = dialogMock;
-    (component as any).snackBar = snackBarMock;
-    (component as any).router = routerMock;
+    component['dialog'] = dialogMock;
+    component['snackBar'] = snackBarMock;
+    component['router'] = routerMock;
   });
 
   it.each(['missing', 'permission-denied'])('reports %s on a restored route without loading its source', reason => {

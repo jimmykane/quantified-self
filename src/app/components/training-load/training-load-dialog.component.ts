@@ -36,7 +36,7 @@ export class TrainingLoadDialogComponent implements OnInit {
   readonly error = signal('');
   readonly selectedId = signal('');
   readonly policies = signal<TrainingLoadPolicyHead[]>([]);
-  readonly activities = this.data.event.getActivities().map(activity => ({ id: activity.getID() as string,
+  readonly activities = this.data.event.getActivities().map(activity => ({ id: activity.getID(),
     type: activity.type, getStat: activity.getStat.bind(activity) }));
   readonly activityOptions = this.activities.map((activity, index, activities) => ({ id: activity.id,
     label: activities.filter(other => other.type === activity.type).length > 1
@@ -54,7 +54,7 @@ export class TrainingLoadDialogComponent implements OnInit {
 
     try {
       const [metadata, policies] = await firstValueFrom(forkJoin([
-        this.service.watch(this.data.user.uid, this.data.event.getID() as string).pipe(take(1)),
+        this.service.watch(this.data.user.uid, this.data.event.getID()).pipe(take(1)),
         this.service.watchPolicies(this.data.user.uid).pipe(take(1)),
       ]).pipe(takeUntilDestroyed(this.destroyRef)));
 
@@ -279,7 +279,7 @@ export class TrainingLoadDialogComponent implements OnInit {
     if (this.busy() || !this.sourceCurrent() || !this.valid || !this.form.dirty) return;
     const value = this.form.getRawValue();
     const family = this.family;
-    await this.mutate(() => this.service.save(this.data.user.uid, this.data.event.getID() as string, this.metadata()?.revision ?? 0,
+    await this.mutate(() => this.service.save(this.data.user.uid, this.data.event.getID(), this.metadata()?.revision ?? 0,
       { key: this.selectedKey, control: { ...((this.metadata()?.controls[this.selectedKey]?.activityId) ? { activityId: this.selectedId() } : {}), method: value.method, included: value.included,
         ...(this.hasOverride ? { override: Math.round(Number(value.override) * 10) / 10 } : {}) } },
       value.future && family && this.canCopyToFuture ? { family, policy: { method: value.method, included: value.included },
@@ -298,7 +298,7 @@ export class TrainingLoadDialogComponent implements OnInit {
   }
   async dismiss(key: string): Promise<void> { await this.edit({ key, control: { dismissed: true } }); }
   private async edit(edit: Parameters<TrainingLoadService['save']>[3]): Promise<void> {
-    await this.mutate(() => this.service.save(this.data.user.uid, this.data.event.getID() as string, this.metadata()?.revision ?? 0, edit));
+    await this.mutate(() => this.service.save(this.data.user.uid, this.data.event.getID(), this.metadata()?.revision ?? 0, edit));
   }
   private async mutate(action: () => Promise<void>): Promise<void> {
     if (this.destroyRef.destroyed || this.busy() || !this.loaded()) return;

@@ -15,6 +15,7 @@ import { opaqueHealthSeriesId } from '../../helpers/health-workspace.helper';
 import { MatDialog } from '@angular/material/dialog';
 import { PaceUnits, SwimPaceUnits } from '@sports-alliance/sports-lib';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-dashboard-health-chart', standalone: true, template: '' })
 class HealthChartStubComponent {
@@ -107,7 +108,7 @@ describe('Health category overview', () => {
     fixture.componentRef.setInput('changeSignals', [{ id: 'hrv', label: 'HRV', sourceLabel: 'Suunto',
       state: 'insufficient', statusText: 'Building personal range', detailText: '6/14 nights' }]);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const summary = host.querySelector('app-health-change-summary')!;
     const originalCards = fixture.componentInstance.cards().map(card => card.id);
     expect(summary.textContent).toContain('More readings are needed to find your usual range.');
@@ -125,7 +126,7 @@ describe('Health category overview', () => {
     const fixture = create(), component = fixture.componentInstance;
     fixture.componentRef.setInput('groups', buildHealthMetricCatalogGroups(['body_weight', 'vo2_max']));
     fixture.componentRef.setInput('showSleep', false); fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const weight = host.querySelector<HTMLElement>('[aria-labelledby="health-overview-body_weight"]')!;
 
     const chart = fixture.debugElement.queryAll(By.directive(HealthChartStubComponent))
@@ -160,7 +161,7 @@ describe('Health category overview', () => {
   it('retains missing-source, incomplete and failed default cards and scopes empty results to the inspected account and filters', () => {
     const fixture = create();
     fixture.componentRef.setInput('referenceDate', '2026-10-11'); fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const weight = host.querySelector<HTMLElement>('[aria-labelledby="health-overview-body_weight"]')!;
 
     const chart = fixture.debugElement.queryAll(By.directive(HealthChartStubComponent))
@@ -216,7 +217,7 @@ describe('Health category overview', () => {
     expect(component.cards().map(card => card.id)).toEqual(['resting_heart_rate', 'vo2_max', 'body_weight', 'steps']);
     expect(component.cards().some(card => ['sleep', 'heart_rate_variability', 'heart_rate'].includes(card.id))).toBe(false);
     expect(component.cards().map(card => card.id)).toContain('resting_heart_rate');
-    const highlights = fixture.nativeElement.querySelector('.health-overview-highlights') as HTMLElement;
+    const highlights = requireTestElement(fixture.nativeElement.querySelector('.health-overview-highlights'), HTMLElement);
     expect(highlights.hidden).toBe(false);
     expect(haptics.selection).not.toHaveBeenCalled();
     component.selectCategory('recovery'); fixture.detectChanges();
@@ -275,7 +276,7 @@ describe('Health category overview', () => {
     const fixture = create(), component = fixture.componentInstance;
     fixture.componentRef.setInput('highlightedMetrics', ['sleep', 'heart_rate_variability']);
     fixture.componentRef.setInput('vitalsHighlightedMetrics', ['heart_rate']); fixture.detectChanges();
-    const vitals = fixture.nativeElement.querySelector('.health-vitals-highlights') as HTMLElement;
+    const vitals = requireTestElement(fixture.nativeElement.querySelector('.health-vitals-highlights'), HTMLElement);
     expect(vitals.hidden).toBe(true);
     component.selectCategory('vitals'); fixture.detectChanges();
     expect(vitals.hidden).toBe(false);
@@ -353,7 +354,7 @@ describe('Health category overview', () => {
   it('announces preference saves in a stable overview status slot without hiding cards', () => {
     const fixture = create(), component = fixture.componentInstance;
     const cards = component.cards().length;
-    const status = fixture.nativeElement.querySelector('.health-overview-save-status') as HTMLElement;
+    const status = requireTestElement(fixture.nativeElement.querySelector('.health-overview-save-status'), HTMLElement);
     expect(status).not.toBeNull(); expect(status.querySelector('mat-spinner')).toBeNull();
     fixture.componentRef.setInput('savingPreferences', true); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.health-overview-save-status')).toBe(status);
@@ -419,7 +420,7 @@ describe('Health overview reader lifecycle', () => {
     };
 
     streams[0].stream.next(empty); fixture.detectChanges();
-    const weightCard = () => fixture.nativeElement.querySelector('[aria-labelledby="health-overview-body_weight"]') as HTMLElement;
+    const weightCard = () => optionalTestElement(fixture.nativeElement.querySelector('[aria-labelledby="health-overview-body_weight"]'), HTMLElement);
     expect(weightCard().hidden).toBe(true);
     fixture.componentInstance.selectCategory('fitness'); fixture.detectChanges();
     expect(streams[0].stream.observed).toBe(false);

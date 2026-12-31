@@ -55,6 +55,7 @@ import { EVENT_LAP_STROKES_COLUMN, EVENT_LAP_SWOLF_COLUMN } from '../../../helpe
 import { createSwimIntervalFixture } from '../../../helpers/event-swim-interval.test-fixtures';
 import { getSwimLapLengths } from '../../../helpers/event-swim-length.helper';
 import { createNominalYardPoolFixture } from '../../../helpers/event-swim-distance-display.test-fixtures';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 function createActivity(laps: LapInterface[]): ActivityInterface {
     return {
@@ -314,8 +315,8 @@ describe('EventCardLapsComponent', () => {
         const source = createSwimIntervalFixture();
         source.getSwimLengths().at(-1)!.endDate = new Date(300500);
 
-        const next = { ...createActivity([]), type: ActivityTypes.Cycling,
-            startDate: new Date(300000), endDate: new Date(600000) } as ActivityInterface;
+        const next: ActivityInterface = { ...createActivity([]), type: ActivityTypes.Cycling,
+            startDate: new Date(300000), endDate: new Date(600000) };
 
         component.selectedActivities = [source];
         component.event = { getActivities: () => [source, next] } as EventInterface;
@@ -1055,7 +1056,7 @@ describe('EventCardLapsComponent', () => {
         expect(component.getColumns(activity, LapTypes.Manual)).toContain(EVENT_LAP_STROKE_COLUMN);
         expect(fixture.nativeElement.textContent).toContain('Freestyle');
         const table = component.lapTableGroups.find(group => group.lapType === LapTypes.Manual)!.tables[0];
-        const footer = fixture.nativeElement.querySelector('.lap-selected-summary-row') as HTMLElement;
+        const footer = requireTestElement(fixture.nativeElement.querySelector('.lap-selected-summary-row'), HTMLElement);
         expect(footer.getAttribute('hidden')).toBe('');
         expect(haptics.selection).not.toHaveBeenCalled();
         component.toggleAllLapSelections(table);
@@ -1154,7 +1155,7 @@ describe('EventCardLapsComponent', () => {
             getSwimLengths: () => [{ index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 25_000 }],
         } as unknown as ActivityInterface;
 
-        const running = { ...createActivity([createRenderableLap(LapTypes.Manual)]), getID: () => 'running-activity' } as ActivityInterface;
+        const running: ActivityInterface = { ...createActivity([createRenderableLap(LapTypes.Manual)]), getID: () => 'running-activity' };
         component.canCustomize = true;
         component.selectedActivities = [swimming, running];
         eventDetailsSettings.set(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: { running: [] } }));
@@ -1437,7 +1438,7 @@ describe('EventCardLapsComponent', () => {
         fixture.detectChanges();
 
         const table = component.lapTableGroups[0].tables[0];
-        const summary = fixture.nativeElement.querySelector('.lap-average-row') as HTMLElement;
+        const summary = requireTestElement(fixture.nativeElement.querySelector('.lap-average-row'), HTMLElement);
         expect(summary.querySelector('.lap-average-label')?.textContent?.trim()).toBe('Summary');
         expect(summary.querySelector('.lap-average-index-spacer')?.textContent?.trim()).toBe('');
         expect(summary.querySelector('.lap-average-index-spacer .lap-index-label')).toBeNull();
@@ -1451,7 +1452,7 @@ describe('EventCardLapsComponent', () => {
 
         fixture.nativeElement.querySelector('input[aria-label="Select lap 1"]').click();
         fixture.detectChanges();
-        const footer = fixture.nativeElement.querySelector('.lap-selected-summary-row:not([hidden])') as HTMLElement;
+        const footer = requireTestElement(fixture.nativeElement.querySelector('.lap-selected-summary-row:not([hidden])'), HTMLElement);
         expect(footer.querySelector('.lap-selected-summary-label')?.textContent).toContain('Selected summary · 1');
         expect(footer.querySelector('.lap-selected-summary-index-spacer')?.textContent?.trim()).toBe('');
         expect(haptics.selection).toHaveBeenCalledOnce();
@@ -1551,9 +1552,9 @@ describe('EventCardLapsComponent', () => {
                 : type === DataPaceAvg.type ? new DataPaceAvg(300) : undefined,
         } as unknown as LapInterface;
 
-        const climbing = { ...createActivity([lap]), type: ActivityTypes.Climbing, getID: () => 'climbing' } as ActivityInterface;
-        const hiking = { ...createActivity([lap]), type: ActivityTypes.Hiking, getID: () => 'hiking' } as ActivityInterface;
-        const running = { ...createActivity([lap]), getID: () => 'running' } as ActivityInterface;
+        const climbing: ActivityInterface = { ...createActivity([lap]), type: ActivityTypes.Climbing, getID: () => 'climbing' };
+        const hiking: ActivityInterface = { ...createActivity([lap]), type: ActivityTypes.Hiking, getID: () => 'hiking' };
+        const running: ActivityInterface = { ...createActivity([lap]), getID: () => 'running' };
         component.selectedActivities = [climbing, hiking, running];
         component.ngOnChanges();
 
@@ -1569,7 +1570,7 @@ describe('EventCardLapsComponent', () => {
                 : type === DataPaceAvg.type ? new DataPaceAvg(300) : undefined,
         } as unknown as LapInterface;
 
-        const activity = { ...createActivity([lap]), type: ActivityTypes.Climbing } as ActivityInterface;
+        const activity: ActivityInterface = { ...createActivity([lap]), type: ActivityTypes.Climbing };
         component.canCustomize = true;
         component.selectedActivities = [activity];
         component.ngOnChanges();
@@ -1722,10 +1723,10 @@ describe('EventCardLapsComponent', () => {
                 : undefined,
         } as unknown as LapInterface]);
 
-        const activityWithoutHeartRate = {
+        const activityWithoutHeartRate: ActivityInterface = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             getID: () => 'activity-2',
-        } as ActivityInterface;
+        };
 
         component.canCustomize = true;
         eventDetailsSettings.set(normalizeEventDetailsSettings({
@@ -1762,10 +1763,10 @@ describe('EventCardLapsComponent', () => {
                 : undefined,
         } as unknown as LapInterface]);
 
-        const activityWithoutHeartRate = {
+        const activityWithoutHeartRate: ActivityInterface = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             getID: () => 'activity-2',
-        } as ActivityInterface;
+        };
 
         component.canCustomize = true;
         eventDetailsSettings.set(normalizeEventDetailsSettings({

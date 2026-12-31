@@ -92,7 +92,7 @@ describe('event chart sport profiles', () => {
     [['Indoor Walking', 'Speed Walking'], 'walking'],
     [['Walking', 'Trekking'], 'hiking'],
   ])('keeps the mixed walking/hiking selection %s in %s', (types, profileID) => {
-    const resolution = resolveEventChartSportProfile(types as string[]);
+    const resolution = resolveEventChartSportProfile(types);
     expect(resolution.profileID).toBe(profileID);
     expect(resolution.source).toBe('shared-profile');
   });

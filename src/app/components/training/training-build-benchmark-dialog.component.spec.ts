@@ -20,6 +20,7 @@ import { HapticTapDirective } from '../../directives/haptic-tap.directive';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 function createDialog(data: any) {
   const dialogRef = { close: vi.fn() } as any;
@@ -529,7 +530,7 @@ describe('Training benchmark dialog presentation', () => {
     const fixture = TestBed.createComponent(TrainingBuildBenchmarkDialogComponent);
     fixture.detectChanges();
 
-    return { fixture, element: fixture.nativeElement as HTMLElement, functionsService, haptics, dialogRef };
+    return { fixture, element: requireTestElement(fixture.nativeElement, HTMLElement), functionsService, haptics, dialogRef };
   }
 
   it('uses flat labelled sections and native two-line Material event rows', async () => {
@@ -543,7 +544,7 @@ describe('Training benchmark dialog presentation', () => {
     expect(element.querySelector('[matListItemLine]')?.textContent).toContain('2025');
     expect(haptics.selection).not.toHaveBeenCalled();
 
-    (element.querySelector('.event-option-list-scroll mat-list-option') as HTMLElement).click();
+    requireTestElement(element.querySelector('.event-option-list-scroll mat-list-option'), HTMLElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.eventId).toBe('ride-1');
     expect(element.querySelector('.event-option-selected')).not.toBeNull();
@@ -555,7 +556,7 @@ describe('Training benchmark dialog presentation', () => {
   it('keeps the single event section and manual-date flow usable without race cards', async () => {
     const { fixture, element, functionsService, haptics, dialogRef } = await renderDialog();
     expect(element.querySelectorAll('section.event-picker-section')).toHaveLength(1);
-    (element.querySelector('mat-button-toggle[value="period"] button') as HTMLButtonElement).click();
+    requireTestElement(element.querySelector('mat-button-toggle[value="period"] button'), HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(element.querySelector('.event-picker')).toBeNull();
@@ -564,7 +565,7 @@ describe('Training benchmark dialog presentation', () => {
     expect(element.querySelector('.dialog-primary-action')?.textContent).toContain('Save benchmark');
     expect(functionsService.call).not.toHaveBeenCalled();
     expect(haptics.selection).toHaveBeenCalledTimes(1);
-    (element.querySelector('.dialog-cancel-action') as HTMLButtonElement).click();
+    requireTestElement(element.querySelector('.dialog-cancel-action'), HTMLButtonElement).click();
     expect(dialogRef.close).toHaveBeenCalledTimes(1);
     expect(haptics.selection).toHaveBeenCalledTimes(2);
   });
@@ -575,18 +576,18 @@ describe('Training benchmark dialog presentation', () => {
       ...[1, 2, 3].map(day => ({ eventId: `race-${day}`, startDayMs: Date.UTC(2025, 5, day), label: `Race ${day}` })),
     ]);
 
-    const disabled = element.querySelector('mat-list-option[aria-disabled="true"]') as HTMLElement;
+    const disabled = requireTestElement(element.querySelector('mat-list-option[aria-disabled="true"]'), HTMLElement);
     expect(disabled.textContent).toContain('Not available for this build length');
     disabled.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.eventId).toBeNull();
     expect(haptics.selection).not.toHaveBeenCalled();
-    const disclosure = element.querySelector('[aria-controls="benchmark-races-list"]') as HTMLButtonElement;
+    const disclosure = requireTestElement(element.querySelector('[aria-controls="benchmark-races-list"]'), HTMLButtonElement);
     expect(disclosure.getAttribute('aria-expanded')).toBe('false');
     expect(element.querySelectorAll('#benchmark-races-list mat-list-option')).toHaveLength(3);
     disclosure.click();
     fixture.detectChanges();
-    const collapse = element.querySelector('[aria-controls="benchmark-races-list"]') as HTMLButtonElement;
+    const collapse = requireTestElement(element.querySelector('[aria-controls="benchmark-races-list"]'), HTMLButtonElement);
     expect(collapse.getAttribute('aria-expanded')).toBe('true');
     expect(collapse.textContent).toContain('Show less');
     expect(element.querySelectorAll('#benchmark-races-list mat-list-option')).toHaveLength(4);
@@ -649,13 +650,13 @@ describe('Training benchmark dialog presentation', () => {
     render('benchmark-events-dark');
     expect(document.querySelector('[role="dialog"] h2')?.textContent).toContain('Set cycling benchmark');
     expect(document.querySelector('[role="dialog"] mat-card')).toBeNull();
-    (document.querySelector('[role="dialog"] [aria-controls="benchmark-races-list"]') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('[role="dialog"] [aria-controls="benchmark-races-list"]'), HTMLButtonElement).click();
     render('benchmark-expanded');
-    (document.querySelector('[role="dialog"] mat-button-toggle[value="period"] button') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('[role="dialog"] mat-button-toggle[value="period"] button'), HTMLButtonElement).click();
     render('benchmark-dates');
     expect(document.querySelector('[role="dialog"] input[type="date"]')).not.toBeNull();
     functionsService.call.mockReturnValue(new Promise(() => {}));
-    (document.querySelector('[role="dialog"] .dialog-primary-action') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('[role="dialog"] .dialog-primary-action'), HTMLButtonElement).click();
     render('benchmark-pending');
     expect(document.querySelector('[role="dialog"] .dialog-primary-action')?.hasAttribute('disabled')).toBe(true);
     expect(functionsService.call).toHaveBeenCalledTimes(1);

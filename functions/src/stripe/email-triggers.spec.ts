@@ -81,7 +81,7 @@ describe('checkAndSendSubscriptionEmails', () => {
     beforeEach(() => {
         vi.clearAllMocks();
 
-        setSpy.mockResolvedValue({} as any);
+        setSpy.mockResolvedValue({});
         getSpy.mockResolvedValue({ exists: false }); // Default: doc does not exist
         currentSubscriptionData = undefined;
         activeSubscriptionData = [];

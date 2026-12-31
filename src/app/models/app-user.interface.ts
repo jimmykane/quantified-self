@@ -1,6 +1,7 @@
 import type { WorkoutPowerSettingsV1 } from '@shared/workout-power-settings';
 import type { ActivityDateRangeNavigation } from '../helpers/activity-date-range.helper';
 import type { DashboardChartLibrarySeen } from '../helpers/dashboard-chart-library-revision.helper';
+import type { DashboardChartType } from '../helpers/dashboard-special-chart-types';
 import {
   User,
   ChartThemes,
@@ -204,7 +205,8 @@ export interface AppDashboardChartTileDisplaySettingsInterface {
     performanceContext?: string;
 }
 
-export interface AppDashboardChartTileSettingsInterface extends TileChartSettingsInterface {
+export interface AppDashboardChartTileSettingsInterface extends Omit<TileChartSettingsInterface, 'chartType'> {
+    chartType: DashboardChartType;
     eventFilters?: AppDashboardTileEventFiltersInterface;
     healthMetric?: AppDashboardHealthMetricSettings;
     healthSection?: 'health' | 'trainingState';

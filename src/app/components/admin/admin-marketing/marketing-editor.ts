@@ -48,7 +48,7 @@ function inline(nodes: NodeListOf<ChildNode> | ChildNode[], marks: MarketingText
       if (node.tagName.toLowerCase() === 'script' || node.tagName.toLowerCase() === 'style') continue;
 
       if (node.tagName.toLowerCase() === 'br') result.push({ type: 'hardBreak' });
-      else result.push(...inline(node.childNodes as NodeListOf<ChildNode>, marksFor(node, marks)));
+      else result.push(...inline(node.childNodes, marksFor(node, marks)));
     }
   }
 
@@ -63,12 +63,12 @@ function block(node: ChildNode): MarketingContentNode[] {
 
   if (tag === 'ul' || tag === 'ol') return [{ type: tag === 'ul' ? 'bulletList' : 'orderedList', content:
     Array.from(node.children).filter(child => child.tagName.toLowerCase() === 'li').map(child => ({
-      type: 'listItem', content: [{ type: 'paragraph', content: inline(child.childNodes as NodeListOf<ChildNode>) }],
+      type: 'listItem', content: [{ type: 'paragraph', content: inline(child.childNodes) }],
     })) }];
 
-  if (tag === 'h2') return [{ type: 'heading', attrs: { level: 2 }, content: inline(node.childNodes as NodeListOf<ChildNode>) }];
+  if (tag === 'h2') return [{ type: 'heading', attrs: { level: 2 }, content: inline(node.childNodes) }];
 
-  if (tag === 'div' || tag === 'p' || tag === 'h1' || tag === 'h3') return [{ type: 'paragraph', content: inline(node.childNodes as NodeListOf<ChildNode>) }];
+  if (tag === 'div' || tag === 'p' || tag === 'h1' || tag === 'h3') return [{ type: 'paragraph', content: inline(node.childNodes) }];
 
   return [{ type: 'paragraph', content: inline([node]) }];
 }

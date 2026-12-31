@@ -780,7 +780,7 @@ export class ToolsComparePageComponent implements OnInit {
       requestedDirection = sort.direction;
     }
 
-    const direction = (requestedDirection || (active === 'date' ? 'desc' : 'asc')) as Exclude<SortDirection, ''>;
+    const direction: Exclude<SortDirection, ''> = (requestedDirection || (active === 'date' ? 'desc' : 'asc'));
     const previousSort = this.comparisonSort();
     const nextSort: ComparisonSortState = { active, direction };
 
@@ -2295,7 +2295,7 @@ export class ToolsComparePageComponent implements OnInit {
       return null;
     }
 
-    const comparisonEvent = event as ComparisonEventFields;
+    const comparisonEvent: ComparisonEventFields = event;
     const title = comparisonEvent.comparisonTitle || resolveEventDisplayName(event.name, event.startDate) || 'Benchmark comparison';
     const benchmarkResults = event.benchmarkResults || {};
     const savedReportCount = Object.keys(benchmarkResults).length;
@@ -2477,7 +2477,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     const candidates = benchmarkResults.length > 0
       ? benchmarkResults
-      : [event.benchmarkResult as BenchmarkResult | undefined].filter((result): result is BenchmarkResult => !!result);
+      : [event.benchmarkResult].filter((result): result is BenchmarkResult => !!result);
 
     if (candidates.length === 0) {
       return null;
@@ -3133,7 +3133,7 @@ export class ToolsComparePageComponent implements OnInit {
       addDevice(result.testName, { source: 'report' });
     });
 
-    const legacyBenchmarkResult = event.benchmarkResult as BenchmarkResult | undefined;
+    const legacyBenchmarkResult: BenchmarkResult | undefined = event.benchmarkResult;
     addDevice(legacyBenchmarkResult?.referenceName, { source: 'legacy-report' });
     addDevice(legacyBenchmarkResult?.testName, { source: 'legacy-report' });
 

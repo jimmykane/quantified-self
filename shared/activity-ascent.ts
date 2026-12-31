@@ -57,7 +57,7 @@ export interface ActivityElevationUpdate {
 /** Patch summaries in place so an open chart retains its hydrated activities and streams. */
 export function applySavedActivityElevation(event: EventInterface, saved: ActivityElevationUpdate): void {
   const { type, field, DataClass } = activityElevationMetric(saved.metric);
-  const activity = event.getActivities().find(item => item.getID() === saved.activityId) as AscentCorrectedActivity | undefined;
+  const activity: AscentCorrectedActivity | undefined = event.getActivities().find(item => item.getID() === saved.activityId);
 
   if (activity) {
     if (saved.value === null) activity.removeStat(type);

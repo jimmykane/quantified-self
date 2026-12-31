@@ -15,7 +15,7 @@ const {
     const mockOnCall = vi.fn((_options: unknown, handler: unknown) => handler);
 
     // Mock Collection
-    const mockCollection = vi.fn() as any;
+    const mockCollection = vi.fn();
     const mockGetAll = vi.fn();
 
     const mockFirestore = vi.fn(() => ({

@@ -194,10 +194,8 @@ function resolveDate(value: unknown): Date | null {
 }
 
 function resolveNonNegativeStatValue(value: unknown): number | null {
-  const candidate = value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>).value
-      ?? (value as Record<string, unknown>).rawValue
-      ?? (value as Record<string, unknown>)._value
+  const candidate = isRecord(value)
+    ? value.value ?? value.rawValue ?? value._value
     : value;
 
   if (candidate === null || candidate === undefined || candidate === '') {

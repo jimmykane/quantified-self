@@ -369,7 +369,7 @@ async function processSportsLibReparseTaskRequest(
     workerTier: SportsLibReparseWorkerTier,
 ): Promise<void> {
     const startedAtMs = Date.now();
-    const payload = request.data as SportsLibReparseTaskPayload;
+    const payload: SportsLibReparseTaskPayload = request.data;
     const jobId = payload?.jobId;
 
     if (!jobId) {

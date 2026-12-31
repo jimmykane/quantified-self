@@ -1540,7 +1540,7 @@ function observationDatum(
     normalizationStatus = HEALTH_NORMALIZATION_STATUSES.Canonical;
     nativeOnly = false;
   } else {
-    const metricValue = entry as HealthMetricValue;
+    const metricValue: HealthMetricValue = entry;
 
     const canonical = metricValue.normalizationStatus === HEALTH_NORMALIZATION_STATUSES.Canonical
       ? metricValue.canonical

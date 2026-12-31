@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { encodeRoutePolyline5 } from '@sports-alliance/sports-lib';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RoutePreviewThumbnailComponent } from './route-preview-thumbnail.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('RoutePreviewThumbnailComponent', () => {
   let fixture: ComponentFixture<RoutePreviewThumbnailComponent>;
@@ -38,7 +39,7 @@ describe('RoutePreviewThumbnailComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.route-preview-thumbnail')?.getAttribute('aria-label')).toBe('Preview map for Morning Route');
     expect(host.querySelector('.route-preview-thumbnail-line')?.getAttribute('d')).toBe('M 6 50 L 90 6');
     expect(host.querySelector('title')?.textContent).toBe('Main segment');
@@ -50,7 +51,7 @@ describe('RoutePreviewThumbnailComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(component.thumbnail()).toBeNull();
     expect(host.querySelector('.route-preview-thumbnail')?.classList.contains('route-preview-thumbnail--empty')).toBe(true);
     expect(host.querySelector('.route-preview-thumbnail')?.getAttribute('aria-label')).toBe('No preview map available for Old Route');

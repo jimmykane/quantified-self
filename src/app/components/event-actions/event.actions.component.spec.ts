@@ -30,6 +30,7 @@ import { of, Subject } from 'rxjs';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { CalendarDayDetailsNavigationService } from '../../services/calendar-day-details-navigation.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('app/firebase/analytics', () => ({
     Analytics: class { },
@@ -631,7 +632,7 @@ describe('EventActionsComponent', () => {
             component.event.privacy = Privacy.Public;
         }
 
-        const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+        const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(trigger.disabled).toBe(false);
         expect(trigger.querySelector('mat-spinner')).toBeNull();
 
@@ -674,7 +675,7 @@ describe('EventActionsComponent', () => {
         await component.shareEventLink();
         fixture.detectChanges();
 
-        const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+        const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(component.isSharing).toBe(false);
         expect(trigger.disabled).toBe(false);
         expect(trigger.querySelector('mat-spinner')).toBeNull();

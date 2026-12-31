@@ -78,7 +78,7 @@ describe('Stripe Client', () => {
     });
 
     it('should allow injecting a mock instance for testing', async () => {
-        const mockInstance = { mock: true } as unknown as Awaited<ReturnType<typeof getStripe>>;
+        const mockInstance = { mock: true };
         setStripeInstanceForTesting(mockInstance);
 
         const instance = await getStripe();

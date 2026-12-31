@@ -9,6 +9,7 @@ import { Auth } from 'app/firebase/auth';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 
 import { EventTagsBulkDialogComponent } from './event-tags-bulk-dialog.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 function autocompleteEvent(value: string): any {
   return { option: { value } };
@@ -55,7 +56,7 @@ describe('EventTagsBulkDialogComponent', () => {
 
   it('gives one selection feedback on cancel and none while disabled', () => {
     component.isSaving.set(true); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('button[mat-button]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button[mat-button]'), HTMLButtonElement);
     button.click();
     expect(hapticsService.selection).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
@@ -100,7 +101,7 @@ describe('EventTagsBulkDialogComponent', () => {
   });
 
   it('clears the native autocomplete input after selecting a suggestion', () => {
-    const input = fixture.nativeElement.querySelector('input[placeholder="Add tag"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[placeholder="Add tag"]'), HTMLInputElement);
     input.value = 'Race';
 
     component.selectSuggestion('add', autocompleteEvent('Race'));

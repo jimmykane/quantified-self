@@ -81,7 +81,7 @@ describe('authGuard', () => {
         // Expect UrlTree
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/login');
+        expect(result.toString()).toContain('/login');
 
         expect(snackBarSpy.open).toHaveBeenCalledWith('You must login first', undefined, { duration: 2000 });
         expect(authServiceStub.redirectUrl).toBe('/test');

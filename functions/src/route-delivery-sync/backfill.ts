@@ -221,8 +221,8 @@ export const backfillRouteDeliverySyncRoute = onCall({
     }
 
     const payload = request.data as BackfillRouteDeliverySyncRouteRequest;
-    const sourceServiceName = payload?.sourceServiceName as ServiceNames;
-    const destinationServiceName = payload?.destinationServiceName as ServiceNames;
+    const sourceServiceName: ServiceNames = payload?.sourceServiceName;
+    const destinationServiceName: ServiceNames = payload?.destinationServiceName;
     const routeId = getRouteDeliverySyncRouteId(sourceServiceName, destinationServiceName);
 
     if (!routeId) {

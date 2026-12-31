@@ -20,6 +20,7 @@ import { HealthMetricSeriesChartComponent } from '../health/health-metric-series
 import { NoteComparisonSummaryComponent } from '../shared/note-comparison-summary/note-comparison-summary.component';
 import { By } from '@angular/platform-browser';
 import { TimelineNoteComparisonPageComponent } from './timeline-note-comparison-page.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-health-metric-series-chart', standalone: true, template: '' })
 class ChartStub {
@@ -104,7 +105,7 @@ describe('Timeline note comparison page', () => {
     const summary = fixture.debugElement.query(By.directive(NoteComparisonSummaryComponent)).componentInstance as NoteComparisonSummaryComponent;
     expect(summary.rows()).toBe(component.rows()); expect(summary.days()).toBe(14);
     expect(summary.state()).toBe('ready'); expect(summary.headingLevel()).toBe(2);
-    const details = fixture.nativeElement.querySelector('#note-comparison-summary-details') as HTMLElement;
+    const details = requireTestElement(fixture.nativeElement.querySelector('#note-comparison-summary-details'), HTMLElement);
     expect(details.hidden).toBe(true);
     expect(fixture.nativeElement.querySelectorAll('.comparison-change')).toHaveLength(3);
     fixture.nativeElement.querySelector('[aria-controls="note-comparison-summary-details"]').click(); fixture.detectChanges();
@@ -131,7 +132,7 @@ describe('Timeline note comparison page', () => {
   });
   it('discloses its method accessibly through the app Material button pattern', async () => {
     const fixture = TestBed.createComponent(TimelineNoteComparisonPageComponent); await flush(fixture);
-    const button = fixture.nativeElement.querySelector('[aria-controls="comparison-method"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-controls="comparison-method"]'), HTMLButtonElement);
     button.click(); fixture.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.nativeElement.querySelector('#comparison-method').hidden).toBe(false);

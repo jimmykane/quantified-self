@@ -56,6 +56,6 @@ describe('echarts-tooltip-interaction.helper', () => {
     const surface = resolveEChartsMiniChartTooltipSurfaceConfig(chart);
     expect(surface.confine).toBe(false);
     expect(surface.appendTo).toBe(getOrCreateEChartsTooltipHost);
-    expect(surface.position?.([56, 19], undefined, {} as HTMLElement, undefined, { contentSize: [242, 86], viewSize: [106, 38] })).toEqual([-164, 31]);
+    expect(surface.position?.([56, 19], undefined, {}, undefined, { contentSize: [242, 86], viewSize: [106, 38] })).toEqual([-164, 31]);
   });
 });

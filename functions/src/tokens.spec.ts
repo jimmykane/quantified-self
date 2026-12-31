@@ -287,7 +287,7 @@ describe('tokens', () => {
             createToken: vi.fn().mockReturnValue(mockToken),
         };
 
-        (getServiceAdapter as any).mockReturnValue({
+        vi.mocked(getServiceAdapter, { partial: true }).mockReturnValue({
             getOAuth2Client: vi.fn().mockReturnValue(mockOAuthClient),
             tokenCollectionName: 'test-collection',
         });
@@ -888,7 +888,7 @@ describe('tokens', () => {
                     tokenCredentialGeneration: 'generation-2',
                 }),
                 ref: { parent: { parent: { id: 'firebase-user-123' } } },
-            } as any;
+            };
 
             mockToken.expired.mockReturnValueOnce(true).mockReturnValue(false);
             hoisted.persistTokenRefresh.mockResolvedValueOnce({

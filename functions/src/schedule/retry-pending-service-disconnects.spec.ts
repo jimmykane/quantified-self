@@ -204,7 +204,7 @@ describe('retry-pending-service-disconnects', () => {
   });
 
   it('runs OAuth-root reconciliation before provider-backed disconnect work', async () => {
-    await retryPendingServiceDisconnects({} as never);
+    await retryPendingServiceDisconnects({});
 
     expect(hoisted.reconcileExpiredServiceOAuthRoots).toHaveBeenCalledTimes(1);
     expect(hoisted.reconcileExpiredServiceOAuthRoots.mock.invocationCallOrder[0])

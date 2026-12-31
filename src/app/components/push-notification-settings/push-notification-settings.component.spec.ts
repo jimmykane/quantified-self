@@ -213,7 +213,7 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')];
     const rows = fixture.nativeElement.querySelectorAll('.notification-device-row');
 
     expect(fixture.nativeElement.querySelectorAll('app-notification-device-controls [role="status"]')).toHaveLength(1);
@@ -296,7 +296,7 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')];
     buttons.find(button => button.textContent.trim() === 'Retry')!.click();
     await fixture.whenStable();
     expect(push.refreshRegistration).toHaveBeenCalledOnce();
@@ -318,7 +318,7 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')];
     const enable = buttons.find(button => button.textContent.includes('Enable on this device'));
     const disable = buttons.find(button => button.textContent.includes('Disable on this device'));
     expect(enable?.disabled).toBe(false);
@@ -461,7 +461,7 @@ describe('notification Settings', () => {
   it('renders site and current-browser labels with accessible individual controls', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     devices.devices.set([device, { ...device, id: 'beta-id', site: 'Beta', current: false }]); fixture.detectChanges();
-    const rows = [...fixture.nativeElement.querySelectorAll('.notification-device-row')] as HTMLElement[];
+    const rows = [...fixture.nativeElement.querySelectorAll('.notification-device-row')];
     expect(rows).toHaveLength(2); expect(rows[0].textContent).toContain('Production · This browser');
     expect(rows[1].textContent).toContain('Beta'); expect(rows[1].textContent).not.toContain('This browser');
     expect(rows[0].querySelector('button')?.getAttribute('aria-label')).toContain('Chrome on macOS on Production');

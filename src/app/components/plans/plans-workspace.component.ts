@@ -42,7 +42,6 @@ import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import dayjs, { type Dayjs } from 'dayjs';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 import { TrainingWorkoutAddedService } from '../../services/training-workout-added.service';
-import type { AppUserInterface } from '../../models/app-user.interface';
 import { SharedModule } from '../../modules/shared.module';
 import { AppUserService } from '../../services/app.user.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
@@ -299,7 +298,7 @@ export class PlansWorkspaceComponent {
     { value: 'distance', label: 'Distance' },
     { value: 'manual', label: 'Lap button press' },
   ];
-  readonly currentUser = computed(() => this.userService.user() as AppUserInterface | null);
+  readonly currentUser = computed(() => this.userService.user());
   readonly editorIsSwimming = computed(() => isSwimmingWorkoutSportV1(this.editor()?.value.sport));
   readonly editorIsStrength = computed(() => !!this.editor()?.strength || !!this.editor()?.strengthLoading || !!this.editor()?.strengthLoadFailed
     || this.editor()?.value.sport === ActivityTypes.StrengthTraining);
@@ -319,13 +318,13 @@ export class PlansWorkspaceComponent {
   readonly libraryCalendarDate = computed(() => this.routeState().localDate);
   readonly libraryBrowseUrl = computed(() => '/training/plans/library'
     + (this.libraryCalendarDate() ? `?date=${this.libraryCalendarDate()}` : ''));
-  readonly libraryState = toSignal(combineLatest([this.userService.user$, toObservable(this.libraryView), toObservable(this.libraryReload)]).pipe(
+  readonly libraryState = toSignal<LibraryLoadState, LibraryLoadState>(combineLatest([this.userService.user$, toObservable(this.libraryView), toObservable(this.libraryReload)]).pipe(
     switchMap(([user, enabled]) => user?.uid && enabled ? this.libraryService.watch(user.uid).pipe(
-      map(items => ({ status: 'ready', items, message: null } as LibraryLoadState)),
-      startWith({ status: 'loading', items: [], message: null } as LibraryLoadState),
-      catchError(error => of({ status: 'error', items: [], message: errorMessage(error) } as LibraryLoadState)),
-    ) : of({ status: 'ready', items: [], message: null } as LibraryLoadState)),
-  ), { initialValue: { status: 'loading', items: [], message: null } as LibraryLoadState });
+      map((items): LibraryLoadState => ({ status: 'ready', items, message: null })),
+      startWith<LibraryLoadState>({ status: 'loading', items: [], message: null }),
+      catchError(error => of<LibraryLoadState>({ status: 'error', items: [], message: errorMessage(error) })),
+    ) : of<LibraryLoadState>({ status: 'ready', items: [], message: null })),
+  ), { initialValue: { status: 'loading', items: [], message: null } });
   readonly libraryItems = computed(() => this.libraryState().items);
   readonly librarySports = computed(() => [...new Set(this.libraryItems().map(item => item.structure.sport))].sort());
   private readonly libraryPresentations = computed(() => this.libraryItems().map(item => ({
@@ -453,22 +452,22 @@ export class PlansWorkspaceComponent {
       return { day, label: labels[day] };
     });
   });
-  readonly scheduleState = toSignal(this.userService.user$.pipe(
+  readonly scheduleState = toSignal<ScheduleLoadState, ScheduleLoadState>(this.userService.user$.pipe(
     switchMap(user => user?.uid
       ? this.plansService.watchSchedule(user.uid).pipe(
-        map(schedule => schedule.restoreUnavailable
-          ? ({ status: 'loading', schedule: EMPTY_SCHEDULE,
-              message: 'Restoring your training plan…' } as ScheduleLoadState)
-          : ({ status: 'ready', schedule, message: null } as ScheduleLoadState)),
-        startWith({ status: 'loading', schedule: EMPTY_SCHEDULE, message: null } as ScheduleLoadState),
-        catchError(error => of({
+        map((schedule): ScheduleLoadState => schedule.restoreUnavailable
+          ? { status: 'loading', schedule: EMPTY_SCHEDULE,
+              message: 'Restoring your training plan…' }
+          : { status: 'ready', schedule, message: null }),
+        startWith<ScheduleLoadState>({ status: 'loading', schedule: EMPTY_SCHEDULE, message: null }),
+        catchError(error => of<ScheduleLoadState>({
           status: 'error',
           schedule: EMPTY_SCHEDULE,
           message: errorMessage(error),
-        } as ScheduleLoadState)),
+        })),
       )
-      : of({ status: 'ready', schedule: EMPTY_SCHEDULE, message: null } as ScheduleLoadState)),
-  ), { initialValue: { status: 'loading', schedule: EMPTY_SCHEDULE, message: null } as ScheduleLoadState });
+      : of<ScheduleLoadState>({ status: 'ready', schedule: EMPTY_SCHEDULE, message: null })),
+  ), { initialValue: { status: 'loading', schedule: EMPTY_SCHEDULE, message: null } });
   readonly schedule = computed(() => this.scheduleState().schedule);
   readonly completions = toSignal(this.userService.user$.pipe(
     switchMap(user => user?.uid
@@ -2712,10 +2711,10 @@ export class PlansWorkspaceComponent {
 
         if (confirmed && feedbackAllowed()) {
           try {
-            const extendedRequest = {
+            const extendedRequest: MutateTrainingScheduleRequestV1 = {
               ...request,
               operation: { ...request.operation, confirmPlanRangeExtension: true },
-            } as MutateTrainingScheduleRequestV1;
+            };
 
             if (this.generatedSaveRequest?.mutationId === request.mutationId) this.generatedSaveRequest = extendedRequest;
 

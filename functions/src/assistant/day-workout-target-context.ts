@@ -2,7 +2,7 @@ import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { trainingLoadTimeMs } from '../../../shared/training-load-source';
 import { dayWorkoutLocalDate, dayWorkoutTargets, type DayWorkoutControls } from '../../../shared/day-workout';
-import { WORKOUT_POWER_SPORTS, parseWorkoutPowerSettingsV1, sharedWorkoutFtpReference, importedWorkoutFtpReference, workoutFtpFamily, type WorkoutPowerProfileV1, type WorkoutPowerReferenceV1 } from '../../../shared/workout-power-settings';
+import { WORKOUT_POWER_SPORTS, parseWorkoutPowerSettingsV1, sharedWorkoutFtpReference, importedWorkoutFtpReference, workoutFtpFamily, type WorkoutPowerReferenceV1 } from '../../../shared/workout-power-settings';
 import { resolveTrainingDisciplineFromActivityType, type TrainingSportId } from '../../../shared/training-disciplines';
 import { validTrainingLoadPolicy, type TrainingLoadPolicy } from '../../../shared/training-load-policy';
 import type { WorkoutRelativeHeartRateTargetV1, WorkoutTargetV1 } from '../../../shared/planned-workout';
@@ -83,7 +83,7 @@ export async function withWorkoutPowerContext(uid: string, controls: DayWorkoutC
   delete evidence.powerReference;
   delete result.powerReference;
 
-  if (context.adviceOnly || !['auto', 'power'].includes(controls.target) || !WORKOUT_POWER_SPORTS.includes(controls.sport as WorkoutPowerProfileV1['sport'])) return result;
+  if (context.adviceOnly || !['auto', 'power'].includes(controls.target) || !WORKOUT_POWER_SPORTS.includes(controls.sport)) return result;
   let profile: WorkoutPowerReferenceV1 | undefined;
 
   let missing = controls.activityContext === false

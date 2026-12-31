@@ -1,4 +1,4 @@
-import fetch, { Response } from 'node-fetch';
+import fetch from 'node-fetch';
 
 const MAPBOX_FORWARD_GEOCODING_URL =
   'https://api.mapbox.com/search/geocode/v6/forward';
@@ -73,7 +73,7 @@ export interface MapboxForwardGeocoderDependencies {
 
 const defaultDependencies: MapboxForwardGeocoderDependencies = {
   accessToken: () => `${process.env.MAPBOX_ACCESS_TOKEN || ''}`.trim(),
-  fetch: (url, options) => fetch(url, options) as Promise<Response>,
+  fetch: (url, options) => fetch(url, options),
   createAbortController: () => new AbortController(),
   setTimeout,
   clearTimeout,

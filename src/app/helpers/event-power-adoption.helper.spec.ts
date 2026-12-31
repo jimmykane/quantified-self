@@ -31,7 +31,7 @@ function input(xAxisType: XAxisTypes, mode: 'continuous' | 'custom'): BuildEvent
   return { selectedActivities: [activity], allActivities: [activity], xAxisType,
     showAllData: false, dataTypesToUse: [DataPower.type, DataPowerLeft.type, DataPowerRight.type],
     userUnitSettings: getDefaultUserUnitSettings(), lineContinuity: { mode, maxGapSeconds: 1 },
-    eventColorService: { getActivityColor: () => '#123456' } as BuildEventChartPanelsInput['eventColorService'] };
+    eventColorService: { getActivityColor: () => '#123456' } };
 }
 
 describe('power adoption in Event Details', () => {

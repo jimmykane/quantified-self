@@ -536,9 +536,9 @@ export const formatEventLapMetric = (
   }
 
   if (metricType === DataDuration.type) {
-    const duration = stat as DataInterface & {
+    const duration: DataInterface & {
       getStopwatchDisplayValue?: () => string;
-    };
+    } = stat;
 
     if (typeof duration.getStopwatchDisplayValue === 'function') {
       return duration.getStopwatchDisplayValue();

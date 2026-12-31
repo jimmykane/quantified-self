@@ -123,7 +123,7 @@ describe('EventDiveProfileComponent', () => {
       swimPaceUnits: [SwimPaceUnits.MinutesPer100Meter],
       distanceUnits: DistanceUnits.Kilometers,
       startOfTheWeek: 1,
-    } as never);
+    });
   });
 
   it('renders depth through the standard Event Details chart panel', () => {

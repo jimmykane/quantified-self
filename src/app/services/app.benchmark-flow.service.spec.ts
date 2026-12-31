@@ -400,14 +400,14 @@ describe('AppBenchmarkFlowService', () => {
   it('hydrates all streams before generation when requested by an auto-open flow', async () => {
     const originalEvent = createEvent();
     const user = { uid: 'user-1' } as User;
-    const hydratedActivityA = { getID: () => 'a1' } as ActivityInterface;
-    const hydratedActivityB = { getID: () => 'b1' } as ActivityInterface;
+    const hydratedActivityA = { getID: () => 'a1' };
+    const hydratedActivityB = { getID: () => 'b1' };
 
     const hydratedEvent = {
       benchmarkResults: {},
       getActivities: () => [hydratedActivityA, hydratedActivityB],
       getID: () => 'event-1',
-    } as unknown as AppEventInterface;
+    };
 
     const result = createResult();
 
@@ -513,7 +513,7 @@ describe('AppBenchmarkFlowService', () => {
   });
 
   it('opens selection when a benchmark event has more than two activities', async () => {
-    const activityC = { getID: () => 'c1' } as ActivityInterface;
+    const activityC = { getID: () => 'c1' };
 
     const event = {
       benchmarkResults: {},

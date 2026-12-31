@@ -23,6 +23,7 @@ import {
 } from '../../../../helpers/dashboard-special-chart-types';
 import { DASHBOARD_AUTO_TILE_ACTIVITY_CALENDAR_SOURCE } from '../../../../helpers/dashboard-auto-tile.helper';
 import { getDashboardChartCatalog } from '../../../../helpers/dashboard-chart-catalog.helper';
+import { requireTestElement } from '../../../../test-support/dom-elements';
 
 describe('TileChartActionsComponent', () => {
   let component: TileChartActionsComponent;
@@ -106,7 +107,7 @@ describe('TileChartActionsComponent', () => {
   ])('renders type-specific actions for %s and updates when inputs change', async (chartType, label, noun) => {
     expect(hapticsMock.selection).not.toHaveBeenCalled();
     fixture.componentRef.setInput('chartType', chartType); fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     expect(trigger.getAttribute('aria-label')).toBe(`${label} actions`);
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector('[role="menu"]')!;
@@ -160,7 +161,7 @@ describe('TileChartActionsComponent', () => {
     [DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE, 'calendar'],
   ])('includes Remove %s in keyboard navigation and persists it once', async (chartType, noun) => {
     fixture.componentRef.setInput('chartType', chartType); fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
@@ -181,7 +182,7 @@ describe('TileChartActionsComponent', () => {
     ['columns', 'Columns: 1', '2 columns'],
     ['rows', 'Rows: 1', '2 rows'],
   ])('opens %s with arrow keys and saves the selected size once', async (dimension, label, choice) => {
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
@@ -208,7 +209,7 @@ describe('TileChartActionsComponent', () => {
   });
 
   it('opens with one feedback and no temporary global overflow override', async () => {
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.click();
     fixture.detectChanges();
     expect(document.getElementById('panel-fix')).toBeNull();
@@ -271,7 +272,7 @@ describe('TileChartActionsComponent', () => {
     }));
     const save = component.changeTileColumnSize({ value: 2 }).catch(error => error);
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute('aria-busy')).toBe('true');
     expect(trigger.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Saving dashboard changes');
@@ -296,7 +297,7 @@ describe('TileChartActionsComponent', () => {
     const emittedStates: boolean[] = [];
     component.savingChange.subscribe(isSaving => emittedStates.push(isSaving));
 
-    await component.changeTileColumnSize({ value: 2 } as any);
+    await component.changeTileColumnSize({ value: 2 });
 
     expect(emittedStates).toEqual([true, false]);
     expect(userMock.updateUserProperties).toHaveBeenCalledWith(userMock, {
@@ -458,11 +459,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE as any;
+    component.chartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.dismissedCuratedRecoveryNowTile).toBe(true);
     expect(userMock.settings.dashboardSettings.autoTiles.curatedRecoveryNow).toMatchObject({
@@ -493,7 +494,7 @@ describe('TileChartActionsComponent', () => {
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.dismissedCuratedRecoveryNowTile).toBe(true);
     expect(userMock.settings.dashboardSettings.autoTiles.curatedRecoveryNow).toMatchObject({
@@ -518,11 +519,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.sleepTrend).toMatchObject({
       state: 'dismissed',
@@ -547,11 +548,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: TileTypes.Chart },
     ];
-    component.chartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.activityCalendar).toMatchObject({
       state: 'dismissed',
@@ -584,11 +585,11 @@ describe('TileChartActionsComponent', () => {
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
     userMock.updateUserProperties.mockRejectedValueOnce(new Error('network down'));
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await expect(component.deleteTile({} as any)).rejects.toThrow('network down');
+    await expect(component.deleteTile({})).rejects.toThrow('network down');
 
     expect(userMock.settings.dashboardSettings.tiles).toHaveLength(2);
     expect(userMock.settings.dashboardSettings.tiles[0].chartType).toBe(DASHBOARD_SLEEP_TREND_CHART_TYPE);
@@ -606,11 +607,11 @@ describe('TileChartActionsComponent', () => {
       size: { columns: 1, rows: 1 },
       type: 'Chart',
     }];
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
     expect(userMock.settings.dashboardSettings.autoTiles.sleepTrend.state).toBe('dismissed');
     expect(userMock.settings.dashboardSettings.tiles).toHaveLength(0);
     expect(userMock.updateUserProperties).toHaveBeenCalled();
@@ -630,11 +631,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.kpiAcwr).toMatchObject({
       state: 'dismissed',
@@ -658,11 +659,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as any;
+    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.curatedIntensityDistribution).toMatchObject({
       state: 'dismissed',

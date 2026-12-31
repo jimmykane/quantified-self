@@ -110,7 +110,7 @@ describe('event lap table grouping', () => {
     ['empty interval', 600_000, 600_000],
   ])('keeps an uncertain %s separate', (_reason, start, end) => {
     const first = createLap(LapTypes.Manual, 0, 120_000);
-    const final = createLap(LapTypes.session_end, start as number, end as number);
+    const final = createLap(LapTypes.session_end, start, end);
     expect(getEventLapTableGroups(createActivity([first, final]))).toHaveLength(2);
   });
 

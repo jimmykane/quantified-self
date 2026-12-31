@@ -8,6 +8,7 @@ import {
   WorkspaceSectionNavigationComponent,
   type WorkspaceSectionNavigationItem,
 } from './workspace-section-navigation.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('WorkspaceSectionNavigationComponent', () => {
   let component: WorkspaceSectionNavigationComponent;
@@ -75,7 +76,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
     component.sectionSelected.subscribe(selected);
     fixture.detectChanges();
 
-    const section = fixture.nativeElement.querySelector('.workspace-navigation__mobile-tab') as HTMLAnchorElement;
+    const section = requireTestElement(fixture.nativeElement.querySelector('.workspace-navigation__mobile-tab'), HTMLAnchorElement);
     section.click();
 
     expect(selected).toHaveBeenCalledWith('profile');
@@ -122,7 +123,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
       scheduledScroll?.(0);
 
       expect(scrollIntoView).toHaveBeenCalledTimes(2);
-      expect((component as any).mobileSectionTabs.get).toHaveBeenLastCalledWith(1);
+      expect(component['mobileSectionTabs'].get).toHaveBeenLastCalledWith(1);
       expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'center', behavior: 'instant' });
     } finally {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
@@ -149,7 +150,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
   });
 
   it('recalculates overflow affordances when the viewport changes', () => {
-    (component as any).lastVisibleActiveSection = 'appearance';
+    component['lastVisibleActiveSection'] = 'appearance';
     (component as any).mobileNavigation = {
       nativeElement: {
         clientWidth: 300,
@@ -160,7 +161,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
 
     component.handleViewportResize();
 
-    expect((component as any).lastVisibleActiveSection).toBe('');
+    expect(component['lastVisibleActiveSection']).toBe('');
     expect(component.canScrollMobileBackward).toBe(false);
     expect(component.canScrollMobileForward).toBe(true);
   });

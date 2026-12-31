@@ -507,7 +507,7 @@ describe('Assistant MCP session', () => {
       for (const example of ASSISTANT_PROMPT_EXAMPLES) {
         expect(
           example.toolWorkflow.filter(toolName => !productionToolNames.has(
-            toolName as typeof ASSISTANT_MCP_TOOL_NAMES[number],
+            toolName,
           )),
           `published Assistant example ${example.id} has an unavailable workflow`,
         ).toEqual([]);
@@ -516,7 +516,7 @@ describe('Assistant MCP session', () => {
       for (const workflow of ASSISTANT_ANALYTICAL_PROMPT_WORKFLOWS) {
         expect(
           workflow.toolWorkflow.filter(toolName => !productionToolNames.has(
-            toolName as typeof ASSISTANT_MCP_TOOL_NAMES[number],
+            toolName,
           )),
           `analytical Assistant workflow ${workflow.id} has an unavailable tool`,
         ).toEqual([]);

@@ -4,7 +4,6 @@ import { dashboardHealthMetric, dashboardHealthSettings, dashboardHealthPresetId
 import { getDashboardChartCatalog } from '../../helpers/dashboard-chart-catalog.helper';
 import { normalizeDashboardHiddenSections, resolveDashboardTileLaneKey } from '../../helpers/dashboard-tile-section.helper';
 import { HealthMetricQueryService } from '../../services/health-metric-query.service';
-import { AppUserInterface } from '../../models/app-user.interface';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { TimelineNotesWorkspaceComponent } from '../timeline-notes/timeline-notes-workspace.component';
@@ -220,7 +219,7 @@ export class HealthWorkspaceComponent {
     // before Angular has rendered the intervening overview.
     map(metric => ({ metric })),
   ), { initialValue: { metric: this.activatedRoute.snapshot.queryParamMap.get('metric') } });
-  readonly dashboardUser = computed(() => this.userService.user() as AppUserInterface | null);
+  readonly dashboardUser = computed(() => this.userService.user());
   private readonly dashboardRevision = signal(0);
   readonly openingDashboardMetric = signal(false);
   readonly dashboardSeed = computed(() => { this.dashboardRevision();
@@ -554,7 +553,7 @@ export class HealthWorkspaceComponent {
     const selected = this.effectiveProviderFilters();
 
     return selected.length
-      ? this.windowedSleepSessions().filter(session => selected.includes(session.source.provider as HealthProvider))
+      ? this.windowedSleepSessions().filter(session => selected.includes(session.source.provider))
       : this.windowedSleepSessions();
   });
   readonly filteredHealthResult = computed(() => {
@@ -597,7 +596,7 @@ export class HealthWorkspaceComponent {
     const history = isHrv ? this.selectedHrvContextHealthLoad()?.result : null;
 
     return {
-      sessions: providers.length ? sessions.filter(session => providers.includes(session.source.provider as HealthProvider)) : sessions,
+      sessions: providers.length ? sessions.filter(session => providers.includes(session.source.provider)) : sessions,
       observations: [...this.metricProjectionResult().observations,
         ...(history ? filterHealthRangeResultByProviders(history, providers).observations : [])],
     };
@@ -1120,7 +1119,7 @@ export class HealthWorkspaceComponent {
       const metricParam = urlState.metric;
 
       const urlMetric = metricParam !== null && normalizeHealthWorkspaceMetric(metricParam) === metricParam
-        ? metricParam as HealthWorkspaceMetricSelection : null;
+        ? metricParam : null;
 
       const urlMetricChanged = urlState !== this.workspaceUrlState;
       this.workspaceUrlState = urlState;

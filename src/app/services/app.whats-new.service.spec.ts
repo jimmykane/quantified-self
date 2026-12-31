@@ -478,14 +478,14 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should not mark changelogs before account creation as unread for first-time users', () => {
-        const mockPost = {
+        const mockPost: ChangelogPost = {
             id: '1',
             title: 'Release 1.0',
             description: 'First release',
             date: new Date('2026-01-10T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 
@@ -500,14 +500,14 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should still mark changelogs after account creation as unread for first-time users', () => {
-        const mockPost = {
+        const mockPost: ChangelogPost = {
             id: '1',
             title: 'Release 1.1',
             description: 'New feature',
             date: new Date('2026-03-01T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 
@@ -522,23 +522,23 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should prefer an explicit lastSeenChangelogDate over creationDate', () => {
-        const olderPost = {
+        const olderPost: ChangelogPost = {
             id: '1',
             title: 'Release 1.1',
             description: 'Older release',
             date: new Date('2026-03-01T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
-        const newerPost = {
+        const newerPost: ChangelogPost = {
             id: '2',
             title: 'Release 1.2',
             description: 'Newer release',
             date: new Date('2026-03-10T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 
@@ -558,23 +558,23 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should fall back to creationDate when stored lastSeenChangelogDate is invalid', () => {
-        const beforeCreationPost = {
+        const beforeCreationPost: ChangelogPost = {
             id: '1',
             title: 'Release 1.0',
             description: 'Before signup',
             date: new Date('2026-01-15T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
-        const afterCreationPost = {
+        const afterCreationPost: ChangelogPost = {
             id: '2',
             title: 'Release 1.1',
             description: 'After signup',
             date: new Date('2026-02-15T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 
@@ -594,23 +594,23 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should fall back to a Firestore Timestamp creationDate when no lastSeenChangelogDate exists', () => {
-        const beforeCreationPost = {
+        const beforeCreationPost: ChangelogPost = {
             id: '1',
             title: 'Release 1.0',
             description: 'Before signup',
             date: new Date('2026-01-15T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
-        const afterCreationPost = {
+        const afterCreationPost: ChangelogPost = {
             id: '2',
             title: 'Release 1.1',
             description: 'After signup',
             date: new Date('2026-02-15T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 
@@ -626,32 +626,32 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should evaluate multiple changelogs consistently against the explicit lastSeenChangelogDate', () => {
-        const seenPost = {
+        const seenPost: ChangelogPost = {
             id: '1',
             title: 'Release 1.0',
             description: 'Already seen',
             date: new Date('2026-02-01T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
-        const firstUnreadPost = {
+        const firstUnreadPost: ChangelogPost = {
             id: '2',
             title: 'Release 1.1',
             description: 'Unread',
             date: new Date('2026-02-20T00:00:00Z'),
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
-        const secondUnreadPost = {
+        const secondUnreadPost: ChangelogPost = {
             id: '3',
             title: 'Release 1.2',
             description: 'Unread',
             date: new Date('2026-03-01T00:00:00Z'),
             published: true,
             type: 'major'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 
@@ -672,7 +672,7 @@ describe('AppWhatsNewService', () => {
     });
 
     it('should treat plain Firestore timestamp-like changelog dates as unread when newer than last seen', () => {
-        const timestampLikePost = {
+        const timestampLikePost: ChangelogPost = {
             id: '1',
             title: 'Release 1.3',
             description: 'Timestamp-like payload',
@@ -682,7 +682,7 @@ describe('AppWhatsNewService', () => {
             },
             published: true,
             type: 'minor'
-        } as ChangelogPost;
+        };
 
         service = TestBed.inject(AppWhatsNewService);
 

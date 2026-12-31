@@ -572,7 +572,7 @@ describe('AppUserUtilities', () => {
             expect((routeMapTile as any).mapSource).toBe('routes');
             expect((routeMapTile as any).eventFilters).toBeUndefined();
             expect((routeMapTile as any).showRouteEndpointMarkers).toBe(true);
-            expect((routeMapTile as any).size).toEqual({ columns: 2, rows: 1 });
+            expect(routeMapTile.size).toEqual({ columns: 2, rows: 1 });
         });
 
         it('should compact generated dashboard map tiles to one row', () => {
@@ -610,8 +610,8 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             const [eventMapTile, routeMapTile] = settings.dashboardSettings?.tiles || [];
 
-            expect((eventMapTile as any).size).toEqual({ columns: 1, rows: 1 });
-            expect((routeMapTile as any).size).toEqual({ columns: 2, rows: 1 });
+            expect(eventMapTile.size).toEqual({ columns: 1, rows: 1 });
+            expect(routeMapTile.size).toEqual({ columns: 2, rows: 1 });
         });
 
         it('should preserve non-generated dashboard map tile sizes', () => {
@@ -649,8 +649,8 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             const [routeMapTile, eventMapTile] = settings.dashboardSettings?.tiles || [];
 
-            expect((routeMapTile as any).size).toEqual({ columns: 3, rows: 2 });
-            expect((eventMapTile as any).size).toEqual({ columns: 3, rows: 2 });
+            expect(routeMapTile.size).toEqual({ columns: 3, rows: 2 });
+            expect(eventMapTile.size).toEqual({ columns: 3, rows: 2 });
         });
 
         it('should preserve explicit route endpoint marker preferences and drop them from event maps', () => {
@@ -691,7 +691,7 @@ describe('AppUserUtilities', () => {
             const [routesMap, eventsMap] = settings.dashboardSettings?.tiles || [];
 
             expect((routesMap as any).showRouteEndpointMarkers).toBe(false);
-            expect((routesMap as any).size).toEqual({ columns: 2, rows: 1 });
+            expect(routesMap.size).toEqual({ columns: 2, rows: 1 });
             expect((eventsMap as any).showRouteEndpointMarkers).toBeUndefined();
         });
 
@@ -791,7 +791,7 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             const [missingFiltersTile, savedFiltersTile, emptyRunningFiltersTile] = settings.dashboardSettings?.tiles || [];
 
-            expect((missingFiltersTile as any).name).toBe('Cycling Power Curve');
+            expect(missingFiltersTile.name).toBe('Cycling Power Curve');
             expect((missingFiltersTile as any).eventFilters).toEqual({
                 range: '1y',
                 activityTypes: getDashboardPowerCurveActivityTypes('cycling')

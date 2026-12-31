@@ -72,7 +72,7 @@ describe('onboardingGuard', () => {
             ? { status: 'ready', uid: user.uid, profileExists: true }
             : { status: 'signed-out' });
 
-        return TestBed.runInInjectionContext(() => onboardingGuard({} as any, segments));
+        return TestBed.runInInjectionContext(() => onboardingGuard({}, segments));
     };
 
     it('should allow access if user has accepted policies and has paid access', async () => {
@@ -223,7 +223,7 @@ describe('onboardingGuard', () => {
         const results: unknown[] = [];
 
         const guardResult = TestBed.runInInjectionContext(() => onboardingGuard(
-            {} as any,
+            {},
             [{ path: 'dashboard' }] as any
         ));
 
@@ -261,7 +261,7 @@ describe('onboardingGuard', () => {
         const results: unknown[] = [];
 
         const guardResult = TestBed.runInInjectionContext(() => onboardingGuard(
-            {} as any,
+            {},
             [{ path: 'dashboard' }] as any
         ));
 

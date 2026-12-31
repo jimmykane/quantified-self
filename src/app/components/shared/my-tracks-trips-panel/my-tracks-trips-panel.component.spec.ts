@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MaterialModule } from '../../../modules/material.module';
 import { PeekPanelComponent } from '../peek-panel/peek-panel.component';
 import { MyTracksTripsPanelComponent, type MyTracksTripPanelItem } from './my-tracks-trips-panel.component';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('MyTracksTripsPanelComponent', () => {
   let fixture: ComponentFixture<MyTracksTripsPanelComponent>;
@@ -71,10 +72,10 @@ describe('MyTracksTripsPanelComponent', () => {
     const buttons = fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>;
     buttons[1]?.click();
     buttons[0]?.click();
-    (fixture.nativeElement.querySelector(
+    optionalTestElement(fixture.nativeElement.querySelector(
       'button[aria-label="Showing newest trips first. Show oldest trips first."]',
-    ) as HTMLButtonElement)?.click();
-    (fixture.nativeElement.querySelector('.peek-toggle') as HTMLButtonElement)?.click();
+    ), HTMLButtonElement)?.click();
+    optionalTestElement(fixture.nativeElement.querySelector('.peek-toggle'), HTMLButtonElement)?.click();
 
     expect(tripSelected).toHaveBeenCalledWith(trip);
     expect(homeSelected).toHaveBeenCalledTimes(1);
@@ -94,7 +95,7 @@ describe('MyTracksTripsPanelComponent', () => {
     });
     fixture.detectChanges();
 
-    const homeButton = fixture.nativeElement.querySelector('.detected-home-button') as HTMLButtonElement;
+    const homeButton = requireTestElement(fixture.nativeElement.querySelector('.detected-home-button'), HTMLButtonElement);
     expect(homeButton.textContent).toContain('1 activity used');
   });
 });

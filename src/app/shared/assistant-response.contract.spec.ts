@@ -56,7 +56,7 @@ describe('complete first-party workout review boundary', () => {
   it('enforces the total byte budget without silently omitting definitions', () => {
     const review = workoutReviewFixture();
     review.before!.structure.nodes = Array.from({ length: 100 }, (_, index) => ({ kind: 'step', id: `step-${index}`, purpose: 'work',
-      ending: { kind: 'time', seconds: 75 }, targets: [], note: 'x'.repeat(500) })) as never;
+      ending: { kind: 'time', seconds: 75 }, targets: [], note: 'x'.repeat(500) }));
     review.after = structuredClone(review.before);
     const reviews = Array.from({ length: 4 }, (_, index) => ({ ...review, index }));
     expect(isAssistantTrainingProposal({ ...preview, changes: reviews.map(({ index }) => ({ ...preview.changes[0], index })), workoutReviews: reviews })).toBe(false);

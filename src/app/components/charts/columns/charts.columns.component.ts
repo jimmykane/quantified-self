@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import type { EChartsType } from 'echarts/core';
 import {
-  ActivityTypes,
   ActivityTypesHelper,
   ChartDataCategoryTypes,
   ChartDataValueTypes,
@@ -280,7 +279,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const segmentedDataSeries = useDateActivitySegmentation
       ? this.buildDateActivitySeries(
         dateActivitySegmentation,
-        dateActivityColorMap as Map<string, string>,
+        dateActivityColorMap,
         isCompactLayout
       )
       : [this.buildBarSeries(
@@ -734,7 +733,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
   private getPointColor(point: DashboardCartesianPoint, index: number): string {
     if (this.chartDataCategoryType === ChartDataCategoryTypes.ActivityType) {
       if (point.activityType) {
-        return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType as ActivityTypes);
+        return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType);
       }
 
       return this.dateTypePalette[index % this.dateTypePalette.length];

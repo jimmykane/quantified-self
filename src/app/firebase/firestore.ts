@@ -327,7 +327,7 @@ export function docData<T = DocumentData>(
         return;
       }
 
-      const value = withOptionalID(snapshot.data() as T, snapshot.id, options);
+      const value = withOptionalID(snapshot.data(), snapshot.id, options);
       runInAngularZone(zone, () => subscriber.next(value));
     };
 

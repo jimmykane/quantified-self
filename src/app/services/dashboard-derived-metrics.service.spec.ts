@@ -532,7 +532,7 @@ describe('DashboardDerivedMetricsService', () => {
 
     expect(state.trainingCapacityStatus).toBe('ready');
     expect(state.trainingCapacity?.disciplines.map(item => item.discipline)).toEqual(['running', 'cycling']);
-    expect((service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingCapacity, {
+    expect(service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingCapacity, {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
       payload: { ...validPayload, disciplines: validPayload.disciplines.slice(0, 1) },
@@ -633,7 +633,7 @@ describe('DashboardDerivedMetricsService', () => {
 
     expect(state.trainingPowerSystemsStatus).toBe('ready');
     expect(state.trainingPowerSystems?.activityTypes[0].activityType).toBe('Rowing');
-    expect((service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingPowerSystems, {
+    expect(service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingPowerSystems, {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
       payload: {
@@ -684,7 +684,7 @@ describe('DashboardDerivedMetricsService', () => {
 
     expect(state.trainingSwimPerformanceStatus).toBe('ready');
     expect(state.trainingSwimPerformance?.weeks).toHaveLength(24);
-    expect((service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingSwimPerformance, {
+    expect(service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingSwimPerformance, {
       status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
       payload: { ...validPayload, weeks: validPayload.weeks.slice(0, 23) },
     })).toBe('stale');
@@ -696,7 +696,7 @@ describe('DashboardDerivedMetricsService', () => {
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 3, 28, 12, 0, 0)));
 
-      const status = (service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingBuildComparison, {
+      const status = service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingBuildComparison, {
         status: 'ready',
         schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
         payload: {
@@ -720,7 +720,7 @@ describe('DashboardDerivedMetricsService', () => {
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 6, 13, 12, 0, 0)));
 
-      const status = (service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingBuildComparison, {
+      const status = service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingBuildComparison, {
         status: 'ready',
         schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
         payload: {
@@ -744,7 +744,7 @@ describe('DashboardDerivedMetricsService', () => {
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 6, 13, 12, 0, 0)));
 
-      const status = (service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingBuildComparison, {
+      const status = service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingBuildComparison, {
         status: 'ready',
         schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
         payload: {

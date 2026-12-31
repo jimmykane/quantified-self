@@ -63,6 +63,7 @@ import { PerformanceCurveDataService } from '../../services/performance-curve-da
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { TrainingImpactService, type TrainingImpactSnapshotState } from '../../services/training-impact.service';
 import type { AppEventInterface, BenchmarkResult } from '@shared/app-event.interface';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('../../helpers/intensity-zones-chart-data-helper', () => ({
     shouldRenderIntensityZonesChart: vi.fn(),
@@ -459,7 +460,7 @@ describe('EventCardComponent', () => {
         expect(component.isOwner()).toBe(true);
         expect(component.trainingImpact()?.availability).toBe('missing-tss');
         expect(mockTrainingImpactService.watch).toHaveBeenCalledWith('testUser', [component.event()]);
-        const impact = fixture.nativeElement.querySelector('app-training-impact') as HTMLElement;
+        const impact = requireTestElement(fixture.nativeElement.querySelector('app-training-impact'), HTMLElement);
         expect(impact.hasAttribute('after-summary')).toBe(true);
         expect(impact.getAttribute('variant')).toBe('strip');
         expect(impact.hasAttribute('after-stats')).toBe(false);
@@ -477,7 +478,7 @@ describe('EventCardComponent', () => {
         const initialComponent = initialFixture.componentInstance;
         initialComponent.currentUser.set(mockUser);
         initialComponent.targetUserID.set(mockUser.uid);
-        initialComponent.event.set(mockEvent as AppEventInterface);
+        initialComponent.event.set(mockEvent);
 
         expect(initialComponent.trainingImpact()).toMatchObject({
             availability: 'updating', message: 'Updating Training impact…', impact: null,
@@ -488,7 +489,7 @@ describe('EventCardComponent', () => {
     it('keeps owner hydration in updating and removes impact immediately when ownership changes', () => {
         const snapshots$ = new Subject<TrainingImpactSnapshotState>();
         mockTrainingImpactService.watch.mockReturnValueOnce(snapshots$.asObservable());
-        component.event.set(createEvent('loading', []) as AppEventInterface);
+        component.event.set(createEvent('loading', []));
         fixture.detectChanges();
         snapshots$.next({ status: 'private', formPoints: null });
         fixture.detectChanges();
@@ -532,7 +533,7 @@ describe('EventCardComponent', () => {
             getStat: type => type === DataRRRMSSD.type ? new DataRRRMSSD(12) : null,
         };
 
-        component.event.set({ ...mockEvent, ...classification, getActivities: () => [activity] } as AppEventInterface);
+        component.event.set({ ...mockEvent, ...classification, getActivities: () => [activity] });
         component.selectedActivitiesInstant.set([activity]);
         component.selectedActivitiesDebounced.set([activity]);
         fixture.detectChanges();
@@ -551,7 +552,7 @@ describe('EventCardComponent', () => {
 
     it.each([{ isMerge: false }, { isMerge: true, mergeType: 'multi' }])('shows HRV, performance charts, and Training impact for ordinary and sequential events %j', classification => {
         mockTrainingImpactService.watch.mockClear();
-        component.event.set({ ...mockEvent, ...classification } as AppEventInterface);
+        component.event.set({ ...mockEvent, ...classification });
         mockedShouldRenderIntensityZonesChart.mockReturnValue(true);
         component.selectedActivitiesInstant.set([{
             ...mockActivity, getStat: type => type === DataRRRMSSD.type ? new DataRRRMSSD(12) : null,
@@ -613,7 +614,7 @@ describe('EventCardComponent', () => {
             new Stream(DataLatitudeDegrees.type, [60, 60.001, 60.002]),
             new Stream(DataLongitudeDegrees.type, [24, 24.001, 24.002]),
         ]);
-        component.event.set(createEvent('evt1', [activity]) as AppEventInterface);
+        component.event.set(createEvent('evt1', [activity]));
         component.selectedActivitiesInstant.set([activity]);
         component.selectedActivitiesDebounced.set([activity]);
         fixture.detectChanges();
@@ -744,7 +745,7 @@ describe('EventCardComponent', () => {
         const activityA = createActivity('act-a');
         const activityB = createActivity('act-b');
         const initialEvent = createEvent('evt1', [activityA, activityB], 'Initial Multi Event');
-        component.event.set(initialEvent as any);
+        component.event.set(initialEvent);
         component.selectedActivitiesInstant.set([activityB]);
         component.selectedActivitiesDebounced.set([activityB]);
 
@@ -871,7 +872,7 @@ describe('EventCardComponent', () => {
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeData$.next({
             event: {
@@ -912,7 +913,7 @@ describe('EventCardComponent', () => {
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeUserID = 'ownerUser';
 
@@ -954,7 +955,7 @@ describe('EventCardComponent', () => {
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeUserID = 'testUser';
 
@@ -1146,7 +1147,7 @@ describe('EventCardComponent', () => {
 
         fixture.detectChanges();
 
-        const chartTags = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(
+        const chartTags = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll(
             'app-event-dive-profile, app-event-performance-charts, app-event-card-chart',
         )).map((element) => element.tagName.toLowerCase());
 
@@ -1324,7 +1325,7 @@ describe('EventCardComponent', () => {
         });
 
         it('separates Jumps from Laps without leaving a divider when no jumps are selected', () => {
-            const divider = fixture.nativeElement.querySelector('.event-jumps-divider') as HTMLElement;
+            const divider = requireTestElement(fixture.nativeElement.querySelector('.event-jumps-divider'), HTMLElement);
             expect(divider.previousElementSibling?.tagName).toBe('APP-EVENT-CARD-LAPS');
             expect(divider.nextElementSibling?.tagName).toBe('APP-EVENT-CARD-JUMPS');
 
@@ -1392,7 +1393,7 @@ describe('EventCardComponent', () => {
                     endDate: new Date(600_000),
                     getDuration: () => new DataDuration(600),
                 }],
-            } as unknown as ActivityInterface;
+            };
 
             const sessionEndOnlyEvent = {
                 ...eventWithData,

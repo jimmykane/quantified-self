@@ -16,7 +16,7 @@ interface State { attempts: number[]; incidents: Partial<Record<ConnectionServic
   pending?: Batch; dueAt?: number; lastClaimId?: string; }
 
 function readState(value: Partial<State> | undefined): State {
-  const state = { attempts: [], incidents: {}, ...value } as State;
+  const state: State = { attempts: [], incidents: {}, ...value };
 
   if (!Array.isArray(state.attempts) || state.attempts.length > CONNECTION_PUSH.dailyLimit || !state.attempts.every(Number.isFinite)
     || !state.incidents || typeof state.incidents !== 'object' || Object.entries(state.incidents).some(([key, receipt]) =>

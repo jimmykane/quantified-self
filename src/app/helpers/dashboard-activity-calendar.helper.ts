@@ -1,7 +1,6 @@
 import {
   ChartDataCategoryTypes,
   ChartDataValueTypes,
-  ChartTypes,
   DataDuration,
   TileTypes,
   TimeIntervals,
@@ -19,7 +18,7 @@ export function buildDashboardActivityCalendarTile(
     type: TileTypes.Chart,
     order,
     size,
-    chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as unknown as ChartTypes,
+    chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
     dataType: DataDuration.type,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,

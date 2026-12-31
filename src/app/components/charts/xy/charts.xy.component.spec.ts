@@ -87,7 +87,7 @@ describe('ChartsXYComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockLoader = {
@@ -297,7 +297,7 @@ describe('ChartsXYComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -324,7 +324,7 @@ describe('ChartsXYComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -332,7 +332,7 @@ describe('ChartsXYComponent', () => {
     expect(option.yAxis.axisLabel.formatter(10000)).toBe(formatDashboardAxisNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
       option.yAxis.max,
     ));
@@ -429,7 +429,7 @@ describe('ChartsXYComponent', () => {
       dispatchEvent: vi.fn(),
     }));
 
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+    window.matchMedia = matchMediaSpy;
 
     try {
       component.chartDataCategoryType = ChartDataCategoryTypes.DateType;

@@ -40,7 +40,7 @@ export function parseCOROSCalendarDate(value: unknown): Date | null {
     return null;
   }
 
-  const parsed = value instanceof Date ? value : new Date(value as string | number);
+  const parsed = value instanceof Date ? value : new Date(value);
 
   if (!Number.isFinite(parsed.getTime())) {
     return null;

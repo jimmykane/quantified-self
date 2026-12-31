@@ -34,6 +34,7 @@ import { APP_STORAGE } from '../../services/storage/app.storage.token';
 import { MemoryStorage } from '../../services/storage/memory.storage';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import type { ConnectionHistoryStatus, ConnectionHistoryStatusProjection, HistoryResource } from '@shared/connection-history';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 function historyStatus(status: ConnectionHistoryStatus, resources: HistoryResource[] = ['sleep']): ConnectionHistoryStatusProjection {
     return {
@@ -331,9 +332,9 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const projectedSearch = fixture.nativeElement.querySelector(
+        const projectedSearch = optionalTestElement(fixture.nativeElement.querySelector(
             'app-event-table app-event-search[event-table-filters].table-toolbar-layout.compact-filter-layout'
-        ) as HTMLElement;
+        ), HTMLElement);
 
         expect(projectedSearch).toBeTruthy();
         const emptyAction = fixture.nativeElement.querySelector('app-event-table [event-table-empty-action]');
@@ -362,8 +363,8 @@ describe('DashboardComponent', () => {
 
         fixture.detectChanges();
 
-        const summaries = fixture.nativeElement.querySelector('app-summaries') as HTMLElement;
-        const eventTable = fixture.nativeElement.querySelector('app-event-table') as HTMLElement;
+        const summaries = requireTestElement(fixture.nativeElement.querySelector('app-summaries'), HTMLElement);
+        const eventTable = optionalTestElement(fixture.nativeElement.querySelector('app-event-table'), HTMLElement);
         const template = readFileSync(resolve(process.cwd(), 'src/app/components/dashboard/dashboard.component.html'), 'utf8');
 
         expect(summaries).toBeTruthy();
@@ -531,8 +532,8 @@ describe('DashboardComponent', () => {
         expect(component.showNoActivityDashboardState).toBe(true);
         expect(text).toContain('No activities yet');
         expect(text).toContain('Connect a service or upload an activity.');
-        const emptyState = fixture.nativeElement.querySelector('.dashboard-no-activity') as HTMLElement;
-        const actionPrompts = fixture.nativeElement.querySelector('app-dashboard-action-prompts') as HTMLElement;
+        const emptyState = requireTestElement(fixture.nativeElement.querySelector('.dashboard-no-activity'), HTMLElement);
+        const actionPrompts = optionalTestElement(fixture.nativeElement.querySelector('app-dashboard-action-prompts'), HTMLElement);
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'unitSetup')).toBe(false);
         expect(emptyState.compareDocumentPosition(actionPrompts) & Node.DOCUMENT_POSITION_FOLLOWING)
             .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -620,8 +621,8 @@ describe('DashboardComponent', () => {
         mockUser.stripeRole = 'free';
         mockUser.settings.appSettings = {};
         component.user = mockUser;
-        (component as any).uploadedActivityCount = 0;
-        (component as any).syncDashboardActionPromptState();
+        component['uploadedActivityCount'] = 0;
+        component['syncDashboardActionPromptState']();
 
         await component.dismissFirstActivityUploadPrompt();
 
@@ -885,14 +886,14 @@ describe('DashboardComponent', () => {
                 [ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp]: { enabled: false },
             },
         };
-        (component as any).user = mockUser;
+        component.user = mockUser;
         (component as any).activityServiceConnectionState = {
             [ServiceNames.GarminAPI]: true,
             [ServiceNames.SuuntoApp]: true,
             [ServiceNames.COROSAPI]: true,
         };
         mockUserService.updateActivitySyncRouteSettings.mockImplementation(async (user: AppUserInterface, routeSettings: Record<string, boolean>) => {
-            user.settings = user.settings || {} as any;
+            user.settings = user.settings || {};
             user.settings.serviceSyncSettings = user.settings.serviceSyncSettings || {};
             user.settings.serviceSyncSettings.activitySyncRoutes = {
                 ...(user.settings.serviceSyncSettings.activitySyncRoutes || {}),
@@ -902,7 +903,7 @@ describe('DashboardComponent', () => {
             });
         });
 
-        (component as any).syncDashboardActionPromptState();
+        component['syncDashboardActionPromptState']();
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'enableActivityAutoSync')).toBe(true);
 
         await component.enableActivityAutoSyncPrompt();
@@ -930,7 +931,7 @@ describe('DashboardComponent', () => {
             [ServiceNames.SuuntoApp]: true,
             [ServiceNames.COROSAPI]: false,
         };
-        (component as any).syncDashboardActionPromptState();
+        component['syncDashboardActionPromptState']();
 
         await component.dismissActivityAutoSyncPrompt();
 
@@ -1073,19 +1074,19 @@ describe('DashboardComponent', () => {
             [ServiceNames.SuuntoApp]: false,
             [ServiceNames.COROSAPI]: false,
         };
-        (component as any).garminSleepSyncStateLoaded = true;
-        (component as any).garminSleepBackfillPermissionsLoaded = true;
-        (component as any).hasGarminSleepBackfillPermissions = true;
-        (component as any).garminConnectionHistoryLoaded = true;
-        (component as any).analyticsService.logEvent = vi.fn();
-        (component as any).syncDashboardActionPromptState();
+        component['garminSleepSyncStateLoaded'] = true;
+        component['garminSleepBackfillPermissionsLoaded'] = true;
+        component['hasGarminSleepBackfillPermissions'] = true;
+        component['garminConnectionHistoryLoaded'] = true;
+        component['analyticsService'].logEvent = vi.fn();
+        component['syncDashboardActionPromptState']();
 
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'backfillGarminSleep')).toBe(true);
 
         await component.backfillGarminSleepPrompt();
 
         expect(mockUserService.backfillGarminHealthForCurrentUser).toHaveBeenCalled();
-        expect((component as any).analyticsService.logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
+        expect(component['analyticsService'].logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
             method: ServiceNames.GarminAPI,
             source: 'dashboard_prompt',
         });
@@ -1106,11 +1107,11 @@ describe('DashboardComponent', () => {
             [ServiceNames.SuuntoApp]: false,
             [ServiceNames.COROSAPI]: false,
         };
-        (component as any).garminSleepSyncStateLoaded = true;
-        (component as any).garminSleepBackfillPermissionsLoaded = true;
-        (component as any).hasGarminSleepBackfillPermissions = true;
-        (component as any).garminConnectionHistoryLoaded = true;
-        (component as any).syncDashboardActionPromptState();
+        component['garminSleepSyncStateLoaded'] = true;
+        component['garminSleepBackfillPermissionsLoaded'] = true;
+        component['hasGarminSleepBackfillPermissions'] = true;
+        component['garminConnectionHistoryLoaded'] = true;
+        component['syncDashboardActionPromptState']();
 
         await component.dismissGarminSleepBackfillPrompt();
 
@@ -1174,8 +1175,8 @@ describe('DashboardComponent', () => {
     it('hides first activity upload prompt after a successful upload completes', async () => {
         mockUser.stripeRole = 'free';
         component.user = mockUser;
-        (component as any).uploadedActivityCount = 0;
-        (component as any).syncDashboardActionPromptState();
+        component['uploadedActivityCount'] = 0;
+        component['syncDashboardActionPromptState']();
 
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'firstActivityUpload')).toBe(true);
 
@@ -1190,8 +1191,8 @@ describe('DashboardComponent', () => {
     it('hides the no-activity dashboard state after a successful upload completes', () => {
         component.user = mockUser;
         component.isInitialized = true;
-        (component as any).hasAnyActivity = false;
-        (component as any).syncDashboardActionPromptState();
+        component['hasAnyActivity'] = false;
+        component['syncDashboardActionPromptState']();
 
         expect(component.showNoActivityDashboardState).toBe(true);
 
@@ -1226,8 +1227,8 @@ describe('DashboardComponent', () => {
         mockUser.stripeRole = 'pro';
         mockUser.settings.appSettings = {};
         component.user = mockUser;
-        (component as any).hasActivityServiceConnection = false;
-        (component as any).syncDashboardActionPromptState();
+        component.hasActivityServiceConnection = false;
+        component['syncDashboardActionPromptState']();
 
         await component.dismissConnectActivityServicePrompt();
 
@@ -1273,11 +1274,11 @@ describe('DashboardComponent', () => {
         mockUser.stripeRole = 'pro';
         mockUser.settings.appSettings = {};
         component.user = mockUser;
-        (component as any).suuntoConnectionView = buildSuuntoServiceConnectionViewModel({
+        component['suuntoConnectionView'] = buildSuuntoServiceConnectionViewModel({
             hasToken: false,
             serviceMeta: { connectionState: 'reconnect_required' } as any,
         });
-        (component as any).syncDashboardActionPromptState();
+        component['syncDashboardActionPromptState']();
 
         await component.dismissReconnectSuuntoServicePrompt();
 
@@ -1327,7 +1328,7 @@ describe('DashboardComponent', () => {
     it('starts the Suunto reconnect flow from the dashboard prompt', async () => {
         mockUser.stripeRole = 'pro';
         component.user = mockUser;
-        const windowService = TestBed.inject(AppWindowService) as any;
+        const windowService = TestBed.inject(AppWindowService);
 
         await component.reconnectSuuntoServicePrompt();
 
@@ -1515,7 +1516,7 @@ describe('DashboardComponent', () => {
         }
 
         const date1 = new Date(2024, 1, 1);
-        const event1 = new MockEvent('e1', 'Original Name', date1) as any;
+        const event1 = new MockEvent('e1', 'Original Name', date1);
 
         const eventsSubject = new BehaviorSubject([event1]);
         mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
@@ -1527,7 +1528,7 @@ describe('DashboardComponent', () => {
 
         // 1. Update with same data (should not trigger change if we were strictly checking, 
         // but here we check if it updates the property if we were to just re-assign)
-        const event1Same = new MockEvent('e1', 'Original Name', date1) as any;
+        const event1Same = new MockEvent('e1', 'Original Name', date1);
         eventsSubject.next([event1Same]);
         fixture.detectChanges();
         // Since they are "equal" by our logic, component.events shouldn't change reference 
@@ -1535,14 +1536,14 @@ describe('DashboardComponent', () => {
         // subscribe block from running.
 
         // 2. Update name
-        const event1Renamed = new MockEvent('e1', 'New Name', date1) as any;
+        const event1Renamed = new MockEvent('e1', 'New Name', date1);
         eventsSubject.next([event1Renamed]);
         fixture.detectChanges();
         expect(component.events[0].name).toBe('New Name');
 
         // 3. Update date
         const date2 = new Date(2024, 1, 2);
-        const event1NewDate = new MockEvent('e1', 'New Name', date2) as any;
+        const event1NewDate = new MockEvent('e1', 'New Name', date2);
         eventsSubject.next([event1NewDate]);
         fixture.detectChanges();
         expect(component.events[0].startDate.getTime()).toBe(date2.getTime());
@@ -1557,7 +1558,7 @@ describe('DashboardComponent', () => {
             getID: () => 'event-1', name: 'Run', startDate: new Date(1000), tags: ['Recovery'],
         } as any;
 
-        expect((component as any).buildEventsIdentityKey([previous])).not.toBe((component as any).buildEventsIdentityKey([current]));
+        expect(component['buildEventsIdentityKey']([previous])).not.toBe(component['buildEventsIdentityKey']([current]));
     });
 
     it('applies metric-only source updates and in-place summary revisions while reusing unchanged emissions', async () => {
@@ -1604,7 +1605,7 @@ describe('DashboardComponent', () => {
     it('should restore previous state when persisting dashboard search fails', async () => {
         const previousStartDate = new Date('2025-01-01T00:00:00.000Z');
         const previousEndDate = new Date('2025-01-31T23:59:59.000Z');
-        const previousActivityTypes = ['running'] as any;
+        const previousActivityTypes = ['running'];
 
         const userForSearch = {
             ...mockUser,
@@ -1703,7 +1704,7 @@ describe('DashboardComponent', () => {
     });
 
     it('should re-run manual search when submitting identical filters twice', async () => {
-        const eventsSubject = new BehaviorSubject([{ id: 'event1' }] as any);
+        const eventsSubject = new BehaviorSubject([{ id: 'event1' }]);
         mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
 
         fixture.detectChanges();
@@ -1729,7 +1730,7 @@ describe('DashboardComponent', () => {
             startDate: null,
             endDate: null,
             dateRange: DateRanges.thisMonth,
-            activityTypes: [] as any,
+            activityTypes: [],
             includeMergedEvents: true
         };
 
@@ -1828,7 +1829,7 @@ describe('DashboardComponent', () => {
             expect(mockHaptics.selection).not.toHaveBeenCalled();
             mockUser.settings.dashboardSettings.eventTableFilters.rangeNavigation = { preset: 'month', anchor: '2026-10-11' };
             mockUser.settings.dashboardSettings.eventTableFilters.dateRange = DateRanges.custom;
-            (component as any).applyEventTableFilterDates(component.eventTableFilters, mockUser);
+            component['applyEventTableFilterDates'](component.eventTableFilters, mockUser);
             vi.setSystemTime(new Date(2026, 10, 12, 12)); component.refreshEventTableDates();
             expect(mockEventService.getEventSummariesBy.mock.calls.length).toBe(before + 1);
         } finally { vi.useRealTimers(); }

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdminFinancialsComponent } from './admin-financials.component';
 import { FinancialStats } from '../../../services/admin.service';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('AdminFinancialsComponent', () => {
     let component: AdminFinancialsComponent;
@@ -69,7 +70,7 @@ describe('AdminFinancialsComponent', () => {
             component.stats = mockStats;
             fixture.detectChanges();
 
-            const element = fixture.nativeElement as HTMLElement;
+            const element = requireTestElement(fixture.nativeElement, HTMLElement);
             expect(element.textContent).toContain('$50.00');
             expect(element.textContent).toContain('from 10 paid invoices');
         });

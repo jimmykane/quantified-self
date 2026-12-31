@@ -444,7 +444,7 @@ async function dispatchQueueItemTasksInternal(serviceName: ServiceNames, history
     }
 
     try {
-      const queueItemForDispatch = Object.assign({}, data, { id: doc.id }) as QueueItemInterface;
+      const queueItemForDispatch: QueueItemInterface = Object.assign({}, data, { id: doc.id });
 
       const wasTaskEnqueued = await enqueueWorkoutTaskWithDispatchRecovery({
         serviceName,
@@ -2203,7 +2203,7 @@ async function markWorkoutQueueItemDispatchedAfterTaskEnqueue(
 function createWahooQueueRevisionCurrentGuard(
   queueItem: QueueItemInterface,
 ): (currentQueueItem: Record<string, unknown>) => boolean {
-  const wahooQueueItem = queueItem as Partial<WahooAPIWorkoutQueueItemInterface>;
+  const wahooQueueItem: Partial<WahooAPIWorkoutQueueItemInterface> = queueItem;
 
   return (currentQueueItem) => currentQueueItem.processed !== true
     && currentQueueItem.dispatchedToCloudTask === null

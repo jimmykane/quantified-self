@@ -84,8 +84,7 @@ const {
             getFiles: getFilesMock,
             deleteFiles: deleteFilesMock,
         })),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any;
+    };
 
     const loggerErrorMock = vi.fn();
     const loggerWarnMock = vi.fn();

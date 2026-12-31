@@ -123,7 +123,7 @@ export interface BuildEventChartPanelsInput {
   showAllData: boolean;
   dataTypesToUse: string[];
   userUnitSettings: UserUnitSettingsInterface;
-  eventColorService: AppEventColorService;
+  eventColorService: Partial<Pick<AppEventColorService, 'getActivityColor' | 'getColorForZoneHex'>>;
   colorIntensityZoneLines?: boolean;
 }
 
@@ -428,7 +428,7 @@ function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInp
   return panels;
 }
 
-function buildEventChartZoneColorMap(eventColorService: Pick<AppEventColorService, 'getColorForZoneHex'>): Record<string, string> {
+function buildEventChartZoneColorMap(eventColorService: Partial<Pick<AppEventColorService, 'getColorForZoneHex'>>): Record<string, string> {
   const colors: Record<string, string> = {};
 
   if (typeof eventColorService?.getColorForZoneHex !== 'function') {
@@ -1106,7 +1106,7 @@ export function hasEventChartableData(
 
 export function buildEventLegendItems(
   activities: ActivityInterface[],
-  eventColorService: AppEventColorService,
+  eventColorService: Pick<AppEventColorService, 'getActivityColor'>,
   colorScopeActivities?: ActivityInterface[]
 ): EventLegendItem[] {
   const safeActivities = Array.isArray(activities) ? activities : [];
@@ -1202,7 +1202,7 @@ export function buildEventLapMarkers(input: {
   allActivities: ActivityInterface[];
   xAxisType: XAxisTypes;
   lapTypes: LapTypes[];
-  eventColorService: AppEventColorService;
+  eventColorService: Pick<AppEventColorService, 'getActivityColor'>;
   userUnitSettings?: UserUnitSettingsInterface | null;
 }): EventChartLapMarker[] {
   const markers: EventChartLapMarker[] = [];
@@ -1265,7 +1265,7 @@ export function buildEventSwimLengthMarkers(input: {
   selectedActivities: ActivityInterface[];
   allActivities: ActivityInterface[];
   xAxisType: XAxisTypes;
-  eventColorService: AppEventColorService;
+  eventColorService: Pick<AppEventColorService, 'getActivityColor'>;
   userUnitSettings?: UserUnitSettingsInterface | null;
 }): EventChartSwimLengthMarker[] {
   const markers: EventChartSwimLengthMarker[] = [];

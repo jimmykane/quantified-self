@@ -13,6 +13,7 @@ import { McpConnectionsComponent } from './mcp-connections.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { MatDialog } from '@angular/material/dialog';
 import { MCP_SCOPE_CONTENT, type McpScope } from '../../helpers/mcp-permissions.helper';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('McpConnectionsComponent', () => {
   const connection = {
@@ -95,7 +96,7 @@ describe('McpConnectionsComponent', () => {
   it('expands the additional questions and copies the selected text and topic', () => {
     const fixture = TestBed.createComponent(McpConnectionsComponent);
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const toggle = root.querySelector<HTMLButtonElement>('button[aria-controls="more-mcp-questions"]')!;
     const panel = root.querySelector<HTMLElement>('#more-mcp-questions')!;
     expect(panel.hidden).toBe(true);
@@ -231,7 +232,7 @@ describe('McpConnectionsComponent', () => {
 
       if (permission.parentTitle) expect(dialog.textContent).toContain(`Requires ${permission.parentTitle} permission`);
       expect(dialog.textContent).toContain('Start authorization again in the app and approve this permission');
-      (dialog.querySelector('button') as HTMLButtonElement).click();
+      requireTestElement(dialog.querySelector('button'), HTMLButtonElement).click();
       await fixture.whenStable();
       fixture.detectChanges();
     }

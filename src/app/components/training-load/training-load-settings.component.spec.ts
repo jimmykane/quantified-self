@@ -12,6 +12,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserService } from '../../services/app.user.service';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TrainingThresholdsDialogComponent } from './training-thresholds-dialog.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('dated Training load settings', () => {
   const savePolicy = vi.fn(); const success = vi.fn(); const error = vi.fn();
@@ -42,10 +43,10 @@ describe('dated Training load settings', () => {
     const instance = fixture.componentInstance, row = instance.rows.find(row => row.id === 'cycling')!;
     expect(row.form.controls.ftp.value).toBe('200'); expect(row.form.pristine).toBe(true);
     expect(savePolicy).not.toHaveBeenCalled(); expect(selection).not.toHaveBeenCalled();
-    const family = fixture.nativeElement.querySelector('section[aria-label="Cycling"]') as HTMLElement;
+    const family = requireTestElement(fixture.nativeElement.querySelector('section[aria-label="Cycling"]'), HTMLElement);
     expect(family.textContent).toContain('Found in recent activities:');
     expect(family.textContent).toContain('older setting'); expect(family.textContent).toContain('not a new FTP test');
-    const use = family.querySelector('button[aria-label="Use Cycling FTP from recent activities"]') as HTMLButtonElement;
+    const use = requireTestElement(family.querySelector('button[aria-label="Use Cycling FTP from recent activities"]'), HTMLButtonElement);
     use.click(); fixture.detectChanges();
     expect(row.form.controls.ftp.value).toBe('222.5'); expect(row.form.dirty).toBe(true);
     expect(row.form.controls.thresholdHr.value).toBe('165'); expect(row.form.controls.included.value).toBe(false);
@@ -176,7 +177,7 @@ describe('dated Training load settings', () => {
     instance.selectedFamily.set('running'); fixture.detectChanges();
     expect(running.runningPaceUnit).toBe('mi'); expect(running.form.controls.runningPace.value).toBe('07:40');
     expect(swimming.cssUnit).toBe('yd'); expect(swimming.form.controls.cssPace.value).toBe('01:43');
-    const input = fixture.nativeElement.querySelector('input[formControlName="runningPace"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[formControlName="runningPace"]'), HTMLInputElement);
     expect(input.placeholder).toBe('7:15'); expect(input.closest('section')?.textContent).toContain('mm:ss per mile');
     expect(watch).toHaveBeenCalledOnce(); expect(readFtpSuggestions).toHaveBeenCalledOnce();
     expect(selection).not.toHaveBeenCalled(); expect(savePolicy).not.toHaveBeenCalled();
@@ -231,7 +232,7 @@ describe('dated Training load settings', () => {
     const row = fixture.componentInstance.rows.find(row => row.id === 'running')!;
     row.form.controls.ftp.setValue('250'); row.form.markAsDirty();
     const pending = fixture.componentInstance.save(row); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('section[aria-label="Running"] button[mat-stroked-button]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('section[aria-label="Running"] button[mat-stroked-button]'), HTMLButtonElement);
 
     try {
       expect(button.textContent).toContain('Saving Running'); expect(button.disabled).toBe(true);
