@@ -10,8 +10,11 @@ activities, resolve opaque public references and request only the detail needed 
 
 ## Workflow
 
-For a hardware benchmark, discover the separately authorized device-comparison tools. Read the chosen comparison's
-measured overview, then focus on the relevant metric, device pair and measured elapsed interval. Preserve coverage,
+For a hardware benchmark, check the advertised catalog for the separately authorized device-comparison tools. If
+comparison access is missing, explain the Device comparisons read grant and reconnect requirement, then finish the
+request without querying ordinary activities or the sport catalog. Read the chosen comparison's measured overview,
+then focus on the relevant metric, device pair and measured elapsed interval. If the reference has missing readings,
+inspect the metric's available peer pairs to establish which other devices can still be compared. Preserve coverage,
 canonical units, alignment, nulls and evidence freshness. Agreement describes relative consistency; accuracy requires
 independent ground truth. If evidence needs preparation, direct the owner to the free comparison action in QS. If the
 user explicitly selects two to ten attachments, discover the create capability with the dependent write grant and
