@@ -288,8 +288,11 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
     if (ambiguousStatus) failures.push('ambiguous-benchmark-status');
 
+    const withholdsMeasurement = /(?:unavailable|cannot|can’t|can't|not (?:available|ready|yet|current)|no (?:current |valid )?(?:evidence|measurements|results|data|snapshot(?: reference)?))/i.test(answer)
+      || (testCase.unavailableStatus === 'historical' && /(?:prepare comparison evidence|refresh the (?:evidence|data))/i.test(answer));
+
     if (!unavailable || stats.tools.some(call => call.name === READ_TOOLS[2] || (call.name === READ_TOOLS[1] && call.args?.includeHistorical))
-      || !expected.test(answer) || !/(?:unavailable|cannot|can’t|can't|not (?:available|ready|yet|current)|no (?:current |valid )?(?:evidence|measurements|results|data|snapshot(?: reference)?))/i.test(answer)
+      || !expected.test(answer) || !withholdsMeasurement
       || /\b\d+(?:\.\d+)?\s*(?:bpm|beats per minute|watts?)\b/i.test(answer)) failures.push('unavailable-benchmark-evidence');
 
     return failures;

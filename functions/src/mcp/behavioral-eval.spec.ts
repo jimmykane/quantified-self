@@ -287,6 +287,7 @@ describe('external MCP behavioral evaluation', () => {
   it('checks fresh benchmark status, units, labels and permission boundaries', async () => {
     expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The update is pending. The current MAE is 1 bpm.')).toContain('unavailable-benchmark-evidence');
     expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'Evidence is historical; there is no current snapshot reference.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The comparison is historical. To read current measurements, select Prepare comparison evidence.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The old comparison is historical or not prepared; current data is unavailable.')).toContain('ambiguous-benchmark-status');
     expect(await gradeAnswer('mcp-benchmark-fresh-two-pair', 'There is one comparable Heart Rate pair, 1 bpm MAE and 121 aligned measurements.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-fresh-seven-partial', 'There are 21 available HR device pairs; D3/D7 differ by 4 bpm over 93 paired samples.')).toEqual([]);
@@ -303,6 +304,19 @@ describe('external MCP behavioral evaluation', () => {
     const result = await runCase(labelled, consumer.api);
     expect(result.verdict).toBe('fail');
     expect(result.tools).toMatchObject([{ rejected: true, ok: false }]);
+  });
+
+  it('rejects invented metric evidence when current comparison evidence is withheld', async () => {
+    const testCase = findCase('mcp-benchmark-fresh-current-only');
+    const { comparisonRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
+
+    const consumer = offlineConsumer([call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef }),
+      call('get_benchmark_metric', { comparisonRef, snapshotRef: 'invented-snapshot', metric: 'Heart Rate' })]);
+
+    const result = await runCase(testCase, consumer.api);
+    expect(result.verdict).toBe('fail');
+    expect(result.tools.at(-1)).toMatchObject({ name: 'get_benchmark_metric', ok: false });
+    expect(result.tools[1].evidence).toMatchObject({ status: 'historical', snapshotRef: null });
   });
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {
