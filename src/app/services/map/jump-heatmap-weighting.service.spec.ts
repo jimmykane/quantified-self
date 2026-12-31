@@ -4,6 +4,7 @@ import { JumpHeatmapWeightingService } from './jump-heatmap-weighting.service';
 describe('JumpHeatmapWeightingService', () => {
   it('should combine hang time and distance into weighted feature heat values', () => {
     const service = new JumpHeatmapWeightingService();
+
     const featureCollection = service.buildWeightedFeatureCollection([
       { lng: 10, lat: 20, hangTime: 1, distance: 2 },
       { lng: 11, lat: 21, hangTime: 3, distance: 6 },
@@ -18,6 +19,7 @@ describe('JumpHeatmapWeightingService', () => {
 
   it('should use a single available metric when the other one is missing', () => {
     const service = new JumpHeatmapWeightingService();
+
     const featureCollection = service.buildWeightedFeatureCollection([
       { lng: 10, lat: 20, hangTime: 2, distance: null },
       { lng: 11, lat: 21, hangTime: null, distance: 4 },

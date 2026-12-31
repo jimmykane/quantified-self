@@ -64,6 +64,7 @@ export class PlanGenerationDialogComponent {
     if (this.goalIds().length && (this.goalState().status !== 'ready' || this.goalIds().some(id => !this.goalOptions().some(goal => goal.id === id)))) {
       return { request: null, error: 'Selected goals are unavailable. Clear the selection or retry loading goals.' };
     }
+
     try { return { request: buildPlanAssistantRequest({ ...this.options(),
       goalNames: this.goalIds().map(id => this.goalOptions().find(goal => goal.id === id)!.name) }, this.today), error: null }; }
     catch (error) { return { request: null, error: error instanceof Error ? error.message : 'Check the plan options.' }; }
@@ -81,6 +82,7 @@ export class PlanGenerationDialogComponent {
       takeUntilDestroyed(this.destroyRef)).subscribe(state => {
       if (!this.isCurrent()) return;
       this.goalState.set(state);
+
       if (!initialized && state.status === 'ready') {
         initialized = true;
         this.goalIds.set(this.goalOptions().slice(0, 1).map(goal => goal.id));
@@ -111,6 +113,7 @@ export class PlanGenerationDialogComponent {
   update<K extends keyof Omit<PlanGenerationOptions, 'goalNames'>>(key: K, value: PlanGenerationOptions[K], feedback = false): void {
     if (this.options()[key] === value) return;
     this.options.update(options => ({ ...options, [key]: value }));
+
     if (feedback) this.haptics.selection();
   }
   retryGoals(): void {
@@ -120,6 +123,7 @@ export class PlanGenerationDialogComponent {
   }
   useRoutine(enabled: boolean): void {
     if ((this.options().days === null) === enabled) return;
+
     if (enabled) this.customDays = [...this.options().days!];
     this.update('days', enabled ? null : [...this.customDays], true);
   }
@@ -135,6 +139,7 @@ export class PlanGenerationDialogComponent {
   }
   toggleDay(value: number, checked: boolean): void {
     const days = this.options().days ?? [];
+
     if (days.includes(value) === checked) return;
     this.update('days', checked ? [...days, value] : days.filter(day => day !== value), true);
   }
@@ -142,6 +147,7 @@ export class PlanGenerationDialogComponent {
     if (!this.isCurrent() || this.creatingGoal()) return;
     this.error.set(null);
     this.creatingGoal.set(true);
+
     try { await this.goals.open(this.data.uid, this.options().startLocalDate); }
     catch { if (this.isCurrent()) { this.error.set('Could not open Goals. Please try again.'); this.haptics.error(); } }
     finally { if (!this.destroyRef.destroyed) this.creatingGoal.set(false); }

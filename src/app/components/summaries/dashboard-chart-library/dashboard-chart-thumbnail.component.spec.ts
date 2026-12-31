@@ -8,8 +8,10 @@ import { getDashboardChartCatalog } from '../../../helpers/dashboard-chart-catal
 
 describe('chart list miniature rendering', () => {
   const chart = { isDisposed: () => false };
+
   const loader = { init: vi.fn(), setOption: vi.fn(), dispose: vi.fn(), resize: vi.fn(),
     subscribeToViewportResize: vi.fn(() => vi.fn()), attachMobileSeriesTapFeedback: vi.fn() };
+
   const example = buildDashboardExamplePreview(getDashboardChartCatalog().find(entry => entry.definition.id === 'curated-freshness-forecast')!.tile);
   beforeEach(() => {
     vi.clearAllMocks(); loader.init.mockResolvedValue(chart);

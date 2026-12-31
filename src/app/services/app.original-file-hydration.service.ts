@@ -79,27 +79,32 @@ export class AppOriginalFileHydrationService {
 
       if (cached && cached.generation === generation) {
         this.logger.log(`[AppOriginalFileHydrationService] Cache HIT for ${path}`);
+
         return shouldDecompress ? this.fileService.decompressIfNeeded(cached.buffer, path) : cached.buffer;
       }
 
       this.logger.log(`[AppOriginalFileHydrationService] Cache MISS/STALE for ${path} (Cloud Gen: ${generation}, Cached Gen: ${cached?.generation})`);
       const buffer = await getBytes(fileRef);
       await this.cacheService.setFile(path, { buffer, generation });
+
       return shouldDecompress ? this.fileService.decompressIfNeeded(buffer, path) : buffer;
     } catch (e) {
       this.logger.error(`[AppOriginalFileHydrationService] Error downloading/caching file ${path}`, e);
       const buffer = await getBytes(fileRef);
+
       return shouldDecompress ? this.fileService.decompressIfNeeded(buffer, path) : buffer;
     }
   }
 
   public async getFileGeneration(path: string, options?: DownloadFileOptions): Promise<string> {
     const fileRef = ref(this.storage, path);
+
     return this.getGeneration(path, fileRef, this.getMetadataCacheTtlMs(options));
   }
 
   private getMetadataCacheTtlMs(options?: DownloadFileOptions): number {
     const metadataCacheTtlMs = options?.metadataCacheTtlMs;
+
     if (metadataCacheTtlMs === undefined || metadataCacheTtlMs === null || !Number.isFinite(metadataCacheTtlMs)) {
       return AppOriginalFileHydrationService.DEFAULT_METADATA_CACHE_TTL_MS;
     }
@@ -121,20 +126,25 @@ export class AppOriginalFileHydrationService {
 
   private async getGeneration(path: string, fileRef: ReturnType<typeof ref>, metadataCacheTtlMs: number): Promise<string> {
     const now = Date.now();
+
     if (metadataCacheTtlMs > 0) {
       this.pruneExpiredMetadataCache(now);
       const cachedMetadata = this.metadataGenerationCache.get(path);
+
       if (cachedMetadata && cachedMetadata.expiresAt > now) {
         return cachedMetadata.generation;
       }
     }
 
     const existingInFlight = this.inFlightMetadataByPath.get(path);
+
     if (existingInFlight) {
       const existingTtl = this.inFlightMetadataTtlByPath.get(path) ?? 0;
+
       if (metadataCacheTtlMs > existingTtl) {
         this.inFlightMetadataTtlByPath.set(path, metadataCacheTtlMs);
       }
+
       return existingInFlight;
     }
 
@@ -157,12 +167,14 @@ export class AppOriginalFileHydrationService {
 
     this.inFlightMetadataByPath.set(path, metadataPromise);
     this.inFlightMetadataTtlByPath.set(path, metadataCacheTtlMs);
+
     try {
       return await metadataPromise;
     } finally {
       if (this.inFlightMetadataByPath.get(path) === metadataPromise) {
         this.inFlightMetadataByPath.delete(path);
       }
+
       this.inFlightMetadataTtlByPath.delete(path);
     }
   }
@@ -171,10 +183,12 @@ export class AppOriginalFileHydrationService {
     const strictAllFilesRequired = options.strictAllFilesRequired === true;
     const preserveActivityIdsFromEvent = options.preserveActivityIdsFromEvent !== false;
     const mergeMultipleFiles = options.mergeMultipleFiles !== false;
+
     const downloadOptions = options.metadataCacheTtlMs === undefined && !options.bypassCachedBytes ? undefined : {
       metadataCacheTtlMs: options.metadataCacheTtlMs,
       ...(options.bypassCachedBytes ? { bypassCachedBytes: true } : {}),
     };
+
     const sourceFiles = this.getSourceFiles(event);
     const parsedEvents: EventInterface[] = [];
     const failedFiles: ParseFailure[] = [];
@@ -186,6 +200,7 @@ export class AppOriginalFileHydrationService {
         downloadOptions,
         options.streamTypes,
       );
+
       if (result.event) {
         parsedEvents.push(result.event);
       } else {
@@ -206,6 +221,7 @@ export class AppOriginalFileHydrationService {
     }
 
     const validEvents = parsedEvents.filter((parsedEvent) => !!parsedEvent);
+
     if (validEvents.length === 0) {
       return {
         finalEvent: null,
@@ -246,6 +262,7 @@ export class AppOriginalFileHydrationService {
   private applyExistingActivityIdentity(existingEvent: AppEventInterface, parsedEvent: EventInterface): void {
     const existingActivities = existingEvent.getActivities() || [];
     const parsedActivities = parsedEvent.getActivities() || [];
+
     if (!existingActivities.length || !parsedActivities.length) {
       return;
     }
@@ -255,18 +272,23 @@ export class AppOriginalFileHydrationService {
     assignedParsedToExistingIndex.forEach((existingIndex, parsedIndex) => {
       const existingActivity = existingActivities[existingIndex];
       const parsedActivity = parsedActivities[parsedIndex];
+
       if (!existingActivity || !parsedActivity) {
         return;
       }
 
       const existingId = existingActivity.getID();
+
       if (existingId) {
         parsedActivity.setID(existingId);
       }
+
       const existingSourceActivityKey = this.getActivitySourceActivityKey(existingActivity);
+
       if (existingSourceActivityKey && !this.getActivitySourceActivityKey(parsedActivity)) {
         (parsedActivity as any).sourceActivityKey = existingSourceActivityKey;
       }
+
       this.applyUserActivityOverrides(existingActivity, parsedActivity);
     });
     applyCorrectedEventAscent(parsedEvent);
@@ -274,6 +296,7 @@ export class AppOriginalFileHydrationService {
     if (assignedParsedToExistingIndex.size !== parsedActivities.length) {
       const assignedParsedIndexes = new Set(assignedParsedToExistingIndex.keys());
       const assignedExistingIndexes = new Set(assignedParsedToExistingIndex.values());
+
       const unmatchedParsed = parsedActivities
         .map((activity, index) => ({ activity, index }))
         .filter(({ index }) => !assignedParsedIndexes.has(index))
@@ -284,6 +307,7 @@ export class AppOriginalFileHydrationService {
           startMs: this.toTimestampMs((activity as any)?.startDate),
           type: `${(activity as any)?.type || ''}`.trim() || null,
         }));
+
       const unmatchedExisting = existingActivities
         .map((activity, index) => ({ activity, index }))
         .filter(({ index }) => !assignedExistingIndexes.has(index))
@@ -316,32 +340,43 @@ export class AppOriginalFileHydrationService {
 
   private getActivitySourceActivityKey(activity: ActivityInterface): string | null {
     const sourceActivityKey = `${(activity as any)?.sourceActivityKey || ''}`.trim();
+
     return sourceActivityKey.length > 0 ? sourceActivityKey : null;
   }
 
   private toTimestampMs(value: unknown): number | null {
     if (value instanceof Date) {
       const timestamp = value.getTime();
+
       return Number.isFinite(timestamp) ? timestamp : null;
     }
+
     if (typeof value === 'number' && Number.isFinite(value)) {
       return value;
     }
+
     if (typeof value === 'string' && value.trim().length > 0) {
       const parsed = Date.parse(value);
+
       return Number.isFinite(parsed) ? parsed : null;
     }
+
     const maybeTimestamp = value as { toDate?: () => Date; seconds?: number; nanoseconds?: number } | null;
+
     if (maybeTimestamp && typeof maybeTimestamp.toDate === 'function') {
       const date = maybeTimestamp.toDate();
       const timestamp = date?.getTime?.();
+
       return Number.isFinite(timestamp) ? timestamp : null;
     }
+
     if (maybeTimestamp && Number.isFinite(maybeTimestamp.seconds)) {
       const nanoseconds = Number.isFinite(maybeTimestamp.nanoseconds) ? maybeTimestamp.nanoseconds || 0 : 0;
       const timestamp = (maybeTimestamp.seconds as number) * 1000 + nanoseconds / 1000000;
+
       return Number.isFinite(timestamp) ? timestamp : null;
     }
+
     return null;
   }
 
@@ -349,6 +384,7 @@ export class AppOriginalFileHydrationService {
     if (!existingActivity || !parsedActivity) {
       return;
     }
+
     carryActivitySourceIdentity(existingActivity, parsedActivity);
     carryActivityAscentCorrection(existingActivity as AscentCorrectedActivity, parsedActivity as AscentCorrectedActivity);
 
@@ -356,6 +392,7 @@ export class AppOriginalFileHydrationService {
       existingActivity.creator?.name,
       parsedActivity.creator?.name,
     );
+
     if (existingCreatorName && parsedActivity.creator) {
       parsedActivity.creator.name = existingCreatorName;
     }
@@ -371,6 +408,7 @@ export class AppOriginalFileHydrationService {
       const arrayBuffer = downloadOptions
         ? await this.downloadFile(fileMeta.path, downloadOptions)
         : await this.downloadFile(fileMeta.path);
+
       const extension = this.getNormalizedExtensionFromPath(fileMeta.path);
       const options = originalParsingOptions(fileMeta.path, streamTypes);
       let newEvent: EventInterface;
@@ -413,6 +451,7 @@ export class AppOriginalFileHydrationService {
       return { event: newEvent };
     } catch (e) {
       this.logger.error('[AppOriginalFileHydrationService] Error parsing original file', fileMeta?.path, e);
+
       return { event: null, reason: (e as Error)?.message || 'Could not parse file' };
     }
   }
@@ -420,9 +459,11 @@ export class AppOriginalFileHydrationService {
   private getNormalizedExtensionFromPath(path: string): string {
     const parts = path.split('.');
     let extension = parts.pop()?.toLowerCase();
+
     if (extension === 'gz') {
       extension = parts.pop()?.toLowerCase();
     }
+
     return extension || '';
   }
 }

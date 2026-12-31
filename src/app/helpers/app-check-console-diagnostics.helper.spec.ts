@@ -4,6 +4,7 @@ import { appCheckBeforeBreadcrumb, observeInitialAppCheckRejections } from './ap
 const prefix = '[2026-10-20T10:00:00.000Z]  @firebase/app-check:';
 const warning = 'AppCheck: 403 error. Attempts allowed again after 01d:00m:00s (appCheck/initial-throttle).';
 const unsubscribe: Array<() => void> = [];
+
 afterEach(() => { unsubscribe.splice(0).forEach(stop => stop()); });
 
 describe('App Check console diagnostics', () => {
@@ -23,11 +24,13 @@ describe('App Check console diagnostics', () => {
     const toString = vi.fn(() => { throw new Error('private-object'); });
     unsubscribe.push(observeInitialAppCheckRejections(observer));
     const crumb = { category: 'console', level: 'warning' };
+
     for (const input of [undefined, 'private-text', [prefix],
       [prefix, warning, { toJSON, toString }], [prefix, { toJSON, toString }],
       [prefix.replace('app-check', 'firestore'), warning], ['private-prefix', warning], [prefix, 'private-warning']]) {
       expect(appCheckBeforeBreadcrumb(crumb, { input })).toBe(crumb);
     }
+
     appCheckBeforeBreadcrumb({ category: 'fetch', level: 'warning' }, { input: [prefix, warning] });
     appCheckBeforeBreadcrumb({ category: 'console', level: 'info' }, { input: [prefix, warning] });
     expect(observer).not.toHaveBeenCalled();

@@ -23,6 +23,7 @@ describe('read-only dashboard HRV data', () => {
     const accountKey = await nightlyHealthAccountKey('owner', 'GarminAPI', 'source');
     sessions = Array.from({ length: 74 }, (_, index) => {
       const endTimeMs = end - index * 86_400_000;
+
       return { id: `sleep-${index}`, userID: 'owner', source: { provider: 'GarminAPI' as const, providerUserId: 'source', sourceSessionKey: `night-${index}` },
         sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), startTimeMs: endTimeMs - 8 * 3_600_000, endTimeMs,
         durationSeconds: 8 * 3_600, isNap: false, stages: [], stageDurationsSeconds: {}, createdAtMs: endTimeMs, updatedAtMs: endTimeMs };
@@ -57,11 +58,14 @@ describe('read-only dashboard HRV data', () => {
   });
   it('preserves Health source models, enrichment, values and the historical personal range', async () => {
     const windows = dashboardHrvWindows('14d', end);
+
     const project = (window: { startDate: string; endDate: string }) => projectLoadedHealthRange(records, [], {
       ...window, metricIds: ['heart_rate_variability'], includeSamples: false,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const previous = buildDashboardHrvContext(project(windows.visible), project(windows.history),
       await withHealthSleepAccountKeys('owner', await enrichSleepWithNightlyHrv('owner', sessions, records)), windows.visible);
+
     const context = await firstValueFrom(TestBed.inject(DashboardHrvService).watch('owner', '14d', end));
     expect(context).toEqual(previous);
     expect(context.charts.every(chart => chart.model.series.points.length === 14)).toBe(true);
@@ -79,6 +83,7 @@ describe('read-only dashboard HRV data', () => {
   it('keeps a second Garmin account separate even when its latest HRV is identical', async () => {
     const other = { ...sessions[0], id: 'other-account-sleep',
       source: { ...sessions[0].source, providerUserId: 'other-account' }, vitals: { averageHrvMs: 40 } };
+
     sleep.watchSessions.mockReturnValue(of([...sessions, other]));
     const context = await firstValueFrom(TestBed.inject(DashboardHrvService).watch('owner', '14d', end));
     expect(context.charts).toHaveLength(2);
@@ -130,9 +135,11 @@ describe('read-only dashboard HRV data', () => {
       ['owner', windows.history.startDate, windows.visible.endDate],
       ['owner', '2026-09-11', '2026-09-11'],
     ]);
+
     const project = (window: { startDate: string; endDate: string }) => projectLoadedHealthRange([], [], {
       ...window, metricIds: ['heart_rate_variability'], includeSamples: false,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const enriched = await withHealthSleepAccountKeys('owner', await enrichSleepWithNightlyHrv('owner', [night], [boundaryRecord]));
     expect(enriched[0].vitals?.overnightHrvMs).toBe(40);
     expect(context).toEqual(buildDashboardHrvContext(project(windows.visible), project(windows.history), enriched, windows.visible));

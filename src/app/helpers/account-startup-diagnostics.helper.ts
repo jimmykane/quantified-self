@@ -1,9 +1,12 @@
 import { appCheckFailureDetails } from './app-check-error.helper';
 
 export const PROFILE_DOCUMENTS = ['user', 'legal', 'system', 'settings'] as const;
+
 export type ProfileDocumentKind = typeof PROFILE_DOCUMENTS[number];
+
 export type AccountStartupStage = 'auth-token' | 'browser-verification' | 'profile-listener'
   | 'profile-merge' | 'profile-verification' | 'token-claims';
+
 export interface StartupStageAttempt {
   readonly stage: AccountStartupStage;
   readonly startedAt: number;
@@ -28,6 +31,7 @@ export class AccountStartupDiagnostics {
   reset(): void {
     this.active.clear();
     this.pendingDocuments.clear();
+
     for (const stage of Object.keys(this.completedMs)) delete this.completedMs[stage];
     this.reportedStages.clear();
     this.lastFailedStage = null;
@@ -39,10 +43,12 @@ export class AccountStartupDiagnostics {
   begin(stage: AccountStartupStage): StartupStageAttempt {
     const attempt = { stage, startedAt: this.now() };
     this.active.set(stage, attempt);
+
     if (stage === 'profile-listener') {
       this.pendingDocuments.clear();
       PROFILE_DOCUMENTS.forEach(kind => this.pendingDocuments.add(kind));
     }
+
     return attempt;
   }
 
@@ -59,14 +65,18 @@ export class AccountStartupDiagnostics {
   cancel(attempt: StartupStageAttempt): void {
     if (this.active.get(attempt.stage) !== attempt) return;
     this.active.delete(attempt.stage);
+
     if (attempt.stage === 'profile-listener') this.pendingDocuments.clear();
   }
 
   failed(attempt: StartupStageAttempt, error: unknown): void {
     if (this.active.get(attempt.stage) !== attempt) return;
+
     const stage = attempt.stage === 'profile-listener' && this.pendingDocuments.size === 0
       ? 'profile-merge' : attempt.stage;
+
     this.lastFailedStage = stage;
+
     if (this.reportedStages.has(stage)) return;
     this.reportedStages.add(stage);
     const code = safeStartupErrorCode(error);
@@ -103,14 +113,17 @@ export class AccountStartupDiagnostics {
   private report(message: string, context: Record<string, unknown>): void {
     if (this.reportCount >= 8) return;
     this.reportCount += 1;
+
     try { this.capture(message, context); } catch { /* Reporting never gates account loading. */ }
   }
 }
 
 function safeStartupErrorCode(error: unknown): string {
   const appCheck = appCheckFailureDetails(error);
+
   if (appCheck) return appCheck.code;
   const code = (error as { code?: unknown } | null)?.code;
+
   return ['deadline-exceeded', 'permission-denied', 'unauthenticated', 'unavailable', 'aborted',
     'firestore/deadline-exceeded', 'firestore/permission-denied', 'firestore/unauthenticated',
     'firestore/unavailable', 'firestore/aborted', 'auth/network-request-failed',

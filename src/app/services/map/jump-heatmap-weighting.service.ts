@@ -18,6 +18,7 @@ export class JumpHeatmapWeightingService {
     const hangTimes = (points || [])
       .map((point) => point.hangTime)
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+
     const distances = (points || [])
       .map((point) => point.distance)
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
@@ -30,6 +31,7 @@ export class JumpHeatmapWeightingService {
       const normalizedDistance = this.normalizeMetric(point.distance, distanceRange);
 
       let heatWeight: number | null = null;
+
       if (normalizedHangTime !== null && normalizedDistance !== null) {
         heatWeight = normalizedHangTime * JumpHeatmapWeightingService.HANGTIME_WEIGHT
           + normalizedDistance * JumpHeatmapWeightingService.DISTANCE_WEIGHT;
@@ -51,6 +53,7 @@ export class JumpHeatmapWeightingService {
           coordinates: [point.lng, point.lat]
         }
       });
+
       return featureArray;
     }, []);
 
@@ -62,6 +65,7 @@ export class JumpHeatmapWeightingService {
 
   private getMetricRange(values: number[]): { min: number; max: number } | null {
     if (!values.length) return null;
+
     return {
       min: Math.min(...values),
       max: Math.max(...values)
@@ -70,9 +74,12 @@ export class JumpHeatmapWeightingService {
 
   private normalizeMetric(value: number | null, range: { min: number; max: number } | null): number | null {
     if (value === null || !range) return null;
+
     if (range.min === range.max) return 1;
     const normalizedValue = (value - range.min) / (range.max - range.min);
+
     if (!Number.isFinite(normalizedValue)) return null;
+
     return Math.max(0, Math.min(1, normalizedValue));
   }
 }

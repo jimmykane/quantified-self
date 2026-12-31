@@ -2,6 +2,7 @@ import { getAppLocale } from '../shared/adapters/app-locale';
 
 const MAX_FORMATTERS = 64;
 const formatters = new Map<string, Intl.DateTimeFormat>();
+
 const LOCAL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   year: 'numeric',
   month: 'numeric',
@@ -24,15 +25,21 @@ export function getDateTimeFormatter(
 
   const key = JSON.stringify([resolvedLocales, Object.entries(options)
     .filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b))]);
+
   const cached = formatters.get(key);
+
   if (cached) {
     formatters.delete(key);
     formatters.set(key, cached);
+
     return cached;
   }
+
   const formatter = new Intl.DateTimeFormat(resolvedLocales, options);
   formatters.set(key, formatter);
+
   if (formatters.size > MAX_FORMATTERS) formatters.delete(formatters.keys().next().value!);
+
   return formatter;
 }
 

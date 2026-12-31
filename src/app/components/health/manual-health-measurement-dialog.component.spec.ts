@@ -47,6 +47,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ManualHealthMeasurementDialogComponent);
+
     return fixture.componentInstance;
   }
 
@@ -94,7 +95,9 @@ describe('ManualHealthMeasurementDialogComponent', () => {
   it.each(MANUAL_HEALTH_METRIC_IDS)('disables saving invalid %s values in the rendered form', async metricId => {
     const component = await create({ metricId, unitSettings: null });
     fixture.detectChanges();
+
     if (component.isBloodPressure()) component.form.controls.diastolicValue.setValue(80);
+
     for (const canonicalValue of [null, 0, -1, NaN, Infinity, -Infinity, MANUAL_HEALTH_VALUE_MAXIMUMS[metricId] + 0.1]) {
       component.form.controls.canonicalValue.setValue(canonicalValue);
       fixture.detectChanges();
@@ -104,6 +107,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
       expect(dialogRef.close).not.toHaveBeenCalled();
       expect(haptics.error).toHaveBeenCalled();
     }
+
     component.form.controls.canonicalValue.setValue(25.5);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(false);
@@ -113,6 +117,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
     const component = await create({ metricId: HEALTH_METRIC_IDS.BloodPressureSystolic, unitSettings: null });
     fixture.detectChanges();
     component.form.patchValue({ canonicalValue: 120, diastolicValue: 80 });
+
     for (const field of ['diastolicValue', 'pulseValue'] as const) {
       for (const value of [0, -1, NaN, Infinity, 401]) {
         component.form.controls[field].setValue(value);
@@ -120,8 +125,10 @@ describe('ManualHealthMeasurementDialogComponent', () => {
         expect(component.form.controls[field].invalid).toBe(true);
         expect(dialogRef.close).not.toHaveBeenCalled();
       }
+
       component.form.controls[field].setValue(field === 'diastolicValue' ? 80 : null);
     }
+
     component.submit();
     expect(dialogRef.close).toHaveBeenCalledWith(expect.objectContaining({ canonicalValue: 120, diastolicValue: 80 }));
     expect(dialogRef.close.mock.calls[0][0]).not.toHaveProperty('pulseValue');
@@ -179,6 +186,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
   it.each([null, { ...getDefaultUserUnitSettings(), distanceUnits: DistanceUnits.Miles }])(
     'formats every range hint with Sports Lib and unit settings %j', async unitSettings => {
       const component = await create({ metricId: HEALTH_METRIC_IDS.BodyWeight, unitSettings });
+
       for (const metricId of MANUAL_HEALTH_METRIC_IDS) {
         component.selectMetric(metricId);
         fixture.detectChanges();
@@ -204,6 +212,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
       unitSettings,
       existing: { canonicalValue: 80, observedAtMs: Date.UTC(2026, 0, 1, 10), timezoneOffsetSeconds: 0 },
     });
+
     fixture.detectChanges();
     const weight = new DataWeight(80);
     expect(component.valueUnit()).toBe(weight.getDisplayUnit());
@@ -216,11 +225,13 @@ describe('ManualHealthMeasurementDialogComponent', () => {
 
   it('converts pound input to canonical kilograms and preserves the exact stored value on unchanged edit', async () => {
     const unitSettings = { ...getDefaultUserUnitSettings(), weightUnits: WeightUnits.Pounds };
+
     const component = await create({
       metricId: HEALTH_METRIC_IDS.BodyWeight,
       unitSettings,
       existing: { canonicalValue: 80.123, observedAtMs: Date.UTC(2026, 0, 1, 10), timezoneOffsetSeconds: 0 },
     });
+
     fixture.detectChanges();
     expect(component.valueUnit()).toBe('lb');
     expect(component.form.controls.canonicalValue.value).toBe(176.6);
@@ -249,6 +260,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
       metricId: HEALTH_METRIC_IDS.BodyWeight,
       unitSettings: { ...getDefaultUserUnitSettings(), weightUnits: WeightUnits.Pounds },
     });
+
     component.form.patchValue({ canonicalValue: 150, observedDate: '2026-06-01', observedTime: '08:30' });
     component.submit();
     expect(dialogRef.close).toHaveBeenCalledWith(expect.objectContaining({
@@ -262,6 +274,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
       unitSettings: { ...getDefaultUserUnitSettings(), weightUnits },
       existing: { canonicalValue: 0.01, observedAtMs: Date.UTC(2026, 0, 1, 10), timezoneOffsetSeconds: 0 },
     });
+
     expect(component.form.controls.canonicalValue.value).toBeGreaterThan(0);
     expect(component.form.controls.canonicalValue.valid).toBe(true);
     component.submit();
@@ -270,6 +283,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
 
   it('preserves an existing measurement timezone while editing VO2 context and method', async () => {
     const observedAtMs = Date.UTC(2026, 0, 1, 10, 0, 37);
+
     const component = await create({
       metricId: HEALTH_METRIC_IDS.Vo2Max,
       unitSettings: null,
@@ -281,6 +295,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
         vo2Method: 'lab_test',
       },
     });
+
     component.form.patchValue({ canonicalValue: 56.2, vo2Method: 'field_test' });
 
     component.submit();
@@ -388,11 +403,13 @@ describe('ManualHealthMeasurementDialogComponent', () => {
     expect(component.form.controls.canonicalValue.value).toBeNull();
     expect(component.form.controls.diastolicValue.value).toBeNull();
     expect(component.form.controls.pulseValue.value).toBeNull();
+
     for (const canonicalValue of [null, 0, -1, NaN, component.maximumValue() + 0.1]) {
       component.form.patchValue({ canonicalValue });
       component.submit();
       expect(dialogRef.close).not.toHaveBeenCalled();
     }
+
     component.form.patchValue({ canonicalValue: component.maximumValue() });
     component.submit();
     expect(dialogRef.close).toHaveBeenCalledWith(expect.objectContaining({ metricId, canonicalValue: component.maximumValue() }));
@@ -403,6 +420,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
     const component = await create({ metricId: HEALTH_METRIC_IDS.BloodPressureSystolic, unitSettings: null,
       existing: { canonicalValue: 120, diastolicValue: 80, pulseValue: 65,
         observedAtMs: Date.UTC(2026, 0, 1), timezoneOffsetSeconds: 0 } });
+
     component.selectMetric(HEALTH_METRIC_IDS.BodyFat);
     expect(component.selectedMetric()).toBe(HEALTH_METRIC_IDS.BloodPressureSystolic);
     component.form.patchValue({ pulseValue: null });
@@ -438,6 +456,7 @@ describe('ManualHealthMeasurementDialogComponent', () => {
     { time: '04:30', valid: true },
   ])('does not silently normalize the local DST transition time $time', async ({ time, valid }) => {
     vi.stubEnv('TZ', 'Europe/Helsinki');
+
     try {
       const component = await create({ metricId: HEALTH_METRIC_IDS.BodyFat, unitSettings: null });
       component.form.patchValue({ canonicalValue: 20, observedDate: '2026-03-29', observedTime: time });
@@ -460,10 +479,12 @@ describe('ManualHealthMeasurementDialogComponent', () => {
 
   it('preserves an existing fixed-offset time even when it falls in the viewer timezone DST gap', async () => {
     vi.stubEnv('TZ', 'Europe/Helsinki');
+
     try {
       const existing = {
         canonicalValue: 20, observedAtMs: Date.UTC(2026, 2, 29, 3, 30, 37), timezoneOffsetSeconds: 0,
       };
+
       const component = await create({ metricId: HEALTH_METRIC_IDS.BodyFat, unitSettings: null, existing });
       component.submit();
       expect(dialogRef.close).toHaveBeenCalledWith({ metricId: HEALTH_METRIC_IDS.BodyFat, ...existing });

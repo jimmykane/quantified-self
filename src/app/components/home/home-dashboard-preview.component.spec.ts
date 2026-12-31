@@ -21,12 +21,14 @@ import { HomeDashboardPreviewComponent } from './home-dashboard-preview.componen
 
 describe('HomeDashboardPreviewComponent', () => {
   let fixture: ComponentFixture<HomeDashboardPreviewComponent>;
+
   const chart = {
     dispatchAction: vi.fn(),
     isDisposed: vi.fn(() => false),
     on: vi.fn(),
     off: vi.fn(),
   };
+
   const loader = {
     init: vi.fn().mockResolvedValue(chart),
     setOption: vi.fn(),
@@ -59,6 +61,7 @@ describe('HomeDashboardPreviewComponent', () => {
     const kpiComponents = fixture.debugElement
       .queryAll(By.directive(ChartsKpiComponent))
       .map(debugElement => debugElement.componentInstance as ChartsKpiComponent);
+
     const text = fixture.nativeElement.textContent as string;
     const clusterMap = fixture.nativeElement.querySelector('.dashboard-preview__cluster-map') as HTMLElement;
     const clusterMarkers = fixture.nativeElement.querySelectorAll('.dashboard-preview__cluster');
@@ -80,10 +83,12 @@ describe('HomeDashboardPreviewComponent', () => {
     expect(text).toContain('Custom');
     expect(text).toContain('Map');
     expect(fixture.nativeElement.querySelector('.dashboard-preview__tiles').hasAttribute('inert')).toBe(false);
+
     const options = loader.setOption.mock.calls.map(call => call[1] as {
       tooltip?: { show?: boolean };
       series?: Array<{ type?: string; silent?: boolean }>;
     });
+
     expect(options.every(option => option.tooltip?.show === true)).toBe(true);
     expect(options.every(option => option.series?.[0]?.type === 'bar')).toBe(true);
     expect(options.every(option => option.series?.every(series => series.silent === false))).toBe(true);

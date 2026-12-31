@@ -7,10 +7,13 @@ import type { AssistantMcpToolName } from './mcp-session';
 const now = new Date('2026-10-28T12:00:00Z');
 const controls = { ...defaultDayWorkoutControls('2026-11-02', 'Europe/Helsinki'), trainingContext: false, timelineContext: false };
 const training: DayWorkoutTrainingContext = { scheduleRevision: 7, nearby: [], phase: null, previousStrength: [], references: [], missing: [] };
+
 function session(fail?: string) {
   return { callTool: vi.fn<(name: AssistantMcpToolName, input?: Record<string, unknown>) => Promise<{ structuredContent: Record<string, unknown> }>>(async (name, input) => {
     if (name === fail) throw new Error('Synthetic read failure');
+
     if (name === 'get_training_calendar_rest_days') return { structuredContent: { ...input, scanComplete: true, restDays: [] } };
+
     const values: Record<string, Record<string, unknown>> = {
       prepare_training_metrics: { status: 'preparing', readyMetricKinds: [] },
       get_daily_report: { readiness: { score: null } },
@@ -20,9 +23,11 @@ function session(fail?: string) {
       query_planned_workouts_by_date: { workouts: [], scanComplete: true, scheduleRevision: 7 },
       list_training_plans: { plans: [], scanComplete: true, scheduleRevision: 7 },
     };
+
     return { structuredContent: values[name] ?? {} };
   }) };
 }
+
 describe('Calendar generation context boundaries', () => {
   it.each([undefined, 'prepare_training_metrics'])('stops a pending or failed preparation before optional context scans (%s)', async failed => {
     const source = session(failed), readTraining = vi.fn().mockResolvedValue(training);
@@ -50,7 +55,9 @@ describe('Calendar generation context boundaries', () => {
     expect((await collectDayWorkoutContext(controls, now, ready, async () => training)).trainingMetricsReady).toBe(true);
     ready.callTool.mockImplementation(async (name, input) => {
       if (name === 'get_training_metric') throw Error('Temporary read failure');
+
       if (name === 'prepare_training_metrics') return { structuredContent: { status: 'ready', readyMetricKinds: ['form'] } };
+
       return original(name, input);
     });
     expect((await collectDayWorkoutContext(controls, now, ready, async () => training)).trainingMetricsReady).toBe(false);
@@ -60,6 +67,7 @@ describe('Calendar generation context boundaries', () => {
   it('omits workout-specific routine warnings only for daily event guidance', async () => {
     const withGoals = { ...training, goals: { revision: 4, items: [{ name: 'MTB race' }],
       events: [{ name: 'MTB race', localDate: controls.localDate }] } };
+
     const selected = { ...controls, trainingContext: true, goalsContext: true };
     const daily = await collectDayWorkoutContext(selected, now, session(), async () => withGoals, { allowEventAdvice: true });
     expect(daily.adviceOnly).toBe(true);
@@ -72,8 +80,10 @@ describe('Calendar generation context boundaries', () => {
 
   it('exposes only the selected replacement summary while retaining other scheduled sessions', async () => {
     const replacement = { title: 'Original run', localDate: controls.localDate, sport: controls.sport };
+
     const result = await collectDayWorkoutContext({ ...controls, trainingContext: true }, now, session(), async () => ({ ...training, replacement,
       nearby: [{ title: 'Other workout' }] }));
+
     expect(result.evidence.replacement).toEqual(replacement);
     expect(result.evidence.nearby).toEqual([{ title: 'Other workout' }]);
     expect(result.usedContext).toContain('Replacement of one existing planned workout; saved only after approval.');
@@ -84,10 +94,12 @@ describe('Calendar generation context boundaries', () => {
     const result = await collectDayWorkoutContext(selected, now, session(), async () => withGoals);
     expect(result).toMatchObject({ goalsRevision: 4, eventGoals: withGoals.goals.events });
     expect(result.evidence.goals).toEqual(withGoals.goals.items);
+
     for (const disabled of [{ ...selected, goalsContext: false }, { ...selected, trainingContext: false }]) {
       const without = await collectDayWorkoutContext(disabled, now, session(), async () => withGoals);
       expect(without.evidence).not.toHaveProperty('goals'); expect(without.goalsRevision).toBeUndefined(); expect(without.eventGoals).toBeUndefined();
     }
+
     expect(selected.sport).toBe(controls.sport);
   });
   it('respects calendar rest without a plan and treats unavailable rest evidence as unknown', async () => {
@@ -100,6 +112,7 @@ describe('Calendar generation context boundaries', () => {
     await expect(collectDayWorkoutContext({ ...controls, trainingContext: true }, now, session('get_training_calendar_rest_days'), async () => training))
       .rejects.toThrow('Calendar rest days could not be checked');
   });
+
   const recoveryReport = {
     sleep: { status: 'available', latestSession: { durationSeconds: 28800 } },
     readiness: { status: 'available', score: 61, confidence: 'medium', drivers: {
@@ -110,12 +123,15 @@ describe('Calendar generation context boundaries', () => {
     } },
     trainingSummary: { status: 'available', current28d: { sessionCount: 10 } },
   };
+
   function withReport(report: Record<string, unknown>) {
     const source = session(); const original = source.callTool.getMockImplementation()!;
     source.callTool.mockImplementation(async (name, input) => name === 'get_daily_report'
       ? { structuredContent: report } : original(name, input));
+
     return source;
   }
+
   function withFormLoads(entries: Array<[date: string, tss: number]>) {
     const source = withReport(recoveryReport);
     const original = source.callTool.getMockImplementation()!;
@@ -124,8 +140,10 @@ describe('Calendar generation context boundaries', () => {
       ? { structuredContent: { status: 'ready', readyMetricKinds: ['form'] } }
       : name === 'get_training_metric' && input?.metricKind === 'form'
         ? { structuredContent: { payload: { dailyLoads } } } : original(name, input));
+
     return source;
   }
+
   it('supplies the completed day’s recorded load and Form alongside a negative current ramp', async () => {
     // The local date has advanced, but October 28 is still in progress in the UTC load series.
     const observedAt = new Date('2026-10-28T22:00:00Z');
@@ -146,10 +164,12 @@ describe('Calendar generation context boundaries', () => {
     expect(result.evidence.daily).not.toHaveProperty('recentLoad');
     expect(result.usedContext).toContain('Training load history');
   });
+
   const reportWithVitals = () => ({ ...recoveryReport, sleep: { ...recoveryReport.sleep, latestSession: {
     durationSeconds: 28800, vitals: { averageHrvMs: 8787.01, overnightHrvMs: 8787.02,
       averageHeartRateBpm: 8989.01, minimumHeartRateBpm: 8989.02 },
   } } });
+
   it.each(['hrvContext', 'sleepContext', 'overnightHeartRateContext', 'freshnessContext'] as const)('omits unchecked %s evidence and the combined readiness score', async key => {
       const source = withReport(reportWithVitals());
       const original = source.callTool.getMockImplementation()!;
@@ -158,20 +178,26 @@ describe('Calendar generation context boundaries', () => {
         : name === 'get_training_metric' ? { structuredContent: { payload: { dailyLoads: [{ dayMs: Date.parse('2026-10-27T00:00:00Z'), load: 5757.01 }] } } }
           : original(name, input));
       const result = await collectDayWorkoutContext({ ...controls, [key]: false }, now, source, vi.fn());
+
       const daily = result.evidence.daily as { dailyReport: {
         sleep?: { latestSession: { vitals: Record<string, unknown> } };
         readiness: { score?: number; drivers: Record<string, unknown> };
       }; trainingSnapshots: { form: unknown; rampRate: unknown } };
+
       const report = daily.dailyReport;
       expect(report.readiness.score).toBeUndefined();
       const driver = { hrvContext: 'hrv', sleepContext: 'sleep', overnightHeartRateContext: 'overnightHeartRate', freshnessContext: 'load' }[key];
       expect(report.readiness.drivers[driver]).toBeUndefined();
+
       if (key === 'sleepContext') expect(report.sleep).toBeUndefined();
       else {
         expect(report.sleep?.latestSession).toBeDefined();
+
         if (key === 'hrvContext') expect(JSON.stringify(result.evidence)).not.toContain('8787.');
+
         if (key === 'overnightHeartRateContext') expect(JSON.stringify(result.evidence)).not.toContain('8989.');
       }
+
       if (key === 'freshnessContext') {
         expect(daily.trainingSnapshots.form).toBeNull(); expect(daily.trainingSnapshots.rampRate).toBeNull();
         expect(daily).not.toHaveProperty('recentLoad');
@@ -179,6 +205,7 @@ describe('Calendar generation context boundaries', () => {
         expect(source.callTool).not.toHaveBeenCalledWith('get_training_metric', { metricKind: 'form' });
         expect(source.callTool).not.toHaveBeenCalledWith('get_training_metric', { metricKind: 'ramp_rate' });
       }
+
       expect(result.missingContext.some(message => message.includes('turned off'))).toBe(true);
     });
   it('omits an unchecked combined readiness score while keeping independently selected drivers', async () => {
@@ -192,6 +219,7 @@ describe('Calendar generation context boundaries', () => {
     const source = withReport(reportWithVitals());
     const result = await collectDayWorkoutContext({ ...controls, activityContext: false, feedbackContext: false }, now, source, vi.fn());
     const names = source.callTool.mock.calls.map(call => call[0]);
+
     for (const name of ['query_activities', 'query_metric', 'query_metrics']) expect(names).not.toContain(name);
     expect(result.evidence.daily).not.toHaveProperty('activitiesToday');
     expect(result.evidence.daily).not.toHaveProperty('weekdayConsistency');
@@ -273,9 +301,11 @@ describe('Calendar generation context boundaries', () => {
     const source = session('get_daily_report'); const original = source.callTool.getMockImplementation()!;
     source.callTool.mockImplementation(async (name, input) => {
       if (name === 'prepare_training_metrics') return { structuredContent: { status: 'ready', readyMetricKinds: ['form'] } };
+
       if (name === 'get_training_metric') return { structuredContent: { metricKind: 'form', payload: {
         dailyLoads: [{ dayMs: Date.parse('2026-10-27T00:00Z'), load: 75 }],
       } } };
+
       return original(name, input);
     });
     const result = await collectDayWorkoutContext(controls, now, source, async () => training);
@@ -291,6 +321,7 @@ describe('Calendar generation context boundaries', () => {
         hrv: { personalRange: null }, overnightHeartRate: { status: 'not_recorded' } } },
       trainingSummary: { status: 'stale' },
     }), async () => training);
+
     expect(result.usedContext).toEqual(['Today’s recorded activities']);
     expect(result.missingContext).toEqual(expect.arrayContaining(['Current freshness (Form) is unavailable.',
       'Current readiness is unavailable.', 'Recent sleep is unavailable.', 'Recent HRV is unavailable.',
@@ -305,6 +336,7 @@ describe('Calendar generation context boundaries', () => {
         hrv: { personalRange: { latestMs: 45, reason } },
         overnightHeartRate: { status: 'insufficient_baseline' },
       } } };
+
     const result = await collectDayWorkoutContext(controls, now, withReport(report), async () => training);
     expect(result.usedContext).toContain('Recorded HRV');
     expect(result.usedContext).not.toContain('HRV compared with your personal range');
@@ -316,6 +348,7 @@ describe('Calendar generation context boundaries', () => {
 
   it('uses Training and Timeline context by default, while keeping each opt-out independent', async () => {
     const defaults = defaultDayWorkoutControls('2026-11-02', 'Europe/Helsinki');
+
     for (const choices of [defaults, { ...defaults, trainingContext: false }, { ...defaults, timelineContext: false }]) {
       const source = session(); const readTraining = vi.fn().mockResolvedValue(training);
       await collectDayWorkoutContext(choices, now, source, readTraining);
@@ -358,8 +391,10 @@ describe('Calendar generation context boundaries', () => {
       session('query_planned_workouts_by_date'), async () => training)).rejects.toThrow();
     await expect(collectDayWorkoutContext({ ...controls, trainingContext: true }, now,
       session(), async () => ({ ...training, scheduleRevision: 8 }))).rejects.toThrow(/changed/);
+
     const result = await collectDayWorkoutContext({ ...controls, timelineContext: true }, now,
       session('get_daily_report'), async () => training);
+
     expect(result.missingContext).toContain('Some recorded Training or recovery evidence is unavailable.');
     expect(result.usedContext).toContain('Existing Timeline notes, with their actual dates');
   });
@@ -369,6 +404,7 @@ describe('Calendar generation context boundaries', () => {
       if (name === 'query_metric') return { structuredContent: { aggregation: { buckets: [
         { time: Date.parse('2026-10-27T22:00Z'), totalCount: 1, aggregateValue: 1800 },
       ] } } };
+
       if (name === 'query_metrics') return { structuredContent: { results: [
         { metric: { type: 'Feeling' }, matchedEventCount: 12, aggregation: { buckets: [
           { time: Date.parse('2026-09-30T21:00Z'), totalCount: 1, aggregateValue: 0 },
@@ -377,6 +413,7 @@ describe('Calendar generation context boundaries', () => {
         ] } },
         { metric: { type: 'Rated Perceived Exertion' }, matchedEventCount: 12, aggregation: { buckets: [] } },
       ] } };
+
       return original(name, input);
     });
     const result = await collectDayWorkoutContext(controls, now, source, async () => training);

@@ -33,9 +33,11 @@ interface TrainingVisibleDisciplinePresentation {
 
 function requireSportDefinition(discipline: TrainingVisibleDiscipline) {
   const definition = getTrainingSportDefinition(discipline);
+
   if (!definition) {
     throw new Error(`Missing Training sport definition: ${discipline}`);
   }
+
   return definition;
 }
 
@@ -57,7 +59,9 @@ export function normalizeTrainingSportShortcuts(
   if (value === null) {
     return null;
   }
+
   const normalized = normalizeTrainingVisibleDisciplines(value);
+
   return normalized?.slice(0, TRAINING_SPORT_SHORTCUT_LIMIT);
 }
 
@@ -70,6 +74,7 @@ function resolveAutomaticTrainingSportShortcuts(
     const current = hasUsableSummary && summary
       ? summary.disciplines.find(item => item.discipline === discipline)?.current28d
       : null;
+
     return {
       discipline,
       registryIndex,
@@ -97,11 +102,14 @@ export function resolveTrainingSportShortcuts(
   buildBenchmarks: TrainingSettings['buildBenchmarks'],
 ): TrainingSportShortcutsResolution {
   const normalizedPreference = normalizeTrainingSportShortcuts(preference);
+
   if (normalizedPreference !== undefined && normalizedPreference !== null) {
     return { disciplines: normalizedPreference, isAutomatic: false, source: 'saved' };
   }
+
   if (normalizedPreference === undefined) {
     const legacy = normalizeTrainingVisibleDisciplines(legacyPreference);
+
     if (legacy) {
       return {
         disciplines: legacy.slice(0, TRAINING_SPORT_SHORTCUT_LIMIT),
@@ -110,6 +118,7 @@ export function resolveTrainingSportShortcuts(
       };
     }
   }
+
   return {
     disciplines: resolveAutomaticTrainingSportShortcuts(
       summary,
@@ -128,6 +137,7 @@ export function resolveTrainingShortcutDestinations(
   if (!isTrainingDiscipline(selectedDestination) || shortcuts.includes(selectedDestination)) {
     return [...shortcuts].slice(0, TRAINING_SPORT_SHORTCUT_LIMIT);
   }
+
   return [selectedDestination, ...shortcuts]
     .slice(0, TRAINING_SPORT_SHORTCUT_LIMIT);
 }
@@ -145,14 +155,17 @@ export function resolveStableTrainingShortcutDestinations(
   selectedDestination: TrainingDestinationId,
 ): TrainingVisibleDiscipline[] {
   const nextDestinations = resolveTrainingShortcutDestinations(shortcuts, selectedDestination);
+
   if (previousDestinations.length === 0 || nextDestinations.length === 0) {
     return nextDestinations;
   }
 
   const remainingDestinations = new Set(nextDestinations);
+
   const slots: Array<TrainingVisibleDiscipline | undefined> = Array.from(
     { length: nextDestinations.length },
   );
+
   previousDestinations.slice(0, slots.length).forEach((destination, index) => {
     if (remainingDestinations.delete(destination)) {
       slots[index] = destination;
@@ -160,6 +173,7 @@ export function resolveStableTrainingShortcutDestinations(
   });
   const additions = nextDestinations.filter(destination => remainingDestinations.has(destination));
   let additionIndex = 0;
+
   return slots.map(destination => destination ?? additions[additionIndex++]!);
 }
 
@@ -176,6 +190,7 @@ export function resolveTrainingSportVisibility(
     hasUsableSummary,
     buildBenchmarks,
   );
+
   return { disciplines: resolution.disciplines, isAutomatic: resolution.isAutomatic };
 }
 
@@ -195,12 +210,15 @@ export function formatTrainingVisibleDisciplinesScopeLabel(
   disciplines: readonly TrainingVisibleDiscipline[],
 ): string {
   const labels = disciplines.map(discipline => requireSportDefinition(discipline).scopeLabel);
+
   if (labels.length <= 1) {
     return labels[0] || 'No sport-specific';
   }
+
   if (labels.length === 2) {
     return `${labels[0]} and ${labels[1]}`;
   }
+
   return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
 }
 
@@ -210,12 +228,15 @@ export function formatTrainingVisibleDisciplinesCompactLabel(
   if (disciplines.length === TRAINING_VISIBLE_DISCIPLINES.length) {
     return 'All sports';
   }
+
   if (disciplines.length === 0) {
     return 'No sports';
   }
+
   if (disciplines.length === 1) {
     return requireSportDefinition(disciplines[0]).label;
   }
+
   return `${disciplines.length} sports`;
 }
 
@@ -226,6 +247,7 @@ export function formatTrainingVisibleDisciplinesAccessibleLabel(
   const selection = disciplines.length
     ? formatTrainingVisibleDisciplinesLabel(disciplines)
     : 'no sport-specific cards';
+
   return `Choose sports shown. ${isAutomatic ? 'Automatic' : 'Fixed'} selection: ${selection}.`;
 }
 
@@ -235,8 +257,10 @@ export function formatTrainingVisibleDisciplinesActivityLabel(
   const labels = disciplines.map(
     discipline => requireSportDefinition(discipline).label.toLowerCase(),
   );
+
   if (labels.length <= 1) {
     return `${labels[0] || 'sport'} workouts`;
   }
+
   return `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]} workouts`;
 }

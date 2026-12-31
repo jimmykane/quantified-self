@@ -71,19 +71,24 @@ export class AdminAuthProviderChartComponent implements AfterViewInit, OnDestroy
 
     private async renderChart(): Promise<void> {
         const element = this.chartRef?.nativeElement;
+
         if (!element) {
             return;
         }
+
         const chart = await this.chartHost.init(element, resolveEChartsThemeName(this.isDark));
+
         if (!chart) {
             return;
         }
 
         const providers = this.providersState();
         const hasData = this.hasData();
+
         const option = hasData
             ? buildAdminAuthProviderChartOption(providers, this.isDark, element.clientWidth)
             : { backgroundColor: 'transparent', tooltip: { show: false }, legend: { show: false }, series: [], graphic: [] };
+
         this.chartHost.setOption(option, hasData ? ECHARTS_SERIES_MERGE_UPDATE_SETTINGS : { notMerge: true });
         this.chartHost.scheduleResize();
     }

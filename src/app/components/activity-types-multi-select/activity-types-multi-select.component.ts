@@ -37,6 +37,7 @@ export class ActivityTypesMultiSelectComponent implements OnChanges {
     if (this.disabled) return;
     const allowed = new Set(this.options.map(option => option.value));
     const next = normalizeActivityTypeSelection([...values.filter(value => allowed.has(value)), ...this.lockedActivityTypes]);
+
     if (isSameActivityTypeSelection(this.selectedActivityTypes, next)) return;
     this.selectedActivityTypes = next;
     this.refreshOptions();

@@ -45,6 +45,7 @@ function shouldPadSingleDatePoint(interval: TimeIntervals): boolean {
 function resolveDayBucketStart(date: Date): Date {
   const normalizedDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   normalizedDate.setHours(0, 0, 0, 0);
+
   return normalizedDate;
 }
 
@@ -52,6 +53,7 @@ function resolveWeeklyBucketStartDate(date: Date): Date {
   const weekStart = resolveDayBucketStart(date);
   const day = weekStart.getDay() || 7;
   weekStart.setDate(weekStart.getDate() - day + 1);
+
   return weekStart;
 }
 
@@ -69,14 +71,18 @@ function resolveBiWeeklyBucketStartDate(date: Date): Date {
   weekReference.setDate(weekReference.getDate() + 3);
   const isoWeekYear = weekReference.getFullYear();
   const isoWeekOneStart = resolveIsoWeekOneStart(isoWeekYear);
+
   const weeksFromIsoWeekOne = Math.floor(
     (resolveUtcCalendarTime(weekStart) - resolveUtcCalendarTime(isoWeekOneStart)) / (7 * 24 * 60 * 60 * 1000),
   );
+
   if (weeksFromIsoWeekOne % 2 === 0) {
     return weekStart;
   }
+
   const biWeeklyStart = new Date(weekStart.getTime());
   biWeeklyStart.setDate(biWeeklyStart.getDate() - 7);
+
   return biWeeklyStart;
 }
 
@@ -90,6 +96,7 @@ function resolveSemesterlyBucketStartDate(date: Date): Date {
 
 function resolveHourlyBucketStartDate(date: Date): Date {
   const hourStartTime = Math.floor(date.getTime() / HOUR_MS) * HOUR_MS;
+
   return new Date(hourStartTime);
 }
 
@@ -143,6 +150,7 @@ function resolveIntervalBucketKey(date: Date, interval: TimeIntervals): string {
 
 function getNextIntervalDate(date: Date, interval: TimeIntervals): Date {
   const next = new Date(date.getTime());
+
   switch (interval) {
     case TimeIntervals.Yearly:
       next.setFullYear(next.getFullYear() + 1);
@@ -170,11 +178,13 @@ function getNextIntervalDate(date: Date, interval: TimeIntervals): Date {
       next.setDate(next.getDate() + 1);
       break;
   }
+
   return resolveIntervalBucketStartDate(next, interval);
 }
 
 function getPreviousIntervalDate(date: Date, interval: TimeIntervals): Date {
   const previous = new Date(date.getTime());
+
   switch (interval) {
     case TimeIntervals.Yearly:
       previous.setFullYear(previous.getFullYear() - 1);
@@ -202,6 +212,7 @@ function getPreviousIntervalDate(date: Date, interval: TimeIntervals): Date {
       previous.setDate(previous.getDate() - 1);
       break;
   }
+
   return resolveIntervalBucketStartDate(previous, interval);
 }
 
@@ -213,12 +224,15 @@ function countInclusiveIntervals(startDate: Date, endDate: Date, interval: TimeI
   let count = 0;
   let cursor = resolveIntervalBucketStartDate(startDate, interval);
   const endCursor = resolveIntervalBucketStartDate(endDate, interval);
+
   while (cursor.getTime() <= endCursor.getTime()) {
     count += 1;
     const nextCursor = getNextIntervalDate(cursor, interval);
+
     if (nextCursor.getTime() <= cursor.getTime()) {
       return null;
     }
+
     cursor = nextCursor;
   }
 
@@ -229,35 +243,44 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function resolveDateValue(item: any): number | null {
   const candidates = [item?.time, item?.type];
+
   for (const candidate of candidates) {
     const asNumber = toFiniteNumber(candidate);
+
     if (asNumber !== null) {
       return asNumber;
     }
+
     if (candidate instanceof Date || typeof candidate === 'string' || typeof candidate === 'number') {
       const asDate = new Date(candidate);
+
       if (Number.isFinite(asDate.getTime())) {
         return asDate.getTime();
       }
     }
   }
+
   return null;
 }
 
 function resolveActivityTypeAndLabel(rawType: unknown): { activityType: ActivityTypes | null; label: string } {
   if (typeof rawType === 'string') {
     const trimmedType = rawType.trim();
+
     if (!trimmedType) {
       return { activityType: null, label: 'Unknown' };
     }
 
     const enumValueFromAlias = ActivityTypesHelper.resolveActivityType(trimmedType);
+
     if (enumValueFromAlias) {
       return {
         activityType: enumValueFromAlias,
@@ -280,12 +303,14 @@ function resolveActivityTypeAndLabel(rawType: unknown): { activityType: Activity
 
   if (typeof rawType === 'number') {
     const normalizedType = ActivityTypesHelper.resolveActivityType(rawType);
+
     if (normalizedType) {
       return {
         activityType: normalizedType,
         label: normalizedType
       };
     }
+
     return {
       activityType: null,
       label: `${rawType}`
@@ -303,13 +328,16 @@ export function buildDashboardCartesianPoints(
   }
 
   const safeData = Array.isArray(input.data) ? [...input.data] : [];
+
   const sortedData = safeData.sort(
     getDashboardChartSortComparator(input.chartDataCategoryType, input.chartDataValueType)
   );
+
   const chartDataTimeInterval = input.chartDataTimeInterval || TimeIntervals.Daily;
 
   const points = sortedData.reduce((normalizedPoints: DashboardCartesianPoint[], item) => {
     const value = toFiniteNumber(item?.[input.chartDataValueType as string]);
+
     if (value === null) {
       return normalizedPoints;
     }
@@ -319,6 +347,7 @@ export function buildDashboardCartesianPoints(
 
     if (input.chartDataCategoryType === ChartDataCategoryTypes.DateType) {
       const time = resolveDateValue(item);
+
       if (time === null) {
         return normalizedPoints;
       }
@@ -332,6 +361,7 @@ export function buildDashboardCartesianPoints(
         activityType: null,
         rawItem: item
       });
+
       return normalizedPoints;
     }
 
@@ -345,6 +375,7 @@ export function buildDashboardCartesianPoints(
       activityType,
       rawItem: item
     });
+
     return normalizedPoints;
   }, []);
 
@@ -363,13 +394,16 @@ export function buildDashboardCartesianPoints(
 
   const startTime = points[0].time;
   const endTime = points[points.length - 1].time;
+
   if (startTime === null || endTime === null) {
     return points;
   }
+
   const startDate = resolveIntervalBucketStartDate(new Date(startTime), chartDataTimeInterval);
   const endDate = resolveIntervalBucketStartDate(new Date(endTime), chartDataTimeInterval);
 
   const expectedPointCount = countInclusiveIntervals(startDate, endDate, chartDataTimeInterval);
+
   if (!expectedPointCount) {
     return points;
   }
@@ -377,9 +411,11 @@ export function buildDashboardCartesianPoints(
   const contiguousPoints = new Array<DashboardCartesianPoint>(expectedPointCount);
   const missingBucketValue = getMissingBucketValue(input.chartDataValueType);
   let cursor = startDate;
+
   for (let index = 0; index < expectedPointCount; index += 1) {
     const bucketKey = resolveIntervalBucketKey(cursor, chartDataTimeInterval);
     const existingPoint = pointsByBucketKey.get(bucketKey);
+
     if (existingPoint) {
       contiguousPoints[index] = {
         ...existingPoint,
@@ -399,9 +435,11 @@ export function buildDashboardCartesianPoints(
 
     if (index < expectedPointCount - 1) {
       const nextCursor = getNextIntervalDate(cursor, chartDataTimeInterval);
+
       if (nextCursor.getTime() <= cursor.getTime()) {
         return points;
       }
+
       cursor = nextCursor;
     }
   }

@@ -42,6 +42,7 @@ describe('event power display', () => {
       lineValues: new Float64Array([0, 1, 1, 2, NaN, 900, 3, 6, 4, 9, 5, 12, 6, 15]),
       timeValues: new Float64Array([0, 1000, 2000, 3000, 4000, 5000, 6000]),
     };
+
     const display = buildEventPowerDisplay(source);
     expect([...display.lineValues].filter((_, index) => index % 2 === 1)).toEqual([NaN, NaN, NaN, NaN, NaN, 9, 12]);
   });
@@ -50,12 +51,14 @@ describe('event power display', () => {
     const source = series([100, 100, 396, 200, 0, 100, 110]);
     const before = structuredClone(source);
     const display = buildEventPowerDisplay(source);
+
     for (const width of [7, 70, 320, 1200]) {
       const whiskers = buildEventPowerWhiskers(source, display, { start: 0, end: 6 }, width);
       expect(whiskers).toContainEqual([2, 396, 596 / 3]);
       expect(whiskers).toContainEqual([4, 0, 596 / 3]);
       expect(whiskers.every(point => source.points!.some(original => original.x === point[0] && original.y === point[1]))).toBe(true);
     }
+
     expect(source).toEqual(before);
   });
 

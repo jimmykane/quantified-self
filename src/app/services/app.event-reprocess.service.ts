@@ -96,6 +96,7 @@ export class AppEventReprocessService {
     options?: ReprocessOptions,
   ): Promise<ReprocessResult> {
     const eventID = event.getID();
+
     if (!eventID) {
       throw new ReprocessError('PARSE_FAILED', 'Event ID is missing and cannot be reprocessed.');
     }
@@ -104,11 +105,13 @@ export class AppEventReprocessService {
     phases.forEach(progress => this.notifyProgress(options, progress));
 
     let functionResult: ReprocessEventFunctionResponse;
+
     try {
       const response = await this.functionsService.call<
         { eventId: string; mode: ReprocessMode },
         ReprocessEventFunctionResponse
       >('reprocessEvent', { eventId: eventID, mode }, options?.canExecute ? { canExecute: options.canExecute } : undefined);
+
       functionResult = response.data;
     } catch (error) {
       if (options?.canExecute?.() === false) throw new ReprocessError('CANCELLED', 'Activity operation was cancelled.', error);
@@ -126,14 +129,17 @@ export class AppEventReprocessService {
         NON_ACTIVITY_SOURCE: 'Reprocessing skipped: the original is not a recorded activity. The saved activity has been kept.',
         MIXED_SOURCES_REQUIRING_REVIEW: 'Reprocessing skipped: the source files include different kinds of data and need review. All saved activities and originals have been kept.',
       };
+
       const message = messages[functionResult.reason || ''];
       throw new ReprocessError(message ? 'NON_ACTIVITY_SOURCE' : 'PARSE_FAILED',
         message || 'Reprocessing was skipped. The saved activity has been kept.');
     }
 
     let refreshedEvent: AppEventInterface;
+
     try {
       const refreshed = await firstValueFrom(this.eventService.getEventAndActivitiesOnce(user, eventID));
+
       if (!refreshed) throw new Error('Updated activity was not found.');
       refreshedEvent = refreshed;
     } catch (error) {
@@ -144,6 +150,7 @@ export class AppEventReprocessService {
     // The callable needs only identity. Do not require an already broken source to hydrate before repair.
     // Complete detail views retain their mutable model; list summaries are replaced by their live reader.
     const resultEvent = isCompleteEvent(event) ? event : refreshedEvent;
+
     if (isCompleteEvent(event)) this.syncEventReference(event, refreshedEvent);
     this.notifyProgress(options, { phase: 'done', progress: 100, details: 'Done' });
 
@@ -170,6 +177,7 @@ export class AppEventReprocessService {
 
   private mapFunctionError(mode: ReprocessMode, error: unknown): ReprocessError {
     const message = error instanceof Error ? error.message : `${error}`;
+
     if (message.includes('NO_ORIGINAL_FILES')) {
       return new ReprocessError('NO_ORIGINAL_FILES', 'No original source file metadata found for this event.', error);
     }

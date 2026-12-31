@@ -2,6 +2,7 @@ import { resolveEventDisplayName } from './event-display-name.helper';
 
 export function resolveTrainingEventDisplayLabel(value: string | null | undefined): string | null {
   const label = `${value || ''}`.trim();
+
   return label && !isGenericTrainingEventLabel(label) ? label : null;
 }
 

@@ -1,5 +1,7 @@
 import { resolveActivityDateRange } from './activity-date-range.helper';
+
 export { normalizeActivityRangeDates as normalizeActivityExplorerCustomDates } from './activity-date-range.helper';
+
 import type { EventTagsContainer } from '@shared/event-tags';
 import { getEventTags } from '@shared/event-tags';
 import { CompatibleTrainingActivityTypes, resolveCompatibleActivityType } from '@shared/activity-type-compatibility';
@@ -14,6 +16,7 @@ export const ACTIVITY_EXPLORER_PERIODS = [
   { value: 'custom', label: 'Custom dates' },
   { value: 'all', label: 'All dates' },
 ] as const;
+
 export type ActivityExplorerPeriod = typeof ACTIVITY_EXPLORER_PERIODS[number]['value'];
 
 export interface ActivityExplorerCustomDates {
@@ -61,9 +64,11 @@ export function filterActivityExplorerEvents<T extends ActivityExplorerEvent>(
   events: readonly T[], filters: ActivityExplorerFilters, now = new Date(),
 ): T[] {
   const range = activityExplorerDateRange(filters.period, now, filters.customDates);
+
   if (range === undefined) return [];
   const sports = new Set(normalizeActivityExplorerSports(filters.sports));
   const tags = new Set(filters.tags.map(tag => tag.toLowerCase()));
+
   return events.filter(event => (
     ((!tags.size && !filters.untagged)
       || getEventTags(event).some(tag => tags.has(tag.toLowerCase()))

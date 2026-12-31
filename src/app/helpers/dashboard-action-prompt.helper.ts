@@ -140,9 +140,11 @@ export function normalizeDashboardActionPrompts(value: unknown): AppDashboardAct
   return Object.entries(value as Record<string, unknown>)
     .reduce<AppDashboardActionPrompts>((normalized, [id, state]) => {
       const normalizedState = normalizeDashboardActionPromptState(state);
+
       if (normalizedState) {
         normalized[id] = normalizedState;
       }
+
       return normalized;
     }, {});
 }
@@ -153,12 +155,15 @@ export function isDashboardActionPromptDismissed(
   source?: string | null,
 ): boolean {
   const promptState = appSettings?.dashboardActionPrompts?.[id];
+
   if (promptState?.state !== 'dismissed') {
     return false;
   }
+
   if (!source) {
     return true;
   }
+
   return promptState.source === source;
 }
 
@@ -173,10 +178,12 @@ export function markDashboardActionPromptDismissed(
     dismissedAt: timestampMs,
     source,
   };
+
   appSettings.dashboardActionPrompts = {
     ...(appSettings.dashboardActionPrompts || {}),
     [id]: state,
   };
+
   return state;
 }
 
@@ -197,6 +204,7 @@ export function resolveDashboardActivityAutoSyncRouteIds(
   const userID = `${options.userID || ''}`.trim();
   const connectionState = options.connectionState;
   const reconnectRequiredServices = options.reconnectRequiredServices || {};
+
   if (
     !userID ||
     !connectionState?.[ServiceNames.SuuntoApp] ||
@@ -207,6 +215,7 @@ export function resolveDashboardActivityAutoSyncRouteIds(
 
   return DASHBOARD_ACTIVITY_AUTO_SYNC_ROUTE_IDS.filter(routeID => {
     const route = ACTIVITY_SYNC_ROUTES[routeID];
+
     return connectionState[route.sourceServiceName] === true
       && reconnectRequiredServices[route.sourceServiceName] !== true
       && reconnectRequiredServices[route.destinationServiceName] !== true
@@ -370,12 +379,15 @@ function getActivityServiceDisplayName(serviceName: ServiceNames): string {
 
 function formatList(labels: readonly string[]): string {
   const uniqueLabels = labels.filter((label, index) => labels.indexOf(label) === index);
+
   if (uniqueLabels.length <= 1) {
     return uniqueLabels[0] || '';
   }
+
   if (uniqueLabels.length === 2) {
     return `${uniqueLabels[0]} and ${uniqueLabels[1]}`;
   }
+
   return `${uniqueLabels.slice(0, -1).join(', ')}, and ${uniqueLabels[uniqueLabels.length - 1]}`;
 }
 
@@ -385,6 +397,7 @@ function normalizeDashboardActionPromptState(value: unknown): AppDashboardAction
   }
 
   const state = value as Partial<AppDashboardActionPromptState>;
+
   if (state.state !== 'dismissed') {
     return null;
   }
@@ -396,6 +409,7 @@ function normalizeDashboardActionPromptState(value: unknown): AppDashboardAction
   if (dismissedAt !== null) {
     normalized.dismissedAt = dismissedAt;
   }
+
   if (source) {
     normalized.source = source;
   }

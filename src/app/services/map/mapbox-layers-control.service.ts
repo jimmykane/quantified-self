@@ -146,9 +146,11 @@ export class MapboxLayersControlService {
     inputs: Partial<MapboxLayersControlInputs>,
   ): void {
     const inputKeys = Object.keys(inputs) as (keyof MapboxLayersControlInputs)[];
+
     for (const inputKey of inputKeys) {
       componentRef.setInput(inputKey, inputs[inputKey] as never);
     }
+
     componentRef.changeDetectorRef.detectChanges();
   }
 }

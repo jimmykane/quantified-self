@@ -6,6 +6,7 @@ describe('email preview links', () => {
     const document = new DOMParser().parseFromString(
       '<a href="https://quantified-self.io/">Open</a><a href="mailto:hello@example.org">Reply</a><a href="javascript:alert(1)">Unsafe</a>',
       'text/html');
+
     openPreviewLinksOutsideFrame(document);
     const [site, email, unsafe] = [...document.querySelectorAll('a')];
     expect(site.target).toBe('_blank');

@@ -1,6 +1,7 @@
 // Keep the plot baseline independent of label measurement and tile height.
 // Chart layouts reserve a further 8px below the canvas.
 export const TRAINING_STATE_PLOT_BOTTOM = 24;
+
 export const TRAINING_STATE_AXIS_LABEL = {
   margin: 3,
   lineHeight: 14,

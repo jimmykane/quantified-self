@@ -38,9 +38,11 @@ export class SummaryPrimaryInfoComponent {
     if (typeof this.iconActivityType === 'string' && this.iconActivityType.trim().length > 0) {
       return this.iconActivityType.trim();
     }
+
     if (typeof this.activityType === 'string' && this.activityType.trim().length > 0) {
       return this.activityType.trim();
     }
+
     return 'Other';
   }
 }

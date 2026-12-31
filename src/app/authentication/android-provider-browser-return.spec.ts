@@ -8,11 +8,14 @@ const ticket = 'b'.repeat(64);
 function setup(href: string) {
   document.body.innerHTML = '<app-root></app-root>';
   const replaceState = vi.fn();
+
   const fetch = vi.fn().mockResolvedValue({
     ok: true, json: async () => ({ ticket }),
   });
+
   vi.stubGlobal('window', { location: { href }, history: { replaceState } });
   vi.stubGlobal('fetch', fetch);
+
   return { replaceState, fetch };
 }
 

@@ -48,6 +48,7 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
         if (this.documentRef.visibilityState === 'hidden') {
             this.cancelScheduledWork();
             this.pauseActivePreload();
+
             return;
         }
 
@@ -72,6 +73,7 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
         }
 
         this.documentRef.addEventListener('visibilitychange', this.onVisibilityChange);
+
         for (const eventName of ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const) {
             this.documentRef.addEventListener(eventName, this.onUserInteraction, { passive: true });
         }
@@ -94,6 +96,7 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
                 observer,
                 cancelled: false,
             };
+
             this.pendingPreloads.push(pending);
             this.scheduleNextPreload();
 
@@ -103,9 +106,11 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
 
     ngOnDestroy(): void {
         this.documentRef.removeEventListener('visibilitychange', this.onVisibilityChange);
+
         for (const eventName of ['keydown', 'pointerdown', 'touchstart', 'wheel'] as const) {
             this.documentRef.removeEventListener(eventName, this.onUserInteraction);
         }
+
         this.routerSubscription?.unsubscribe();
         this.cancelAllPreloads();
     }
@@ -119,23 +124,30 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
             if (isPublicStartupDocument(this.documentRef) || !this.hasGoodConnection()) {
                 this.completePendingPreloads();
             }
+
             return;
         }
 
         const cooldownMs = this.userInputCooldownUntil - Date.now();
+
         if (cooldownMs > 0) {
             this.scheduleTimeout(() => this.scheduleNextPreload(), cooldownMs);
+
             return;
         }
 
         const run = (deadline?: IdleDeadline): void => {
             this.scheduledWork = null;
+
             if (deadline && (deadline.didTimeout || deadline.timeRemaining() < MINIMUM_IDLE_BUDGET_MS)) {
                 this.scheduleNextPreload();
+
                 return;
             }
+
             this.startNextPreload();
         };
+
         const windowRef = this.documentRef.defaultView as IdleCapableWindow | null;
 
         if (windowRef?.requestIdleCallback) {
@@ -143,6 +155,7 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
                 kind: 'idle',
                 id: windowRef.requestIdleCallback(run),
             };
+
             return;
         }
 
@@ -152,12 +165,15 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
     private startNextPreload(): void {
         if (this.activePreload || !this.canPreload()) {
             this.scheduleNextPreload();
+
             return;
         }
 
         const pending = this.pendingPreloads.shift();
+
         if (!pending || pending.cancelled) {
             this.scheduleNextPreload();
+
             return;
         }
 
@@ -165,12 +181,15 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
             pending,
             subscription: new Subscription(),
         };
+
         this.activePreload = active;
         let preloadObservable: Observable<unknown>;
+
         try {
             preloadObservable = pending.load();
         } catch (error) {
             this.finishActivePreload(active, error);
+
             return;
         }
 
@@ -179,6 +198,7 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
             error: (error) => this.finishActivePreload(active, error),
             complete: () => this.finishActivePreload(active),
         });
+
         if (this.activePreload === active) {
             active.subscription = subscription;
         } else {
@@ -192,17 +212,20 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
         }
 
         this.activePreload = null;
+
         if (error !== undefined) {
             active.pending.observer.error(error);
         } else {
             active.pending.observer.complete();
         }
+
         this.scheduleNextPreload();
     }
 
     private cancelPendingPreload(pending: PendingPreload): void {
         pending.cancelled = true;
         const pendingIndex = this.pendingPreloads.indexOf(pending);
+
         if (pendingIndex !== -1) {
             this.pendingPreloads.splice(pendingIndex, 1);
         }
@@ -226,12 +249,14 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
 
     private pauseActivePreload(): void {
         const active = this.activePreload;
+
         if (!active) {
             return;
         }
 
         this.activePreload = null;
         active.subscription.unsubscribe();
+
         if (!active.pending.cancelled) {
             this.pendingPreloads.unshift(active.pending);
         }
@@ -248,11 +273,13 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
         }
 
         const windowRef = this.documentRef.defaultView as IdleCapableWindow | null;
+
         if (this.scheduledWork.kind === 'idle') {
             windowRef?.cancelIdleCallback?.(this.scheduledWork.id);
         } else {
             clearTimeout(this.scheduledWork.id);
         }
+
         this.scheduledWork = null;
     }
 
@@ -280,6 +307,7 @@ export class NetworkAwarePreloadingStrategy implements PreloadingStrategy, OnDes
         }
 
         const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+
         return !conn?.saveData && !conn?.effectiveType?.includes('2g');
     }
 }

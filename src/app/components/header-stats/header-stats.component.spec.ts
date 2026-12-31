@@ -185,6 +185,7 @@ describe('HeaderStatsComponent', () => {
       '31',
       'km/h'
     );
+
     const nonDerived = createStat(DataPowerAvg.type, 'Average Power', '250', 'W');
 
     expect(component.getNormalizedStatLabel(derived)).toBe('Average Speed');

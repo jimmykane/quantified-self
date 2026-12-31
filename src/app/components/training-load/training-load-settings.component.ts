@@ -46,21 +46,27 @@ export class TrainingLoadSettingsComponent implements OnChanges, OnDestroy {
     const units = normalizeUserUnitSettings(this.unitSettings);
     const runningUnit = units.paceUnits[0] === PaceUnits.MinutesPerMile ? 'mi' : 'km';
     const swimUnit = units.swimPaceUnits[0] === SwimPaceUnits.MinutesPer100Yard ? 'yd' : 'm';
+
     if (changes?.unitSettings && !changes.uid) {
       // A profile-unit change is presentation only. Never reinterpret an in-progress draft,
       // restart the policy listener or fetch the optional FTP suggestions again.
       const previous = normalizeUserUnitSettings(changes.unitSettings.previousValue);
+
       for (const row of this.rows) {
         if (row.form.dirty) continue;
+
         if (previous.paceUnits[0] !== units.paceUnits[0]) {
           const speed = this.runningSpeed(row); row.runningPaceUnit = runningUnit; this.showRunningPace(row, speed);
         }
+
         if (previous.swimPaceUnits[0] !== units.swimPaceUnits[0]) {
           const speed = this.cssSpeed(row); row.cssUnit = swimUnit; this.showCss(row, speed);
         }
       }
+
       return;
     }
+
     this.generation++; this.subscription?.unsubscribe(); this.policies = [];
     const generation = this.generation;
     this.ftpSuggestions.set({});
@@ -68,17 +74,21 @@ export class TrainingLoadSettingsComponent implements OnChanges, OnDestroy {
       if (generation === this.generation) this.ftpSuggestions.set(suggestions);
     });
     this.loaded.set(false); this.message.set(''); this.busy.set(null);
+
     for (const row of this.rows) {
       row.revision = 0; row.cssUnit = swimUnit; row.runningPaceUnit = runningUnit; row.form.enable({ emitEvent: false }); this.loadPolicy(row, { method: 'AUTOMATIC', included: true });
     }
+
     this.subscription = this.service.watchPolicies(this.uid).subscribe({ next: policies => {
       this.policies = policies;
+
       for (const row of this.rows) {
         if (row.form.dirty) continue;
         const policy = policies.find(policy => policy.id === row.id);
         row.revision = policy?.revision ?? 0;
         this.loadPolicy(row, policy ?? { method: 'AUTOMATIC', included: true });
       }
+
       this.loaded.set(true);
     }, error: () => this.message.set('Training load preferences could not be loaded. Reopen Settings to try again.') });
   }
@@ -86,6 +96,7 @@ export class TrainingLoadSettingsComponent implements OnChanges, OnDestroy {
   selection(): void { this.haptics.selection(); }
   useFtpSuggestion(row: typeof this.rows[number]): void {
     const suggestion = this.ftpSuggestions()[row.id];
+
     if (!suggestion || this.busy() || !this.loaded() || Number(row.form.controls.ftp.value) === suggestion.value) return;
     row.form.controls.ftp.setValue(String(suggestion.value));
     row.form.controls.ftp.markAsDirty();
@@ -93,26 +104,33 @@ export class TrainingLoadSettingsComponent implements OnChanges, OnDestroy {
   }
   private cssSpeed(row: typeof this.rows[number]): number | undefined {
     const pace = parsePaceDurationSeconds(row.form.controls.cssPace.value);
+
     if (pace === undefined) return undefined;
+
     // Equivalent clock text retains the exact saved speed behind its rounded display.
     if (pace === parsePaceDurationSeconds(row.cssOriginalText)) return row.cssOriginalSpeed;
+
     return convertSwimPaceToSpeed(row.cssUnit === 'yd' ? pace / convertSwimPaceToSwimPacePer100Yard(1) : pace);
   }
   validCss(row: typeof this.rows[number]): boolean {
     const speed = this.cssSpeed(row);
+
     return row.id !== 'swimming' || speed === undefined || validSwimThresholdSpeed(speed);
   }
   private runningSpeed(row: typeof this.rows[number]): number | undefined {
     const text = row.form.controls.runningPace.value.trim();
+
     return parsePaceDurationSeconds(text) === parsePaceDurationSeconds(row.runningOriginalText)
       ? row.runningOriginalSpeed : parseRunningThresholdPace(text, row.runningPaceUnit);
   }
   validRunningPace(row: typeof this.rows[number]): boolean {
     const speed = this.runningSpeed(row);
+
     return speed === undefined || Number.isFinite(speed) && speed > 0;
   }
   changeRunningPaceUnit(row: typeof this.rows[number], unit: RunningPaceUnit): void {
     const speed = this.runningSpeed(row);
+
     if (unit === row.runningPaceUnit || !this.validRunningPace(row)) return;
     row.runningPaceUnit = unit; this.showRunningPace(row, speed); this.selection();
   }
@@ -125,6 +143,7 @@ export class TrainingLoadSettingsComponent implements OnChanges, OnDestroy {
     const { method, included, ftp, thresholdHr, restingHr, maxHr, hrAlgorithm } = row.form.getRawValue();
     const speed = row.id === 'swimming' ? this.cssSpeed(row) : undefined;
     const running = row.id === 'running' ? this.runningSpeed(row) : undefined;
+
     return { method, included, ...(speed !== undefined ? { swimThresholdSpeed: speed } : {}),
       ...(running !== undefined ? { runningThresholdSpeed: running } : {}),
       ...((row.id === 'running' || row.id === 'cycling') && ftp.trim() ? { functionalThresholdPower: Number(ftp) } : {}),
@@ -160,8 +179,10 @@ export class TrainingLoadSettingsComponent implements OnChanges, OnDestroy {
     const revision = row.revision + 1;
     const policy = this.policyDraft(row);
     this.busy.set(row.id); this.message.set(''); row.form.disable({ emitEvent: false });
+
     try {
       await this.service.savePolicy(this.uid, row.id, revision - 1, policy);
+
       if (generation !== this.generation) return;
       // Dirty drafts ignore live updates. After success, retain a newer head that
       // arrived while the transaction was pending instead of losing its revision.

@@ -98,17 +98,22 @@ export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDest
 
   async onRouteToggle(enabled: boolean): Promise<void> {
     if (!this.user || !this.routeId || this.isSaving) return;
+
     if (!this.routeAvailableForUser) {
       this.snackBar.open('Automatic route sending is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
+
     if (enabled && !this.canUseRoute) {
       this.snackBar.open(`Connect ${this.sourceName} and ${this.destinationName} before turning on automatic route sending.`, undefined, { duration: 4500 });
+
       return;
     }
 
     this.hapticsService.selection();
     this.isSaving = true;
+
     try {
       await this.userService.updateRouteDeliverySyncRouteSettings(this.user, { [this.routeId]: enabled });
       this.analyticsService.logEvent('route_delivery_sync_route_toggle', {
@@ -134,23 +139,30 @@ export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDest
 
   async runBackfill(event: Event): Promise<void> {
     event.preventDefault();
+
     if (!this.user || !this.routeId || this.isBackfilling) return;
+
     if (!this.routeAvailableForUser) {
       this.snackBar.open('Route sending is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
+
     if (!this.canUseRoute) {
       this.snackBar.open(`Connect ${this.sourceName} and ${this.destinationName} before sending saved routes.`, undefined, { duration: 4500 });
+
       return;
     }
 
     this.hapticsService.selection();
     this.isBackfilling = true;
+
     try {
       const summary = await this.userService.backfillRouteDeliverySyncRouteForCurrentUser(
         this.sourceServiceName,
         this.destinationServiceName,
       );
+
       this.backfillSummary = summary;
       this.analyticsService.logEvent('route_delivery_sync_backfill', {
         route_id: this.routeId,
@@ -164,6 +176,7 @@ export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDest
         undefined,
         { duration: 4500 },
       );
+
       if (summary.failedCount > 0) {
         this.hapticsService.warning();
       } else {
@@ -181,10 +194,12 @@ export class RouteDeliverySyncRouteControlComponent implements OnChanges, OnDest
   private watchDestinationConnection(): void {
     this.destinationConnectionSubscription?.unsubscribe();
     this.destinationConnectionSubscription = null;
+
     if (!this.user || !this.destinationServiceName) {
       this.destinationConnected = false;
       this.destinationReconnectRequired = false;
       this.destinationDisconnectPending = false;
+
       return;
     }
 

@@ -5,6 +5,7 @@ import { DASHBOARD_ACWR_KPI_CHART_TYPE, DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYP
 
 const week = 7 * 86400000;
 const options = { color: 'accent', mutedColor: 'muted', baselineColor: 'baseline' };
+
 const build = (values: (number | null)[], mode?: 'columns' | 'forecast') => buildMetricHistoryChartOption(
   values.map((value, index) => ({ time: index * week, value })), { ...options, mode },
 ) as any;
@@ -49,6 +50,7 @@ describe('metric history columns', () => {
     const thumbnail = buildMetricHistoryChartOption([{ time: 0, value: 1 }], { ...options, silent: true }) as any;
     expect(thumbnail.series[0]).toMatchObject({ silent: true, emphasis: { disabled: true } });
     expect(usesDashboardKpiHistoryColumns(DASHBOARD_ACWR_KPI_CHART_TYPE)).toBe(true);
+
     for (const type of [DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE, DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE, DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE]) {
       expect(usesDashboardKpiHistoryColumns(type)).toBe(false);
     }

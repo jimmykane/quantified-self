@@ -77,6 +77,7 @@ describe('shared design tokens', () => {
     const uses = [...globalStyles.matchAll(/^@use '([^']+)'/gm)].map(([, path]) => path);
     const tokensIndex = uses.indexOf('styles/tokens');
     expect(tokensIndex).toBeGreaterThan(-1);
+
     for (const partial of ['styles/forms', 'styles/search', 'styles/segmented-buttons', 'styles/panels', 'styles/dashboard-charts']) {
       expect(uses.indexOf(partial)).toBeGreaterThan(tokensIndex);
     }

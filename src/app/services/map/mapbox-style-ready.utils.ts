@@ -28,21 +28,25 @@ const styleReloadHandlerRegistry = new WeakMap<object, Map<string, (...args: any
 
 export function isStyleReady(map: MapboxLikeMap | null | undefined): boolean {
   if (!map) return false;
+
   try {
     if (typeof map.isStyleLoaded === 'function') {
       return map.isStyleLoaded();
     }
+
     if (typeof map.loaded === 'function') {
       return map.loaded();
     }
   } catch {
     return false;
   }
+
   return true;
 }
 
 export function isMapboxStyleLifecycleError(error: any): boolean {
   const details = `${error?.message || error || ''}\n${error?.stack || ''}`;
+
   return details.includes('Style is not done loading')
     || details.includes('getOwnLayer')
     || details.includes('getOwnSource')
@@ -80,6 +84,7 @@ export function runWhenStyleReady(
   };
 
   events.forEach((event) => map.on?.(event, readyHandler));
+
   if (options.runImmediately !== false) {
     readyHandler();
   }
@@ -98,12 +103,14 @@ export function attachStyleReloadHandler(
 
   const mapObject = map as unknown as object;
   let handlersForMap = styleReloadHandlerRegistry.get(mapObject);
+
   if (!handlersForMap) {
     handlersForMap = new Map<string, (...args: any[]) => void>();
     styleReloadHandlerRegistry.set(mapObject, handlersForMap);
   }
 
   const existingHandler = handlersForMap.get(key);
+
   if (existingHandler) {
     map.off?.('style.load', existingHandler);
   }
@@ -114,11 +121,14 @@ export function attachStyleReloadHandler(
   return () => {
     const latestHandlersForMap = styleReloadHandlerRegistry.get(mapObject);
     const latestHandler = latestHandlersForMap?.get(key);
+
     if (latestHandler !== onStyleLoad) {
       return;
     }
+
     map.off?.('style.load', onStyleLoad);
     latestHandlersForMap?.delete(key);
+
     if (latestHandlersForMap && latestHandlersForMap.size === 0) {
       styleReloadHandlerRegistry.delete(mapObject);
     }

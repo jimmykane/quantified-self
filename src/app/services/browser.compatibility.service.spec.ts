@@ -13,6 +13,7 @@ describe('BrowserCompatibilityService', () => {
     const mockDialog = {
         open: vi.fn()
     };
+
     const mockWindowService = {
         windowRef: {
             navigator: {}
@@ -39,6 +40,7 @@ describe('BrowserCompatibilityService', () => {
         } else {
             delete (globalThis as { ClipboardItem?: unknown }).ClipboardItem;
         }
+
         vi.clearAllMocks();
     });
 
@@ -49,6 +51,7 @@ describe('BrowserCompatibilityService', () => {
     it('detects request cancellation without requiring it on older browsers', () => {
         expect(BrowserCompatibilityService.checkAbortControllerSupport()).toBe(true);
         vi.stubGlobal('AbortController', undefined);
+
         try {
             expect(BrowserCompatibilityService.checkAbortControllerSupport()).toBe(false);
             expect(dialog.open).not.toHaveBeenCalled();
@@ -59,6 +62,7 @@ describe('BrowserCompatibilityService', () => {
 
     it('allows layout observation only when the browser supplies ResizeObserver', () => {
         const original = globalThis.ResizeObserver;
+
         try {
             Object.defineProperty(globalThis, 'ResizeObserver', { configurable: true, writable: true, value: undefined });
             expect(BrowserCompatibilityService.checkResizeObserverSupport()).toBe(false);
@@ -80,6 +84,7 @@ describe('BrowserCompatibilityService', () => {
 
     it('requires a callable intersection observer with all viewport lifecycle methods', () => {
         class CompleteObserver { observe() {} unobserve() {} disconnect() {} }
+
         try {
             vi.stubGlobal('IntersectionObserver', CompleteObserver);
             expect(BrowserCompatibilityService.checkIntersectionObserverSupport()).toBe(true);
@@ -121,6 +126,7 @@ describe('BrowserCompatibilityService', () => {
 
     it('offers timezone choices when the optional Intl API is unavailable', () => {
         const descriptor = Object.getOwnPropertyDescriptor(Intl, 'supportedValuesOf');
+
         try {
             Object.defineProperty(Intl, 'supportedValuesOf', { value: undefined, configurable: true, writable: true });
             expect(BrowserCompatibilityService.getSupportedTimeZones()).toContain('Europe/Helsinki');
@@ -128,12 +134,14 @@ describe('BrowserCompatibilityService', () => {
             if (descriptor) Object.defineProperty(Intl, 'supportedValuesOf', descriptor);
             else delete (Intl as typeof Intl & { supportedValuesOf?: unknown }).supportedValuesOf;
         }
+
         expect(BrowserCompatibilityService.getSupportedTimeZones()).toContain('Europe/Helsinki');
     });
 
     it('detects Web Crypto without prompting when it is unavailable', () => {
         expect(service.checkWebCryptoSupport()).toBe(true);
         vi.stubGlobal('crypto', undefined);
+
         try {
             expect(service.checkWebCryptoSupport()).toBe(false);
             expect(dialog.open).not.toHaveBeenCalled();

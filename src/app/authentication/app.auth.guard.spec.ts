@@ -65,6 +65,7 @@ describe('authGuard', () => {
             ? { status: 'ready', uid: user.uid, profileExists: true }
             : { status: 'signed-out' });
         const result = TestBed.runInInjectionContext(() => authGuard({} as any, [{ path }] as any) as Observable<boolean>);
+
         return await firstValueFrom(result);
     };
 
@@ -101,10 +102,12 @@ describe('authGuard', () => {
 
     it('opens Login quietly from a signed-out Android launcher without warming Dashboard', async () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
         try {
             const result = TestBed.runInInjectionContext(() => authGuard(
                 { path: 'dashboard' }, [{ path: 'dashboard' }] as any
             )) as Observable<unknown>;
+
             await firstValueFrom(result);
 
             expect(router.createUrlTree).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/dashboard' } });
@@ -119,9 +122,11 @@ describe('authGuard', () => {
         authServiceStub.user$ = appUsers;
         userServiceStub.hasIncompleteProfileReads.mockReturnValue(true);
         profileReadStateSubject.next({ status: 'loading', uid: 'current-user' });
+
         const result = TestBed.runInInjectionContext(() => authGuard(
             { path: 'dashboard' }, [{ path: 'dashboard' }] as any
         )) as Observable<unknown>;
+
         const resolved: unknown[] = [];
         const subscription = result.subscribe(value => resolved.push(value));
 
@@ -149,6 +154,7 @@ describe('authGuard', () => {
             {} as any,
             segments.map(path => ({ path })) as any
         )) as Observable<unknown>;
+
         const result = await firstValueFrom(guardResult);
 
         expect(result).not.toBe(true);
@@ -188,6 +194,7 @@ describe('authGuard', () => {
             {} as any,
             [{ path: 'dashboard' }] as any
         )) as Observable<unknown>;
+
         const result = await firstValueFrom(guardResult);
 
         expect(result).not.toBe(true);
@@ -210,6 +217,7 @@ describe('authGuard', () => {
             {} as any,
             [{ path: 'dashboard' }] as any
         )) as Observable<unknown>;
+
         const result = await firstValueFrom(guardResult);
 
         expect(result).not.toBe(true);
@@ -232,6 +240,7 @@ describe('authGuard', () => {
             {} as any,
             [{ path: 'dashboard' }] as any
         )) as Observable<unknown>;
+
         const results: unknown[] = [];
         const subscription = guardResult.subscribe((result) => results.push(result));
 

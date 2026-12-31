@@ -20,21 +20,29 @@ export class DashboardChartDiscoveryService {
     if (!user.uid || revision <= this.seenRevision(user, lane)) return;
     const key = `${user.uid}:${lane}`;
     const pending = this.pending.get(key);
+
     if (pending) {
       await pending;
+
       return this.acknowledge(user, lane, revision);
     }
+
     const reference = doc(this.firestore, 'users', user.uid, 'config', 'settings');
+
     const operation = runTransaction(this.firestore, async transaction => {
       const snapshot = await transaction.get(reference);
       const stored = dashboardChartLibraryRevision(snapshot.data()?.['appSettings']?.dashboardChartLibrarySeen?.[lane]);
       const next = Math.max(stored, dashboardChartLibraryRevision(revision));
+
       if (next > stored) transaction.set(reference, { appSettings: { dashboardChartLibrarySeen: { [lane]: next } } }, { merge: true });
+
       return next;
     }).then(next => {
       this.acknowledged.update(all => ({ ...all, [user.uid]: { ...all[user.uid], [lane]: Math.max(next, all[user.uid]?.[lane] ?? 0) } }));
     }).finally(() => this.pending.delete(key));
+
     this.pending.set(key, operation);
+
     return operation;
   }
 }

@@ -36,9 +36,11 @@ class LoginPageStub {}
 
 function setup(signedIn = true) {
   const viewer = new User('viewer') as AppUserInterface;
+
   for (const control of REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES) {
     Object.assign(viewer, { [control.replace(/^accept/, 'accepted')]: true });
   }
+
   viewer.onboardingCompleted = true;
   viewer.settings = {
     appSettings: {}, dashboardSettings: { dateRange: 0, activityTypes: [], tableSettings: {} },
@@ -46,9 +48,11 @@ function setup(signedIn = true) {
   } as AppUserInterface['settings'];
   const authState$ = new BehaviorSubject(signedIn ? { uid: viewer.uid } : null);
   const user$ = new BehaviorSubject(signedIn ? viewer : null);
+
   const profileReadState$ = new BehaviorSubject<AppUserProfileReadState>(signedIn
     ? { status: 'ready', uid: viewer.uid, profileExists: true }
     : { status: 'signed-out' });
+
   const event = { id: 'public-event' };
   const eventRead = vi.fn(() => of(event));
   const snackBar = { open: vi.fn() };
@@ -56,6 +60,7 @@ function setup(signedIn = true) {
   const resolvePrivateEvent = vi.fn(eventResolver);
   const privateEventChildren = [{ path: '', component: SharePageStub, resolve: { event: resolvePrivateEvent } }];
   const loadPrivateEvent = vi.fn(() => of(privateEventChildren));
+
   const publicShares = publicLayoutRoutes.filter(route => route.path?.startsWith('share/'))
     .map(route => ({
       ...route,
@@ -124,6 +129,7 @@ describe('Session changes during navigation', () => {
     const requested = new Subject<void>();
     eventRead.mockImplementationOnce(() => {
       requested.next();
+
       return pending;
     });
     const harness = await RouterTestingHarness.create(privateUrl);
@@ -207,6 +213,7 @@ describe('Session changes during navigation', () => {
     // itself to exercise session expiry during a guarded navigation.
     resolvePrivateEvent.mockImplementationOnce(() => {
       requested.next();
+
       return pending;
     });
     await RouterTestingHarness.create('/dashboard');
@@ -231,6 +238,7 @@ describe('Session changes during navigation', () => {
     const requested = new Subject<void>();
     loadPrivateEvent.mockImplementationOnce(() => {
       requested.next();
+
       return pending;
     });
     await RouterTestingHarness.create('/dashboard');
@@ -257,6 +265,7 @@ describe('Session changes during navigation', () => {
     const requested = new Subject<void>();
     eventRead.mockImplementationOnce(() => {
       requested.next();
+
       return pending;
     });
     await RouterTestingHarness.create('/settings');
@@ -298,6 +307,7 @@ describe('Session changes during navigation', () => {
     const requested = new Subject<void>();
     eventRead.mockImplementationOnce(() => {
       requested.next();
+
       return pending;
     });
     await RouterTestingHarness.create('/dashboard');

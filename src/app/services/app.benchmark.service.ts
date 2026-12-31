@@ -89,6 +89,7 @@ export class AppBenchmarkService {
 
         if (options.autoAlignTime) {
             timeOffset = this.findBestTimeOffset(reference, test, sharedStart, sharedEnd);
+
             if (timeOffset !== 0) {
                 testActivityToUse = createOffsetActivity(test, timeOffset);
                 alignmentApplied = true;
@@ -113,6 +114,7 @@ export class AppBenchmarkService {
         // 3. Identify Common Streams (excluding derived/calculated types)
         const streamsA = reference.getAllStreams().map(s => s.type);
         const streamsB = testActivityToUse.getAllStreams().map(s => s.type);
+
         const commonTypes = streamsA.filter(type =>
             streamsB.includes(type) &&
             !AppBenchmarkService.EXCLUDED_STREAM_TYPES.has(type)
@@ -128,11 +130,14 @@ export class AppBenchmarkService {
         // 4. Co-Stream Iteration (1 second resolution)
         // We iterate by 1000ms steps
         let iteration = 0;
+
         for (let t = sharedStart; t <= sharedEnd; t += 1000) {
             iteration++;
+
             if (iteration % 1000 === 0) {
                 console.log(`AppBenchmarkService: Iteration ${iteration}, t=${t}`);
             }
+
             const date = new Date(t);
 
             // GNSS Comparison
@@ -171,8 +176,10 @@ export class AppBenchmarkService {
             // Total Distance
             let distA = 0;
             let distB = 0;
+
             try {
                 const distAStream = reference.getStreamData('Distance');
+
                 if (distAStream && distAStream.length > 0) {
                     distA = (distAStream.filter(v => v !== null).pop() || 0);
                 }
@@ -180,6 +187,7 @@ export class AppBenchmarkService {
 
             try {
                 const distBStream = test.getStreamData('Distance');
+
                 if (distBStream && distBStream.length > 0) {
                     distB = (distBStream.filter(v => v !== null).pop() || 0);
                 }
@@ -191,6 +199,7 @@ export class AppBenchmarkService {
         // 6. Calculate Stream Metrics
         commonTypes.forEach(type => {
             const vals = streamValues[type];
+
             if (vals.a.length > 1) { // Need at least 2 points for correlation
                 const correlation = this.pearsonCorrelation(vals.a, vals.b);
                 result.metrics.streamMetrics[type] = {
@@ -213,6 +222,7 @@ export class AppBenchmarkService {
             source: 'reference',
             deviceName: result.referenceName
         });
+
         const issuesTest = this.detectQualityIssues(test, {
             source: 'test',
             deviceName: result.testName
@@ -229,9 +239,11 @@ export class AppBenchmarkService {
 
     private getPositionAtTime(activity: ActivityInterface, date: Date): DataPositionInterface | null {
         const index = activity.getDateIndex(date);
+
         if (!Number.isInteger(index) || index < 0) return null;
 
         const streams = activity.getAllStreams().map(s => s.type);
+
         if (!streams.includes('Latitude') || !streams.includes('Longitude')) return null;
 
         const latStream = activity.getStreamData('Latitude');
@@ -251,12 +263,15 @@ export class AppBenchmarkService {
 
     private getValueAtTime(activity: ActivityInterface, type: string, date: Date): number | null {
         const index = activity.getDateIndex(date);
+
         if (!Number.isInteger(index) || index < 0) return null;
 
         const stream = activity.getStreamData(type);
+
         if (!stream || index >= stream.length) return null;
 
         const value = stream[index];
+
         return typeof value === 'number' && Number.isFinite(value) ? value : null;
     }
 
@@ -310,6 +325,7 @@ export class AppBenchmarkService {
         const hasAltitude = refStreams.includes('Altitude') && testStreams.includes('Altitude');
 
         const type = hasAltitude ? 'Altitude' : (hasSpeed ? 'Speed' : null);
+
         if (!type) return 0;
 
         // Take a representative sample (middle 5 mins or full duration if shorter)
@@ -333,6 +349,7 @@ export class AppBenchmarkService {
 
         for (let offset = -maxShiftSeconds; offset <= maxShiftSeconds; offset++) {
             const currentTestData: number[] = [];
+
             for (let t = sampleStart; t <= sampleEnd; t += 1000) {
                 // Apply offset to test time lookup
                 const v = this.getValueAtTime(test, type, new Date(t - (offset * 1000)));
@@ -340,6 +357,7 @@ export class AppBenchmarkService {
             }
 
             const corr = this.pearsonCorrelation(refData, currentTestData);
+
             if (corr > bestCorrelation) {
                 bestCorrelation = corr;
                 bestOffset = offset;
@@ -347,6 +365,7 @@ export class AppBenchmarkService {
         }
 
         console.log(`Time Alignment (${type}): Found best offset ${bestOffset}s with correlation ${bestCorrelation}`);
+
         return bestOffset;
     }
 
@@ -359,6 +378,7 @@ export class AppBenchmarkService {
 
         for (const s of streams) {
             const data = activity.getStreamData(s.type);
+
             if (!data || data.length === 0) continue;
 
             // 1. Dropouts (Zeros/Nulls)
@@ -405,6 +425,7 @@ export class AppBenchmarkService {
 
         for (let i = 0; i < data.length; i++) {
             const val = data[i];
+
             if (val === 0 || val === null || val === undefined) {
                 zeroRun++;
             } else {
@@ -419,6 +440,7 @@ export class AppBenchmarkService {
                         ...context
                     });
                 }
+
                 zeroRun = 0;
             }
         }
@@ -457,6 +479,7 @@ export class AppBenchmarkService {
                         ...context
                     });
                 }
+
                 stuckRun = 0;
             }
         }
@@ -484,6 +507,7 @@ export class AppBenchmarkService {
             for (let j = 0; j < windowSize; j++) {
                 const h = hr[i + j];
                 const c = cad[i + j];
+
                 if (typeof h === 'number' && typeof c === 'number' && h > 0 && c > 0) {
                     hrWindow.push(h);
                     cadWindow.push(c);
@@ -531,9 +555,11 @@ export function createOffsetActivity(activity: ActivityInterface, offsetSeconds:
                     // We want to return data from (queryTime - offset)
                     // So we delegate to target.getDateIndex(queryTime - offset)
                     const shiftedDate = new Date(date.getTime() - (offsetSeconds * 1000));
+
                     return target.getDateIndex(shiftedDate);
                 };
             }
+
             return Reflect.get(target, prop, receiver);
         }
     });

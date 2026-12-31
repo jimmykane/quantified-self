@@ -65,6 +65,7 @@ export class MapboxStartPointLayerService {
 
     if (!Array.isArray(config.points) || !config.points.length) {
       this.clear(map, config);
+
       return;
     }
 
@@ -73,6 +74,7 @@ export class MapboxStartPointLayerService {
         layerId: config.layerId
       });
       this.deferRender(map, pendingRenderKey, () => this.renderStartPoints(map, config));
+
       return;
     }
 
@@ -90,6 +92,7 @@ export class MapboxStartPointLayerService {
 
     try {
       const source = this.getSourceSafely(map, config.sourceId);
+
       if (!source) {
         map.addSource(config.sourceId, {
           type: 'geojson',
@@ -132,8 +135,10 @@ export class MapboxStartPointLayerService {
           () => this.renderStartPoints(map, config),
           { runImmediately: false }
         );
+
         return;
       }
+
       throw error;
     }
   }
@@ -145,15 +150,20 @@ export class MapboxStartPointLayerService {
 
     const onLayerClick = (event: any) => {
       const feature = event?.features?.[0];
+
       if (!feature) {
         config.onClear();
+
         return;
       }
+
       const coordinates = feature?.geometry?.coordinates;
       const lng = Array.isArray(coordinates) ? Number(coordinates[0]) : NaN;
       const lat = Array.isArray(coordinates) ? Number(coordinates[1]) : NaN;
+
       if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
         config.onClear();
+
         return;
       }
 
@@ -165,12 +175,14 @@ export class MapboxStartPointLayerService {
     const onMapClick = (event: any) => {
       if (typeof map.queryRenderedFeatures !== 'function') return;
       const features = map.queryRenderedFeatures(event?.point, { layers: [layerId] }) || [];
+
       if (Array.isArray(features) && features.length > 0) return;
       config.onClear();
     };
 
     const onMouseEnter = () => {
       const canvas = map.getCanvas?.();
+
       if (canvas?.style) {
         canvas.style.cursor = 'pointer';
       }
@@ -179,17 +191,23 @@ export class MapboxStartPointLayerService {
     const onMouseMove = (event: any) => {
       if (!config.onHover) return;
       const feature = event?.features?.[0];
+
       if (!feature) {
         config.onHover(null);
+
         return;
       }
+
       const coordinates = feature?.geometry?.coordinates;
       const lng = Array.isArray(coordinates) ? Number(coordinates[0]) : NaN;
       const lat = Array.isArray(coordinates) ? Number(coordinates[1]) : NaN;
+
       if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
         config.onHover(null);
+
         return;
       }
+
       const pointIdRaw = feature?.properties?.pointId;
       const pointId = pointIdRaw === undefined || pointIdRaw === null ? null : String(pointIdRaw);
       config.onHover({ pointId, lng, lat, feature });
@@ -197,9 +215,11 @@ export class MapboxStartPointLayerService {
 
     const onMouseLeave = () => {
       const canvas = map.getCanvas?.();
+
       if (canvas?.style) {
         canvas.style.cursor = '';
       }
+
       config.onHover?.(null);
     };
 
@@ -222,6 +242,7 @@ export class MapboxStartPointLayerService {
   public unbindInteraction(map: any): void {
     if (!map?.off) return;
     const handlers = this.interactionHandlersByMap.get(map);
+
     if (!handlers) return;
 
     map.off('click', handlers.layerId, handlers.onLayerClick);
@@ -252,6 +273,7 @@ export class MapboxStartPointLayerService {
       } else {
         map.addLayer(layer);
       }
+
       return;
     }
 
@@ -263,9 +285,11 @@ export class MapboxStartPointLayerService {
         map.moveLayer(layer.id);
       }
     }
+
     if (typeof map.setLayoutProperty === 'function') {
       map.setLayoutProperty(layer.id, 'visibility', layer.layout?.visibility || 'visible');
     }
+
     if (layer.paint && typeof map.setPaintProperty === 'function') {
       Object.entries(layer.paint).forEach(([property, value]) => {
         map.setPaintProperty(layer.id, property, value);
@@ -286,8 +310,10 @@ export class MapboxStartPointLayerService {
     if (!map?.on || !key) return;
     const pendingRenders = this.getPendingRenderMap(map);
     const existingRegistration = pendingRenders.get(key);
+
     if (existingRegistration) {
       existingRegistration.callback = callback;
+
       return;
     }
 
@@ -296,20 +322,24 @@ export class MapboxStartPointLayerService {
       tryRun: () => {
         if (!this.isStyleReady(map)) return;
         const activeRegistration = this.getPendingRenderMap(map).get(key);
+
         if (activeRegistration !== registration) {
           return;
         }
+
         this.detachDeferredRenderListeners(map, registration.tryRun);
         this.getPendingRenderMap(map).delete(key);
         registration.callback();
       }
     };
+
     pendingRenders.set(key, registration);
 
     map.on('style.load', registration.tryRun);
     map.on('styledata', registration.tryRun);
     map.on('load', registration.tryRun);
     map.on('idle', registration.tryRun);
+
     if (options.runImmediately !== false) {
       registration.tryRun();
     }
@@ -319,9 +349,11 @@ export class MapboxStartPointLayerService {
     if (!map || !key) return;
     const pendingRenders = this.pendingRendersByMap.get(map);
     const registration = pendingRenders?.get(key);
+
     if (!registration) {
       return;
     }
+
     this.detachDeferredRenderListeners(map, registration.tryRun);
     pendingRenders?.delete(key);
   }
@@ -336,10 +368,12 @@ export class MapboxStartPointLayerService {
 
   private getPendingRenderMap(map: any): Map<string, DeferredRenderRegistration> {
     let renderMap = this.pendingRendersByMap.get(map);
+
     if (!renderMap) {
       renderMap = new Map<string, DeferredRenderRegistration>();
       this.pendingRendersByMap.set(map, renderMap);
     }
+
     return renderMap;
   }
 
@@ -347,13 +381,17 @@ export class MapboxStartPointLayerService {
     if (typeof minzoom !== 'number' || !Number.isFinite(minzoom)) {
       return 10;
     }
+
     if (minzoom < 0) return 0;
+
     if (minzoom > 24) return 24;
+
     return minzoom;
   }
 
   private getLayerSafely(map: any, layerId: string): any {
     if (!map?.getLayer || !layerId) return null;
+
     try {
       return map.getLayer(layerId);
     } catch {
@@ -364,6 +402,7 @@ export class MapboxStartPointLayerService {
 
   private getSourceSafely(map: any, sourceId: string): any {
     if (!map?.getSource || !sourceId) return null;
+
     try {
       return map.getSource(sourceId);
     } catch {
@@ -374,7 +413,9 @@ export class MapboxStartPointLayerService {
 
   private removeLayerIfPresent(map: any, layerId: string): void {
     if (!map?.removeLayer || !layerId) return;
+
     if (!this.getLayerSafely(map, layerId)) return;
+
     try {
       map.removeLayer(layerId);
     } catch {
@@ -384,7 +425,9 @@ export class MapboxStartPointLayerService {
 
   private removeSourceIfPresent(map: any, sourceId: string): void {
     if (!map?.removeSource || !sourceId) return;
+
     if (!this.getSourceSafely(map, sourceId)) return;
+
     try {
       map.removeSource(sourceId);
     } catch {

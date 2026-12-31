@@ -8,6 +8,7 @@ import { HealthSourcesBottomSheetComponent, type HealthSourcesData } from './hea
 describe('HealthSourcesBottomSheetComponent', () => {
   const garmin = HEALTH_PROVIDERS.GarminAPI;
   const suunto = HEALTH_PROVIDERS.SuuntoApp;
+
   const initial: HealthSourcesData = {
     providers: [
       { provider: garmin, label: 'Garmin', selected: true, presentation: null, hasDataInView: true, sync: null },
@@ -18,6 +19,7 @@ describe('HealthSourcesBottomSheetComponent', () => {
     ],
     syncStatus: 'ready',
   };
+
   async function create(data = initial) {
     const dismiss = vi.fn();
     const haptics = { selection: vi.fn() };
@@ -31,6 +33,7 @@ describe('HealthSourcesBottomSheetComponent', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(HealthSourcesBottomSheetComponent);
     fixture.detectChanges();
+
     return { fixture, component: fixture.componentInstance, dismiss, haptics };
   }
 

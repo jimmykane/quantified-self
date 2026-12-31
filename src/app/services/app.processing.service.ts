@@ -4,6 +4,7 @@ import { map } from 'rxjs/operators';
 
 
 export type JobType = 'upload' | 'download' | 'process';
+
 export type JobStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'duplicate';
 
 export interface BackgroundJob {
@@ -41,6 +42,7 @@ export class AppProcessingService {
      */
     addJob(type: JobType, title: string): string {
         const id = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+
         const newJob: BackgroundJob = {
             id,
             type,
@@ -52,18 +54,21 @@ export class AppProcessingService {
 
         this.jobsSubject.next([newJob, ...this.jobsSubject.value]);
         this.scheduleCompletedCleanup();
+
         return id;
     }
 
     updateJob(id: string, updates: Partial<Omit<BackgroundJob, 'id' | 'createdAt'>>) {
         const currentJobs = this.jobsSubject.value;
         const index = currentJobs.findIndex(j => j.id === id);
+
         if (index !== -1) {
             const previousStatus = currentJobs[index].status;
             const updatedJob = { ...currentJobs[index], ...updates };
             const newJobs = [...currentJobs];
             newJobs[index] = updatedJob;
             this.jobsSubject.next(newJobs);
+
             if (previousStatus !== updatedJob.status) {
                 this.scheduleCompletedCleanup();
             }
@@ -93,18 +98,24 @@ export class AppProcessingService {
             clearTimeout(this.completedCleanupTimeoutId);
             this.completedCleanupTimeoutId = null;
         }
+
         const hasActiveJobs = this.jobsSubject.value.some((job) => job.status === 'processing' || job.status === 'pending');
+
         if (hasActiveJobs) {
             return;
         }
+
         const hasCompletedJobs = this.jobsSubject.value.some((job) => job.status === 'completed' || job.status === 'duplicate');
+
         if (!hasCompletedJobs) {
             return;
         }
+
         this.completedCleanupTimeoutId = setTimeout(() => {
             const remainingJobs = this.jobsSubject.value.filter(
                 (job) => job.status !== 'completed' && job.status !== 'duplicate'
             );
+
             this.jobsSubject.next(remainingJobs);
             this.completedCleanupTimeoutId = null;
         }, this.completedCleanupDelayMs);

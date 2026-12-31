@@ -27,9 +27,12 @@ import { formatWorkoutAnalysisSummaryV1, formatWorkoutPrescriptionSummaryV1 } fr
 import { WorkoutProfileComponent } from './workout-profile.component';
 
 type Summary = Omit<PlanTemplate, 'sessions' | 'rest' | 'phases'> & { workoutCount: number };
+
 type Preview = { id: string; name: string; start: string; end: string; dates: string[]; restDays: string[]; conflicts: string[] };
+
 const today = () => {
   const d = new Date();
+
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 };
 
@@ -63,6 +66,7 @@ export class PlanCatalogComponent {
   readonly selected = signal<PlanTemplate | null>(null);
   readonly flexibleDays = computed(() => {
     const plan = this.selected();
+
     return !!plan && templateScheduleMode(plan) === 'flexible';
   });
   readonly week = signal(0);
@@ -80,35 +84,45 @@ export class PlanCatalogComponent {
     steps: formatManualWorkoutStructure(s.structure, this.users.user()?.settings?.unitSettings ?? null, this.locale, true) })));
   readonly workloads = computed(() => {
     const plan = this.selected();
+
     if (!plan) return [];
     const settings = this.users.user()?.settings?.unitSettings ?? null;
+
     const weeks = this.weeks().map(index => {
       const workouts = plan.sessions.filter(s => Math.floor(s.day / 7) === index);
+
       try {
         const total = aggregateWorkoutAnalysesV1(workouts.map(s => analyzeWorkoutStructureV1(s.structure)), { sourceComplete: true });
         const sport = workouts.length && workouts.every(s => s.structure.sport === workouts[0].structure.sport) ? workouts[0].structure.sport : undefined;
+
         return { seconds: total.summary.duration.coveredSubtotalRange?.maximumSeconds ?? 0,
           partial: !total.summary.duration.completeRange, text: formatWorkoutAnalysisSummaryV1(total.summary, settings, sport, this.locale) };
       } catch { return { seconds: 0, partial: true, text: 'Weekly totals unavailable' }; }
     });
+
     const peak = Math.max(1, ...weeks.map(w => w.seconds));
+
     return weeks.map(w => ({ ...w, percent: w.seconds / peak * 100 }));
   });
   patternLabel(pattern: TemplateScheduleOptions['pattern']): string {
     const plan = this.selected();
+
     if (!plan) return '';
+
     return plan.sessions.filter(s => s.day < 7).map(s => this.dayLabel(s.day, true, pattern)).join(' · ');
   }
   dayLabel(offset: number, workout = false, pattern = this.options().pattern): string {
     if (!this.flexibleDays()) return 'Day ' + (offset + 1);
     const index = workout && pattern === 'early' && offset % 7 === 1 ? offset - 1 : offset;
     const weekday = (this.options().longDay + 1 + index) % 7;
+
     return this.weekdays.find(d => d.value === weekday)?.label ?? '';
   }
   readonly weekRest = computed(() => (this.selected()?.rest ?? []).filter(day => Math.floor(day / 7) === this.week()));
   readonly ownerUid = computed(() => this.users.user()?.uid);
   readonly weekPhases = computed(() => {
     const firstDay = this.week() * 7;
+
     return this.selected()?.phases.filter(phase => phase.start < firstDay + 7 && phase.end >= firstDay) ?? [];
   });
   constructor() {
@@ -122,6 +136,7 @@ export class PlanCatalogComponent {
   }
   setDate(value: Dayjs | null) {
     const date = value?.isValid() ? value.format('YYYY-MM-DD') : '';
+
     if (date !== this.options().date) this.change({ date });
   }
   private async request<T>(payload: Record<string, unknown>, current: () => boolean) {
@@ -129,15 +144,23 @@ export class PlanCatalogComponent {
   }
   private async run(work: (current: () => boolean) => Promise<void>) {
     const generation = ++this.generation, uid = this.users.user()?.uid, session = this.auth.currentUser;
+
     const current = () => !this.destroy.destroyed && !!uid && session?.uid === uid && session === this.auth.currentUser &&
       this.users.user()?.uid === uid && generation === this.generation;
+
     this.error.set('');
-    if (!current()) { this.busy.set(false); return; }
+
+    if (!current()) { this.busy.set(false);
+
+      return; }
+
     this.busy.set(true);
+
     try { await work(current); }
     catch (error) {
       if (!current()) return;
       const details = (error as { details?: { requiresNewPreview?: boolean } } | null)?.details;
+
       if (details?.requiresNewPreview === true) {
         this.preview.set(null);
         this.error.set('This preview is out of date. Preview the dates again before adding your plan.');
@@ -152,7 +175,11 @@ export class PlanCatalogComponent {
   async openSource(source: PlanTemplate['source'], uid = this.users.user()?.uid) {
     this.generation++;
     this.source.set(source); this.selected.set(null); this.items.set([]); this.preview.set(null); this.week.set(0); this.error.set('');
-    if (!uid) { this.busy.set(false); return; }
+
+    if (!uid) { this.busy.set(false);
+
+      return; }
+
     if (source === 'catalog') {
       this.items.set(TRAINING_PLAN_CATALOG.map(t => ({ ...t, workoutCount: t.sessions.length })));
       const id = this.route.snapshot.queryParamMap.get('template');
@@ -160,42 +187,52 @@ export class PlanCatalogComponent {
       this.busy.set(false);
     } else await this.run(async current => {
       const items = await this.request<Summary[]>({ action: 'list', source }, current);
+
       if (!current()) return;
       this.items.set(items);
+
       if (items.length) await this.loadPrivateTemplate(items[0].id, current);
     });
   }
   async selectById(id: string): Promise<void> {
     if (this.busy() || this.selected()?.id === id) return;
     const item = this.items().find(t => t.id === id);
+
     if (!item) return;
     this.haptics.selection();
+
     if (item.source === 'private') {
       this.preview.set(null);
       this.week.set(0);
       this.selected.set(null);
       await this.run(current => this.loadPrivateTemplate(id, current));
+
       return;
     }
+
     await this.router.navigate([], { relativeTo: this.route, queryParams: { template: id }, queryParamsHandling: 'merge' });
   }
   private async loadPrivateTemplate(id: string, current: () => boolean) {
     const template = await this.request<PlanTemplate>({ action: 'get', source: 'private', id }, current);
+
     if (current()) this.selected.set(template);
   }
   change(options: Partial<TemplateScheduleOptions>) {
     this.generation++; this.busy.set(false); this.preview.set(null); this.error.set('');
     const next = { ...this.options(), ...options };
+
     if (next.anchor === 'finish' && next.date) next.longDay = new Date(next.date + 'T12:00:00Z').getUTCDay();
     this.options.set(next);
   }
   async review() {
     const item = this.selected();
+
     if (!item || this.busy() || !this.options().date) return;
     this.haptics.selection();
     this.preview.set(null);
     await this.run(async current => {
       const result = await this.request<Preview>({ action: 'preview', source: item.source, id: item.id, version: item.version, options: this.options() }, current);
+
       if (!current()) return;
       this.preview.set(result);
       afterNextRender(() => {
@@ -208,9 +245,11 @@ export class PlanCatalogComponent {
   }
   async confirm() {
     const review = this.preview();
+
     if (!review || this.busy()) return;
     await this.run(async current => {
       const result = await this.request<{planId: string}>({ action: 'apply', proposalId: review.id }, current);
+
       if (current()) await this.router.navigate(['/training/plans/plan', result.planId]);
     });
   }

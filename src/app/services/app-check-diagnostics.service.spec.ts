@@ -6,6 +6,7 @@ import { Logger as FirebaseLogger } from '@firebase/logger';
 import { appCheckBeforeBreadcrumb } from '../helpers/app-check-console-diagnostics.helper';
 
 const sdk = vi.hoisted(() => ({ onTokenChanged: vi.fn(), unsubscribe: vi.fn() }));
+
 vi.mock('app/firebase/app-check', () => ({ onTokenChanged: sdk.onTokenChanged }));
 
 describe('AppCheckDiagnosticsService', () => {
@@ -19,7 +20,9 @@ describe('AppCheckDiagnosticsService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     sdk.onTokenChanged.mockImplementation((_app, onNext, onError) => {
-      next = onNext; error = onError; return sdk.unsubscribe;
+      next = onNext; error = onError;
+
+      return sdk.unsubscribe;
     });
     log = entry => appCheckBeforeBreadcrumb(
       { category: 'console', level: entry.level === 'warn' ? 'warning' : entry.level },
@@ -40,6 +43,7 @@ describe('AppCheckDiagnosticsService', () => {
       code: 'appCheck/initial-throttle',
       customData: { httpStatus: 403, time: '01d:00m:00s', token: 'private-token', uid: 'private-owner' },
     });
+
     error(failure);
     service.reportFailure(failure, 'token-request');
     error({ code: 'appCheck/throttled', customData: { httpStatus: 403, time: '23h:59m:59s' } });
@@ -94,8 +98,10 @@ describe('AppCheckDiagnosticsService', () => {
   it('reports blocked sign-in email and only a subsequent successful send as recovery, without private error data', () => {
     service.setAuthState('signed-out');
     const beforeFailure = service.beginOperation();
+
     const failure = { code: 'auth/firebase-app-check-token-is-invalid.', message: 'private-message',
       customData: { email: 'private@example.invalid', token: 'private-token' } };
+
     service.reportOperationBlocked(failure, 'email-link-send', service.beginOperation());
     service.reportOperationBlocked(failure, 'email-link-send', service.beginOperation());
     service.reportOperationSucceeded('email-link-send', beforeFailure);
@@ -163,10 +169,12 @@ describe('AppCheckDiagnosticsService', () => {
   it('reports a final server App Check rejection but never attributes generic index or permission errors', () => {
     const attempt = service.beginOperation();
     error({ code: 'appCheck/recaptcha-error' }); logger.captureMessage.mockClear();
+
     for (const failure of [{ code: 'failed-precondition', message: 'The query requires an index.' },
       { code: 'permission-denied' }, { code: 'functions/internal' }]) {
       service.reportOperationBlocked(failure, 'callable', attempt);
     }
+
     expect(logger.captureMessage).not.toHaveBeenCalled();
     service.reportOperationBlocked({ code: 'functions/failed-precondition',
       message: 'App Check verification failed. private-message' }, 'callable', attempt);
@@ -194,6 +202,7 @@ describe('AppCheckDiagnosticsService', () => {
     const concurrent = service.beginOperation();
     const failure = { code: 'appCheck/recaptcha-error' };
     service.reportOperationBlocked(failure, operation, failed);
+
     for (const attempt of [earlier, failed, concurrent]) service.reportOperationSucceeded(operation, attempt);
     expect(logger.captureMessage).toHaveBeenCalledTimes(1);
 
@@ -240,6 +249,7 @@ describe('AppCheckDiagnosticsService', () => {
 
   it('caps recovery notifications and timing metadata for noisy or long-lived pages', () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(0);
+
     for (let i = 0; i < 25; i += 1) {
       service.setAuthState('signed-in');
       error({ code: 'appCheck/recaptcha-error' });
@@ -247,6 +257,7 @@ describe('AppCheckDiagnosticsService', () => {
       next({ token: `private-token-${i}` });
       clock.mockReturnValue(0);
     }
+
     const outcomes = logger.captureMessage.mock.calls.filter(call => call[0] === 'App Check verification outcome');
     expect(outcomes).toHaveLength(5);
     expect(outcomes.every(call => call[1].contexts.appCheck.elapsedMs === 86_400_000)).toBe(true);
@@ -256,6 +267,7 @@ describe('AppCheckDiagnosticsService', () => {
   it('reports each outcome/category once across recurring episodes in the same Auth generation', () => {
     service.setAuthState('signed-in');
     const failure = { code: 'appCheck/recaptcha-error' };
+
     for (let i = 0; i < 3; i += 1) {
       error(failure);
       service.reportOperationBlocked(failure, 'profile-load', service.beginOperation());
@@ -264,6 +276,7 @@ describe('AppCheckDiagnosticsService', () => {
       service.reportOperationSucceeded('profile-load', service.beginOperation());
       service.reportOperationSucceeded('callable', service.beginOperation(), 'private-scope');
     }
+
     const outcomes = logger.captureMessage.mock.calls.filter(call => call[0] === 'App Check verification outcome');
     expect(outcomes.map(call => [call[1].contexts.appCheck.outcome, call[1].contexts.appCheck.operation])).toEqual([
       ['operation-blocked', 'profile-load'], ['operation-blocked', 'callable'], ['token-available', undefined],
@@ -279,6 +292,7 @@ describe('AppCheckDiagnosticsService', () => {
       service.reportOperationBlocked({ code: 'appCheck/recaptcha-error' }, 'callable', service.beginOperation());
       service.reportOperationSucceeded('callable', service.beginOperation());
     }
+
     const outcomes = logger.captureMessage.mock.calls.filter(call => call[0] === 'App Check verification outcome');
     expect(outcomes.map(call => call[1].contexts.appCheck.outcome)).toEqual([
       'operation-blocked', 'operation-succeeded', 'operation-blocked', 'operation-succeeded',

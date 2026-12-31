@@ -88,6 +88,7 @@ describe('MarkerFactoryService', () => {
             title: 'Morning route start',
             ariaLabel: 'Morning route start',
         });
+
         const end = service.createEndpointDotMarker({
             color: '#0277bd',
             endpoint: 'end',

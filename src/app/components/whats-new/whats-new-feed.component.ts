@@ -27,6 +27,7 @@ export class WhatsNewFeedComponent {
     public changelogs = computed(() => {
         const logs = this.whatsNewService.changelogs();
         const l = this.limit();
+
         return l ? logs.slice(0, l) : logs;
     });
 

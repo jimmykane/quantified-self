@@ -42,6 +42,7 @@ describe('EventTagCatalogService', () => {
 
   it('refreshes after expiry and merges newly saved tags immediately', async () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
     try {
       await service.listAllTags('owner-1');
       service.noteSavedTags('owner-1', [' race ', 'New']);

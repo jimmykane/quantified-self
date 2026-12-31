@@ -32,6 +32,7 @@ describe('dashboard-derived-chart-range.helper', () => {
   it('filters weekly points to the latest selected range', () => {
     const baseWeekMs = Date.UTC(2026, 0, 5);
     const weekMs = 7 * 24 * 60 * 60 * 1000;
+
     const points = Array.from({ length: 12 }, (_, index) => ({
       weekStartMs: baseWeekMs + (index * weekMs),
       value: index,

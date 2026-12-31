@@ -14,13 +14,17 @@ describe('AppOriginalFileDownloadService', () => {
     fileServiceMock = {
       getExtensionFromPath: vi.fn((path: string, defaultExt = 'bin') => {
         const parts = path.split('.');
+
         if (parts.length <= 1) {
           return defaultExt;
         }
+
         let extension = parts[parts.length - 1].toLowerCase();
+
         if (extension === 'gz' && parts.length > 2) {
           extension = parts[parts.length - 2].toLowerCase();
         }
+
         return extension;
       }),
       toDate: vi.fn((value: unknown) => value instanceof Date ? value : null),
@@ -35,11 +39,14 @@ describe('AppOriginalFileDownloadService', () => {
         const stem = lastDotIndex > 0 ? fileName.slice(0, lastDotIndex) : fileName;
         const extension = lastDotIndex > 0 ? fileName.slice(lastDotIndex + 1) : '';
         let suffix = 2;
+
         while (usedNames.has(candidate.toLowerCase())) {
           candidate = extension ? `${stem}_${suffix}.${extension}` : `${stem}_${suffix}`;
           suffix++;
         }
+
         usedNames.add(candidate.toLowerCase());
+
         return candidate;
       }),
       generateDateRangeZipFilename: vi.fn((_minDate: Date | null, _maxDate: Date | null, suffix = 'originals') => `archive_${suffix}.zip`),
@@ -62,6 +69,7 @@ describe('AppOriginalFileDownloadService', () => {
       path: 'users/u/events/e/original.fit',
       originalFilename: 'watch.fit',
     };
+
     const downloadFile = vi.fn().mockResolvedValue(new ArrayBuffer(8));
 
     const result = await service.downloadOriginalFiles({
@@ -87,6 +95,7 @@ describe('AppOriginalFileDownloadService', () => {
       path: 'users/u/events/e/original.fit',
       downloadFileName: '2024-12-15_08-30.fit',
     };
+
     const downloadFile = vi.fn().mockResolvedValue(new ArrayBuffer(8));
 
     await service.downloadOriginalFiles({
@@ -106,6 +115,7 @@ describe('AppOriginalFileDownloadService', () => {
       { path: 'users/u/routes/r1/one.fit', originalFilename: 'track.fit', startDate: new Date('2026-01-01T00:00:00.000Z') },
       { path: 'users/u/routes/r1/two.fit', originalFilename: 'track.fit', startDate: new Date('2026-01-02T00:00:00.000Z') },
     ];
+
     const downloadFile = vi.fn().mockResolvedValue(new ArrayBuffer(8));
 
     const result = await service.downloadOriginalFiles({
@@ -131,9 +141,11 @@ describe('AppOriginalFileDownloadService', () => {
       { id: 'one', path: 'users/u/events/e/one.fit' },
       { id: 'two', path: 'users/u/events/e/two.fit' },
     ];
+
     const downloadFile = vi.fn()
       .mockResolvedValueOnce(new ArrayBuffer(8))
       .mockRejectedValueOnce(new Error('boom'));
+
     const onFileProcessed = vi.fn();
     const onFileFailed = vi.fn();
 
@@ -160,6 +172,7 @@ describe('AppOriginalFileDownloadService', () => {
       path: 'users/u/routes/r/original.gpx',
       originalFilename: 'route.gpx',
     };
+
     const downloadFile = vi.fn().mockResolvedValue(new ArrayBuffer(8));
 
     const result = await service.downloadOriginalFiles({

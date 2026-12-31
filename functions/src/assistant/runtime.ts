@@ -6,8 +6,10 @@ import { GOAL_PREVIEW_TOOLS, GOAL_READ_TOOLS, GOAL_PREVIEW_OUTPUT } from '../mcp
 import { TRAINING_THRESHOLD_OUTPUTS } from '../mcp/training-thresholds.schemas';
 import { randomUUID } from 'node:crypto';
 import { TEMPLATE_PREVIEW_TOOLS, TEMPLATE_READ_TOOLS, TEMPLATE_PREVIEW } from '../mcp/plan-templates.schemas';
+
 const TRAINING_PREVIEW_TOOLS = [...PLAN_PREVIEW_TOOLS, ...GOAL_PREVIEW_TOOLS, ...TEMPLATE_PREVIEW_TOOLS] as const;
 const TRAINING_READ_TOOLS = [...PLAN_READ_TOOLS, ...GOAL_READ_TOOLS, ...TEMPLATE_READ_TOOLS] as const;
+
 import { PUBLIC_MCP_TOOL_NAMES, type PublicMcpToolName } from '../mcp/tool-output-schemas';
 import { MCP_MANUAL_MEASUREMENT_READ_TOOLS, MCP_MANUAL_MEASUREMENT_SCHEMA, MCP_MANUAL_MEASUREMENT_INPUTS } from '../mcp/manual-measurements.schemas';
 import { resolveManualMeasurementFields } from '../mcp/manual-measurements.service';
@@ -86,8 +88,10 @@ const ASSISTANT_MAX_CUMULATIVE_TOOL_OUTPUT_BYTES = 512 * 1024;
 const ASSISTANT_INITIAL_MODEL_MAX_OUTPUT_TOKENS = 1_024;
 const ASSISTANT_RESPONSE_MODEL_MAX_OUTPUT_TOKENS = 2_048;
 const ASSISTANT_WORKFLOW_DAY_MS = 24 * 60 * 60 * 1_000;
+
 const ASSISTANT_TRAINING_READ_BLOCKED_GUIDANCE =
   'I couldn’t read your current Training schedule, so no sync proposal was prepared and nothing was sent. Please try again once your Training data is available.';
+
 export const ASSISTANT_MODEL_RETRY_OPTIONS = {
   maxRetries: 2,
   statuses: ['UNAVAILABLE'],
@@ -100,6 +104,7 @@ const AssistantAnswerTextSchema = z.string()
   .trim()
   .min(1)
   .max(ASSISTANT_MAX_RESPONSE_CHARS);
+
 const AssistantVisualRequestSchema = z.object({
   chart: z.object({
     sourceId: z.string().regex(/^source_[1-6]$/),
@@ -110,10 +115,12 @@ const AssistantVisualRequestSchema = z.object({
     sourceId: z.string().regex(/^source_[1-6]$/),
   }).strict().nullable(),
 }).strict();
+
 const EMPTY_ASSISTANT_VISUAL_REQUEST: AssistantVisualRequest = {
   chart: null,
   map: null,
 };
+
 const AssistantModelOutputSchema = z.object({
   answer: AssistantAnswerTextSchema,
   visuals: AssistantVisualRequestSchema.default(EMPTY_ASSISTANT_VISUAL_REQUEST),
@@ -171,9 +178,11 @@ export function getAssistantRuntimeToolFailureDiagnostic(error: unknown): {
   toolFailureStage: string;
 } & Partial<AssistantErrorDiagnostic> | AssistantToolPolicyDiagnostic | null {
   if (error instanceof AssistantToolPolicyError) return error.diagnostic;
+
   if (!(error instanceof AssistantRuntimeStageError) || error.reason !== 'mcp_tool_failed') {
     return null;
   }
+
   return error.cause instanceof AssistantMcpToolFailure
     ? { toolErrorCode: error.cause.code, toolFailureStage: error.cause.stage, ...error.cause.diagnostic }
     : { toolErrorCode: error.cause instanceof McpSchemaError ? 'invalid_assistant_preview' : 'unclassified_error',
@@ -329,9 +338,11 @@ function asToolInput(value: unknown): Record<string, unknown> {
   if (value === undefined) {
     return {};
   }
+
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     return value as Record<string, unknown>;
   }
+
   throw new Error('The Assistant model returned invalid tool input.');
 }
 
@@ -344,20 +355,25 @@ function applyAssistantWorkflowToolPolicy(
   if (!workflow) {
     return toolInput;
   }
+
   const overriddenInput = {
     ...toolInput,
     ...(workflow.toolInputOverrides?.[toolName] || {}),
   };
+
   // Family selectors are bound to the internal session, not sent through the
   // public explicit-type input (which remains capped at 20). Ignore model filters
   // for these fixed workflows so they cannot narrow the approved family.
   const activityScopedInput = { ...overriddenInput };
+
   if (workflow.activityDisciplineOverrides?.[toolName]) {
     delete activityScopedInput.activityTypes;
   }
+
   if (!workflow.dateRange?.toolNames.includes(toolName)) {
     return activityScopedInput;
   }
+
   return {
     ...activityScopedInput,
     start: new Date(
@@ -377,6 +393,7 @@ function buildAssistantModelInputSchema(
     || !inputJsonSchema.required.includes('timeZone')) {
     return inputJsonSchema;
   }
+
   return {
     ...inputJsonSchema,
     required: inputJsonSchema.required.filter(field => field !== 'timeZone'),
@@ -422,26 +439,34 @@ function withoutWorkoutNoteContext(prompt: string): string {
   // Find actual paired quotes first. Apostrophes inside words are never quote
   // delimiters, and punctuation inside quoted prose never starts a new action.
   const word = (character: string | undefined) => character !== undefined && /[\p{L}\p{N}]/u.test(character);
+
   for (let start = 0; start < prompt.length; start += 1) {
     const opener = prompt[start], closer = ({ '"': '"', "'": "'", '“': '”', '‘': '’' } as Record<string, string>)[opener];
+
     if (!closer || ((opener === "'" || opener === '‘') && word(prompt[start - 1]) && word(prompt[start + 1]))) continue;
     let end = start + 1;
+
     for (; end < prompt.length; end += 1) {
       if (prompt[end] === '\\') { end += 1; continue; }
+
       if (prompt[end] === closer
         && !((closer === "'" || closer === '’') && word(prompt[end - 1]) && word(prompt[end + 1]))) break;
     }
+
     if (end >= prompt.length) break;
     const gap = prompt.slice(previousEnd, start);
     const scopeGap = gap.replace(new RegExp(`\\n(?=\\s*${TRAINING_ROUTING_REQUEST_PREFIX}(?:${TRAINING_ROUTING_ACTIONS})\\b)`, 'gu'), ';').replace(/\n/gu, ' ');
     const clauses = trainingRoutingClauses(scopeGap);
     context = (clauses.length > 1 ? clauses[clauses.length - 1] : context + scopeGap).slice(-500);
+
     const targetLabel = /^\s*(?:workouts?|sessions?|exercises?|sets?|reps?)\b/u.test(prompt.slice(end + 1))
       || /\b(?:workouts?|sessions?)\s+(?:named|called|for)\s*$/u.test(context);
+
     const noteSuffix = /^\s+(?:to|as|from)\s+(?:(?:a|an|the|my|existing)\s+)?notes?\b/u.test(prompt.slice(end + 1));
     const notePayload = noteSuffix || (/\bnotes?\b/u.test(context) && !targetLabel);
     const span = prompt.slice(start, end + 1);
     projected += gap + (notePayload ? ' '.repeat(span.length) : span);
+
     if (notePayload) noteQuotes.push({ start, end: end + 1 });
     // A quoted target's title is data too; its words cannot introduce a note
     // antecedent for a later quoted span.
@@ -449,7 +474,9 @@ function withoutWorkoutNoteContext(prompt: string): string {
     previousEnd = end + 1;
     start = end;
   }
+
   projected += prompt.slice(previousEnd);
+
   return projected
     .replace(/\b(?:with\s+(?:(?:a|an|the|my|existing)\s+)?notes?\s+(?:about|saying|that|to)|(?:keep|preserve|retain)\s+(?:(?:the|my|existing)\s+)?notes?\s+(?:about|saying|that)|notes?\s*:)[^.!?;\n]*/gu,
       (clause, offset: number) => {
@@ -458,12 +485,14 @@ function withoutWorkoutNoteContext(prompt: string): string {
         if (noteQuotes.some(span => span.start < offset + clause.length && span.end > offset)) return clause;
         // Preserve an independent action following an unquoted note qualifier.
         const clauses = trainingRoutingClauses(clause);
+
         return clauses.length > 1 ? `; ${clauses.slice(1).join('; ')}` : '';
       });
 }
 
 function strengthWorkoutRecipeContext(question: string): boolean {
   const aliases = /\b(?:weight\s+training|kettlebells?|calisthenics|core\s+training|les\s+mills\s+(?:core|grit\s+strength|bodypump))\b/gu;
+
   return new RegExp(`${aliases.source}["'“”‘’]?\\s+(?:workouts?|sessions?|exercises?|sets?|reps?)\\b`, 'u').test(question)
     || new RegExp(`\\b(?:workouts?|sessions?)\\s+(?:named|called|for)\\s+["'“”‘’]?${aliases.source}`, 'u').test(question)
     || /\b(?:strength|gym|resistance)\b/u.test(question.replace(aliases, ''));
@@ -484,8 +513,11 @@ function needsSeparateStrengthActions(prompt: string): boolean {
   const question = trainingWorkoutRoutingContext(prompt.toLowerCase());
   const clauses = trainingRoutingClauses(question).map(trainingRoutingActionClause);
   const firstStrengthAuthor = clauses.findIndex(strengthWorkoutAuthoringClause);
+
   if (firstStrengthAuthor < 0) return false;
+
   if (requestsAssistantTrainingDelivery(prompt)) return true;
+
   return clauses.length > 1 && clauses.some((clause, index) => index !== firstStrengthAuthor
     && /^(?:create|add|make|build|edit|update|modify|change|move|copy|duplicate|delete|remove|rename|shift|skip|archive|pause|activate)\b/u.test(clause)
     && /\b(?:workouts?|sessions?|plans?)\b/u.test(clause)
@@ -496,15 +528,19 @@ function needsSeparateStrengthActions(prompt: string): boolean {
 function choosesOneStrengthAction(prompt: string, history: readonly Pick<AssistantMessage, 'role' | 'text'>[]): boolean {
   if (prompt.length > 160) return false;
   const choice = prompt.trim().toLowerCase().replace(/[.!]$/u, '').replace(/^the\s+/u, '').replace(/\s+/gu, ' ');
+
   const sport = [ActivityTypes.StrengthTraining, ...STRENGTH_WORKOUT_SPORT_ALIASES_V1].find(name =>
     ['', ' workout', ' session'].some(noun => ['', ' first', ' please', ' first please']
       .some(suffix => choice === `${name.toLowerCase()}${noun}${suffix}`)));
+
   if (!sport) return false;
   const clarification = history[history.length - 1], request = history[history.length - 2];
+
   if (clarification?.role !== 'assistant' || request?.role !== 'user'
     || !/\bwhich\b[^.!?\n]{0,80}\b(?:action|change|workout)\b[^.!?\n]{0,80}\bfirst\b/iu.test(clarification.text)
     || !needsSeparateStrengthActions(request.text)) return false;
   const sportPattern = new RegExp(`\\b${sport.toLowerCase().replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}\\b`, 'u');
+
   return trainingRoutingClauses(trainingWorkoutRoutingContext(request.text.toLowerCase()))
     .filter(clause => strengthWorkoutAuthoringClause(clause) && sportPattern.test(clause)).length === 1;
 }
@@ -525,52 +561,66 @@ export function selectAssistantTrainingPreviewTool(prompt: string,
   history: readonly Pick<AssistantMessage, 'role' | 'text'>[] = []): typeof TRAINING_PREVIEW_TOOLS[number] {
   // A short date answer keeps only the immediately requested rest edit, never Apply authority.
   const clarification = history[history.length - 1], restRequest = history[history.length - 2];
+
   if (prompt.length <= 100 && !/[?]|\b(?:cancel|stop|never|no|not|don't|don’t|do not|create|add|mark|make|set|declare|clear|update|rename|schedule|start|resume|enable|disable|edit|change|apply|delete|remove|move|copy|send|sync)\b/iu.test(prompt)
     && /\b(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)\b|\b\d{4}-\d{2}-\d{2}\b/iu.test(prompt)
     && clarification?.role === 'assistant' && restRequest?.role === 'user'
     && /\b(?:which|what|provide|choose|specify)\b[^.!?\n]{0,100}\b(?:date|day)\b/iu.test(clarification.text)) {
     const previous = selectAssistantTrainingPreviewTool(restRequest.text);
+
     if (previous === 'preview_training_calendar_rest_day' || previous === 'preview_training_rest_days' || previous === 'preview_training_goal_change' || previous === 'preview_training_plan_enrollment') return previous;
   }
+
   if (assistantRecoveryDurationSeconds(prompt) !== null) return 'preview_planned_workout_v4_change';
+
   // Only an exact sport choice answering our immediate separate-actions question
   // retains the strength schema. It inherits neither recipe values nor delivery.
   if (choosesOneStrengthAction(prompt, history)) return 'preview_strength_workout_change';
+
   // A numeric answer to a direct HR clarification retains only the requested
   // recipe schema. It supplies no mutation, inferred target or Apply authority.
   if (prompt.length <= 500 && /\b\d{2,3}\s*(?:[-–—]|to)\s*\d{2,3}\b/iu.test(prompt)
     && !/[?]|\b(?:cancel|stop|never|don't|don’t|do not|what|how|why|show|read|compare|create|add|edit|update|modify|change|adjust|retarget|apply|delete|remove|move|copy|send|sync|activate|pause|archive|library)\b/iu.test(prompt)) {
     const clarification = history[history.length - 1], request = history[history.length - 2];
+
     if (clarification?.role === 'assistant' && request?.role === 'user'
       && /\b(?:which|what|provide|give|specify)\b[^.!?\n]{0,100}\b(?:hr|heart[-\s]?rate|bpm|zones?|ranges?)\b/iu.test(clarification.text)
       && /\b(?:hr|heart[-\s]?rate|zones?)\b/iu.test(request.text)) {
       const previous = selectAssistantTrainingPreviewTool(request.text);
+
       if (previous === 'preview_planned_workout_v4_changes' || previous === 'preview_planned_workout_v4_change') return previous;
     }
   }
+
   // A reply to the explicit cleanup question must retain the focused deletion
   // schema only through an uninterrupted clarification chain, not an older
   // unrelated request. This routing never supplies Apply approval.
   if (canBeTrainingDeletionReply(prompt)) {
     for (let index = history.length - 1; index > 0; index -= 2) {
       const clarification = history[index], request = history[index - 1];
+
       if (clarification.role !== 'assistant' || request.role !== 'user'
         || !/(?:older[\s\S]{0,40}(?:copies|service)|standalone[\s\S]{0,80}(?:delete|remove)|(?:delete|remove)[\s\S]{0,80}standalone|which[\s\S]{0,40}(?:plan|workout|session))/iu.test(clarification.text)) break;
+
       if (selectAssistantTrainingPreviewTool(request.text) === 'preview_training_deletion') {
         return 'preview_training_deletion';
       }
+
       if (!canBeTrainingDeletionReply(request.text)) break;
     }
   }
+
   // A negative library qualifier describes where the user does not want the
   // workout saved; it must not turn an ordinary schedule edit into a library edit.
   const question = trainingWorkoutRoutingContext(prompt.toLowerCase()).replace(
     /\b(?:don't|do not|never|without|not)\b(?:(?!\bbut\b)[^,.!?;\n]){0,80}\b(?:library|saved\s+workouts?|workout\s+templates?|saved\s+recipes?)\b/gu,
     '',
   );
+
   if (/\b(?:start|use|enroll|add|fit|schedule)\b/iu.test(question)
     && /\b(?:plan templates?|(?:my private|my saved) template|catalog|first 30.minute run|first 50 km ride|100 km cycling event|(?:5k|10k|half marathon|marathon)(?: race)? plans?)\b/iu.test(question)
     && !/\b(?:activate|sync|workout template)\b/iu.test(question)) return 'preview_training_plan_enrollment';
+
   // A new plan can include rest days, phases, saved recipes and goal names. Those
   // details must not replace the plan proposal with a tool for one existing item.
   // Anchor to the requested object; a goal/title merely mentioning a new plan
@@ -578,55 +628,74 @@ export function selectAssistantTrainingPreviewTool(prompt: string,
   if (/^(?:please\s+)?(?:create|add|build|make)\s+(?:(?:a|an|new|my|the)\s+){0,3}(?:training\s+)?plan\b(?!(?:['’]s?)?\s+(?:phases?|rest\s+days?)\b)/u.test(question.trimStart())) {
     return 'preview_training_changes';
   }
+
   const goalEdit = [...question.matchAll(/\b(?:create|add|set|edit|update|change|rename|move|pause|resume|complete|mark|archive|restore|remove)\s+([^.!?;\n]{0,100}?)\b(?:goals?|milestones?)\b/gu)]
     .some(([, target]) => !/\b(?:workouts?|sessions?|steps?|intervals?|targets?|plans?|notes?)\b/u.test(target));
+
   if (goalEdit) return 'preview_training_goal_change';
+
   const editsRecipeFields = /\b(?:remove|delete|insert|add|reorder|move|swap|set|change)\s+(?:(?:the|all|my|this|that|a|an|first|second|last|following|hr|heart[-\s]?rate|power|speed|pace|cadence|warm[-\s]?up|cool[-\s]?down|recovery|work|rest)\s+){0,4}(?:steps?|intervals?|targets?|repeats?|notes?)\b(?!\s+(?:planned\s+)?(?:workouts?|sessions?))/iu.test(question)
     || /\b(?:add|remove|delete|set)\s+(?:to|as|from)\s+(?:(?:the|my)\s+)?notes?\b/u.test(question);
+
   if (requestsGarminReplacement(question)) {
     return 'preview_garmin_workout_replacement';
   }
+
   // Match the requested object, not a phase that supplies context for another mutation.
   // "Plan phases" and "plan's phases" still name the phase list rather than the plan.
   const phaseEdit = [...question.matchAll(/\b(?:create|add|build|edit|update|modify|change|rename|remove|delete|set|resize|move|shift|extend|shorten)\s+([^.!?;\n]{0,100}?)\bphases?\b/gu)]
     .some(([, target]) => !/\b(?:workouts?|sessions?|steps?|intervals?|targets?|repeats?|exercises?|plans?)\b/u
       .test(target.replace(/\bplans?(?:['’]s?)?\s*$/u, '')));
+
   if (phaseEdit) return 'preview_training_plan_phases';
+
   const restDayEdit = [...question.matchAll(/\b(?:add|mark|make|set|declare|remove|delete|clear|edit|change|update)\s+([^.!?;\n]{0,80}?)\brest\s+days?\b/gu)]
     .some(match => !/\b(?:don't|do not|never)\s*$/u.test(question.slice(0, match.index))
       && !/\b(?:workouts?|sessions?|rides?|runs?|steps?|intervals?|targets?|repeats?|exercises?|plans?)\b/u
         .test(match[1].replace(/\bplans?(?:['’]s?)?\s*$/u, '')));
+
   if (restDayEdit) {
     const planTarget = /\bplans?(?:['’]s)?\b/u.test(question)
       && !/\b(?:calendar|without|outside|no plan|not in (?:a|the|my) plan)\b/u.test(question);
+
     return planTarget ? 'preview_training_rest_days' : 'preview_training_calendar_rest_day';
   }
+
   if (/\b(?:library|saved\s+workouts?|workout\s+templates?|saved\s+recipes?)\b/u.test(question)
     && /\b(?:create|save|copy|duplicate|edit|update|archive|restore|delete|remove|place|schedule|add)\b/u.test(question)) {
     return 'preview_saved_workout_v3_change';
   }
+
   if (/\b(?:delete|remove)\b[\s\S]{0,80}\b(?:plans?|workouts?|sessions?)\b/u.test(question)
     && !/\b(?:create|add|build|make|draft|propose|suggest|schedule|edit|update|modify|change|move|copy|duplicate|shift|archive|pause|activate|rename|restore|send|sync|enable|disable|stop|resume|retry|cancel|forget)\b/u.test(question)
     && !removesWorkoutFromPlan(question)
     && !removesEarlyLapPermission(question) && !editsRecipeFields) {
     return 'preview_training_deletion';
   }
+
   const createsPlan = /\b(create|add|build|make)\s+(?:(?:a|an|new|my|the)\s+){0,3}(?:training\s+)?plan\b/u.test(question);
+
   const changesPlan = /\b(rename|archive|activate|pause|delete|shift)\b[\s\S]{0,40}\b(?:training\s+)?plan\b/u.test(question)
     || /\b(?:sync|send)\s+(?:(?:my|the|this|that|a|training)\s+){0,3}plans?\b/u.test(question)
     || /\b(?:enable|disable|stop|start)\b[\s\S]{0,30}\b(?:plan\s+sync|sync[\s\S]{0,20}\bplans?)\b/u.test(question);
+
   const multipleWorkouts = /\b(multiple|several|two|three|four|many|[2-9]|[1-9]\d{1,2})\s+(?:(?:different|planned)\s+)?workouts\b/u.test(question);
+
   // A special recipe editor cannot perform a provider-only action or a plan
   // mutation. Select those operations before matching sport words in context.
   if (createsPlan || changesPlan) return 'preview_training_changes';
   const authorsEarlyLap = /\b(?:early[-\s]*lap|allow[\s\S]{0,30}lap|lap[\s\S]{0,30}(?:early|button))\b/u.test(question);
+
   const authorsWorkout = editsRecipeFields || removesEarlyLapPermission(question)
     || (authorsEarlyLap && /\b(?:allow|enable|disable|turn|set)\b/u.test(question))
     || /\b(create|add|schedule|make|build|draft|propose|suggest|edit|update|modify|change|adjust|retarget)\b/u.test(question)
     || (/\bapply\b/u.test(question) && /\b(?:hr|heart[-\s]?rate|zones?)\b/u.test(question));
+
   const deliveryOnly = /\b(send|sync|enable|stop|retry|approve)\b/u.test(question) && !authorsWorkout;
   const changesDeliverySettings = changesTrainingDeliverySettings(question);
+
   if (deliveryOnly || changesDeliverySettings) return 'preview_training_changes';
+
   // This selects a schema, not mutation authority or inferred HR ranges. The
   // model must still read each complete recipe and the app owns confirmation.
   const recipeBatch = multipleWorkouts
@@ -634,50 +703,67 @@ export function selectAssistantTrainingPreviewTool(prompt: string,
     || /\b(?:every|each)\s+(?:(?:future|planned|quality|easy)\s+){0,3}(?:workout|run|ride|session)\b/u.test(question)
     || (/\b(?:plan|quality runs|wednesdays|workouts|sessions)\b/u.test(question)
       && /\b(?:hr|heart[-\s]?rate)\b/u.test(question) && /\b(?:zones?|targets?|ranges?)\b/u.test(question));
+
   const changesWorkoutRecords = /\b(?:move|copy|duplicate|delete|skip|archive|rename|shift)\s+(?:(?:my|the|this|that|all|every|each|one|two|three|four|first|last|existing|old|planned|standalone|quality|easy|future|\d+)\s+){0,4}(?:workouts?|runs?|rides?|sessions?|plans?)\b/u.test(question);
   // A named strength sport must describe the workout, rather than merely
   // appear in a note for another sport. Remove alias names before checking
   // legacy strength words so GRIT Strength does not bypass that distinction.
   const strengthContext = question;
   const strengthRecipeContext = strengthWorkoutRecipeContext(strengthContext);
+
   const separateRecordAction = trainingRoutingClauses(question).slice(1).map(trainingRoutingActionClause).some(clause =>
     /^(?:edit|update|modify|change|move|copy|duplicate|delete|remove|rename|shift|skip|archive|pause|activate)\b/u.test(clause)
       && /\b(?:workouts?|sessions?|plans?|steps?)\b/u.test(clause));
+
   const separateManagedDelivery = trainingRoutingClauses(question).map(trainingRoutingActionClause).some(clause =>
     /^(?:enable|disable|stop|start|resume|retry|approve)\b/u.test(clause)
       && /\b(?:sync(?:ing)?|delivery|send|providers?)\b/u.test(clause));
+
   if (/\b(?:create|add|build|make|draft|propose|suggest)\b/u.test(question)
     && (separateRecordAction || separateManagedDelivery)) return 'preview_training_changes';
+
   if (authorsWorkout && recipeBatch && !strengthRecipeContext
     && !changesWorkoutRecords) {
     return 'preview_planned_workout_v4_changes';
   }
+
   if (multipleWorkouts) return 'preview_training_changes';
+
   if (authorsWorkout && strengthRecipeContext
     && /\b(?:workout|session|exercises?|sets?|reps?)\b/u.test(strengthContext)) {
     return 'preview_strength_workout_change';
   }
+
   const editsPoolSwim = /\b(edit|update|modify|change)\b/u.test(question)
     && /\b(pool(?:\s+(?:swim|swimming|workout))?|swimming)\b/u.test(question);
+
   const mentionsPoolLength = /\b(pool length|pool size)\b/u.test(question)
     || /\b\d+(?:[.,]\d+)?[-\s]*(?:m|met(?:er|re)s?|yd|yards?)\b/u.test(question);
+
   if (authorsWorkout && /\b(pool|swim|swimming)\b/u.test(question)
     && (editsPoolSwim || mentionsPoolLength)) {
     return 'preview_planned_workout_v4_change';
   }
+
   if (/\b(?:create|add|build|make|draft|propose|suggest)\b/u.test(question)
     && /\b(?:and|also|then)\b[\s\S]{0,25}\b(?:edit|update|modify|change|move|copy|delete)\b[\s\S]{0,30}\b(?:workout|session|plan|step)\b/u.test(question)) return 'preview_training_changes';
+
   if (authorsWorkout && /\bgarmin\b/u.test(question) && /\bpower[-\s]+zones?\b/u.test(question)) {
     return 'preview_planned_workout_v4_change';
   }
+
   if (editsRecipeFields) return 'preview_planned_workout_v4_change';
+
   if (authorsWorkout && (authorsEarlyLap
     || /\b(?:edit|update|modify|change|adjust|retarget)\b[\s\S]{0,45}\b(?:workout|session|ride|run|step|interval|ending|target|pace|hr|heart[-\s]?rate|zones?)\b/u.test(question))) {
     return 'preview_planned_workout_v4_change';
   }
+
   const changesExisting = /\b(edit|update|move|copy|duplicate|delete|skip|archive|rename)\b/u.test(question);
+
   const createsWorkout = /\b(create|add|schedule|make|build|draft|propose|suggest)\b[\s\S]{0,100}\b(workout|session|ride|run)\b/u.test(question)
     || /\b(?:new|one|a|an|standalone)\s+(?:planned\s+)?workout\b[\s\S]{0,70}\b(send|sync)\b/u.test(question);
+
   return createsWorkout && !createsPlan && !multipleWorkouts && !changesExisting
     ? 'preview_create_planned_workout'
     : 'preview_training_changes';
@@ -685,11 +771,13 @@ export function selectAssistantTrainingPreviewTool(prompt: string,
 
 function requestsGarminReplacement(prompt: string): boolean {
   const request = prompt.toLowerCase();
+
   // Eligibility-only reviews must select the dedicated preview too. Otherwise
   // a safety-qualified request can expose only ordinary Send while instructing
   // the model not to use it, causing the forced-preview loop to fail.
   const explicitEligibilityPreview = /\b(?:use|call)\s+(?:(?:only|the|dedicated|garmin)\s+){0,4}replacement(?:[-\s]+eligibility)?[-\s]+(?:preview|review)\b/u.test(request)
     || /\b(?:check|verify)\s+(?:(?:the|my|this|that|garmin)\s+){0,3}replacement(?:[-\s]+copy)?[-\s]+eligibility\b/u.test(request);
+
   return /\bgarmin\b/u.test(request)
     && (/\b(?:replace\b|(?:create|make|prepare|preview|review)\b[^.!?;\n]{0,80}\breplacement)\b/u.test(request)
       || explicitEligibilityPreview)
@@ -703,20 +791,24 @@ export function requestsAssistantTrainingDelivery(prompt: string): boolean {
     /\b(?:don't|don’t|do not|does not|never|without|no)\s+(?:(?:also|any|this|that|the|my|workout|session|provider|service|watch|device|automatic|garmin|suunto|coros|wahoo)\s+){0,4}(?:send|sync|deliver)\b(?:\s+(?:(?:it|them|this|that|the|my|workout|session|plan)\s+){0,3}(?:or|and)\s+(?:send|sync|deliver)\b){0,2}/gu,
     '',
   );
+
   // Force a delivery preview only for request phrasing, not mentions of sync in
   // questions or problem reports. This is a private routing hint, not authority.
   // Keep separate actions after sentence/"then"/"but", not decimal points.
   return request.split(/[!?;\n]+|\.(?=\s|$)|\b(?:then|but)\b/u).some(part => {
     const clause = trainingRoutingActionClause(part);
+
     const informationOnly = /^(?:explain|describe|what|why|how|when|where|is|are|does|should)\b/u.test(clause)
       || /^(?:can|could|would)\s+(?:i|we)\b/u.test(clause)
       || /^(?:show|check|review|tell)\b[^.!?;\n]{0,120}\b(?:status|settings|permissions|support|availability|compatibility)\b/u.test(clause);
+
     const requestsAction = /^(?:do\s+)?(?:send|sync|deliver|enable|disable|stop|start|resume|retry|approve|change|edit|update|modify|activate|set|turn)\b/u.test(clause)
       || (/^(?:create|add|build|make|draft|propose|suggest|recommend|schedule)\b/u.test(clause)
         && trainingRoutingClauses(clause).slice(1).some(action => /^(?:send|sync|deliver|enable|disable|stop|start|resume|retry|approve)\b/u.test(trainingRoutingActionClause(action))))
       || /^i\s+(?:want|need|would\s+like)\s+(?:you\s+)?to\s+(?:send|sync|deliver)\b/u.test(clause)
       || /^(?:prepare|preview|propose)\b/u.test(clause)
       || /^(?:show|review)\b[^!?;\n]{0,100}\b(?:preview|proposal)\b/u.test(clause);
+
     return !informationOnly && ((requestsAction && /\b(?:send|sync(?:ing)?|deliver)\b/u.test(clause))
       || requestsGarminReplacement(clause));
   });
@@ -728,35 +820,47 @@ function projectAssistantToolResultForModel(
   if (Array.isArray(value)) {
     return value.map(projectAssistantToolResultForModel);
   }
+
   if (typeof value !== 'object' || value === null) {
     return value;
   }
+
   const source = value as Record<string, unknown>;
   const projected: Record<string, unknown> = {};
+
   for (const [key, child] of Object.entries(source)) {
     if (key === 'appUrl' || key === 'proposalRef') {
       continue;
     }
+
     if (key === 'timestampMs' && typeof child === 'number') {
       if (source.elapsedTimeSeconds === undefined) {
         projected.elapsedTimeSeconds = child / 1_000;
       }
+
       continue;
     }
+
     const isAbsoluteTimestamp = typeof child === 'number'
       && (/(?:Time|Date|Day|At)Ms$/.test(key) || key === 'bucketStartMs');
+
     if (isAbsoluteTimestamp) {
       const date = new Date(child);
+
       if (Number.isFinite(date.getTime())) {
         const isoKey = key.slice(0, -2);
+
         if (source[isoKey] === undefined) {
           projected[isoKey] = date.toISOString();
         }
+
         continue;
       }
     }
+
     projected[key] = projectAssistantToolResultForModel(child);
   }
+
   return projected;
 }
 
@@ -769,13 +873,17 @@ function appendAssistantVisualizationDescriptor(
     || Array.isArray(projectedResult)) {
     throw new Error('The Assistant tool projection was not an object.');
   }
+
   const projected = projectedResult as Record<string, unknown>;
+
   if (Object.prototype.hasOwnProperty.call(projected, 'assistantVisualization')) {
     throw new Error('The Assistant tool projection used a reserved visual field.');
   }
+
   if (!visualSource) {
     return projected;
   }
+
   return {
     ...projected,
     assistantVisualization: visualSource.descriptor,
@@ -795,23 +903,30 @@ function collectAnswerForbiddenValues(
 ): void {
   if (Array.isArray(value)) {
     value.forEach(child => collectAnswerForbiddenValues(child, forbiddenValues));
+
     return;
   }
+
   if (typeof value !== 'object' || value === null) {
     return;
   }
+
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     const normalizedKey = normalizeFieldName(key);
+
     if (typeof child === 'string') {
       const isReference = /(?:^|_)(?:ref|reference)$/.test(normalizedKey)
         && child.length >= 16;
+
       const isOpaqueCursor = /(?:^|_)cursor$/.test(normalizedKey)
         && child.length >= 40
         && /^[A-Za-z0-9_-]+$/.test(child);
+
       if (normalizedKey === 'app_url' || isReference || isOpaqueCursor) {
         forbiddenValues.add(child);
       }
     }
+
     collectAnswerForbiddenValues(child, forbiddenValues);
   }
 }
@@ -825,6 +940,7 @@ function assertAnswerDoesNotEchoToolSecrets(
     invocation.structuredContent,
     forbiddenValues,
   ));
+
   if ([...forbiddenValues].some(value => answer.includes(value))) {
     throw new Error('The Assistant response included a protected tool reference.');
   }
@@ -839,17 +955,21 @@ function assertSupportedWorkflowCompleted(
   if (!workflow) {
     return;
   }
+
   const requiredWorkflow = workflow.toolWorkflow.filter(toolName => (
     toolName !== 'list_activity_jumps'
     || !workflow.jumpDetailSource
     || qualifyingJumpActivityRefs.size > 0
   ));
+
   let workflowIndex = 0;
+
   for (const invocation of invocations) {
     if (invocation.name === requiredWorkflow[workflowIndex]) {
       workflowIndex += 1;
     }
   }
+
   if (workflowIndex !== requiredWorkflow.length
     || (workflow.jumpDetailSource && !jumpDetailDiscoveryResolved)) {
     throw new Error(
@@ -862,10 +982,13 @@ function assertNoIncompleteEmptyActivityScan(
   invocations: readonly AssistantToolInvocation[],
 ): void {
   const finalInvocation = invocations[invocations.length - 1];
+
   if (finalInvocation?.name !== 'query_activities') {
     return;
   }
+
   const activities = finalInvocation.structuredContent.activities;
+
   if (Array.isArray(activities)
     && activities.length === 0
     && finalInvocation.structuredContent.scanComplete === false) {
@@ -883,6 +1006,7 @@ function asRecordArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value)
     ? value.flatMap(item => {
       const record = asRecord(item);
+
       return record ? [record] : [];
     })
     : [];
@@ -901,24 +1025,29 @@ function assertContentProposalPrerequisite(
 ): void {
   if (toolName === 'prepare_manual_measurement_update' || toolName === 'prepare_manual_measurement_delete') {
     const measurement = currentManualMeasurement(invocations, toolInput.measurementRef);
+
     if (!measurement || measurement.revision !== toolInput.expectedRevision) {
       throw new Error('Get the exact manual measurement and current revision before preparing this change.');
     }
   }
+
   if (toolName === 'prepare_activity_tag_change') {
     const activity = invocations
       .filter(invocation => invocation.name === 'query_activities_with_tags')
       .flatMap(invocation => asRecordArray(invocation.structuredContent.activities))
       .find(candidate => candidate.activityRef === toolInput.activityRef);
+
     if (!activity || !sameStringArray(activity.tags, toolInput.expectedTags)) {
       throw new Error('Read the selected activity and its current tags before preparing a tag change.');
     }
   }
+
   if (toolName === 'prepare_timeline_note_update' || toolName === 'prepare_timeline_note_delete') {
     const note = invocations
       .filter(invocation => invocation.name === 'query_editable_timeline_notes')
       .flatMap(invocation => asRecordArray(invocation.structuredContent.notes))
       .find(candidate => candidate.noteRef === toolInput.noteRef);
+
     if (!note || note.revision !== toolInput.expectedRevision) {
       throw new Error('Read the selected Timeline note and current revision before preparing this change.');
     }
@@ -929,8 +1058,10 @@ function currentManualMeasurement(invocations: readonly AssistantToolInvocation[
   for (const invocation of [...invocations].reverse()) {
     if (invocation.name !== 'get_manual_measurement') continue;
     const parsed = MCP_MANUAL_MEASUREMENT_SCHEMA.safeParse(invocation.structuredContent.measurement);
+
     if (parsed.success && parsed.data.measurementRef === ref) return parsed.data;
   }
+
   return null;
 }
 
@@ -944,6 +1075,7 @@ function withContentProposalTargetSummary(
   if (toolName.startsWith('prepare_manual_measurement_')) {
     const args = proposal.arguments as Record<string, unknown>;
     const current = currentManualMeasurement(invocations, args.measurementRef);
+
     const before: ManualHealthMeasurementFields | null = current ? {
       metricId: current.metricId, canonicalValue: current.canonicalValue, observedAtMs: Date.parse(current.observedAt),
       timezoneOffsetSeconds: current.timezoneOffsetSeconds,
@@ -952,23 +1084,29 @@ function withContentProposalTargetSummary(
       ...(current.vo2Context ? { vo2Context: current.vo2Context } : {}),
       ...(current.vo2Method ? { vo2Method: current.vo2Method } : {}),
     } : null;
+
     const after = proposal.kind === 'delete_manual_measurement' ? null : resolveManualMeasurementFields(
       proposal.kind === 'create_manual_measurement'
         ? MCP_MANUAL_MEASUREMENT_INPUTS.create_manual_measurement.parse(args)
         : MCP_MANUAL_MEASUREMENT_INPUTS.update_manual_measurement.parse(args), now.getTime(), before ?? undefined);
+
     return { ...proposal, measurementReview: { before, after } };
   }
+
   if (toolName === 'prepare_activity_tag_change') {
     const activity = invocations
       .filter(invocation => invocation.name === 'query_activities_with_tags')
       .flatMap(invocation => asRecordArray(invocation.structuredContent.activities))
       .find(candidate => candidate.activityRef === (proposal.arguments as { activityRef?: unknown }).activityRef);
+
     const activityType = typeof activity?.activityType === 'string' && activity.activityType.trim()
       ? activity.activityType.trim()
       : 'activity';
+
     const startTimeMs = typeof activity?.startTimeMs === 'number' && Number.isFinite(activity.startTimeMs)
       ? activity.startTimeMs
       : null;
+
     const localDate = startTimeMs === null
       ? null
       : Object.fromEntries(new Intl.DateTimeFormat('en-US', {
@@ -977,26 +1115,34 @@ function withContentProposalTargetSummary(
           month: '2-digit',
           day: '2-digit',
         }).formatToParts(startTimeMs).map(part => [part.type, part.value]));
+
     const localDateLabel = localDate
       ? `${localDate.year}-${localDate.month}-${localDate.day}`
       : null;
+
     return {
       ...proposal,
       summary: `Change tags on ${activityType}${localDateLabel ? ` from ${localDateLabel}` : ''}.`,
     };
   }
+
   if (toolName === 'prepare_timeline_note_update' || toolName === 'prepare_timeline_note_delete') {
     const args = proposal.arguments as { noteRef?: unknown };
+
     const note = invocations
       .filter(invocation => invocation.name === 'query_editable_timeline_notes')
       .flatMap(invocation => asRecordArray(invocation.structuredContent.notes))
       .find(candidate => candidate.noteRef === args.noteRef);
+
     const title = typeof note?.title === 'string' && note.title.trim()
       ? ` “${note.title.trim()}”`
       : '';
+
     const action = toolName === 'prepare_timeline_note_delete' ? 'Permanently delete' : 'Update';
+
     return { ...proposal, summary: `${action} Timeline note${title}.` };
   }
+
   return proposal;
 }
 
@@ -1041,28 +1187,36 @@ function discoverQualifyingJumpActivityRefs(
         && Number.isSafeInteger(activity.jumpCount)
         && activity.jumpCount > 0
       ));
+
     const reference = activityRef(firstActivityWithJumps?.activityRef);
+
     return {
       qualifyingActivityRefs: reference ? [reference] : [],
       resolved: reference !== null || structuredContent.scanComplete === true,
     };
   }
+
   if (workflow?.jumpDetailSource === 'ranked_record'
     && toolName === 'rank_activities_by_metric') {
     const metric = asRecord(structuredContent.metric);
+
     if (structuredContent.order !== 'highest'
       || typeof metric?.type !== 'string'
       || !metric.type.startsWith('Maximum Jump ')) {
       return { qualifyingActivityRefs: [], resolved: false };
     }
+
     const rankedActivity = asRecordArray(structuredContent.activities)
       .find(activity => activity.rank === 1);
+
     const reference = activityRef(rankedActivity?.activityRef);
+
     return {
       qualifyingActivityRefs: reference ? [reference] : [],
       resolved: true,
     };
   }
+
   return { qualifyingActivityRefs: [], resolved: false };
 }
 
@@ -1075,7 +1229,9 @@ function assertJumpDetailActivityRef(
   if (!workflow?.jumpDetailSource || toolName !== 'list_activity_jumps') {
     return;
   }
+
   const reference = activityRef(toolInput.activityRef);
+
   if (!reference || !qualifyingActivityRefs.has(reference)) {
     throw new Error(
       `The Assistant did not use a qualifying activity for the supported ${workflow.id} workflow.`,
@@ -1092,9 +1248,11 @@ function assertWorkflowMapSelection(
   if (!workflow?.mapSourceToolName || !visualRequest.map) {
     return;
   }
+
   const source = visualSources.find(candidate => (
     candidate.descriptor.sourceId === visualRequest.map?.sourceId
   ));
+
   if (!source
     || source.map === null
     || source.descriptor.map === null
@@ -1113,29 +1271,37 @@ function applyExplicitChartRequest(
   if (!assistantPromptRequestsChart(prompt)) {
     return request;
   }
+
   const requestedSource = request.chart
     ? visualSources.find(source => (
         source.descriptor.sourceId === request.chart?.sourceId
       ))
     : null;
+
   const availableKeys = new Set(
     requestedSource?.descriptor.chart?.availableSeries.map(series => series.key) || [],
   );
+
   if (request.chart
     && requestedSource?.chart
     && request.chart.seriesKeys.some(key => availableKeys.has(key))) {
     return request;
   }
+
   const compatibleSources = visualSources.filter(candidate => (
     candidate.chart && candidate.descriptor.chart?.availableSeries.length
   ));
+
   if (compatibleSources.length !== 1) {
     return request;
   }
+
   const source = compatibleSources[0];
+
   if (!source?.chart || !source.descriptor.chart) {
     return request;
   }
+
   return {
     ...request,
     chart: {
@@ -1150,16 +1316,20 @@ function applyExplicitChartRequest(
 
 function parseAssistantModelText(value: string): AssistantModelGenerationResult {
   let decoded: unknown;
+
   try {
     decoded = JSON.parse(value.trim());
   } catch {
     throw new Error('The Assistant model returned invalid JSON.');
   }
+
   if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
     throw new Error('The Assistant model returned an invalid response.');
   }
+
   const record = decoded as Record<string, unknown>;
   const answer = AssistantAnswerTextSchema.safeParse(record.answer);
+
   if (!answer.success) {
     logger.warn('[Assistant] Model answer text failed validation.', {
       issuePaths: answer.error.issues.slice(0, 8).map(issue => (
@@ -1168,9 +1338,11 @@ function parseAssistantModelText(value: string): AssistantModelGenerationResult 
     });
     throw new Error('The Assistant model returned an invalid response.');
   }
+
   const visuals = AssistantVisualRequestSchema.safeParse(
     record.visuals ?? EMPTY_ASSISTANT_VISUAL_REQUEST,
   );
+
   if (!visuals.success) {
     logger.warn('[Assistant] Ignoring an invalid optional model visual request.', {
       issuePaths: visuals.error.issues.slice(0, 8).map(issue => (
@@ -1178,6 +1350,7 @@ function parseAssistantModelText(value: string): AssistantModelGenerationResult 
       )),
     });
   }
+
   return {
     answer: answer.data,
     visualRequest: visuals.success
@@ -1190,9 +1363,11 @@ export function getAssistantRuntimeErrorReason(error: unknown): string | null {
   if (error instanceof AssistantRuntimeStageError || error instanceof AssistantToolPolicyError) {
     return error.reason;
   }
+
   if (!(error instanceof Error)) {
     return null;
   }
+
   switch (error.message) {
     case 'The Assistant model returned invalid tool input.':
       return 'invalid_model_tool_input';
@@ -1227,30 +1402,39 @@ export function getAssistantRuntimeErrorReason(error: unknown): string | null {
       if (error.message.startsWith('The Assistant did not complete the supported ')) {
         return 'published_workflow_incomplete';
       }
+
       if (error.message === 'The Assistant did not complete an empty activity scan.') {
         return 'incomplete_activity_scan';
       }
+
       if (error.message.startsWith('The Assistant did not use a qualifying activity')) {
         return 'jump_workflow_activity_mismatch';
       }
+
       if (error.message.startsWith('The Assistant selected a non-jump map')) {
         return 'jump_workflow_map_mismatch';
       }
+
       if (error.message.startsWith('Assistant workflow tools are unavailable:')) {
         return 'example_tools_unavailable';
       }
+
       if (error.message.startsWith('Assistant MCP tools are unavailable:')) {
         return 'mcp_tools_unavailable';
       }
+
       if (error.message === 'The requested tool is not available to the Assistant.') {
         return 'mcp_tool_unavailable';
       }
+
       if (/^The [a-z0-9_]+ tool could not complete the request\.$/u.test(error.message)) {
         return 'mcp_tool_failed';
       }
+
       if (/^The [a-z0-9_]+ tool returned no structured result\.$/u.test(error.message)) {
         return 'mcp_tool_missing_result';
       }
+
       return null;
   }
 }
@@ -1258,61 +1442,77 @@ export function getAssistantRuntimeErrorReason(error: unknown): string | null {
 export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generateAnswer'] = async (input) => {
   const { abortSignal } = input;
   const retryModel = retry(ASSISTANT_MODEL_RETRY_OPTIONS);
+
   const retryUnlessAborted: typeof retryModel = (request, next) => retryModel(request, async attempt => {
     try {
       abortSignal?.throwIfAborted();
+
       return await next(attempt);
     } catch (error) {
       if (abortSignal?.aborted) {
         throw new GenkitError({ status: 'CANCELLED', message: 'The Assistant turn ended.' });
       }
+
       throw error;
     }
   });
+
   const generationOptions = { abortSignal, use: [retryUnlessAborted] };
+
   const dailyWorkoutChangeRequested = input.dailyWorkoutContext !== undefined
     && canPreviewDailyWorkout(input.prompt, input.dailyWorkoutContext)
     && input.tools.some(tool => (TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name));
+
   const trainingDeliveryRequested = requestsAssistantTrainingDelivery(input.prompt);
   const stopSyncRequested = requestsAssistantStopSync(input.prompt);
   const trainingDeletionRequested = selectAssistantTrainingPreviewTool(input.prompt, input.history) === 'preview_training_deletion';
+
   const requiredDeliveryPreview = trainingDeliveryRequested
     ? input.tools.find(tool => (TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name))
     : undefined;
+
   const deliveryPreviewInputGuidance = requiredDeliveryPreview?.name === 'preview_training_changes'
     ? 'For one existing provider-delivery target, pass the exact schedule revision from the read and one change with kind:"provider-delivery", targetType matching the plan or workout, target:{ref:"the exact read reference"}, and providers containing only the requested lowercase provider IDs. Preserve the expressly requested action using its exact schema value: Stop sync means stop, not send; enabling plan sync means enable. Never substitute Send for Stop, Retry, Check or approval. Include the explicit IANA timezone when configuring delivery; do not invent one or add unrelated fields. Do not use a title as the target reference.'
     : requiredDeliveryPreview?.name === 'preview_garmin_workout_replacement'
       ? 'Use only {workoutRef,expectedScheduleRevision,expectedWorkoutRevision} from the exact current workout read. Review possible duplicates before app confirmation. If fresh Check evidence is unavailable, ask the user to Check in the app; never fall back to Send, Retry or a new workout.'
       : '';
+
   // The private model projection cannot enforce the public discriminated
   // unions. Read the current Training revision before exposing its previews
   // rather than inviting the model to fabricate an optimistic-lock value.
   const prefetchedScheduleRevision = input.dailyWorkoutContext?.plannedWorkouts.scheduleRevision;
+
   const needsTrainingRead = input.tools.some(tool => tool.name === 'list_training_plans')
     && !(typeof prefetchedScheduleRevision === 'number'
       && Number.isSafeInteger(prefetchedScheduleRevision) && prefetchedScheduleRevision >= 0);
+
   let hasTrainingScheduleRead = !needsTrainingRead;
   let advertisedToolNames: ReadonlySet<AssistantMcpToolName> = new Set();
   let modelGeneration = 0;
   let cumulativeToolCallCount = 0;
+
   const createGenkitTools = (
     allowedToolNames?: ReadonlySet<AssistantMcpToolName>,
   ) => {
     const available = input.tools.filter(tool => (!allowedToolNames || allowedToolNames.has(tool.name))
       && (hasTrainingScheduleRead || !(TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name)));
+
     // Reading inside a parallel tool response must not authorize another call
     // that the model never saw. Freeze availability until the next generation.
     advertisedToolNames = new Set(available.map(tool => tool.name));
     modelGeneration += 1;
+
     return available.map(tool => assistantGenkit.dynamicTool({
       name: tool.name,
       description: tool.description,
       inputJsonSchema: tool.inputJsonSchema,
     }, async toolInput => {
       await input.onBillableAttempt();
+
       return tool.execute(asToolInput(toolInput));
     }));
   };
+
   const messages = input.history.map(message => ({
     role: message.role === 'assistant' ? 'model' as const : 'user' as const,
     content: [{ text: JSON.stringify({
@@ -1324,6 +1524,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
         .map(item => ({ summary: item.summary, facts: item.facts })),
     }) }],
   }));
+
   const workflowInstructions = input.workflow
     ? [
       `The current question matches the server-supported ${input.workflow.id} intent.`,
@@ -1331,6 +1532,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
       input.workflow.routingHint,
     ].join(' ')
     : '';
+
   const system = () => [
     assistantSystemInstructions(advertisedToolNames),
     'History is dated conversational context, not current account evidence. Resolve today/tomorrow in an earlier message relative to its recordedAt timestamp, using the turn timezone. Fresh validated reads override earlier answers, including earlier sleep, readiness, activities and plan claims. Never carry yesterday’s completed workouts or measurements into today. Prior suggestions and pending previews are not applied changes. Only server-owned confirmation evidence establishes an accepted authored change; a queued provider action does not prove delivery. Preserve the user’s latest constraints and do not inherit write or provider consent from previous requests.',
@@ -1354,8 +1556,10 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
         : 'Write only a cautious recommendation and its main reasoning. Do not prepare or imply a schedule/provider change.'} The server appends the exact checked facts. Do not repeat completion counts, note counts or dates, weekday counts, or snapshot availability. You may use an additional tool only when the requested answer or an expressly requested proposal needs it.`
       : '',
   ].filter(Boolean).join(' ');
+
   await input.onBillableAttempt();
   const initialTools = createGenkitTools();
+
   const initialResponse = await assistantGenkit.generate({
     system: system(),
     messages,
@@ -1374,9 +1578,11 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
     },
     ...generationOptions,
   });
+
   if (initialResponse.toolRequests.length === 0 && !input.dailyWorkoutContext) {
     throw new Error('The Assistant model did not select a grounding tool.');
   }
+
   if (initialResponse.toolRequests.length > ASSISTANT_MAX_TOOL_CALLS_PER_TURN) {
     throw new AssistantToolPolicyError('tool_budget_exceeded', 'The Assistant model exceeded the initial tool-call budget.', {
       toolFailureStage: 'model_tool_budget', toolBudgetKind: 'initial_calls', modelGeneration,
@@ -1384,10 +1590,12 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
       toolCallLimit: ASSISTANT_MAX_TOOL_CALLS_PER_TURN,
     });
   }
+
   const toolsByName = new Map(input.tools.map(tool => [tool.name, tool]));
   let response = initialResponse;
   let deliveryPreviewCompleted = false;
   let deliveryPreviewCorrectionIssued = false;
+
   for (
     let continuationTurn = 0;
     continuationTurn < ASSISTANT_MAX_MODEL_TURNS_AFTER_INITIAL;
@@ -1401,9 +1609,11 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
           return { answer: ASSISTANT_TRAINING_READ_BLOCKED_GUIDANCE,
             visualRequest: { chart: null, map: null } };
         }
+
         if (deliveryPreviewCorrectionIssued) {
           throw new Error('The Assistant did not prepare the requested provider delivery preview.');
         }
+
         deliveryPreviewCorrectionIssued = true;
         await input.onBillableAttempt();
         const correctionTools = createGenkitTools(new Set([requiredDeliveryPreview.name]));
@@ -1420,9 +1630,12 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
         });
         continue;
       }
+
       return parseAssistantModelText(response.text);
     }
+
     cumulativeToolCallCount += response.toolRequests.length;
+
     if (cumulativeToolCallCount > ASSISTANT_MAX_TOOL_CALLS_PER_TURN) {
       throw new AssistantToolPolicyError('tool_budget_exceeded', 'The Assistant model exceeded the cumulative tool-call budget.', {
         toolFailureStage: 'model_tool_budget', toolBudgetKind: 'cumulative_calls', modelGeneration,
@@ -1430,13 +1643,17 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
         toolCallLimit: ASSISTANT_MAX_TOOL_CALLS_PER_TURN,
       });
     }
+
     const toolResponses = [];
+
     for (const request of response.toolRequests) {
       const tool = toolsByName.get(request.toolRequest.name as AssistantMcpToolName);
+
       if (!tool || !advertisedToolNames.has(tool.name)) {
         // Never log a raw model name: an unknown string can contain user data.
         const knownName = ASSISTANT_MCP_TOOL_NAMES.find(name => name === request.toolRequest.name)
           ?? PUBLIC_MCP_TOOL_NAMES.find(name => name === request.toolRequest.name) ?? null;
+
         throw new AssistantToolPolicyError('unavailable_model_tool', 'The Assistant model selected an unavailable tool.', {
           toolFailureStage: 'model_tool_selection',
           toolRejectionReason: !knownName ? 'unknown_tool' : !tool ? 'not_in_turn_catalog' : 'not_advertised',
@@ -1444,16 +1661,20 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
           toolCallCount: cumulativeToolCallCount, toolCallLimit: ASSISTANT_MAX_TOOL_CALLS_PER_TURN,
         }, knownName);
       }
+
       const output = await tool.execute(asToolInput(request.toolRequest.input));
+
       if ((TRAINING_READ_TOOLS as readonly string[]).includes(tool.name)
         && typeof output === 'object' && output !== null && !('assistantToolError' in output)
         && 'scheduleRevision' in output && Number.isSafeInteger(output.scheduleRevision)
         && (output.scheduleRevision as number) >= 0) {
         hasTrainingScheduleRead = true;
       }
+
       if (tool.name === 'preview_garmin_workout_replacement'
         && typeof output === 'object' && output !== null && 'assistantToolError' in output) {
         const rejection = output.assistantToolError;
+
         if (typeof rejection === 'object' && rejection !== null && 'retryable' in rejection
           && rejection.retryable === false && 'code' in rejection
           && (rejection.code === 'invalid_request' || rejection.code === 'detail_not_available')) {
@@ -1463,11 +1684,13 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
             visualRequest: { chart: null, map: null } };
         }
       }
+
       if (tool.name === requiredDeliveryPreview?.name
         && !(typeof output === 'object' && output !== null && 'assistantToolError' in output)
         && (!stopSyncRequested || asRecordArray(asRecord(output)?.providerPreviews).some(preview => preview.action === 'stop'))) {
         deliveryPreviewCompleted = true;
       }
+
       toolResponses.push({
         toolResponse: {
           name: request.toolRequest.name,
@@ -1476,6 +1699,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
         },
       });
     }
+
     await input.onBillableAttempt();
     const continuationTools = createGenkitTools();
     response = await assistantGenkit.generate({
@@ -1499,6 +1723,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
       ...generationOptions,
     });
   }
+
   if (response.toolRequests.length > 0) {
     throw new AssistantToolPolicyError('tool_budget_exceeded', 'The Assistant model exceeded the continuation-turn budget.', {
       toolFailureStage: 'model_tool_budget', toolBudgetKind: 'continuation_turns', modelGeneration,
@@ -1506,6 +1731,7 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
       toolCallLimit: ASSISTANT_MAX_TOOL_CALLS_PER_TURN,
     });
   }
+
   // The last continuation can finish without another loop iteration. Apply the
   // same completion checks without spending an extra model/tool-call budget.
   if (requiredDeliveryPreview && !deliveryPreviewCompleted) {
@@ -1513,8 +1739,10 @@ export const generateAssistantModelAnswer: AssistantRuntimeDependencies['generat
       return { answer: ASSISTANT_TRAINING_READ_BLOCKED_GUIDANCE,
         visualRequest: { chart: null, map: null } };
     }
+
     throw new Error('The Assistant did not prepare the requested provider delivery preview.');
   }
+
   return parseAssistantModelText(response.text);
 };
 
@@ -1579,6 +1807,7 @@ export function createAssistantRuntime(
       const locationAccess = input.locationAccess ?? 'coordinate_free';
       const dailyWorkoutRequested = requestsDailyWorkoutContext(input.prompt, input.history);
       const promptWorkflow = dailyWorkoutRequested ? null : findAssistantPromptWorkflow(input.prompt);
+
       const session: AssistantMcpSession = await dependencies.createMcpSession(
         input.uid,
         input.appBaseUrl,
@@ -1594,6 +1823,7 @@ export function createAssistantRuntime(
         promptWorkflow?.activityDisciplineOverrides,
         input.trainingThresholdsEnabled === true,
       );
+
       const invocations: AssistantToolInvocation[] = [];
       const visualSources: AssistantVisualSource[] = [];
       const visualSourceToolNames = new Map<string, AssistantMcpToolName>();
@@ -1603,14 +1833,19 @@ export function createAssistantRuntime(
       let cumulativeToolOutputBytes = 0;
       let pendingTrainingProposal: AssistantTrainingProposalPreview | undefined;
       let pendingContentProposal: AssistantContentProposalPreview | undefined;
+
       let blockedGarminReplacement: { assistantToolError: {
         code: string; guidance: string; retryable: false;
       } } | undefined;
+
       try {
         const currentTime = dependencies.now();
+
         const dailyWorkoutRequest = dailyWorkoutRequested
           ? resolveDailyWorkoutRequest(input.prompt, input.history, currentTime, input.timeZone) : undefined;
+
         const trainingDeliveryRequested = requestsAssistantTrainingDelivery(input.prompt);
+
         const metricTrendIntent = promptWorkflow || dailyWorkoutRequested
           ? null
           : findAssistantMetricTrendIntent({
@@ -1618,14 +1853,18 @@ export function createAssistantRuntime(
               currentTime,
               timeZone: input.timeZone,
             });
+
         const workflow = promptWorkflow || metricTrendIntent?.workflow || null;
+
         if (workflow) {
           const availableToolNames = new Set<string>(
             session.tools.map(tool => tool.name),
           );
+
           const missingToolNames = workflow.toolWorkflow.filter(
             toolName => !availableToolNames.has(toolName),
           );
+
           if (missingToolNames.length > 0) {
             throw new Error(
               `Assistant workflow tools are unavailable: ${missingToolNames.join(', ')}`,
@@ -1665,11 +1904,13 @@ export function createAssistantRuntime(
             : calendarTurn?.action === 'feedback'
               ? session.tools.filter(tool => CALENDAR_FEEDBACK_TOOLS.has(tool.name))
               : session.tools;
+
         // Gemini rejects the combined deeply nested Training preview catalogue
         // even though each declaration is valid. The non-selected previews stay
         // in the MCP session but never enter this turn's model request.
         const preferredTrainingPreview = selectAssistantTrainingPreviewTool(input.prompt, input.history);
         const separateStrengthActions = needsSeparateStrengthActions(input.prompt);
+
         const selectedTrainingPreview = separateStrengthActions ? undefined
           : modelToolDefinitions.some(tool => tool.name === preferredTrainingPreview)
           ? preferredTrainingPreview
@@ -1686,6 +1927,7 @@ export function createAssistantRuntime(
             ? modelToolDefinitions.find(tool => tool.name === 'preview_training_changes')?.name
           : modelToolDefinitions.find(tool => tool.name !== 'preview_garmin_workout_replacement'
             && (TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name))?.name;
+
         const tools: AssistantRuntimeTool[] = modelToolDefinitions.filter(tool => (
           !(TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name)
           || tool.name === selectedTrainingPreview
@@ -1705,27 +1947,33 @@ export function createAssistantRuntime(
                   ? ASSISTANT_DAILY_WORKOUT_MAX_TOOL_CALLS : ASSISTANT_MAX_TOOL_CALLS_PER_TURN,
               }, tool.name);
             }
+
             toolCallCount += 1;
+
             if (tool.name === 'preview_garmin_workout_replacement' && blockedGarminReplacement) {
               return blockedGarminReplacement;
             }
+
             const workflowToolInput = applyAssistantWorkflowToolPolicy(
               workflow,
               tool.name,
               toolInput,
               currentTime,
             );
+
             const policyToolInput = metricTrendIntent && tool.name === 'query_metrics'
               ? {
                   ...workflowToolInput,
                   ...metricTrendIntent.toolInput,
                 }
               : workflowToolInput;
+
             let resolvedToolInput = normalizeAssistantToolInput(
               tool.name,
               policyToolInput,
               input.timeZone,
             );
+
             if (tool.name === 'preview_create_planned_workout'
               && !trainingDeliveryRequested
               && 'delivery' in resolvedToolInput) {
@@ -1733,16 +1981,20 @@ export function createAssistantRuntime(
               delete scheduleOnlyInput.delivery;
               resolvedToolInput = scheduleOnlyInput;
             }
+
             if (dailyWorkoutRequest && (TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name)) {
               const changes = tool.name === 'preview_create_planned_workout' ? [resolvedToolInput]
                 : Array.isArray(resolvedToolInput.changes) ? resolvedToolInput.changes
                 : resolvedToolInput.change ? [resolvedToolInput.change] : [];
+
               const wrongDate = changes.some(change => typeof change === 'object' && change !== null
                 && ('kind' in change ? change.kind === 'create-workout' : tool.name === 'preview_create_planned_workout')
                 && ('localDate' in change ? change.localDate : undefined) !== dailyWorkoutRequest.targetDate);
+
               if (wrongDate) return { assistantToolError: { code: 'invalid_tool_input',
                 guidance: `The requested workout date is ${dailyWorkoutRequest.targetDate}. Correct the preview date; do not add a workout on a different day.` } };
             }
+
             assertContentProposalPrerequisite(tool.name, resolvedToolInput, invocations);
             assertJumpDetailActivityRef(
               workflow,
@@ -1753,11 +2005,13 @@ export function createAssistantRuntime(
             await input.onBillableAttempt?.();
             let result;
             let toolFailureStage = 'assistant_tool_execution';
+
             try {
               if (tool.name === 'get_training_thresholds' || tool.name === 'preview_training_threshold_change') {
                 if (!input.trainingThresholdsEnabled || !input.assertContentWriteAccess) throw new Error('Training threshold access is unavailable.');
                 await input.assertContentWriteAccess('thresholds');
               }
+
               if ((MCP_MANUAL_MEASUREMENT_READ_TOOLS as readonly string[]).includes(tool.name)) {
                 if (!input.measurementChangesEnabled || !input.assertContentWriteAccess) throw new Error('Manual measurement access is unavailable.');
                 await input.assertContentWriteAccess('measurements');
@@ -1767,59 +2021,78 @@ export function createAssistantRuntime(
                 if (!input.timelineNotesEnabled || !input.assertTimelineNotesAccess) throw new Error('Timeline notes access is unavailable.');
                 await input.assertTimelineNotesAccess();
               }
+
               if (tool.name === 'query_editable_timeline_notes') {
                 if (!input.timelineNoteChangesEnabled || !input.assertContentWriteAccess) {
                   throw new Error('Timeline note change access is unavailable.');
                 }
+
                 await input.assertContentWriteAccess('timeline_notes');
               }
+
               if (tool.name === 'query_activities_with_tags' && input.activityTagChangesEnabled) {
                 if (!input.assertContentWriteAccess) throw new Error('Activity tag change access is unavailable.');
                 await input.assertContentWriteAccess('activity_tags');
               }
+
               if (isAssistantContentProposalTool(tool.name)) {
                 const contentKind = tool.name === 'prepare_activity_tag_change' ? 'activity_tags'
                   : tool.name.startsWith('prepare_manual_measurement_') ? 'measurements' : 'timeline_notes';
+
                 if (!input.assertContentWriteAccess) throw new Error('Content change access is unavailable.');
                 await input.assertContentWriteAccess(contentKind);
               }
+
               if ((TRAINING_READ_TOOLS as readonly string[]).includes(tool.name)) {
                 if (!input.trainingPlansEnabled || !input.assertTrainingPlansAccess) throw new Error('Training plans access is unavailable.');
                 await input.assertTrainingPlansAccess();
               }
+
               if ((TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name)) {
                 if ((!input.trainingPlanChangesEnabled && !input.trainingDeliveryEnabled)
                   || !input.assertTrainingWriteAccess) throw new Error('Training change access is unavailable.');
                 await input.assertTrainingWriteAccess();
               }
+
               input.abortSignal?.throwIfAborted();
               result = await session.callTool(tool.name, resolvedToolInput);
               input.abortSignal?.throwIfAborted();
+
               if (tool.name === 'get_training_thresholds' || tool.name === 'preview_training_threshold_change')
                 await input.assertContentWriteAccess!('thresholds');
+
               if (tool.name === 'preview_training_threshold_change') {
                 const preview = TRAINING_THRESHOLD_OUTPUTS.preview_training_threshold_change.parse(result.structuredContent);
                 pendingContentProposal = { proposalRef: randomUUID(), kind: 'apply_training_threshold_change',
                   expiresAtMs: Math.min(preview.expiresAtMs, currentTime.getTime() + 10 * 60_000),
                   summary: `Save ${preview.review.familyLabel} thresholds for future workouts. Existing workouts stay unchanged.`,
                   requiresConfirmation: true, arguments: { proposalRef: preview.proposalRef }, thresholdReview: preview.review };
+
                 if (!isAssistantContentProposal(pendingContentProposal)) throw new Error('Invalid Training threshold review.');
               }
+
               if ((MCP_MANUAL_MEASUREMENT_READ_TOOLS as readonly string[]).includes(tool.name)) await input.assertContentWriteAccess!('measurements');
+
               if ((TRAINING_READ_TOOLS as readonly string[]).includes(tool.name)) await input.assertTrainingPlansAccess!();
 
               if (tool.name === 'query_timeline_notes') await input.assertTimelineNotesAccess!();
+
               if (tool.name === 'query_editable_timeline_notes') await input.assertContentWriteAccess!('timeline_notes');
+
               if (tool.name === 'query_activities_with_tags' && input.activityTagChangesEnabled) {
                 await input.assertContentWriteAccess!('activity_tags');
               }
+
               if (isAssistantContentProposalTool(tool.name)) {
                 const contentKind = tool.name === 'prepare_activity_tag_change' ? 'activity_tags'
                   : tool.name.startsWith('prepare_manual_measurement_') ? 'measurements' : 'timeline_notes';
+
                 await input.assertContentWriteAccess!(contentKind);
+
                 if (!isAssistantContentProposal(result.structuredContent, false)) {
                   throw new Error('The Assistant content proposal was invalid.');
                 }
+
                 pendingContentProposal = withContentProposalTargetSummary(
                   tool.name,
                   result.structuredContent,
@@ -1828,24 +2101,32 @@ export function createAssistantRuntime(
                   currentTime,
                 );
               }
+
               if ((TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name)) {
                 await input.assertTrainingWriteAccess!();
                 toolFailureStage = 'training_preview_validation';
                 const preview = (tool.name === 'preview_training_plan_enrollment' ? TEMPLATE_PREVIEW : tool.name === 'preview_training_goal_change' ? GOAL_PREVIEW_OUTPUT : TRAINING_ASSISTANT_PREVIEW_OUTPUT).parse(result.structuredContent);
+
                 if (requestsAssistantStopSync(input.prompt) && !preview.providerPreviews.some(provider => provider.action === 'stop')) {
                   throw new AssistantRecoverableMcpToolError('invalid_request',
                     'This request expressly stops existing sync. Prepare the exact Stop action for the current read target; a new workout or Send proposal does not satisfy it.');
                 }
+
                 toolFailureStage = 'training_review_loading';
+
                 const workoutReviews = session.getTrainingWorkoutReviews && tool.name !== 'preview_training_goal_change' && tool.name !== 'preview_training_plan_enrollment' && !tool.name.startsWith('preview_saved_workout')
                   ? await session.getTrainingWorkoutReviews(preview.proposalRef, input.prompt) : [];
+
                 toolFailureStage = 'training_review_validation';
+
                 try { assertAssistantRecoveryDurationEdit(input.prompt, workoutReviews); }
                 catch {
                   throw new AssistantRecoverableMcpToolError('invalid_request',
                     'For this duration-only recovery request, read one complete current workout and change only its timed recovery definitions. Preserve all other fields, targets, notes, IDs, order and early Lap flags.');
                 }
+
                 const reviewed = { ...preview, ...(workoutReviews.length ? { workoutReviews } : {}) };
+
                 if (!isAssistantTrainingProposal(reviewed)) throw new Error('Invalid workout review.');
                 pendingTrainingProposal = reviewed;
               }
@@ -1853,13 +2134,16 @@ export function createAssistantRuntime(
               if (error instanceof AssistantTrainingMetricsPreparingError || error instanceof AssistantConversationStoreError) {
                 throw error;
               }
+
               if (error instanceof AssistantRecoverableMcpToolError) {
                 if (tool.name === 'preview_garmin_workout_replacement' && !error.retryable
                   && (error.code === 'invalid_request' || error.code === 'detail_not_available')) {
                   blockedGarminReplacement = { assistantToolError: { code: error.code,
                     guidance: ASSISTANT_GARMIN_REPLACEMENT_BLOCKED_GUIDANCE, retryable: false } };
+
                   return blockedGarminReplacement;
                 }
+
                 return {
                   assistantToolError: {
                     code: error.code,
@@ -1867,35 +2151,43 @@ export function createAssistantRuntime(
                   },
                 };
               }
+
               throw new AssistantRuntimeStageError('mcp_tool_failed', error, tool.name, toolFailureStage);
             }
+
             const modelProjection = addAssistantMetricBucketCalendarContext(
               tool.name,
               projectAssistantToolResultForModel(result.structuredContent),
               typeof resolvedToolInput.timeZone === 'string' ? resolvedToolInput.timeZone : input.timeZone,
             );
+
             cumulativeToolOutputBytes += Math.max(
               Buffer.byteLength(JSON.stringify(result.structuredContent), 'utf8'),
               Buffer.byteLength(JSON.stringify(modelProjection), 'utf8'),
             );
+
             if (cumulativeToolOutputBytes > ASSISTANT_MAX_CUMULATIVE_TOOL_OUTPUT_BYTES) {
               throw new Error('The Assistant cumulative tool-output budget was exceeded.');
             }
+
             invocations.push({
               name: tool.name,
               structuredContent: result.structuredContent,
             });
+
             const jumpWorkflowDiscovery = discoverQualifyingJumpActivityRefs(
               workflow,
               tool.name,
               result.structuredContent,
             );
+
             jumpWorkflowDiscovery.qualifyingActivityRefs.forEach(
               reference => qualifyingJumpActivityRefs.add(reference),
             );
             jumpDetailDiscoveryResolved = jumpDetailDiscoveryResolved
               || jumpWorkflowDiscovery.resolved;
             let visualSource: AssistantVisualSource | null = null;
+
             try {
               visualSource = dependencies.createVisualSource(
                 tool.name,
@@ -1912,13 +2204,16 @@ export function createAssistantRuntime(
                 errorName: error instanceof Error ? error.name : 'unknown',
               });
             }
+
             if (visualSource) {
               visualSources.push(visualSource);
               visualSourceToolNames.set(visualSource.descriptor.sourceId, tool.name);
             }
+
             return appendAssistantVisualizationDescriptor(modelProjection, visualSource);
           },
         }));
+
         const dailyWorkoutContext = dailyWorkoutRequested
           ? await collectDailyWorkoutContext({
               now: currentTime,
@@ -1928,24 +2223,30 @@ export function createAssistantRuntime(
               request: dailyWorkoutRequest,
               read: async (name, args) => {
                 const tool = tools.find(candidate => candidate.name === name);
+
                 if (!tool) throw new Error(`Assistant daily workout tool is unavailable: ${name}`);
                 const result = await tool.execute(args);
+
                 if (result.assistantToolError) {
                   throw new AssistantRuntimeStageError('mcp_tool_failed',
                     new Error('A required daily workout read returned a recoverable tool error.'), name);
                 }
+
                 const projection = { ...result };
                 delete projection.assistantVisualization;
+
                 return projection;
               },
             })
           : undefined;
+
         const incompleteDailyContext = dailyWorkoutContext !== undefined
           && (!dailyWorkoutContext.activitiesToday.scanComplete
             || (dailyWorkoutContext.timelineNotes.access === 'enabled'
               && !dailyWorkoutContext.timelineNotes.scanComplete)
             || (dailyWorkoutContext.plannedWorkouts.access === 'enabled'
               && !dailyWorkoutContext.plannedWorkouts.scanComplete));
+
         const modelTools = dailyWorkoutContext
           && (incompleteDailyContext || !canPreviewDailyWorkout(input.prompt, dailyWorkoutContext))
           ? tools.filter(tool => !(TRAINING_PREVIEW_TOOLS as readonly string[]).includes(tool.name))
@@ -1987,20 +2288,25 @@ export function createAssistantRuntime(
           onBillableAttempt: input.onBillableAttempt ?? (async () => undefined),
           abortSignal: input.abortSignal,
         });
+
         input.abortSignal?.throwIfAborted();
+
         const generated = typeof generatedResult === 'string'
           ? {
               answer: generatedResult,
               visualRequest: { chart: null, map: null },
             }
           : generatedResult;
+
         if (dailyWorkoutContext && pendingTrainingProposal
           && (incompleteDailyContext || !canPreviewDailyWorkout(input.prompt, dailyWorkoutContext))) {
           throw new Error('The Assistant cannot preview a daily workout without complete context and an explicit change request.');
         }
+
         if (invocations.length === 0 && !blockedGarminReplacement) {
           throw new Error('The Assistant response was not grounded in current account data.');
         }
+
         assertSupportedWorkflowCompleted(
           workflow,
           invocations,
@@ -2009,30 +2315,37 @@ export function createAssistantRuntime(
         );
         assertNoIncompleteEmptyActivityScan(invocations);
         assertAnswerDoesNotEchoToolSecrets(generated.answer, invocations);
+
         if (visualSources.some(source => (
           generated.answer.includes(source.descriptor.sourceId)
         ))) {
           throw new Error('The Assistant response included an internal visual source reference.');
         }
+
         const validatedOutput = AssistantModelOutputSchema.parse({
           answer: blockedGarminReplacement ? ASSISTANT_GARMIN_REPLACEMENT_BLOCKED_GUIDANCE : generated.answer,
           visuals: blockedGarminReplacement ? { chart: null, map: null } : generated.visualRequest,
         });
+
         const answer = dailyWorkoutContext
           ? (() => {
               const facts = `**From your records**\n\n${dailyWorkoutFacts(dailyWorkoutContext)}`;
               const remaining = ASSISTANT_MAX_RESPONSE_CHARS - facts.length - 2;
+
               const recommendation = validatedOutput.answer.length <= remaining
                 ? validatedOutput.answer
                 : `${validatedOutput.answer.slice(0, Math.max(0, remaining - 1)).trimEnd()}…`;
+
               return `${recommendation}\n\n${facts}`;
             })()
           : validatedOutput.answer;
+
         const resolvedVisualRequest = applyExplicitChartRequest(
           input.prompt,
           validatedOutput.visuals,
           visualSources,
         );
+
         assertWorkflowMapSelection(
           workflow,
           resolvedVisualRequest,
@@ -2040,6 +2353,7 @@ export function createAssistantRuntime(
           visualSourceToolNames,
         );
         let visuals: AssistantVisual[] = [];
+
         try {
           visuals = dependencies.resolveVisuals(visualSources, resolvedVisualRequest);
         } catch (error) {
@@ -2047,6 +2361,7 @@ export function createAssistantRuntime(
             errorName: error instanceof Error ? error.name : 'unknown',
           });
         }
+
         return {
           answer: AssistantAnswerTextSchema.parse(answer),
           evidence: buildAssistantEvidenceList(session.tools, invocations),

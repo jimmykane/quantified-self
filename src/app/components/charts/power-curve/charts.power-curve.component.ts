@@ -56,6 +56,7 @@ interface PowerCurveBenchmarkStat {
 const PRIMARY_POWER_CURVE_BENCHMARK_DURATION_SECONDS = 1200;
 const POWER_CURVE_COMPACT_CHART_MAX_WIDTH = 360;
 const POWER_CURVE_COMPACT_DURATION_ANCHORS = [5, 60, 300, 1200, 3600];
+
 const POWER_CURVE_BENCHMARK_DURATIONS_SECONDS = [
   PRIMARY_POWER_CURVE_BENCHMARK_DURATION_SECONDS,
   300,
@@ -115,12 +116,15 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
   get compactTitle(): string {
     const normalizedTitle = `${this.title || ''}`.trim();
+
     if (/^cycling power curve$/i.test(normalizedTitle)) {
       return 'Cycling';
     }
+
     if (/^running power curve$/i.test(normalizedTitle)) {
       return 'Running';
     }
+
     return normalizedTitle.replace(/\s+power\s+curve$/i, '') || normalizedTitle || 'Power Curve';
   }
 
@@ -131,8 +135,10 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.chartDiv?.nativeElement) {
       this.updateHeaderAndErrorState();
+
       return;
     }
+
     if (changes.darkTheme || changes.isLoading || changes.powerCurve || changes.showMobileAxisPointerHandle) {
       void this.refreshChart();
     }
@@ -146,10 +152,12 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
     const renderModel = this.buildSeries();
     this.updateHeaderAndErrorState(renderModel.durations);
     dashboardChartFrameGrid(this.chartDiv?.nativeElement, { legendBottom: renderModel.series.length > 1 ? 32 : 0 });
+
     const chart = await this.chartHost.init(
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
@@ -165,9 +173,11 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
     this.secondaryBenchmarks = this.benchmarkStats.slice(1);
     const matchedEventCount = this.powerCurve?.matchedEventCount ?? 0;
     const comparisonLabel = this.resolveComparisonLabel();
+
     const subtitlePrefix = this.powerCurve?.compareMode && this.powerCurve.compareMode !== 'latest'
       ? `Best in range vs ${comparisonLabel}`
       : `Best + ${comparisonLabel}`;
+
     this.subtitleText = matchedEventCount > 0
       ? `${subtitlePrefix} · ${matchedEventCount} ${matchedEventCount === 1 ? 'event' : 'events'}`
       : subtitlePrefix;
@@ -176,6 +186,7 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
   private resolveComparisonLabel(): string {
     const comparisonLabel = `${this.powerCurve?.comparisonSeriesLabel || this.powerCurve?.latestSeriesLabel || 'Latest power activity'}`.trim();
+
     return comparisonLabel
       ? comparisonLabel.charAt(0).toLowerCase() + comparisonLabel.slice(1)
       : 'latest power activity';
@@ -183,6 +194,7 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
   private resolveBenchmarkStats(): PowerCurveBenchmarkStat[] {
     const summaryPoints = this.powerCurve?.summaryPoints || [];
+
     const stats = POWER_CURVE_BENCHMARK_DURATIONS_SECONDS
       .map(duration => summaryPoints.find(point => point.duration === duration) || null)
       .filter((point): point is { duration: number; power: number } => !!point)
@@ -190,6 +202,7 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
     if (!stats.length) {
       const fallbackPoint = this.resolveNearestBenchmarkSeriesPoint(PRIMARY_POWER_CURVE_BENCHMARK_DURATION_SECONDS);
+
       return fallbackPoint ? [this.buildBenchmarkStat(fallbackPoint)] : [];
     }
 
@@ -210,9 +223,11 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
     const headlineSeries = (this.powerCurve?.series || []).find(series => series.seriesKey === 'best' || series.seriesKey === 'latestAndBest')
       || this.powerCurve?.series?.[0]
       || null;
+
     const points = [...(headlineSeries?.points || [])]
       .filter(point => Number.isFinite(point.duration) && Number.isFinite(point.power) && point.duration > 0 && point.power > 0)
       .sort((left, right) => left.duration - right.duration);
+
     if (!points.length) {
       return null;
     }
@@ -227,14 +242,17 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
   private buildSeries(): { durations: number[]; series: PowerCurveRenderSeries[] } {
     const durationSet = new Set<number>();
+
     const validSeries = (this.powerCurve?.series || [])
       .filter(series => Array.isArray(series.points) && series.points.length > 0);
+
     const series = validSeries.map((seriesEntry, index) => {
       const pointsByDuration = new Map<number, { power: number; wattsPerKg?: number }>();
       seriesEntry.points.forEach((point) => {
         if (!Number.isFinite(point.duration) || !Number.isFinite(point.power)) {
           return;
         }
+
         const duration = Number(point.duration);
         durationSet.add(duration);
         pointsByDuration.set(duration, {
@@ -242,6 +260,7 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
           ...(Number.isFinite(point.wattsPerKg) ? { wattsPerKg: point.wattsPerKg } : {}),
         });
       });
+
       return {
         label: seriesEntry.label,
         color: resolveEventSeriesColor('Power', index, Math.max(validSeries.length, 1)),
@@ -257,6 +276,7 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
   private buildOption(renderModel: { durations: number[]; series: PowerCurveRenderSeries[] }): ChartOption {
     const { durations, series } = renderModel;
+
     if (!durations.length || !series.length) {
       return {
         animation: false,
@@ -271,15 +291,18 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, chartWidth);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const useCompactChartLayout = chartWidth > 0 && chartWidth <= POWER_CURVE_COMPACT_CHART_MAX_WIDTH;
+
     const visibleDurationLabels = buildPowerCurveVisibleDurationLabelSet(durations, {
       isMobile: isMobileTooltipViewport || useCompactChartLayout,
       chartWidth,
       ...(useCompactChartLayout ? { anchorDurations: POWER_CURVE_COMPACT_DURATION_ANCHORS } : {}),
     });
+
     const values = series.flatMap(seriesEntry => [...seriesEntry.pointsByDuration.values()].map(point => point.power));
     const valueAxis = buildDashboardValueAxisConfig(values);
     const maxSymbolPoints = isMobileTooltipViewport || useCompactChartLayout ? 140 : 240;
     const showLegend = series.length > 1;
+
     const mobileAxisPointerHandle = isMobileTooltipViewport && this.showMobileAxisPointerHandle
       ? {
         show: true,
@@ -353,9 +376,11 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
           fontSize: style.axisFontSize,
           formatter: (value: string | number) => {
             const duration = Number(value);
+
             if ((isMobileTooltipViewport || useCompactChartLayout) && !visibleDurationLabels.has(duration)) {
               return '';
             }
+
             return formatPowerCurveDurationLabel(duration);
           },
         },
@@ -379,9 +404,11 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
         type: 'line',
         data: durations.map((duration) => {
           const point = seriesEntry.pointsByDuration.get(duration);
+
           if (!point) {
             return null;
           }
+
           return {
             value: point.power,
             wattsPerKg: point.wattsPerKg,
@@ -405,16 +432,21 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
 
   private formatCompactLegendLabel(name: string): string {
     const normalizedName = `${name || ''}`.trim();
+
     if (/^best in range$/i.test(normalizedName)) {
       return 'Best';
     }
+
     if (/^latest(?:\s+.*)?activity$/i.test(normalizedName)) {
       return 'Latest';
     }
+
     const recentBestMatch = normalizedName.match(/^best last (\d+)d$/i);
+
     if (recentBestMatch) {
       return `${recentBestMatch[1]}d`;
     }
+
     return normalizedName;
   }
 
@@ -426,17 +458,23 @@ export class ChartsPowerCurveComponent implements AfterViewInit, OnChanges, OnDe
         color?: string;
         data?: { value?: number; wattsPerKg?: number } | null;
       } => !!entry && typeof entry === 'object');
+
     const duration = Number(entries[0]?.axisValue ?? NaN);
+
     const rows = entries
       .map((entry) => {
         const value = Number(entry.data?.value);
+
         if (!Number.isFinite(value)) {
           return null;
         }
+
         const wattsPerKg = Number(entry.data?.wattsPerKg);
+
         const wattsPerKgLabel = Number.isFinite(wattsPerKg)
           ? ` · ${wattsPerKg.toFixed(2)} W/kg`
           : '';
+
         return {
           label: entry.seriesName || 'Power',
           value: `${formatPowerCurvePowerLabel(value, true)}${wattsPerKgLabel}`,

@@ -12,6 +12,7 @@ describe('AccountStartupDiagnostics', () => {
     diagnostics.complete(auth);
     expect(diagnostics.snapshot().activeStages).toEqual(['browser-verification']);
     const listener = diagnostics.begin('profile-listener');
+
     for (const kind of ['user', 'legal', 'system'] as const) diagnostics.documentReady(listener, kind);
     now += 10_000;
     diagnostics.failed(listener, { code: 'deadline-exceeded', token: 'private-token', uid: 'private-owner' });
@@ -29,6 +30,7 @@ describe('AccountStartupDiagnostics', () => {
     const capture = vi.fn();
     const diagnostics = new AccountStartupDiagnostics(capture);
     const listener = diagnostics.begin('profile-listener');
+
     for (const kind of ['user', 'legal', 'system', 'settings'] as const) diagnostics.documentReady(listener, kind);
     diagnostics.failed(listener, { code: 'private-code', message: 'private-message' });
     expect(capture.mock.calls[0][1].tags).toEqual({ startup_stage: 'profile-merge', startup_error_code: 'unknown' });
@@ -58,6 +60,7 @@ describe('AccountStartupDiagnostics', () => {
   it('deduplicates failures, caps the page-wide budget and contains reporting failures', () => {
     const capture = vi.fn(() => { throw new Error('private telemetry failure'); });
     const diagnostics = new AccountStartupDiagnostics(capture);
+
     for (let i = 0; i < 20; i++) {
       const attempt = diagnostics.begin('auth-token');
       diagnostics.failed(attempt, { code: 'deadline-exceeded' });
@@ -65,6 +68,7 @@ describe('AccountStartupDiagnostics', () => {
       diagnostics.ready();
       diagnostics.reset();
     }
+
     expect(capture).toHaveBeenCalledTimes(8);
     expect(JSON.stringify(capture.mock.calls)).not.toContain('private');
   });

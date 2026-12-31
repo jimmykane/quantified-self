@@ -42,6 +42,7 @@ describe('MyTracksTripDetectionService', () => {
     warn: vi.fn(),
     error: vi.fn(),
   } as unknown as LoggerService;
+
   const service = new MyTracksTripDetectionService(logger);
 
   beforeEach(() => {

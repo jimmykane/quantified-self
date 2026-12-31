@@ -53,6 +53,7 @@ function setup(fixtures: HTMLElement[]) {
   scrollOwner.append(root);
   document.body.append(scrollOwner);
   fixtures.push(scrollOwner);
+
   return { root, grid, panel, selected, scrollBy };
 }
 

@@ -68,6 +68,7 @@ describe('dashboard HRV chart', () => {
     fixture.componentRef.setInput('context', context); fixture.detectChanges();
     const original = fixture.debugElement.query(By.directive(HealthChartStub)).componentInstance;
     const requestedWindow = { ...context.window, label: 'Requested window', startTimeMs: context.window.startTimeMs - 86400000 };
+
     for (const state of [{ loading: true, error: false }, { loading: false, error: true }]) {
       fixture.componentRef.setInput('context', { ...context, ...state, requestedWindow }); fixture.detectChanges();
       const chart = fixture.debugElement.query(By.directive(HealthChartStub)).componentInstance;
@@ -76,6 +77,7 @@ describe('dashboard HRV chart', () => {
       expect(fixture.nativeElement.querySelector('.hrv-window').textContent).toContain(context.window.label);
       expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Previous chart shown');
     }
+
     fixture.componentRef.setInput('context', context); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="status"]')).toBeNull();
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -83,6 +85,7 @@ describe('dashboard HRV chart', () => {
   it('selects each HRV variant from the same account and emits one pulse for a changed tab', () => {
     const empty = projectLoadedHealthRange([], [], { startDate: context.window.startDate, endDate: context.window.endDate,
       metricIds: ['heart_rate_variability'] }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const endTimeMs = context.window.endTimeMs - 3_600_000;
     context = buildDashboardHrvContext(empty, empty, [{ id: 'night', userID: 'owner',
       source: { provider: 'GarminAPI', providerUserId: 'account', sourceSessionKey: 'night' },
@@ -102,8 +105,10 @@ describe('dashboard HRV chart', () => {
   });
   it('restores a preferred account when chart keys identify individual HRV variants', () => {
     const first = context.charts[0];
+
     const preferred = { ...first, key: 'other-series', model: { ...first.model,
       series: { ...first.model.series, id: 'other-series', sourceSelectionKey: 'preferred-account' } } };
+
     context.charts.push(preferred);
     const fixture = TestBed.createComponent(ChartsHrvComponent);
     fixture.componentRef.setInput('context', context);
@@ -131,6 +136,7 @@ describe('dashboard HRV chart', () => {
   });
   it('shows initial loading, errors and confirmed empty windows without an old chart', () => {
     const fixture = TestBed.createComponent(ChartsHrvComponent);
+
     for (const value of [{ ...context, charts: [], loading: true }, { ...context, charts: [], error: true }, { ...context, charts: [] }]) {
       fixture.componentRef.setInput('context', value); fixture.detectChanges();
       expect(fixture.debugElement.query(By.directive(HealthChartStub))).toBeNull();

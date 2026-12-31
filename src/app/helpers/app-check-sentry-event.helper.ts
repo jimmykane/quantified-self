@@ -4,20 +4,28 @@ import { projectSentryBuildTags } from './sentry-build-tags.helper';
 
 const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
 const text = (value: unknown, max = 256): string | undefined => typeof value === 'string' ? value.slice(0, max) : undefined;
+
 const number = (value: unknown, min: number, max: number): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : undefined;
+
 const boolean = (value: unknown): boolean | undefined => typeof value === 'boolean' ? value : undefined;
+
 const choice = <T extends string>(value: unknown, values: readonly T[]): T | undefined =>
   values.find(candidate => candidate === value);
+
 const method = (value: unknown): string | undefined => choice(value, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 
 /** Keep the endpoint/page path, without query credentials, fragments or URL userinfo. No requests are made. */
 function safeUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 4096 || !/^(https?:\/\/|\/)/i.test(value)) return undefined;
+
   try {
     const url = new URL(value, 'https://relative.invalid');
+
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+
     return value.startsWith('/') && !value.startsWith('//') ? url.pathname : `${url.origin}${url.pathname}`;
   } catch { return undefined; }
 }
@@ -26,21 +34,26 @@ function safeBreadcrumb(crumb: Breadcrumb): Breadcrumb | undefined {
   const timestamp = number(crumb.timestamp, 0, Number.MAX_SAFE_INTEGER);
   const level = choice(crumb.level, ['fatal', 'error', 'warning', 'log', 'info', 'debug']);
   const data = record(crumb.data);
+
   if (crumb.category === 'navigation') return { category: 'navigation', type: 'navigation', timestamp, level,
     data: { from: safeUrl(data['from']), to: safeUrl(data['to']) } };
+
   if (crumb.category === 'fetch' || crumb.category === 'xhr' || crumb.category === 'http') {
     return { category: crumb.category, type: 'http', timestamp, level,
       data: { url: safeUrl(data['url']), method: method(data['method'] ?? data['http.method']),
         status_code: number(data['status_code'], 100, 599) } };
   }
+
   // Keep the sequence/severity of actions and console warnings, never their arbitrary text or arguments.
   if (crumb.category === 'console' || crumb.category === 'ui.click') return { category: crumb.category, timestamp, level };
+
   return undefined;
 }
 
 /** Limit only App Check diagnostic envelopes; other Sentry errors retain their existing behavior. */
 export function appCheckBeforeSend(event: ErrorEvent, hint?: EventHint): ErrorEvent | null {
   if (event.message !== 'App Check verification failed' && event.message !== 'App Check verification outcome') return event;
+
   try {
     // Attachments are held on the SDK hint, outside the event returned by beforeSend.
     if (hint) hint.attachments = [];
@@ -52,6 +65,7 @@ export function appCheckBeforeSend(event: ErrorEvent, hint?: EventHint): ErrorEv
     const httpStatus = number(raw['httpStatus'], 400, 599) ?? null;
     const phase = choice(event.tags?.['appCheckPhase'], ['initial-rejection', 'cooldown', 'verification']) ?? 'verification';
     const failure = event.message === 'App Check verification failed';
+
     const appCheck = {
       code, httpStatus, authState,
       authStateAtFailure: choice(raw['authStateAtFailure'], ['restoring', 'signed-in', 'signed-out']),
@@ -64,16 +78,20 @@ export function appCheckBeforeSend(event: ErrorEvent, hint?: EventHint): ErrorEv
       visibility: choice(raw['visibility'], ['visible', 'hidden', 'unknown']),
       outcome, operation, tokenChanged: raw['tokenChanged'] === null ? null : boolean(raw['tokenChanged']),
     };
+
     const headers = record(event.request?.headers);
     const userAgent = Object.entries(headers).find(([key]) => key.toLowerCase() === 'user-agent')?.[1];
     const referer = Object.entries(headers).find(([key]) => key.toLowerCase() === 'referer')?.[1];
     const requestHeaders: Record<string, string> = {};
+
     if (typeof userAgent === 'string') requestHeaders['User-Agent'] = userAgent.slice(0, 512);
     const safeReferer = safeUrl(referer);
+
     if (safeReferer) requestHeaders['Referer'] = safeReferer;
     const trace = record(event.contexts?.trace);
     const traceId = typeof trace['trace_id'] === 'string' && /^[a-f\d]{32}$/i.test(trace['trace_id']) ? trace['trace_id'] : undefined;
     const spanId = typeof trace['span_id'] === 'string' && /^[a-f\d]{16}$/i.test(trace['span_id']) ? trace['span_id'] : undefined;
+
     return {
       type: undefined,
       event_id: event.event_id, timestamp: event.timestamp, platform: event.platform,

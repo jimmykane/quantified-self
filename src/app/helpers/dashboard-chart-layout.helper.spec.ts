@@ -6,6 +6,7 @@ afterEach(() => document.body.replaceChildren());
 function createBoard() {
   const board = document.createElement('app-dashboard-tile-board');
   document.body.append(board);
+
   return board;
 }
 
@@ -25,6 +26,7 @@ function addPlot(board: HTMLElement, top: number, header: number, rows = 1, head
     top: top + header + (parseFloat(plot.style.getPropertyValue('--qs-dashboard-chart-header-offset')) || 0),
     height: 252,
   } as DOMRect);
+
   return plot;
 }
 
@@ -90,12 +92,15 @@ describe('dashboard plot alignment', () => {
   it('reads each visible cell and plot once and completes reads before any layout writes', () => {
     const board = createBoard();
     const plots = [addPlot(board, 0, 60), addPlot(board, 0, 180)];
+
     const reads = plots.flatMap(plot => [
       vi.spyOn(plot.closest('app-dashboard-tile-cell')!, 'getBoundingClientRect'),
       vi.spyOn(plot, 'getBoundingClientRect'),
     ]);
+
     const writes = plots.map(plot => vi.spyOn(plot.style, 'setProperty'));
     alignDashboardChartPlots(board, true);
+
     for (const read of reads) expect(read).toHaveBeenCalledOnce();
     expect(Math.max(...reads.flatMap(read => read.mock.invocationCallOrder)))
       .toBeLessThan(Math.min(...writes.flatMap(write => write.mock.invocationCallOrder)));
@@ -114,6 +119,7 @@ describe('dashboard plot alignment', () => {
     const longWrites = vi.spyOn(long.style, 'setProperty');
     alignDashboardChartPlots(board, true);
     shortWrites.mockClear(); longWrites.mockClear();
+
     for (let i = 0; i < 100; i++) alignDashboardChartPlots(board, true);
     expect(shortWrites).not.toHaveBeenCalled();
     expect(longWrites).not.toHaveBeenCalled();
@@ -180,9 +186,11 @@ describe('dashboard layout invalidation', () => {
     const observer = new MutationObserver(() => {});
     observer.observe(board, { childList: true, subtree: true, characterData: true,
       attributes: true, attributeFilter: ['data-dashboard-chart-heading-height', 'data-dashboard-chart-footer-height'] });
+
     try {
       const tooltip = document.createElement('div');
       plot.append(tooltip);
+
       for (let i = 0; i < 60; i++) tooltip.textContent = `Reading ${i}`;
       expect(hasDashboardChartLayoutChanges(board, observer.takeRecords())).toBe(false);
       header.firstChild!.textContent = 'A longer source and reading';
@@ -203,6 +211,7 @@ describe('dashboard layout invalidation', () => {
     board.append(canvas);
     const observer = new MutationObserver(() => {});
     observer.observe(board, { childList: true, subtree: true, characterData: true });
+
     try {
       canvas.innerHTML = '<div>Tooltip</div>';
       expect(hasDashboardChartLayoutChanges(board, observer.takeRecords())).toBe(false);

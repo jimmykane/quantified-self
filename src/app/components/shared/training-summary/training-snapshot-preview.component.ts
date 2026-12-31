@@ -10,18 +10,22 @@ import { buildCurrentTrainingStateContext } from '../../../helpers/current-train
 
 const EXAMPLE_DAY_MS = Date.UTC(2026, 8, 21);
 const WEEK_MS = 7 * 86400000;
+
 // Synthetic weekly load observations, shared by the histories and forecast seed.
 const EXAMPLE_WEEKLY_LOAD = [[48, 58], [50, 63], [53, 49], [52, 65], [56, 71], [58, 55], [60.6, 64], [62, 54]] as const;
+
 const EXAMPLE_FORM_POINTS: readonly DashboardFormPoint[] = EXAMPLE_WEEKLY_LOAD.map(([ctl, atl], index) => ({
   time: EXAMPLE_DAY_MS + (index - EXAMPLE_WEEKLY_LOAD.length + 1) * WEEK_MS,
   ctl, atl, formSameDay: ctl - atl, formPriorDay: null, trainingStressScore: 0, activityCount: 0,
 }));
+
 const EXAMPLE_CURRENT_STATE = buildCurrentTrainingStateContext({
   formPoints: EXAMPLE_FORM_POINTS, fallbackFormNow: null, fallbackRampRate: null, nowMs: EXAMPLE_DAY_MS,
 });
 
 function formatExampleValue(value: number | null, digits: number, signed: boolean): string {
   if (value === null) return '--';
+
   return `${signed && value > 0 ? '+' : ''}${getNumberFormatter(undefined, { maximumFractionDigits: digits }).format(value)}`;
 }
 
@@ -39,6 +43,7 @@ function exampleHistory(points: readonly MetricHistoryPoint[], digits = 0, signe
 
 function exampleForecast(): MetricHistory {
   const points = extendDashboardFormPointsWithZeroLoadUntil([EXAMPLE_FORM_POINTS.at(-1)!], EXAMPLE_DAY_MS + WEEK_MS);
+
   return {
     caption: 'Next 7 days', mode: 'forecast',
     points: points.map(point => ({ time: point.time, value: point.formSameDay, valueText: formatExampleValue(point.formSameDay, 0, true) })),

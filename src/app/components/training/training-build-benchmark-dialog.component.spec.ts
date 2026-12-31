@@ -27,6 +27,7 @@ function createDialog(data: any) {
   const snackBar = { open: vi.fn() } as any;
   const changeDetector = { markForCheck: vi.fn() } as any;
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() } as any;
+
   const component = new TrainingBuildBenchmarkDialogComponent(
     data,
     dialogRef,
@@ -35,6 +36,7 @@ function createDialog(data: any) {
     changeDetector,
     haptics,
   );
+
   return { component, dialogRef, functionsService, snackBar, changeDetector, haptics };
 }
 
@@ -70,6 +72,7 @@ describe('TrainingBuildBenchmarkDialogComponent', () => {
       selection: null,
       suggestedRaces: [{ eventId: 'race-1', startDayMs: Date.UTC(2025, 8, 12), label: 'Autumn marathon' }],
     });
+
     functionsService.call.mockResolvedValueOnce({ data: { accepted: false } });
 
     component.selectEvent('race-1');
@@ -93,6 +96,7 @@ describe('TrainingBuildBenchmarkDialogComponent', () => {
       selection: null,
       suggestedRaces: [{ eventId: 'race-1', startDayMs: Date.UTC(2025, 8, 12), label: 'Autumn marathon' }],
     });
+
     functionsService.call.mockRejectedValueOnce({
       code: 'appCheck/fetch-status-error',
       message: 'AppCheck: Fetch server returned an HTTP error status. HTTP status: 403.',
@@ -143,6 +147,7 @@ describe('TrainingBuildBenchmarkDialogComponent', () => {
 
   it('keeps the suggested manual period adjacent to the current build when duration changes', () => {
     const asOfDayMs = Date.UTC(2026, 0, 1);
+
     const { component } = createDialog({
       discipline: 'cycling',
       asOfDayMs,
@@ -435,6 +440,7 @@ describe('TrainingBuildBenchmarkDialogComponent', () => {
     const { component, haptics } = createDialog({
       discipline: 'cycling', asOfDayMs: Date.UTC(2026, 9, 11), selection: null, suggestedRaces: [],
     });
+
     component.updateEventSuggestions({
       asOfDayMs: Date.UTC(2026, 9, 11), state: 'ready', suggestedRaces: [],
       suggestedEvents: [{ eventId: 'ride-1', startDayMs: Date.UTC(2025, 5, 15), label: 'Mountain ride' }],
@@ -464,6 +470,7 @@ describe('TrainingBuildBenchmarkDialogComponent', () => {
       discipline: 'cycling', asOfDayMs: Date.UTC(2026, 9, 11),
       selection: { mode: 'period', durationWeeks: 8, endDayMs: Date.UTC(2025, 5, 15) }, suggestedRaces: [],
     });
+
     let resolveSave!: (result: { data: { accepted: boolean } }) => void;
     functionsService.call.mockReturnValue(new Promise(resolve => { resolveSave = resolve; }));
     const pending = component.save();
@@ -521,6 +528,7 @@ describe('Training benchmark dialog presentation', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(TrainingBuildBenchmarkDialogComponent);
     fixture.detectChanges();
+
     return { fixture, element: fixture.nativeElement as HTMLElement, functionsService, haptics, dialogRef };
   }
 
@@ -566,6 +574,7 @@ describe('Training benchmark dialog presentation', () => {
       { eventId: 'recent', startDayMs: Date.UTC(2026, 9, 1), label: 'Recent race' },
       ...[1, 2, 3].map(day => ({ eventId: `race-${day}`, startDayMs: Date.UTC(2025, 5, day), label: `Race ${day}` })),
     ]);
+
     const disabled = element.querySelector('mat-list-option[aria-disabled="true"]') as HTMLElement;
     expect(disabled.textContent).toContain('Not available for this build length');
     disabled.click();
@@ -591,7 +600,9 @@ describe('Training benchmark dialog presentation', () => {
       { eventId: 'race-3', startDayMs: Date.UTC(2026, 3, 25), label: 'Volcano enduro — mountain stage 1', distanceMeters: 19070, durationSeconds: 9000 },
       { eventId: 'race-4', startDayMs: Date.UTC(2026, 9, 1), label: 'Recent race' },
     ];
+
     const { fixture, functionsService } = await renderDialog(races);
+
     const ref = TestBed.inject(MatDialog).open(TrainingBuildBenchmarkDialogComponent, {
       width: '720px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)',
       data: {
@@ -603,28 +614,37 @@ describe('Training benchmark dialog presentation', () => {
         })),
       },
     });
+
     await TestBed.inject(ApplicationRef).whenStable();
     const qaDir = process.env.TRAINING_BENCHMARK_QA_DIR;
+
     const qaCss = qaDir ? (() => {
       const sass = createRequire(createRequire(import.meta.url).resolve('@angular/build/package.json'))('sass');
       const source = readFileSync('src/app/components/training/training-build-benchmark-dialog.component.scss', 'utf8');
+
       // Match emulated component encapsulation's extra attribute specificity so
       // Material's global classes do not incorrectly win only in the static artifact.
       return sass.compileString(`@use '@angular/material' as mat; [data-benchmark-qa] { ${source.replace("@use '@angular/material' as mat;", '').replace(/:host/g, '&')} }`, { loadPaths: ['node_modules'] }).css;
     })() : '';
+
     const render = (name: string) => {
       ref.componentRef!.changeDetectorRef.markForCheck();
       TestBed.inject(ApplicationRef).tick();
       ref.componentRef!.changeDetectorRef.detectChanges();
+
       if (!qaDir) { return; }
+
       const body = document.body.cloneNode(true) as HTMLElement;
       body.replaceChildren(document.querySelector('.cdk-overlay-container')!.cloneNode(true));
       body.querySelector('app-training-build-benchmark-dialog')!.setAttribute('data-benchmark-qa', '');
       body.classList.add('app-hydrated');
+
       if (name.endsWith('-dark')) { body.classList.add('dark-theme'); }
+
       document.querySelectorAll('[role="dialog"] input').forEach((input: HTMLInputElement, index) => body.querySelectorAll('input')[index].setAttribute('value', input.value));
       writeFileSync(join(qaDir, `${name}.html`), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Benchmark dialog QA · Synthetic events</title><link rel="stylesheet" href="styles.css">${Array.from(document.head.querySelectorAll('style')).map(style => style.outerHTML).join('')}<style>${qaCss}</style></head>${body.outerHTML}</html>`);
     };
+
     render('benchmark-events');
     render('benchmark-events-dark');
     expect(document.querySelector('[role="dialog"] h2')?.textContent).toContain('Set cycling benchmark');

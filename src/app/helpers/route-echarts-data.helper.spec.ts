@@ -32,6 +32,7 @@ describe('route echarts data helper', () => {
       [DataAltitudeSmooth.type]: [30.48, null, 123.456789],
       [DataGradeSmooth.type]: [1, 2, 3],
     };
+
     const original = structuredClone(streams);
     const segment = createSegment('segment-1', createRoute(streams));
     const result = buildRouteChartPanels([segment], normalizeUserUnitSettings({ distanceUnits, elevationUnits }));
@@ -73,6 +74,7 @@ describe('route echarts data helper', () => {
       [DataDistance.type]: [0, 1000],
       [DataAltitude.type]: [100, 110],
     }));
+
     const withoutDistance = createSegment('segment-2', createRoute({
       [DataAltitude.type]: [200, 210],
       [DataGrade.type]: [4, 5],

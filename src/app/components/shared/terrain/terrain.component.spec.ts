@@ -11,6 +11,7 @@ import type { TerrainOptions } from './terrain.types';
 
 describe('TerrainComponent', () => {
   const theme = signal(AppThemes.Normal);
+
   const controller = {
     setTheme: vi.fn(),
     setReducedMotion: vi.fn(),
@@ -23,12 +24,15 @@ describe('TerrainComponent', () => {
   let options: TerrainOptions;
   let change: (event: Pick<MediaQueryListEvent, 'matches'>) => void;
   const removeListener = vi.fn();
+
   const createTerrainRenderer = vi.fn(
     (_canvas, _stage, value: TerrainOptions) => {
       options = value;
+
       return controller;
     }
   );
+
   const loader = vi.fn();
 
   beforeEach(() => {
@@ -65,6 +69,7 @@ describe('TerrainComponent', () => {
     const fixture = TestBed.createComponent(TerrainComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+
     return fixture;
   }
 
@@ -156,6 +161,7 @@ describe('TerrainComponent', () => {
     let resolve: (value: {
       createTerrainRenderer: typeof createTerrainRenderer;
     }) => void;
+
     loader.mockReturnValue(
       new Promise((value) => {
         resolve = value;
@@ -188,6 +194,7 @@ describe('TerrainComponent', () => {
     let resolve: (value: {
       createTerrainRenderer: typeof createTerrainRenderer;
     }) => void;
+
     loader.mockReturnValue(
       new Promise((value) => {
         resolve = value;

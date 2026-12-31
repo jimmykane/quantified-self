@@ -123,6 +123,7 @@ describe('TileMapActionsComponent', () => {
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', keyCode: 36, bubbles: true }));
+
     if (dimension === 'rows') menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true }));
     expect(document.activeElement?.textContent).toContain(label);
     hapticsMock.selection.mockClear();
@@ -195,6 +196,7 @@ describe('TileMapActionsComponent', () => {
     expect(hapticsMock.error).not.toHaveBeenCalled();
     await component.changeTileRowSize({ value: 3 });
     expect(userMock.updateUserProperties).toHaveBeenCalledOnce();
+
     if (outcome === 'success') resolveSave();
     else rejectSave(new Error('Save failed'));
     await save;

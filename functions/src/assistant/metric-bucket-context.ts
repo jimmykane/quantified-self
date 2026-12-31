@@ -10,9 +10,11 @@ function asRecord(value: unknown): RecordValue | null {
 
 function labelBuckets(aggregation: unknown, formatter: Intl.DateTimeFormat): unknown {
   const record = asRecord(aggregation);
+
   if (!record || record.categoryType !== ChartDataCategoryTypes.DateType
     || record.resolvedTimeInterval !== TimeIntervals.Daily
     || !Array.isArray(record.buckets)) return aggregation;
+
   return { ...record, buckets: record.buckets.map(value => {
     const bucket = asRecord(value);
     if (!bucket || typeof bucket.bucketKey !== 'number' || !Number.isFinite(bucket.bucketKey)
@@ -31,8 +33,10 @@ export function addAssistantMetricBucketCalendarContext(
 ): unknown {
   if (toolName !== 'query_metric' && toolName !== 'query_metrics') return value;
   const record = asRecord(value);
+
   if (!record) return value;
   let formatter: Intl.DateTimeFormat;
+
   try {
     formatter = new Intl.DateTimeFormat('en-US', {
       timeZone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'long',
@@ -41,10 +45,13 @@ export function addAssistantMetricBucketCalendarContext(
     // MCP remains authoritative; a bad presentation zone must not discard its result.
     return value;
   }
+
   if (toolName === 'query_metric') {
     return { ...record, aggregation: labelBuckets(record.aggregation, formatter) };
   }
+
   if (!Array.isArray(record.results)) return value;
+
   return { ...record, results: record.results.map(result => {
     const item = asRecord(result);
     return item ? { ...item, aggregation: labelBuckets(item.aggregation, formatter) } : result;

@@ -5,6 +5,7 @@ import { healthMetricIcon } from './health-metric-icon.helper';
 describe('Health metric icons', () => {
   it('maps every Health catalog metric and the Sleep overview to a Material icon', () => {
     expect(healthMetricIcon('sleep')).toBe('bedtime');
+
     for (const metric of Object.values(HEALTH_METRIC_IDS)) {
       expect(healthMetricIcon(metric)).toMatch(/^[a-z0-9_]+$/);
     }

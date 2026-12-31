@@ -117,6 +117,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
     if (this.breakpointSubscription) {
       this.breakpointSubscription.unsubscribe();
     }
+
     this.chartHost.dispose();
   }
 
@@ -125,6 +126,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -160,13 +162,17 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
     const singleActivity = powerSeries.length <= 1;
     const maxSymbolPoints = isMobile ? 140 : 240;
     const powerPoints = powerSeries.flatMap((seriesEntry) => seriesEntry.points);
+
     const xDurations = [...new Set(powerPoints.map((point) => point.duration))]
       .sort((left, right) => left - right);
+
     const visibleDurationLabels = buildPowerCurveVisibleDurationLabelSet(xDurations, {
       isMobile: isMobile,
       chartWidth: this.chartDiv?.nativeElement?.clientWidth ?? 0,
     });
+
     const powerValues = powerPoints.map((point) => point.power);
+
     const [powerMin, powerMax] = calculateEventEChartsAxisRange(powerValues, {
       minFloor: 0,
       fallbackMin: 0,
@@ -279,9 +285,11 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
           color: textColor,
           formatter: (value: string | number) => {
             const duration = toFiniteEventEChartsNumber(value) ?? 0;
+
             if (isMobile && !visibleDurationLabels.has(duration)) {
               return '';
             }
+
             return formatPowerCurveDurationLabel(duration);
           },
         },
@@ -350,6 +358,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
 
     const chartMin = points[0].duration;
     const chartMax = points[points.length - 1].duration;
+
     const targetDurations = KEY_POWER_DURATION_MARKERS
       .filter((duration) => duration >= chartMin && duration <= chartMax);
 
@@ -361,11 +370,13 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
 
     targetDurations.forEach((targetDuration) => {
       const nearest = this.getNearestPowerPoint(points, targetDuration);
+
       if (!nearest) {
         return;
       }
 
       const ratioDiff = Math.abs(nearest.duration - targetDuration) / Math.max(targetDuration, 1);
+
       if (targetDuration !== chartMax && ratioDiff > 0.3) {
         return;
       }
@@ -373,6 +384,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
       if (selected.has(nearest.duration)) {
         if (targetDuration === chartMax) {
           const existing = selected.get(nearest.duration);
+
           if (existing) {
             const shouldUsePlusLabel = chartMax >= 7200 && existing.label.includes('02h');
             existing.label = shouldUsePlusLabel
@@ -381,6 +393,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
             selected.set(nearest.duration, existing);
           }
         }
+
         return;
       }
 
@@ -393,8 +406,10 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
 
     if (chartMax >= 7200) {
       const hasTwoHourLabel = [...selected.values()].some((entry) => entry.label.includes('02h'));
+
       if (!hasTwoHourLabel) {
         const nearestTwoHourPoint = this.getNearestPowerPoint(points, 7200);
+
         if (nearestTwoHourPoint) {
           selected.set(nearestTwoHourPoint.duration, {
             coord: [nearestTwoHourPoint.duration, nearestTwoHourPoint.power],
@@ -417,6 +432,7 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
     return points.reduce((closest, candidate) => {
       const candidateDistance = Math.abs(Math.log10(Math.max(1, candidate.duration)) - Math.log10(Math.max(1, targetDuration)));
       const closestDistance = Math.abs(Math.log10(Math.max(1, closest.duration)) - Math.log10(Math.max(1, targetDuration)));
+
       return candidateDistance < closestDistance ? candidate : closest;
     }, points[0]);
   }
@@ -438,12 +454,14 @@ export class EventPowerCurveComponent implements AfterViewInit, OnChanges, OnDes
 
     const duration = toFiniteEventEChartsNumber(entry?.data?.duration) ?? toFiniteEventEChartsNumber(entry?.value) ?? 0;
     const power = toFiniteEventEChartsNumber(entry?.data?.value) ?? toFiniteEventEChartsNumber(entry?.value);
+
     if (power === null) {
       return '';
     }
 
     const wattsPerKg = toFiniteEventEChartsNumber(entry?.data?.wattsPerKg);
     const activityPrefix = hasMultipleActivities ? `${entry.seriesName}: ` : '';
+
     const wattsPerKgLabel = wattsPerKg && wattsPerKg > 0
       ? ` (${wattsPerKg.toFixed(2)} W/kg)`
       : '';

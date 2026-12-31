@@ -20,34 +20,48 @@ import { SLEEP_PROVIDERS } from '@shared/sleep';
 import type { DashboardSleepTrendPoint } from './dashboard-sleep-chart.helper';
 
 export type DashboardPreviewLoadState = 'loading' | 'ready' | 'error';
+
 export type DashboardPreviewInput = Parameters<typeof buildDashboardTileViewModels>[0] & {
   tileEventAnchorsByOrder?: Record<number, number | null>;
   previewStates?: Record<string, DashboardPreviewLoadState>;
   previewEventsByRange?: Record<string, EventRead[]>;
   previewMetricStatuses?: Partial<Record<DerivedMetricKind, DashboardDerivedMetricStatus>>;
 };
+
 export function dashboardPreviewSourceKeys(tile: TileSettingsInterface): string[] {
   const kinds = dashboardPreviewMetricKinds(tile);
+
   if (kinds.length) return kinds.map(kind => `derived:${kind}`);
+
   if (C.isDashboardHrvTrendChartType(tile['chartType'])) return ['hrv'];
+
   if (C.isDashboardSleepBackedChartType(tile['chartType'])) return ['sleep'];
+
   if (tile.type === TileTypes.Map && tile['mapSource'] === 'routes') return ['routes'];
+
   return [`events:${normalizeDashboardTileEventFilters(tile['eventFilters']).range}`];
 }
+
 export function dashboardPreviewIsManaged(tile: TileSettingsInterface, seed: DashboardPreviewInput): boolean {
   return dashboardPreviewSourceKeys(tile).every(key => !!seed.previewStates?.[key]);
 }
+
 /** Reuse only a current window; saved orders cannot be used for candidate previews. */
 export function buildDashboardPreviewSeed(tile: TileSettingsInterface, seed: DashboardPreviewInput, now = Date.now()): DashboardPreviewInput {
   const range = normalizeDashboardTileEventFilters(tile['eventFilters']).range;
+
   const saved = seed.tiles.find(candidate => !seed.tileEventAnchorsByOrder?.[candidate.order]
     && normalizeDashboardTileEventFilters(candidate['eventFilters']).range === range
     && seed.tileEventsByOrder?.[candidate.order]);
+
   const input: DashboardPreviewInput = { ...seed, tiles: [tile], events: seed.previewEventsByRange?.[range] ?? (saved ? seed.tileEventsByOrder?.[saved.order] || [] : []), tileEventsByOrder: null };
   const window = seed.sleepTrendWindow;
+
   if (!window || Math.abs(now - window.endMs) > 86400000 || Math.abs(window.endMs - window.startMs - 14*86400000) > 86400000) input.sleepSessions = [];
   const hrvWindow = dashboardHrvWindows('14d', now).visible;
+
   if (seed.hrvTrend?.window.startDate !== hrvWindow.startDate || seed.hrvTrend?.window.endDate !== hrvWindow.endDate) input.hrvTrend = null;
+
   return input;
 }
 
@@ -66,12 +80,15 @@ export interface DashboardChartPreview {
 export function buildDashboardThumbnailPreview(tile: TileSettingsInterface, seed: DashboardPreviewInput): DashboardChartPreview {
   const input = buildDashboardPreviewSeed(tile, seed);
   const existing = buildDashboardTileViewModels(input)[0];
+
   const availability = resolveDashboardChartAvailability(existing, input,
     dashboardPreviewSourceKeys(tile).map(key => input.previewStates?.[key]),
     dashboardPreviewMetricKinds(tile).map(kind => input.previewMetricStatuses?.[kind]));
+
   const preview: DashboardChartPreview = availability.hasData || dashboardChartHasPerformanceContext(existing)
     ? { tile: existing, source: 'user', loading: false, note: '', calendarEvents: input.events || [], anchorMs: Date.now() }
     : buildDashboardExamplePreview(tile);
+
   return { ...preview, startOfWeek: seed.startOfWeek, availability,
     loading: availability.state === 'loading' || availability.state === 'updating',
     note: availability.reason };
@@ -80,14 +97,17 @@ export function buildDashboardThumbnailPreview(tile: TileSettingsInterface, seed
 
 export function dashboardPreviewSourceLabel(preview: DashboardChartPreview): string {
   const source = preview.source === 'user' ? 'Your data' : 'Example data';
+
   return preview.loading ? `${source} · Loading your data…` : source;
 }
 
 const DAY = 86400000;
 const K = C;
+
 export function dashboardPreviewMetricKinds(tile: TileSettingsInterface): DerivedMetricKind[] {
   return dashboardTileMetricKinds(tile);
 }
+
 /** Snapshot context keys used by the picker; these are read-only dependencies, never rebuild requests. */
 export const DASHBOARD_PREVIEW_METRIC_CONTEXTS: Partial<Record<DerivedMetricKind, keyof NonNullable<DashboardPreviewInput['derivedMetrics']>>> = {
   [M.Form]: 'formPoints', [M.FormNow]: 'formNow', [M.RecoveryNow]: 'recoveryNow', [M.Acwr]: 'acwr',
@@ -98,13 +118,16 @@ export const DASHBOARD_PREVIEW_METRIC_CONTEXTS: Partial<Record<DerivedMetricKind
   [M.TrainingPowerSystems]: 'trainingPowerSystems',
   [M.TrainingCapacity]: 'trainingCapacity', [M.TrainingDurability]: 'trainingDurability',
 };
+
 export function dashboardPreviewMissingMetricKinds(tiles: readonly TileSettingsInterface[], seed: DashboardPreviewInput): DerivedMetricKind[] {
   return [...new Set(tiles.flatMap(dashboardPreviewMetricKinds))].filter(kind => {
     const value = seed.derivedMetrics?.[DASHBOARD_PREVIEW_METRIC_CONTEXTS[kind]];
+
     return value == null || Array.isArray(value) && !value.length
       || ['stale', 'building', 'queued', 'processing', 'failed', 'missing'].includes(seed.previewMetricStatuses?.[kind]);
   });
 }
+
 export function dashboardPreviewHasData(tile: DashboardTileViewModel, input: DashboardPreviewInput): boolean {
   return dashboardChartHasRecordedData(tile, input);
 }
@@ -114,16 +137,20 @@ export function buildDashboardExampleEvents(anchorMs = ANCHOR): EventRead[] {
     const start = new Date(anchorMs - index * DAY * 2);
     const seconds = 2400 + index * 180;
     const end = new Date(+start + seconds * 1000);
+
     const stats = { [DataActivityTypes.type]: [index % 2 ? ActivityTypes.Running : ActivityTypes.Cycling], [DataDuration.type]: seconds, [DataDistance.type]: 5000 + index * 1700, [DataAscent.type]: 80 + index * 20,
       [DataEnergy.type]: 350 + index * 30, [DataHeartRateAvg.type]: 135 + index % 15,
       [DataStartPosition.type]: { latitudeDegrees: 60.17 + index % 4 * .002, longitudeDegrees: 24.94 + index % 5 * .003 } };
+
     return new AppEventSummary({ id: `example-${index}`, name: 'Example activity', startDate: +start, endDate: +end,
       srcFileType: 'json' as FileType, privacy: Privacy.Private, description: null, isMerge: false, stats,
     });
   });
 }
+
 export function buildDashboardExampleRoutes(): FirestoreRouteJSON[] {
   const points = [[60.170,24.940],[60.173,24.942],[60.175,24.947],[60.171,24.953],[60.168,24.947],[60.170,24.940]];
+
   return [{ id: 'example-route', userID: '', name: 'Example route', srcFileType: 'gpx', createdAt: null,
     routes: [], routeCount: 1, waypointCount: 0, pointCount: points.length, activityTypes: [ActivityTypes.Running], streamTypes: [],
     preview: { version: 1, encoding: 'polyline5', precision: 5, sourcePointCount: points.length, pointCount: points.length,
@@ -140,6 +167,7 @@ export function buildDashboardExamplePreview(tile: TileSettingsInterface): Dashb
   const vm = buildDashboardTileViewModels(input)[0];
   const trend = (value: number) => Array.from({ length: 8 }, (_, i) => ({ time: ANCHOR - (7-i)*7*DAY, value: value * (.8+i*.03) }));
   const current = (value: number) => ({ value, latestDayMs: ANCHOR, trend8Weeks: trend(value) });
+
   if (vm.type === TileTypes.Chart) Object.assign(vm, {
     acwr: { ratio: 1.12, acuteLoad7: 430, chronicLoad28: 384, latestDayMs: ANCHOR, trend8Weeks: trend(1.12) },
     rampRate: { ctlToday: 62, ctl7DaysAgo: 58, rampRate: 4, latestDayMs: ANCHOR, trend8Weeks: trend(4) },
@@ -155,6 +183,7 @@ export function buildDashboardExamplePreview(tile: TileSettingsInterface): Dashb
     // Recovery renderer uses wall-clock decay: keep this isolated synthetic context relative to now.
     recoveryNow: { totalSeconds: 86400, endTimeMs: Date.now() + 36000000, latestWorkoutSeconds: 86400, latestWorkoutEndTimeMs: Date.now() + 36000000 },
   } satisfies Partial<DashboardChartTileViewModel>);
+
   if (vm.type === TileTypes.Chart && C.isDashboardPerformanceChartType(vm['chartType'])) {
     const chart = vm as DashboardChartTileViewModel;
     const key = `${chart.chartType}` === C.DASHBOARD_CRITICAL_POWER_CHART_TYPE ? 'criticalPowerWatts' : `${chart.chartType}` === C.DASHBOARD_W_PRIME_CHART_TYPE ? 'wPrimeJoules' : 'maximumPowerWatts';
@@ -164,11 +193,13 @@ export function buildDashboardExamplePreview(tile: TileSettingsInterface): Dashb
       valueText: 'Example data', detailText: 'Illustration only', evidenceText: 'Fictional example; these are not your readings.',
     };
   }
+
   if (vm.type === TileTypes.Chart && `${(vm as DashboardChartTileViewModel).chartType}` === K.DASHBOARD_POWER_CURVE_CHART_TYPE) {
     const label = getDashboardPowerCurveScopeDefinition(resolveDashboardPowerCurveTileDisplayScope(tile)).latestSeriesLabel;
     (vm as DashboardChartTileViewModel).powerCurve = { ...examples.powerCurve, latestSeriesLabel: label, comparisonSeriesLabel: label,
       series: examples.powerCurve.series.map(series => series.seriesKey === 'latest' ? { ...series, label } : series) };
   }
+
   if (vm.type === TileTypes.Chart && C.isDashboardSleepTrendChartType((vm as DashboardChartTileViewModel).chartType)) {
     const points: DashboardSleepTrendPoint[] = Array.from({ length: 14 }, (_, i) => ({
       id: `example-sleep-${i}`, sourceSessionIds: [`example-sleep-${i}`], sleepDate: new Date(ANCHOR-(13-i)*DAY).toISOString().slice(0,10), provider: SLEEP_PROVIDERS.GarminAPI, providerLabel: 'Example source', categoryLabel: '',
@@ -178,23 +209,30 @@ export function buildDashboardExamplePreview(tile: TileSettingsInterface): Dashb
       averageHrvMs: null, maxSpo2Percent: null, averageRespirationBrpm: null,
       isNap: false, napSeconds: 0, napCount: 0, napAverageHrvMs: null, napAverageHeartRateBpm: null, napStartTimeMs: null, napEndTimeMs: null,
     }));
+
     (vm as DashboardChartTileViewModel).sleepTrend = { points, latestPoint: points.at(-1)!, hasRealPoints: true };
   }
+
   if (vm.type === TileTypes.Chart && C.isDashboardHrvTrendChartType((vm as DashboardChartTileViewModel).chartType)) {
     const windows = dashboardHrvWindows('14d', ANCHOR);
+
     const sessions: SleepSession[] = Array.from({ length: 74 }, (_, i) => {
       const endTimeMs = ANCHOR - i * DAY;
+
       return { id: `example-hrv-${i}`, userID: '', source: { provider: SLEEP_PROVIDERS.SuuntoApp, providerUserId: 'example', sourceSessionKey: `example-${i}` },
         sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), startTimeMs: endTimeMs - 8 * 3600000, endTimeMs,
         durationSeconds: 8 * 3600, isNap: false, stages: [], stageDurationsSeconds: {}, vitals: { averageHrvMs: 40 + i % 11 },
         createdAtMs: endTimeMs, updatedAtMs: endTimeMs };
     });
+
     const emptyResult = (window: { startDate: string; endDate: string }) => projectHealthRange([], [], {
       startDate: window.startDate, endDate: window.endDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability], includeSamples: false,
     });
+
     const chartVm = vm as DashboardChartTileViewModel;
     chartVm.hrvTrend = buildDashboardHrvContext(emptyResult(windows.visible), emptyResult(windows.history), sessions, windows.visible);
     chartVm.hrvTrend.charts = chartVm.hrvTrend.charts.map(chart => ({ ...chart, model: { ...chart.model, series: { ...chart.model.series, sourceLabel: 'Example source' }, ariaLabel: chart.model.ariaLabel.replace('Suunto', 'Example source') } }));
   }
+
   return { tile: vm, source: 'example', loading: false, note: 'Your data is not available for this chart yet.', availability: { state: 'no-data', label: 'Example data', reason: 'Your data is not available for this chart yet.', hasData: false }, calendarEvents: events, anchorMs: ANCHOR };
 }

@@ -25,6 +25,7 @@ export class AppShellHeaderComponent {
   @Input() get authState(): boolean | null { return this._authState; }
   set authState(value: boolean | null) {
     this._authState = value;
+
     if (value === true) this.loadHistoryImports();
     else this.historyImportComponent.set(null);
   }
@@ -37,6 +38,7 @@ export class AppShellHeaderComponent {
   }
   set isHandset(value: boolean) {
     this._isHandset = value;
+
     if (!value && this._showUploadActivities) this.loadDashboardHeaderUpload();
   }
   @Input()
@@ -45,6 +47,7 @@ export class AppShellHeaderComponent {
   }
   set showUploadActivities(value: boolean) {
     this._showUploadActivities = value;
+
     if (value && !this._isHandset) {
       this.loadDashboardHeaderUpload();
     }
@@ -80,12 +83,16 @@ export class AppShellHeaderComponent {
   constructor() {
     afterNextRender(() => {
       if (!this.header || this.destroyRef.destroyed) return;
+
       const measure = () => {
         if (this.destroyRef.destroyed) return;
         const height = Math.ceil(this.header?.nativeElement.getBoundingClientRect().height || 0);
+
         if (height >= 64) this.heightChanged.emit(height);
       };
+
       measure();
+
       if (!BrowserCompatibilityService.checkResizeObserverSupport()) return;
       const observer = new ResizeObserver(measure);
       observer.observe(this.header.nativeElement, { box: 'border-box' });
@@ -99,11 +106,15 @@ export class AppShellHeaderComponent {
   }
 
   private loadHistoryImports(): void {
-    if (this.historyImportType) { this.historyImportComponent.set(this.historyImportType); return; }
+    if (this.historyImportType) { this.historyImportComponent.set(this.historyImportType);
+
+      return; }
+
     if (this.historyImportLoad) return;
     this.historyImportLoad = import('../history-import-progress/history-import-indicator.component')
       .then(({HistoryImportIndicatorComponent}) => {
         this.historyImportType = HistoryImportIndicatorComponent;
+
         if (!this.destroyRef.destroyed && this._authState === true) this.historyImportComponent.set(this.historyImportType);
       }).catch((error: unknown) => {
         this.historyImportLoad = null;

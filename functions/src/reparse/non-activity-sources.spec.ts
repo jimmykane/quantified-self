@@ -4,12 +4,17 @@ import { classifyRejectedActivitySource, getNonActivitySkipReason, hasUnchangedN
     sourceReferenceFingerprint } from './non-activity-sources';
 
 const mocks = vi.hoisted(() => ({ metadata: vi.fn() }));
+
 vi.mock('firebase-admin', () => ({ storage: () => ({ bucket: () => ({ file: () => ({ getMetadata: mocks.metadata }) }) }) }));
+
 const rejection = new Error('FIT file is not an activity file');
+
 function fit(types: number[], session = false): Buffer {
     const encoder = new FitEncoder({ protocolVersion: 0x20 });
     types.forEach(type => encoder.writeMessage(0, [{ number: 0, size: 1, baseType: FitBaseType.Enum, value: type }]));
+
     if (session) encoder.writeMessage(18, [{ number: 5, size: 1, baseType: FitBaseType.Enum, value: 2 }], 1);
+
     return Buffer.from(encoder.close());
 }
 
@@ -35,6 +40,7 @@ describe('non-activity reparse sources', () => {
         const encoder = new FitEncoder({ protocolVersion: 0x20 });
         encoder.writeMessage(0, [{ number: 0, size: 1, baseType: FitBaseType.Enum, value: 6 }]);
         encoder.writeMessage(19, [{ number: 9, size: 4, baseType: FitBaseType.Uint32, value: 10000 }], 1);
+
         for (let i = 0; i < 2; i++) encoder.writeMessage(20, [
             { number: 0, size: 4, baseType: FitBaseType.Sint32, value: 1000000 + i * 10000 },
             { number: 1, size: 4, baseType: FitBaseType.Sint32, value: 2000000 + i * 10000 },
@@ -58,9 +64,11 @@ describe('non-activity reparse sources', () => {
     });
     it('reuses classification across versions only for matching references and live generations', async () => {
         const sources = [{ path: 'source.fit', bucket: 'bucket' }];
+
         const status = { status: 'skipped', reason: 'MONITORING_SOURCE', targetSportsLibVersion: '1.0.0',
             nonActivitySources: { schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources),
                 sources: [{ ...sources[0], referenceBucket: 'bucket', generation: '1', md5: 'checksum', kind: 'monitoring', sha256: 'hash' }] } };
+
         mocks.metadata.mockResolvedValue([{ generation: '1', md5Hash: 'checksum' }]);
         expect(await hasUnchangedNonActivitySources(status, sources)).toBe(true);
         expect(await hasUnchangedNonActivitySources(status, [{ path: 'replacement.fit' }])).toBe(false);
@@ -74,12 +82,14 @@ describe('non-activity reparse sources', () => {
     });
     it('invalidates fallback classifications when the preferred bucket gains an original', async () => {
         const sources = [{ path: 'source.fit', bucket: 'preferred' }];
+
         const status = { status: 'skipped', reason: 'MONITORING_SOURCE', nonActivitySources: {
             schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources), sources: [{
                 path: 'source.fit', referenceBucket: 'preferred', bucket: 'quantified-self-io',
                 generation: '1', md5: 'checksum', sha256: 'hash', kind: 'monitoring',
             }],
         } };
+
         mocks.metadata.mockRejectedValueOnce({ code: 404 }).mockResolvedValueOnce([{ generation: '1', md5Hash: 'checksum' }]);
         expect(await hasUnchangedNonActivitySources(status, sources)).toBe(true);
         mocks.metadata.mockResolvedValue([{ generation: 'new', md5Hash: 'replacement' }]);
@@ -89,11 +99,13 @@ describe('non-activity reparse sources', () => {
     });
     it('keeps metadata outages retryable instead of declaring the source changed', async () => {
         const sources = [{ path: 'source.fit', bucket: 'bucket' }];
+
         const status = { status: 'skipped', reason: 'MONITORING_SOURCE', nonActivitySources: {
             schemaVersion: 1, sourceFingerprint: sourceReferenceFingerprint(sources), sources: [{
                 ...sources[0], referenceBucket: 'bucket', generation: '1', md5: 'checksum', sha256: 'hash', kind: 'monitoring',
             }],
         } };
+
         for (const code of [403, 429, 503]) {
             mocks.metadata.mockRejectedValue({ code });
             await expect(hasUnchangedNonActivitySources(status, sources)).rejects.toEqual({ code });

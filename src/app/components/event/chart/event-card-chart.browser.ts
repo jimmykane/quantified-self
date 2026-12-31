@@ -30,10 +30,13 @@ const exportScenario = new URLSearchParams(location.search).has('export');
 const startDate = Date.UTC(2026, 0, 1);
 const exportDurationSeconds = 4 * 60 * 60;
 const endDate = startDate + (exportScenario ? exportDurationSeconds : REVIEWER_BENCHMARK_DURATION_SECONDS) * 1000;
+
 const times = exportScenario
   ? Array.from({ length: exportDurationSeconds + 1 }, (_, index) => startDate + index * 1000)
   : panels[0].series[0].points!.map(point => point.x);
+
 const recordingNames = exportScenario ? ['OHR', 'Flex'] : ['Benchmark preview'];
+
 const event = EventImporterJSON.getEventFromJSON({
   name: 'Benchmark preview', startDate, endDate, srcFileType: FileType.FIT, description: null,
   isMerge: exportScenario, stats: {},
@@ -53,7 +56,9 @@ const event = EventImporterJSON.getEventFromJSON({
     })),
   })),
 } as Parameters<typeof EventImporterJSON.getEventFromJSON>[0]).setID('benchmark');
+
 const activities = event.getActivities();
+
 for (const [index, activity] of activities.entries()) {
   activity.setID(recordingNames[index]);
   activity.addStream(new Stream(XAxisTypes.Time, times));
@@ -67,6 +72,7 @@ const settings = signal({
   useAnimations: false,
   dataTypeSettings: Object.fromEntries(panels.map(panel => [panel.dataType, { enabled: true }])),
 });
+
 const user = { uid: 'browser-test', settings: { chartSettings: settings() } } as User;
 
 @NgModule({

@@ -9,6 +9,7 @@ import type { TrainingRestDayV1 } from '@shared/training-rest-days';
 const sdk = vi.hoisted(() => ({ doc: vi.fn((...parts) => parts.slice(1).join('/')), docData: vi.fn(), collectionData: vi.fn(),
   collection: vi.fn((...parts) => parts.slice(1).join('/')), query: vi.fn((...parts) => parts),
   where: vi.fn((...parts) => parts), orderBy: vi.fn((...parts) => parts), limit: vi.fn(value => value), runTransaction: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(), ...sdk }));
 
 function setup() {
@@ -22,13 +23,16 @@ function setup() {
   const logger = { captureMessage: vi.fn() };
   TestBed.configureTestingModule({ providers: [{ provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: LoggerService, useValue: logger }] });
+
   return { service: TestBed.inject(TrainingRestDaysService), auth, day$, range$, get, set, logger,
     seed: (value: TrainingRestDayV1 | null) => { record = value; } };
 }
+
 const date = '2026-10-31';
 const rest: TrainingRestDayV1 = { schemaVersion: 1, localDate: date, isRestDay: true, revision: 1 };
 
 beforeEach(() => vi.clearAllMocks());
+
 afterEach(() => vi.useRealTimers());
 
 describe('calendar rest-day persistence', () => {
@@ -36,13 +40,16 @@ describe('calendar rest-day persistence', () => {
     'diagnoses an exhausted %s timeout without changing the read budget', async state => {
       vi.useFakeTimers();
       const { service, day$, logger } = setup(); const error = vi.fn();
+
       if (state === 'revision_behind') await service.setDay('owner', date, true, 0, () => true);
       service.watchDay('owner', date).subscribe({ error });
+
       const observe = () => {
         if (state === 'cache_only' || state === 'pending_writes') {
           sdk.docData.mock.calls.at(-1)![1].onSnapshotMetadata({ fromCache: state === 'cache_only', hasPendingWrites: state === 'pending_writes' });
         } else if (state === 'revision_behind') day$.next(undefined);
       };
+
       observe(); await vi.advanceTimersByTimeAsync(15_500); observe(); await vi.advanceTimersByTimeAsync(15_000);
       expect(calendarRestReadFailureDetails(error.mock.calls[0][0])).toEqual({ attempt: 2, snapshotState: state });
       expect(sdk.docData).toHaveBeenCalledTimes(2); expect(logger.captureMessage).not.toHaveBeenCalled();
@@ -51,6 +58,7 @@ describe('calendar rest-day persistence', () => {
 
   it.each([false, true])('reports shared initial-read recovery once, preserving data if diagnostics throw=%s', async throws => {
     vi.useFakeTimers(); const { service, day$, logger } = setup(); const next = vi.fn();
+
     if (throws) logger.captureMessage.mockImplementation(() => { throw Error('unavailable'); });
     const first = service.watchDay('owner', date).subscribe(next);
     const second = service.watchDay('owner', date).subscribe();
@@ -210,6 +218,7 @@ describe('calendar rest-day persistence', () => {
     const { service, auth, get, set } = setup(); let finish!: (value: unknown) => void; let current = true;
     get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const pending = service.setDay('owner', date, true, 0, () => current);
+
     if (change === 'context') current = false;
     else auth.currentUser = { uid: change === 'account' ? 'other' : 'owner' };
     finish({ exists: () => false }); await expect(pending).rejects.toThrow('changed'); expect(set).not.toHaveBeenCalled();
@@ -264,7 +273,9 @@ describe('calendar rest-day persistence', () => {
     const subscription = service.watchRange('owner', date, date).subscribe(next); range$.next([]);
     let acknowledge!: () => void;
     sdk.runTransaction.mockImplementationOnce(async (_db, write) => {
-      const result = await write({ get, set }); await new Promise<void>(resolve => { acknowledge = resolve; }); return result;
+      const result = await write({ get, set }); await new Promise<void>(resolve => { acknowledge = resolve; });
+
+      return result;
     });
     const earlier = service.setDay('owner', date, true, 0, () => true);
     await vi.waitFor(() => expect(set).toHaveBeenCalledOnce());

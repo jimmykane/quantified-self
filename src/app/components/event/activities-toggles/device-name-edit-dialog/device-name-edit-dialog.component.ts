@@ -44,10 +44,12 @@ export class DeviceNameEditDialogComponent {
   save(): void {
     if (!this.form.valid) {
       this.form.markAllAsTouched();
+
       return;
     }
 
     const trimmedName = `${this.form.value.deviceName ?? ''}`.trim();
+
     if (!trimmedName || trimmedName === this.data.currentName) {
       return;
     }
@@ -58,6 +60,7 @@ export class DeviceNameEditDialogComponent {
 
   get isUnchanged(): boolean {
     const trimmedName = `${this.form.value.deviceName ?? ''}`.trim();
+
     return trimmedName === this.data.currentName;
   }
 }

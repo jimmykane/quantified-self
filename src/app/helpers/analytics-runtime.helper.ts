@@ -22,6 +22,7 @@ interface AnalyticsSettings {
 }
 
 const PAYMENT_REFERRERS = new Set(['checkout.stripe.com', 'billing.stripe.com']);
+
 const OAUTH_REFERRERS: Readonly<Record<string, string>> = {
   'Garmin API': 'connect.garmin.com',
   'Suunto app': 'cloudapi-oauth.suunto.com',
@@ -38,7 +39,9 @@ export function initializeProductionAnalytics<T>(
   if (!page.isBrowser || !environment.production || environment.beta || environment.localhost) {
     return null;
   }
+
   const location = httpsUrl(page.href);
+
   if (location?.origin !== 'https://quantified-self.io') {
     return null;
   }
@@ -48,28 +51,36 @@ export function initializeProductionAnalytics<T>(
     app_version: environment.appVersion,
     debug_mode: false,
   };
+
   if (isKnownFlowReturn(location, page.referrer, environment.firebase.projectId)) {
     config.ignore_referrer = true;
   }
+
   // Omit ignore_referrer on every other entry. Even false suppresses referrals in GA4.
   return initialize({ config });
 }
 
 function isKnownFlowReturn(location: URL, referrer: string, projectId: string): boolean {
   const previous = httpsUrl(referrer);
+
   if (!previous) {
     return false;
   }
+
   const path = location.pathname.replace(/\/+$/, '') || '/';
+
   if (path === '/payment/success' || path === '/payment/cancel') {
     return PAYMENT_REFERRERS.has(previous.hostname);
   }
+
   if (path === '/subscriptions') {
     return previous.hostname === 'billing.stripe.com';
   }
+
   if (path === '/login') {
     return previous.hostname === `${projectId}.firebaseapp.com`;
   }
+
   return path === '/services'
     && location.searchParams.get('connect') === '1'
     && OAUTH_REFERRERS[location.searchParams.get('serviceName') ?? ''] === previous.hostname;
@@ -78,6 +89,7 @@ function isKnownFlowReturn(location: URL, referrer: string, projectId: string): 
 function httpsUrl(value: string): URL | null {
   try {
     const url = new URL(value);
+
     return url.protocol === 'https:' ? url : null;
   } catch {
     return null;
@@ -89,7 +101,9 @@ export function analyticsEventParameters(params?: Record<string, unknown>): Reco
   if (!params || !Object.prototype.hasOwnProperty.call(params, 'source')) {
     return params;
   }
+
   const { source, ...eventParams } = params;
   const interactionSource = eventParams.interaction_source ?? source;
+
   return interactionSource === undefined ? eventParams : { ...eventParams, interaction_source: interactionSource };
 }

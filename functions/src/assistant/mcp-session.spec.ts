@@ -1,12 +1,15 @@
 import { TRAINING_PREVIEW_TOOLS as PLAN_PREVIEW_TOOLS, TRAINING_READ_TOOLS as PLAN_READ_TOOLS } from '../mcp/training-plans.schemas';
 import { GOAL_READ_TOOLS, GOAL_PREVIEW_TOOLS } from '../mcp/training-goals.schemas';
 import { TEMPLATE_PREVIEW_TOOLS, TEMPLATE_READ_TOOLS } from '../mcp/plan-templates.schemas';
+
 vi.mock('../training-plans/plan-templates', async importOriginal => ({
   ...await importOriginal<typeof import('../training-plans/plan-templates')>(),
   assistantPrivateTemplateAccess: vi.fn().mockResolvedValue(false),
 }));
+
 const TRAINING_PREVIEW_TOOLS = [...PLAN_PREVIEW_TOOLS, ...GOAL_PREVIEW_TOOLS, ...TEMPLATE_PREVIEW_TOOLS] as const;
 const TRAINING_READ_TOOLS = [...PLAN_READ_TOOLS, ...GOAL_READ_TOOLS, ...TEMPLATE_READ_TOOLS] as const;
+
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { Client } from '@modelcontextprotocol/client';
 import { TimeIntervals } from '@sports-alliance/sports-lib';
@@ -42,6 +45,7 @@ function createTestServer(options: {
   }, {
     instructions: 'Use the registered facts only.',
   });
+
   for (const name of ASSISTANT_MCP_TOOL_NAMES) {
     const usesMetricHistoryResponse = name === 'query_metric' && options.metricQueryResponse;
     server.registerTool(name, {
@@ -74,10 +78,12 @@ function createTestServer(options: {
         structuredContent: { source: name },
       });
   }
+
   server.registerTool('get_route_geometry', {
     description: 'Must never be available internally.',
     inputSchema: z.object({}),
   }, async () => ({ content: [{ type: 'text', text: 'unexpected' }] }));
+
   return server;
 }
 
@@ -89,6 +95,7 @@ describe('Assistant MCP session', () => {
 
     const threshold = () => session.callTool('preview_training_threshold_change', {});
     const local = () => session.callTool('prepare_activity_tag_change', { activityRef: 'activity', expectedTags: [], tags: ['Easy'] });
+
     try {
       const first = thresholdFirst ? threshold() : local();
       await expect(thresholdFirst ? local() : threshold()).rejects.toThrow('only one content change');
@@ -109,8 +116,11 @@ describe('Assistant MCP session', () => {
   });
   it('exposes threshold reads and preview only after independent opt-in, never model apply', async () => {
     let captured: AuthenticatedMcpRequest | undefined;
+
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
-      createServer: auth => { captured = auth; return createTestServer(); },
+      createServer: auth => { captured = auth;
+
+        return createTestServer(); },
     }, 'coordinate_free', false, false, false, false, 'threshold-chat', false, false, false, undefined, true);
 
     try {
@@ -127,14 +137,19 @@ describe('Assistant MCP session', () => {
     const session = await createAssistantMcpSession('user-1', 'https://quantified-self.io', {
       createServer: () => createTestServer(),
     });
+
     const cause = Object.assign(new TypeError('private-prompt private-token'), {
       code: 'ETIMEDOUT', name: 'private-user-id', stack: 'private-url',
     });
+
     const callTool = vi.spyOn(Client.prototype, 'callTool').mockRejectedValueOnce(cause);
+
     try {
       let failure: unknown;
+
       try { await session.callTool('get_daily_report', {}); }
       catch (error) { failure = error; }
+
       expect(failure).toBeInstanceOf(AssistantMcpToolFailure);
       expect(failure).toMatchObject({ code: 'client_call_failed', stage: 'client_call', diagnostic: {
         causeErrorType: 'TypeError', causeErrorCode: 'ETIMEDOUT',
@@ -153,20 +168,26 @@ describe('Assistant MCP session', () => {
     try {
       const visit = (value: unknown, path: string): void => {
         expect(value, path).toMatchObject({ type: expect.any(String) });
+
         const schema = value as { type: string; properties?: Record<string, unknown>; required?: string[];
           items?: unknown; enum?: unknown[] };
+
         for (const enumValue of schema.enum ?? []) expect(typeof enumValue, path).toBe('string');
+
         if (schema.type === 'object') {
           expect(schema.properties, path).toBeDefined();
+
           for (const name of schema.required ?? []) {
             expect(schema.properties, `${path}.required.${name}`).toHaveProperty(name);
           }
+
           for (const [name, child] of Object.entries(schema.properties ?? {})) visit(child, `${path}.${name}`);
         } else if (schema.type === 'array') {
           expect(schema.items, `${path}.items`).toBeDefined();
           visit(schema.items, `${path}[]`);
         }
       };
+
       for (const tool of session.tools) visit(tool.inputSchema, tool.name);
       const tags = session.tools.find(tool => tool.name === 'prepare_activity_tag_change')!;
       expect((tags.inputSchema.properties as Record<string, { type?: string }>).tags.type).toBe('array');
@@ -210,6 +231,7 @@ describe('Assistant MCP session', () => {
           status: 'preparing', metricKinds, readyMetricKinds: [], retryAfterSeconds: 5,
         })),
     });
+
     try {
       await expect(session.callTool('get_training_metric', { metricKind: 'form' }))
         .rejects.toBeInstanceOf(AssistantRecoverableMcpToolError);
@@ -222,6 +244,7 @@ describe('Assistant MCP session', () => {
   it('exposes independent manual lookup and preparation but never public writes to the model', async () => {
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', undefined,
       'coordinate_free', false, false, false, false, 'manual-conversation', false, false, true);
+
     try {
       const names = session.tools.map(tool => tool.name);
       expect(names).toEqual(expect.arrayContaining(['list_manual_measurement_types', 'query_manual_measurements', 'get_manual_measurement',
@@ -232,19 +255,25 @@ describe('Assistant MCP session', () => {
   });
   it('adds only Training plan reads after independent consent, without notes, Health or location grants', async () => {
     let capturedAuth: AuthenticatedMcpRequest | null = null;
+
     const session = await createAssistantMcpSession('ordinary-owner', 'https://quantified-self.io', {
-      createServer: auth => { capturedAuth = auth; return createTestServer(); },
+      createServer: auth => { capturedAuth = auth;
+
+        return createTestServer(); },
     }, 'coordinate_free', false, true);
+
     try {
       expect(session.tools.map(tool => tool.name)).toEqual([...ASSISTANT_BASE_MCP_TOOL_NAMES, ...TRAINING_READ_TOOLS]);
       expect(session.tools.map(tool => tool.name)).toContain('get_planned_workout_v2');
       expect(session.tools.map(tool => tool.name)).toContain('get_workout_prescription_analysis');
       expect(capturedAuth!.scopes).toContain(MCP_OAUTH_SCOPES.TrainingPlansRead);
+
       for (const scope of [MCP_OAUTH_SCOPES.TimelineNotesRead, MCP_OAUTH_SCOPES.TimelineNotesWrite,
         MCP_OAUTH_SCOPES.EventsWrite, MCP_OAUTH_SCOPES.HealthRead,
         MCP_OAUTH_SCOPES.ActivityLocationRead, MCP_OAUTH_SCOPES.RouteLocationRead]) {
         expect(capturedAuth!.scopes).not.toContain(scope);
       }
+
       await expect(session.callTool('list_training_plans', {})).resolves.toMatchObject({
         structuredContent: { source: 'list_training_plans' },
       });
@@ -254,9 +283,13 @@ describe('Assistant MCP session', () => {
 
   it('adds focused and batch previews only for Training changes and binds them to the current conversation generation', async () => {
     let capturedAuth: AuthenticatedMcpRequest | null = null;
+
     const session = await createAssistantMcpSession('ordinary-owner', 'https://quantified-self.io', {
-      createServer: auth => { capturedAuth = auth; return createTestServer(); },
+      createServer: auth => { capturedAuth = auth;
+
+        return createTestServer(); },
     }, 'coordinate_free', false, true, true, true, 'conversation-123');
+
     try {
       expect(session.tools.map(tool => tool.name)).toContain('preview_training_changes');
       expect(session.tools.map(tool => tool.name)).toContain('preview_create_planned_workout');
@@ -273,6 +306,7 @@ describe('Assistant MCP session', () => {
   it('does not expose older service-copy cleanup without the independent delivery permission', async () => {
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', undefined,
       'coordinate_free', false, true, true, false, 'schedule-only');
+
     try {
       expect(session.tools.map(tool => tool.name)).toContain('preview_training_changes');
       expect(session.tools.map(tool => tool.name)).not.toContain('preview_training_deletion');
@@ -285,8 +319,10 @@ describe('Assistant MCP session', () => {
   it('combines Training and Timeline-note reads only under their independent conversation choices', async () => {
     const withNotes = await createAssistantMcpSession('ordinary-owner', 'https://quantified-self.io',
       undefined, 'coordinate_free', true, true, true, true, 'combined-conversation');
+
     const withoutNotes = await createAssistantMcpSession('ordinary-owner', 'https://quantified-self.io',
       undefined, 'coordinate_free', false, true, true, true, 'training-only-conversation');
+
     try {
       expect(withNotes.tools.map(tool => tool.name)).toEqual(expect.arrayContaining([
         'get_daily_report', 'query_metric', 'query_activities', 'query_timeline_notes',
@@ -309,9 +345,13 @@ describe('Assistant MCP session', () => {
 
   it('exposes content reads and prepare-only tools after per-chat consent', async () => {
     let capturedAuth: AuthenticatedMcpRequest | null = null;
+
     const session = await createAssistantMcpSession('ordinary-owner', 'https://quantified-self.io', {
-      createServer: auth => { capturedAuth = auth; return createTestServer(); },
+      createServer: auth => { capturedAuth = auth;
+
+        return createTestServer(); },
     }, 'coordinate_free', true, false, false, false, 'conversation-content', true, true);
+
     try {
       expect(session.tools.map(tool => tool.name)).toEqual(expect.arrayContaining([
         'query_activities_with_tags', 'query_editable_timeline_notes', 'prepare_activity_tag_change',
@@ -324,9 +364,11 @@ describe('Assistant MCP session', () => {
         assistantConversationId: 'conversation-content',
         scopes: expect.arrayContaining([MCP_OAUTH_SCOPES.EventsWrite, MCP_OAUTH_SCOPES.TimelineNotesWrite]),
       });
+
       const prepared = await session.callTool('prepare_activity_tag_change', {
         activityRef: 'activity-ref', expectedTags: ['Easy'], tags: ['Quality'],
       });
+
       expect(prepared.structuredContent).toMatchObject({
         kind: 'update_event_tags', requiresConfirmation: true,
       });
@@ -351,6 +393,7 @@ describe('Assistant MCP session', () => {
     ] as const)('corrects invalid %s input without consuming the proposal slot: %j', async (name, invalid) => {
       const session = await createNoteSession();
       const callTool = vi.spyOn(Client.prototype, 'callTool');
+
       const valid = {
         category: 'travel', title: 'Private synthetic title', details: 'Private synthetic details',
         startDate: '2026-10-11', endDate: null, timeZone: 'Europe/Helsinki', showOnCharts: true, color: 'default',
@@ -358,11 +401,14 @@ describe('Assistant MCP session', () => {
           ? { mutationId: '11111111-1111-4111-8111-111111111111' }
           : { noteRef: 'private-note-ref', expectedRevision: 1 }),
       };
+
       try {
         expect(session.tools.find(tool => tool.name === name)?.description).toContain('YYYY-MM-DD');
         let failure: unknown;
+
         try { await session.callTool(name, { ...valid, ...invalid }); }
         catch (error) { failure = error; }
+
         expect(failure).toBeInstanceOf(AssistantRecoverableMcpToolError);
         expect(failure).toMatchObject({ code: 'invalid_tool_input', guidance: expect.stringContaining('endDate: null') });
         expect(failure).not.toHaveProperty('cause');
@@ -378,6 +424,7 @@ describe('Assistant MCP session', () => {
       const session = await createNoteSession();
       const failure = new Error('Unexpected proposal failure');
       const createProposal = vi.spyOn(contentProposal, 'createAssistantContentProposal').mockImplementationOnce(() => { throw failure; });
+
       try {
         await expect(session.callTool('prepare_timeline_note_create', {})).rejects.toBe(failure);
       } finally { createProposal.mockRestore(); await session.close(); }
@@ -387,6 +434,7 @@ describe('Assistant MCP session', () => {
       const session = await createAssistantMcpSession('note-owner', 'https://quantified-self.io', {
         createServer: () => createTestServer(),
       }, 'coordinate_free', true, false, false, false, 'read-only-notes');
+
       try {
         await expect(session.callTool('prepare_timeline_note_create', {})).rejects.toThrow('not available');
       } finally { await session.close(); }
@@ -408,6 +456,7 @@ describe('Assistant MCP session', () => {
     manual?: boolean; plans?: boolean; edits?: boolean; delivery?: boolean; thresholds?: boolean }>)(
     'does not recommend hidden public tools in $mode instructions or descriptions', async (mode) => {
       const enabled = (key: string) => (mode as Record<string, unknown>)[key] === true;
+
       const session = await createAssistantMcpSession('synthetic-owner', 'https://quantified-self.io', undefined,
         enabled('precise') ? 'precise_activity' : 'coordinate_free', enabled('notes'), enabled('plans'),
         enabled('edits'), enabled('delivery'), 'synthetic-conversation', enabled('tags'), enabled('noteChanges'),
@@ -417,8 +466,10 @@ describe('Assistant MCP session', () => {
         const names = new Set<string>(session.tools.map(tool => tool.name));
         const guidance = [session.instructions, ...session.tools.map(tool => tool.description)].join(' ');
         const referenced = new Set(guidance.match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g));
+
         const hidden = [...PUBLIC_MCP_TOOL_NAMES, ...ASSISTANT_MCP_TOOL_NAMES]
           .filter(name => referenced.has(name) && !names.has(name));
+
         expect(hidden).toEqual([]);
         expect(names.has('get_training_thresholds')).toBe(enabled('thresholds'));
         expect(names.has('preview_training_threshold_change')).toBe(enabled('thresholds'));
@@ -426,7 +477,9 @@ describe('Assistant MCP session', () => {
         expect(session.instructions).toContain('model cannot apply changes');
         expect(session.instructions).toContain('Examples & data access');
         expect(session.instructions).not.toContain('native approval UI');
+
         if (enabled('tags')) expect(session.instructions).toContain('prepare_activity_tag_change');
+
         if (enabled('edits') || enabled('delivery')) {
           expect(session.tools.find(tool => tool.name.startsWith('preview_'))?.description)
             .toContain('app-owned Apply confirmation');
@@ -450,6 +503,7 @@ describe('Assistant MCP session', () => {
       expect(productionToolNames.has('get_readiness_history' as never)).toBe(false);
       await expect(session.callTool('get_readiness_history' as never, {}))
         .rejects.toThrow('not available to the Assistant');
+
       for (const example of ASSISTANT_PROMPT_EXAMPLES) {
         expect(
           example.toolWorkflow.filter(toolName => !productionToolNames.has(
@@ -458,6 +512,7 @@ describe('Assistant MCP session', () => {
           `published Assistant example ${example.id} has an unavailable workflow`,
         ).toEqual([]);
       }
+
       for (const workflow of ASSISTANT_ANALYTICAL_PROMPT_WORKFLOWS) {
         expect(
           workflow.toolWorkflow.filter(toolName => !productionToolNames.has(
@@ -466,6 +521,7 @@ describe('Assistant MCP session', () => {
           `analytical Assistant workflow ${workflow.id} has an unavailable tool`,
         ).toEqual([]);
       }
+
       expect(session.tools.map(tool => tool.name)).not.toContain('get_route_geometry');
       expect(session.tools.map(tool => tool.name)).toContain('list_routes');
       expect(session.tools.map(tool => tool.name)).toContain('get_activity_chart_data');
@@ -476,11 +532,13 @@ describe('Assistant MCP session', () => {
       expect(session.tools.map(tool => tool.name)).toContain('list_activity_chart_metrics_v3');
       expect(session.tools.map(tool => tool.name)).toContain('get_activity_chart_data_v3');
       expect(session.tools.map(tool => tool.name)).not.toContain('get_activity_samples_v3');
+
       for (const name of ['get_activity_chart_data_v2', 'get_activity_chart_data_v3'] as const) {
         const input = session.tools.find(tool => tool.name === name)?.inputSchema;
         expect(input?.properties).not.toHaveProperty('includeLocation');
         expect(input?.properties).not.toHaveProperty('maxLocationPoints');
       }
+
       expect(session.tools.map(tool => tool.name)).not.toContain(
         'search_activities_near_location',
       );
@@ -496,11 +554,15 @@ describe('Assistant MCP session', () => {
       expect(session.instructions).toContain('select the first activity with jumpCount greater than zero');
       expect(session.tools.find(tool => tool.name === 'list_routes')?.description)
         .toContain('Bounds are redacted');
+
       const dailyReportSchema = session.tools
         .find(tool => tool.name === 'get_daily_report')?.inputSchema;
+
       expect(dailyReportSchema?.required).toContain('timeZone');
+
       const chartSchema = session.tools
         .find(tool => tool.name === 'get_activity_chart_data')?.inputSchema;
+
       expect(chartSchema?.properties).not.toHaveProperty('includeLocation');
       expect(chartSchema?.properties).not.toHaveProperty('maxLocationPoints');
     } finally {
@@ -511,10 +573,12 @@ describe('Assistant MCP session', () => {
   it('uses the MCP server in-process and exposes curated non-location tools plus route summaries', async () => {
     let capturedAuth: AuthenticatedMcpRequest | null = null;
     let capturedPublicBaseUrl = '';
+
     const session = await createAssistantMcpSession('user-1', 'https://beta.quantified-self.io', {
       createServer: (auth, publicBaseUrl) => {
         capturedAuth = auth;
         capturedPublicBaseUrl = publicBaseUrl;
+
         return createTestServer();
       },
     });
@@ -546,12 +610,14 @@ describe('Assistant MCP session', () => {
 
   it('adds only the activity-location scope and nearby activity tool after explicit consent', async () => {
     let capturedAuth: AuthenticatedMcpRequest | null = null;
+
     const session = await createAssistantMcpSession(
       'user-1',
       'https://quantified-self.io',
       {
         createServer: (auth) => {
           capturedAuth = auth;
+
           return createTestServer();
         },
       },
@@ -594,9 +660,11 @@ describe('Assistant MCP session', () => {
       expect(session.tools.find(
         tool => tool.name === 'search_activities_near_location',
       )?.description).toContain('Mapbox');
+
       const nearbySchema = session.tools.find(
         tool => tool.name === 'search_activities_near_location',
       )?.inputSchema;
+
       expect(nearbySchema).not.toHaveProperty('oneOf');
       expect(nearbySchema?.properties).toMatchObject({
         location: {
@@ -611,8 +679,10 @@ describe('Assistant MCP session', () => {
       expect(
         (nearbySchema?.properties as Record<string, unknown>)?.location,
       ).not.toHaveProperty('anyOf');
+
       const chartSchema = session.tools
         .find(tool => tool.name === 'get_activity_chart_data')?.inputSchema;
+
       expect(chartSchema?.properties).toHaveProperty('includeLocation');
       expect(chartSchema?.properties).toHaveProperty('maxLocationPoints');
       expect(session.tools.map(tool => tool.name)).not.toContain('get_route_geometry');
@@ -623,9 +693,13 @@ describe('Assistant MCP session', () => {
 
   it.each(['coordinate_free', 'precise_activity'] as const)('adds notes independently in a %s chat, without granting Health or route locations', async locationAccess => {
     let capturedAuth: AuthenticatedMcpRequest | null = null;
+
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
-      createServer: auth => { capturedAuth = auth; return createTestServer(); },
+      createServer: auth => { capturedAuth = auth;
+
+        return createTestServer(); },
     }, locationAccess, true);
+
     try {
       expect(session.tools.map(tool => tool.name)).toContain('query_timeline_notes');
       expect(capturedAuth!.scopes).toContain(MCP_OAUTH_SCOPES.TimelineNotesRead);
@@ -636,7 +710,9 @@ describe('Assistant MCP session', () => {
       expect(capturedAuth!.scopes.includes(MCP_OAUTH_SCOPES.ActivityLocationRead)).toBe(locationAccess === 'precise_activity');
       await expect(session.callTool('query_timeline_notes', {})).resolves.toMatchObject({ structuredContent: { source: 'query_timeline_notes' } });
     } finally { await session.close(); }
+
     const disabled = await createAssistantMcpSession('owner', 'https://quantified-self.io', { createServer: createTestServer }, locationAccess);
+
     try { await expect(disabled.callTool('query_timeline_notes', {})).rejects.toThrow('not available'); }
     finally { await disabled.close(); }
   });
@@ -648,6 +724,7 @@ describe('Assistant MCP session', () => {
         description: 'Only one tool.',
         inputSchema: z.object({}),
       }, async () => ({ content: [{ type: 'text', text: '{}' }] }));
+
       return server;
     };
 
@@ -678,6 +755,7 @@ describe('Assistant MCP session', () => {
     const session = await createAssistantMcpSession('user-1', 'https://quantified-self.io', {
       createServer: () => createTestServer({ errorTool: 'query_activities', errorCode: 'temporarily_unavailable' }),
     });
+
     try {
       await expect(session.callTool('query_activities', {})).rejects.toMatchObject({
         name: 'AssistantMcpToolFailure',
@@ -695,6 +773,7 @@ describe('Assistant MCP session', () => {
       const session = await createAssistantMcpSession('user-1', 'https://quantified-self.io', {
         createServer: () => createTestServer({ errorTool: 'preview_garmin_workout_replacement', errorCode }),
       }, 'coordinate_free', false, true, false, true, 'conversation');
+
       try {
         await expect(session.callTool('preview_garmin_workout_replacement', {})).rejects.toMatchObject({
           code: errorCode, retryable: false, guidance: ASSISTANT_GARMIN_REPLACEMENT_BLOCKED_GUIDANCE,
@@ -707,6 +786,7 @@ describe('Assistant MCP session', () => {
     const session = await createAssistantMcpSession('user-1', 'https://quantified-self.io', {
       createServer: () => createTestServer({ errorTool: 'preview_training_changes', errorCode: 'invalid_request' }),
     }, 'coordinate_free', false, true, false, true, 'conversation');
+
     try {
       await expect(session.callTool('preview_training_changes', {})).rejects.toMatchObject({
         code: 'invalid_request', retryable: true,
@@ -721,6 +801,7 @@ describe('Assistant MCP session', () => {
       createServer: () => createTestServer({ errorTool: 'preview_garmin_workout_replacement',
         errorCode: 'temporarily_unavailable' }),
     }, 'coordinate_free', false, true, false, true, 'conversation');
+
     try {
       await expect(session.callTool('preview_garmin_workout_replacement', {})).rejects.toMatchObject({
         name: 'AssistantMcpToolFailure', code: 'temporarily_unavailable', stage: 'tool_response',
@@ -730,6 +811,7 @@ describe('Assistant MCP session', () => {
 
   it('returns fixed corrective guidance for strict input rejection without retaining rejected arguments', async () => {
     const session = await createAssistantMcpSession('user-1', 'https://quantified-self.io');
+
     try {
       await expect(session.callTool('query_activities', { relativePeriod: 'today' })).rejects.toMatchObject({
         name: 'AssistantRecoverableMcpToolError',
@@ -744,11 +826,13 @@ describe('Assistant MCP session', () => {
 
   it('pages an all-history metric request through the unchanged MCP tool and merges it once', async () => {
     const queryInputs: Record<string, unknown>[] = [];
+
     const session = await createAssistantMcpSession('user-1', 'https://quantified-self.io', {
       createServer: () => createTestServer({
         metricQueryResponse: (input) => {
           queryInputs.push(input);
           const value = (queryInputs.length * 1_000) + 1_000;
+
           return {
             metric: {
               type: 'Distance',

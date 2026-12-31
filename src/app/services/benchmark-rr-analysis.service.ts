@@ -12,20 +12,26 @@ export class BenchmarkRRAnalysisService implements OnDestroy {
 
   analyze(input: BenchmarkRRAnalysisInput): Promise<RRAnalysis | null> {
     this.cancel();
+
     return new Promise((resolve, reject) => {
       if (!BrowserCompatibilityService.checkWorkerSupport()) {
         reject(new Error('This browser cannot calculate R–R charts. Summary statistics remain available.'));
+
         return;
       }
+
       try {
         const worker = new Worker(new URL('../workers/benchmark-rr.worker', import.meta.url), { type: 'module' });
         this.worker = worker;
         this.pendingReject = reject;
+
         const finish = (response: BenchmarkRRWorkerResponse) => {
           if (worker !== this.worker) return;
           this.release();
+
           if ('error' in response) reject(new Error(response.error)); else resolve(response.analysis);
         };
+
         worker.onmessage = (event: MessageEvent<BenchmarkRRWorkerResponse>) => finish(event.data);
         worker.onerror = () => finish({ error: 'R–R chart calculation failed. Please try again.' });
         worker.onmessageerror = () => finish({ error: 'R–R chart calculation failed. Please try again.' });

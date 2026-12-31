@@ -49,6 +49,7 @@ describe('Assistant workout review display', () => {
     review.after = structuredClone(review.before);
     review.after!.structure.nodes[0].steps[0].ending = { kind: 'distance', meters: 2000 };
     const target = review.after!.structure.nodes[0].steps[0].targets[0];
+
     if (target.kind !== 'power' || target.mode !== 'relative') throw new Error();
     target.minimumPercent = 90;
     target.reference.watts = 250.002;

@@ -31,6 +31,7 @@ describe('ActivityCalendarGridComponent', () => {
     const day = fixture.nativeElement.querySelector('[aria-label*="2 goals:"]') as HTMLElement;
     expect(day.querySelector('.activity-calendar-goal')?.textContent).toContain('+1');
     expect(day.querySelector('.activity-calendar-marker')).toBeTruthy();
+
     if (process.env.TRAINING_GOALS_QA_DIR) {
       const css = readdirSync('dist/browser').find(file => /^styles.*\.css$/.test(file))!;
       const styles = [...document.querySelectorAll('style')].map(style => style.textContent).join('\n');
@@ -65,6 +66,7 @@ describe('ActivityCalendarGridComponent', () => {
     const fixture = await renderGrid('month', false, [
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
     ]);
+
     const note: TimelineNote = { id: 'a'.repeat(64), category: 'travel', title: 'Trip', startDate: '2026-08-03', endDate: '2026-08-03', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note]));
     fixture.componentRef.setInput('calmMonth', true);
@@ -115,6 +117,7 @@ describe('ActivityCalendarGridComponent', () => {
     expect(button.textContent).toContain('Rest day');
     expect(button.querySelector('.activity-calendar-workout-preview--rest')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.activity-calendar-calm-legend-rest')).toBeTruthy();
+
     if (process.env.CALENDAR_REST_QA_DIR) writeFileSync(resolve(process.env.CALENDAR_REST_QA_DIR,
       `rest-day-grid-${compact ? 'dashboard' : 'route'}.html`), fixture.nativeElement.outerHTML);
     const entry = { workout: { ...createWorkout('Independent run', 'planned'), planId: null }, planName: null, color: 'gray' };
@@ -139,8 +142,10 @@ describe('ActivityCalendarGridComponent', () => {
       view: 'month', anchorDate: new Date(2026, 9, 1), startOfWeek: DaysOfTheWeek.Monday,
       locale: 'en-US', now: new Date(2026, 10, today ? 1 : 2),
     }));
+
     const note: TimelineNote = { id: 'c'.repeat(64), category: 'travel', title: 'Trip', startDate: date,
       endDate: date, timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note]));
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('dashboardDayContext', compact);
@@ -157,6 +162,7 @@ describe('ActivityCalendarGridComponent', () => {
     const selected = vi.fn(); fixture.componentInstance.daySelected.subscribe(selected); button.click();
     expect(selected).toHaveBeenCalledOnce();
     expect(selected.mock.calls[0][0].dateKey).toBe(date);
+
     if (process.env.CALENDAR_REST_QA_DIR) writeFileSync(resolve(process.env.CALENDAR_REST_QA_DIR,
       `rest-day-boundary-${compact ? 'dashboard' : 'route'}${today ? '-today' : ''}.html`), fixture.nativeElement.outerHTML);
   });
@@ -189,12 +195,14 @@ describe('ActivityCalendarGridComponent', () => {
   it('keeps plan titles in the Calendar month while preserving compact and other-view markers', async () => {
     const first = { workout: createWorkout('tempo', 'planned'), planName: 'Autumn build', color: 'purple' };
     const second = { workout: createWorkout('rest', 'skipped'), planName: null, color: 'gray' };
+
     const plannedWorkoutsByDate: PlannedWorkoutCalendarOverlay = {
       '2026-08-03': {
         entries: [first, second], visibleEntries: [first, second], overflowCount: 0,
         hasSkipped: true, ariaLabel: '1 planned workout, 1 skipped workout',
       },
     };
+
     const fixture = await renderGrid('month', false, [], DaysOfTheWeek.Monday, plannedWorkoutsByDate);
     fixture.componentRef.setInput('calmMonth', true);
     fixture.detectChanges();
@@ -262,6 +270,7 @@ describe('ActivityCalendarGridComponent', () => {
     const fixture = await renderGrid(view, false, [
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
     ]);
+
     const activityMarker = fixture.nativeElement.querySelector('.activity-calendar-marker') as HTMLElement;
     const originalMarkerStyle = activityMarker.getAttribute('style');
     const note: TimelineNote = { id: 'a'.repeat(64), category: 'travel', color: 'purple', title: 'Trip', startDate: '2026-08-03', endDate: '2026-08-03', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
@@ -270,8 +279,10 @@ describe('ActivityCalendarGridComponent', () => {
     const icon = () => fixture.nativeElement.querySelector('.activity-calendar-note-indicator') as HTMLElement;
     expect(icon().textContent).toBe('flight');
     expect(icon().style.color).toBe('rgb(158, 108, 236)');
+
     const colors = () => [...fixture.nativeElement.querySelectorAll('.activity-calendar-note-color')]
       .map((element: HTMLElement) => element.style.backgroundColor);
+
     expect(colors()).toEqual(['rgb(158, 108, 236)']);
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note, { ...note, id: 'b'.repeat(64), color: 'blue' }]));
     fixture.detectChanges();
@@ -285,11 +296,14 @@ describe('ActivityCalendarGridComponent', () => {
     const fixture = await renderGrid('month', false, [
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
     ]);
+
     const selected = vi.fn();
     fixture.componentInstance.daySelected.subscribe(selected);
     const buttons = fixture.debugElement.queryAll(By.css('.activity-calendar-day-button'));
+
     const activityDayIndex = fixture.componentInstance.model.months[0].days
       .findIndex(day => day.dateKey === '2026-08-03');
+
     const emptyDayIndex = fixture.componentInstance.model.months[0].days
       .findIndex(day => day.dateKey === '2026-08-04');
 
@@ -318,9 +332,11 @@ describe('ActivityCalendarGridComponent', () => {
         ariaLabel: '2 planned workouts, 1 skipped workout',
       },
     };
+
     const fixture = await renderGrid(view, compact, [
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
     ], DaysOfTheWeek.Monday, plannedWorkoutsByDate);
+
     fixture.componentRef.setInput('fillHeight', fillHeight); fixture.detectChanges();
     const plannedMarkers = fixture.nativeElement.querySelector('.planned-workout-markers');
     const activityMarkers = fixture.nativeElement.querySelectorAll('.activity-calendar-marker');
@@ -351,6 +367,7 @@ describe('ActivityCalendarGridComponent', () => {
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
       createEvent('ride-1', new Date(2026, 7, 3, 12), ActivityTypes.Cycling, 1800),
     ]);
+
     const stage = fixture.nativeElement.querySelector('.activity-calendar-marker-stage');
     const markers = [...stage.querySelectorAll('.activity-calendar-marker')] as HTMLElement[];
 
@@ -366,6 +383,7 @@ describe('ActivityCalendarGridComponent', () => {
     const fixture = await renderGrid('month', true, [
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
     ]);
+
     const grid = fixture.nativeElement.querySelector('.activity-calendar');
     expect(grid.classList).toContain('activity-calendar--fill-height');
     const markerStyle = fixture.nativeElement.querySelector('.activity-calendar-marker').getAttribute('style');
@@ -390,9 +408,11 @@ describe('ActivityCalendarGridComponent', () => {
     [2026, 7, DaysOfTheWeek.Sunday, 42],
   ])('shows only occupied weeks in compact tiles and pickers for %i/%i, week start %i', async (year, month, startOfWeek, count) => {
     const fixture = await renderGrid('month', true, []);
+
     const model = buildActivityCalendarViewModel([], {
       view: 'month', anchorDate: new Date(year, month, 1), startOfWeek, now: new Date(year, month, 1),
     });
+
     fixture.componentRef.setInput('model', model);
     fixture.componentRef.setInput('hideOutsideDays', true);
     fixture.componentRef.setInput('fillHeight', false);
@@ -490,8 +510,10 @@ describe('ActivityCalendarGridComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-grid/activity-calendar-grid.component.scss'),
       'utf8',
     );
+
     const numberRule = styles.match(/\.activity-calendar-day-number\s*\{([^}]*)\}/)?.[1];
     const todayRule = styles.match(/\.activity-calendar-day--today \.activity-calendar-day-number\s*\{([^}]*)\}/)?.[1];
+
     const todayNumberValueRule = styles.match(
       /\.activity-calendar-day--today \.activity-calendar-day-number-value\s*\{([^}]*)\}/,
     )?.[1];
@@ -510,6 +532,7 @@ describe('ActivityCalendarGridComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-grid/activity-calendar-grid.component.scss'),
       'utf8',
     );
+
     const compactNumberRule = styles.match(
       /\.activity-calendar--year \.activity-calendar-day-number,\s*\.activity-calendar--compact \.activity-calendar-day-number\s*\{([^}]*)\}/,
     )?.[1];
@@ -524,6 +547,7 @@ describe('ActivityCalendarGridComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-grid/activity-calendar-grid.component.scss'),
       'utf8',
     );
+
     const overflowRule = styles.match(
       /\.activity-calendar--year \.activity-calendar-marker-overflow,\s*\.activity-calendar--compact \.activity-calendar-marker-overflow\s*\{([^}]*)\}/,
     )?.[1];
@@ -540,6 +564,7 @@ describe('ActivityCalendarGridComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-grid/activity-calendar-grid.component.scss'),
       'utf8',
     );
+
     const compactStageRule = styles.match(
       /\.activity-calendar--compact \.activity-calendar-marker-stage\s*\{([^}]*)\}/,
     )?.[1];
@@ -553,6 +578,7 @@ describe('ActivityCalendarGridComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-grid/activity-calendar-grid.component.scss'),
       'utf8',
     );
+
     expect(styles).not.toContain('@media (max-width: 860px)');
     expect(styles).toMatch(
       /\.activity-calendar--fill-height \.activity-calendar-days\s*\{[^}]*min-height:\s*0;[^}]*grid-auto-rows:\s*minmax\(0, 1fr\);/s,
@@ -593,8 +619,10 @@ async function renderGrid(
         },
       }],
     }).compileComponents();
+
     return TestBed.createComponent(ActivityCalendarGridComponent);
   });
+
   fixture.componentRef.setInput('model', buildActivityCalendarViewModel(events, {
     view,
     anchorDate: new Date(2026, 7, 3),
@@ -605,6 +633,7 @@ async function renderGrid(
   fixture.componentRef.setInput('compact', compact);
   fixture.componentRef.setInput('plannedWorkoutsByDate', plannedWorkoutsByDate);
   fixture.detectChanges();
+
   return fixture;
 }
 

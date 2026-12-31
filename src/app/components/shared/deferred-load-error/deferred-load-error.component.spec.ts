@@ -22,6 +22,7 @@ describe('deferred-load recovery', () => {
   function render(area: DeferredLoadArea = 'navigation') {
     const fixture = TestBed.createComponent(DeferredLoadErrorComponent);
     fixture.componentRef.setInput('area', area); fixture.detectChanges();
+
     return fixture;
   }
 

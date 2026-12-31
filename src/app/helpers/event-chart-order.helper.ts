@@ -121,9 +121,11 @@ export function applyEventChartCanonicalOrderOverride(dataTypes: string[]): stri
   PRIORITY_GROUPS.forEach((group) => {
     for (let index = 0; index < remaining.length; index += 1) {
       const dataType = remaining[index];
+
       if (!group.has(dataType)) {
         continue;
       }
+
       prioritized.push(dataType);
       remaining.splice(index, 1);
       index -= 1;

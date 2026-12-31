@@ -60,9 +60,11 @@ export class AppThemeService implements OnDestroy {
     this.userSubscription = this.authService.user$.subscribe(user => {
       if (!user || this.user?.uid !== user.uid) this.themeWrites = undefined;
       this.user = user;
+
       // Preserve the most recent local selection while this account's writes settle.
       if (this.themeWrites) return;
       const userPreference = this.getThemePreferenceFromUser(user);
+
       if (!userPreference) {
         return;
       }
@@ -80,6 +82,7 @@ export class AppThemeService implements OnDestroy {
 
     if (storedPreference) {
       this.applyThemePreference(storedPreference, false, true);
+
       return;
     }
 
@@ -97,6 +100,7 @@ export class AppThemeService implements OnDestroy {
 
   private persistTheme(user: User, preference: AppThemePreference, previous: AppThemePreference): Promise<void> {
     const queue = this.themeWrites ??= { confirmed: previous };
+
     const persist = async () => {
       if (this.themeWrites !== queue) return;
       await this.userService.updateUserProperties(user, {
@@ -109,17 +113,21 @@ export class AppThemeService implements OnDestroy {
       });
       queue.confirmed = preference;
     };
+
     const write = (queue.latest ? queue.latest.catch(() => {}).then(persist) : persist())
       .catch(error => {
         if (this.themeWrites === queue && queue.latest === write) {
           this.applyThemePreference(queue.confirmed);
         }
+
         throw error;
       })
       .finally(() => {
         if (this.themeWrites === queue && queue.latest === write) this.themeWrites = undefined;
       });
+
     queue.latest = write;
+
     return write;
   }
 
@@ -169,11 +177,13 @@ export class AppThemeService implements OnDestroy {
 
   private getThemePreferenceFromUser(user: User | null): AppThemePreference | null {
     const userPreference = (user?.settings?.appSettings as { themePreference?: unknown } | undefined)?.themePreference;
+
     if (isAppThemePreference(userPreference)) {
       return userPreference;
     }
 
     const userTheme = user?.settings?.appSettings?.theme;
+
     if (isAppThemePreference(userTheme)) {
       return userTheme;
     }
@@ -183,6 +193,7 @@ export class AppThemeService implements OnDestroy {
 
   private hasExplicitUserThemePreference(user: User | null): boolean {
     const userPreference = (user?.settings?.appSettings as { themePreference?: unknown } | undefined)?.themePreference;
+
     return isAppThemePreference(userPreference);
   }
 
@@ -246,6 +257,7 @@ export class AppThemeService implements OnDestroy {
     } else {
       this.applyThemeState(resolvedTheme, true);
     }
+
     if (this.user) await this.persistTheme(this.user, themePreference, currentPreference);
   }
 
@@ -262,6 +274,7 @@ export class AppThemeService implements OnDestroy {
 
     if (origin instanceof HTMLElement) {
       const rect = origin.getBoundingClientRect();
+
       return {
         x: rect.left + (rect.width / 2),
         y: rect.top + (rect.height / 2),
@@ -282,6 +295,7 @@ export class AppThemeService implements OnDestroy {
     if (this.userSubscription) {
       this.userSubscription.unsubscribe();
     }
+
     if (this.mediaQueryList) {
       this.mediaQueryList.removeEventListener('change', this.systemThemeListener);
     }

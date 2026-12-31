@@ -17,13 +17,16 @@ export class MarkdownPipe implements PipeTransform {
         // Native dynamic imports are not automatically tracked by SSR stability.
         // Keep the lazy parser, but wait for its HTML before serializing the page.
         const finishTask = this.pendingTasks.add();
+
         try {
             // Lazy load marked only when needed
             const { marked } = await import('marked');
             const html = await marked.parse(value);
+
             return this.sanitizer.bypassSecurityTrustHtml(html as string);
         } catch (error) {
             this.logger.error('Error parsing markdown', error);
+
             return value;
         } finally {
             finishTask();

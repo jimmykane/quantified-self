@@ -182,13 +182,16 @@ export class CalendarPageComponent {
     switchMap(({ user, bounded, window: queryWindow }) => {
       if (!user?.uid) return of({ status: 'ready', events: [] } as CalendarEventsState);
       const startedAt = Date.now();
+
       const events$ = bounded ? this.calendarService.watchSummaryEvents(user, queryWindow)
         : this.calendarService.watchEvents(user, queryWindow).pipe(map(events => ({ events, complete: true })));
+
       return events$.pipe(
         map(result => ({ status: 'ready', ...result }) as CalendarEventsState),
         startWith({ status: 'loading', events: [] } as CalendarEventsState),
         catchError((error: unknown) => {
           this.logReadFailure('activities', error, startedAt, bounded);
+
           return of({ status: 'error', events: [] } as CalendarEventsState);
         }),
       );
@@ -202,8 +205,10 @@ export class CalendarPageComponent {
     switchMap(({ uid, window }) => {
       if (!uid) return of({ status: 'ready', schedule: null } as CalendarPlansState);
       const startedAt = Date.now();
+
       const schedule$ = this.plansService.watchCalendarSchedule(uid, formatActivityCalendarDateParam(new Date(window.startMs)),
         formatActivityCalendarDateParam(new Date(window.endExclusiveMs - 1)));
+
       return schedule$.pipe(
         map(schedule => schedule.restoreUnavailable
           ? ({ status: 'error', schedule: null, restoreInProgress: true } as CalendarPlansState)
@@ -211,6 +216,7 @@ export class CalendarPageComponent {
         startWith({ status: 'loading', schedule: null } as CalendarPlansState),
         catchError((error: unknown) => {
           this.logReadFailure('planned-workouts', error, startedAt, true);
+
           return of({ status: 'error', schedule: null } as CalendarPlansState);
         }),
       );
@@ -226,15 +232,19 @@ export class CalendarPageComponent {
       && a.status === b.status && JSON.stringify(a.ids) === JSON.stringify(b.ids)),
     switchMap(({ uid, bounded, reload, status, ids }) => {
       const context = JSON.stringify([uid, bounded, reload, ids]);
+
       if (!uid) return of({ status: 'ready', data: [], complete: true, context } as CalendarCompletionState);
+
       if (bounded && status !== 'ready') return of({ status, data: [], complete: false, context } as CalendarCompletionState);
       const startedAt = Date.now();
       const links$ = bounded ? this.plansService.watchWorkoutCompletionsForWorkouts(uid, ids) : this.plansService.watchWorkoutCompletions(uid);
+
       return links$.pipe(
         map(data => ({ status: 'ready', data, complete: true, context } as CalendarCompletionState)),
         startWith({ status: 'loading', data: [], complete: false, context } as CalendarCompletionState),
         catchError((error: unknown) => {
           this.logReadFailure('workout-completions', error, startedAt, bounded);
+
           return of({ status: 'error', data: [], complete: false, context } as CalendarCompletionState);
         }),
       );
@@ -245,8 +255,10 @@ export class CalendarPageComponent {
   readonly workoutCompletions = computed(() => this.currentCompletions().data);
   readonly prescriptionSummary = computed(() => {
     const period = this.routeState().view === 'month' ? 'month' : 'week';
+
     const window = resolveActivityCalendarPrimaryRange(period, this.routeState().anchorDate,
       this.currentUser()?.settings?.unitSettings?.startOfTheWeek);
+
     return buildCalendarPeriodSummary({ period, window, startLocalDate: formatActivityCalendarDateParam(new Date(window.startMs)),
       endLocalDate: formatActivityCalendarDateParam(new Date(window.endExclusiveMs - 1)),
       events: { status: this.eventState().status, data: this.eventState().events, complete: this.eventState().complete !== false },
@@ -265,14 +277,17 @@ export class CalendarPageComponent {
   readonly plannedWorkoutsComplete = computed(() => this.plansState().status === 'ready' && this.plansState().schedule?.workoutsComplete !== false);
   readonly planPhasesByDate = computed(() => {
     const schedule = this.plansState().schedule;
+
     return this.hasTrainingPlanningUIAccess() && this.plansState().status === 'ready' && schedule
       ? buildCalendarPlanPhases(schedule.plans, schedule.state.activePlanId) : {};
   });
   readonly plannedWorkoutsByDate = computed<PlannedWorkoutCalendarOverlay>(() => {
     const schedule = this.plansState().schedule;
+
     if (!this.hasTrainingPlanningUIAccess() || !schedule) return {};
     const workouts = selectCalendarVisibleScheduledWorkouts(schedule);
     const coverage = resolveCalendarCompletionCoverage(workouts, this.currentCompletions());
+
     return buildPlannedWorkoutCalendarOverlay(
       workouts,
       schedule.plans,
@@ -284,6 +299,7 @@ export class CalendarPageComponent {
   });
   readonly calendarModel = computed(() => {
     const state = this.routeState();
+
     return buildActivityCalendarViewModel(this.eventState().events, {
       view: state.view,
       anchorDate: state.anchorDate,
@@ -308,6 +324,7 @@ export class CalendarPageComponent {
   readonly notesByDate = computed(() => {
     const workspace = this.notesWorkspace();
     const notes = this.currentUser()?.uid === workspace?.service.uid() ? workspace?.context().notes ?? [] : [];
+
     return calendarTimelineNotesByDate(this.calendarModel(), notes, this.today().getTime(), this.selectedDay());
   });
   readonly periodSummaryMetrics = computed<ActivityCalendarSummaryMetric[]>(() => formatActivityCalendarSummaryMetrics(
@@ -329,6 +346,7 @@ export class CalendarPageComponent {
   private readonly goalProgressInvalidation = effect(() => {
     const events = this.eventState();
     const uid = this.goalOwner();
+
     if (uid && events.status === 'ready') this.goalsService.invalidateProgress(uid);
   });
   readonly hasError = computed(() => this.eventState().status === 'error');
@@ -352,12 +370,15 @@ export class CalendarPageComponent {
     const view = normalizeActivityCalendarView(this.calendarReturnParams().view);
     const date = this.routeState().selectedDate;
     const savedAnchor = this.calendarReturnParams().anchor;
+
     if (!savedAnchor) return { view, date: formatActivityCalendarDateParam(date) };
     const anchor = parseActivityCalendarDate(savedAnchor, date);
     const window = resolveActivityCalendarVisibleWindow(view, anchor, this.currentUser()?.settings?.unitSettings?.startOfTheWeek);
+
     // Adjacent-day navigation may leave the original grid; keep the returned day visible.
     const visibleAnchor = date.getTime() >= window.startMs && date.getTime() < window.endExclusiveMs
       ? anchor : resolveActivityCalendarViewAnchor(view, date, this.today());
+
     return { view, date: formatActivityCalendarDateParam(date), anchor: formatActivityCalendarDateParam(visibleAnchor) };
   });
   readonly dayBackNavigation = computed(() => this.openedFromDashboard()
@@ -365,6 +386,7 @@ export class CalendarPageComponent {
     : { route: ['/calendar'], query: this.calendarBackQuery(), label: 'Calendar', ariaLabel: 'Back to calendar for this day' });
   readonly selectedDay = computed(() => {
     const dateKey = formatActivityCalendarDateParam(this.routeState().selectedDate);
+
     return this.calendarModel().months.flatMap(month => month.days)
       .find(day => day.dateKey === dateKey)
       ?? buildActivityCalendarSelectedDay(this.eventState().events, this.routeState().selectedDate, this.locale, this.today(), this.activitiesComplete());
@@ -375,6 +397,7 @@ export class CalendarPageComponent {
   }));
   private readonly trainingImpactSource = computed(() => {
     const uid = this.currentUser()?.uid;
+
     return uid
       ? this.trainingImpact.watch(uid, this.selectedDay()?.events ?? [])
       : of({ status: 'private', formPoints: null } as TrainingImpactSnapshotState);
@@ -388,7 +411,9 @@ export class CalendarPageComponent {
   readonly selectedDayData = computed<CalendarDayDetailsData | null>(() => {
     const day = this.selectedDay();
     const user = this.currentUser();
+
     if (!day || !user?.uid) return null;
+
     return {
       day, userId: user.uid, locale: this.locale,
       calendarReturn: { view: this.routeState().view, anchor: formatActivityCalendarDateParam(this.routeState().anchorDate) },
@@ -398,7 +423,9 @@ export class CalendarPageComponent {
       timelineNotes: this.selectedDayNotes,
       timelineNotesStatusSource: () => {
         const workspace = this.notesWorkspace();
+
         if (!workspace || workspace.service.uid() !== user.uid || workspace.loading()) return 'loading';
+
         return workspace.error() ? 'error' : 'ready';
       },
       activities: this.selectedDayActivities,
@@ -411,6 +438,7 @@ export class CalendarPageComponent {
   });
   private readonly restoreDayDetailsEffect = effect(() => {
     const restoration = this.dayDetailsNavigation.restorationFor(this.router.url);
+
     if (!restoration || this.eventState().status !== 'ready') {
       return;
     }
@@ -418,28 +446,36 @@ export class CalendarPageComponent {
     const day = this.calendarModel().months
       .flatMap(month => month.days)
       .find(candidate => candidate.dateKey === restoration.dateKey);
+
     if (restoration.deletedEventId && day?.events.some(event => event.getID() === restoration.deletedEventId)) {
       return;
     }
+
     if (!this.dayDetailsNavigation.consumeRestoration(restoration)) {
       return;
     }
+
     if (day && this.selectedDay()?.dateKey !== day.dateKey) this.openDay(day, false);
   });
   private readonly openDuplicatedDayEffect = effect(() => {
     const uid = this.currentUser()?.uid;
+
     if (!uid) return;
     const dateKey = this.dayDetailsNavigation.workoutDestinationFor(uid);
+
     if (!dateKey || formatActivityCalendarDateParam(this.routeState().selectedDate) !== dateKey
       || this.eventState().status === 'loading') return;
+
     const day = this.calendarModel().months.flatMap(month => month.days)
       .find(candidate => candidate.dateKey === dateKey);
+
     if (day) this.dayDetailsNavigation.consumeWorkoutDestination(uid, dateKey);
   });
   private readonly canonicalDayRouteEffect = effect(() => {
     if (!this.isDayRoute) return;
     const routeDate = this.dayRouteDateParam();
     const canonicalDate = formatActivityCalendarDateParam(parseActivityCalendarDate(routeDate));
+
     if (routeDate !== canonicalDate) {
       this.navigateToDay(canonicalDate, true);
     }
@@ -458,9 +494,11 @@ export class CalendarPageComponent {
 
   selectView(value: unknown): void {
     const view = normalizeActivityCalendarView(value, this.routeState().view);
+
     if (view === this.routeState().view) {
       return;
     }
+
     this.haptics.selection();
     this.navigateToState({ ...this.routeState(), view,
       anchorDate: resolveActivityCalendarViewAnchor(view, this.routeState().selectedDate, this.today()) });
@@ -468,10 +506,13 @@ export class CalendarPageComponent {
 
   navigatePeriod(direction: -1 | 1): void {
     const state = this.routeState();
+
     if (this.isDayRoute) {
       this.navigateToState({ ...state, anchorDate: navigateActivityCalendarDay(state.anchorDate, direction) });
+
       return;
     }
+
     this.navigateToState(navigateActivityCalendarPeriod(state, direction));
   }
 
@@ -485,8 +526,10 @@ export class CalendarPageComponent {
 
   openDay(day: ActivityCalendarDayViewModel, revealDay = true): void {
     const state = this.routeState();
+
     const isNarrowYear = revealDay && state.view === 'year'
       && this.elementRef.nativeElement.ownerDocument.defaultView?.matchMedia?.('(max-width: 900px)')?.matches;
+
     if (!this.currentUser()?.uid || (!isNarrowYear
       && this.selectedDay()?.dateKey === day.dateKey && this.explicitDateParam() === day.dateKey)) return;
     this.navigateToState({ ...state, view: isNarrowYear ? 'month' : state.view,
@@ -495,6 +538,7 @@ export class CalendarPageComponent {
 
   selectDayNote(noteId: string): void {
     const note = this.selectedDayNotes().find(candidate => candidate.id === noteId);
+
     if (note && this.currentUser()?.uid === this.notesWorkspace()?.service.uid()) {
       this.notesWorkspace()?.context().select([note]);
     }
@@ -513,20 +557,26 @@ export class CalendarPageComponent {
   private navigateToState(state: ActivityCalendarRouteState, revealDay = false): void {
     if (this.isDayRoute) {
       this.navigateToDay(formatActivityCalendarDateParam(state.anchorDate));
+
       return;
     }
+
     const viewChanged = state.view !== this.routeState().view;
     const scrollPosition = this.viewportScroller.getScrollPosition();
     const targetDate = formatActivityCalendarDateParam(state.selectedDate);
     this.pendingScrollRestore?.unsubscribe();
+
     // The app router scrolls to the top after query-only navigation. Restore the
     // current position after its Scroll event so selecting a day stays in context.
     const scrollRestore = this.router.events.pipe(
       filter((event): event is Scroll => {
         if (!(event instanceof Scroll)) return false;
+
         const url = 'urlAfterRedirects' in event.routerEvent
           ? event.routerEvent.urlAfterRedirects : event.routerEvent.url;
+
         const params = this.router.parseUrl(url).queryParamMap;
+
         return params.get('view') === state.view && params.get('date') === targetDate
           && params.get('anchor') === formatActivityCalendarDateParam(state.anchorDate);
       }),
@@ -534,15 +584,19 @@ export class CalendarPageComponent {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(event => {
       if (this.pendingScrollRestore === scrollRestore) this.pendingScrollRestore = null;
+
       if (event.position) return; // Browser Back already restores its saved position.
       Promise.resolve().then(() => {
         if (this.destroyRef.destroyed) return;
+
         if (!viewChanged) this.viewportScroller.scrollToPosition(scrollPosition);
+
         if (revealDay) requestAnimationFrame(() => {
           if (!this.destroyRef.destroyed) revealCalendarDayContext(this.elementRef.nativeElement);
         });
       });
     });
+
     this.pendingScrollRestore = scrollRestore;
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -580,6 +634,7 @@ export class CalendarPageComponent {
       elapsedMs: Math.max(0, Date.now() - startedAt),
       online: typeof navigator === 'undefined' ? null : navigator.onLine,
     };
+
     // Pass only fixed labels and operational state, never the original error or calendar query/records.
     this.logger.error('[CalendarPage] Data read failed.', details);
     this.logger.captureMessage('Calendar data read failed', {
@@ -599,19 +654,23 @@ export class CalendarPageComponent {
   private navigateToDay(dateKey: string, replaceUrl = false): void {
     const route = ['/calendar/day', dateKey];
     const returnParams = this.calendarReturnParams();
+
     const origin = this.openedFromDashboard() || returnParams.view || returnParams.anchor ? {
       ...(this.openedFromDashboard() ? { from: 'dashboard' } : {}),
       ...(this.openedFromDashboard() && returnParams.surface === 'today-sheet' ? { calendarSurface: 'today-sheet' } : {}),
       ...(returnParams.view ? { calendarView: normalizeActivityCalendarView(returnParams.view) } : {}),
       ...(returnParams.anchor ? { calendarAnchor: formatActivityCalendarDateParam(parseActivityCalendarDate(returnParams.anchor)) } : {}),
     } : null;
+
     if (origin || replaceUrl) {
       void this.router.navigate(route, {
         ...(origin ? { queryParams: origin } : {}),
         ...(replaceUrl ? { replaceUrl: true } : {}),
       });
+
       return;
     }
+
     void this.router.navigate(route);
   }
 }

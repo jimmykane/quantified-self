@@ -59,6 +59,7 @@ describe('shared Training sport registry', () => {
   it('discovers the final four groups with existing Material icons and benchmark capability', () => {
     const groups = [['performance-sports', 'workspace_premium'], ['outdoor-adventures', 'hiking'],
       ['aerial-sports', 'paragliding'], ['motorized-activities', 'directions_car']] as const;
+
     groups.forEach(([id, icon]) => {
       const definition = getTrainingSportDefinition(id);
       expect(definition?.selectionAvailability).toBe('recorded');
@@ -340,6 +341,7 @@ describe('shared Training sport registry', () => {
       ['combat-martial-arts', 'fitness_center'], ['dance', 'fitness_center'],
       ['team-sports', 'sports_basketball'], ['racket-sports', 'sports_tennis'],
     ] as const;
+
     expectedIcons.forEach(([id, icon]) => {
       const definition = getTrainingSportDefinition(id);
       expect(definition?.selectionAvailability).toBe('recorded');

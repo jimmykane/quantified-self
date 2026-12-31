@@ -22,11 +22,14 @@ describe('ActivitySyncRouteControlComponent', () => {
     updateActivitySyncRouteSettings: vi.fn(),
     backfillActivitySyncRouteForCurrentUser: vi.fn(),
   };
+
   const analyticsService = {
     logActivitySyncRouteToggle: vi.fn(),
     logActivitySyncRouteBackfill: vi.fn(),
   };
+
   const snackBar = { open: vi.fn() };
+
   const hapticsService = {
     selection: vi.fn(),
     success: vi.fn(),

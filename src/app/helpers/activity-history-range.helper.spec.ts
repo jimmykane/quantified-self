@@ -24,8 +24,10 @@ describe('manual activity history ranges', () => {
   });
   it.each(['Europe/Helsinki', 'America/Los_Angeles', 'Pacific/Kiritimati'])('preserves inclusive local days around DST in %s', zone => {
     const previous = process.env.TZ;
+
     try {
       process.env.TZ = zone;
+
       for (const now of [new Date(2026, 2, 29, 0, 30), new Date(2026, 9, 25, 23, 30)]) {
         const result = activityHistoryRange(ServiceNames.SuuntoApp, '30_days', now);
         expect(dayjs(result.startDate).format('YYYY-MM-DD')).toBe(dayjs(now).subtract(29, 'day').format('YYYY-MM-DD'));

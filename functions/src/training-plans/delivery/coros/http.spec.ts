@@ -41,6 +41,7 @@ describe('COROS Training HTTP client', () => {
   it('keeps a lost response uncertain', async () => {
     const client = createCorosTrainingClient(async () => ({ accessToken: 'token', account: 'account' }),
       vi.fn().mockRejectedValue(new Error('network')));
+
     await expect(client({ path: '/coros/tp/workout/deleteById', workoutIds: '[1]' }, async () => {}))
       .rejects.toMatchObject({ kind: 'uncertain', rejected: false });
   });
@@ -55,9 +56,11 @@ describe('COROS Training HTTP client', () => {
 
   it('classifies authority failures as rejected before any provider request', async () => {
     const fetcher = vi.fn();
+
     const client = createCorosTrainingClient(async () => {
       throw new TrainingDeliveryTransportError('auth');
     }, fetcher);
+
     await expect(client({ path: '/coros/tp/list/push', data: '{}' }, async () => {}))
       .rejects.toMatchObject({ kind: 'auth', rejected: true, diagnostics: { failurePhase: 'request' } });
     expect(fetcher).not.toHaveBeenCalled();

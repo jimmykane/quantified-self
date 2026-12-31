@@ -11,6 +11,7 @@ describe('TrainingMetricGridComponent', () => {
       imports: [TrainingMetricGridComponent],
       providers: [{ provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } }],
     }).compileComponents();
+
     return TestBed.createComponent(TrainingMetricGridComponent);
   }
 

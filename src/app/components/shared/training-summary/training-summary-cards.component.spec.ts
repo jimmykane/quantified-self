@@ -65,6 +65,7 @@ describe('TrainingSummaryCardsComponent', () => {
   it('can neutralize the state caption without changing metrics or the input model', () => {
     const cards = [{ id: 'state', kind: 'state', label: 'State', valueText: 'Fresh', captionText: 'Ready to train' },
       { id: 'time', label: 'Training time', valueText: '12h', captionText: '18% less than usual' }];
+
     fixture.componentRef.setInput('cards', cards);
     fixture.componentRef.setInput('stateCaptionOverride', 'Low training load'); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Fresh');

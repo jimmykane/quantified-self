@@ -9,31 +9,40 @@ import { AppWindowService } from './app.window.service';
 import { AppNotificationInvitationService } from './app.notification-invitation.service';
 
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
   doc: vi.fn((_db, path) => ({ path })), onSnapshot: vi.fn(), runTransaction: vi.fn() }));
+
 const flush = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };
 let owner, auth, owners, settings, accountExists, transaction, listeners, errors, stops;
+
 function setup(platform = 'browser') {
   TestBed.configureTestingModule({ providers: [AppNotificationInvitationService,
     { provide: PLATFORM_ID, useValue: platform }, { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: APP_STORAGE, useValue: localStorage }, { provide: AppWindowService, useValue: { windowRef: window } },
   ] });
+
   return TestBed.inject(AppNotificationInvitationService);
 }
+
 function publish(value = settings, metadata = { fromCache: false, hasPendingWrites: false }, index = listeners.length - 1) {
   listeners[index]({ data: () => value, metadata });
 }
+
 beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear(); listeners = []; errors = []; stops = []; settings = {}; accountExists = true;
   owner = { uid: 'owner', getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }) };
   auth = { currentUser: owner }; owners = new BehaviorSubject(owner); vi.mocked(user).mockReturnValue(owners);
   vi.mocked(onSnapshot).mockImplementation((_ref, _options, next, error) => {
-    const stop = vi.fn(); stops.push(stop); listeners.push(next); errors.push(error); return stop;
+    const stop = vi.fn(); stops.push(stop); listeners.push(next); errors.push(error);
+
+    return stop;
   });
   transaction = { get: vi.fn(async ref => ({ exists: () => accountExists,
     data: () => ref.path.endsWith('/config/settings') ? settings : {} })), set: vi.fn() };
   vi.mocked(runTransaction).mockImplementation(async (_db, fn) => fn(transaction));
 });
+
 afterEach(() => TestBed.resetTestingModule());
 
 describe('account notification invitation preferences', () => {
@@ -149,13 +158,17 @@ describe('account notification invitation preferences', () => {
     let verify!: (value: { claims: object }) => void;
     owner.getIdTokenResult.mockReturnValue(new Promise(resolve => { verify = resolve; }));
     const service = setup(); service.recordDeviceChoice('owner', 'disabled');
+
     if (state === 'signed out') { auth.currentUser = null; owners.next(null); }
+
     verify({ claims: state === 'impersonating' ? { impersonatedBy: 'admin' } : {} }); await flush();
     expect(runTransaction).not.toHaveBeenCalled();
   });
   it('rejects a changed account before committing a pending choice', async () => {
     const service = setup(); await flush(); publish();
-    transaction.get.mockImplementation(async () => { auth.currentUser = null; return { exists: () => true, data: () => ({}) }; });
+    transaction.get.mockImplementation(async () => { auth.currentUser = null;
+
+      return { exists: () => true, data: () => ({}) }; });
     expect(await service.choose('dismissed')).toBe(false); expect(transaction.set).not.toHaveBeenCalled();
   });
   it('does not create preferences for a deleted account', async () => {
@@ -166,7 +179,9 @@ describe('account notification invitation preferences', () => {
     const service = setup(); await flush(); publish();
     let finish!: () => void;
     vi.mocked(runTransaction).mockImplementationOnce(async (_db, fn) => {
-      await new Promise<void>(resolve => { finish = resolve; }); return fn(transaction);
+      await new Promise<void>(resolve => { finish = resolve; });
+
+      return fn(transaction);
     });
     const snoozing = service.choose('snoozed');
     service.recordDeviceChoice('owner', 'disabled'); await flush();

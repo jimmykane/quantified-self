@@ -35,6 +35,7 @@ const HEALTH_METRIC_IDS_IN_ORDER = Object.values(HEALTH_METRIC_IDS) as HealthMet
 function healthMetric(metricId: HealthMetricId): HealthMetricValue {
     const definition = HEALTH_METRIC_CATALOG[metricId];
     const value = definition.valueType === 'category' ? 'rest' : 42;
+
     return {
         kind: 'value',
         metricId,
@@ -103,6 +104,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
     it('uses every canonical Health data class for display values and units', () => {
         for (const metricId of HEALTH_METRIC_IDS_IN_ORDER) {
             const definition = HEALTH_METRIC_CATALOG[metricId];
+
             const display = formatCanonicalHealthMetricSportsLibValue(
                 metricId,
                 definition.valueType === 'category' ? 'rest' : 42,
@@ -156,6 +158,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             ...encoded,
             canonical: undefined,
         };
+
         expect((decodeHealthMetricSportsLibData(newOnly) as HealthMetricValue).canonical).toEqual(legacy.canonical);
     });
 
@@ -164,6 +167,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             ...healthMetric(HEALTH_METRIC_IDS.BodyWeight),
             canonical: { value: 80, unit: 'kg' },
         } as HealthMetricValue;
+
         const encoded = encodeHealthMetricSportsLibData(metric) as HealthMetricValue;
         expect(encoded.sportsLibData?.metrics.value).toEqual({ Weight: 80 });
         expect(formatCanonicalHealthMetricSportsLibValue(
@@ -181,6 +185,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
                 canonical: { value: 10_000, unit: HEALTH_METRIC_CATALOG.steps.canonicalUnit },
             },
         };
+
         const encoded = encodeHealthMetricSportsLibData(legacy) as HealthMetricValue;
 
         expect(encoded.sportsLibData?.metrics.goal).toEqual({ Steps: 10_000 });
@@ -196,6 +201,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             normalizationStatus: HEALTH_NORMALIZATION_STATUSES.NativeOnly,
             canonical: null,
         };
+
         expect(encodeHealthMetricSportsLibData(nativeOnly)).toBe(nativeOnly);
     });
 
@@ -229,15 +235,18 @@ describe('Sports Lib Health and sleep storage codec', () => {
             ...healthMetric(HEALTH_METRIC_IDS.Steps),
             sportsLibData,
         } as unknown as HealthMetricValue;
+
         expect(() => decodeHealthMetricSportsLibData(value)).toThrow(SportsLibDataValidationError);
     });
 
     it('rejects a conflict between Sports Lib JSON and the rollback-safe legacy scalar', () => {
         const encoded = encodeHealthMetricSportsLibData(healthMetric(HEALTH_METRIC_IDS.Steps)) as HealthMetricValue;
+
         const conflicting = {
             ...encoded,
             canonical: { ...encoded.canonical!, value: 41 },
         };
+
         expect(() => decodeHealthMetricSportsLibData(conflicting)).toThrow(/conflicts with its legacy scalar/);
     });
 
@@ -246,6 +255,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             ...healthMetric(HEALTH_METRIC_IDS.Steps),
             goal: { canonical: { value: 10_000, unit: HEALTH_METRIC_CATALOG.steps.canonicalUnit } },
         };
+
         const encoded = encodeHealthMetricSportsLibData(legacy) as HealthMetricValue;
         delete encoded.sportsLibData?.metrics.goal;
 
@@ -258,11 +268,13 @@ describe('Sports Lib Health and sleep storage codec', () => {
         const storedMetricFields = Object.keys(encoded.sportsLibData?.metrics || {}).sort();
 
         expect(storedMetricFields).toEqual(Object.values(SLEEP_SPORTS_LIB_METRIC_FIELDS).sort());
+
         for (const field of Object.values(SLEEP_SPORTS_LIB_METRIC_FIELDS)) {
             expect(Object.keys(encoded.sportsLibData?.metrics[field] || {})).toEqual([
                 sportsLibClassTypeForSleepMetric(field),
             ]);
         }
+
         expect(JSON.stringify(encoded.sportsLibData)).not.toContain('provider-session');
         expect(JSON.stringify(encoded.sportsLibData)).not.toContain('retainedProviderField');
         expect(JSON.stringify(encoded.sportsLibData)).not.toContain('startTimeMs');
@@ -277,6 +289,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
         expect(decodeSleepSessionSportsLibData(legacy)).toBe(legacy);
 
         const encoded = encodeSleepSessionSportsLibData(legacy);
+
         const newOnly = {
             ...encoded,
             durationSeconds: undefined,
@@ -285,6 +298,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             score: { qualifier: 'good' },
             vitals: null,
         } as unknown as SleepSession;
+
         const decoded = decodeSleepSessionSportsLibData(newOnly);
         expect(decoded.durationSeconds).toBe(legacy.durationSeconds);
         expect(decoded.inBedDurationSeconds).toBe(legacy.inBedDurationSeconds);
@@ -308,6 +322,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
 
     it('rejects malformed or conflicting sleep aggregate JSON', () => {
         const encoded = encodeSleepSessionSportsLibData(sleepSession());
+
         const malformed = {
             ...encoded,
             sportsLibData: {
@@ -318,6 +333,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
                 },
             },
         };
+
         expect(() => decodeSleepSessionSportsLibData(malformed)).toThrow(SportsLibDataValidationError);
 
         const conflicting = { ...encoded, durationSeconds: encoded.durationSeconds - 1 };

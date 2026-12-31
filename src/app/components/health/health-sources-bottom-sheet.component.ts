@@ -57,6 +57,7 @@ export class HealthSourcesBottomSheetComponent {
 
   selectAll(selected: boolean): void {
     const next = selected ? this.data.providers.map(option => option.provider) : [];
+
     if (next.length === this.selectedProviders().length) return;
     this.haptics.selection();
     this.selectedProviders.set(next);

@@ -112,6 +112,7 @@ describe('AppRouteHydrationService', () => {
       srcFileType: 'fit',
       originalFiles: [{ path: 'users/user-1/routes/route-1/original.fit', extension: 'fit' }],
     };
+
     const fitBuffer = new Uint8Array([1, 2, 3]).buffer;
     routeServiceMock.downloadFile.mockResolvedValueOnce(fitBuffer);
 

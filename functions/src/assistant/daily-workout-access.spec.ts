@@ -4,11 +4,14 @@ import * as logger from 'firebase-functions/logger';
 import { HttpsError } from 'firebase-functions/v2/https';
 
 const mocks = vi.hoisted(() => ({ getUser: vi.fn(), legal: vi.fn(), read: vi.fn(), membership: vi.fn() }));
+
 vi.mock('./access', () => ({ assertAssistantLegalAccess: mocks.legal }));
+
 vi.mock('./daily-workout-suggestion-store', () => ({
   createDailyWorkoutSuggestionStore: () => ({ read: mocks.read }),
   readDailyWorkoutHistoryImportActive: vi.fn(),
 }));
+
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
 import { runDailyWorkoutSuggestion } from './daily-workout-suggestion';

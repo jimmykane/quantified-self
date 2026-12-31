@@ -29,12 +29,14 @@ export function buildAdminAuthProviderChartOption(
         'apple.com': 'Apple',
         'facebook.com': 'Facebook',
     };
+
     const providerColors: Record<string, string> = {
         'google.com': '#4285F4',
         password: '#34A853',
         'apple.com': '#555555',
         'facebook.com': '#1877F2',
     };
+
     const entries = normalizedProviderEntries(providers);
     const total = entries.reduce((sum, [, value]) => sum + value, 0);
     const topProvider = [...entries].sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -100,10 +102,12 @@ export function buildAdminUserGrowthChartOption(
 ): Record<string, unknown> {
     const userBuckets = userGrowthTrend?.buckets || [];
     const subscriptionBuckets = subscriptionHistoryTrend?.buckets || [];
+
     const monthKeys = [...new Set([
         ...userBuckets.map(bucket => bucket.key),
         ...subscriptionBuckets.map(bucket => bucket.key),
     ])].sort();
+
     const userBucketsByKey = new Map(userBuckets.map(bucket => [bucket.key, bucket]));
     const subscriptionBucketsByKey = new Map(subscriptionBuckets.map(bucket => [bucket.key, bucket]));
     const labels = monthKeys.map(key => userBucketsByKey.get(key)?.label || subscriptionBucketsByKey.get(key)?.label || key);
@@ -130,6 +134,7 @@ export function buildAdminUserGrowthChartOption(
             lineSeries('Total Onboarded', onboardedTotals, palette.onboarded),
         );
     }
+
     if (hasSubscriptions) {
         series.push(
             lineSeries('Basic Totals', basicTotals, palette.neutral),
@@ -210,8 +215,10 @@ export function buildAdminUserGrowthChartOption(
 export function buildCumulativeSeriesFromEndingTotal(netValues: number[], endingTotal: number): number[] {
     const safeEndingTotal = normalizeNumber(endingTotal);
     let runningTotal = safeEndingTotal - netValues.reduce((sum, value) => sum + normalizeSignedNumber(value), 0);
+
     return netValues.map(value => {
         runningTotal += normalizeSignedNumber(value);
+
         return Math.max(0, Math.round(runningTotal));
     });
 }
@@ -273,10 +280,12 @@ function normalizedProviderEntries(providers: Record<string, number>): Array<[st
 
 function normalizeNumber(value: unknown): number {
     const parsed = Number(value);
+
     return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
 function normalizeSignedNumber(value: unknown): number {
     const parsed = Number(value);
+
     return Number.isFinite(parsed) ? parsed : 0;
 }

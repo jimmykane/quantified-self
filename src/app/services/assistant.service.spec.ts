@@ -41,15 +41,18 @@ const response: AssistantChatResponse = {
   },
   pendingRequestId: null,
 };
+
 const requestId = 'assistant-request-0001';
 
 describe('AssistantService', () => {
   const functionsService = { call: vi.fn() };
+
   const auth: {
     currentUser: { uid: string; getIdToken: ReturnType<typeof vi.fn> } | null;
   } = {
     currentUser: { uid: 'owner', getIdToken: vi.fn() },
   };
+
   let service: AssistantService;
 
   beforeEach(() => {
@@ -68,6 +71,7 @@ describe('AssistantService', () => {
   it('requires explicit Training consent confirmation and preserves its independence from notes', async () => {
     const request = { requestId, message: 'What is planned tomorrow?', timeZone: 'Europe/Helsinki',
       locationAccess: 'coordinate_free' as const, trainingPlansEnabled: true };
+
     functionsService.call.mockResolvedValue({ data: response });
     await expect(service.sendMessage(request)).rejects.toMatchObject({ code: 'CONVERSATION_CHANGED' });
     await expect(service.resetConversation('coordinate_free', false, 'expected-chat', true))
@@ -115,6 +119,7 @@ describe('AssistantService', () => {
   it('requires matching notes consent in replies and confirms it before enabling a reset chat', async () => {
     const request = { requestId, message: 'Read my notes', timeZone: 'UTC', locationAccess: 'coordinate_free' as const,
       timelineNotesEnabled: true };
+
     functionsService.call.mockResolvedValue({ data: response });
     await expect(service.sendMessage(request)).rejects.toMatchObject({ code: 'CONVERSATION_CHANGED' });
     await expect(service.resetConversation('coordinate_free', true)).rejects.toMatchObject({ code: 'CONVERSATION_CHANGED' });
@@ -143,6 +148,7 @@ describe('AssistantService', () => {
   it('does not return an old account response or retry its request as a newly signed-in account', async () => {
     functionsService.call.mockImplementationOnce(async () => {
       auth.currentUser = { uid: 'other-owner', getIdToken: vi.fn() };
+
       return { data: response };
     });
     await expect(service.getConversationState()).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
@@ -161,6 +167,7 @@ describe('AssistantService', () => {
       expiresAtMs: 1_800_000_000_000, summary: 'Log weight', requiresConfirmation: true,
       arguments: { mutationId: '00000000-0000-4000-8000-000000000000', metricId: 'body_weight',
         observedAt: '2026-10-01T09:00:00Z', value: 80, unit: 'kg' } };
+
     functionsService.call.mockResolvedValue({ data: { ...response, pendingContentProposal } });
     await expect(service.getConversationState()).rejects.toMatchObject({ code: 'INTERNAL' });
     functionsService.call.mockResolvedValue({ data: { ...response, pendingContentProposal: {
@@ -177,8 +184,10 @@ describe('AssistantService', () => {
       arguments: { mutationId: '00000000-0000-4000-8000-000000000000', metricId: 'body_weight', observedAt, value: 80, unit: 'kg' },
       measurementReview: { before: null, after: { metricId: 'body_weight', canonicalValue: 80,
         observedAtMs: Date.parse(observedAt), timezoneOffsetSeconds: 0 } } };
+
     functionsService.call.mockResolvedValue({ data: { ...response, pendingContentProposal } });
     await expect(service.getConversationState()).resolves.toMatchObject({ pendingContentProposal: { arguments: { observedAt } } });
+
     for (const invalidAt of ['2026-10-01T12:00:00', '2026-02-30T09:00:00Z', '2026-10-01T24:00:00Z', '2026-10-01T09:00:00+24:00']) {
       functionsService.call.mockResolvedValue({ data: { ...response, pendingContentProposal: { ...pendingContentProposal,
         arguments: { ...pendingContentProposal.arguments, observedAt: invalidAt } } } });
@@ -253,9 +262,11 @@ describe('AssistantService', () => {
       message: 'Training metrics are still preparing.',
       details: { reason: 'training_metrics_preparing', retryAfterSeconds: 5 },
     });
+
     const error = await service.sendMessage({
       requestId, message: 'How is my Training load?', timeZone: 'UTC', locationAccess: 'coordinate_free',
     }).catch(value => value);
+
     expect(error).toMatchObject({ code: 'TRAINING_METRICS_PREPARING' });
     expect(service.getErrorMessage(error)).toContain('does not use your Assistant allowance');
   });
@@ -337,11 +348,13 @@ describe('AssistantService', () => {
           : message
       )),
     };
+
     functionsService.call.mockResolvedValue({
       data: { conversation, pendingRequestId: null },
     });
 
     const loaded = await service.getConversation();
+
     const formatTimestamp = (value: string): string => new Intl.DateTimeFormat(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short',
@@ -393,6 +406,7 @@ describe('AssistantService', () => {
           : message
       )),
     };
+
     functionsService.call.mockResolvedValue({
       data: { conversation, pendingRequestId: null },
     });

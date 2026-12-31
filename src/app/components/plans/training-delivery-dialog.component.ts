@@ -42,6 +42,7 @@ export interface TrainingDeliveryDialogData {
   /** Live presentation summaries from the plan surface; never used as delivery authority. */
   planSummaries?: Signal<readonly TrainingDeliverySummary[]>;
 }
+
 interface DeliveryDraft {
   provider: PlannedWorkoutProviderId; action: TrainingDeliveryAction; timeZone: string; approvalDigest?: string;
   editingSettings: boolean; initialTimeZone: string; initialSettingsRevision: number;
@@ -114,6 +115,7 @@ export class TrainingDeliveryDialogComponent {
   readonly swimmingGuideStructure = computed(() => {
     if (!this.sameAccount() || this.syncReadState() !== 'ready') return null;
     const structure = this.workout()?.structure;
+
     return structure && (structure.sport === ActivityTypes.Swimming || structure.sport === ActivityTypes.OpenWaterSwimming)
       ? structure : null;
   });
@@ -134,6 +136,7 @@ export class TrainingDeliveryDialogComponent {
   readonly statuses = computed(() => this.view().statuses);
   readonly draftLabel = computed(() => {
     const draft = this.draft();
+
     return draft ? PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[draft.provider].label : '';
   });
   readonly editingSettings = computed(() => !!this.draft()?.editingSettings);
@@ -142,27 +145,34 @@ export class TrainingDeliveryDialogComponent {
   });
   readonly hasSettingsChanges = computed(() => {
     const draft = this.draft();
+
     if (!draft?.editingSettings || !this.normalizedTimeZone()) return false;
+
     return this.normalizedTimeZone() !== normalizeDeliveryTimeZone(draft.initialTimeZone);
   });
   readonly settingsChangedElsewhere = computed(() => {
     const draft = this.draft();
+
     if (!draft?.editingSettings) return false;
     const setting = this.view().settings.find(item => item.provider === draft.provider);
+
     return !setting?.enabled || (setting.revision ?? 0) !== draft.initialSettingsRevision;
   });
   readonly previewChangedElsewhere = computed(() => {
     const reviewed = this.preview()?.command;
     const schedule = this.schedule();
+
     // Once a save was dispatched, its receipt must be replayed exactly even if
     // live listeners already show its writes. Never rebase that request.
     if (!reviewed || !schedule || this.confirmationAttempted() || this.syncReadState() !== 'ready') return false;
+
     return schedule.state.revision !== reviewed.expectedScheduleRevision
       || (this.scopeRecord()?.revision ?? 0) !== reviewed.expectedScopeRevision
       || (this.view().settings.find(item => item.provider === reviewed.provider)?.revision ?? 0) !== reviewed.expectedSettingsRevision;
   });
   readonly dialogTitle = computed(() => {
     if (this.editingSettings()) return this.data.scope === 'plan' ? 'Plan sync settings' : 'Workout sync settings';
+
     switch (this.draft()?.action) {
       case 'configure': return `Enable plan sync with ${this.draftLabel()}`;
       case 'send': return `Send workout to ${this.draftLabel()}`;
@@ -174,19 +184,25 @@ export class TrainingDeliveryDialogComponent {
       case 'fresh-guide': return 'Create another Suunto Guide?';
       default: {
         const provider = this.providerDetailVisible() ? this.activeRow()?.displayLabel : null;
+
         if (this.data.scope === 'history') return provider ? `${provider} sync history` : 'Workout sync history';
+
         if (this.data.scope === 'plan') return provider ? `Plan sync with ${provider}` : 'Plan sync';
+
         return provider ? `Workout sync with ${provider}` : 'Workout sync';
       }
     }
   });
   readonly canChangeTimeZone = computed(() => {
     const action = this.draft()?.action;
+
     return action === 'configure' || action === 'send' || (action === 'resume' && !this.planBound());
   });
   readonly confirmLabel = computed(() => {
     const draft = this.draft();
+
     if (this.editingSettings()) return 'Save changes';
+
     switch (draft?.action) {
       case 'stop': return this.stopLabel();
       case 'retry': return 'Request recovery';
@@ -203,12 +219,14 @@ export class TrainingDeliveryDialogComponent {
     const currentPlanId = this.schedule()?.workouts.find(item => item.id === this.data.id)?.planId;
     const inheritedSetting = this.planBound() && setting?.associationPlanId === currentPlanId ? setting : undefined;
     const suppressed = !!inheritedSetting?.suppressed;
+
     const statuses = this.statuses().filter(item => item.provider === provider).map(status => {
       const verification = provider === 'coros' ? undefined : this.view().verifications?.find(item => item.id === status.id);
       const workout = this.schedule()?.workouts.find(item => item.id === status.workoutId);
       const plan = this.schedule()?.plans.find(item => item.id === workout?.planId);
       const completionPlanId = workout ? workout.planId : status.planId;
       const completion = this.completions().find(item => item.workoutId === status.workoutId && item.planId === completionPlanId);
+
       return { ...status, title: workout?.title ?? (this.scheduleView().error ? 'Workout unavailable'
         : this.scheduleView().loaded ? 'Deleted workout' : 'Loading workout…'),
         localDate: workout?.localDate ?? null,
@@ -220,25 +238,32 @@ export class TrainingDeliveryDialogComponent {
         ...trainingDeliveryLatestEvent(status),
       };
     }).sort((a, b) => (a.localDate ?? '9999-99-99').localeCompare(b.localDate ?? '9999-99-99') || a.id.localeCompare(b.id));
+
     const ready = this.delivery.isReady(provider);
     const setupAvailable = this.delivery.isSetupAvailable(provider, this.planDelivery());
+
     const attentionWorkoutCount = new Set(statuses.filter(item => ['approval_required', 'failed', 'needs_attention', 'unsupported',
       'reconnect_required', 'connection_repair', 'fresh_consent_required'].includes(item.status)).map(item => item.workoutId)).size;
+
     const statusWorkoutCount = new Set(statuses.map(item => item.workoutId)).size;
     const scopePlan = this.data.scope === 'plan' ? this.scopeRecord() : undefined;
     const planInactive = !!scopePlan && scopePlan.lifecycle !== 'active';
+
     const planFocus = this.data.scope === 'plan'
       ? this.data.planSummaries?.().find(summary => summary.provider === provider)?.planFocus ?? null : null;
+
     const overviewState = this.syncReadState() === 'unavailable' ? 'Sync settings unavailable'
       : this.syncReadState() === 'loading' ? 'Loading sync status…'
       : this.data.scope === 'history' ? 'Sync history'
       : this.planBound() ? suppressed ? 'Excluded from plan sync' : 'Follows plan sync settings'
         : setting?.enabled ? planInactive ? 'Sync saved · plan inactive' : 'Sync enabled' : 'Sync off';
+
     const overviewIcon = this.syncReadState() === 'unavailable' ? 'help_outline'
       : this.syncReadState() === 'loading' ? 'sync'
       : this.data.scope === 'history' ? 'history'
       : this.planBound() ? suppressed ? 'sync_disabled' : 'link'
         : setting?.enabled ? planInactive ? 'pause_circle' : 'check_circle' : 'sync_disabled';
+
     const overviewDetail = this.syncReadState() === 'unavailable' ? 'Close and reopen to load current settings.'
       : this.syncReadState() === 'loading' ? 'Waiting for current sync settings.'
       : planFocus ? [planFocus.label, planFocus.detail].filter(Boolean).join(' · ')
@@ -248,6 +273,7 @@ export class TrainingDeliveryDialogComponent {
           : new Set(statuses.map(item => item.label)).size === 1
             ? `${statusWorkoutCount} ${statusWorkoutCount === 1 ? 'workout' : 'workouts'} · ${statuses[0].label}`
             : `${statusWorkoutCount} ${statusWorkoutCount === 1 ? 'workout' : 'workouts'} · different sync states`;
+
     return { provider, label: PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label,
       displayLabel: PROVIDER_PRESENTATIONS[provider].displayLabel, presentation: PROVIDER_PRESENTATIONS[provider], ready, setupAvailable, setting, statuses,
       overviewState, overviewDetail, overviewIcon, overviewEnabled: overviewState === 'Sync enabled',
@@ -284,13 +310,16 @@ export class TrainingDeliveryDialogComponent {
     && (!this.selectedProvider() || !this.rows().some(row => row.provider === this.selectedProvider())));
   readonly activeProvider = computed(() => {
     const selected = this.selectedProvider();
+
     if (selected && this.rows().some(row => row.provider === selected)) return selected;
+
     return this.rows().length === 1 ? this.rows()[0].provider : null;
   });
   readonly activeRow = computed(() => this.rows().find(row => row.provider === this.activeProvider()) ?? null);
   readonly providerDetailVisible = computed(() => !!this.activeRow() && !this.providerOverviewVisible());
   private readonly selectedProviderValidityEffect = effect(() => {
     const selected = this.selectedProvider();
+
     if (!selected || !this.view().loaded || !this.scheduleView().loaded
       || this.rows().some(row => row.provider === selected)) return;
     this.selectedProvider.set(null);
@@ -304,7 +333,9 @@ export class TrainingDeliveryDialogComponent {
   readonly canConfirm = computed(() => {
     if (!this.canReview() || this.previewChangedElsewhere()) return false;
     const preview = this.preview();
+
     if (this.editingSettings() && (!this.hasSettingsChanges() || (this.settingsChangedElsewhere() && !this.confirmationAttempted()))) return false;
+
     return !!preview && (preview.command.action === 'stop'
       || (preview.result.available && (preview.result.hasPro || preview.command.action === 'retry') && preview.result.connection === 'connected'
         && (!['send', 'resume'].includes(preview.command.action) || preview.result.workoutCompatibility !== 'unsupported')
@@ -325,6 +356,7 @@ export class TrainingDeliveryDialogComponent {
       if (this.initialReviewHandled || !this.data.initialProvider || !this.canReview()) return;
       this.initialReviewHandled = true;
       const provider = this.data.initialProvider;
+
       if (this.delivery.isSetupAvailable(provider, this.planDelivery()) && this.canSend() && !this.planBound()
         && !this.view().settings.some(item => item.provider === provider)
         && !this.statuses().some(item => item.provider === provider)) {
@@ -335,9 +367,12 @@ export class TrainingDeliveryDialogComponent {
   }
   private readonly navigationFocusEffect = afterRenderEffect(() => {
     const target = this.navigationFocus();
+
     if (!target) return;
+
     const element = target.view === 'title' ? this.dialogTitleElement()?.nativeElement
       : this.providerManageButtons().find(button => button.nativeElement.dataset['deliveryProvider'] === target.provider)?.nativeElement;
+
     if (!element) return;
     element.focus();
     this.navigationFocus.set(null);
@@ -353,10 +388,15 @@ export class TrainingDeliveryDialogComponent {
       || !this.delivery.isVisible(provider) || (!this.canSend() && !['stop', 'retry'].includes(action))) return;
     const setting = this.view().settings.find(item => item.provider === provider);
     const setupAction = ['configure', 'send', 'resume'].includes(action);
+
     if (this.canRepeatWorkout() && (action === 'resume' || action === 'send' && (!setting?.enabled || renewConsent))) return;
+
     if (setupAction && !this.delivery.isSetupAvailable(provider, this.planDelivery())) return;
+
     if (action === 'retry' && provider === 'coros' && !this.rows().some(row => row.provider === provider && row.canRetry)) return;
+
     if (action === 'replace' && !this.rows().some(row => row.provider === provider && row.canReplace)) return;
+
     if (action === 'fresh-guide' && !this.rows().some(row => row.provider === provider && row.canFreshGuide)) return;
     // Historical copies can still need consent for an old account. They must not
     // silently turn opening current settings into enabling delivery again.
@@ -368,20 +408,24 @@ export class TrainingDeliveryDialogComponent {
     this.draft.set({ provider, action, timeZone, editingSettings, initialTimeZone: timeZone,
       initialSettingsRevision: setting?.revision ?? 0,
       ...(approvalDigest ? { approvalDigest } : {}) });
+
     if (!editingSettings) await this.review();
   }
   async checkProvider(provider: PlannedWorkoutProviderId): Promise<void> {
     const schedule = this.schedule();
+
     if (provider === 'coros' || this.busy() || !this.sameAccount() || !this.canReview() || !this.delivery.isVisible(provider)
       || !schedule || this.data.scope === 'history') return;
     const version = ++this.requestVersion;
     const current = () => !this.destroyRef.destroyed && this.sameAccount() && this.requestVersion === version;
     this.phase.set('checking'); this.checkingProvider.set(provider); this.error.set(null); this.notice.set(null);
+
     try {
       const receipt = await this.delivery.check({ schemaVersion: 1, action: 'check', mutationId: this.delivery.createMutationId(),
         scope: this.data.scope, scopeId: this.data.id, provider, expectedScheduleRevision: schedule.state.revision,
         expectedScopeRevision: this.scopeRecord()?.revision ?? 0,
         expectedSettingsRevision: this.view().settings.find(item => item.provider === provider)?.revision ?? 0 }, current);
+
       if (!current()) return;
       this.notice.set(receipt.result === 'coalesced' ? 'A recent check is already queued or complete.'
         : receipt.result === 'deferred' ? 'Check queued. It will run when the service is available.' : 'Check queued. Results will update here.');
@@ -394,6 +438,7 @@ export class TrainingDeliveryDialogComponent {
     this.clearTimeZoneReview(); this.requestVersion++; this.phase.set(null); this.confirmationAttempted.set(false);
     this.draft.update(draft => draft ? { ...draft, timeZone: value } : null);
     this.preview.set(null); this.error.set(null);
+
     if (this.normalizedTimeZone() && (!this.editingSettings() || this.hasSettingsChanges())) {
       this.timeZoneReviewTimer = setTimeout(() => { this.timeZoneReviewTimer = undefined; void this.review(); }, 400);
     }
@@ -409,19 +454,24 @@ export class TrainingDeliveryDialogComponent {
     if (this.phase() === 'saving') return;
     this.requestVersion++; this.clearTimeZoneReview(); this.phase.set(null);
     this.draft.set(null); this.preview.set(null); this.error.set(null);
+
     if (this.closeOnCancel) this.dialogRef.close();
   }
   async review(): Promise<void> {
     this.clearTimeZoneReview();
     const draft = this.draft(); const scope = this.scopeRecord(); const schedule = this.schedule(); const uid = this.uid();
+
     if (!draft || !schedule || !this.sameAccount() || this.busy() || !this.canReview()
       || !this.delivery.isVisible(draft.provider) || this.data.scope === 'history') return;
+
     // Enter in the time-zone form must not replace an uncertain save's receipt.
     if (this.confirmationAttempted() && this.preview()) return;
+
     if (draft.editingSettings && (!this.hasSettingsChanges() || this.settingsChangedElsewhere())) return;
     const version = ++this.requestVersion;
     const current = () => !this.destroyRef.destroyed && this.sameAccount() && this.uid() === uid && this.requestVersion === version;
     this.phase.set('preview'); this.error.set(null); this.preview.set(null);
+
     try {
       const command: TrainingDeliveryCommandV1 = { schemaVersion: 1, mutationId: this.delivery.createMutationId(),
         scope: this.data.scope, scopeId: this.data.id, provider: draft.provider, action: draft.action,
@@ -430,7 +480,9 @@ export class TrainingDeliveryDialogComponent {
         ...(['configure', 'send'].includes(draft.action) || (draft.action === 'resume' && !this.planBound())
           ? { timeZone: normalizeDeliveryTimeZone(draft.timeZone.trim()) } : {}),
         ...(draft.action === 'approve' ? { approvalDigest: draft.approvalDigest } : {}) };
+
       const result = await this.delivery.preview(command, current);
+
       if (!current()) return;
       this.preview.set({ result, command: ['approve', 'replace', 'fresh-guide'].includes(command.action) && result.approvalDigest
         ? { ...command, approvalDigest: result.approvalDigest } : command });
@@ -439,15 +491,18 @@ export class TrainingDeliveryDialogComponent {
   }
   async confirm(): Promise<void> {
     const preview = this.preview(); const uid = this.uid();
+
     if (!preview || !this.sameAccount() || !this.canConfirm() || this.busy()
       || !this.delivery.isVisible(preview.command.provider)) return;
     const version = ++this.requestVersion;
     const current = () => !this.destroyRef.destroyed && this.sameAccount() && this.uid() === uid && this.requestVersion === version;
     this.phase.set('saving'); this.error.set(null);
     this.confirmationAttempted.set(true);
+
     try {
       // Retain this exact mutation ID on failure, so an uncertain response is safe to retry.
       await this.delivery.mutate(preview.command, current);
+
       if (!current()) return;
       this.notice.set(preview.command.action === 'stop' ? `${this.stopLabel()} saved. Eligible copies will be removed in the background.`
         : preview.command.action === 'fresh-guide' ? 'Another Guide requested. The earlier Guide is unchanged; delivery continues in the background. Sync the Suunto app and check your watch afterwards.'
@@ -460,11 +515,14 @@ export class TrainingDeliveryDialogComponent {
   }
   async repeatWorkout(): Promise<void> {
     const workout = this.workout(); const uid = this.uid();
+
     if (!workout || !this.sameAccount() || !this.canReview() || !this.canRepeatWorkout() || this.busy()) return;
     this.phase.set('copying');
+
     try {
       const result = await this.duplicateService.duplicate(uid, workout, () => this.sameAccount()
         && this.syncReadState() === 'ready' ? this.schedule() : null);
+
       if (!result || this.destroyRef.destroyed || !this.sameAccount()) return;
       this.dialogRef.close();
       await this.router.navigate(trainingPlansWorkoutRoute(result.workoutId));
@@ -487,6 +545,7 @@ export class TrainingDeliveryDialogComponent {
   }
   backToProviders(): void {
     const provider = this.activeProvider();
+
     if (!provider || !this.sameAccount() || this.busy() || !this.providerDetailVisible() || this.rows().length < 2) return;
     this.selectedProvider.set(null);
     this.attemptsExpanded.set(null);
@@ -503,6 +562,7 @@ export class TrainingDeliveryDialogComponent {
   }
   openPlanSync(): void {
     const plan = this.parentPlan();
+
     if (!this.planBound() || !plan || !this.canReview()) return;
     this.openContext({ scope: 'plan', id: plan.id, title: plan.name });
   }

@@ -52,6 +52,7 @@ describe('EventChartPanelWorkerService', () => {
         { provide: LoggerService, useValue: loggerMock },
       ],
     });
+
     return TestBed.inject(EventChartPanelWorkerService);
   }
 
@@ -129,10 +130,12 @@ describe('EventChartPanelWorkerService', () => {
     const worker = MockWorker.instances[0];
     expect(worker).toBeDefined();
     expect(worker.postMessage).toHaveBeenCalledTimes(1);
+
     const [request, transferables] = worker.postMessage.mock.calls[0] as [
       EventChartPanelWorkerRequest,
       Transferable[],
     ];
+
     expect(request.requestID).toBe(1);
     expect(transferables).toContain(snapshot.selectedActivities[0].streams[0].values.buffer);
     expect(transferables).toContain(snapshot.selectedActivities[0].streams[1].values.buffer);

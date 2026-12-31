@@ -20,11 +20,13 @@ function toFiniteNumber(value: unknown): number | null {
   }
 
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 export function resolveDashboardFormXAxisLabelMode(visibleSpanMs: number): DashboardFormXAxisLabelMode {
   const normalizedSpanMs = toFiniteNumber(visibleSpanMs);
+
   if (normalizedSpanMs === null || normalizedSpanMs < 0) {
     return 'daily';
   }
@@ -45,6 +47,7 @@ export function resolveDashboardFormXAxisLabelInterval(
   mode: DashboardFormXAxisLabelMode,
 ): number {
   const normalizedPointCount = Math.max(0, Math.floor(toFiniteNumber(visiblePointCount) || 0));
+
   if (normalizedPointCount <= 8) {
     return 0;
   }
@@ -54,6 +57,7 @@ export function resolveDashboardFormXAxisLabelInterval(
     : mode === 'monthly'
       ? 6
       : 5;
+
   return Math.max(0, Math.ceil(normalizedPointCount / targetVisibleLabels) - 1);
 }
 
@@ -61,9 +65,11 @@ export function resolveDashboardFormXAxisMinIntervalMs(mode: DashboardFormXAxisL
   if (mode === 'yearly') {
     return YEAR_MS;
   }
+
   if (mode === 'monthly') {
     return MONTH_MIN_INTERVAL_MS;
   }
+
   return WEEK_MIN_INTERVAL_MS;
 }
 
@@ -76,6 +82,7 @@ export function resolveDashboardFormXAxisTickIntervalMs(
   const normalizedTarget = Math.max(2, Math.floor(toFiniteNumber(targetVisibleLabels) || 7));
   const minimumIntervalMs = resolveDashboardFormXAxisMinIntervalMs(mode);
   const targetIntervalMs = normalizedSpanMs / Math.max(1, normalizedTarget - 1);
+
   const supportedIntervals = mode === 'yearly'
     ? [YEAR_MS]
     : mode === 'monthly'
@@ -91,6 +98,7 @@ export function resolveDashboardFormXAxisSplitNumber(
   mode: DashboardFormXAxisLabelMode,
 ): number {
   const rawInterval = resolveDashboardFormXAxisLabelInterval(visiblePointCount, mode);
+
   // Keep at least 2 labels visible on time axis and cap dense cases.
   return Math.max(2, Math.min(7, rawInterval + 2));
 }
@@ -105,6 +113,7 @@ export function resolveDashboardFormXAxisLabelConfig(
   const mode = resolveDashboardFormXAxisLabelMode(visibleSpanMs);
   const minIntervalMs = resolveDashboardFormXAxisMinIntervalMs(mode);
   const splitNumber = resolveDashboardFormXAxisSplitNumber(visiblePointCount, mode);
+
   return {
     mode,
     minIntervalMs,
@@ -118,6 +127,7 @@ export function formatDashboardFormXAxisLabel(
   mode: DashboardFormXAxisLabelMode,
 ): string {
   const date = new Date(value);
+
   if (!Number.isFinite(date.getTime())) {
     return '';
   }

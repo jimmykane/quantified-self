@@ -27,13 +27,16 @@ describe('Training load editor', () => {
   ])('shows the recorded HR algorithm %s without inferring legacy algorithms', (hrAlgorithm, estimated, label) => {
     const candidate = { preference: 'AUTOMATIC' as const, score: 70, method: 'HR' as const,
       estimated: !!estimated, provenance: 'calculated' as const, reasons: [], ...(hrAlgorithm ? { hrAlgorithm } : {}) };
+
     component.metadata.set(JSON.parse(JSON.stringify({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: {
       activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: 'Running', duration: 3600, distance: null },
       recordedTss: 70, policy: defaultAppliedTrainingLoadPolicy('Running'), evaluations: { version: 1,
         automatic: candidate, hr: { ...candidate, preference: 'HR' }, met: { ...candidate, preference: 'MET' } },
     } } })));
     expect(component.actualMethodLabel).toBe(label);
+
     if (hrAlgorithm === 'THRESHOLD') expect(component.explanation).toContain('the sport supports calculated TSS');
+
     if (hrAlgorithm === 'BANISTER') expect(component.explanation).toContain('resting, threshold and maximum');
   });
   beforeEach(async () => {
@@ -61,8 +64,10 @@ describe('Training load editor', () => {
   });
   it('explains an explicit running pace fallback without changing recorded TSS', () => {
     component.activities[0].type = ActivityTypes.Running;
+
     const candidate = { preference: 'AUTOMATIC' as const, score: 70, method: 'HR' as const,
       estimated: true, provenance: 'calculated' as const, reasons: [] };
+
     component.metadata.set({ version: 1, revision: 1, excluded: false, controls: { walk: { method: 'RUNNING_PACE' } }, legs: { walk: {
       activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: ActivityTypes.Running, duration: 3600, distance: null },
       policy: defaultAppliedTrainingLoadPolicy(ActivityTypes.Running), recordedTss: 87.3,
@@ -74,8 +79,10 @@ describe('Training load editor', () => {
   });
   it('explains saved FTP and unavailable frozen weight when MET falls back to power', () => {
     component.activities[0].type = ActivityTypes.Cycling;
+
     const candidate = { preference: 'AUTOMATIC' as const, score: 100, method: 'POWER' as const,
       estimated: false, provenance: 'calculated' as const, reasons: [] };
+
     component.metadata.set({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: {
       activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: ActivityTypes.Cycling, duration: 3600, distance: null },
       policy: { ...defaultAppliedTrainingLoadPolicy(ActivityTypes.Cycling), method: 'MET', functionalThresholdPower: 200 },
@@ -92,6 +99,7 @@ describe('Training load editor', () => {
       policy: { ...defaultAppliedTrainingLoadPolicy('Walking'), lactateThresholdHR: 165 },
       calibration: { version: 2, weight: { status: 'available', kilograms: 70, observedAtMs: 0,
         sourceRecordId: 'PRIVATE-RECORD', sourceRevision: 'PRIVATE-REVISION' } } };
+
     component.metadata.set({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: leg } });
     expect(component.savedThresholdLabels).toEqual([{ label: 'Saved threshold HR fallback', value: '165 bpm' }]);
     expect(component.savedHealthWeightLabel).toContain('70.0 kg');
@@ -99,11 +107,13 @@ describe('Training load editor', () => {
     component.data.unitSettings = normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds });
     expect(component.savedHealthWeightLabel).toContain('154.3'); expect(component.savedHealthWeightLabel).toContain('lb');
     expect(component.savedHealthWeightLabel).not.toContain('PRIVATE');
+
     for (const reason of ['missing', 'conflicting', 'scan-limit'] as const) {
       leg.calibration!.weight = { status: 'unavailable', reason };
       expect(component.savedHealthWeightLabel).toContain('Unavailable:');
       expect(component.savedHealthWeightLabel).not.toContain('PRIVATE');
     }
+
     delete leg.calibration;
     expect(component.savedHealthWeightLabel).toBeNull();
   });
@@ -114,6 +124,7 @@ describe('Training load editor', () => {
     const leg: TrainingLoadLeg = { activityId: 'walk', identity: { startMs: 1000, endMs: 3601000,
       type: ActivityTypes.Running, duration: 3600, distance: null }, recordedTss: 87.3, evaluations: null,
       policy: { ...defaultAppliedTrainingLoadPolicy(ActivityTypes.Running), runningThresholdSpeed: 3.5 } };
+
     component.metadata.set({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: leg } });
     component.data.unitSettings = normalizeUserUnitSettings({ paceUnits: [unit] });
     expect(component.savedThresholdLabels).toEqual([{ label: 'Saved running threshold pace fallback', value }]);
@@ -208,6 +219,7 @@ describe('Training load editor', () => {
   ])('keeps the future-copy draft eligible when selecting running pace for %s', async (type, eligible) => {
     const candidate = { preference: 'AUTOMATIC' as const, score: 60, method: 'HR' as const,
       estimated: false, provenance: 'calculated' as const, reasons: [] };
+
     watch.mockReturnValue(of({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: {
       activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type, duration: 3600, distance: null },
       policy: { ...defaultAppliedTrainingLoadPolicy(type), method: 'HR' }, recordedTss: 87.3,
@@ -274,6 +286,7 @@ describe('Training load editor', () => {
     (failedRead === 'metadata' ? watch : watchPolicies).mockReturnValue(throwError(() => new Error('Offline')));
     (failedRead === 'metadata' ? watchPolicies : watch).mockReturnValue(waiting$);
     component.form.patchValue({ override: 0 }); component.form.markAsDirty();
+
     try {
       await component.save();
       expect(waiting$.observed).toBe(false);
@@ -285,6 +298,7 @@ describe('Training load editor', () => {
     watch.mockReturnValue(metadata$); watchPolicies.mockReturnValue(policies$);
     component.form.patchValue({ override: 9 }); component.form.markAsDirty();
     const pending = phase === 'initial' ? component.ngOnInit() : component.save();
+
     try {
       await vi.waitFor(() => {
         expect(metadata$.observed).toBe(true); expect(policies$.observed).toBe(true);
@@ -312,10 +326,13 @@ describe('Training load editor', () => {
   });
   it('discards source verification that finishes after the editor is destroyed', async () => {
     let finish!: (fingerprint: string) => void;
+
     const fingerprint = vi.spyOn(trainingLoadSource, 'browserTrainingLoadSourceFingerprint')
       .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+
     watch.mockReturnValue(of({ version: 1, revision: 2, excluded: false, controls: {}, parentFingerprint: 'current' }));
     const pending = component.ngOnInit();
+
     try {
       await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
       TestBed.resetTestingModule(); finish('current'); await pending;
@@ -340,11 +357,13 @@ describe('Training load editor', () => {
   });
   it.each(['parent', 'leg'])('rejects stale %s sources even when the activity ID is unchanged', async (stalePart) => {
     const fingerprint = await browserTrainingLoadSourceFingerprint(source);
+
     const metadata = { version: 1, revision: 2, excluded: false, controls: {},
       parentFingerprint: stalePart === 'parent' ? 'new-parent' : fingerprint,
       legs: { walk: { activityId: 'walk', sourceFingerprint: stalePart === 'leg' ? 'new-leg' : fingerprint,
         identity: { startMs: 1000, endMs: 3601000, type: 'Walking', duration: 3600, distance: null },
         policy: defaultAppliedTrainingLoadPolicy('Walking'), evaluations: null, recordedTss: 9 } } };
+
     watch.mockReturnValue(of(metadata)); await component.ngOnInit();
     expect(component.model).toMatchObject({ status: 'unavailable', score: null, reasons: ['source-updating'] });
     expect(component.automatic).toBeNull();
@@ -356,9 +375,11 @@ describe('Training load editor', () => {
   });
   it('blocks leg edits when a saved active leg is missing from the opened workout', async () => {
     const fingerprint = await browserTrainingLoadSourceFingerprint(source);
+
     const leg = { activityId: 'walk', sourceFingerprint: fingerprint,
       identity: { startMs: 1000, endMs: 3601000, type: 'Walking', duration: 3600, distance: null },
       policy: defaultAppliedTrainingLoadPolicy('Walking'), evaluations: null, recordedTss: 9 };
+
     watch.mockReturnValue(of({ version: 1, revision: 2, excluded: false, controls: {}, parentFingerprint: fingerprint,
       legs: { walk: leg, missing: { ...leg, activityId: 'missing' } } }));
     await component.ngOnInit();
@@ -371,6 +392,7 @@ describe('Training load editor', () => {
   it('keeps unavailable Automatic evaluations distinct from the recorded score', () => {
     const result = { preference: 'AUTOMATIC' as const, method: null, score: null, estimated: false,
       provenance: null, reasons: ['missing-met-inputs' as const] };
+
     component.metadata.set({ version: 1, revision: 1, excluded: false, controls: {}, legs: {
       walk: { activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: 'Walking', duration: 3600, distance: null },
         policy: defaultAppliedTrainingLoadPolicy('Walking'), recordedTss: 87.3,
@@ -379,8 +401,10 @@ describe('Training load editor', () => {
   });
   it('shows saved CSS and the explicit swim method without claiming the current settings were used', () => {
     component.activities[0].type = ActivityTypes.Swimming;
+
     const candidate = { preference: 'AUTOMATIC' as const, score: 60, method: 'HR' as const,
       estimated: false, provenance: 'calculated' as const, reasons: [] };
+
     component.metadata.set({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: {
       activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: ActivityTypes.Swimming, duration: 3600, distance: null },
       policy: { ...defaultAppliedTrainingLoadPolicy(ActivityTypes.Swimming), method: 'SWIM_PACE', swimThresholdSpeed: 100 / 113 },
@@ -399,6 +423,7 @@ describe('Training load editor', () => {
   it('keeps a saved swim preference visible after reparse corrects the sport, with its actual fallback', async () => {
     const candidate = { preference: 'AUTOMATIC' as const, score: 60, method: 'HR' as const,
       estimated: false, provenance: 'calculated' as const, reasons: [] };
+
     watch.mockReturnValue(of({ version: 1, revision: 1, excluded: false, controls: {}, legs: { walk: {
       activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: ActivityTypes.Walking, duration: 3600, distance: null },
       policy: { ...defaultAppliedTrainingLoadPolicy(ActivityTypes.Swimming), method: 'SWIM_PACE', swimThresholdSpeed: 100 / 113 },
@@ -429,18 +454,22 @@ describe('Training load editor', () => {
   });
   it('hides an Automatic comparison calculated with different CSS, including while overridden or excluded', () => {
     component.activities[0].type = ActivityTypes.Swimming;
+
     const candidate = { preference: 'AUTOMATIC' as const, score: 12.5, method: 'SWIM_PACE' as const,
       estimated: false, provenance: 'calculated' as const, reasons: [] };
+
     const current: TrainingLoadLeg = { activityId: 'walk', identity: { startMs: 1000, endMs: 3601000,
       type: ActivityTypes.Swimming, duration: 3600, distance: null },
       policy: { ...defaultAppliedTrainingLoadPolicy(ActivityTypes.Swimming), swimThresholdSpeed: 2 },
       recordedTss: 87.3, evaluations: { version: 1 as const, automatic: candidate,
         hr: { ...candidate, preference: 'HR' as const }, met: { ...candidate, preference: 'MET' as const },
         swimPace: { ...candidate, preference: 'SWIM_PACE' as const } } };
+
     const metadata = { version: 1 as const, revision: 1, excluded: false,
       controls: { retained: { activityId: 'walk', override: 0, included: true } },
       legs: { walk: current, retained: { ...current, activityId: null,
         policy: { ...current.policy, swimThresholdSpeed: 1 } } } };
+
     component.metadata.set(metadata);
     expect(component.savedCssLabel).toContain('01:40');
     expect(component.legModel.score).toBe(0);
@@ -459,12 +488,15 @@ describe('Training load editor', () => {
   });
   it.each([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming])('explains the missing threshold for %s with an unavailable or estimated fallback', async type => {
     component.activities[0].type = type;
+
     const result = { preference: 'AUTOMATIC' as const, method: null, score: null, estimated: false,
       provenance: null, reasons: ['missing-swim-threshold' as const, 'missing-met-inputs' as const] };
+
     const metadata = { version: 1, revision: 1, excluded: false, controls: {}, legs: {
       walk: { activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type, duration: 3600, distance: null },
         policy: defaultAppliedTrainingLoadPolicy(type), recordedTss: 87.3,
         evaluations: { version: 1, automatic: result, hr: { ...result, preference: 'HR' }, met: { ...result, preference: 'MET' } } } } };
+
     // A newer parser can persist diagnostics before this frontend upgrades its SDK.
     watch.mockReturnValue(of(metadata));
     await component.ngOnInit();
@@ -497,6 +529,7 @@ describe('Training load editor', () => {
       const result = { preference: 'AUTOMATIC' as const, method, score: method ? 9 : null,
         estimated: method === TrainingStressScoreMethod.MET, provenance: method ? 'calculated' as const : null,
         reasons: ['calculation-unavailable' as const] };
+
       component.metadata.set({ version: 1, revision: 1, excluded: false, controls: {}, legs: {
         walk: { activityId: 'walk', identity: { startMs: 1000, endMs: 3601000, type: 'Walking', duration: 3600, distance: null },
           policy: defaultAppliedTrainingLoadPolicy('Walking'), recordedTss: 87.3,
@@ -505,15 +538,18 @@ describe('Training load editor', () => {
       expect(component.reasonText).toBe('A calculation could not produce a valid TSS from the available inputs.');
       expect(component.explanation).not.toContain('lacked the required file inputs');
       expect(component.reasonText).not.toContain('requires');
+
       if (method === TrainingStressScoreMethod.HR) expect(component.explanation).toContain('next eligible Automatic method');
       else if (method === TrainingStressScoreMethod.MET) expect(component.explanation).toContain('Estimate from file calories');
       else expect(component.explanation).toContain('No eligible load calculation');
     });
   it('accepts restored power-curve zeros as the same saved leg and allows its override', async () => {
     const parent = { name: 'Ride', startDate: 1000, endDate: 3601000, stats: { 'Training Stress Score': 9 } };
+
     const leg = { startDate: 1000, endDate: 3601000, type: ActivityTypes.Cycling,
       creator: { name: 'Test' }, laps: [], intensityZones: [], streams: [],
       stats: { 'Training Stress Score': 9, PowerCurve: [{ duration: 1, power: 0, wattsPerKg: 0 }] } };
+
     const event = EventImporterJSON.getEventFromJSON({ ...parent, activities: [leg] } as any).setID('e');
     event.getActivities()[0].setID('ride');
     TestBed.inject(MAT_DIALOG_DATA).event = event;

@@ -94,6 +94,7 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
     effect(() => {
       this.themeService.appTheme();
       this.userSettingsQuery.unitSettings();
+
       if (this.viewInitialized) {
         void this.refresh();
       }
@@ -118,14 +119,18 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
 
   private async refresh(): Promise<void> {
     const container = this.chartDiv?.nativeElement;
+
     if (!container || !this.visual) {
       return;
     }
+
     const darkTheme = this.themeService.appTheme() === AppThemes.Dark;
     const chart = await this.chartHost.init(container, resolveEChartsThemeName(darkTheme));
+
     if (!chart || !this.viewInitialized) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setOption(
       this.buildOption(darkTheme),
@@ -139,16 +144,20 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
       darkTheme,
       this.chartDiv?.nativeElement.clientWidth || 0,
     );
+
     const unitSettings = this.userSettingsQuery.unitSettings();
     const yAxes = this.buildYAxisPresentations(unitSettings);
     const xAxis = this.buildXAxisPresentation(unitSettings);
+
     const dateFormatter = getDateTimeFormatter(undefined, {
       dateStyle: 'medium',
       ...(this.visual.xAxis.timeZone
         ? { timeZone: this.visual.xAxis.timeZone }
         : {}),
     });
+
     const isMobile = isEChartsMobileTooltipViewport();
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -171,6 +180,7 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
           const entries = Array.isArray(params) ? params : [params];
           const firstValue = entries[0]?.value ?? entries[0]?.data;
           const x = Array.isArray(firstValue) ? firstValue[0] : null;
+
           const title = this.visual.xAxis.type === 'time' && x !== null
             ? dateFormatter.format(new Date(
                 typeof x === 'number' ? x : Date.parse(`${x}`),
@@ -183,17 +193,21 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
                   unitSettings,
                 )}`
             : `${x ?? ''}`;
+
           return renderDashboardEChartsTooltipCard(style, {
             title,
             rows: entries.flatMap((entry) => {
               const value = entry.value ?? entry.data;
               const y = Array.isArray(value) ? value[1] : null;
+
               if (typeof y !== 'number' || !Number.isFinite(y)) {
                 return [];
               }
+
               const series = this.visual.series.find(candidate => (
                 candidate.label === entry.seriesName
               ));
+
               return [{
                 label: entry.seriesName || 'Value',
                 value: series
@@ -274,10 +288,13 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
       const key = this.seriesAxisKey(series);
       const rawMax = this.maximumAbsoluteValue(series.points.map(point => point.y));
       const existing = axes.get(key);
+
       if (existing) {
         existing.rawMax = Math.max(existing.rawMax, rawMax);
+
         return;
       }
+
       axes.set(key, {
         key,
         dataType: series.dataType || null,
@@ -308,6 +325,7 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
         this.visual.series.flatMap(series => series.points.map(point => point.x)),
       ),
     };
+
     return {
       ...axis,
       displayUnit: resolveDashboardAxisDisplayUnit(
@@ -327,6 +345,7 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
     if (!axis.dataType) {
       return this.formatRawValue(value, null);
     }
+
     return formatDashboardAxisNumericValueWithoutUnit(
       axis.dataType,
       value,
@@ -344,6 +363,7 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
     if (!series.dataType) {
       return this.formatRawValue(value, series.unit);
     }
+
     return formatDashboardNumericValue(
       series.dataType,
       value,
@@ -370,6 +390,7 @@ export class AssistantVisualChartComponent implements AfterViewInit, OnChanges, 
     const formatted = getNumberFormatter(undefined, {
       maximumFractionDigits: 2,
     }).format(value);
+
     return `${formatted}${unit ? ` ${unit}` : ''}`;
   }
 }

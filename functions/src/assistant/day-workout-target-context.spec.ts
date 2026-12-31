@@ -8,8 +8,10 @@ import { withWorkoutTargetContext } from './day-workout-target-context';
 const now = new Date('2026-11-24T10:00:00Z');
 const controls = { ...defaultDayWorkoutControls('2026-11-24', 'UTC'), target: 'heart-rate' as const };
 const policy = { method: 'AUTOMATIC', included: true, revision: 2, effectiveAt: new Date('2026-11-23T10:00:00Z') };
+
 const nearby: WorkoutRelativeHeartRateTargetV1 = { kind: 'heart-rate', mode: 'relative', minimumPercent: 60, maximumPercent: 70,
   reference: { kind: 'max-heart-rate', bpm: 180 } };
+
 const context = (references: DayWorkoutContext['references'] = []): DayWorkoutContext => ({
   evidence: { references }, references, usedContext: [], missingContext: [], previousStrength: [],
 });
@@ -20,6 +22,7 @@ function database() {
   const where = vi.fn().mockReturnThis(), orderBy = vi.fn().mockReturnThis(), limit = vi.fn().mockReturnThis();
   const collection = vi.fn(() => ({ where, orderBy, limit, get: revisionGet }));
   const doc = vi.fn(() => ({ get, collection }));
+
   return { db: { doc } as unknown as FirebaseFirestore.Firestore, doc, get, revisionGet, collection, where, orderBy, limit };
 }
 

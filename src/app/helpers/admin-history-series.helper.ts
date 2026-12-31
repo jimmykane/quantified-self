@@ -2,6 +2,7 @@ import type { AdminDashboardHistoryPoint, AuthActivityWindowKey } from '../servi
 import type { AdminHistoryPlanBasis } from './admin-history-percentage.helper';
 
 export type HistoryChartKey = 'activity' | 'activePlans' | 'userMix' | 'onboarding' | 'cadence';
+
 export interface AdminHistoryMetric {
     name: string;
     color: string;
@@ -46,15 +47,18 @@ export function adminHistoryMetrics(
             population: 'eligible accounts',
         }));
     }
+
     if (key === 'onboarding') {
         return [{ name: 'Onboarding complete', color: CHART_COLORS.onboarding, lineType: 'solid', symbol: 'rect',
             count: point => point.users.onboardingCompleted, denominator: point => point.users.total, population: 'total users' }];
     }
+
     const plans = [
         { plan: 'free', name: 'Free', lineType: 'dotted' },
         { plan: 'basic', name: 'Basic', lineType: 'dashed' },
         { plan: 'pro', name: 'Pro', lineType: 'solid' },
     ] as const;
+
     if (key === 'userMix' || key === 'activePlans') {
         return plans.map(({ plan, name, lineType }) => ({
             name, lineType, color: CHART_COLORS[plan], id: `${key === 'activePlans' ? 'active-plan' : 'user-plan'}-${plan}`,
@@ -65,6 +69,7 @@ export function adminHistoryMetrics(
                 : basis === 'withinPlan' ? `eligible ${name} accounts` : 'active accounts',
         }));
     }
+
     return ([
         { plan: 'pro', cadence: 'monthly', name: 'Pro monthly', color: CHART_COLORS.proMonthly, lineType: 'solid' },
         { plan: 'pro', cadence: 'yearly', name: 'Pro yearly', color: CHART_COLORS.proYearly, lineType: 'dashed' },

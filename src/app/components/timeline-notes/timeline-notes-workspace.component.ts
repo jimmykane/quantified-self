@@ -17,8 +17,10 @@ const sameNotes = (previous: readonly TimelineNote[], next: readonly TimelineNot
   previous.length === next.length && previous.every((note, index) => {
     const other = next[index];
     const keys = Object.keys(note) as (keyof TimelineNote)[];
+
     return note === other || (keys.length === Object.keys(other).length && keys.every(key => note[key] === other[key]));
   });
+
 const unionRange = (ranges: TimelineNoteRange[]): TimelineNoteRange | null => ranges.length ? {
   startDate: ranges.map(value => value.startDate).sort()[0],
   endDate: ranges.map(value => value.endDate).sort().at(-1)!,
@@ -57,6 +59,7 @@ export class TimelineNotesWorkspaceComponent {
   readonly activeOwner = computed(() => {
     if (this.destroyed()) return null;
     const uid = this.service.uid();
+
     return this.ownerUid() === undefined || this.ownerUid() === uid ? uid : null;
   });
   private readonly dialogs = inject(MatDialog);
@@ -80,17 +83,20 @@ export class TimelineNotesWorkspaceComponent {
   private readonly loadedOwner = signal<string | null>(null);
   private readonly reportRange = (key: object, range: TimelineNoteRange | null) => {
     if (this.destroyed()) return;
+
     if (range) this.ranges.set(key, range); else this.ranges.delete(key);
     this.schedule();
   };
   private readonly reportCurrentRange = (key: object, range: (() => TimelineNoteRange) | null) => {
     if (this.destroyed()) return;
+
     if (range) this.currentRanges.set(key, range); else this.currentRanges.delete(key);
     this.schedule();
   };
   readonly context = computed<TimelineNoteChartContext>(() => {
     const owner = this.activeOwner();
     this.ongoingDates(); // Reproject ongoing periods only when their captured-zone date changes.
+
     return {
       ownerUid: owner,
       notes: this.service.showOnCharts() && owner === this.loadedOwner() ? this.notes().filter(isTimelineNoteVisible) : [],
@@ -102,6 +108,7 @@ export class TimelineNotesWorkspaceComponent {
         const ids = new Set(notes.map(note => note.id));
         const available = new Map([...this.notes(), ...this.currentNotes()].map(note => [note.id, note]));
         const selected = [...available.values()].filter(note => ids.has(note.id) && isTimelineNoteVisible(note));
+
         if (!selected.length) return;
         // Note markers are not metric-series clicks; this accepted action owns their feedback.
         this.haptics.selection();
@@ -125,21 +132,25 @@ export class TimelineNotesWorkspaceComponent {
       this.rangeKey = ''; this.schedule();
     });
     const returned = () => { if (document.visibilityState === 'visible') this.refresh(false); };
+
     if (typeof window !== 'undefined') {
       window.addEventListener('focus', returned);
       document.addEventListener('visibilitychange', returned);
       this.destroy.onDestroy(() => { window.removeEventListener('focus', returned); document.removeEventListener('visibilitychange', returned); });
     }
+
     this.destroy.onDestroy(() => { this.destroyed.set(true); this.version++; this.pending = false; this.ranges.clear(); this.currentRanges.clear();
       this.notes.set([]); this.currentNotes.set([]); this.loadedOwner.set(null); this.loading.set(false); this.error.set(false); this.incomplete.set(null); });
   }
   open(notes?: readonly TimelineNote[]): void {
     const uid = this.activeOwner();
+
     if (this.destroyed() || !uid || !this.service.isOwner(uid)) return;
     this.dialogs.open(TimelineNotesDialogComponent, { width: '560px', maxWidth: 'calc(100vw - 32px)', data: { uid, notes } });
   }
   refresh(force = true): void {
     this.updateOngoingDates();
+
     // Focus and visibilitychange commonly arrive separately; neither should restart a pending load.
     if (this.pending || this.destroyed()) return;
     this.forceRefresh ||= force;
@@ -152,7 +163,9 @@ export class TimelineNotesWorkspaceComponent {
   private schedule(): void {
     if (this.queued || this.destroyed()) return;
     this.queued = true;
-    queueMicrotask(() => { this.queued = false; if (!this.destroyed()) void this.load(); });
+    queueMicrotask(() => { this.queued = false;
+
+      if (!this.destroyed()) void this.load(); });
   }
   private async load(): Promise<void> {
     const uid = this.activeOwner();
@@ -160,21 +173,27 @@ export class TimelineNotesWorkspaceComponent {
     const currentRange = unionRange([...this.currentRanges.values()].map(resolve => resolve()));
     const range = unionRange([...this.ranges.values(), ...(currentRange ? [currentRange] : [])]);
     const key = JSON.stringify([uid, this.service.showOnCharts(), range, currentRange]);
+
     if (key === this.rangeKey) return;
     this.rangeKey = key;
     const version = ++this.version;
     const forceRefresh = this.forceRefresh; this.forceRefresh = false;
     const canLoad = !!uid && !!range && this.service.showOnCharts();
+
     // Lazy charts register as they approach the viewport. Retain this owner's annotations while their
     // union expands/contracts, then replace the snapshot atomically; a new range is not a privacy reset.
     if (!canLoad || uid !== this.loadedOwner()) {
       this.notes.set([]); this.currentNotes.set([]); this.incomplete.set(null);
     }
+
     this.loadedOwner.set(uid);
     this.error.set(false); this.loading.set(false); this.pending = false;
+
     if (!currentRange) this.currentNotes.set([]);
+
     if (!canLoad) return;
     const isCurrent = () => version === this.version && uid === this.activeOwner() && this.service.isOwner(uid);
+
     const acceptCurrent = (result: TimelineNotesLoad) => {
       if (!currentRange) return;
       // Absence in a partial scan is not deletion. Retain positive evidence until a complete
@@ -182,21 +201,28 @@ export class TimelineNotesWorkspaceComponent {
       const notes = result.incomplete ? [...new Map([...this.currentNotes(), ...result.notes].map(note => [note.id, note])).values()] : result.notes;
       this.currentNotes.set(notes.filter(note => timelineNoteOverlaps(note, currentRange)).slice(0, TIMELINE_NOTE_LIMITS.records));
     };
+
     this.pending = true;
+
     try {
       const cached = this.service.cachedRange(uid, range);
       // Complete cached results, including empty ones, can revalidate quietly. A truncated
       // cache must keep downstream calendar context pending until its bounded read settles.
       this.loading.set(forceRefresh || !cached || !!cached.incomplete);
+
       if (cached) { this.notes.set(cached.notes); this.incomplete.set(cached.incomplete); acceptCurrent(cached); }
+
       this.updateOngoingDates();
       const result = await this.service.loadRange(uid, range, forceRefresh);
+
       if (!isCurrent()) return;
       this.notes.set(result.notes); this.incomplete.set(result.incomplete); acceptCurrent(result); this.updateOngoingDates();
+
       // Complete unions satisfy both consumers without another request. Only a capped broad
       // history needs a narrower validation through the same owner-fenced cache/query service.
       if (result.incomplete && currentRange && (range.startDate !== currentRange.startDate || range.endDate !== currentRange.endDate)) {
         const current = await this.service.loadRange(uid, currentRange, forceRefresh);
+
         if (isCurrent()) acceptCurrent(current);
       }
     } catch {

@@ -12,6 +12,7 @@ export const androidShellStartupProvider: ValueProvider = {
     const emailLinks = inject(AndroidEmailLinkService);
     const providerReturns = inject(AndroidProviderReturnService);
     const activityShares = inject(AndroidActivityShareService);
+
     return () => {
       void emailLinks.start().catch(() => undefined);
       void providerReturns.start().catch(() => undefined);

@@ -37,6 +37,7 @@ function makeEvent(options: MockEventOptions): any {
   const displayActivityType = options.displayActivityType !== undefined
     ? options.displayActivityType
     : `${options.activityTypes[0] || ''}`;
+
   const activityTypeStat = createActivityTypeStat(displayActivityType, options.activityTypes);
   const stats = options.stats || {};
 
@@ -50,6 +51,7 @@ function makeEvent(options: MockEventOptions): any {
       }
 
       const value = stats[type];
+
       if (value === null || value === undefined) {
         return null;
       }
@@ -65,14 +67,18 @@ describe('event-stat-aggregation shared core', () => {
   it('reuses grouping across selectors without changing timezone buckets, exclusions or later builds', () => {
     const events = [makeEvent({ startDate: new Date('2026-10-25T01:30:00Z'), activityTypes: [ActivityTypes.Running], stats: { Distance: 10, Ascent: 2 } }),
       makeEvent({ startDate: new Date('2026-10-24T23:30:00Z'), activityTypes: [ActivityTypes.Swimming], stats: { Distance: 20, Ascent: 0 } })];
+
     const context = new EventStatAggregationContext();
+
     for (const timeZone of ['Europe/Helsinki', 'America/New_York', undefined]) {
       for (const dataType of [DataDistance.type, DataAscent.type]) {
         const request = { dataType, valueType: ChartDataValueTypes.Total, categoryType: ChartDataCategoryTypes.DateType,
           requestedTimeInterval: TimeIntervals.Hourly, ...(timeZone ? { timeZone } : {}) };
+
         expect(buildEventStatAggregation(events, request, undefined, context)).toEqual(buildEventStatAggregation(events, request));
       }
     }
+
     const first = context.sortedEvents(events);
     expect(context.sortedEvents(events)).toBe(first);
     events[0].startDate = new Date('2026-10-01T00:00:00Z');
@@ -190,6 +196,7 @@ describe('event-stat-aggregation shared core', () => {
       activityTypes: [ActivityTypes.AlpineSki],
       stats: { [DataAscent.type]: 500 },
     });
+
     const runningEvent = makeEvent({
       startDate: new Date('2024-01-02T10:00:00.000Z'),
       activityTypes: [ActivityTypes.Running],
@@ -201,6 +208,7 @@ describe('event-stat-aggregation shared core', () => {
       DataAscent.type,
       {},
     );
+
     expect(autoFiltered).toEqual([runningEvent]);
 
     const manuallyFiltered = filterEventStatsForAggregation(
@@ -208,6 +216,7 @@ describe('event-stat-aggregation shared core', () => {
       DataAscent.type,
       { removeAscentForEventTypes: [ActivityTypes.Running] },
     );
+
     expect(manuallyFiltered).toEqual([]);
   });
 
@@ -217,6 +226,7 @@ describe('event-stat-aggregation shared core', () => {
       activityTypes: [ActivityTypes.Running],
       stats: { [DataDescent.type]: 150 },
     });
+
     const cyclingEvent = makeEvent({
       startDate: new Date('2024-01-03T10:00:00.000Z'),
       activityTypes: [ActivityTypes.Cycling],
@@ -238,6 +248,7 @@ describe('event-stat-aggregation shared core', () => {
       activityTypes: [ActivityTypes.FreeDiving],
       stats: { [DataAscent.type]: 20, [DataDescent.type]: 30 },
     });
+
     const runningEvent = makeEvent({
       startDate: new Date('2024-01-02T10:00:00.000Z'),
       activityTypes: [ActivityTypes.Running],
@@ -262,6 +273,7 @@ describe('event-stat-aggregation shared core', () => {
       valueType: ChartDataValueTypes.Total,
       categoryType: ChartDataCategoryTypes.ActivityType,
     });
+
     expect(zeroTotal.buckets).toEqual([]);
 
     const missingAverage = buildEventStatAggregation([
@@ -275,6 +287,7 @@ describe('event-stat-aggregation shared core', () => {
       valueType: ChartDataValueTypes.Average,
       categoryType: ChartDataCategoryTypes.ActivityType,
     });
+
     expect(missingAverage.buckets).toEqual([]);
   });
 
@@ -309,6 +322,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(total.buckets).toHaveLength(2);
     expect(total.buckets[0].aggregateValue).toBe(20);
     expect(total.buckets[0].seriesValues.Running).toBe(5);
@@ -322,6 +336,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(average.buckets[0].aggregateValue).toBe(10);
     expect(average.buckets[1].aggregateValue).toBe(20);
 
@@ -331,6 +346,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(minimum.buckets[0].aggregateValue).toBe(5);
 
     const maximum = buildEventStatAggregation(events, {
@@ -339,6 +355,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(maximum.buckets[0].aggregateValue).toBe(15);
   });
 
@@ -466,6 +483,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(total.buckets[0].seriesValues.Running).toBe(20);
     expect(total.buckets[0].seriesValues.Cycling).toBe(40);
     expect(total.buckets[0].seriesCounts.Running).toBe(2);
@@ -477,6 +495,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(average.buckets[0].seriesValues.Running).toBe(10);
     expect(average.buckets[0].seriesValues.Cycling).toBe(40);
     expect(average.buckets[0].seriesCounts.Running).toBe(2);
@@ -488,6 +507,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(minimum.buckets[0].seriesValues.Running).toBe(5);
     expect(minimum.buckets[0].seriesValues.Cycling).toBe(40);
     expect(minimum.buckets[0].seriesCounts.Running).toBe(2);
@@ -499,6 +519,7 @@ describe('event-stat-aggregation shared core', () => {
       categoryType: ChartDataCategoryTypes.DateType,
       requestedTimeInterval: TimeIntervals.Daily,
     });
+
     expect(maximum.buckets[0].seriesValues.Running).toBe(15);
     expect(maximum.buckets[0].seriesValues.Cycling).toBe(40);
     expect(maximum.buckets[0].seriesCounts.Running).toBe(2);
@@ -533,6 +554,7 @@ describe('event-stat-aggregation shared core', () => {
     const firstEventDate = new Date('2024-01-01T10:05:00.000Z');
     const secondEventDate = new Date('2024-01-01T10:55:00.000Z');
     const thirdEventDate = new Date('2024-01-01T11:15:00.000Z');
+
     const aggregation = buildEventStatAggregation([
       makeEvent({
         id: 'hour-1',
@@ -673,6 +695,7 @@ describe('event-stat-aggregation shared core', () => {
 
   it('should warn and skip invalid date buckets when aggregating by date', () => {
     const logger = { warn: vi.fn() };
+
     const invalidDateEvent = {
       startDate: undefined,
       getID: () => 'invalid-date',
@@ -705,6 +728,7 @@ describe('event-stat-aggregation shared core', () => {
 
   it('should skip invalid date buckets when an explicit timezone is provided', () => {
     const logger = { warn: vi.fn() };
+
     const aggregation = buildEventStatAggregation([
       makeEvent({
         id: 'invalid-zoned-date',
@@ -755,12 +779,14 @@ describe('event-stat-aggregation shared core', () => {
       activityTypes: [ActivityTypes.Running],
       stats: { [DataDistance.type]: 20 },
     });
+
     const second = makeEvent({
       id: 'earlier',
       startDate: new Date('2024-01-01T10:00:00.000Z'),
       activityTypes: [ActivityTypes.Running],
       stats: { [DataDistance.type]: 10 },
     });
+
     const events = [first, second];
 
     buildEventStatAggregation(events, {

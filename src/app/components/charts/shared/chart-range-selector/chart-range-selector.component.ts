@@ -35,6 +35,7 @@ export class ChartRangeSelectorComponent {
 
   get selectedAriaLabel(): string {
     const selectedMenuLabel = this.selectedOption?.menuLabel || this.selectedOption?.label || '';
+
     return selectedMenuLabel ? `${this.ariaLabel}: ${selectedMenuLabel}` : this.ariaLabel;
   }
 
@@ -50,6 +51,7 @@ export class ChartRangeSelectorComponent {
     if (this.disabled || nextValue === this.selectedValue) {
       return;
     }
+
     this.valueChange.emit(nextValue);
   }
 }

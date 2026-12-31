@@ -66,17 +66,22 @@ if (!handleAndroidProviderBrowserReturn() && !redirectFromFirebaseHostingAlias(e
   const prepareNativeFirebase = isAndroidBeta
     ? import('./app/firebase/android-beta').then(({ prepareAndroidBeta }) => prepareAndroidBeta())
     : undefined;
+
   Promise.all([registerAppLocale(), import('./app/app.module'), prepareNativeFirebase])
     .then(([, appModule]) => platformBrowserDynamic().bootstrapModule(appModule.AppModule))
     .catch(error => {
       if (!isAndroidBeta) {
         console.error(error);
+
         return;
       }
+
       const message = document.createElement('p');
       message.setAttribute('role', 'alert');
+
       const appCheck = typeof error === 'object' && error !== null && 'code' in error
         && error.code === 'android-beta/app-check';
+
       message.textContent = appCheck
         ? 'Android App Check setup required. Verify this device, then reopen the app.'
         : 'Android Firebase setup required. Provision this device, then reopen the app.';

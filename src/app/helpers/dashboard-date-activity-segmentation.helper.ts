@@ -59,35 +59,44 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function parseDateValue(item: any): number | null {
   const candidates = [item?.time, item?.type];
+
   for (const candidate of candidates) {
     const numeric = toFiniteNumber(candidate);
+
     if (numeric !== null) {
       return numeric;
     }
+
     if (candidate instanceof Date || typeof candidate === 'string' || typeof candidate === 'number') {
       const date = new Date(candidate);
+
       if (Number.isFinite(date.getTime())) {
         return date.getTime();
       }
     }
   }
+
   return null;
 }
 
 function resolveActivityTypeAndLabel(rawType: unknown): { activityType: ActivityTypes | null; label: string } {
   if (typeof rawType === 'string') {
     const trimmedType = rawType.trim();
+
     if (!trimmedType) {
       return { activityType: null, label: UNKNOWN_ACTIVITY_LABEL };
     }
 
     const enumValueFromAlias = ActivityTypesHelper.resolveActivityType(trimmedType);
+
     if (enumValueFromAlias) {
       return {
         activityType: enumValueFromAlias,
@@ -119,12 +128,15 @@ function isReservedKey(key: string, valueType: ChartDataValueTypes | undefined):
   if (key === 'time' || key === 'type' || key === 'count') {
     return true;
   }
+
   if (typeof valueType === 'string' && key === valueType) {
     return true;
   }
+
   if (key.endsWith('-Count')) {
     return true;
   }
+
   return false;
 }
 
@@ -137,6 +149,7 @@ function buildRawDataByTime(
 
   rows.forEach((row) => {
     const time = parseDateValue(row);
+
     if (time === null) {
       return;
     }
@@ -145,13 +158,16 @@ function buildRawDataByTime(
       count: 0,
       contributions: new Map<string, RawContributionAccumulator>()
     };
+
     existing.count += Math.max(0, toFiniteNumber(row?.count) || 0);
 
     Object.keys(row || {}).forEach((key) => {
       if (isReservedKey(key, valueType)) {
         return;
       }
+
       const rawValue = toFiniteNumber(row?.[key]);
+
       if (rawValue === null || rawValue <= 0) {
         return;
       }
@@ -170,6 +186,7 @@ function buildRawDataByTime(
 
 function createUnknownSegment(total: number, count: number): DashboardDateActivitySegment {
   const fallbackRawValue = Math.abs(total) || 1;
+
   return {
     activityKey: UNKNOWN_ACTIVITY_KEY,
     activityType: null,
@@ -198,17 +215,21 @@ function normalizeSegments(
   }
 
   const rawValueTotal = segments.reduce((sum, segment) => sum + segment.rawValue, 0);
+
   if (rawValueTotal <= 0) {
     return [createUnknownSegment(total, 0)];
   }
 
   let runningValue = 0;
+
   return segments.map((segment, index) => {
     const isLast = index === segments.length - 1;
     const ratio = segment.rawValue / rawValueTotal;
+
     const value = isLast
       ? total - runningValue
       : roundSegmentValue(total * ratio);
+
     runningValue += isLast ? 0 : value;
 
     return {
@@ -250,6 +271,7 @@ export function buildDashboardDateActivitySegmentation(
     const rawSegments = Array.from(rawBucket?.contributions.entries() || [])
       .map(([activityKey, contribution]) => {
         const { activityType, label } = resolveActivityTypeAndLabel(activityKey);
+
         return {
           activityKey,
           activityType,
@@ -280,10 +302,13 @@ export function buildDashboardDateActivitySegmentation(
   buckets.forEach((bucket) => {
     bucket.segments.forEach((segment) => {
       const existing = seriesAccumulator.get(segment.activityKey);
+
       if (existing) {
         existing.totalRawValue += segment.rawValue;
+
         return;
       }
+
       seriesAccumulator.set(segment.activityKey, {
         key: segment.activityKey,
         label: segment.label,

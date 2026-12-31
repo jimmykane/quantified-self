@@ -62,6 +62,7 @@ export class ProviderDataFlowMatrixComponent {
     if (!this.interactive()) {
       return;
     }
+
     this.routeSelect.emit(route);
   }
 }

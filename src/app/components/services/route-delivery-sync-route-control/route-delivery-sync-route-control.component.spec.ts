@@ -15,9 +15,11 @@ import { RouteDeliverySyncRouteControlComponent } from './route-delivery-sync-ro
 describe('RouteDeliverySyncRouteControlComponent', () => {
   let fixture: ComponentFixture<RouteDeliverySyncRouteControlComponent>;
   let component: RouteDeliverySyncRouteControlComponent;
+
   const connectionState = new BehaviorSubject<Record<string, boolean>>({
     [ServiceNames.COROSAPI]: true,
   });
+
   const userService = {
     watchActivityServiceConnectionState: vi.fn(() => connectionState.asObservable()),
     getUserMetaForService: vi.fn(() => of(undefined)),
@@ -30,8 +32,10 @@ describe('RouteDeliverySyncRouteControlComponent', () => {
       failedRoutes: [],
     }),
   };
+
   const analytics = { logEvent: vi.fn() };
   const snackBar = { open: vi.fn() };
+
   const hapticsService = {
     selection: vi.fn(),
     success: vi.fn(),

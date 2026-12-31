@@ -74,6 +74,7 @@ export function calculateEventEChartsAxisRange(
   options: EventEChartsAxisRangeOptions
 ): [number, number] {
   const validValues = values.filter((value) => Number.isFinite(value));
+
   if (!validValues.length) {
     return [options.fallbackMin, options.fallbackMax];
   }
@@ -106,6 +107,7 @@ export function toFiniteEventEChartsNumber(value: unknown): number | null {
 
   if (typeof value === 'string' && value.trim().length > 0) {
     const numeric = Number(value);
+
     return Number.isFinite(numeric) ? numeric : null;
   }
 

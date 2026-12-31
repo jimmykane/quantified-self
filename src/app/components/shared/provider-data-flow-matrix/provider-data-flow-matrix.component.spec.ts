@@ -109,6 +109,7 @@ describe('ProviderDataFlowMatrixComponent', () => {
         GarminAPI_to_SuuntoApp: { enabled: true },
       },
     });
+
     const selectedRoutes: string[] = [];
     fixture.componentRef.setInput('rows', summary.matrixRows);
     fixture.componentInstance.routeSelect.subscribe(route => selectedRoutes.push(route.id));
@@ -117,6 +118,7 @@ describe('ProviderDataFlowMatrixComponent', () => {
     const activeRoute = fixture.nativeElement.querySelector(
       '.provider-data-flow-matrix__route--active',
     ) as HTMLButtonElement;
+
     activeRoute.click();
 
     expect(activeRoute.textContent).toContain('On');

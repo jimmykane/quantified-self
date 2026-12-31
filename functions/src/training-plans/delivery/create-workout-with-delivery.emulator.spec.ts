@@ -20,13 +20,16 @@ import type { StrengthWorkoutDetailsV1 } from '../../../../shared/strength-worko
 import { FakeTrainingTransport } from './test-support/fake-transport';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
+
 if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
+
 describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () => {
   const db = new Firestore({ projectId: 'demo-training-delivery' }), owners: string[] = [];
   let uid: string, runtime: DeliveryRuntime, garmin: FakeTrainingTransport, suunto: FakeTrainingTransport;
   const now = Date.parse('2026-11-02T08:00:00Z');
   const user = () => db.collection('users').doc(uid);
   const setting = (provider: PlannedWorkoutProviderId = 'garmin') => user().collection(TRAINING_DELIVERY_SETTINGS).doc(deliverySettingsId('workout', 'w', provider));
+
   const request = (): MutateTrainingScheduleRequestV1 => ({ mutationId: randomUUID(),
     expectedRevisions: [{ scope: 'state', id: 'current', revision: 0 }], operation: {
       kind: 'create-workout', workoutId: 'w', planId: null, localDate: '2026-11-02', title: 'Synthetic daily run', confirmPlanRangeExtension: false,
@@ -34,8 +37,10 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
         { kind: 'step', id: 'steady', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] },
       ] },
     } });
+
   const approve = (value = request(), providers: ('garmin' | 'suunto')[] = ['garmin']) =>
     createWorkoutWithDeliveryForUser(uid, value, { providers, timeZone: 'Europe/Helsinki' }, runtime);
+
   const drain = async () => { for (let i = 0; i < 50; i++) if (!await reconcileTrainingDeliveryPage(runtime, uid)) return; throw new Error('Unbounded reconciliation'); };
   const rows = async () => (await user().collection(DELIVERY_LEDGER).get()).docs.map(doc => doc.data() as DeliveryLedgerV1);
   beforeEach(async () => {
@@ -47,19 +52,23 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
       transport: provider => provider === 'garmin' ? garmin : provider === 'suunto' ? suunto : null,
       connection: async (tx, _uid, provider) => {
         const snapshot = await tx.get(user().collection('meta').doc(provider));
+
         return { state: snapshot.get('state') ?? 'connected', destinationKey: `synthetic-${provider}`,
           generation: 'generation-1', epoch: snapshot.get('epoch') ?? 0 };
       } };
   });
   afterAll(async () => {
     vi.restoreAllMocks();
+
     for (const owner of owners) {
       await db.recursiveDelete(db.collection('users').doc(owner));
       // Queue rows are synthetic leaves, without descendants.
       const jobs = await db.collection(DELIVERY_QUEUE).where('uid', '==', owner).get();
+
       for (const job of jobs.docs) await job.ref.delete();
       await db.collection('userDeletionTombstones').doc(owner).delete(); // Synthetic tombstones are leaves.
     }
+
     await db.terminate();
   });
   it('delivers after the create response is lost, without another browser request', async () => {
@@ -70,6 +79,7 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
     expect((await setting().get()).get('scopeGeneration'))
       .toBe((await user().collection('trainingDeliveryScopes').doc('w').get()).get('generation'));
     await drain();
+
     for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(garmin.calls).toHaveLength(1); expect(suunto.calls).toHaveLength(1);
     expect((await rows()).every(row => row.status === 'delivered')).toBe(true);
@@ -80,16 +90,21 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
     const server = new GarminHttpFixture(), transport = new GarminTrainingTransport(server.request, () => now);
     runtime.transport = provider => provider === 'garmin' ? transport : null;
     const value = request();
+
     if (strengthWorkout && value.operation.kind === 'create-workout') {
       const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Barbell back squat', sets: [
         { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80, restAfterSeconds: 90 },
       ] }] };
+
       value.operation.strength = strength;
       value.operation.structure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'w', revision: 1 });
     }
+
     expect((await approve(value)).deliveryOutcomes).toEqual([{ provider: 'garmin', state: 'queued' }]);
     expect(server.calls).toHaveLength(0); // Admission never performs provider HTTP.
-    await drain(); for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
+    await drain();
+
+    for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(server.workouts.size).toBe(1); expect(server.schedules.size).toBe(1);
     expect((await rows())[0].status).toBe('delivered');
   });
@@ -98,10 +113,13 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
     suunto.assess = (workout, destination, zone, strength?: StrengthWorkoutDetailsV1 | null) =>
       assessSuuntoGuide(workout, destination, zone, 'Quantified Self', strength);
     const value = request();
+
     if (value.operation.kind !== 'create-workout') throw Error('Expected create');
+
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: extraLoss ? 'A'.repeat(80) : 'Squat', sets: [
       { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 8 }, restAfterSeconds: 60 },
     ] }] };
+
     value.operation.strength = strength;
     value.operation.structure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'w', revision: 1 });
     expect((await approve(value, ['suunto'])).deliveryOutcomes).toEqual([{ provider: 'suunto', state: 'queued' }]);
@@ -109,21 +127,29 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
     expect(suunto.calls).toHaveLength(0);
     expect((await setting('suunto').get()).get('enabled')).toBe(true);
     expect((await setting('suunto').get()).get('approvedDigest')).toBeNull();
-    await drain(); for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
+    await drain();
+
+    for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(suunto.calls).toHaveLength(1); expect((await rows())[0].status).toBe('delivered');
     expect((await setting('suunto').get()).get('approvedDigest')).toBeNull();
   });
   it('rolls back the workout, consent and queue together if the final receipt cannot commit', async () => {
     const run = db.runTransaction.bind(db);
+
     const spy = vi.spyOn(db, 'runTransaction').mockImplementation((update, options) => run(tx => update(new Proxy(tx, { get(target, property) {
       const value = Reflect.get(target, property);
+
       if (property === 'create') return (ref: FirebaseFirestore.DocumentReference, data: FirebaseFirestore.DocumentData) => {
         if (ref.path.includes('/trainingDeliveryState/')) throw Error('Synthetic crash before commit');
+
         return target.create(ref, data);
       };
+
       return typeof value === 'function' ? value.bind(target) : value;
     } })), options));
+
     try { await expect(approve()).rejects.toThrow('crash before commit'); } finally { spy.mockRestore(); }
+
     expect((await user().collection('scheduledWorkouts').doc('w').get()).exists).toBe(false);
     expect((await setting().get()).exists).toBe(false);
     expect((await db.collection(DELIVERY_QUEUE).doc(reconciliationJobId(uid)).get()).exists).toBe(false);
@@ -131,7 +157,9 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
   it('coalesces concurrent receipt retries into one creation and delivery', async () => {
     const value = request(); const [a, b] = await Promise.all([approve(value), approve(value)]);
     expect(a).toEqual(b); expect((await user().collection('scheduledWorkouts').get()).size).toBe(1);
-    await drain(); for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
+    await drain();
+
+    for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(garmin.calls).toHaveLength(1);
   }, 30_000);
   it('never re-enables stopped sync when replaying the original approved Add', async () => {
@@ -153,7 +181,9 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
     await approve(value);
     expect((await user().collection('scheduledWorkouts').doc('w').get()).get('lifecycle')).toBe('deleted');
     expect((await setting().get()).data()).toEqual(consent);
-    await drain(); for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
+    await drain();
+
+    for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(garmin.calls).toHaveLength(0);
   });
   it('never exposes unexpected fields from a malformed private receipt', async () => {
@@ -178,14 +208,20 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
   });
   it.each(['unsupported', 'unsupported-no-extra-approval', 'disconnected', 'no-pro', 'unavailable', 'prior-settings', 'retired-scope'] as const)('saves the workout without granting unsafe consent: %s', async reason => {
       if (reason === 'unsupported') garmin.level = reason;
+
       if (reason === 'unsupported-no-extra-approval') {
         const assess = garmin.assess.bind(garmin);
         garmin.assess = (...args) => ({ ...assess(...args), level: 'unsupported', requiresApproval: false });
       }
+
       if (reason === 'disconnected') await user().collection('meta').doc('garmin').set({ state: 'reconnect_required' });
+
       if (reason === 'no-pro') runtime.hasPro = async () => false;
+
       if (reason === 'unavailable') runtime.transport = () => null;
+
       if (reason === 'prior-settings') await setting().set({ enabled: false, revision: 1 });
+
       if (reason === 'retired-scope') await user().collection('trainingDeliveryScopes').doc('w').set({ generation: 1 });
       expect((await approve()).deliveryOutcomes).toEqual([{ provider: 'garmin', state: 'review-required' }]);
       expect((await user().collection('scheduledWorkouts').doc('w').get()).exists).toBe(true);
@@ -196,12 +232,16 @@ describe.skipIf(!host)('Atomic Add & send with the existing delivery queue', () 
     garmin.level = 'unsupported';
     expect((await approve(request(), ['garmin', 'suunto'])).deliveryOutcomes)
       .toEqual([{ provider: 'garmin', state: 'review-required' }, { provider: 'suunto', state: 'queued' }]);
-    await drain(); for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
+    await drain();
+
+    for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(garmin.calls).toHaveLength(0); expect(suunto.calls).toHaveLength(1);
   });
   it('rechecks disconnect before the queue can send', async () => {
     await approve(); await user().collection('meta').doc('garmin').set({ state: 'reconnect_required', epoch: 1 });
-    await drain(); for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
+    await drain();
+
+    for (const row of await rows()) await processTrainingDelivery(runtime, uid, row.id);
     expect(garmin.calls).toHaveLength(0);
   });
   it('rejects account deletion without saving a workout or delivery settings', async () => {

@@ -8,18 +8,24 @@ import { AppPushService } from './app.push.service';
 import { AppNotificationDevicesService } from './app.notification-devices.service';
 
 const logRemoval = vi.hoisted(() => vi.fn());
+
 vi.mock('../helpers/push-removal-log.helper', () => ({ logBrowserPushRemoval: logRemoval }));
+
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
   collection: vi.fn((_db, path) => ({ path })), doc: vi.fn((_db, path) => ({ path })),
   query: vi.fn((ref, ...constraints) => ({ ...ref, constraints })), orderBy: vi.fn(value => ({ orderBy: value })),
   documentId: vi.fn(() => '__name__'), limit: vi.fn(value => ({ limit: value })), startAfter: vi.fn(value => ({ startAfter: value })),
   getDocsFromServer: vi.fn(), runTransaction: vi.fn() }));
+
 const id = '00000000-0000-4000-8000-000000000001';
 const betaId = '00000000-0000-4000-8000-000000000002';
 const origin = 'https://quantified-self.io';
+
 const data = { generation: id, origin, device: { browser: 'Chrome', platform: 'macOS' },
   updatedAt: Timestamp.fromMillis(1000), endpoint: 'private-endpoint', keys: { auth: 'private-key' } };
+
 const row = (deviceId = id, value: Record<string, unknown> = data) => ({ id: deviceId, data: () => value });
 const snapshot = (docs = [row()]) => ({ docs }) as never;
 const readBrowser = vi.fn();
@@ -30,12 +36,15 @@ let owner$: BehaviorSubject<typeof owner | null>;
 let auth: { currentUser: typeof owner | null };
 let tx: { get: ReturnType<typeof vi.fn>; delete: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> };
 const push = { state: signal('disabled'), operation: signal(null), isCurrentDevice: vi.fn(), refreshRegistration: vi.fn() };
+
 function setup(platform = 'browser') {
   TestBed.configureTestingModule({ providers: [AppNotificationDevicesService,
     { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: AppPushService, useValue: push }, { provide: PLATFORM_ID, useValue: platform }] });
+
   return TestBed.inject(AppNotificationDevicesService);
 }
+
 beforeEach(() => {
   vi.clearAllMocks(); push.state.set('disabled'); push.operation.set(null);
   push.isCurrentDevice.mockReturnValue(false); push.refreshRegistration.mockResolvedValue(undefined);
@@ -48,7 +57,9 @@ beforeEach(() => {
   tx = { set: vi.fn(), get: vi.fn().mockResolvedValue({ exists: () => true, data: () => data }), delete: vi.fn() };
   vi.mocked(runTransaction).mockImplementation(async (_db, update) => update(tx as never));
 });
+
 afterEach(() => TestBed.resetTestingModule());
+
 describe('notification device management', () => {
   it('lists both sites with safe hints, dates and no subscription credentials', async () => {
     readBrowser.mockResolvedValue(snapshot([row(), row(betaId, { ...data, origin: 'https://beta.quantified-self.io', device: undefined })]));
@@ -107,6 +118,7 @@ describe('notification device management', () => {
   it('retries the Android read on refresh after previously denied Rules', async () => {
     const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token',
       updatedAt: Timestamp.fromMillis(2000) };
+
     readAndroid.mockRejectedValueOnce({ code: 'firestore/permission-denied' }).mockResolvedValue(snapshot([row(betaId, registration)]));
     const service = setup(); await tick();
     await service.reload();
@@ -129,8 +141,10 @@ describe('notification device management', () => {
   it('keeps paginating browser devices if Android access is revoked between pages', async () => {
     const browserRows = Array.from({ length: 26 }, (_, index) =>
       row(`00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`));
+
     const registration = { schemaVersion: 1, generation: id, token: 'synthetic_android_registration_token',
       updatedAt: Timestamp.fromMillis(2000) };
+
     const androidRows = browserRows.map(device => row(device.id, registration));
     readBrowser.mockResolvedValueOnce(snapshot(browserRows)).mockResolvedValueOnce(snapshot([browserRows[25]]));
     readAndroid.mockResolvedValueOnce(snapshot(androidRows)).mockRejectedValueOnce({ code: 'permission-denied' });
@@ -213,7 +227,9 @@ describe('notification device management', () => {
   });
   it('aborts a transaction if the account changes while its registration is read', async () => {
     const service = setup(); await tick();
-    tx.get.mockImplementation(async () => { auth.currentUser = null; owner$.next(null); return { exists: () => true, data: () => data }; });
+    tx.get.mockImplementation(async () => { auth.currentUser = null; owner$.next(null);
+
+      return { exists: () => true, data: () => data }; });
     expect(await service.disable(service.devices()[0])).toBe(false); expect(tx.delete).not.toHaveBeenCalled();
     expect(service.devices()).toEqual([]); expect(service.message()).toBe('');
   });

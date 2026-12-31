@@ -37,6 +37,7 @@ const DEFAULT_INTENT_THRESHOLD_PX = 8;
 const DEFAULT_HORIZONTAL_DOMINANCE_RATIO = 1.25;
 const COMPATIBILITY_MOUSE_SUPPRESSION_MS = 700;
 const COMPATIBILITY_CONTEXT_MENU_SUPPRESSION_MS = 700;
+
 const PASSIVE_CAPTURE_LISTENER_OPTIONS: AddEventListenerOptions = {
   capture: true,
   passive: true,
@@ -87,9 +88,11 @@ export class EChartsHorizontalTouchGestureController {
   dispose(): void {
     this.cancelActiveGesture();
     this.endPinchGesture();
+
     if (!this.element) {
       this.suppressCompatibilityMouseUntil = 0;
       this.suppressCompatibilityContextMenuUntil = 0;
+
       return;
     }
 
@@ -116,11 +119,13 @@ export class EChartsHorizontalTouchGestureController {
       this.cancelActiveGesture(true);
       const first = event.touches.item(0);
       const second = event.touches.item(1);
+
       if (first && second) {
         this.pinchIdentifiers = [first.identifier, second.identifier];
         this.suppressCompatibilityMouseEvents();
         this.callbacks.onPinchStart?.({ first: this.toPoint(first), second: this.toPoint(second) });
       }
+
       return;
     }
 
@@ -130,12 +135,15 @@ export class EChartsHorizontalTouchGestureController {
 
     if (event.touches.length !== 1) {
       this.cancelActiveGesture(true);
+
       return;
     }
 
     const touch = event.touches.item(0);
+
     if (!touch) {
       this.activeGesture = null;
+
       return;
     }
 
@@ -154,23 +162,29 @@ export class EChartsHorizontalTouchGestureController {
 
     if (this.pinchIdentifiers) {
       const gesture = this.getPinchGesture(event.touches);
+
       if (gesture) {
         this.callbacks.onPinchMove?.(gesture);
       } else {
         this.endPinchGesture();
       }
+
       return;
     }
 
     const activeGesture = this.activeGesture;
+
     if (!activeGesture || event.touches.length !== 1) {
       this.cancelActiveGesture(true);
+
       return;
     }
 
     const touch = this.findTouch(event.touches, activeGesture.identifier);
+
     if (!touch) {
       this.cancelActiveGesture(true);
+
       return;
     }
 
@@ -181,6 +195,7 @@ export class EChartsHorizontalTouchGestureController {
 
     if (activeGesture.intent === 'pending') {
       activeGesture.intent = this.resolveIntent(deltaX, deltaY);
+
       if (activeGesture.intent === 'horizontal') {
         this.suppressCompatibilityMouseEvents();
         this.callbacks.onHorizontalStart?.(this.toGesture(activeGesture));
@@ -200,23 +215,30 @@ export class EChartsHorizontalTouchGestureController {
 
     if (this.pinchIdentifiers) {
       const [firstIdentifier, secondIdentifier] = this.pinchIdentifiers;
+
       const first = this.findTouch(event.touches, firstIdentifier)
         ?? this.findTouch(event.changedTouches, firstIdentifier);
+
       const second = this.findTouch(event.touches, secondIdentifier)
         ?? this.findTouch(event.changedTouches, secondIdentifier);
+
       if (first && second) {
         this.callbacks.onPinchMove?.({ first: this.toPoint(first), second: this.toPoint(second) });
       }
+
       this.endPinchGesture();
+
       return;
     }
 
     const activeGesture = this.activeGesture;
+
     if (!activeGesture) {
       return;
     }
 
     const changedTouch = this.findTouch(event.changedTouches, activeGesture.identifier);
+
     if (changedTouch) {
       activeGesture.current = this.toPoint(changedTouch);
     }
@@ -240,12 +262,16 @@ export class EChartsHorizontalTouchGestureController {
 
   private onCompatibilityMouseEvent(event: MouseEvent): void {
     const touchInProgress = this.activeGesture !== null;
+
     if (touchInProgress) {
       this.suppressCompatibilityMouseEvents();
     }
+
     const now = Date.now();
+
     const contextMenuSuppressed = event.type === 'contextmenu'
       && now <= this.suppressCompatibilityContextMenuUntil;
+
     if (!touchInProgress && now > this.suppressCompatibilityMouseUntil && !contextMenuSuppressed) {
       return;
     }
@@ -253,6 +279,7 @@ export class EChartsHorizontalTouchGestureController {
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
+
     if (event.type === 'click') {
       this.suppressCompatibilityMouseUntil = 0;
     }
@@ -260,6 +287,7 @@ export class EChartsHorizontalTouchGestureController {
 
   private cancelActiveGesture(forceCompatibilityMouseSuppression = false): void {
     const activeGesture = this.activeGesture;
+
     if (
       activeGesture
       && (
@@ -270,9 +298,11 @@ export class EChartsHorizontalTouchGestureController {
     ) {
       this.suppressCompatibilityMouseEvents();
     }
+
     if (activeGesture?.intent === 'horizontal') {
       this.callbacks.onHorizontalCancel?.();
     }
+
     this.activeGesture = null;
   }
 
@@ -293,6 +323,7 @@ export class EChartsHorizontalTouchGestureController {
 
     const first = this.findTouch(touches, this.pinchIdentifiers[0]);
     const second = this.findTouch(touches, this.pinchIdentifiers[1]);
+
     return first && second
       ? { first: this.toPoint(first), second: this.toPoint(second) }
       : null;
@@ -301,6 +332,7 @@ export class EChartsHorizontalTouchGestureController {
   private resolveIntent(deltaX: number, deltaY: number): TouchGestureIntent {
     const absoluteX = Math.abs(deltaX);
     const absoluteY = Math.abs(deltaY);
+
     if (Math.max(absoluteX, absoluteY) < this.intentThresholdPx) {
       return 'pending';
     }
@@ -328,10 +360,12 @@ export class EChartsHorizontalTouchGestureController {
   private findTouch(touches: TouchList, identifier: number): Touch | null {
     for (let index = 0; index < touches.length; index += 1) {
       const touch = touches.item(index);
+
       if (touch?.identifier === identifier) {
         return touch;
       }
     }
+
     return null;
   }
 

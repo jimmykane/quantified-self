@@ -12,7 +12,9 @@ export const APP_CHART_EXTRA_DATA_TYPES: string[] = [
   DataPotentialStamina.type,
   // Activate with the coordinated Sports Lib release; published 21.6.14 remains compatible.
   ...(() => {
-    try { DynamicDataLoader.getDataClassFromDataType(SUSTAINABLE_DISTANCE_TYPE); return [SUSTAINABLE_DISTANCE_TYPE]; }
+    try { DynamicDataLoader.getDataClassFromDataType(SUSTAINABLE_DISTANCE_TYPE);
+
+      return [SUSTAINABLE_DISTANCE_TYPE]; }
     catch { return []; }
   })(),
 ];
@@ -25,6 +27,7 @@ export const getAppBasicChartDataTypes = (): string[] => {
 
 export const getAppAdvancedChartDataTypes = (): string[] => {
   const basicTypeSet = new Set(getAppBasicChartDataTypes());
+
   return [
     ...DynamicDataLoader.advancedDataTypes.filter((dataType) => !basicTypeSet.has(dataType)),
     ...APP_CHART_EXTRA_DATA_TYPES.filter((dataType) => !basicTypeSet.has(dataType)),
@@ -59,10 +62,13 @@ export function getUserChartDataTypesToUse(user: User): string[] {
       return user.settings.chartSettings.dataTypeSettings[dataTypeSettingKey].enabled === true;
     })
   );
+
   const canonicalDataTypes = getAppCanonicalChartDataTypes();
+
   const orderedDataTypes = applyEventChartCanonicalOrderOverride(
     canonicalDataTypes.filter((dataType) => enabledDataTypeSet.has(dataType))
   );
+
   const extraEnabledDataTypes = [...enabledDataTypeSet]
     .filter((dataType) => !orderedDataTypes.includes(dataType))
     .sort((left, right) => left.localeCompare(right));

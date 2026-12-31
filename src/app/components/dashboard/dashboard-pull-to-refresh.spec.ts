@@ -12,6 +12,7 @@ function setup() {
   let enabled = true;
   const refresh = vi.fn();
   const unbind = bindDashboardPullToRefresh(scroller, dashboard, () => enabled, refresh);
+
   function touch(type: string, x: number, y: number, target: Element = content, count = 1) {
     const event = new Event(type, { bubbles: true, cancelable: true });
     const point = { identifier: 1, clientX: x, clientY: y };
@@ -20,14 +21,18 @@ function setup() {
       changedTouches: { value: [point] },
     });
     target.dispatchEvent(event);
+
     return event;
   }
+
   function pull(target: Element = content) {
     touch('touchstart', 10, 10, target);
     const move = touch('touchmove', 10, 95, target);
     touch('touchend', 10, 95, target);
+
     return move;
   }
+
   return { scroller, nested, chart, button, touch, pull, refresh, unbind, disable: () => { enabled = false; } };
 }
 
@@ -46,12 +51,18 @@ describe('Dashboard pull to refresh', () => {
     'does not refresh after a %s gesture', kind => {
       const { touch, refresh, scroller } = setup();
       touch('touchstart', 10, 10);
+
       if (kind === 'horizontal') expect(touch('touchmove', 90, 15).defaultPrevented).toBe(false);
+
       if (kind === 'upward') expect(touch('touchmove', 10, 0).defaultPrevented).toBe(false);
+
       if (kind === 'multitouch') touch('touchstart', 10, 30, undefined, 2);
+
       if (kind === 'cancel') touch('touchcancel', 10, 80);
+
       if (kind === 'noncancelable') scroller.dispatchEvent(new Event('touchmove'));
       touch('touchmove', 10, kind === 'short' ? 45 : 105);
+
       if (kind === 'retreat') touch('touchmove', 10, 30);
       touch('touchend', 10, kind === 'short' ? 45 : kind === 'retreat' ? 30 : 105);
       expect(refresh).not.toHaveBeenCalled();
@@ -60,6 +71,7 @@ describe('Dashboard pull to refresh', () => {
 
   it('does not claim touches from a nested scroller, chart, control, or outside the Dashboard', () => {
     const { scroller, nested, chart, button, pull, refresh } = setup();
+
     for (const target of [nested, chart, button, scroller]) expect(pull(target).defaultPrevented).toBe(false);
     expect(refresh).not.toHaveBeenCalled();
   });

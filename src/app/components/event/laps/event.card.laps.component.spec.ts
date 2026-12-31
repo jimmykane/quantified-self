@@ -96,15 +96,20 @@ function createLapColumnSelectionChange(
 
 function createRestActivity(durations: number[], heartRates: (number | undefined)[] = [], withLengths = false): ActivityInterface {
     let startDate = 0;
+
     const laps = durations.map((duration, index) => {
         const endDate = startDate + Math.round(duration * 1000);
+
         const row = { lapId: index + 1, startDate, endDate, startIndex: 0, endIndex: 0, type: LapTypes.Manual,
             stats: { [DataDuration.type]: duration, [DataDistance.type]: 0, [DataActiveLap.type]: false,
                 ...(heartRates[index] === undefined ? {} : { [DataHeartRateAvg.type]: heartRates[index] }),
                 [DataHeartRateMax.type]: 150 + index } };
+
         startDate = endDate;
+
         return row;
     });
+
     const activity = EventImporterJSON.getActivityFromJSON({
         name: null, startDate: 0, endDate: startDate, type: ActivityTypes.Swimming,
         powerMeter: false, trainer: false, creator: { name: 'Test', devices: [] },
@@ -117,7 +122,9 @@ function createRestActivity(durations: number[], heartRates: (number | undefined
             swolf: null, calories: null,
         })) : [],
     });
+
     activity.setID('rest-activity');
+
     return activity;
 }
 
@@ -255,10 +262,12 @@ describe('EventCardLapsComponent', () => {
         fixture.detectChanges();
         const originalTable = component.lapTableGroups[0].tables[0];
         const originalRows = originalTable.dataSource.data.filter(row => !row.isLapAverage);
+
         for (const row of [originalRows[0], originalRows.at(-1)!]) {
             component.toggleLapSelection(originalTable, row);
             component.toggleLapLengths(row);
         }
+
         haptics.selection.mockClear();
         const updated = inPlace ? source : createSwimIntervalFixture();
         updated.setID('live-swim');
@@ -287,6 +296,7 @@ describe('EventCardLapsComponent', () => {
         sources.forEach((activity, index) => activity.setID(`source-${index}`));
         component.selectedActivities = sources;
         component.event = { getActivities: () => sources, isMerge: true } as EventInterface;
+
         for (const unit of [SwimPaceUnits.MinutesPer100Meter, SwimPaceUnits.MinutesPer100Yard, SwimPaceUnits.MinutesPer100Meter]) {
             component.unitSettings = { ...getDefaultUserUnitSettings(), swimPaceUnits: [unit] };
             component.ngOnChanges();
@@ -303,8 +313,10 @@ describe('EventCardLapsComponent', () => {
     it('keeps the final derived interval local when its length clock rounds into a following sport', () => {
         const source = createSwimIntervalFixture();
         source.getSwimLengths().at(-1)!.endDate = new Date(300500);
+
         const next = { ...createActivity([]), type: ActivityTypes.Cycling,
             startDate: new Date(300000), endDate: new Date(600000) } as ActivityInterface;
+
         component.selectedActivities = [source];
         component.event = { getActivities: () => [source, next] } as EventInterface;
         component.ngOnChanges();
@@ -321,12 +333,14 @@ describe('EventCardLapsComponent', () => {
     it('uses original lap ownership in other legs while switching the swim display and selected activities', () => {
         const swim = createSwimIntervalFixture();
         swim.setID('multisport-swim');
+
         const cycling = createHydratedActivity([
             swim.getLaps()[1].toJSON(),
             { lapId: 2, type: LapTypes.Manual, startDate: 300000, endDate: 600000,
                 startIndex: null, endIndex: null,
                 stats: { [DataDuration.type]: 300, [DataDistance.type]: 2000 } },
         ]);
+
         cycling.setID('multisport-cycling');
         cycling.startDate = new Date(300000);
         cycling.addStat(new DataDuration(300));
@@ -336,25 +350,31 @@ describe('EventCardLapsComponent', () => {
         component.selectedActivities = sources;
         component.ngOnChanges();
         fixture.detectChanges();
+
         const assertCyclingRows = () => {
             const tables = component.lapTableGroups.flatMap(group => group.tables)
                 .filter(table => table.activity === cycling);
+
             expect(tables).toHaveLength(1);
             expect(tables[0].dataSource.data.filter(row => !row.isLapAverage).map(row => row.lap))
                 .toEqual([cycling.getLaps()[1]]);
         };
+
         assertCyclingRows();
+
         for (const original of [true, false]) {
             component.setOriginalLaps(original);
             fixture.detectChanges();
             assertCyclingRows();
         }
+
         for (const selected of [[cycling], sources]) {
             component.selectedActivities = selected;
             component.ngOnChanges();
             fixture.detectChanges();
             assertCyclingRows();
         }
+
         expect(JSON.stringify(sources.map(activity => activity.toJSON()))).toBe(before);
     });
 
@@ -400,6 +420,7 @@ describe('EventCardLapsComponent', () => {
     it('explains rejected lap timing while retaining lap distance and identity', () => {
         const lap = { ...createRenderableLap(LapTypes.Manual), getDuration: () => new DataDuration(4000000),
             getDistance: () => new DataDistance(25), timingValidity: { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 } } as unknown as LapInterface;
+
         component.selectedActivities = [{ ...createActivity([lap]), type: 'Swimming' } as ActivityInterface];
         component.ngOnChanges();
         fixture.detectChanges();
@@ -413,11 +434,13 @@ describe('EventCardLapsComponent', () => {
 
     it('expands only recorded lengths, retains disclosure and selection across units, and labels rest rows', () => {
         const laps = [createRenderableLap(LapTypes.Manual), createRenderableLap(LapTypes.Manual)];
+
         const activity = { ...createActivity(laps), type: 'Swimming', getSwimLengths: () => [
             { index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 30_000,
                 timerTime: 30, distance: 22.86, strokes: 10, avgCadence: 20 },
             { index: 2, lapIndex: 2, type: 'idle', startDate: 30_000, endDate: 60_000, timerTime: 30, distance: 0 },
         ] } as unknown as ActivityInterface;
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
         fixture.detectChanges();
@@ -471,10 +494,12 @@ describe('EventCardLapsComponent', () => {
 
     it('renders a clean selected distance average when a nominal swim and recorded rest are selected together', () => {
         const { activity, lap } = createNominalYardPoolFixture();
+
         const rest = { ...lap, startDate: new Date(120000), endDate: new Date(130000),
             getDistance: () => new DataDistance(0), getDuration: () => new DataDuration(10),
             getStat: (type: string) => type === DataActiveLap.type ? new DataActiveLap(false) : undefined,
         } as LapInterface;
+
         activity.getLaps = () => [lap, rest];
         component.selectedActivities = [activity];
         component.unitSettings = { ...getDefaultUserUnitSettings(), swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] };
@@ -493,14 +518,17 @@ describe('EventCardLapsComponent', () => {
             ...createRenderableLap(LapTypes.Manual),
             getDistance: () => new DataDistance(22.86),
         } as LapInterface));
+
         const activity = { ...createActivity(laps), type: 'Swimming', getSwimLengths: () => [
             { index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 30_000,
                 timerTime: 30, distance: 22.86, strokes: 10, avgCadence: 20 },
             { index: 2, lapIndex: 2, type: 'active', stroke: 'freestyle', startDate: 30_000, endDate: 60_000,
                 timerTime: 30, distance: 22.86, strokes: 10, avgCadence: 20 },
         ] } as unknown as ActivityInterface;
+
         const initial = [DataDuration.type, DataDistance.type, DataHeartRateMax.type,
             EVENT_LAP_STROKES_COLUMN, EVENT_LAP_SWOLF_COLUMN, DataSwimPaceAvg.type];
+
         component.canCustomize = true;
         component.selectedActivities = [activity];
         eventDetailsSettings.set(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: { swimming: initial } }));
@@ -509,11 +537,15 @@ describe('EventCardLapsComponent', () => {
         const table = component.lapTableGroups[0].tables[0];
         component.toggleAllLapSelections(table);
         component.toggleLapLengths(table.dataSource.data.find(row => row.hasLengths)!);
+
         for (let i = 0; i < 3; i++) await component.moveLapColumn('swimming', DataSwimPaceAvg.type, -1);
+
         for (let i = 0; i < 2; i++) await component.moveLapColumn('swimming', EVENT_LAP_SWOLF_COLUMN, -1);
         await component.moveLapColumn('swimming', EVENT_LAP_STROKES_COLUMN, -1);
+
         const ordered = [DataDuration.type, DataDistance.type, DataSwimPaceAvg.type,
             EVENT_LAP_SWOLF_COLUMN, EVENT_LAP_STROKES_COLUMN, DataHeartRateMax.type];
+
         expect(component.getColumnsToDisplay('Swimming')).toEqual(['#', ...ordered]);
         expect(component.getColumns(activity, LapTypes.Manual)).toEqual(['selection', '#', 'lengths', ...ordered.slice(0, 5)]);
         expect(updateLapTableColumns).toHaveBeenLastCalledWith('swimming', ordered);
@@ -624,12 +656,15 @@ describe('EventCardLapsComponent', () => {
             getStat: (type: string) => type === DataPowerAvg.type ? new DataPowerAvg(0)
                 : type === DataJumpHangTimeMax.type ? new DataJumpHangTimeMax(Number.NaN) : undefined,
         } as LapInterface;
+
         const swimming = { ...createActivity([recordedLap]), type: 'Swimming' } as ActivityInterface;
+
         const openWater = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             type: 'Open Water Swimming', getID: () => 'open-water',
             getStat: () => new DataJumpHangTimeMax(2),
         } as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [swimming, openWater];
         component.ngOnChanges();
@@ -684,6 +719,7 @@ describe('EventCardLapsComponent', () => {
         const lap = { lapId: 1, startDate: 0, endDate: 450_000, startIndex: null, endIndex: null,
             type: LapTypes.Manual, stats: { [DataDuration.type]: 450, [DataDistance.type]: 1200,
                 [DataSpeedAvg.type]: 1200 / 450 } };
+
         const first = createHydratedActivity([lap]);
         const last = createHydratedActivity([lap]);
         first.setID('first'); last.setID('last');
@@ -708,6 +744,7 @@ describe('EventCardLapsComponent', () => {
     it('does not describe a cross-sport lap using only its ending swim lengths', () => {
         const lap = { lapId: 1, startDate: 0, endDate: 450_000, startIndex: null, endIndex: null,
             type: LapTypes.Manual, stats: { [DataDuration.type]: 450, [DataDistance.type]: 1200 } };
+
         const first = createHydratedActivity([]), last = createHydratedActivity([lap]);
         first.setID('first'); last.setID('last');
         first.type = ActivityTypes.Running; first.endDate = new Date(300_000);
@@ -754,14 +791,18 @@ describe('EventCardLapsComponent', () => {
     it('uses one session peak across lap tabs, keeps selections local and never adds an empty activity table', () => {
         const activity = createRestActivity([30, 30, 30, 10], [100, 100, 110, 130]);
         const laps = activity.getLaps();
+
         for (const [index, maximum] of [110, 110, 137, 165].entries()) {
             laps[index].addStat(new DataHeartRateMax(maximum));
+
             if (index < 3) {
                 laps[index].addStat(new DataActiveLap(true));
                 laps[index].addStat(new DataDistance(25));
             }
+
             if (index > 1) laps[index].type = LapTypes.AutoLap;
         }
+
         activity.addStat(new DataHeartRateMax(155));
         const samples = Array<number>(101).fill(120);
         samples[95] = 170;
@@ -773,12 +814,14 @@ describe('EventCardLapsComponent', () => {
 
         const tables = component.lapTableGroups.flatMap(group => group.tables);
         expect(tables).toHaveLength(2);
+
         for (const table of tables) {
             expect(table.activity).toBe(activity);
             expect(table.dataSource.data[0]).toMatchObject({ '#': 'Summary', [DataHeartRateMax.type]: '170 bpm' });
             expect(table.dataSource.data[0].metricNotes?.[DataHeartRateMax.type]).toContain('including rest');
             expect(table.dataSource.data[0].metricNotes?.[DataHeartRateAvg.type]).toContain('excludes rest');
         }
+
         const automatic = tables.find(table => table.dataSource.data.some(row => row.lap === laps[3]))!;
         component.toggleLapSelection(automatic, automatic.dataSource.data.find(row => row.lap === laps[3])!);
         fixture.detectChanges();
@@ -792,12 +835,16 @@ describe('EventCardLapsComponent', () => {
     it.each(['session', 'samples', 'other lap tab'] as const)('keeps the swim picker consistent with a peak from %s', source => {
         const activity = createRestActivity(source === 'other lap tab' ? [30, 30, 30, 30] : [30, 30]);
         activity.getLaps().forEach(lap => lap.removeStat(DataHeartRateMax.type));
+
         if (source === 'session') activity.addStat(new DataHeartRateMax(170));
+
         if (source === 'samples') activity.addStream(new Stream(DataHeartRate.type, [120, 170]));
+
         if (source === 'other lap tab') {
             activity.getLaps().slice(2).forEach(lap => lap.type = LapTypes.AutoLap);
             activity.getLaps()[3].addStat(new DataHeartRateMax(170));
         }
+
         component.selectedActivities = [activity];
         eventDetailsSettings.set(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: { swimming: [DataDuration.type] } }));
         fixture.detectChanges();
@@ -825,8 +872,10 @@ describe('EventCardLapsComponent', () => {
         context.startDate = new Date(0);
         context.endDate = new Date(120_000);
         context.addStat(new DataHeartRateMax(220));
+
         const sibling = { ...createActivity([]), type: 'Cycling', getID: () => 'next-leg',
             startDate: new Date(70_000), endDate: new Date(120_000) } as ActivityInterface;
+
         component.selectedActivities = [activity, sibling];
         component.event = { getActivities: () => [activity, sibling] } as EventInterface;
         component.ngOnChanges();
@@ -983,6 +1032,7 @@ describe('EventCardLapsComponent', () => {
 
     it('shows stroke in swimming defaults and preserves per-lap metadata across filtered lap types', () => {
         const laps = [createRenderableLap(LapTypes.Manual), createRenderableLap(LapTypes.Interval), createRenderableLap(LapTypes.Manual)];
+
         const activity = {
             ...createActivity(laps), type: 'Swimming',
             getSwimLengths: () => [
@@ -993,6 +1043,7 @@ describe('EventCardLapsComponent', () => {
                 { index: 5, lapIndex: 3, type: 'active', stroke: 'butterfly', startDate: 85_000, endDate: 110_000 },
             ],
         } as unknown as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [activity];
         component.ngOnChanges();
@@ -1019,6 +1070,7 @@ describe('EventCardLapsComponent', () => {
             ...createActivity([createRenderableLap(LapTypes.Manual)]), type: 'Swimming',
             getSwimLengths: () => [{ index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 25_000 }],
         } as unknown as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [activity];
         eventDetailsSettings.set(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: { running: [] } }));
@@ -1053,6 +1105,7 @@ describe('EventCardLapsComponent', () => {
             ...createRenderableLap(LapTypes.Manual),
             getStat: (type: string) => type === DataTotalCycles.type ? new DataTotalCycles(500) : undefined,
         } as LapInterface;
+
         const cycling = { ...createActivity([cyclingLap]), type: 'Cycling' } as ActivityInterface;
         component.canCustomize = true;
         eventDetailsSettings.set(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: {
@@ -1100,6 +1153,7 @@ describe('EventCardLapsComponent', () => {
             ...createActivity([createRenderableLap(LapTypes.Manual)]), type: 'Swimming',
             getSwimLengths: () => [{ index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 25_000 }],
         } as unknown as ActivityInterface;
+
         const running = { ...createActivity([createRenderableLap(LapTypes.Manual)]), getID: () => 'running-activity' } as ActivityInterface;
         component.canCustomize = true;
         component.selectedActivities = [swimming, running];
@@ -1110,9 +1164,11 @@ describe('EventCardLapsComponent', () => {
         component.toggleAllLapSelections(swimTable);
         let rejectSwimSave!: (error: Error) => void;
         updateLapTableColumns.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectSwimSave = reject; }));
+
         const savingSwimming = component.onLapColumnSelectionChange(
             'swimming', createLapColumnSelectionChange([EVENT_LAP_STROKE_COLUMN], false),
         );
+
         await component.onLapColumnSelectionChange('running', createLapColumnSelectionChange([DataDuration.type]));
         rejectSwimSave(new Error('swimming save failed'));
         await savingSwimming;
@@ -1131,14 +1187,17 @@ describe('EventCardLapsComponent', () => {
             ...createActivity([createRenderableLap(LapTypes.Manual)]), type: 'Swimming',
             getSwimLengths: () => [{ index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 25_000 }],
         } as unknown as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [swimming];
         component.ngOnChanges();
         let finishSave!: () => void;
         updateLapTableColumns.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
+
         const saving = component.onLapColumnSelectionChange(
             'swimming', createLapColumnSelectionChange([EVENT_LAP_STROKE_COLUMN], false),
         );
+
         eventDetailsSettings.set(normalizeEventDetailsSettings({ lapTableColumnsBySportFamily: { running: [DataDuration.type] } }));
         fixture.detectChanges();
         const group = component.lapColumnMenuGroups[0];
@@ -1185,6 +1244,7 @@ describe('EventCardLapsComponent', () => {
         const activity = createActivity([
             createRenderableLap(LapTypes.Manual),
         ]);
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
 
@@ -1209,6 +1269,7 @@ describe('EventCardLapsComponent', () => {
             createRenderableLap(LapTypes.Manual),
             createRenderableLap(LapTypes.AutoLap),
         ]);
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
         fixture.detectChanges();
@@ -1219,10 +1280,12 @@ describe('EventCardLapsComponent', () => {
 
     it('shows running pace instead of a mislabeled average speed column', () => {
         const pace = new DataPaceAvg(300);
+
         const activity = createActivity([{
             ...createRenderableLap(LapTypes.Manual),
             getStat: (type: string) => type === DataPaceAvg.type ? pace : undefined,
         } as unknown as LapInterface]);
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -1267,6 +1330,7 @@ describe('EventCardLapsComponent', () => {
                 events: [],
             }],
         });
+
         const activity = hydratedEvent.getFirstActivity();
         component.event = hydratedEvent;
         component.selectedActivities = [activity];
@@ -1290,6 +1354,7 @@ describe('EventCardLapsComponent', () => {
             getDuration: () => new DataDuration(60),
             getStat: (type: string) => type === DataHeartRateAvg.type ? new DataHeartRateAvg(130) : undefined,
         } as unknown as LapInterface;
+
         const activity = { ...createActivity([lap]), type: sport } as ActivityInterface;
         component.selectedActivities = [activity];
         component.ngOnChanges();
@@ -1315,6 +1380,7 @@ describe('EventCardLapsComponent', () => {
             ...createRenderableLap(LapTypes.Manual),
             getStat: (type: string) => type === DataPaceAvg.type ? new DataPaceAvg(pace) : undefined,
         } as unknown as LapInterface));
+
         const activity = createActivity(laps);
         component.selectedActivities = [activity];
         component.ngOnChanges();
@@ -1341,10 +1407,13 @@ describe('EventCardLapsComponent', () => {
         const createMeasuredLap = (type: LapTypes) => ({ ...createRenderableLap(type),
             getStat: (metric: string) => metric === DataHeartRateAvg.type ? new DataHeartRateAvg(130) : undefined,
         } as unknown as LapInterface);
+
         const running = createActivity([createMeasuredLap(LapTypes.Manual), createMeasuredLap(LapTypes.AutoLap)]);
+
         const cycling = { ...createActivity([createMeasuredLap(LapTypes.Manual), createMeasuredLap(LapTypes.Manual)]),
             getID: () => 'cycling', type: 'Cycling',
         } as ActivityInterface;
+
         component.selectedActivities = [running, cycling];
         component.ngOnChanges();
 
@@ -1352,6 +1421,7 @@ describe('EventCardLapsComponent', () => {
             expect(component.getDataSource(running, type)?.data).toHaveLength(1);
             expect(component.getDataSource(running, type)?.data[0].isLapAverage).not.toBe(true);
         }
+
         expect(component.getDataSource(cycling, LapTypes.Manual)?.data).toHaveLength(3);
         expect(component.getDataSource(cycling, LapTypes.Manual)?.data[0].isLapAverage).toBe(true);
     });
@@ -1361,6 +1431,7 @@ describe('EventCardLapsComponent', () => {
             ...createRenderableLap(LapTypes.Manual),
             getStat: (type: string) => type === DataPaceAvg.type ? new DataPaceAvg(pace) : undefined,
         } as unknown as LapInterface)));
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
         fixture.detectChanges();
@@ -1391,6 +1462,7 @@ describe('EventCardLapsComponent', () => {
             ...createRenderableLap(LapTypes.Manual),
             getStat: (type: string) => type === DataPaceAvg.type ? new DataPaceAvg(pace) : undefined,
         } as unknown as LapInterface)));
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -1412,6 +1484,7 @@ describe('EventCardLapsComponent', () => {
                 ? new DataPaceAvg(index === 0 ? 300 : 330)
                 : undefined,
         } as unknown as LapInterface)));
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -1429,6 +1502,7 @@ describe('EventCardLapsComponent', () => {
             ...createRenderableLap(LapTypes.Manual),
             getStat: (type: string) => type === DataPaceAvg.type ? new DataPaceAvg(pace) : undefined,
         } as unknown as LapInterface)));
+
         const cycling = {
             ...createActivity([5, 5].map(speed => ({
                 ...createRenderableLap(LapTypes.Manual),
@@ -1437,6 +1511,7 @@ describe('EventCardLapsComponent', () => {
             getID: () => 'activity-2',
             type: 'Cycling',
         } as ActivityInterface;
+
         component.selectedActivities = [running, cycling];
 
         component.ngOnChanges();
@@ -1455,9 +1530,11 @@ describe('EventCardLapsComponent', () => {
 
     it.each(['Climbing', 'Rock Climbing', 'Indoor Climbing', 'Bouldering', 'Floor Climbing'])('omits unconfigured effort columns for %s without changing raw lap stats', sport => {
             const speed = new DataSpeedAvg(5);
+
             const lap = { ...createRenderableLap(LapTypes.Manual),
                 getStat: (type: string) => type === DataSpeedAvg.type ? speed : undefined,
             } as unknown as LapInterface;
+
             const activity = { ...createActivity([lap]), type: sport } as ActivityInterface;
             component.selectedActivities = [activity];
             component.ngOnChanges();
@@ -1473,6 +1550,7 @@ describe('EventCardLapsComponent', () => {
             getStat: (type: string) => type === DataSpeedAvg.type ? new DataSpeedAvg(5)
                 : type === DataPaceAvg.type ? new DataPaceAvg(300) : undefined,
         } as unknown as LapInterface;
+
         const climbing = { ...createActivity([lap]), type: ActivityTypes.Climbing, getID: () => 'climbing' } as ActivityInterface;
         const hiking = { ...createActivity([lap]), type: ActivityTypes.Hiking, getID: () => 'hiking' } as ActivityInterface;
         const running = { ...createActivity([lap]), getID: () => 'running' } as ActivityInterface;
@@ -1490,6 +1568,7 @@ describe('EventCardLapsComponent', () => {
             getStat: (type: string) => type === DataSpeedAvg.type ? new DataSpeedAvg(5)
                 : type === DataPaceAvg.type ? new DataPaceAvg(300) : undefined,
         } as unknown as LapInterface;
+
         const activity = { ...createActivity([lap]), type: ActivityTypes.Climbing } as ActivityInterface;
         component.canCustomize = true;
         component.selectedActivities = [activity];
@@ -1508,6 +1587,7 @@ describe('EventCardLapsComponent', () => {
 
     it('uses speed for cycling laps', () => {
         const speed = new DataSpeedAvg(5);
+
         const activity = {
             ...createActivity([{
                 ...createRenderableLap(LapTypes.Manual),
@@ -1515,6 +1595,7 @@ describe('EventCardLapsComponent', () => {
             } as unknown as LapInterface]),
             type: 'Cycling',
         } as ActivityInterface;
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -1542,6 +1623,7 @@ describe('EventCardLapsComponent', () => {
             } as unknown as LapInterface]),
             type: 'Cycling',
         } as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [activity];
         eventDetailsSettings.set(normalizeEventDetailsSettings({
@@ -1598,6 +1680,7 @@ describe('EventCardLapsComponent', () => {
                 ? new DataHeartRateMax(175)
                 : undefined,
         } as unknown as LapInterface]);
+
         component.canCustomize = true;
         component.selectedActivities = [activity];
         eventDetailsSettings.set(normalizeEventDetailsSettings({
@@ -1607,9 +1690,11 @@ describe('EventCardLapsComponent', () => {
         component.ngOnChanges();
 
         const runningGroup = component.activeLapColumnMenuGroup;
+
         if (!runningGroup) {
             throw new Error('Expected running lap column group');
         }
+
         component.onLapColumnMetricSearchInput(runningGroup, {
             target: { value: 'maximum heart rate' },
         } as unknown as Event);
@@ -1636,10 +1721,12 @@ describe('EventCardLapsComponent', () => {
                 ? new DataHeartRateMax(175)
                 : undefined,
         } as unknown as LapInterface]);
+
         const activityWithoutHeartRate = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             getID: () => 'activity-2',
         } as ActivityInterface;
+
         component.canCustomize = true;
         eventDetailsSettings.set(normalizeEventDetailsSettings({
             lapTableColumnsBySportFamily: { running: [DataHeartRateMax.type] },
@@ -1674,10 +1761,12 @@ describe('EventCardLapsComponent', () => {
                 ? new DataHeartRateMax(175)
                 : undefined,
         } as unknown as LapInterface]);
+
         const activityWithoutHeartRate = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             getID: () => 'activity-2',
         } as ActivityInterface;
+
         component.canCustomize = true;
         eventDetailsSettings.set(normalizeEventDetailsSettings({
             lapTableColumnsBySportFamily: { running: [DataHeartRateMax.type] },
@@ -1718,9 +1807,11 @@ describe('EventCardLapsComponent', () => {
         updateLapTableColumns.mockClear();
 
         const runningGroup = component.lapColumnMenuGroups.find((group) => group.family === 'running');
+
         if (!runningGroup) {
             throw new Error('Expected running lap column group');
         }
+
         component.onLapColumnMetricSearchInput(runningGroup, {
             target: { value: 'maximum heart rate' },
         } as unknown as Event);
@@ -1753,9 +1844,11 @@ describe('EventCardLapsComponent', () => {
         component.ngOnChanges();
 
         const runningGroup = component.lapColumnMenuGroups.find((group) => group.family === 'running');
+
         if (!runningGroup) {
             throw new Error('Expected running lap column group');
         }
+
         component.onLapColumnMetricSearchInput(runningGroup, {
             target: { value: 'maximum heart rate' },
         } as unknown as Event);
@@ -1778,11 +1871,13 @@ describe('EventCardLapsComponent', () => {
 
     it('keeps independent column menu groups for multisport event details', () => {
         const running = createActivity([createRenderableLap(LapTypes.Manual)]);
+
         const cycling = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             getID: () => 'activity-2',
             type: 'Cycling',
         } as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [running, cycling];
 
@@ -1807,11 +1902,13 @@ describe('EventCardLapsComponent', () => {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             type: 'Cycling',
         } as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [activity];
         component.ngOnChanges();
 
         const cyclingGroup = component.lapColumnMenuGroups.find((group) => group.family === 'cycling');
+
         if (!cyclingGroup) {
             throw new Error('Expected cycling lap column group');
         }
@@ -1861,6 +1958,7 @@ describe('EventCardLapsComponent', () => {
                 getValue: () => 12.85,
             }),
         } as unknown as LapInterface]);
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -1874,6 +1972,7 @@ describe('EventCardLapsComponent', () => {
             type: LapTypes.session_end,
             stats: { [DataDuration.type]: 600, [DataDistance.type]: 2000 },
         }]);
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -1894,9 +1993,12 @@ describe('EventCardLapsComponent', () => {
                 lapId: 1, startDate: 0, endDate: 600_000, startIndex: null, endIndex: null,
                 type: LapTypes.Unknown, stats: { [DataDuration.type]: 600, [DataDistance.type]: lapDistance },
             }]);
+
             activity.setID(`comparison-source-${index}`);
+
             return activity;
         });
+
         const before = sources.map(activity => JSON.stringify(activity.toJSON()));
         component.selectedActivities = sources;
         component.event = { ...flags, getActivities: () => sources } as EventInterface;
@@ -1937,9 +2039,12 @@ describe('EventCardLapsComponent', () => {
                 lapId: 1, startDate: 0, endDate: 600_000, startIndex: null, endIndex: null,
                 type: LapTypes.Unknown, stats: { [DataDuration.type]: 600, [DataDistance.type]: 2000 },
             }]);
+
             activity.setID(`rounded-source-${index}`);
+
             return activity;
         });
+
         sources[0].endDate = new Date(599_000);
         const before = sources.map(activity => JSON.stringify(activity.toJSON()));
         component.selectedActivities = sources;
@@ -1964,6 +2069,7 @@ describe('EventCardLapsComponent', () => {
             lapId: 1, startDate: 0, endDate: 600_000, startIndex: null, endIndex: null,
             type: LapTypes.Unknown, stats: { [DataDuration.type]: 600, [DataDistance.type]: 2000 },
         }]);
+
         const withoutLaps = createHydratedActivity([]);
         withLap.setID('with-lap');
         withoutLaps.setID('without-laps');
@@ -2033,6 +2139,7 @@ describe('EventCardLapsComponent', () => {
             lapId: 1, startDate: 0, endDate: 600_000, startIndex: null, endIndex: null,
             type: LapTypes.session_end, stats: { [DataDistance.type]: 0 },
         }]);
+
         activity.setDistance(new DataDistance(0));
         component.selectedActivities = [activity];
         component.ngOnChanges();
@@ -2049,6 +2156,7 @@ describe('EventCardLapsComponent', () => {
             createRenderableLap(LapTypes.Manual),
             { ...createRenderableLap(LapTypes.session_end), getDuration: () => new DataDuration(480) } as LapInterface,
         ]);
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
 
@@ -2076,6 +2184,7 @@ describe('EventCardLapsComponent', () => {
                 stats: { [DataDuration.type]: 480, [DataDistance.type]: 1700, [DataSpeedAvg.type]: 5 },
             },
         ]);
+
         component.selectedActivities = [activity];
         component.unitSettings = { ...getDefaultUserUnitSettings(), distanceUnits, speedUnits: [speedUnits] };
         component.ngOnChanges();
@@ -2092,6 +2201,7 @@ describe('EventCardLapsComponent', () => {
             { lapId: 2, startDate: 120_000, endDate: 600_000, startIndex: null, endIndex: null,
                 type: LapTypes.session_end, stats: { [DataDuration.type]: 480, [DataDistance.type]: 1700, [DataHeartRateAvg.type]: 150 } },
         ]);
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
         fixture.detectChanges();
@@ -2138,6 +2248,7 @@ describe('EventCardLapsComponent', () => {
             { lapId: 2, startDate: 120_000, endDate: 600_000, startIndex: null, endIndex: null,
                 type: LapTypes.session_end, stats: { [DataDuration.type]: 480, [DataDistance.type]: 1700 } },
         ]);
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
         const merged = component.lapTableGroups[0].tables[0];
@@ -2165,6 +2276,7 @@ describe('EventCardLapsComponent', () => {
             { lapId: 1, startDate: 0, endDate: 120_000, startIndex: null, endIndex: null,
                 type: LapTypes.Manual, stats: { [DataDuration.type]: 120, [DataDistance.type]: 300 } },
         ]);
+
         activity.type = ActivityTypes.Swimming;
         component.selectedActivities = [activity];
         component.ngOnChanges();
@@ -2182,10 +2294,13 @@ describe('EventCardLapsComponent', () => {
             type: LapTypes.session_end,
             stats: { [DataDuration.type]: 600, [DataDistance.type]: 2000 },
         }]);
+
         hidden.setID('hidden');
+
         const visible = createActivity([
             createRenderableLap(LapTypes.Manual), createRenderableLap(LapTypes.session_end),
         ]);
+
         component.selectedActivities = [hidden, visible];
         component.ngOnChanges();
 
@@ -2197,6 +2312,7 @@ describe('EventCardLapsComponent', () => {
         const activity = createActivity([
             createRenderableLap(undefined),
         ]);
+
         component.selectedActivities = [activity];
 
         component.ngOnChanges();
@@ -2230,15 +2346,19 @@ describe('EventCardLapsComponent', () => {
                 ? new DataHeartRateMax(index === 0 ? 160 : 180)
                 : undefined,
         } as unknown as LapInterface)));
+
         component.selectedActivities = [activity];
         component.ngOnChanges();
         fixture.detectChanges();
 
         const table = component.lapTableGroups[0]?.tables[0];
+
         if (!table) {
             throw new Error('Expected a lap table');
         }
+
         const [averageRow, firstLapRow, secondLapRow] = table.dataSource.data;
+
         if (!averageRow || !firstLapRow || !secondLapRow) {
             throw new Error('Expected the average row and two lap rows');
         }
@@ -2270,11 +2390,13 @@ describe('EventCardLapsComponent', () => {
 
     it('keeps lap selections isolated per table and preserves them across column refreshes', async () => {
         const running = createActivity([createRenderableLap(LapTypes.Manual)]);
+
         const cycling = {
             ...createActivity([createRenderableLap(LapTypes.Manual)]),
             getID: () => 'activity-2',
             type: 'Cycling',
         } as ActivityInterface;
+
         component.canCustomize = true;
         component.selectedActivities = [running, cycling];
         component.ngOnChanges();
@@ -2282,6 +2404,7 @@ describe('EventCardLapsComponent', () => {
         const runningTable = component.lapTableGroups[0]?.tables.find((table) => table.activity === running);
         const cyclingTable = component.lapTableGroups[0]?.tables.find((table) => table.activity === cycling);
         const runningLapRow = runningTable?.dataSource.data.find((row) => !row.isLapAverage);
+
         if (!runningTable || !cyclingTable || !runningLapRow) {
             throw new Error('Expected independent running and cycling lap tables');
         }
@@ -2308,9 +2431,11 @@ describe('EventCardLapsComponent', () => {
 
         const table = component.lapTableGroups[0]?.tables[0];
         const lapRow = table?.dataSource.data.find((row) => !row.isLapAverage);
+
         if (!table || !lapRow) {
             throw new Error('Expected a selectable lap row');
         }
+
         component.toggleLapSelection(table, lapRow);
         expect(table.selectedCount).toBe(1);
 
@@ -2331,6 +2456,7 @@ describe('EventCardLapsComponent source contracts', () => {
             resolve(process.cwd(), 'src/app/components/event/laps/event.card.laps.component.css'),
             'utf8',
         );
+
         expect(styles).toContain('--lap-index-column-width: 48px;');
         expect(styles).toContain('--lap-selection-column-width: 48px;');
         expect(styles).toMatch(/\.lap-context-table\s*\{\s*--lap-index-column-width: 128px;/);

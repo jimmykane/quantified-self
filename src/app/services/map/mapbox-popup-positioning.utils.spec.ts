@@ -51,6 +51,7 @@ describe('mapbox-popup-positioning.utils', () => {
     const mapElement = {
       getBoundingClientRect: () => createRect(300, 220, 100, 100),
     } as HTMLElement;
+
     const popupElement = {
       getBoundingClientRect: () => createRect(220, 140, 330, 260),
     } as HTMLElement;

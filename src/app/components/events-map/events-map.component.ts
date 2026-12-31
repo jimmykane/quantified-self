@@ -242,6 +242,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
   public openSelectedEvent(): void {
     const eventId = this.selectedEvent?.getID?.();
     const userId = this.user?.uid;
+
     if (!eventId || !userId) {
       return;
     }
@@ -263,6 +264,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       const resolvedStyle = this.mapStyleService.resolve(this.mapStyleSignal(), this.appTheme());
       const initialCamera = this.resolveInitialCamera();
       const initialBounds = this.resolveInitialBounds();
+
       const mapOptions: any = {
         style: resolvedStyle.styleUrl,
       };
@@ -331,6 +333,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private renderMapData(): void {
     const map = this.mapInstance();
+
     if (!map || !isStyleReady(map)) {
       return;
     }
@@ -342,13 +345,16 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private renderSearchScopeOverlay(): void {
     const map = this.mapInstance();
+
     if (!map) {
       return;
     }
 
     const sourceData = buildMapSearchScopeOverlayFeatureCollection(this.searchScope);
+
     if (!sourceData) {
       this.removeSearchScopeOverlay();
+
       return;
     }
 
@@ -366,6 +372,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private removeSearchScopeOverlay(): void {
     const map = this.mapInstance();
+
     if (!map) {
       return;
     }
@@ -380,6 +387,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private resolveSearchScopeBeforeLayerId(): string | undefined {
     const map = this.mapInstance();
+
     if (!map) {
       return undefined;
     }
@@ -421,17 +429,20 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private renderEventLayers(): void {
     const map = this.mapInstance();
+
     if (!map) {
       return;
     }
 
     const pointFeatures = this.buildEventPointFeatures();
+
     if (!pointFeatures.length) {
       this.noMapData = true;
       this.mapLoadFailed = false;
       this.applyMapEmptyState();
       this.clearEventLayersAndSource();
       this.changeDetectorRef.markForCheck();
+
       return;
     }
 
@@ -470,11 +481,13 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private ensureEventsSource(sourceData: { type: 'FeatureCollection'; features: EventPointFeature[] }): void {
     const map = this.mapInstance();
+
     if (!map) {
       return;
     }
 
     const shouldCluster = this.clusterMarkers === true;
+
     if (this.currentSourceClusterMode !== null && this.currentSourceClusterMode !== shouldCluster) {
       this.clearEventLayersAndSource();
       this.currentSourceClusterMode = null;
@@ -494,6 +507,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private bindEventLayerInteractions(): void {
     const map = this.mapInstance();
+
     if (!map) {
       return;
     }
@@ -506,9 +520,11 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       EventsMapComponent.EVENTS_UNCLUSTERED_LAYER_ID,
       (event) => {
         const eventId = String(event?.features?.[0]?.properties?.eventId || '');
+
         if (!eventId) {
           return;
         }
+
         this.zone.run(() => {
           this.onEventPointClick(eventId);
         });
@@ -530,6 +546,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
           }
 
           const source = map.getSource?.(EventsMapComponent.EVENTS_SOURCE_ID);
+
           if (!source || typeof source.getClusterExpansionZoom !== 'function') {
             return;
           }
@@ -537,8 +554,10 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
           source.getClusterExpansionZoom(clusterId, (error: any, zoom: number) => {
             if (error) {
               this.logger.warn('[EventsMapComponent] Failed to resolve cluster expansion zoom.', error);
+
               return;
             }
+
             map.easeTo?.({
               center: coordinates,
               zoom: Math.min(zoom, 17),
@@ -554,11 +573,13 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
     return (this.events || []).reduce<EventPointFeature[]>((features, event) => {
       const eventId = event?.getID?.();
+
       if (!eventId) {
         return features;
       }
 
       const coordinates = this.resolveEventStartCoordinates(event);
+
       if (!coordinates) {
         return features;
       }
@@ -595,37 +616,46 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private resolvePrimaryEventActivityType(event: EventRead): ActivityTypes {
     const activityTypes = event.getActivityTypesAsArray?.() || [];
+
     if (activityTypes.length > 1) {
       return ActivityTypes.Multisport;
     }
+
     return this.normalizeActivityType(activityTypes[0]);
   }
 
   private normalizeActivityType(value: unknown): ActivityTypes {
     if (typeof value === 'string' && value.trim().length > 0) {
       const normalized = value.trim().toLowerCase();
+
       const matched = Object.values(ActivityTypes).find((candidate) =>
         typeof candidate === 'string' && candidate.toLowerCase() === normalized
       );
+
       if (matched) {
         return matched as ActivityTypes;
       }
     }
+
     return ActivityTypes.unknown;
   }
 
   private onEventPointClick(eventId: string): void {
     const event = this.eventsById.get(eventId);
+
     if (!event || !this.user) {
       return;
     }
 
     const isSameSelection = this.selectedEvent?.getID?.() === eventId;
+
     if (isSameSelection && (this.hydrationInFlightEventId === eventId || this.hydratedEventId === eventId)) {
       this.logPopupStatSnapshot('click:selected:duplicate', event);
+
       if (this.selectedEventPositionsByActivity.length > 0) {
         this.fitBoundsToSelectedTracks(false);
       }
+
       return;
     }
 
@@ -651,6 +681,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     fallbackEvent: EventRead
   ): Promise<void> {
     const user = this.user;
+
     if (!user) {
       return;
     }
@@ -675,6 +706,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
         positions: DataPositionInterface[];
       }>>((result, activity) => {
         const positions = activity.getSquashedPositionData?.() || [];
+
         if (!positions.length) {
           return result;
         }
@@ -684,6 +716,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
           color: this.eventColorService.getActivityColor(activities, activity),
           positions,
         });
+
         return result;
       }, []);
 
@@ -691,14 +724,17 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       this.hydrationInFlightEventId = null;
       this.hydratedEventId = eventId;
       this.renderSelectedEventTracks();
+
       if (this.selectedEventPositionsByActivity.length > 0) {
         this.fitBoundsToSelectedTracks(false);
       }
+
       this.changeDetectorRef.markForCheck();
     } catch (error) {
       if (requestSequence !== this.activeHydrationSequence) {
         return;
       }
+
       this.hydrationInFlightEventId = null;
       this.logger.error('[EventsMapComponent] Failed to hydrate selected event streams.', {
         eventId,
@@ -710,6 +746,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private renderSelectedEventTracks(): void {
     const map = this.mapInstance();
+
     if (!map || !isStyleReady(map)) {
       return;
     }
@@ -744,6 +781,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     if (!lineFeatures.length) {
       removeLayerIfExists(map, EventsMapComponent.SELECTED_TRACKS_LAYER_ID);
       removeSourceIfExists(map, EventsMapComponent.SELECTED_TRACKS_SOURCE_ID);
+
       return;
     }
 
@@ -780,6 +818,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private clearEventLayersAndSource(): void {
     const map = this.mapInstance();
+
     if (!map) {
       return;
     }
@@ -798,6 +837,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     if ((this.events || []).length === 0) {
       this.mapEmptyStateTitle = 'No activities in range';
       this.mapEmptyStateHint = 'Widen the range or clear activity filters to show mapped activities.';
+
       return;
     }
 
@@ -814,6 +854,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     const coordinates: [number, number][] = [];
 
     const focusCoordinates = this.resolveFocusCoordinates();
+
     if (focusCoordinates) {
       coordinates.push(focusCoordinates);
     }
@@ -828,6 +869,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     });
 
     const bounds = this.resolveCameraBoundsFromCoordinates(coordinates);
+
     if (!bounds) {
       return;
     }
@@ -891,6 +933,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       .filter((coordinate): coordinate is [number, number] => Array.isArray(coordinate));
 
     const focusCoordinates = this.resolveFocusCoordinates();
+
     if (focusCoordinates && coordinates.length > 0) {
       coordinates.push(focusCoordinates);
     }
@@ -905,9 +948,11 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
   private resolveEventStartCoordinates(event: EventRead): [number, number] | null {
     const startPositionStat = event.getStat(DataStartPosition.type) as DataStartPosition;
     const location = startPositionStat?.getValue?.();
+
     if (!Number.isFinite(location?.longitudeDegrees) || !Number.isFinite(location?.latitudeDegrees)) {
       return null;
     }
+
     return [location.longitudeDegrees, location.latitudeDegrees];
   }
 
@@ -918,6 +963,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
     const latitudeDegrees = this.focusLocation.latitudeDegrees;
     const longitudeDegrees = this.focusLocation.longitudeDegrees;
+
     if (
       !Number.isFinite(latitudeDegrees)
       || !Number.isFinite(longitudeDegrees)
@@ -932,6 +978,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
 
   private resolveSearchScopeFitCoordinates(): [number, number][] {
     const coordinates = resolveMapSearchScopeFitCoordinates(this.searchScope);
+
     return coordinates.filter((coordinate): coordinate is [number, number] => (
       Array.isArray(coordinate)
       && coordinate.length === 2
@@ -959,7 +1006,9 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       }
 
       longitudes.push(longitudeDegrees);
+
       if (latitudeDegrees < minLatitude) minLatitude = latitudeDegrees;
+
       if (latitudeDegrees > maxLatitude) maxLatitude = latitudeDegrees;
     });
 
@@ -968,6 +1017,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     }
 
     const longitudeBounds = this.resolveLongitudeBounds(longitudes);
+
     if (!longitudeBounds) {
       return null;
     }
@@ -990,6 +1040,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     const shiftedLongitudes = longitudes.map((longitudeDegrees) => (
       longitudeDegrees < 0 ? longitudeDegrees + 360 : longitudeDegrees
     ));
+
     const shiftedMinLongitude = Math.min(...shiftedLongitudes);
     const shiftedMaxLongitude = Math.max(...shiftedLongitudes);
     const wrappedSpan = shiftedMaxLongitude - shiftedMinLongitude;
@@ -1008,6 +1059,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
   ): void {
     if (!event) {
       this.logger.info('[EventsMapPopupDebug] snapshot', { stage, hasEvent: false });
+
       return;
     }
 
@@ -1017,6 +1069,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     const durationStat = event.getDuration?.() || event.getStat?.(DataDuration.type);
     const distanceStat = event.getDistance?.() || event.getStat?.(DataDistance.type);
     const activityTypes = event.getActivityTypesAsArray?.() || [];
+
     const fingerprintPayload = {
       stage,
       eventId: event.getID?.(),
@@ -1030,7 +1083,9 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
       popupEffortUnit: popupContent?.metrics?.[2]?.label || null,
       popupMetrics: popupContent?.metrics || null,
     };
+
     const fingerprint = JSON.stringify(fingerprintPayload);
+
     if (stage === 'popup:build' && this.lastPopupDebugFingerprint === fingerprint) {
       return;
     }
@@ -1048,6 +1103,7 @@ export class EventsMapComponent extends MapAbstractDirective implements OnChange
     const displayUnit = stat.getDisplayUnit?.();
     const value = displayValue !== undefined && displayValue !== null ? String(displayValue) : '';
     const unit = displayUnit !== undefined && displayUnit !== null ? String(displayUnit) : '';
+
     return `${value}${unit ? ` ${unit}` : ''}`.trim() || '--';
   }
 }
@@ -1088,6 +1144,7 @@ function ensureEventPointLayers(
   if (!clustered) {
     removeLayerIfExists(map, clusterCountLayerId);
     removeLayerIfExists(map, clusterLayerId);
+
     return;
   }
 

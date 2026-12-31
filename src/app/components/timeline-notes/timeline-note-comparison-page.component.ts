@@ -66,10 +66,12 @@ export class TimelineNoteComparisonPageComponent {
   readonly summaryState = computed(() => this.loading() ? 'updating' as const : this.error() ? 'failed' as const : 'ready' as const);
   readonly subtitle = computed(() => {
     const note = this.note();
+
     return note ? `${note.startDate <= timelineToday(note.timeZone) ? 'Started' : 'Starts'} ${comparisonDateLabel(note.startDate)} · ${note.endDate === null ? 'Ongoing' : note.endDate === note.startDate ? 'Single-day note' : `Through ${comparisonDateLabel(note.endDate)}`} · Private note` : null;
   });
   readonly periods = computed(() => {
     const window = this.window();
+
     return window ? { before: `${comparisonDateLabel(window.before.startDate)} – ${comparisonDateLabel(window.before.endDate)}`,
       after: `${comparisonDateLabel(window.after.startDate)} – ${comparisonDateLabel(window.after.endDate)}` } : null;
   });
@@ -81,6 +83,7 @@ export class TimelineNoteComparisonPageComponent {
   readonly rows = computed(() => {
     const evidence = this.evidence();
     const pending = this.loading(), failed = !!this.error();
+
     return evidence ? buildNoteComparisonRows(evidence.series, evidence.window, pending || failed ? {} : evidence.complete, this.selectedSources()).map(row => ({
       ...row, choices: row.choices.map(healthChartSourceChoice),
       reason: pending ? 'Updating readings' : failed ? 'Refresh failed' : row.reason,
@@ -91,9 +94,11 @@ export class TimelineNoteComparisonPageComponent {
   });
   readonly chart = computed(() => {
     const row = this.rows().find(row => row.metricId === this.historyMetric()), window = this.window();
+
     if (!row?.dailySeries?.points.length || !window) return null;
     const start = comparisonDateCarrier(window.before.startDate);
     const end = comparisonDateCarrier(window.after.endDate < window.today ? window.after.endDate : addComparisonDays(window.today, -1));
+
     return { model: buildHealthChartModels([row.dailySeries], start, end, this.units(), { includeTwoReadingComparison: false })[0], start, end, window,
       source: healthChartSourceChoice(row.series).shortLabel, status: row.status === 'comparable' ? null : row.reason };
   });
@@ -108,15 +113,20 @@ export class TimelineNoteComparisonPageComponent {
       untracked(() => { void this.load(uid, id, days); });
     });
     this.notes.changes$.pipe(takeUntilDestroyed()).subscribe(() => this.reload());
+
     if (isPlatformBrowser(inject(PLATFORM_ID))) {
       const returned = () => { if (document.visibilityState === 'visible' && !this.loading()) this.reload(); };
+
       const timer = setInterval(() => {
         const note = this.note(), window = this.window();
+
         if (note && window && !this.loading() && document.visibilityState === 'visible' && timelineToday(note.timeZone) !== window.today) this.reload();
       }, 60_000);
+
       window.addEventListener('focus', returned); document.addEventListener('visibilitychange', returned);
       this.destroy.onDestroy(() => { clearInterval(timer); window.removeEventListener('focus', returned); document.removeEventListener('visibilitychange', returned); });
     }
+
     this.destroy.onDestroy(() => { this.destroyed = true; this.version++; this.controller?.abort(); this.note.set(null); this.evidence.set(null); });
   }
   chooseWindow(value: number): void {
@@ -125,6 +135,7 @@ export class TimelineNoteComparisonPageComponent {
   }
   chooseSource(metric: NoteComparisonMetric, key: string): void {
     const row = this.rows().find(row => row.metricId === metric);
+
     if (this.loading() || row?.selectedKey === key || !row?.choices.some(choice => choice.key === key)) return;
     this.haptics.selection(); this.selectedSources.update(values => ({ ...values, [metric]: key }));
   }
@@ -134,16 +145,20 @@ export class TimelineNoteComparisonPageComponent {
   }
   retry(): void {
     const uid = this.notes.uid();
+
     if (!uid || this.loading()) return;
     this.queries.invalidate(uid); this.reload();
   }
   async back(): Promise<void> {
     const uid = this.notes.uid();
+
     if (!uid || this.returning()) return;
     this.returnError.set(null);
     this.returning.set(true);
+
     try {
       const result = await this.navigation.returnToNotes(uid);
+
       if (result?.restoreList && this.notes.isOwner(uid)) this.dialogs.open(TimelineNotesDialogComponent,
         { width: '560px', maxWidth: 'calc(100vw - 32px)', data: { uid, restoreList: result.restoreList } });
       else if (!result && !this.destroyed && this.notes.isOwner(uid)) {
@@ -160,27 +175,46 @@ export class TimelineNoteComparisonPageComponent {
     const version = ++this.version;
     this.controller?.abort(); this.controller = new AbortController();
     const key = `${uid}:${id}`;
+
     if (key !== this.contextKey) {
       this.contextKey = key; this.note.set(null); this.evidence.set(null); this.returnError.set(null); this.selectedSources.set({}); this.methodExpanded.set(false);
       this.historyMetric.set('heart_rate_variability');
     }
+
     this.error.set(null); this.loading.set(false);
-    if (!uid || !id || !this.notes.isOwner(uid)) { this.note.set(null); this.evidence.set(null); this.selectedSources.set({}); return; }
-    if (!/^[a-f0-9]{64}$/.test(id)) { this.error.set('This Timeline note is unavailable.'); return; }
+
+    if (!uid || !id || !this.notes.isOwner(uid)) { this.note.set(null); this.evidence.set(null); this.selectedSources.set({});
+
+      return; }
+
+    if (!/^[a-f0-9]{64}$/.test(id)) { this.error.set('This Timeline note is unavailable.');
+
+      return; }
+
     const current = () => !this.destroyed && version === this.version && this.notes.isOwner(uid);
     this.loading.set(true);
+
     try {
       const note = await this.notes.get(uid, id);
+
       if (!current()) return;
+
       if (!note || note.revision !== this.note()?.revision) this.evidence.set(null);
       this.note.set(note);
-      if (!note) { this.error.set('This Timeline note no longer exists or is unavailable.'); return; }
+
+      if (!note) { this.error.set('This Timeline note no longer exists or is unavailable.');
+
+        return; }
+
       const result = await this.comparisons.load(uid, note, days, this.controller.signal);
+
       if (!current()) return;
       const selected = { ...this.selectedSources() };
+
       for (const row of buildNoteComparisonRows(result.series, result.window, result.complete, selected)) {
         if (!selected[row.metricId] && row.selectedKey) selected[row.metricId] = row.selectedKey;
       }
+
       this.selectedSources.set(selected); this.evidence.set(result);
     } catch { if (current()) this.error.set('Comparison readings could not be loaded. No result is inferred. Please retry.'); }
     finally { if (current()) this.loading.set(false); }

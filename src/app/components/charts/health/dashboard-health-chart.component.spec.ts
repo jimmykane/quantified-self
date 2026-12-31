@@ -23,22 +23,29 @@ describe('independent dashboard Health views',()=>{
   const streams:Subject<DashboardHealthEvidence>[]=[];
   beforeEach(async()=>{
     owner.set(true);vi.clearAllMocks();streams.length=0;
-    watch.mockImplementation(()=>{const stream=new Subject<DashboardHealthEvidence>();streams.push(stream);return stream;});
+    watch.mockImplementation(()=>{const stream=new Subject<DashboardHealthEvidence>();streams.push(stream);
+
+return stream;});
     await TestBed.configureTestingModule({imports:[DashboardHealthChartComponent],providers:[
       {provide:DashboardHealthService,useValue:{isOwner:()=>owner(),watch,invalidate:vi.fn()}},
       {provide:AppHapticsService,useValue:haptics},
     ]}).overrideComponent(DashboardHealthChartComponent,{set:{template:'',imports:[]}}).compileComponents();
   });
   afterEach(() => vi.unstubAllGlobals());
+
   function create(metric='steps', range: '30d' | '1y' = '30d') {
     const fixture=TestBed.createComponent(DashboardHealthChartComponent);
     fixture.componentRef.setInput('user',{uid:'owner',settings:{unitSettings:{},appSettings:{}}});
     fixture.componentRef.setInput('settings',{metric,range});
-    fixture.componentInstance['visible'].set(true);fixture.detectChanges();return fixture;
+    fixture.componentInstance['visible'].set(true);fixture.detectChanges();
+
+return fixture;
   }
+
   function result(metric='steps',endDate='2026-09-15'):DashboardHealthEvidence {
     return {window:resolveHealthWorkspaceWindow({metric:metric as never,range:'30d',endDate},endDate),health:null,history:null,activities:null,sessions:[],errors:[]};
   }
+
   it('reports a fatal refresh failure after an empty context and supports retrying the closed reader', () => {
     const fixture = create('body_weight'), component = fixture.componentInstance;
     const failed = vi.fn(); component.readFailed.subscribe(failed);
@@ -86,7 +93,9 @@ describe('independent dashboard Health views',()=>{
     let callback!: IntersectionObserverCallback;
     const observer = { observe: vi.fn(), disconnect: vi.fn(), unobserve: vi.fn() };
     vi.stubGlobal('IntersectionObserver', vi.fn(function (handler: IntersectionObserverCallback) {
-      callback = handler; return observer;
+      callback = handler;
+
+      return observer;
     }));
     const fixture = TestBed.createComponent(DashboardHealthChartComponent);
     fixture.componentRef.setInput('user',{uid:'owner',settings:{unitSettings:{},appSettings:{}}});
@@ -114,8 +123,10 @@ describe('independent dashboard Health views',()=>{
     const fixture = create('steps'), component = fixture.componentInstance;
     fixture.componentRef.setInput('overview', true); fixture.detectChanges();
     const changed = vi.fn(); component.settingsChange.subscribe(changed);
+
     const readings = (includeSuunto: boolean): DashboardHealthEvidence => {
       const window = component.window();
+
       const records: HealthSourceRecord[] = (includeSuunto ? ['GarminAPI', 'SuuntoApp'] as const : ['GarminAPI'] as const).map(provider => ({
         schemaVersion: 1, id: provider, userID: 'owner', kind: 'daily_summary', calendarDate: window.endDate,
         startTimeMs: window.startTimeMs, endTimeMs: window.endTimeMs,
@@ -128,13 +139,16 @@ describe('independent dashboard Health views',()=>{
           canonical: { value: provider === 'GarminAPI' ? 0 : 1000, unit: 'count' } }],
         coverage: { status: 'complete' }, sampleChunkIds: [], createdAtMs: 0, updatedAtMs: 0,
       }));
+
       const projected = projectLoadedHealthRange(records, [], { startDate: window.startDate, endDate: window.endDate,
         metricIds: ['steps'], includeSamples: false }, { sourceRecordsComplete: true, samplesComplete: true });
+
       return { window, health: { result: projected, limitReached: null, sourceRecordCount: records.length,
         sampleChunkCount: 0, samplePointCount: 0, serializedBytes: 0, hasMatchingSourceRecords: true,
         hasSampleBackedMetric: false, providers: records.map(record => record.source.provider), sampleBackedProviders: [] },
         history: null, activities: null, sessions: [], errors: [] };
     };
+
     streams[0].next(readings(false)); fixture.detectChanges();
     expect(component.context()?.selected?.model.series.provider).toBe('GarminAPI');
     streams[0].next(readings(true)); fixture.detectChanges();
@@ -324,6 +338,7 @@ describe('independent dashboard Health views',()=>{
   it('uses shared real thumbnail evidence when a saved detailed source resolves to its daily average', () => {
     const fixture = create('heart_rate'), component = fixture.componentInstance;
     const data = result('heart_rate', component.window().endDate), window = data.window;
+
     const record: HealthSourceRecord = { schemaVersion: 1, id: 'daily', userID: 'owner', kind: 'daily_summary',
       calendarDate: window.endDate, startTimeMs: window.endTimeMs - 3600000, endTimeMs: window.endTimeMs,
       source: { provider: 'SuuntoApp', accountKey: 'account', sourceRecordType: 'daily', sourceRecordKey: 'daily',
@@ -332,6 +347,7 @@ describe('independent dashboard Health views',()=>{
         semanticVariant: 'qs_daily_interval_mean', origin: 'quantified_self_derived', recordingMethod: 'quantified_self_calculated',
         quality: { status: 'valid' }, normalizationStatus: 'canonical', native: { metric: 'HR', value: 65, unit: 'bpm' },
         canonical: { value: 65, unit: 'bpm' } }], coverage: { status: 'unknown' }, sampleChunkIds: [], createdAtMs: 0, updatedAtMs: 0 };
+
     data.health = { result: projectLoadedHealthRange([record], [], { startDate: window.startDate, endDate: window.endDate,
       metricIds: ['heart_rate'] }, { sourceRecordsComplete: true, samplesComplete: true }), limitReached: null,
       sourceRecordCount: 1, sampleChunkCount: 0, samplePointCount: 0, serializedBytes: 0, hasMatchingSourceRecords: true,
@@ -361,12 +377,15 @@ describe('independent dashboard Health views',()=>{
     const component = fixture.componentInstance;
     const changed = vi.fn(); component.settingsChange.subscribe(changed);
     const window = resolveHealthWorkspaceWindow({ metric: 'stress_state', range: '1y', endDate: '2026-09-15' }, '2026-09-15');
+
     const result = projectLoadedHealthRange([], [], {
       startDate: window.startDate, endDate: window.endDate, metricIds: ['stress_state'], includeSamples: false,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const evidence = { window, health: { result, limitReached: null, sourceRecordCount: 1, sampleChunkCount: 0,
       samplePointCount: 0, serializedBytes: 0, hasMatchingSourceRecords: true, hasSampleBackedMetric: true,
       providers: ['SuuntoApp'], sampleBackedProviders: ['SuuntoApp'] }, history: null, activities: null, sessions: [], errors: [] } as DashboardHealthEvidence;
+
     streams[0].next(evidence);
     fixture.detectChanges();
     expect(component.isRangeDisabled('1y')).toBe(true);
@@ -421,21 +440,27 @@ describe('dashboard chart source interactions', () => {
       add: { schemas: [NO_ERRORS_SCHEMA] },
     }).compileComponents();
   });
+
   function create(metric: 'sleep_duration' | 'sleep' | 'heart_rate' = 'sleep_duration', sourceKey?: string, multiple = true) {
     const fixture = TestBed.createComponent(DashboardHealthChartComponent);
     fixture.componentRef.setInput('user', { uid: 'owner', settings: { unitSettings: {}, appSettings: {} } });
     fixture.componentRef.setInput('settings', { metric, range: '30d', ...(sourceKey ? { sourceKey } : {}) });
     fixture.componentInstance['visible'].set(true); fixture.detectChanges();
     const window = fixture.componentInstance.window();
+
     const session = { id: 'night', userID: 'owner', sleepDate: window.endDate,
       source: { provider: 'SuuntoApp' as const, accountKey: 'suunto', providerUserId: 'suunto', sourceSessionKey: 'night' },
       startTimeMs: window.endTimeMs - 12 * 3600000, endTimeMs: window.endTimeMs - 4 * 3600000,
       durationSeconds: 28800, stages: [], isNap: false,
       vitals: { averageHeartRateBpm: 63, minimumHeartRateBpm: 57 }, createdAtMs: 0, updatedAtMs: 0 };
+
     readings.next({ window, health: null, history: null, activities: null, errors: [], sessions: [session,
       ...(multiple ? [{ ...session, id: 'other', source: { ...session.source, accountKey: 'second', providerUserId: 'second' } }] : [])] });
-    fixture.detectChanges(); return fixture;
+    fixture.detectChanges();
+
+    return fixture;
   }
+
   it('renders recorded manual and synced Weight independently on overview cards with user units and source filters', () => {
     const fixture = TestBed.createComponent(DashboardHealthChartComponent), component = fixture.componentInstance;
     const user = { uid: 'owner', settings: { unitSettings: normalizeUserUnitSettings({}), appSettings: {} } };
@@ -445,6 +470,7 @@ describe('dashboard chart source interactions', () => {
     fixture.componentRef.setInput('hideTitle', true);
     component['visible'].set(true); fixture.detectChanges();
     const window = component.window(), definition = HEALTH_METRIC_CATALOG.body_weight;
+
     const records: HealthSourceRecord[] = (['QuantifiedSelf', 'GarminAPI'] as const).map((provider, index) => ({
       schemaVersion: 1, id: provider, userID: 'owner', kind: 'point_measurement', calendarDate: window.endDate,
       startTimeMs: window.endTimeMs - 3600000, endTimeMs: window.endTimeMs - 3600000,
@@ -457,10 +483,13 @@ describe('dashboard chart source interactions', () => {
         native: { metric: 'weight', value: 72 + index, unit: definition.canonicalUnit }, canonical: { value: 72 + index, unit: definition.canonicalUnit } }],
       coverage: { status: 'complete' }, sampleChunkIds: [], createdAtMs: 0, updatedAtMs: 0,
     }));
+
     const result = projectLoadedHealthRange(records, [], { startDate: window.startDate, endDate: window.endDate, metricIds: ['body_weight'], includeSamples: true }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const evidence: DashboardHealthEvidence = { window, health: { result, limitReached: null, sourceRecordCount: 2, sampleChunkCount: 0,
       samplePointCount: 0, serializedBytes: 0, hasMatchingSourceRecords: true, hasSampleBackedMetric: false,
       providers: ['QuantifiedSelf', 'GarminAPI'], sampleBackedProviders: [] }, history: null, activities: null, sessions: [], errors: [] };
+
     readings.next(evidence); fixture.detectChanges();
     const manual = component.context()!.sources.find(source => source.provider === 'QuantifiedSelf')!;
     fixture.componentRef.setInput('settings', { metric: 'body_weight', range: '30d', sourceKey: manual.key }); fixture.detectChanges();
@@ -479,11 +508,14 @@ describe('dashboard chart source interactions', () => {
     older.id = 'older-manual'; older.source.sourceRecordKey = 'older-manual';
     older.startTimeMs -= 7 * 86400000; older.endTimeMs -= 7 * 86400000;
     older.calendarDate = new Date(older.endTimeMs).toISOString().slice(0, 10);
+
     if (older.metrics[0].kind !== 'value') throw new Error('Expected a Weight value fixture');
     older.metrics[0].canonical!.value = 73;
     older.metrics[0].native.value = 73;
+
     const twoReadings = { ...evidence, health: { ...evidence.health!, result: projectLoadedHealthRange([...records, older], [],
       { startDate: window.startDate, endDate: window.endDate, metricIds: ['body_weight'], includeSamples: true }, { sourceRecordsComplete: true, samplesComplete: true }) } };
+
     readings.next(twoReadings); fixture.detectChanges();
     const comparison = component.context()!.selected!.model.twoReadingComparisonText!;
     expect(comparison).toContain('Recorded change:'); expect(comparison).toContain('lb');

@@ -36,6 +36,7 @@ interface ChangelogServiceMock {
 describe('AdminDashboardComponent', () => {
     let fixture: ComponentFixture<AdminDashboardComponent>;
     let component: AdminDashboardComponent;
+
     let adminServiceSpy: {
         getFinancialStats: ReturnType<typeof vi.fn>;
         getTotalUserCount: ReturnType<typeof vi.fn>;
@@ -49,6 +50,7 @@ describe('AdminDashboardComponent', () => {
     let whatsNewServiceSpy: ChangelogServiceMock;
     let loggerSpy: { error: ReturnType<typeof vi.fn>; log: ReturnType<typeof vi.fn> };
     let releaseChangelogAdminModeSpy: ReturnType<typeof vi.fn>;
+
     let userAnalyticsSpy: {
         stats: WritableSignal<UserCountStats | null>;
         userGrowthTrend: WritableSignal<UserGrowthTrendResponse | null>;
@@ -393,9 +395,12 @@ describe('AdminDashboardComponent', () => {
             connectionHistory: { pending: 3, finished: 17, failed: 1, maxLagMs: 8 * 86400000 },
         }));
         createComponent();
+
         const elements = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row, .queue-card')]
             .filter(element => element.textContent?.includes('Connection history'));
+
         expect(elements).toHaveLength(2);
+
         for (const element of elements) {
             const text = element.textContent ?? '';
             expect(text).toContain('Oldest import age');
@@ -406,6 +411,7 @@ describe('AdminDashboardComponent', () => {
             expect(text).not.toContain('30 days');
             expect(text).not.toContain('Longest wait');
         }
+
         expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     });
 
@@ -447,10 +453,13 @@ describe('AdminDashboardComponent', () => {
         createComponent();
         const row = component.queueRows().find(item => item.id === 'training-delivery');
         expect(row?.severity).toBe('warning');
+
         const tableRow = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tr.mat-mdc-row')]
             .find(element => element.textContent?.includes('Training Delivery'));
+
         const card = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.queue-card')]
             .find(element => element.textContent?.includes('Training Delivery'));
+
         expect(tableRow?.textContent).toContain('—');
         expect(card?.textContent).toContain('—');
         expect(tableRow?.textContent).toContain('Outcome counts unavailable');

@@ -53,8 +53,11 @@ export interface DayWorkoutDialogData {
   savePreferences?: (controls: DayWorkoutControls, followRoutine: boolean, delivery?: DailyWorkoutDeliveryPreferences) => Promise<void>;
   onAdded?: (kind: GenerateDayWorkoutResponse['kind']) => void;
 }
+
 type ChoiceKey = 'purpose' | 'destinationPlanId' | 'equipment' | 'timing' | 'target' | 'structure' | 'strengthFocus';
+
 interface Choice { key: ChoiceKey; label: string; options: { value: string | null; label: string }[] }
+
 @Component({ selector: 'app-day-workout-dialog', standalone: true, imports: [DatePipe, NgTemplateOutlet, FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule,
   MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, AppChartSharedModule,
   CompactSelectComponent, CompactRowComponent, SummaryDisclosureComponent, ActivityFilterPickerComponent, TrainingDeliveryButtonComponent, ServiceSourceIconComponent, MatSlideToggleModule],
@@ -100,17 +103,21 @@ export class DayWorkoutDialogComponent {
   readonly savedWorkout = computed(() => {
     const live = this.schedule()?.workouts.find(workout => workout.id === this.savedWorkoutId());
     const saved = this.savedAcknowledgement();
+
     if (saved && (!live || live.revision < saved.revision)) return saved;
+
     return live?.lifecycle === 'deleted' ? null : live ?? null;
   });
   readonly savedSyncAvailable = computed(() => {
     const schedule = this.schedule(), workout = this.savedWorkout();
+
     return !!this.savedWorkoutId() && !!workout && workout.lifecycle !== 'deleted' && !!schedule
       && !this.scheduleFailed() && !schedule.restoreUnavailable && schedule.workoutsComplete !== false;
   });
   readonly savedDetails = computed(() => {
     const workout = this.savedWorkout(), controls = this.controls();
     const planId = workout ? workout.planId : controls.destinationPlanId;
+
     return {
       title: workout?.title ?? this.result()?.draft?.title ?? 'Workout', localDate: workout?.localDate ?? controls.localDate,
       sport: workout?.structure.sport ?? controls.sport,
@@ -125,6 +132,7 @@ export class DayWorkoutDialogComponent {
   readonly quotaText = computed(() => {
     if (this.quotaLoading()) return 'Assistant allowance: loading…';
     const status = this.quota();
+
     return status ? `Assistant: ${status.remainingCount} of ${status.limit} remaining${status.isEligible ? '' : ' · Pro required'}`
       : 'Assistant allowance unavailable';
   });
@@ -134,6 +142,7 @@ export class DayWorkoutDialogComponent {
   private readonly outcomeFocus = afterRenderEffect(() => {
     const target = this.savedWorkoutId() ? this.savedHeading()?.nativeElement : this.error() ? this.generationError()?.nativeElement
       : this.result() ? this.reviewHeading()?.nativeElement : null;
+
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'nearest' });
   });
@@ -145,6 +154,7 @@ export class DayWorkoutDialogComponent {
     if (!this.controls().trainingContext || this.scheduleFailed() || this.schedule()?.restoreUnavailable) return null;
     const planId = this.controls().destinationPlanId ?? this.schedule()?.state.activePlanId;
     const plan = this.planOptions().find(item => item.id === planId);
+
     return plan && isTrainingPlanRestDay(plan, this.controls().localDate) ? plan : null;
   });
   private readonly calendarRestScope = computed(() => this.controls().trainingContext && this.data.mode !== 'preferences'
@@ -166,6 +176,7 @@ export class DayWorkoutDialogComponent {
   private readonly powerRetry = signal(0);
   private readonly powerScope = computed(() => {
     const sport = this.powerSport();
+
     return sport ? { sport, retry: this.powerRetry(), allowImported: this.importedPowerAllowed() } : null;
   });
   private readonly powerCheck = toSignal(toObservable(this.powerScope).pipe(switchMap(scope => scope
@@ -178,6 +189,7 @@ export class DayWorkoutDialogComponent {
     ? this.powerCheck()!.status : 'loading');
   readonly powerImportedSummary = computed(() => {
     const reference = this.powerStatus() === 'available' ? this.powerCheck()?.reference : null;
+
     return reference && 'kind' in reference && reference.kind === 'imported-ftp'
       ? workoutPowerSummary(reference, this.user()?.settings?.unitSettings, this.timeZone) : null;
   });
@@ -205,9 +217,11 @@ export class DayWorkoutDialogComponent {
   readonly deliveryValid = computed(() => !this.sendAfterApproval() || this.dailyDelivery().providers.length > 0
     && this.dailyDelivery().providers.every(provider => this.deliveryRows().some(row => row.provider === provider && row.connected)));
   readonly review = computed(() => { const draft = this.result()?.draft;
+
     return draft ? dayWorkoutReview(draft, this.user()?.settings?.unitSettings, this.result()?.previousLoads) : null; });
   readonly powerReview = computed(() => {
     const profile = this.result()?.powerReference;
+
     return profile ? { summary: workoutPowerSummary(profile, this.user()?.settings?.unitSettings, this.timeZone),
       notice: 'kind' in profile && profile.kind === 'imported-ftp'
         ? 'Observed in activity data; not a new FTP test.' : 'Saved reference at generation time.',
@@ -216,6 +230,7 @@ export class DayWorkoutDialogComponent {
   readonly contextDetails = computed(() => [...(this.result()?.usedContext ?? []), ...(this.result()?.missingContext ?? [])]);
   readonly valid = computed(() => { try {
     const controls = this.controls(); const date = normalizeTrainingLocalDate(controls.localDate);
+
     return date >= this.today && date <= this.latestDate && (controls.durationMode === 'auto' || Number.isSafeInteger(controls.minutes)
       && controls.minutes >= 5 && controls.minutes <= 240) && controls.equipment.length > 0
       && (this.data.mode === 'preferences' || !!this.schedule() && !this.scheduleFailed() && !this.schedule()?.restoreUnavailable)
@@ -227,6 +242,7 @@ export class DayWorkoutDialogComponent {
   readonly replacementCurrent = computed(() => {
     if (!this.data.replacement) return true;
     const target = this.schedule()?.workouts.find(workout => workout.id === this.data.replacement!.id);
+
     return this.replacementCompleted() === false && target?.revision === this.data.replacement.revision && target.lifecycle === 'planned'
       && target.planId === this.controls().destinationPlanId && target.localDate === this.controls().localDate
       && target.structure.sport === this.controls().sport;
@@ -261,45 +277,64 @@ export class DayWorkoutDialogComponent {
   ].map(choice => {
     const requiredForDailySuggestion = (this.data.mode === 'preferences' || !!this.data.regenerateSuggestion) && ['trainingContext', 'activityContext'].includes(choice.key)
       || !!this.data.replacement && choice.key === 'trainingContext';
+
     const disabled = requiredForDailySuggestion || choice.key === 'routineContext' && this.controls().activityContext === false
       || choice.key === 'readinessContext' && !this.readinessSourcesEnabled()
       || ['usePreviousWeights', 'goalsContext'].includes(choice.key) && !this.controls().trainingContext;
+
     return { ...choice, disabled, checked: (!disabled || requiredForDailySuggestion) && this.controls()[choice.key] !== false };
   }));
   readonly contextSelection = computed(() => {
     const choices = this.contextChoices();
     const count = choices.filter(choice => choice.checked).length;
+
     return count === choices.length ? 'All selected' : `${count} of ${choices.length} selected`;
   });
   readonly primaryLabel = computed(() => {
     if (this.data.mode === 'preferences') return this.busy() ? 'Saving…' : 'Save preferences';
+
     if (this.data.replacement && this.busy() === 'save') return 'Replacing…';
+
     if (this.busy()) return this.busy() === 'save' ? this.result()?.kind === 'rest' ? 'Marking…' : 'Adding…' : 'Generating…';
+
     if (this.data.replacement && this.result()) return this.result()?.kind === 'rest' ? 'Keep current workout'
       : this.saveUncertain() ? 'Retry replacement' : 'Replace workout';
+
     if (this.result()?.draft) return this.saveUncertain() ? 'Retry Add' : this.sendAfterApproval() ? 'Add & send' : 'Add workout';
+
     if (this.result()) return this.declaredRestDay() ? 'Keep rest day' : 'Mark as rest day';
+
     return this.error() ? 'Retry generation' : 'Generate workout';
   });
   async primaryAction(): Promise<void> {
     if (this.savedWorkoutId()) return;
+
     if (this.data.mode === 'preferences') {
       if (!this.approvalValid() || this.busy() || !this.generation.isOwner(this.data.ownerUid)) return;
       const sequence = ++this.sequence;
       this.busy.set('save'); this.ref.disableClose = true; this.error.set(null);
+
       try {
         await this.data.savePreferences?.({ ...this.controls(), destinationPlanId: null }, this.followRoutine(), this.dailyDelivery());
+
         if (this.current(sequence)) { this.haptics.success(); this.ref.close(); }
       } catch { if (this.current(sequence)) { this.error.set('Daily suggestion preferences could not be saved. Your choices are kept.'); this.haptics.error(); } }
       finally { if (this.current(sequence)) { this.busy.set(null); this.ref.disableClose = false; } }
+
       return;
     }
+
     if (this.result()?.kind === 'rest' && (this.declaredRestDay() || this.data.replacement)) {
       if (this.busy() || !this.generation.isOwner(this.data.ownerUid)) return;
-      this.haptics.selection(); this.ref.close(); return;
+      this.haptics.selection(); this.ref.close();
+
+      return;
     }
+
     if (this.result()?.draft) return this.add();
+
     if (this.result()?.kind === 'rest') return this.markRestDay();
+
     return this.generate(!!this.error());
   }
   private request: GenerateDayWorkoutRequest | null = null;
@@ -323,6 +358,7 @@ export class DayWorkoutDialogComponent {
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationStart && this.savedWorkoutId()) this.ref.close();
     });
+
     if (this.data.mode !== 'preferences') this.loadSchedule();
     this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshQuota(false),
       () => this.generation.isOwner(this.data.ownerUid) ? this.data.ownerUid : null);
@@ -350,28 +386,35 @@ export class DayWorkoutDialogComponent {
       if (!this.generation.isOwner(this.data.ownerUid)) return;
       this.schedule.set(schedule);
       this.reconcileSavedAcknowledgement(schedule);
+
       if (!this.initializedDestination && !this.data.initialControls) {
         const active = schedule.plans.find(plan => plan.id === schedule.state.activePlanId && plan.lifecycle === 'active'
           && isTrainingLocalDateWithinPlan(this.controls().localDate, plan));
+
         this.controls.update(value => ({ ...value, destinationPlanId: active?.id ?? null }));
         this.initializedDestination = true;
       }
+
       if (!this.reviewedSchedule && this.data.initialResult && this.result()) this.reviewedSchedule = schedule;
+
       if (!this.savedWorkoutId() && this.reviewedSchedule && this.result() && this.reviewedSchedule.state.revision !== schedule.state.revision) this.staleReview.set(true);
       this.watchSync();
     }, error: () => { this.scheduleFailed.set(true); this.schedule.set(null); } });
   }
   private reconcileSavedAcknowledgement(schedule: CurrentTrainingScheduleV1 | null): void {
     const id = this.savedWorkoutId(), revision = this.savedAcknowledgementRevision;
+
     if (!id || !schedule || schedule.restoreUnavailable || schedule.workoutsComplete === false) return;
     // State and workouts are independent listeners: a newer state alone cannot prove a missing workout.
     const live = schedule.workouts.find(workout => workout.id === id), saved = this.savedAcknowledgement();
+
     if (live ? !saved || live.revision >= saved.revision
       : revision !== null && schedule.state.revision >= revision
         && schedule.state.currentWorkoutCount === schedule.workouts.length) this.savedAcknowledgement.set(null);
   }
   selectSport(values: readonly string[]): void {
     const sport = values.length === 1 ? DAY_WORKOUT_SPORTS.find(sport => sport === values[0]) : undefined;
+
     if (sport) this.set('sport', sport);
   }
   setDeliveryEnabled(enabled: boolean): void {
@@ -381,6 +424,7 @@ export class DayWorkoutDialogComponent {
   }
   selectDeliveryProvider(provider: PlannedWorkoutProviderId, selected: boolean): void {
     const row = this.deliveryRows().find(row => row.provider === provider);
+
     if (this.data.mode !== 'preferences' || !row || this.busy() || row.selected === selected || selected && !row.connected) return;
     this.dailyDelivery.update(value => ({ ...value, providers: PLANNED_WORKOUT_PROVIDER_IDS.filter(id =>
       id === provider ? selected : value.providers.includes(id)) }));
@@ -393,10 +437,13 @@ export class DayWorkoutDialogComponent {
   }
   set<K extends keyof DayWorkoutControls>(key: K, value: DayWorkoutControls[K], feedback = true): void {
     if (this.data.replacement && ['sport', 'destinationPlanId', 'localDate', 'timeZone', 'trainingContext'].includes(key)) return;
+
     if (this.data.regenerateSuggestion && ['destinationPlanId', 'localDate', 'timeZone', 'trainingContext', 'activityContext'].includes(key)) return;
+
     if (this.savedWorkoutId() || this.busy() || this.saveUncertain() || JSON.stringify(this.controls()[key]) === JSON.stringify(value)) return;
     this.controls.update(controls => {
       const next = { ...controls, [key]: value };
+
       if (key === 'durationMode') {
         if (value === 'auto') {
           this.manualMinutes = controls.minutes ?? 30; this.manualTiming = controls.timing;
@@ -406,17 +453,24 @@ export class DayWorkoutDialogComponent {
           next.timing = isStrengthWorkoutSportV1(next.sport) ? 'approximate' : this.manualTiming;
         }
       }
+
       if (key === 'minutes') next.durationMode = 'manual';
+
       if (key === 'sport') {
         next.purpose = 'suggest'; next.target = isStrengthWorkoutSportV1(next.sport) ? 'none' : 'auto'; next.timing = 'approximate';
+
         if (!next.equipment.length) next.equipment = ['bodyweight'];
       }
+
       if (!dayWorkoutSupportsGarminPowerAveraging(next) || next.garminPowerAveragingSeconds === undefined) delete next.garminPowerAveragingSeconds;
+
       if (!dayWorkoutReadinessSourcesEnabled(next)) next.readinessContext = false;
+
       return next;
     });
     this.sequence++; this.result.set(null); this.request = null; this.command = null; this.reviewedSchedule = null;
     this.staleReview.set(false); this.error.set(null); this.watchSync();
+
     if (feedback) this.haptics.selection();
   }
   setAveraging(value: number): void {
@@ -428,12 +482,23 @@ export class DayWorkoutDialogComponent {
     this.powerRetry.update(value => value + 1); this.haptics.selection();
   }
   private watchSync(): void {
-    if (this.savedWorkoutId()) { this.syncSubscription?.unsubscribe(); return; }
+    if (this.savedWorkoutId()) { this.syncSubscription?.unsubscribe();
+
+      return; }
+
     const key = this.controls().destinationPlanId;
+
     if (key === this.syncKey) return;
     this.syncKey = key; this.syncSubscription?.unsubscribe();
-    if (this.data.replacement) { this.syncLabel.set('Existing sync settings still apply. Replacement may update connected services or require Review sync.'); return; }
-    if (!key) { this.syncLabel.set('Standalone: send separately after saving.'); return; }
+
+    if (this.data.replacement) { this.syncLabel.set('Existing sync settings still apply. Replacement may update connected services or require Review sync.');
+
+      return; }
+
+    if (!key) { this.syncLabel.set('Standalone: send separately after saving.');
+
+      return; }
+
     this.syncLabel.set('Checking plan sync…');
     this.syncSubscription = this.delivery.watchScope(this.data.ownerUid, 'plan', key, 1, false).subscribe({ next: view => {
       if (!this.generation.isOwner(this.data.ownerUid) || this.syncKey !== key) return;
@@ -448,13 +513,17 @@ export class DayWorkoutDialogComponent {
     this.ref.disableClose = true; this.busy.set('generate'); this.error.set(null); this.haptics.selection();
     this.result.set(null); this.command = null; this.staleReview.set(false);
     this.reviewedSchedule = this.schedule();
+
     if (!retry || !this.request) this.request = { requestId: this.plansService.createMutationId('day-workout'), controls: structuredClone(this.controls()),
       ...(this.data.replacement ? { replaceWorkout: { id: this.data.replacement.id, revision: this.data.replacement.revision } } : {}) };
+
     try {
       const result = this.data.regenerateSuggestion
         ? await this.data.regenerateSuggestion(this.request, () => this.current(sequence))
         : await this.generation.generate(this.data.ownerUid, this.request, () => this.current(sequence));
+
       if (!this.current(sequence)) return;
+
       if (result.requestId !== this.request.requestId) throw new Error('The generation response does not match this request.');
       this.result.set(result); this.showSettings.set(false);
       this.staleReview.set(this.reviewedSchedule?.state.revision !== this.schedule()?.state.revision);
@@ -477,12 +546,16 @@ export class DayWorkoutDialogComponent {
     const current = () => this.current(sequence) && this.controls().localDate === localDate && this.result()?.requestId === requestId;
     let accepted = false;
     this.busy.set('save'); this.ref.disableClose = true; this.error.set(null);
+
     try {
       const marker = await firstValueFrom(this.plansService.watchCalendarRestDay(this.data.ownerUid, localDate).pipe(takeUntilDestroyed(this.destroyRef)));
+
       if (!current()) return;
       await this.plansService.setCalendarRestDay(this.data.ownerUid, localDate, true, marker?.revision ?? 0, current);
+
       if (!current()) return;
       this.haptics.success();
+
       if (this.data.regenerateSuggestion || requestId === this.data.initialResult?.requestId) this.data.onAdded?.('rest');
       this.ref.close(); accepted = true;
     } catch {
@@ -496,6 +569,7 @@ export class DayWorkoutDialogComponent {
   private saveCommand(): TrainingScheduleSaveRequestV1 {
     if (this.command) return this.command;
     const schedule = this.reviewedSchedule; const draft = this.result()?.draft;
+
     if (!schedule || !draft) throw new Error('Review a complete workout first.');
     const plan = schedule.plans.find(item => item.id === this.controls().destinationPlanId);
     this.command = { mutationId: this.plansService.createMutationId('ai-workout-save'),
@@ -506,6 +580,7 @@ export class DayWorkoutDialogComponent {
       operation: { kind: this.data.replacement ? 'update-workout' : 'create-workout', workoutId: this.data.replacement?.id ?? this.plansService.createEntityId('workout'),
         planId: this.controls().destinationPlanId, localDate: this.controls().localDate, title: draft.title,
         structure: draft.structure, ...(draft.strength ? { strength: draft.strength } : {}), confirmPlanRangeExtension: false } };
+
     return this.command;
   }
   edit(): void {
@@ -518,21 +593,27 @@ export class DayWorkoutDialogComponent {
     const sequence = ++this.sequence;
     const approvedProviders = this.sendAfterApproval() ? [...this.dailyDelivery().providers] : [];
     this.busy.set('save'); this.ref.disableClose = true; this.error.set(null);
+
     try {
       let command = this.saveCommand();
       const plan = this.selectedPlan();
+
       if (!this.saveUncertain() && plan && !isTrainingLocalDateWithinPlan(this.controls().localDate, plan)
         && command.operation.kind === 'create-workout' && !command.operation.confirmPlanRangeExtension) {
         const confirmed = await firstValueFrom(this.dialogs.open(ConfirmationDialogComponent, { data: {
           title: 'Extend plan dates?', message: `Extend ${plan.name} to include ${this.controls().localDate} and add this workout?`, confirmText: 'Extend and add',
         } }).afterClosed());
+
         if (!confirmed || !this.current(sequence)) return;
         command = this.command = { ...command, operation: { ...command.operation, confirmPlanRangeExtension: true } };
       }
+
       const current = () => this.current(sequence);
+
       const response: TrainingScheduleSaveResponseV1 = approvedProviders.length
         ? await this.plansService.mutateWithDelivery(command, { providers: approvedProviders, timeZone: this.controls().timeZone }, current)
         : await this.plansService.mutate(command, current);
+
       if (this.current(sequence) && (command.operation.kind === 'create-workout' || command.operation.kind === 'update-workout')) {
         const id = command.operation.workoutId;
         this.savedAcknowledgementRevision = response.state?.revision ?? null;
@@ -541,19 +622,26 @@ export class DayWorkoutDialogComponent {
         this.reconcileSavedAcknowledgement(this.schedule());
         this.ref.updateSize(undefined, 'auto');
         this.syncSubscription?.unsubscribe();
+
         if (this.data.replacement || this.data.regenerateSuggestion || this.result()?.requestId === this.data.initialResult?.requestId) this.data.onAdded?.('workout');
+
         if (approvedProviders.length) {
           this.showSavedDeliveryOutcome(approvedProviders, response.deliveryOutcomes);
         }
+
         if (this.current(sequence)) this.haptics.success();
       }
     } catch (error) {
       if (!this.current(sequence)) return;
       const code = (error as { code?: string }).code;
+
       const rejected = ['aborted', 'failed-precondition', 'invalid-argument', 'permission-denied', 'unauthenticated', 'resource-exhausted', 'not-found']
         .some(value => code === value || code === `functions/${value}`);
+
       this.saveUncertain.set(!rejected);
+
       if (rejected) { this.staleReview.set(true); this.command = null; }
+
       this.error.set(rejected ? 'Save rejected. Your draft is kept; review the updated schedule before retrying.'
         : this.data.replacement ? 'Save confirmation lost. Retry replacement checks the same update.' : 'Save confirmation lost. Keep this dialog open and Retry Add to check the same workout.');
       this.haptics.error();
@@ -562,8 +650,10 @@ export class DayWorkoutDialogComponent {
   private showSavedDeliveryOutcome(providers: PlannedWorkoutProviderId[], outcomes: readonly CreatedWorkoutDeliveryOutcomeV1[] = []): void {
     const queued = providers.filter(provider => outcomes.some(outcome => outcome.provider === provider && outcome.state === 'queued'))
       .map(provider => PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label);
+
     const review = providers.filter(provider => !outcomes.some(outcome => outcome.provider === provider && outcome.state === 'queued'))
       .map(provider => PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label);
+
     this.deliveryOutcomeText.set([queued.length ? `Delivery queued for ${queued.join(', ')}. Sync your device after the service accepts it.` : '',
       review.length ? `Your workout is saved. Review sync for ${review.join(', ')} to check compatibility or an unfinished send.` : ''].filter(Boolean).join(' '));
   }

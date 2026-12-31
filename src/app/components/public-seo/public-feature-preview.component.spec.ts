@@ -115,6 +115,7 @@ describe('PublicFeaturePreviewComponent', () => {
     fixture = TestBed.createComponent(PublicFeaturePreviewComponent);
     fixture.componentRef.setInput('previewKey', previewKey);
     fixture.detectChanges();
+
     return fixture.nativeElement as HTMLElement;
   }
 
@@ -254,8 +255,10 @@ describe('PublicFeaturePreviewComponent', () => {
     expect(element.textContent).toContain('Run + ride build');
     expect(element.textContent).toContain('Threshold bike blocks');
     expect(selection).not.toHaveBeenCalled();
+
     const toggle = fixture.debugElement.queryAll(By.directive(MatButtonToggle))
       .find(button => button.componentInstance.value === 'profile')!;
+
     toggle.nativeElement.querySelector('button').click();
     fixture.detectChanges();
     await fixture.whenStable();

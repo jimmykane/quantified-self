@@ -18,6 +18,7 @@ import { TrainingExplorerPreviewComponent } from './training-explorer-preview.co
 describe('TrainingExplorerPreviewComponent', () => {
   const theme = signal(AppThemes.Normal);
   const haptics = { selection: vi.fn() };
+
   const loader = {
     init: vi.fn().mockResolvedValue({ dispatchAction: vi.fn(), isDisposed: () => false }),
     setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
@@ -50,6 +51,7 @@ describe('TrainingExplorerPreviewComponent', () => {
     expect(fixture.debugElement.query(By.directive(TrainingMixDetailsComponent)).componentInstance.view().label).toBe('Running');
     fixture.componentInstance.selectSport('Running');
     expect(haptics.selection).toHaveBeenCalledTimes(1);
+
     for (const [tab, component, count] of [
       [1, TrainingBuildMetricsComponent, 1],
       [2, TrainingPowerSystemsTrendChartComponent, 3],
@@ -60,6 +62,7 @@ describe('TrainingExplorerPreviewComponent', () => {
       await fixture.whenStable();
       expect(fixture.debugElement.queryAll(By.directive(component))).toHaveLength(count);
     }
+
     fixture.componentInstance.selectTab(3);
     fixture.componentInstance.selectTab(-1);
     expect(haptics.selection).toHaveBeenCalledTimes(4);

@@ -40,9 +40,11 @@ describe('WorkoutDataComparisonPageComponent', () => {
     expect(faqItems.length).toBe(6);
     expect(text).toContain('Compare workout files, providers, and sports devices');
     expect(text).toContain('Garmin, Suunto, COROS, Wahoo, FIT, TCX, GPX, JSON, and SML recordings');
+
     const reviewerPreview = fixture.nativeElement.querySelector(
       'app-public-feature-preview[previewkey="reviewer-benchmark"]'
     );
+
     expect(reviewerPreview).toBeTruthy();
     expect(reviewerPreview.hasAttribute('data-nosnippet')).toBe(true);
     expect(fixture.nativeElement.querySelector('.benchmark-preview')).toBeNull();
@@ -52,8 +54,10 @@ describe('WorkoutDataComparisonPageComponent', () => {
     expect(text).toContain('Uploaded workout files');
     expect(text).toContain('Synchronized metric overlays');
     expect(text).toContain('R–R intervals and heart rate variability (HRV)');
+
     const rrCapability = Array.from(fixture.nativeElement.querySelectorAll('#signals app-compact-row'))
       .find((row: Element) => row.textContent?.includes('R–R intervals')) as Element;
+
     expect(rrCapability).toBeTruthy();
     expect(rrCapability.closest('[data-nosnippet]')).toBeNull();
     expect(text).toContain('GNSS and route disagreement');

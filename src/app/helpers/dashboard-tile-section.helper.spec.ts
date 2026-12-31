@@ -41,6 +41,7 @@ describe('dashboard tile section metadata', () => {
     const input = ['section:health', 'kpi', 'section:health', 'today', null, 'section:routesMaps'];
     expect(normalizeDashboardHiddenSections(input)).toEqual(['kpi', 'section:health', 'section:routesMaps']);
     expect(input).toHaveLength(6);
+
     for (const malformed of [undefined, null, 'section:health', { 'section:health': true }]) {
       expect(normalizeDashboardHiddenSections(malformed)).toEqual([]);
     }
@@ -132,6 +133,7 @@ describe('resolveDashboardTileSection', () => {
       name: 'Map',
       size: { columns: 1, rows: 1 },
     } as TileSettingsInterface;
+
     const secondActivityTile = createChartTile(ChartTypes.ColumnsVertical, DataDuration.type, ChartDataCategoryTypes.DateType, 'Duration');
     const kpiTile = createChartTile(DASHBOARD_ACWR_KPI_CHART_TYPE, DataDistance.type, ChartDataCategoryTypes.DateType, 'ACWR');
     const powerTile = createChartTile(DASHBOARD_POWER_CURVE_CHART_TYPE, DataPower.type, ChartDataCategoryTypes.DateType, 'Power');

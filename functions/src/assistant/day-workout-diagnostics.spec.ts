@@ -31,6 +31,7 @@ describe('day workout validation diagnostics', () => {
       { path: 'title', message: 'must be string' },
       { path: 'kind', message: 'must be string' },
     ] });
+
     const diagnostics = dayWorkoutSchemaDiagnostics(error);
     expect(diagnostics).toHaveLength(5);
     expect(diagnostics[0]).toEqual({ field: '$.structure.nodes[].ending.seconds', code: 'invalid_type',
@@ -42,6 +43,7 @@ describe('day workout validation diagnostics', () => {
   it('identifies canonical value failures without including authored values', () => {
     const error = failure(() => parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Running,
       poolLength: { meters: 25, presentation: 'meters' }, nodes: [{ ...step, note: ' ' }, step] }));
+
     expect(dayWorkoutValidationDiagnostics(error)).toEqual([
       { code: 'invalid_value', field: '$.structure.poolLength', reason: 'Pool length is only valid for pool swimming.' },
       { code: 'invalid_value', field: '$.structure.nodes[].note', reason: 'Expected a non-empty string of at most 500 characters.' },
@@ -55,6 +57,7 @@ describe('day workout validation diagnostics', () => {
         { kind: 'power', mode: 'absolute', minimumWatts: 987, maximumWatts: 123 },
       ] }] },
     ] }));
+
     expect(dayWorkoutValidationDiagnostics(error)).toEqual([
       { code: 'limit_exceeded', field: '$.structure.nodes[].count', reason: 'Must be at most 100.' },
       { code: 'inverted_range', field: '$.structure.nodes[].steps[].targets[].maximumWatts', reason: 'The maximum must be greater than or equal to the minimum.' },
@@ -68,6 +71,7 @@ describe('day workout validation diagnostics', () => {
       { code: 'PRIVATE_CODE' as never, path: '$.nodes[0].id', message: 'PRIVATE_VALUE' },
       { code: '__proto__' as never, path: '$.nodes[0].id', message: 'PRIVATE_VALUE' },
     ]);
+
     const diagnostics = dayWorkoutValidationDiagnostics(error);
     expect(diagnostics.map(issue => issue.field)).toEqual(['$.structure.nodes[]', '$.structure.nodes[].note', '$.structure']);
     expect(JSON.stringify(diagnostics)).not.toContain('PRIVATE');
@@ -77,6 +81,7 @@ describe('day workout validation diagnostics', () => {
     const issues = ['note', 'note', 'id', 'count', 'ending', 'targets', 'purpose'].map((field, index) => ({
       code: 'invalid_value' as const, path: `$.nodes[${index}].${field}`, message: 'PRIVATE_VALUE',
     }));
+
     const diagnostics = dayWorkoutValidationDiagnostics(new WorkoutStructureValidationError(issues));
     expect(diagnostics).toHaveLength(5);
     expect(diagnostics.filter(issue => issue.field.endsWith('.note'))).toHaveLength(1);
@@ -86,6 +91,7 @@ describe('day workout validation diagnostics', () => {
     const error = failure(() => parseStrengthWorkoutDraftV1({ version: 1, exercises: [
       { id: 'PRIVATE_ID', name: 'PRIVATE_EXERCISE', sets: [{ id: 'set', ending: { kind: 'repetitions', repetitions: 1501 } }] },
     ] }));
+
     expect(dayWorkoutValidationDiagnostics(error)).toEqual([
       { code: 'invalid_value', field: '$.strength.exercises[].sets[].ending.repetitions', reason: 'Expected an integer from 1 to 1000.' },
     ]);

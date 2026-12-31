@@ -65,6 +65,7 @@ test('the actual pinned launcher preserves failure status and removes its runtim
   const base = mkdtempSync(join(tmpdir(), 'qs-runtime-launch-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const root = join(base, 'checkout'); const external = join(base, 'private');
+
   for (const dir of ['functions/lib/functions/src', 'functions/node_modules', 'tools', 'bin']) mkdirSync(join(root, dir), { recursive: true });
   mkdirSync(external);
   writeFileSync(join(root, 'functions/lib/functions/src/index.js'), '');
@@ -77,9 +78,11 @@ test('the actual pinned launcher preserves failure status and removes its runtim
   const version = readFileSync(join(root, '.firebase-tools-version'), 'utf8').trim();
   writeFileSync(join(root, 'bin/firebase'), `#!${process.execPath}\n`
     + `if(process.argv[2]==='--version')console.log(${JSON.stringify(version)});else process.exitCode=7;\n`, { mode: 0o755 });
+
   const code = await runLocalFunctions(['emulators:exec', 'synthetic command'], {
     QS_LOCAL_CONFIG_DIR: external, PATH: `${join(root, 'bin')}:${process.env.PATH}`,
   }, root);
+
   assert.equal(code, 7);
   assert.deepEqual(readdirSync(join(external, 'runtime')), []);
 });
@@ -88,6 +91,7 @@ test('an interrupted local launcher shuts down its child group and cleans up the
   const base = mkdtempSync(join(tmpdir(), 'qs-runtime-interrupt-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
   const root = join(base, 'checkout'); const external = join(base, 'private');
+
   for (const dir of ['functions/lib/functions/src', 'functions/node_modules', 'tools', 'bin']) mkdirSync(join(root, dir), { recursive: true });
   mkdirSync(external);
   writeFileSync(join(root, 'functions/lib/functions/src/index.js'), '');
@@ -106,6 +110,7 @@ test('an interrupted local launcher shuts down its child group and cleans up the
   const child = spawn(process.execPath, [driver], { env: { QS_LOCAL_CONFIG_DIR: external, PATH: `${join(root, 'bin')}:${process.env.PATH}` }, stdio: 'ignore' });
   t.after(() => child.kill('SIGTERM'));
   const exited = new Promise((accept, reject) => { child.once('exit', (code, signal) => accept({ code, signal })); child.once('error', reject); });
+
   for (let n = 0; n < 200 && !existsSync(ready) && child.exitCode === null; n++) await setTimeout(25);
   assert.ok(existsSync(ready), 'The synthetic emulator must start before interruption');
   child.kill('SIGTERM');

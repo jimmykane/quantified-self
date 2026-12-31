@@ -33,6 +33,7 @@ const PIXEL_RATIO = 2;
 const MAX_PNG_PIXELS = 9_000_000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const FONT_FAMILY = 'Arial, sans-serif';
+
 const SYMBOL_PATHS = {
   circle: 'M 5 0 A 5 5 0 1 1 -5 0 A 5 5 0 1 1 5 0',
   rect: 'M -5 -5 H 5 V 5 H -5 Z',
@@ -53,9 +54,13 @@ interface ExportLabel {
 
 function legendDash(item: ChartExportLegendItem): number[] {
   const pattern = deviceChartLineType(item.lineStyle);
+
   if (Array.isArray(pattern)) return pattern;
+
   if (pattern === 'dashed') return [8, 4];
+
   if (pattern === 'dotted') return [2, 4];
+
   return [];
 }
 
@@ -67,8 +72,10 @@ function wrapExportText(context: CanvasRenderingContext2D, text: string, width: 
   if (context.measureText(text).width <= width) return [text];
   const lines: string[] = [];
   let line = '';
+
   for (const word of text.split(/\s+/)) {
     const next = line ? `${line} ${word}` : word;
+
     if (line && context.measureText(next).width > width) {
       lines.push(line);
       line = word;
@@ -76,7 +83,9 @@ function wrapExportText(context: CanvasRenderingContext2D, text: string, width: 
       line = next;
     }
   }
+
   if (line) lines.push(line);
+
   return lines;
 }
 
@@ -96,6 +105,7 @@ export class EventChartExportService {
     link.href = url;
     const filename = title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 100);
     link.download = `${filename || 'chart'}.${extension}`;
+
     try {
       this.document.body.append(link);
       link.click();
@@ -110,6 +120,7 @@ export class EventChartExportService {
     await this.document.fonts?.ready;
     const canvas = this.document.createElement('canvas');
     const context = canvas.getContext('2d');
+
     if (!context) throw new Error('The chart export canvas is unavailable.');
 
     const plotHeight = snapshot.plotHeight ?? CHART_EXPORT_PLOT_HEIGHT;
@@ -120,9 +131,11 @@ export class EventChartExportService {
     const foreground = snapshot.darkTheme ? '#eeeeee' : '#181c22';
 
     const svg = format === 'svg';
+
     if (!svg && WIDTH * height * PIXEL_RATIO ** 2 > MAX_PNG_PIXELS) {
       throw new Error('The chart is too tall for a PNG export.');
     }
+
     const chart = await this.loader.init(this.document.createElement('div'), resolveEChartsThemeName(snapshot.darkTheme), {
       renderer: svg ? 'svg' : 'canvas',
       ssr: svg,
@@ -130,9 +143,11 @@ export class EventChartExportService {
       height: plotHeight,
       devicePixelRatio: 1,
     });
+
     if (!chart) throw new Error('The chart export renderer is unavailable.');
 
     let plotCanvas: HTMLCanvasElement | undefined;
+
     try {
       const series = snapshot.option['series'];
       this.loader.setOption(chart, {
@@ -145,6 +160,7 @@ export class EventChartExportService {
           ...entry, animation: false, progressive: 0, universalTransition: false, silent: true,
         })) : series,
       }, { notMerge: true });
+
       if (snapshot.selection) {
         chart.dispatchAction({
           type: 'brush',
@@ -164,11 +180,13 @@ export class EventChartExportService {
       context.fillRect(0, 0, WIDTH, height);
       context.drawImage(plotCanvas, PADDING, plotTop, CHART_EXPORT_PLOT_WIDTH, plotHeight);
       this.paintLabels(context, labels, foreground);
+
       return await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The PNG could not be encoded.')), 'image/png');
       });
     } finally {
       this.loader.dispose(chart);
+
       if (plotCanvas) plotCanvas.width = 0;
       canvas.width = 0;
     }
@@ -180,41 +198,52 @@ export class EventChartExportService {
     let x = PADDING;
     let y = title.y + ROW_HEIGHT;
     context.font = '15px ' + FONT_FAMILY;
+
     for (const item of snapshot.legend ?? []) {
       const lines = wrapExportText(context, item.label, CHART_EXPORT_PLOT_WIDTH - 34);
       const width = Math.min(CHART_EXPORT_PLOT_WIDTH, 50 + context.measureText(item.label).width);
+
       if (x + width > WIDTH - PADDING && x > PADDING) {
         x = PADDING;
         y += ROW_HEIGHT;
       }
+
       for (const [index, text] of lines.entries()) {
         labels.push({ text, x: x + 34, y, size: 15, swatch: index === 0 ? item : undefined });
+
         if (index < lines.length - 1) y += ROW_HEIGHT;
       }
+
       x += width;
     }
 
     if (x > PADDING) y += ROW_HEIGHT;
+
     for (const detail of snapshot.details ?? []) {
       for (const text of wrapExportText(context, detail, CHART_EXPORT_PLOT_WIDTH)) {
         labels.push({ text, x: PADDING, y, size: 15 });
         y += ROW_HEIGHT;
       }
     }
+
     return labels;
   }
 
   private paintLabels(context: CanvasRenderingContext2D, labels: ExportLabel[], foreground: string): void {
     context.fillStyle = foreground;
+
     for (const label of labels) {
       context.font = textFont(label);
       context.fillText(label.text, label.x, label.y);
+
       if (!label.swatch) continue;
       const symbol = label.swatch.symbol;
+
       if (symbol) {
         context.save();
         context.translate(label.x - 21, label.y - 5);
         const path = new Path2D(SYMBOL_PATHS[symbol]);
+
         if (symbol === 'cross' || symbol === 'ring') {
           context.strokeStyle = label.swatch.color;
           context.lineWidth = 2;
@@ -224,6 +253,7 @@ export class EventChartExportService {
           context.fillStyle = label.swatch.color;
           context.fill(path);
         }
+
         context.restore();
         continue;
       }
@@ -263,15 +293,19 @@ export class EventChartExportService {
       text.setAttribute('fill', foreground);
       text.setAttribute('font-family', FONT_FAMILY);
       text.setAttribute('font-size', String(label.size));
+
       if (label.bold) text.setAttribute('font-weight', 'bold');
       text.textContent = label.text;
       svg.append(text);
+
       if (!label.swatch) continue;
       const symbol = label.swatch.symbol;
+
       if (symbol) {
         const path = this.document.createElementNS(SVG_NS, 'path');
         path.setAttribute('d', SYMBOL_PATHS[symbol]);
         path.setAttribute('transform', `translate(${label.x - 21} ${label.y - 5})`);
+
         if (symbol === 'cross' || symbol === 'ring') {
           path.setAttribute('fill', 'none');
           path.setAttribute('stroke', label.swatch.color);
@@ -279,6 +313,7 @@ export class EventChartExportService {
         } else {
           path.setAttribute('fill', label.swatch.color);
         }
+
         svg.append(path);
         continue;
       }
@@ -291,15 +326,18 @@ export class EventChartExportService {
       line.setAttribute('stroke', label.swatch.color);
       line.setAttribute('stroke-width', '3');
       const dash = legendDash(label.swatch);
+
       if (dash.length) line.setAttribute('stroke-dasharray', dash.join(' '));
       svg.append(line);
     }
 
     const plot = new DOMParser().parseFromString(plotMarkup, 'image/svg+xml').documentElement;
+
     if (plot.localName !== 'svg') throw new Error('The SVG chart could not be encoded.');
     plot.setAttribute('x', String(PADDING));
     plot.setAttribute('y', String(plotTop));
     svg.append(this.document.importNode(plot, true));
+
     return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
   }
 }

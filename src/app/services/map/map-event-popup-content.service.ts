@@ -51,6 +51,7 @@ export class MapEventPopupContentService {
   private buildMetricsFromEvent(event: EventRead): SummaryPrimaryInfoMetric[] {
     const unitSettings = this.resolveUnitSettings();
     const activityTypes = event.getActivityTypesAsArray?.() || [];
+
     return [
       buildHeroMetric(
         DataDuration.type,
@@ -69,19 +70,24 @@ export class MapEventPopupContentService {
 
   private resolveEventTypeLabel(event: EventRead): string {
     const displayType = event.getActivityTypesAsString?.();
+
     if (typeof displayType === 'string' && displayType.trim().length > 0) {
       return displayType.trim();
     }
 
     const types = event.getActivityTypesAsArray?.() || [];
+
     if (types.length > 1) {
       return 'Multisport';
     }
+
     if (types.length === 1) {
       const onlyType = types[0];
+
       if (typeof onlyType === 'string' && onlyType.trim().length > 0) {
         return onlyType.trim();
       }
+
       if (typeof onlyType === 'number' && Number.isFinite(onlyType) && ActivityTypes[onlyType]) {
         return String(ActivityTypes[onlyType]);
       }
@@ -92,11 +98,14 @@ export class MapEventPopupContentService {
 
   private resolveIconEventType(event: EventRead): string {
     const types = event.getActivityTypesAsArray?.() || [];
+
     if (types.length === 1) {
       const type = types[0];
+
       if (typeof type === 'string' && type.trim().length > 0) {
         return type.trim();
       }
+
       if (typeof type === 'number' && Number.isFinite(type) && ActivityTypes[type]) {
         return String(ActivityTypes[type]);
       }
@@ -107,6 +116,7 @@ export class MapEventPopupContentService {
     }
 
     const displayType = event.getActivityTypesAsString?.();
+
     if (typeof displayType === 'string' && displayType.trim().length > 0) {
       return displayType.trim();
     }
@@ -120,6 +130,7 @@ export class MapEventPopupContentService {
   ): SummaryPrimaryInfoMetric {
     const primaryActivityType = activityTypes[0];
     const preferredType = resolvePreferredSpeedDerivedAverageTypeForActivity(primaryActivityType as any);
+
     const candidateTypes = [
       preferredType,
       ...resolvePreferredSpeedDerivedAverageTypesForActivity(primaryActivityType as any),
@@ -127,10 +138,12 @@ export class MapEventPopupContentService {
       DataPaceAvg.type,
       DataSwimPaceAvg.type,
     ].filter((type): type is string => typeof type === 'string' && type.length > 0);
+
     const orderedTypes = [...new Set(candidateTypes).values()];
 
     for (const statType of orderedTypes) {
       const metric = this.resolveSummaryMetricFromEvent(event, statType, activityTypes);
+
       if (metric.value !== '--') {
         return metric;
       }
@@ -148,6 +161,7 @@ export class MapEventPopupContentService {
     const display = resolvePrimaryUnitAwareDisplayStat(stat, this.resolveUnitSettings(), statType, activityTypes);
     const convertedValue = this.toDisplayString(display?.value);
     const convertedUnit = this.toDisplayString(display?.unit);
+
     if (this.hasMeaningfulDisplayValue(convertedValue)) {
       return {
         value: convertedValue,
@@ -156,6 +170,7 @@ export class MapEventPopupContentService {
     }
 
     const fallbackMetric = this.resolveMetricFromRawStat(stat);
+
     if (fallbackMetric.value !== '--') {
       return fallbackMetric;
     }
@@ -169,6 +184,7 @@ export class MapEventPopupContentService {
   private resolveMetricFromRawStat(stat: any): SummaryPrimaryInfoMetric {
     const fallbackValue = this.toDisplayString(stat?.getDisplayValue?.());
     const fallbackUnit = this.toDisplayString(stat?.getDisplayUnit?.());
+
     if (this.hasMeaningfulDisplayValue(fallbackValue)) {
       return {
         value: fallbackValue,
@@ -186,12 +202,15 @@ export class MapEventPopupContentService {
     if (statType === DataDuration.type && typeof event.getDuration === 'function') {
       return event.getDuration();
     }
+
     if (statType === DataDistance.type && typeof event.getDistance === 'function') {
       return event.getDistance();
     }
+
     if (typeof event.getStat === 'function') {
       return event.getStat(statType);
     }
+
     return null;
   }
 
@@ -199,6 +218,7 @@ export class MapEventPopupContentService {
     if (typeof this.userSettingsQuery.unitSettings === 'function') {
       return this.userSettingsQuery.unitSettings();
     }
+
     return undefined;
   }
 
@@ -206,6 +226,7 @@ export class MapEventPopupContentService {
     if (value === null || value === undefined) {
       return '';
     }
+
     return String(value);
   }
 
@@ -215,11 +236,13 @@ export class MapEventPopupContentService {
     }
 
     const normalized = value.trim();
+
     if (!normalized) {
       return false;
     }
 
     const normalizedLower = normalized.toLowerCase();
+
     if (normalized === '--' || normalized === '-' || normalizedLower === 'n/a' || normalizedLower === 'na') {
       return false;
     }

@@ -32,6 +32,7 @@ export class EventCardDevicesComponent implements OnChanges {
 
     this.selectedActivities.forEach(activity => {
       const groups = this.eventDevicesService.getDeviceGroups(activity);
+
       if (groups.length > 0) {
         this.deviceGroupsMap.set(activity.getID() ?? '', groups);
       }

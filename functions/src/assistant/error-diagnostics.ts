@@ -7,10 +7,12 @@ const SAFE_ERROR_CODES = new Set([
   'aborted', 'out-of-range', 'unimplemented', 'internal', 'unavailable', 'data-loss',
   'unauthenticated', 'auth/network-request-failed', 'app/network-error',
 ]);
+
 const SAFE_SCHEMA_CODES = new Set([
   'invalid_type', 'too_big', 'too_small', 'invalid_format', 'not_multiple_of',
   'unrecognized_keys', 'invalid_union', 'invalid_key', 'invalid_element', 'invalid_value', 'custom',
 ]);
+
 // Only fixed schema labels may appear. Never log arbitrary object keys or array indexes.
 const SAFE_SCHEMA_FIELDS = new Set([
   'changes', 'change', 'kind', 'structure', 'version', 'sport', 'nodes', 'steps',
@@ -20,6 +22,7 @@ const SAFE_SCHEMA_FIELDS = new Set([
   'proposalRef', 'expiresAtMs', 'requiresConfirmation', 'summary', 'providerPreviews',
   'arguments', 'mutationId', 'activityRef', 'noteRef', 'tags', 'expectedTags', 'showOnCharts', 'color',
 ]);
+
 const MAX_SCHEMA_ISSUES = 5;
 const MAX_SCHEMA_PATH_DEPTH = 8;
 
@@ -37,13 +40,16 @@ export function getAssistantErrorDiagnostic(error: unknown): AssistantErrorDiagn
       : error instanceof RangeError ? 'RangeError'
       : error instanceof SyntaxError ? 'SyntaxError'
       : error instanceof Error ? 'Error' : 'unknown';
+
     // Avoid invoking a code getter while handling another failure.
     const code = error && typeof error === 'object'
       ? Object.getOwnPropertyDescriptor(error, 'code')?.value : undefined;
+
     const causeErrorCode = typeof code === 'string' && SAFE_ERROR_CODES.has(code) ? code
       : typeof code === 'number' && Number.isInteger(code)
         && ((code >= 1 && code <= 16) || [-32700, -32600, -32601, -32602, -32603, -32000].includes(code))
         ? String(code) : 'unknown';
+
     return {
       causeErrorType,
       causeErrorCode,

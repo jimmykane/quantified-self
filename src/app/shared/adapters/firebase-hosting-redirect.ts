@@ -30,6 +30,7 @@ export function getFirebaseHostingAliasRedirectUrl(
   }
 
   const currentHost = options.locationRef.hostname.toLowerCase();
+
   if (!isFirebaseDefaultHostingDomain(currentHost)) {
     return null;
   }
@@ -39,6 +40,7 @@ export function getFirebaseHostingAliasRedirectUrl(
   }
 
   let targetOrigin: string;
+
   try {
     targetOrigin = new URL(options.appUrl).origin;
   } catch {
@@ -69,5 +71,6 @@ export function redirectFromFirebaseHostingAlias(
   }
 
   locationRef.replace(redirectUrl);
+
   return true;
 }

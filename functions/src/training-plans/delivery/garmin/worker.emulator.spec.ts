@@ -27,6 +27,7 @@ vi.mock('../../../tokens', () => ({ getTokenData: vi.fn(async snapshot => snapsh
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Firestore / synthetic HTTP', { timeout: 30_000 }, () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
   const db = new Firestore({ projectId: 'demo-training-delivery' });
   const users: string[] = [];
@@ -41,65 +42,84 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
   const credential = () => db.collection(service.tokens).doc(uid).collection('tokens').doc('current');
   const ledger = async () => (await user().collection(DELIVERY_LEDGER).get()).docs[0]?.data() as DeliveryLedgerV1;
   const mark = () => db.runTransaction(async tx => { stageTrainingDeliveryReconciliation(tx, db, uid); });
+
   const drain = async () => {
     for (let page = 0; page < 20; page++) if (!await reconcileTrainingDeliveryPage(runtime, uid)) return;
     throw new Error('Unbounded fixture scan');
   };
+
   const command = async (action: TrainingDeliveryCommandV1['action'] = 'send', approvalDigest?: string, previewOnly = false) => {
     const [state, workout, settings] = await Promise.all([
       user().collection('trainingPlanState').doc('current').get(), user().collection('scheduledWorkouts').doc('w').get(),
       user().collection('trainingDeliverySettings').doc('workout_w_garmin').get(),
     ]);
+
     return trainingDeliveryCommand(runtime, uid, { schemaVersion: 1, mutationId: randomUUID(), scope: 'workout', scopeId: 'w',
       provider: 'garmin', action, ...(action !== 'replace' && action !== 'check' ? { timeZone: 'Europe/Helsinki' } : {}), expectedScheduleRevision: state.data()!.revision,
       expectedScopeRevision: workout.data()!.revision, expectedSettingsRevision: settings.data()?.revision ?? 0,
       ...(approvalDigest ? { approvalDigest } : {}) }, previewOnly);
   };
-  const send = async () => { await command(); await drain(); return (await ledger()).id; };
+
+  const send = async () => { await command(); await drain();
+
+    return (await ledger()).id; };
+
   const retry = async (id: string) => { now = Math.max(now, (await ledger()).retryAtMs + 1); await processTrainingDelivery(runtime, uid, id); };
+
   const edit = async () => {
     await user().collection('scheduledWorkouts').doc('w').update({ title: 'Revised run', revision: 2, localDate: '2026-09-21' });
     await user().collection('trainingPlanState').doc('current').update({ revision: 2 });
     await mark(); await drain();
   };
+
   const strengthDraft = (load = 80): StrengthWorkoutDraftV1 => ({ version: 1, exercises: [
     { id: 'squat', name: 'Barbell back squat', sets: [{ id: 'set-one', ending: { kind: 'repetitions', repetitions: 5 },
       externalLoadKg: load, restAfterSeconds: 120 }] },
     { id: 'plank', name: 'Plank', sets: [{ id: 'set-two', ending: { kind: 'time', seconds: 30 } }] },
   ] });
+
   const mutate = async (operation: Parameters<typeof mutateTrainingScheduleForUser>[1]['operation']) => {
     const [state, workout, plan] = await Promise.all([user().collection('trainingPlanState').doc('current').get(),
       user().collection('scheduledWorkouts').doc('w').get(), user().collection('trainingPlans').doc('p').get()]);
+
     await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions: [
       { scope: 'state', id: 'current', revision: state.get('revision') },
       { scope: 'workout', id: 'w', revision: workout.exists ? workout.get('revision') : 0 },
       ...(plan.exists ? [{ scope: 'plan' as const, id: 'p', revision: plan.get('revision') }] : []),
     ], operation }, { db, nowMs: now });
   };
+
   const seedStrength = async (load = 80, planId: string | null = null) => {
     const current = await user().collection('scheduledWorkouts').doc('w').get();
     const existingStrength = current.get('structure.sport') === ActivityTypes.StrengthTraining;
+
     if (!existingStrength) {
       // Replace only this suite's synthetic baseline. Sport changes deliberately require a new workout.
       await db.recursiveDelete(current.ref);
       await user().collection('trainingPlanState').doc('current').update({ currentWorkoutCount: 0 });
     }
+
     const strength = strengthDraft(load);
     await mutate({ kind: existingStrength ? 'update-workout' : 'create-workout', workoutId: 'w', planId,
       localDate: '2026-09-20', title: 'Synthetic strength QA',
       structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'w', revision: 1 }), strength, confirmPlanRangeExtension: false });
   };
+
   beforeEach(async () => {
     vi.mocked(logger.warn).mockClear();
     uid = `garmin-delivery-test-${randomUUID()}`; users.push(uid);
     now = Date.parse('2026-09-14T10:00:00Z'); pro = true; proveRepair = false; server = new GarminHttpFixture();
+
     const inspectionPolicy = () => proveRepair ? { ...GARMIN_INSPECTION_POLICY,
       authoritativeAbsenceKeys: ['workout', 'schedule'], repairReadyKeys: ['workout', 'schedule'] }
       : GARMIN_INSPECTION_POLICY;
+
     const bind = (operation: Pick<DeliveryOperation, 'destinationKey' | 'connectionGeneration'>) => new GarminTrainingTransport(async (request, beforeSend) => {
       await authorizeGarminTrainingRequest(db, uid, operation);
+
       return server.request(request, beforeSend);
     }, () => now, inspectionPolicy());
+
     const policy = new GarminTrainingTransport(server.request, () => now);
     runtime = { ...productionDeliveryRuntime(db), now: () => now, hasPro: async () => pro,
       entitlement: async () => ({ hasPro: pro }),
@@ -110,10 +130,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
         execute: (operation, checkpoint, guard) => bind(operation).execute(operation, checkpoint, guard),
         recover: (operation, checkpoint, guard) => bind(operation).recover(operation, checkpoint, guard),
       } };
+
     const workout: ScheduledWorkoutV1 = { schemaVersion: 1, id: 'w', planId: null, revision: 1, title: 'Easy run',
       localDate: '2026-09-20', lifecycle: 'planned', createdAtMs: 1, updatedAtMs: 1,
       structure: { version: 1, sport: ActivityTypes.Running,
         nodes: [{ id: 's', kind: 'step', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } };
+
     await user().set({ fixture: true });
     await user().collection('trainingPlanState').doc('current').set({ schemaVersion: 1, revision: 1,
       activePlanId: null, currentWorkoutCount: 1, updatedAtMs: 1 });
@@ -129,26 +151,33 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       await db.recursiveDelete(db.collection(service.tokens).doc(id));
       await db.recursiveDelete(db.collection('userDeletionTombstones').doc(id));
       const jobs = await db.collection(DELIVERY_QUEUE).where('uid', '==', id).get();
+
       for (const job of jobs.docs) await db.recursiveDelete(job.ref);
     }
+
     await db.terminate();
   }, 120_000);
 
   it.each([false, true])('daily Add & send uses the create acknowledgement and preserves the workout after a delivery rejection (%s)', async reject => {
     const source = (await user().collection('scheduledWorkouts').doc('w').get()).data() as ScheduledWorkoutV1;
+
     const saved = await mutateTrainingScheduleForUser(uid, { mutationId: 'daily-approved-create',
       expectedRevisions: [{ scope: 'state', id: 'current', revision: 1 }], operation: { kind: 'create-workout',
         workoutId: 'daily-approved', planId: null, title: 'Approved daily run', localDate: source.localDate,
         structure: source.structure, confirmPlanRangeExtension: false } }, { db, nowMs: now });
+
     const workout = saved.workouts.find(workout => workout.id === 'daily-approved')!;
     expect(workout.revision).toBe(1);
+
     const request: TrainingDeliveryCommandV1 = { schemaVersion: 1, mutationId: 'daily-approved-send', provider: 'garmin',
       scope: 'workout', scopeId: workout.id, action: 'send', timeZone: 'Europe/Helsinki',
       expectedScheduleRevision: saved.state!.revision, expectedScopeRevision: workout.revision, expectedSettingsRevision: 0 };
+
     const preview = await trainingDeliveryCommand(runtime, uid, request, true) as TrainingDeliveryPreviewV1;
     expect(preview).toMatchObject({ available: true, connection: 'connected', hasPro: true, eligibleCount: 1,
       effect: 'enable', settingsRevision: 0, workoutCompatibility: 'exact', warningCount: 0, approvalRequiredCount: 0 });
     expect(server.calls).toHaveLength(0);
+
     if (reject) {
       pro = false;
       await expect(trainingDeliveryCommand(runtime, uid, request)).rejects.toMatchObject({ code: 'permission-denied' });
@@ -165,6 +194,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       expect(server.calls.filter(request => request.method === 'POST' && request.path.includes('workout'))).toHaveLength(1);
       expect(server.calls.filter(request => request.method === 'POST' && request.path === '/training-api/schedule/')).toHaveLength(1);
     }
+
     expect((await user().collection('scheduledWorkouts').doc(workout.id).get()).data()).toMatchObject({
       id: workout.id, lifecycle: 'planned', revision: 1, title: 'Approved daily run' });
     expect((await user().collection('scheduledWorkouts').get()).size).toBe(2);
@@ -173,24 +203,31 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
   it.each(GARMIN_GENERIC_WORKOUT_SPORTS_V1.flatMap(sport => ['standalone', 'plan'].map(scope => ({ sport, scope }))))(
     'syncs $sport Generic in $scope under existing consent and retains one Workout/Schedule through edits and Stop', async ({ sport, scope }) => {
     const planId = scope === 'plan' ? 'p' : null;
+
     if (planId) await mutate({ kind: 'create-plan', planId, name: 'Synthetic Generic plan', startLocalDate: '2026-09-20',
       endLocalDate: '2026-09-27', activate: true });
+
     const structure = { version: 1 as const, sport, nodes: [{ kind: 'step' as const, id: 'work', purpose: 'work' as const,
       ending: { kind: 'time' as const, seconds: 300 }, targets: [] }] };
+
     await mutate({ kind: 'update-workout', workoutId: 'w', planId, localDate: '2026-09-20',
       title: `Synthetic ${sport}`, structure, confirmPlanRangeExtension: false });
+
     const planCommand = async (action: 'configure' | 'stop') => {
       const [state, plan, settings] = await Promise.all([user().collection('trainingPlanState').doc('current').get(),
         user().collection('trainingPlans').doc('p').get(), user().collection('trainingDeliverySettings').doc('plan_p_garmin').get()]);
+
       return trainingDeliveryCommand(runtime, uid, { schemaVersion: 1, mutationId: randomUUID(), scope: 'plan', scopeId: 'p',
         provider: 'garmin', action, timeZone: 'Europe/Helsinki', expectedScheduleRevision: state.get('revision'),
         expectedScopeRevision: plan.get('revision'), expectedSettingsRevision: settings.get('revision') ?? 0 }, false);
     };
+
     if (planId) await planCommand('configure');
     const preview = await command('send', undefined, true) as TrainingDeliveryPreviewV1;
     expect(preview).toMatchObject({ workoutCompatibility: 'degraded', approvalRequiredCount: 0 });
     expect(preview.issues.join(' ')).toContain('Generic workout');
     expect(server.calls).toHaveLength(0);
+
     if (!planId) await command();
     await drain();
     const id = (await ledger()).id;
@@ -213,6 +250,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     expect(server.workouts.get(original.ids.workout)).toMatchObject({ sport: 'GENERIC', segments: [{ steps: [{ durationValue: 360 }] }] });
     expect(server.schedules.get(original.ids.schedule)).toMatchObject({ date: '2026-09-21' });
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
+
     if (planId) await planCommand('stop'); else await command('stop');
     await drain(); await processTrainingDelivery(runtime, uid, id); await drain();
     expect(server.workouts.size + server.schedules.size).toBe(0);
@@ -220,13 +258,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
 
   it.each(['standalone', 'plan'] as const)('delivers %s strength through real mutations, duplicate dispatch, load edit, reschedule and Stop', async scope => {
     await seedStrength();
+
     const planCommand = async (action: 'configure' | 'stop') => {
       const [state, plan, settings] = await Promise.all([user().collection('trainingPlanState').doc('current').get(),
         user().collection('trainingPlans').doc('p').get(), user().collection('trainingDeliverySettings').doc('plan_p_garmin').get()]);
+
       await trainingDeliveryCommand(runtime, uid, { schemaVersion: 1, mutationId: randomUUID(), scope: 'plan', scopeId: 'p',
         provider: 'garmin', action, timeZone: 'Europe/Helsinki', expectedScheduleRevision: state.get('revision'),
         expectedScopeRevision: plan.get('revision'), expectedSettingsRevision: settings.get('revision') ?? 0 }, false);
     };
+
     if (scope === 'plan') {
       await mutate({ kind: 'create-plan', planId: 'p', name: 'Synthetic strength plan', startLocalDate: '2026-09-20',
         endLocalDate: '2026-09-27', activate: true });
@@ -251,6 +292,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     await drain(); await processTrainingDelivery(runtime, uid, id); await drain();
     expect(server.schedules.get(original.ids.schedule)).toMatchObject({ date: '2026-09-21' });
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
+
     if (scope === 'plan') await planCommand('stop'); else await command('stop');
     await drain(); await processTrainingDelivery(runtime, uid, id); await drain();
     expect(server.workouts.size + server.schedules.size).toBe(0);
@@ -259,13 +301,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
   it.each(['missing', 'foreign', 'mismatch', 'invalid', 'unknown'] as const)('blocks %s strength companions before provider I/O', async failure => {
     await seedStrength();
     const companion = user().collection('scheduledWorkouts').doc('w').collection('strengthDetails').doc('current');
+
     if (failure === 'missing') await companion.delete(); // Synthetic leaf, no descendants by design.
+
     if (failure === 'foreign') await companion.update({ workoutId: 'foreign-workout' });
+
     if (failure === 'mismatch' || failure === 'unknown') await companion.update({ exercises: [{ ...strengthDraft().exercises[0], name: 'Custom unsupported exercise' }] });
+
     if (failure === 'unknown') {
       const invalid = { ...strengthDraft(), exercises: [{ ...strengthDraft().exercises[0], name: 'Custom unsupported exercise' }] };
       await user().collection('scheduledWorkouts').doc('w').update({ structure: projectStrengthWorkoutToV1({ ...invalid, workoutId: 'w', revision: 1 }) });
     }
+
     if (failure === 'invalid') await companion.update({ exercises: [{ ...strengthDraft().exercises[0], sets: [{ id: 'set-one', ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: -1 }] }] });
     await expect(command()).rejects.toThrow();
     expect(server.calls).toHaveLength(0);
@@ -275,31 +322,39 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     const plan = user().collection('trainingPlans').doc('p');
     const state = user().collection('trainingPlanState').doc('current');
     const scheduled = user().collection('scheduledWorkouts').doc('w');
+
     const poolStructure = (count: number) => ({ version: 1 as const, sport: ActivityTypes.Swimming,
       poolLength: { meters: 25, presentation: 'meters' as const }, nodes: [{ kind: 'repeat' as const,
         id: 'set', count, steps: [{ kind: 'step' as const, id: 'swim', purpose: 'work' as const,
           ending: { kind: 'distance' as const, meters: 25 }, targets: [] },
         { kind: 'step' as const, id: 'rest', purpose: 'rest' as const,
           ending: { kind: 'time' as const, seconds: 30 }, targets: [] }] }] });
+
     const mutate = async (operation: Parameters<typeof mutateTrainingScheduleForUser>[1]['operation']) => {
       const [currentState, currentPlan, currentWorkout] = await Promise.all([state.get(), plan.get(), scheduled.get()]);
+
       const expectedRevisions = [{ scope: 'state' as const, id: 'current', revision: currentState.get('revision') },
         ...(currentPlan.exists ? [{ scope: 'plan' as const, id: 'p', revision: currentPlan.get('revision') }] : []),
         { scope: 'workout' as const, id: 'w', revision: currentWorkout.get('revision') }];
+
       await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions, operation }, { db, nowMs: now });
     };
+
     await mutate({ kind: 'create-plan', planId: 'p', name: 'QA pool plan', startLocalDate: '2026-09-20',
       endLocalDate: '2026-09-27', activate: true });
     await mutate({ kind: 'update-workout', workoutId: 'w', planId: 'p', localDate: '2026-09-20',
       title: 'Four 25 m lengths', structure: poolStructure(4), confirmPlanRangeExtension: false });
+
     const planCommand = async (action: 'configure' | 'stop') => {
       const [currentState, currentPlan, settings] = await Promise.all([state.get(), plan.get(),
         user().collection('trainingDeliverySettings').doc('plan_p_garmin').get()]);
+
       return trainingDeliveryCommand(runtime, uid, { schemaVersion: 1, mutationId: randomUUID(), scope: 'plan',
         scopeId: 'p', provider: 'garmin', action, timeZone: 'Europe/Helsinki',
         expectedScheduleRevision: currentState.get('revision'), expectedScopeRevision: currentPlan.get('revision'),
         expectedSettingsRevision: settings.get('revision') ?? 0 }, false);
     };
+
     await planCommand('configure'); await drain();
     const id = (await ledger()).id;
     await processTrainingDelivery(runtime, uid, id); await drain();
@@ -347,6 +402,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       const id = await send(); await processTrainingDelivery(runtime, uid, id); await drain();
       const original = (await ledger()).actual!;
       server.workouts.delete(original.ids.workout);
+
       if (deletion === 'connect-cascade') server.schedules.delete(original.ids.schedule);
       await processTrainingVerification(runtime, uid, id); now += 900_000;
       await processTrainingVerification(runtime, uid, id);
@@ -364,15 +420,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     const savedWorkout = structuredClone(server.workouts.get(original.ids.workout)!);
     const savedSchedule = structuredClone(server.schedules.get(original.ids.schedule)!);
     server.workouts.delete(original.ids.workout);
+
     if (cascade) server.schedules.delete(original.ids.schedule);
     await processTrainingVerification(runtime, uid, id);
+
     return { id, original, savedWorkout, savedSchedule };
   };
+
   const requestReplacement = async () => {
     const preview = await command('replace', undefined, true) as TrainingDeliveryPreviewV1;
     expect(preview.effect).toBe('replace'); expect(preview.approvalDigest).toMatch(/^[a-f0-9]{64}$/);
     await command('replace', preview.approvalDigest!); await drain();
   };
+
   it('replaces only after explicit review, preserving old IDs', async () => {
     const { id, original } = await missingGarminCopy();
     await command('retry'); await drain(); await processTrainingDelivery(runtime, uid, id);
@@ -418,6 +478,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       if (request.method !== 'PUT' || !request.path.includes('workout')) return;
       server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
     };
+
     await processTrainingDelivery(runtime, uid, id);
     expect((await ledger()).attempt?.progress).toMatchObject({ step: 'workout-update', state: 'started' });
     await expect(command('replace', undefined, true)).rejects.toMatchObject({ code: 'failed-precondition' });
@@ -436,8 +497,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     const { id } = await missingGarminCopy();
     const preview = await command('replace', undefined, true) as TrainingDeliveryPreviewV1;
     const settings = await user().collection('trainingDeliverySettings').doc('workout_w_garmin').get();
+
     const raw = { schemaVersion: 1, mutationId: randomUUID(), scope: 'workout', scopeId: 'w', provider: 'garmin', action: 'replace',
       expectedScheduleRevision: 1, expectedScopeRevision: 1, expectedSettingsRevision: settings.get('revision'), approvalDigest: preview.approvalDigest };
+
     const [one, two] = await Promise.all([trainingDeliveryCommand(runtime, uid, raw, false), trainingDeliveryCommand(runtime, uid, raw, false)]);
     expect(two).toEqual(one);
     await drain(); await processTrainingDelivery(runtime, uid, id); await drain();
@@ -526,11 +589,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
   it.each(['missing-time', 'nan-time', 'fractional-time', 'unknown-key', 'duplicate-key'] as const)(
     'rejects malformed private %s evidence instead of offering replacement', async malformed => {
       const { id } = await missingGarminCopy();
+
       const patch = malformed === 'missing-time' ? { 'verification.checkedAtMs': FieldValue.delete() }
         : malformed === 'nan-time' ? { 'verification.checkedAtMs': Number.NaN }
           : malformed === 'fractional-time' ? { 'verification.checkedAtMs': now - 0.5 }
             : { 'verification.observedMissingKeys': malformed === 'unknown-key'
               ? ['workout', 'schedule', 'unknown'] : ['workout', 'schedule', 'schedule'] };
+
       await user().collection(DELIVERY_LEDGER).doc(id).update(patch);
       await expect(command('replace', undefined, true)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(server.calls.filter(call => call.method !== 'GET')).toHaveLength(2);
@@ -541,6 +606,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       if (request.method !== 'POST' || !request.path.includes('workout')) return;
       server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
     };
+
     await processTrainingDelivery(runtime, uid, id);
     expect((await ledger()).status).toBe('needs_attention');
     await expect(command('replace', undefined, true)).rejects.toMatchObject({ code: 'failed-precondition' });
@@ -554,14 +620,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       const { id } = await missingGarminCopy();
       const preview = await command('replace', undefined, true) as TrainingDeliveryPreviewV1;
       const writes = server.calls.filter(call => call.method !== 'GET').length;
+
       if (changed === 'stale-check') now += 86_400_001;
+
       if (changed === 'edit') await edit();
+
       if (changed === 'permission') await credential().update({ permissions: [] });
+
       if (changed === 'other-account') await credential().update({ userID: 'account-b' });
+
       if (changed === 'epoch') await db.runTransaction(async tx => { stageTrainingDeliveryDisconnect(tx, db, uid, 'garmin'); });
+
       if (changed === 'completion') await user().collection(DELIVERY_LEDGER).doc(id).update({ 'actual.completed': true });
+
       if (changed === 'past') now += 10 * 86_400_000;
+
       if (changed === 'pro') pro = false;
+
       if (changed === 'lock') await user().collection('trainingPlanState').doc('current').collection('planDeletionLocks').doc('p').set({});
       await expect(command('replace', preview.approvalDigest!)).rejects.toBeDefined();
       expect(server.calls.filter(call => call.method !== 'GET')).toHaveLength(writes);
@@ -569,12 +644,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
   it.each(['stop', 'completion', 'reconnect', 'edit', 'permission', 'past', 'pro'] as const)(
     'does not POST a replacement when %s wins between review and worker admission', async changed => {
       const { id } = await missingGarminCopy(); await requestReplacement();
+
       if (changed === 'stop') await command('stop');
+
       if (changed === 'completion') await user().collection(DELIVERY_LEDGER).doc(id).update({ 'actual.completed': true });
+
       if (changed === 'reconnect') await user().collection('meta').doc(service.name).update({ connectionStateGeneration: 'connection-2' });
+
       if (changed === 'edit') await edit();
+
       if (changed === 'permission') await credential().update({ permissions: [] });
+
       if (changed === 'past') now += 10 * 86_400_000;
+
       if (changed === 'pro') pro = false;
       await processTrainingDelivery(runtime, uid, id); await drain();
       expect(server.calls.filter(call => call.method === 'POST' && call.path.includes('workout'))).toHaveLength(1);
@@ -616,17 +698,21 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     server.afterHandle = async request => {
       if (request.method !== 'POST' || request.path !== '/training-api/schedule/') return;
       server.afterHandle = null;
+
       if (change === 'stop') await command('stop');
       else await edit();
       await drain();
     };
+
     await processTrainingDelivery(runtime, uid, id);
+
     for (let pass = 0; pass < 4; pass++) { await retry(id); await drain(); }
 
     const current = await ledger();
     expect(current.attempt).toBeNull();
     expect(server.calls.filter(request => request.method === 'POST' && request.path.includes('workout'))).toHaveLength(1);
     expect(server.calls.filter(request => request.method === 'POST' && request.path === '/training-api/schedule/')).toHaveLength(2);
+
     if (change === 'stop') {
       expect(current.status).toBe('removed');
       expect(server.workouts.size).toBe(0); expect(server.schedules.size).toBe(0);
@@ -663,15 +749,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     await processTrainingVerification(runtime, uid, id); now += 900_000;
     await processTrainingVerification(runtime, uid, id);
     expect((await ledger()).verification?.state).toBe('restoring');
+
     const stop = async (request: { method: string; path: string }) => {
       if (request.method !== 'POST' || !request.path.includes('workout')) return;
       server.afterHandle = null; server.beforeHandle = null;
       await command('stop'); await drain();
+
       if (outcome === 'rejected') throw new GarminTrainingHttpError('retryable', true);
     };
+
     if (outcome === 'accepted') server.afterHandle = stop; else server.beforeHandle = stop;
     await processTrainingDelivery(runtime, uid, id);
+
     for (let pass = 0; pass < 4; pass++) { await retry(id); await drain(); }
+
     expect(server.schedules.size).toBe(0);
     expect(server.workouts.size).toBe(0);
     expect((await ledger()).attempt).toBeNull();
@@ -692,6 +783,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
         server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
       }
     };
+
     await processTrainingDelivery(runtime, uid, id);
     expect((await ledger()).attempt?.progress).toMatchObject({ step: 'workout-create', state: 'started' });
     expect(server.workouts.size).toBe(1); expect(server.schedules.size).toBe(0);
@@ -727,8 +819,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       if (request.method !== 'POST' || !request.path.includes('workout')) return;
       server.afterHandle = null; await edit();
     };
+
     await processTrainingDelivery(runtime, uid, id);
     await retry(id); await drain(); // Recover and retire the old authored revision.
+
     if (readiness === 'inspection-paused') {
       proveRepair = false;
       const count = server.calls.length;
@@ -737,7 +831,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       expect((await ledger()).repair?.continuation).toBe(true);
       proveRepair = true; await mark(); await drain();
     }
+
     for (let pass = 0; pass < 4; pass++) { await retry(id); await drain(); }
+
     expect((await ledger()).status).toBe('delivered');
     expect(server.workouts.size).toBe(1); expect(server.schedules.size).toBe(1);
     expect(server.workouts.values().next().value?.workoutName).toBe('Revised run');
@@ -751,10 +847,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     const request = server.request;
     server.request = async (...args) => {
       const result = await request(...args);
+
       if (args[0].method !== 'POST' || args[0].path !== '/training-api/schedule/') return result;
       const id = (result.body as { scheduleId: string }).scheduleId;
+
       return response === 'empty' ? { status: 204, body: null } : { status: 200, body: response === 'numeric' ? Number(id) : id };
     };
+
     const id = await send();
     await Promise.all([processTrainingDelivery(runtime, uid, id), processTrainingDelivery(runtime, uid, id)]);
     const current = await ledger();
@@ -769,19 +868,26 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     server.afterHandle = async request => {
       if (request.method !== 'POST' || !request.path.includes('workout')) return;
       server.afterHandle = null;
+
       if (change === 'edit') await edit();
+
       if (change === 'stop') { await command('stop'); await drain(); }
+
       if (change === 'expiry') { pro = false; await mark(); await drain(); }
+
       if (change === 'lease') now += 180_001;
     };
+
     await processTrainingDelivery(runtime, uid, id);
     expect(server.workouts.size).toBe(1); expect(server.schedules.size).toBe(0);
     expect((await ledger()).actual?.ids.workout).toBe([...server.workouts.keys()][0]);
     await retry(id); await drain();
+
     if (change === 'expiry') {
       expect(server.schedules.size).toBe(0);
       pro = true; await mark(); await drain();
     }
+
     await retry(id); await drain(); await retry(id);
     expect((await ledger()).status).toBe(change === 'stop' ? 'stopped' : 'delivered');
     expect(server.workouts.size).toBe(change === 'stop' ? 0 : 1);
@@ -794,19 +900,27 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     let persistence: ReturnType<typeof vi.spyOn> | undefined;
     server.request = async (...args) => {
       const result = await request(...args);
+
       if (args[0].method !== 'POST' || args[0].path !== '/training-api/schedule/') return result;
+
       if (fault === 'checkpoint') persistence = vi.spyOn(db, 'runTransaction').mockRejectedValueOnce(new Error('Synthetic persistence failure'));
+
       if (fault === 'edit') await edit();
+
       if (fault === 'stop') { await command('stop'); await drain(); }
+
       if (fault === 'lookup') server.beforeHandle = async candidate => {
         if (candidate.method === 'GET' && candidate.path.includes('/schedule/')) throw new GarminTrainingHttpError('retryable', false);
       };
+
       return { status: 200, body: (result.body as { scheduleId: string }).scheduleId };
     };
+
     const id = await send();
     await processTrainingDelivery(runtime, uid, id); persistence?.mockRestore();
     const interrupted = await ledger();
     expect(interrupted.status).not.toBe('delivered');
+
     if (fault === 'lookup' || fault === 'checkpoint') {
       expect(interrupted.attempt?.progress).toMatchObject({ step: 'schedule-create', state: 'started' });
     } else {
@@ -814,14 +928,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       // current intent stays pending and must be applied before claiming delivery.
       expect(interrupted.attempt).toBeNull(); expect(interrupted.status).toBe('pending');
     }
+
     expect(interrupted.actual?.ids.schedule).toBe(fault === 'checkpoint' ? undefined : [...server.schedules.keys()][0]);
     server.beforeHandle = null;
+
     for (let pass = 0; pass < 4; pass++) { await retry(id); await drain(); }
+
     expect((await ledger()).status).toBe(fault === 'stop' ? 'removed' : 'delivered');
     expect(server.workouts.size).toBe(fault === 'stop' ? 0 : 1);
     expect(server.schedules.size).toBe(fault === 'stop' ? 0 : 1);
     expect(server.calls.filter(candidate => candidate.method === 'POST')).toHaveLength(2);
+
     if (fault === 'lookup') expect(server.calls.some(candidate => candidate.path.includes('?'))).toBe(false);
+
     if (fault === 'edit') expect([...server.schedules.values()][0].date).toBe('2026-09-21');
   });
 
@@ -830,10 +949,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     server.afterHandle = async request => {
       if (request.method !== 'POST') return;
       server.afterHandle = null;
+
       if (fault === 'lost-response') throw new GarminTrainingHttpError('uncertain', false);
       persistence = vi.spyOn(db, 'runTransaction').mockRejectedValueOnce(new Error('Synthetic persistence failure'));
     };
+
     await processTrainingDelivery(runtime, uid, id); persistence?.mockRestore();
+
     if (fault === 'lost-checkpoint') expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', {
       event: 'checkpoint_failed', provider: 'garmin', complete: false, checkpointState: 'accepted', persistenceCode: 'unknown',
     });
@@ -852,6 +974,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
         server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
       }
     };
+
     await processTrainingDelivery(runtime, uid, id); await retry(id);
     expect((await ledger()).status).toBe('delivered');
     expect(server.calls.filter(request => request.method === 'POST')).toHaveLength(2);
@@ -870,6 +993,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       await user().collection('trainingPlanState').doc('current').update({ revision: 3 });
       await mark(); await drain();
     };
+
     await processTrainingDelivery(runtime, uid, id);
     expect(server.workouts.values().next().value?.workoutName).toBe('Revised run');
     const projection = await user().collection('trainingDeliveryStatuses').doc(id).get();
@@ -887,12 +1011,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     server.beforeHandle = async () => {
       server.beforeHandle = null; throw new GarminTrainingHttpError('retryable', true, 86_400_000);
     };
+
     await processTrainingDelivery(runtime, uid, id);
     const dueAt = (await ledger()).retryAtMs;
     const requests = server.calls.length;
+
     if (action === 'edit') await edit();
     else if (action === 'stop-resume') { await command('stop'); await drain(); await command('resume'); await drain(); }
     else { await command('retry'); await drain(); }
+
     await processTrainingDelivery(runtime, uid, id);
     expect(server.calls).toHaveLength(requests);
     expect(await ledger()).toMatchObject({ status: 'retrying', retryAtMs: dueAt });
@@ -910,13 +1037,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
         : { lease: { id: 'replacement-worker', expiresAtMs: now + 180_000 },
           'attempt.progress': { version: 1, step: 'schedule-create', state: 'started' } });
     };
+
     await processTrainingDelivery(runtime, uid, id);
     const current = await ledger();
     expect(current).toMatchObject({ status: 'needs_attention', lease: null,
       actual: { ids: { workout: [...server.workouts.keys()][0] } },
       attempt: { recoveryBlocked: true, progress: { step: state === 'completed' ? 'workout-create' : 'schedule-create', state: 'started' } } });
+
     const evidence = await user().collection(DELIVERY_LEDGER).doc(id).collection('attempts').doc(current.attempt!.id)
       .collection('lateAcceptances').get();
+
     expect(evidence.size).toBe(1);
     expect(evidence.docs[0].data().artifact.ids.workout).toBe([...server.workouts.keys()][0]);
     await command('retry'); await drain(); await retry(id);
@@ -932,6 +1062,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
     await credential().update({ permissions: ['WORKOUT_IMPORT'] });
     const id = await send();
     server.beforeHandle = async () => { server.beforeHandle = null; throw new GarminTrainingHttpError('permission', true); };
+
     await processTrainingDelivery(runtime, uid, id);
     expect(await ledger()).toMatchObject({ status: 'connection_repair', issues: [expect.stringContaining('Reconnect')] });
     await command('retry'); await drain(); await retry(id); expect(server.workouts.size).toBe(0);
@@ -961,6 +1092,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Garmin delivery / real Fi
       await db.collection('userDeletionTombstones').doc(uid).set({ deleting: true });
       await db.recursiveDelete(user());
     };
+
     await processTrainingDelivery(runtime, uid, id);
     expect(await ledger()).toBeUndefined();
     expect(server.calls).toHaveLength(1); expect(server.schedules.size).toBe(0);

@@ -74,6 +74,7 @@ function resolveIntensityInsight(
 ): TrainingAnalysisInsight | null {
   const currentTotal = currentEasySeconds + currentModerateSeconds + currentHardSeconds;
   const baselineTotal = baselineEasySeconds + baselineModerateSeconds + baselineHardSeconds;
+
   if (currentTotal <= 0 || baselineTotal <= 0) {
     return null;
   }
@@ -81,11 +82,13 @@ function resolveIntensityInsight(
   const currentHardPercent = (currentHardSeconds / currentTotal) * 100;
   const baselineHardPercent = (baselineHardSeconds / baselineTotal) * 100;
   const deltaPoints = currentHardPercent - baselineHardPercent;
+
   if (Math.abs(deltaPoints) < MEANINGFUL_INTENSITY_CHANGE_POINTS) {
     return null;
   }
 
   const direction = deltaPoints > 0 ? 'more' : 'less';
+
   return {
     title: 'Intensity mix',
     description: `Hard work is ${formatPercent(deltaPoints)} percentage points ${direction} prominent than in your usual 28 days.`,
@@ -101,21 +104,27 @@ export function resolveTrainingComparisonState(
   if (status === 'failed') {
     return 'unavailable';
   }
+
   if (!hasTrainingSummary && (status === 'missing' || isDerivedMetricPendingStatus(status))) {
     return 'preparing';
   }
+
   if (!hasTrainingSummary) {
     return 'unavailable';
   }
+
   if (isDerivedMetricPendingStatus(status)) {
     return 'updating';
   }
+
   if (currentActivityCount <= 0) {
     return 'empty';
   }
+
   if (baselineActivityCount <= 0) {
     return 'building-baseline';
   }
+
   return 'ready';
 }
 
@@ -172,6 +181,7 @@ export function buildTrainingAnalysis({ stateSignals, disciplines }: TrainingAna
     baselineModerateSeconds,
     baselineHardSeconds,
   );
+
   if (intensityInsight) {
     insights.push(intensityInsight);
   }

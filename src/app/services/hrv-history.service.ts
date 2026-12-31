@@ -15,6 +15,7 @@ export class HrvHistoryService {
       if (!uid?.trim()) return of([]);
       const key = JSON.stringify([uid, startDate, endDate, !!options?.serverRead, !!options?.confirmFreshness]);
       let request$ = this.requests.get(key);
+
       if (!request$) {
         request$ = this.watchPages(uid, startDate, endDate, !!options?.serverRead, !!options?.confirmFreshness).pipe(
           finalize(() => this.requests.delete(key)),
@@ -22,6 +23,7 @@ export class HrvHistoryService {
         );
         this.requests.set(key, request$);
       }
+
       return request$;
     });
   }
@@ -32,29 +34,36 @@ export class HrvHistoryService {
   ): Observable<HealthSourceRecord[]> {
     const remaining = NIGHTLY_HRV_LIMITS.records - prefix.length;
     const pageSize = Math.min(NIGHTLY_HRV_LIMITS.pageSize, remaining);
+
     const q = query(collection(this.firestore, 'users', uid, 'healthSourceRecords'),
       where('metricIds', 'array-contains', 'heart_rate_variability'),
       where('calendarDate', '>=', startDate), where('calendarDate', '<=', endDate),
       orderBy('calendarDate', 'asc'), orderBy(documentId(), 'asc'),
       ...(cursor ? [startAfter(cursor.date, cursor.id)] : []), limit(pageSize + 1));
+
     const records$ = serverRead
       ? defer(() => getDocsFromServer(q)).pipe(
         map(snapshot => {
           if (confirmFreshness && (snapshot.metadata?.fromCache !== false || snapshot.metadata?.hasPendingWrites !== false)) {
             throw new Error('HRV snapshot is not server-confirmed.');
           }
+
           return snapshot.docs.map(document => ({ ...document.data(), id: document.id } as HealthSourceRecord));
         }),
       )
       : collectionData(q, { idField: 'id' }) as Observable<HealthSourceRecord[]>;
+
     return records$.pipe(
       switchMap(page => {
         if (page.length > pageSize + 1 || (remaining === 0 && page.length)) throw new Error('HRV history exceeds the read limit.');
         const records = [...prefix, ...page.slice(0, pageSize)];
         assertNightlyHrvRecordBudget(records);
+
         if (page.length <= pageSize) return of(records);
         const last = page[pageSize - 1];
+
         if (!last?.id || (last.id === cursor?.id && last.calendarDate === cursor.date)) throw new Error('Invalid HRV history page.');
+
         return this.watchPages(uid, startDate, endDate, serverRead, confirmFreshness, { date: last.calendarDate, id: last.id }, records);
       }),
     );

@@ -17,6 +17,7 @@ describe('read-time Sleep account matching', () => {
     const other = { ...first, id: 'other-account', source: { ...first.source, providerUserId: 'other-provider-user' } };
     const expectedKey = await nightlyHealthAccountKey('owner', 'GarminAPI', first.source.providerUserId);
     const digest = vi.spyOn(globalThis.crypto.subtle, 'digest');
+
     try {
       const loaded = await withHealthSleepAccountKeys('owner', [first, second, other]);
       expect(digest).toHaveBeenCalledTimes(2);
@@ -37,6 +38,7 @@ describe('read-time Sleep account matching', () => {
     const unidentified = { ...session, source: { ...session.source, providerUserId: undefined } };
     const foreign = { ...session, userID: 'other-owner' };
     const digest = vi.spyOn(globalThis.crypto.subtle, 'digest').mockRejectedValue(new Error('Secure matching unavailable'));
+
     try {
       const loaded = await withHealthSleepAccountKeys('owner', [session, unidentified, foreign]);
       expect(loaded).toEqual([session, unidentified, foreign]);

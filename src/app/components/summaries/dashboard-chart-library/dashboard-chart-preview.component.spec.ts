@@ -51,16 +51,19 @@ describe('chart preview rendering contract', () => {
     const released = vi.fn();
     watch.mockReturnValue(new Observable(subscriber => {
       subscriber.next(buildDashboardExamplePreview(tile));
+
       return released;
     }));
     const fixture = TestBed.createComponent(DashboardChartPreviewComponent);
     fixture.componentRef.setInput('user', { uid: 'example', settings: { unitSettings: {} } });
     fixture.componentRef.setInput('tile', tile); fixture.detectChanges();
+
     for (const disabled of [true, false]) {
       fixture.componentRef.setInput('disabled', disabled);
       fixture.componentRef.setInput('darkTheme', disabled); fixture.detectChanges();
       expect(fixture.debugElement.query(By.css('app-tile-chart')).properties['performanceControlsDisabled']).toBe(disabled);
     }
+
     expect(watch).toHaveBeenCalledTimes(1);
     expect(released).not.toHaveBeenCalled();
     fixture.componentRef.setInput('seed', { tiles: [] }); fixture.detectChanges();

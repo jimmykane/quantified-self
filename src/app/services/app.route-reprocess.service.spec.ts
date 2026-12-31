@@ -46,6 +46,7 @@ describe('AppRouteReprocessService', () => {
       routeCount: 1,
       pointCount: 2,
     };
+
     routeServiceMock = {
       getOriginalRouteFiles: vi.fn((route: FirestoreRouteJSON) => route.originalFiles || []),
       getRoute: vi.fn().mockReturnValue(of(refreshedRouteDocument)),
@@ -166,6 +167,7 @@ describe('AppRouteReprocessService', () => {
     ));
 
     let caughtError: unknown;
+
     try {
       await service.reprocessRouteFromOriginalFile(new User('user-1'), routeDocument);
     } catch (error) {
@@ -185,6 +187,7 @@ describe('AppRouteReprocessService', () => {
     ));
 
     let caughtError: unknown;
+
     try {
       await service.reprocessRouteFromOriginalFile(new User('user-1'), routeDocument);
     } catch (error) {

@@ -101,7 +101,9 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
     if ((!this.inPanel || changes?.initialActivitySyncDestination) && (destination === 'wahoo' || destination === 'coros')) {
       this.activeActivitySyncDestination = destination;
     }
+
     await super.ngOnChanges();
+
     if (this.connectionViewDestroyed) return;
     this.syncDerivedState();
     this.watchGarminRouteSendState();
@@ -172,6 +174,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
   get isSuuntoToGarminRouteAvailableForUser(): boolean {
     const userID = `${this.user?.uid || ''}`.trim();
+
     return isRouteDeliverySyncRouteUIDAllowlisted(this.suuntoToGarminRouteID, userID);
   }
 
@@ -181,6 +184,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
   get isSuuntoToWahooRouteAvailableForUser(): boolean {
     const userID = `${this.user?.uid || ''}`.trim();
+
     return isRouteDeliverySyncRouteUIDAllowlisted(this.suuntoToWahooRouteID, userID);
   }
 
@@ -222,12 +226,15 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
     if (!this.garminRouteSendContext.connected) {
       return 'Connect Garmin to send routes';
     }
+
     if (this.garminRouteSendContext.reconnectRequired) {
       return 'Reconnect Garmin to send routes';
     }
+
     if (this.garminRouteSendContext.missingPermissions.length > 0) {
       return 'Garmin Course Import permission needed';
     }
+
     return 'Routes are ready to send to Garmin';
   }
 
@@ -235,20 +242,25 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
     if (this.garminRouteSendContext.missingPermissions.length > 0) {
       return 'warning';
     }
+
     return this.isGarminRouteDeliveryReady ? 'success' : 'info';
   }
 
   get suuntoToGarminRouteStatusMessage(): string {
     const garminAccount = this.garminRouteSendContext.providerUserId;
+
     if (!this.garminRouteSendContext.connected) {
       return 'Connect Garmin before automatically sending Suunto routes to Garmin.';
     }
+
     if (this.garminRouteSendContext.reconnectRequired) {
       return 'Reconnect Garmin before automatically sending Suunto routes to Garmin.';
     }
+
     if (this.garminRouteSendContext.missingPermissions.length > 0) {
       return 'Allow Course Import in Garmin Connect, then reconnect Garmin.';
     }
+
     return garminAccount
       ? `Suunto routes saved in Quantified Self can be sent to Garmin account ${garminAccount}.`
       : 'Suunto routes saved in Quantified Self can be sent to Garmin.';
@@ -293,6 +305,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
   async requestAndSetToken(params = this.route.snapshot.queryParamMap) {
     const { state, code } = this.getOAuthCallbackParameters(params);
+
     return this.userService.requestAndSetCurrentUserSuuntoAppAccessToken(state, code);
   }
 
@@ -301,6 +314,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.hasProAccess) {
       this.triggerUpsell();
+
       return;
     }
 
@@ -310,15 +324,18 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (this.isReconnectRequired) {
       this.snackBar.open('Reconnect Suunto before importing existing routes.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (!this.isConnectedToService()) {
       this.snackBar.open('Connect Suunto before importing existing routes.', undefined, { duration: 4000 });
+
       return;
     }
 
     this.isQueueingRoutes = true;
+
     try {
       const summary = await this.userService.addSuuntoRoutesToQueueForCurrentUser();
       const feedback = buildSuuntoRouteCatchUpSnackbarMessage(summary);
@@ -338,15 +355,18 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.isSuuntoToGarminRouteAvailableForUser) {
       this.snackBar.open('Automatic route sending is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && !this.canEnableSuuntoToGarminRoute) {
       this.snackBar.open('Connect Suunto and Garmin, and allow Course Import in Garmin Connect.', undefined, { duration: 4500 });
+
       return;
     }
 
     this.isSavingRouteDeliverySyncRoute = true;
+
     try {
       await this.userService.updateRouteDeliverySyncRouteSettings(this.user, {
         [this.suuntoToGarminRouteID]: enabled,
@@ -369,6 +389,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.hasProAccess) {
       this.triggerUpsell();
+
       return;
     }
 
@@ -378,20 +399,24 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.isSuuntoToGarminRouteAvailableForUser) {
       this.snackBar.open('Sending Suunto routes to Garmin is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (!this.canQueueSuuntoToGarminRouteBackfill) {
       this.snackBar.open('Connect Suunto and Garmin, and allow Course Import in Garmin Connect.', undefined, { duration: 4500 });
+
       return;
     }
 
     this.isQueueingRouteDeliverySyncBackfill = true;
+
     try {
       const summary = await this.userService.backfillRouteDeliverySyncRouteForCurrentUser(
         ServiceNames.SuuntoApp,
         ServiceNames.GarminAPI,
       );
+
       this.routeDeliveryBackfillSummary = summary;
       this.analyticsService.logEvent('route_delivery_sync_backfill', {
         route_id: this.suuntoToGarminRouteID,
@@ -416,15 +441,18 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.isSuuntoToWahooRouteAvailableForUser) {
       this.snackBar.open('Automatic route sending is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && !this.canEnableSuuntoToWahooRoute) {
       this.snackBar.open('Connect Suunto and Wahoo before sending routes.', undefined, { duration: 4500 });
+
       return;
     }
 
     this.isSavingRouteDeliverySyncRoute = true;
+
     try {
       await this.userService.updateRouteDeliverySyncRouteSettings(this.user, {
         [this.suuntoToWahooRouteID]: enabled,
@@ -447,6 +475,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.hasProAccess) {
       this.triggerUpsell();
+
       return;
     }
 
@@ -456,20 +485,24 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.isSuuntoToWahooRouteAvailableForUser) {
       this.snackBar.open('Sending Suunto routes to Wahoo is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (!this.canQueueSuuntoToWahooRouteBackfill) {
       this.snackBar.open('Connect Suunto and Wahoo before sending routes.', undefined, { duration: 4500 });
+
       return;
     }
 
     this.isQueueingWahooRouteDeliverySyncBackfill = true;
+
     try {
       const summary = await this.userService.backfillRouteDeliverySyncRouteForCurrentUser(
         ServiceNames.SuuntoApp,
         ServiceNames.WahooAPI,
       );
+
       this.wahooRouteDeliveryBackfillSummary = summary;
       this.analyticsService.logEvent('route_delivery_sync_backfill', {
         route_id: this.suuntoToWahooRouteID,
@@ -534,6 +567,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
         serviceMeta: null,
         permissionPromptSource: null,
       };
+
       return;
     }
 
@@ -550,6 +584,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
 
     if (!this.user) {
       this.isWahooRouteDeliveryConnected = false;
+
       return;
     }
 
@@ -561,6 +596,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
   private buildConnectedSuuntoAccountTrackKey(token: SuuntoConnectionAccountLike): string {
     const providerUserId = getSuuntoProviderUserIdFromTokenLike(token) || 'unknown-user';
     const rawDateCreated = token?.connectedAtMs ?? token?.dateCreated;
+
     const createdAt = isDateValue(rawDateCreated)
       ? rawDateCreated.getTime()
       : typeof rawDateCreated === 'number'
@@ -568,6 +604,7 @@ export class ServicesSuuntoComponent extends ServicesAbstractComponentDirective 
         : typeof rawDateCreated === 'string'
           ? rawDateCreated
           : 'unknown-created';
+
     return `${providerUserId}:${createdAt}`;
   }
 }

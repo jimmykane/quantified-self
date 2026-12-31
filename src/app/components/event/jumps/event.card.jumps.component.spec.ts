@@ -266,12 +266,15 @@ describe('EventCardJumpsComponent', () => {
       if (stat === distanceStat) {
         return [createStat('32.8', 'ft', 32.8)];
       }
+
       if (stat === heightStat) {
         return [createStat('6.6', 'ft', 6.6)];
       }
+
       if (stat === speedStat) {
         return [createStat('22.4', 'mph', 22.4)];
       }
+
       return [stat];
     });
 
@@ -286,6 +289,7 @@ describe('EventCardJumpsComponent', () => {
 
   it('falls back to raw jump stat display values when conversion fails', () => {
     const distanceStat = createStat('10', 'm', 10);
+
     const jumpActivity = createActivity('activity-1', 'Skiing', [createJumpEvent(50, {
       distance: distanceStat,
     })]);

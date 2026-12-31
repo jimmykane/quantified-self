@@ -17,6 +17,7 @@ describe('Android startup recovery', () => {
     const fixture = TestBed.createComponent(AndroidAppCheckErrorComponent);
     fixture.detectChanges();
     const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+
     return { fixture, button, reload, selection };
   }
 

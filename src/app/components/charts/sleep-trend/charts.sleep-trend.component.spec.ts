@@ -17,12 +17,14 @@ import { LoggerService } from '../../../services/logger.service';
 describe('ChartsSleepTrendComponent', () => {
   let fixture: ComponentFixture<ChartsSleepTrendComponent>;
   let component: ChartsSleepTrendComponent;
+
   let mockChart: {
     isDisposed: ReturnType<typeof vi.fn>;
     dispatchAction: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
     off: ReturnType<typeof vi.fn>;
   };
+
   let mockLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -31,14 +33,17 @@ describe('ChartsSleepTrendComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   let originalResizeObserver: typeof ResizeObserver | undefined;
 
   beforeEach(async () => {
     originalResizeObserver = globalThis.ResizeObserver;
+
     class ResizeObserverMock {
       observe = vi.fn();
       disconnect = vi.fn();
     }
+
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
 
     mockChart = {
@@ -118,6 +123,7 @@ describe('ChartsSleepTrendComponent', () => {
       const startTimeMs = Date.UTC(2026, 2, index + 1, 21);
       const endTimeMs = Date.UTC(2026, 2, index + 2, 5);
       const sleepDate = new Date(endTimeMs).toISOString().slice(0, 10);
+
       return buildSleepPoint({
         id: `suunto-sleep-${index + 1}`,
         sleepDate,
@@ -126,6 +132,7 @@ describe('ChartsSleepTrendComponent', () => {
         endTimeMs,
       });
     });
+
     component.sleepRange = '90d';
     component.sleepTrend = {
       points,
@@ -158,6 +165,7 @@ describe('ChartsSleepTrendComponent', () => {
       sleepDate: `2026-04-${String(index + 1).padStart(2, '0')}`,
       categoryLabel: `Apr ${index + 1}`,
     }));
+
     component.sleepTrend = {
       points,
       latestPoint: points[points.length - 1],
@@ -180,11 +188,13 @@ describe('ChartsSleepTrendComponent', () => {
   it('thins the default 14-day sleep labels in a narrow desktop card', async () => {
     const chartElement = fixture.nativeElement.querySelector('.sleep-chart') as HTMLDivElement;
     Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 440 });
+
     const points = Array.from({ length: 14 }, (_, index) => buildSleepPoint({
       id: `sleep-${index + 1}`,
       sleepDate: `2026-04-${String(index + 1).padStart(2, '0')}`,
       categoryLabel: `Apr ${index + 1}`,
     }));
+
     component.sleepTrend = {
       points,
       latestPoint: points[points.length - 1],
@@ -226,11 +236,13 @@ describe('ChartsSleepTrendComponent', () => {
     try {
       const chartElement = fixture.nativeElement.querySelector('.sleep-chart') as HTMLDivElement;
       Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 360 });
+
       const points = Array.from({ length: 14 }, (_, index) => buildSleepPoint({
         id: `sleep-${index + 1}`,
         sleepDate: `2026-08-${String(index + 11).padStart(2, '0')}`,
         categoryLabel: `Aug ${index + 11}`,
       }));
+
       component.sleepTrend = {
         points,
         latestPoint: points[points.length - 1],
@@ -277,9 +289,11 @@ describe('ChartsSleepTrendComponent', () => {
     try {
       const chartElement = fixture.nativeElement.querySelector('.sleep-chart') as HTMLDivElement;
       Object.defineProperty(chartElement, 'clientWidth', { configurable: true, value: 360 });
+
       const points = Array.from({ length: 14 }, (_, index) => {
         const day = 18 + Math.floor(index / 2);
         const providerLabel = index % 2 === 0 ? 'Garmin' : 'Suunto';
+
         return buildSleepPoint({
           id: `sleep-${index + 1}`,
           sleepDate: `2026-08-${day}`,
@@ -287,6 +301,7 @@ describe('ChartsSleepTrendComponent', () => {
           categoryLabel: `Aug ${day}\n${providerLabel}`,
         });
       });
+
       component.sleepTrend = {
         points,
         latestPoint: points[points.length - 1],
@@ -337,6 +352,7 @@ describe('ChartsSleepTrendComponent', () => {
   it('uses weekday labels for sleep points from the current week', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 6, 28, 12));
+
     const currentWeekPoint = buildSleepPoint({
       id: 'monday-sleep',
       sleepDate: '2026-07-27',
@@ -344,6 +360,7 @@ describe('ChartsSleepTrendComponent', () => {
       startTimeMs: new Date(2026, 6, 26, 22).getTime(),
       endTimeMs: new Date(2026, 6, 27, 6).getTime(),
     });
+
     const previousWeekPoint = buildSleepPoint({
       id: 'sunday-sleep',
       sleepDate: '2026-07-26',
@@ -351,6 +368,7 @@ describe('ChartsSleepTrendComponent', () => {
       startTimeMs: new Date(2026, 6, 25, 22).getTime(),
       endTimeMs: new Date(2026, 6, 26, 6).getTime(),
     });
+
     component.sleepTrend = {
       points: [previousWeekPoint, currentWeekPoint],
       latestPoint: currentWeekPoint,
@@ -402,6 +420,7 @@ describe('ChartsSleepTrendComponent', () => {
 
   it('renders recorded sleep HRV as a secondary-axis line', async () => {
     const point = buildSleepPoint();
+
     const secondPoint = buildSleepPoint({
       id: 'suunto-sleep-2',
       categoryLabel: 'Apr 29\nSuunto',
@@ -410,6 +429,7 @@ describe('ChartsSleepTrendComponent', () => {
       endTimeMs: Date.UTC(2026, 3, 29, 5, 30),
       averageHrvMs: 42,
     });
+
     component.sleepTrend = {
       points: [point, secondPoint],
       latestPoint: secondPoint,
@@ -459,14 +479,17 @@ describe('ChartsSleepTrendComponent', () => {
 
       const rows = [...fixture.nativeElement.querySelectorAll('.sleep-average')] as HTMLElement[];
       expect(rows).toHaveLength(3);
+
       for (const [index, field] of [SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHrv, SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate, SLEEP_SPORTS_LIB_METRIC_FIELDS.MinimumHeartRate].entries()) {
         const display = formatCanonicalSleepMetricSportsLibValue(field, 50, unitSettings)!;
         expect(rows[index].querySelector('dd')?.textContent).toBe(`${display.value} ${display.unit}`);
       }
+
       await vi.waitFor(() => expect(mockLoader.setOption).toHaveBeenCalled());
       const option = mockLoader.setOption.mock.calls.at(-1)?.[1] as Record<string, any>;
       const averages = option.series.filter((series: any) => series.markLine);
       expect(averages).toHaveLength(3);
+
       for (const series of averages) {
         expect(series.markLine.label.show).toBe(false);
         expect(series.markLine.data[0].yAxis).toBe(50);
@@ -482,6 +505,7 @@ describe('ChartsSleepTrendComponent', () => {
 
   it('renders sleep heart-rate and SpO2 as secondary-axis lines', async () => {
     const point = buildSleepPoint();
+
     const secondPoint = buildSleepPoint({
       id: 'suunto-sleep-2',
       categoryLabel: 'Apr 29\nSuunto',
@@ -492,6 +516,7 @@ describe('ChartsSleepTrendComponent', () => {
       minimumHeartRateBpm: 44,
       maxSpo2Percent: 96,
     });
+
     component.sleepTrend = {
       points: [point, secondPoint],
       latestPoint: secondPoint,
@@ -577,6 +602,7 @@ describe('ChartsSleepTrendComponent', () => {
       averageHrvMs: null,
       maxSpo2Percent: null,
     };
+
     component.sleepTrend = {
       points: [point],
       latestPoint: point,
@@ -602,6 +628,7 @@ describe('ChartsSleepTrendComponent', () => {
 
   it('keeps empty sleep dates on the x-axis without connecting HRV across the gap', async () => {
     const firstPoint = buildSleepPoint();
+
     const missingPoint = buildSleepPoint({
       id: 'sleep-placeholder:2026-04-29',
       sleepDate: '2026-04-29',
@@ -630,6 +657,7 @@ describe('ChartsSleepTrendComponent', () => {
       napEndTimeMs: null,
       isPlaceholder: true,
     });
+
     const lastPoint = buildSleepPoint({
       id: 'suunto-sleep-3',
       sleepDate: '2026-04-30',
@@ -638,6 +666,7 @@ describe('ChartsSleepTrendComponent', () => {
       endTimeMs: Date.UTC(2026, 3, 30, 6),
       averageHrvMs: 42,
     });
+
     component.sleepTrend = {
       points: [firstPoint, missingPoint, lastPoint],
       latestPoint: lastPoint,
@@ -688,6 +717,7 @@ describe('ChartsSleepTrendComponent', () => {
       napStartTimeMs: Date.UTC(2026, 4, 26, 2),
       napEndTimeMs: Date.UTC(2026, 4, 26, 4, 52),
     });
+
     component.sleepTrend = {
       points: [point],
       latestPoint: point,
@@ -742,6 +772,7 @@ describe('ChartsSleepTrendComponent', () => {
       napStartTimeMs: Date.UTC(2026, 4, 26, 2),
       napEndTimeMs: Date.UTC(2026, 4, 26, 3),
     });
+
     component.sleepTrend = {
       points: [point],
       latestPoint: point,
@@ -786,6 +817,7 @@ describe('ChartsSleepTrendComponent', () => {
       napSeconds: 3600,
       napCount: 1,
     });
+
     component.sleepTrend = {
       points: [point],
       latestPoint: point,
@@ -812,6 +844,7 @@ describe('ChartsSleepTrendComponent', () => {
     expect(globalOutHandler).toBeTypeOf('function');
 
     axisPointerHandler({ axesInfo: [{ axisDim: 'x', value: point.categoryLabel }] });
+
     const highlightActions = mockChart.dispatchAction.mock.calls
       .map(([payload]) => payload)
       .filter((payload: any) => payload.type === 'highlight');
@@ -826,6 +859,7 @@ describe('ChartsSleepTrendComponent', () => {
     ]);
 
     globalOutHandler();
+
     const downplayActions = mockChart.dispatchAction.mock.calls
       .map(([payload]) => payload)
       .filter((payload: any) => payload.type === 'downplay');
@@ -842,6 +876,7 @@ describe('ChartsSleepTrendComponent', () => {
 
   it('enables the draggable x-axis tooltip handle on mobile viewport', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -852,6 +887,7 @@ describe('ChartsSleepTrendComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
+
     window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
 
     try {

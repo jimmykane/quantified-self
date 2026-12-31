@@ -3,6 +3,7 @@ import type { Analytics as FirebaseAnalytics } from 'firebase/analytics';
 import { FirebaseApp } from './app';
 
 export { getAnalytics, initializeAnalytics } from 'firebase/analytics';
+
 export type { Analytics as FirebaseAnalyticsType } from 'firebase/analytics';
 
 export const Analytics = new InjectionToken<FirebaseAnalytics>('Analytics');

@@ -5,12 +5,15 @@ import { observeInitialAppCheckRejections } from '../helpers/app-check-console-d
 import { LoggerService } from './logger.service';
 
 type AuthState = 'restoring' | 'signed-in' | 'signed-out';
+
 export type AppCheckOperation = 'profile-load' | 'callable' | 'email-link-send';
+
 /** Local ordering only; never copied into telemetry or request data. */
 export interface AppCheckOperationAttempt {
   readonly authRevision: number;
   readonly sequence: number;
 }
+
 interface FailureEpisode {
   startedAt: number;
   details: AppCheckFailureDetails;
@@ -41,10 +44,12 @@ export class AppCheckDiagnosticsService {
   /** Fed by the existing Auth subscription; does not initialize Auth or request credentials. */
   setAuthState(state: 'signed-in' | 'signed-out'): void {
     if (state !== 'signed-in' && state !== 'signed-out') return;
+
     if (this.authState !== 'restoring') {
       this.episode = null;
       this.reportedFailures.clear();
     }
+
     this.blockedOperations.clear();
     this.authState = state;
     this.revision += 1;
@@ -60,6 +65,7 @@ export class AppCheckDiagnosticsService {
   monitor(appCheck: FirebaseAppCheckType): void {
     if (this.monitoredAppCheck === appCheck) return;
     this.monitoredAppCheck = appCheck;
+
     // Register during App Check initialization, before Auth/Firestore consumers can lose
     // the initial rejection among subsequent throttling/permission errors.
     const unsubscribe = onTokenChanged(appCheck,
@@ -67,6 +73,7 @@ export class AppCheckDiagnosticsService {
         // A cached token notification after a failed refresh is not a recovery.
         // Compare only in memory; token values never enter a diagnostic or storage.
         if (!result.token) return;
+
         if (result.token !== this.lastObservedToken) {
           if (this.episode) this.reportOutcome('token-available', this.episode, {
             // Observing a token does not prove that a protected operation succeeded.
@@ -75,14 +82,17 @@ export class AppCheckDiagnosticsService {
           this.episode = null;
           this.reportedFailures.clear();
         }
+
         this.lastObservedToken = result.token;
       },
       error => this.reportFailure(error, 'token-observer'));
+
     this.destroyRef.onDestroy(unsubscribe);
   }
 
   reportFailure(error: unknown, source: 'token-observer' | 'token-request'): void {
     const details = appCheckFailureDetails(error);
+
     if (!details) return;
     this.reportDetails(details, source);
   }
@@ -91,13 +101,16 @@ export class AppCheckDiagnosticsService {
     if (attempt.authRevision !== this.revision || !isAppCheckVerificationFailure(error)
       || (operation !== 'profile-load' && operation !== 'callable' && operation !== 'email-link-send')) return;
     const pending = this.blockedOperations.get(operation);
+
     if (pending) {
       if (pending.scope === scope) {
         pending.observations = Math.min(1000, pending.observations + 1);
         pending.recoveryAfterSequence = this.operationSequence;
       }
+
       return;
     }
+
     const details = appCheckFailureDetails(error) ?? appCheckFailureDetails({ code: 'appCheck/unknown' })!;
     const episode = this.newEpisode(details);
     // Keep at most three pending operations. The callable name is local matching state, never telemetry.
@@ -108,6 +121,7 @@ export class AppCheckDiagnosticsService {
   reportOperationSucceeded(operation: AppCheckOperation, attempt: AppCheckOperationAttempt, scope?: string): void {
     if (attempt.authRevision !== this.revision) return;
     const episode = this.blockedOperations.get(operation);
+
     // A request already in flight at the latest failure cannot establish subsequent recovery.
     if (!episode || episode.scope !== scope || attempt.sequence <= episode.recoveryAfterSequence) return;
     this.blockedOperations.delete(operation);
@@ -137,8 +151,10 @@ export class AppCheckDiagnosticsService {
     // Report each outcome/category once per Auth generation, with a page-wide budget.
     // Repeated episodes still update local recovery state without duplicating Sentry messages.
     const key = `${this.revision}:${outcome}:${extra.operation ?? 'verification'}`;
+
     if (this.reportedOutcomes.has(key) || this.reportedOutcomes.size >= 5) return;
     this.reportedOutcomes.add(key);
+
     try {
       this.logger.captureMessage('App Check verification outcome', {
         level: outcome === 'operation-blocked' ? 'warning' : 'info',
@@ -152,17 +168,22 @@ export class AppCheckDiagnosticsService {
 
   private reportDetails(details: AppCheckFailureDetails, source: 'console-breadcrumb' | 'token-observer' | 'token-request'): void {
     this.failureRevision += 1;
+
     if (this.episode) this.episode.observations = Math.min(1000, this.episode.observations + 1);
     else this.episode = this.newEpisode(details);
     // One report per failure kind until a verified token arrives. A cooldown following
     // an initial rejection is the same incident, even across many concurrent consumers.
     const key = details.cooldown ? `cooldown:${details.httpStatus}` : `${details.code}:${details.httpStatus}`;
+
     if (this.reportedFailures.has(key)) return;
     this.reportedFailures.add(key);
+
     const phase = details.code === 'appCheck/initial-throttle' ? 'initial-rejection'
       : details.cooldown ? 'cooldown' : 'verification';
+
     const visibility = typeof document === 'undefined' ? 'unknown'
       : document.visibilityState === 'visible' ? 'visible' : document.visibilityState === 'hidden' ? 'hidden' : 'unknown';
+
     try {
       this.logger.captureMessage('App Check verification failed', {
         level: 'warning',

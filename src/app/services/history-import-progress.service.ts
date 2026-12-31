@@ -14,7 +14,9 @@ import { HISTORY_IMPORT_PROVIDERS, HISTORY_IMPORT_RESULT_DISMISSAL_PREFIX, parse
 import { APP_STORAGE } from './storage/app.storage.token';
 
 export interface HistoryImportOwner { uid: string; session: FirebaseUserType; }
+
 interface HistoryImportSnapshot { owner: HistoryImportOwner | null; sources: HistoryImportSource[]; refreshing: boolean; }
+
 const empty: HistoryImportSnapshot = {owner: null, sources: [], refreshing: false};
 
 /** One owner-scoped subscription set shared by the header, its panel and Dashboard. */
@@ -39,6 +41,7 @@ export class HistoryImportProgressService {
     switchMap(owner => {
       if (!owner) return of(empty);
       const identity: HistoryImportOwner = {uid: owner.user.uid, session: owner.session};
+
       return combineLatest(HISTORY_IMPORT_PROVIDERS.map(serviceName => this.refresh$.pipe(
         startWith(undefined),
         switchMap(() => defer(() => this.users.getUserMetaForService(owner.user, serviceName)).pipe(
@@ -68,14 +71,18 @@ export class HistoryImportProgressService {
   ) : of(empty), {initialValue: empty});
   readonly owner = computed(() => {
     const owner = this.snapshot().owner;
+
     return owner?.session === this.auth.currentUser ? owner : null;
   });
   readonly view = computed(() => {
     const owner = this.owner();
+
     const dismissed = owner ? HISTORY_IMPORT_PROVIDERS.flatMap(serviceName => {
       const result = this.readDismissedResult(owner.uid, serviceName);
+
       return result ? [result] : [];
     }) : [];
+
     return buildHistoryImportProgress(owner ? this.snapshot().sources : [], Math.max(this.now(), Date.now()), dismissed);
   });
   readonly dataImportActive = computed(() => !!this.owner() && this.snapshot().sources.some(source =>
@@ -84,9 +91,12 @@ export class HistoryImportProgressService {
   readonly refreshing = computed(() => !!this.owner() && this.snapshot().refreshing);
   readonly dashboardHidden = computed(() => {
     const uid = this.owner()?.uid;
+
     if (!uid || !this.browser) return false;
     const overrides = this.dashboardVisibility();
+
     if (overrides.has(uid)) return overrides.get(uid)!;
+
     try { return this.storage?.getItem(this.dashboardVisibilityKey(uid)) === '1'; }
     catch { return false; }
   });
@@ -94,8 +104,10 @@ export class HistoryImportProgressService {
   constructor() {
     effect(() => {
       const deadline = this.view().nextExpiryAtMs;
+
       if (this.expiryTimer !== null) clearTimeout(this.expiryTimer);
       this.expiryTimer = null;
+
       if (deadline === null || !this.browser) return;
       // Expiry is a display deadline. Keep its timer outside Angular stability work;
       // it never polls Firestore or changes the underlying import.
@@ -109,27 +121,36 @@ export class HistoryImportProgressService {
 
   dismissResult(item: HistoryImportProgressItem, expectedOwner: HistoryImportOwner | null): boolean {
     const owner = this.owner();
+
     if (!this.browser || !owner || owner !== expectedOwner || !item?.canDismiss) return false;
+
     const current = this.view().items.find(result => result.canDismiss && result.serviceName === item.serviceName
       && result.runId === item.runId && result.updatedAtMs === item.updatedAtMs);
+
     if (!current?.runId || current.updatedAtMs === undefined) return false;
     const result = {serviceName: current.serviceName, runId: current.runId, updatedAtMs: current.updatedAtMs};
     const key = this.resultDismissalKey(owner.uid, current.serviceName);
     this.dismissedResults.update(previous => new Map(previous).set(key, result));
+
     try { this.storage?.setItem(key, JSON.stringify(result)); }
     catch { /* Keep this session's dismissal when browser storage is blocked. */ }
+
     return true;
   }
 
   setDashboardHidden(hidden: boolean, expectedOwner: HistoryImportOwner | null): boolean {
     const owner = this.owner();
+
     if (!this.browser || !owner || owner !== expectedOwner || this.dashboardHidden() === hidden) return false;
     this.dashboardVisibility.update(previous => new Map(previous).set(owner.uid, hidden));
+
     try {
       const key = this.dashboardVisibilityKey(owner.uid);
+
       if (hidden) this.storage?.setItem(key, '1');
       else this.storage?.removeItem(key);
     } catch { /* Keep this session's choice when browser storage is blocked. */ }
+
     return true;
   }
 
@@ -144,9 +165,12 @@ export class HistoryImportProgressService {
   private readDismissedResult(uid: string, serviceName: HistoryImportResultDismissal['serviceName']): HistoryImportResultDismissal | null {
     const key = this.resultDismissalKey(uid, serviceName);
     const override = this.dismissedResults().get(key);
+
     if (override) return override;
+
     try {
       const result = parseHistoryImportResultDismissal(this.storage?.getItem(key) ?? null);
+
       return result?.serviceName === serviceName ? result : null;
     } catch { return null; }
   }

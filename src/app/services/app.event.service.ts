@@ -162,12 +162,15 @@ export class AppEventService implements OnDestroy {
   private static shouldReportKey(cache: Map<string, number>, key: string, ttlMs: number, maxEntries: number): boolean {
     const now = Date.now();
     const expiresAt = cache.get(key);
+
     if (expiresAt && expiresAt > now) {
       return false;
     }
+
     cache.delete(key);
     cache.set(key, now + ttlMs);
     this.pruneCache(cache, maxEntries, now);
+
     return true;
   }
 
@@ -177,11 +180,14 @@ export class AppEventService implements OnDestroy {
         cache.delete(key);
       }
     }
+
     while (cache.size > maxEntries) {
       const oldestKey = cache.keys().next().value as string | undefined;
+
       if (!oldestKey) {
         break;
       }
+
       cache.delete(oldestKey);
     }
   }
@@ -190,12 +196,14 @@ export class AppEventService implements OnDestroy {
     return issues.reduce((summary: Record<string, number>, issue) => {
       const key = `${issue.kind}:${issue.location}`;
       summary[key] = (summary[key] || 0) + 1;
+
       return summary;
     }, {});
   }
 
   private static buildSanitizerFingerprint(eventID: string, activityID: string, issues: EventJSONSanitizerIssue[]): string[] {
     const kinds = [...new Set(issues.map(issue => issue.kind))].sort();
+
     return ['activity-sanitizer', eventID, activityID, ...kinds];
   }
 
@@ -213,9 +221,11 @@ export class AppEventService implements OnDestroy {
     }
 
     let hash = 0;
+
     for (let index = 0; index < queryKey.length; index += 1) {
       hash = ((hash * 31) + queryKey.charCodeAt(index)) >>> 0;
     }
+
     return `${queryKey.length}:${hash.toString(16)}`;
   }
 
@@ -252,6 +262,7 @@ export class AppEventService implements OnDestroy {
     }
 
     const chunks: T[][] = [];
+
     for (let startIndex = 0; startIndex < values.length; startIndex += chunkSize) {
       chunks.push(values.slice(startIndex, startIndex + chunkSize));
     }
@@ -277,6 +288,7 @@ export class AppEventService implements OnDestroy {
     SERVER_OWNED_EVENT_UPDATE_FIELDS.forEach((field) => {
       delete sanitizedPayload[field];
     });
+
     return sanitizedPayload;
   }
 
@@ -295,12 +307,14 @@ export class AppEventService implements OnDestroy {
     delete sanitizedPayload.sourceIdentity;
     delete sanitizedPayload.ascentCorrection;
     delete sanitizedPayload.descentCorrection;
+
     return sanitizedPayload;
   }
 
   private buildEventFromSnapshot(eventSnapshot: any, eventID: string): AppEventInterface | null {
     if (!eventSnapshot) return null;
     const { sanitizedJson } = EventJSONSanitizer.sanitize(eventSnapshot);
+
     const event = normalizePersistedEventMetricSemantics(
       EventImporterJSON.getEventFromJSON(<EventJSONInterface>sanitizedJson).setID(eventID),
     ) as AppEventInterface;
@@ -311,11 +325,13 @@ export class AppEventService implements OnDestroy {
     if (rawData.originalFiles) {
       event.originalFiles = rawData.originalFiles.map((file: any) => {
         const startDate = this.fileService.toDate(file.startDate);
+
         // Legacy references can contain only a path; exports already use the recording date as fallback.
         // Do not mutate Firestore snapshots while normalizing their metadata.
         return { ...file, startDate: startDate && Number.isFinite(+startDate) ? startDate : event.startDate };
       });
     }
+
     if (rawData.originalFile) {
       event.originalFile = rawData.originalFile;
     }
@@ -339,7 +355,9 @@ export class AppEventService implements OnDestroy {
         Object.create(Object.getPrototypeOf(eventAny) || Object.prototype),
         eventAny,
       ) as AppEventInterface;
+
       clonedEvent = clonedFallbackEvent;
+
       if (typeof (clonedEvent as any).setID === 'function') {
         (clonedEvent as any).setID(event.getID());
       }
@@ -349,6 +367,7 @@ export class AppEventService implements OnDestroy {
     if (event.originalFiles) {
       clonedEvent.originalFiles = [...event.originalFiles];
     }
+
     if (event.originalFile) {
       clonedEvent.originalFile = event.originalFile;
     }
@@ -360,36 +379,47 @@ export class AppEventService implements OnDestroy {
     if (event.benchmarkResults) {
       clonedEvent.benchmarkResults = { ...event.benchmarkResults };
     }
+
     if (event.benchmarkResult) {
       clonedEvent.benchmarkResult = { ...event.benchmarkResult };
     }
+
     if (event.hasBenchmark !== undefined) {
       clonedEvent.hasBenchmark = event.hasBenchmark;
     }
+
     if (event.benchmarkDevices) {
       clonedEvent.benchmarkDevices = [...event.benchmarkDevices];
     }
+
     if (event.benchmarkLatestAt) {
       clonedEvent.benchmarkLatestAt = new Date(event.benchmarkLatestAt);
     }
+
     if (event.mergeType) {
       clonedEvent.mergeType = event.mergeType;
     }
+
     if (event.toolSource) {
       clonedEvent.toolSource = event.toolSource;
     }
+
     if (event.comparisonTitle) {
       clonedEvent.comparisonTitle = event.comparisonTitle;
     }
+
     if (Array.isArray(event.benchmarkReviewTags)) {
       clonedEvent.benchmarkReviewTags = [...event.benchmarkReviewTags];
     }
+
     if (Array.isArray(event.tags)) {
       clonedEvent.tags = [...event.tags];
     }
+
     if (typeof event.sourceFilesCount === 'number') {
       clonedEvent.sourceFilesCount = event.sourceFilesCount;
     }
+
     if (typeof event.activitiesCount === 'number') {
       clonedEvent.activitiesCount = event.activitiesCount;
     }
@@ -399,10 +429,12 @@ export class AppEventService implements OnDestroy {
       clonedEvent.addActivities(activities);
     } else {
       (clonedEvent as any).activities = [...activities];
+
       if (typeof (clonedEvent as any).getActivities !== 'function') {
         (clonedEvent as any).getActivities = () => (clonedEvent as any).activities;
       }
     }
+
     return clonedEvent;
   }
 
@@ -413,11 +445,14 @@ export class AppEventService implements OnDestroy {
 
     const eventAny = event as any;
     const eventSnapshot = typeof eventAny?.toJSON === 'function' ? eventAny.toJSON() : eventAny;
+
     const activitySnapshots = (event.getActivities() || []).map((activity) => {
       const activityAny = activity as any;
+
       if (typeof activityAny?.toJSON === 'function') {
         return activityAny.toJSON();
       }
+
       return {
         id: typeof activityAny?.getID === 'function' ? activityAny.getID() : null,
         ...activityAny,
@@ -454,7 +489,9 @@ export class AppEventService implements OnDestroy {
           intensityZones: activitySnapshot.intensityZones || [],
           events: activitySnapshot.events || []
         };
+
         const { sanitizedJson, unknownTypes, issues } = EventJSONSanitizer.sanitize(safeActivityData);
+
         if (unknownTypes.length > 0) {
           const newUnknownTypes = unknownTypes.filter(type => AppEventService.shouldReportKey(
             AppEventService.reportedUnknownTypes,
@@ -462,14 +499,18 @@ export class AppEventService implements OnDestroy {
             AppEventService.DEDUPE_TTL_MS,
             AppEventService.DEDUPE_UNKNOWN_TYPES_MAX
           ));
+
           if (newUnknownTypes.length > 0) {
             this.logger.captureMessage('Unknown Data Types in getActivities', { extra: { types: newUnknownTypes, eventID, activityID: activitySnapshot.id } });
           }
         }
+
         const actionableIssues = (issues || []).filter(issue => issue.kind !== 'unknown_data_type');
+
         if (actionableIssues.length > 0) {
           const newIssues = actionableIssues.filter(issue => {
             const issueKey = AppEventService.getSanitizerIssueKey(activitySnapshot.id, issue);
+
             return AppEventService.shouldReportKey(
               AppEventService.reportedSanitizerIssues,
               issueKey,
@@ -492,6 +533,7 @@ export class AppEventService implements OnDestroy {
             });
 
             const sentryEventKey = `${eventID}|${activitySnapshot.id}|${Object.keys(issueSummary).sort().join(',')}`;
+
             const shouldReportSanitizerEvent = AppEventService.shouldReportKey(
               AppEventService.reportedSanitizerEvents,
               sentryEventKey,
@@ -514,17 +556,22 @@ export class AppEventService implements OnDestroy {
             }
           }
         }
+
         const activity = EventImporterJSON.getActivityFromJSON(<ActivityJSONInterface>sanitizedJson).setID(activitySnapshot.id);
         const sourceIdentity = readActivitySourceIdentity(sanitizedJson.sourceIdentity, activitySnapshot.id);
+
         if (sourceIdentity) Object.assign(activity, { sourceIdentity });
+
         for (const metric of ACTIVITY_ELEVATION_METRICS) {
           const { field } = activityElevationMetric(metric);
           applyActivityAscentCorrection(activity as AscentCorrectedActivity, sanitizedJson[field], false, metric);
         }
+
         activitiesArray.push(activity);
       } catch (e) {
         this.logger.error('Failed to parse activity:', activitySnapshot.id, 'Error:', e);
       }
+
       return activitiesArray;
     }, []);
   }
@@ -533,6 +580,7 @@ export class AppEventService implements OnDestroy {
     this.logger.log('[AppEventService] getActivitiesForEventDetailsLive subscribed', { userID: user.uid, eventID });
     const activitiesCollection = collection(this.firestore, 'users', user.uid, 'activities');
     const q = query(activitiesCollection, where('eventID', '==', eventID));
+
     return (collectionData(q, waitForServer ? { idField: 'id', waitForServer } : { idField: 'id' }) as Observable<any[]>).pipe(
       distinctUntilChanged((previousSnapshots, currentSnapshots) =>
         this.buildSnapshotFingerprint(previousSnapshots) === this.buildSnapshotFingerprint(currentSnapshots)
@@ -542,6 +590,7 @@ export class AppEventService implements OnDestroy {
           eventID,
           snapshotCount: activitySnapshots?.length || 0,
         });
+
         return this.parseActivitiesFromSnapshots(eventID, activitySnapshots);
       }),
       tap((activities) => {
@@ -558,9 +607,11 @@ export class AppEventService implements OnDestroy {
   public getEventAndActivitiesOnce(user: User, eventID: string): Observable<AppEventInterface | null> {
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
     const activitiesQuery = query(collection(this.firestore, 'users', user.uid, 'activities'), where('eventID', '==', eventID));
+
     return defer(() => Promise.all([getDocFromServer(eventDoc), getDocsFromServer(activitiesQuery)])).pipe(
       map(([snapshot, activitiesSnapshot]) => {
         const event = this.buildEventFromSnapshot(snapshot.data(), eventID);
+
         return event ? this.cloneEventWithActivities(event, this.parseActivitiesFromQueryDocs(eventID, activitiesSnapshot.docs)) : null;
       }),
     );
@@ -571,6 +622,7 @@ export class AppEventService implements OnDestroy {
     // See
     // https://stackoverflow.com/questions/42939978/avoiding-nested-subscribes-with-combine-latest-when-one-observable-depends-on-th
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
+
     return combineLatest([
       docData(eventDoc).pipe(
         map(eventSnapshot => this.buildEventFromSnapshot(eventSnapshot, eventID))),
@@ -602,26 +654,31 @@ export class AppEventService implements OnDestroy {
             }
           }
         }
+
         return true;
       }),
       catchError((error) => {
         if (error && error.code && error.code === 'permission-denied') {
           return of([null, null] as [AppEventInterface | null, ActivityInterface[] | null]);
         }
+
         this.logger.error('Error fetching event or activities:', error);
 
         return of([null, null] as [AppEventInterface | null, ActivityInterface[] | null]); // @todo fix this
       })).pipe(map(([event, activities]: [AppEventInterface, ActivityInterface[]]) => {
         if (!event) {
           this.logger.log('[AppEventService] getEventAndActivities emission with null event', { eventID });
+
           return null;
         }
+
         const emittedEvent = this.cloneEventWithActivities(event, activities);
         this.logger.log('[AppEventService] getEventAndActivities combined emission', {
           eventID: emittedEvent.getID(),
           activityCount: activities?.length || 0,
           activityIDs: this.getActivityIDsForDebug(activities),
         });
+
         return emittedEvent;
       })).pipe(catchError((error) => {
         // debugger;
@@ -646,10 +703,12 @@ export class AppEventService implements OnDestroy {
     const requirePublic = options && 'requirePublic' in options;
     const waitForServer = !!requirePublic || (!!progressive && (progressive.waitForServer === true || progressive.viewerID !== user.uid));
     let fromCache = false;
+
     const event$ = options ? docData(eventDoc, {
       waitForServer,
       onSnapshotMetadata: metadata => { fromCache = metadata.fromCache; },
     }).pipe(filter(snapshot => !!snapshot || !fromCache)) : docData(eventDoc);
+
     const updates$ = combineLatest([
       event$.pipe(
         distinctUntilChanged((previousSnapshot, currentSnapshot) =>
@@ -661,6 +720,7 @@ export class AppEventService implements OnDestroy {
             eventID,
             hasEventSnapshot: !!eventSnapshot,
           });
+
           return this.buildEventFromSnapshot(eventSnapshot, eventID);
         }),
         tap(event => progressive?.onEvent(event)),
@@ -670,25 +730,31 @@ export class AppEventService implements OnDestroy {
       map(([event, activities]: [AppEventInterface, ActivityInterface[]]) => {
         if (!event) {
           this.logger.log('[AppEventService] getEventDetailsLive combined emission with null event', { eventID });
+
           return null;
         }
+
         const emittedEvent = this.cloneEventWithActivities(event, activities);
         this.logger.log('[AppEventService] getEventDetailsLive combined emission', {
           eventID: emittedEvent.getID(),
           activityCount: activities?.length || 0,
           activityIDs: this.getActivityIDsForDebug(activities),
         });
+
         return emittedEvent;
       }),
       distinctUntilChanged((previousEvent, currentEvent) =>
         this.buildEventDetailsFingerprint(previousEvent) === this.buildEventDetailsFingerprint(currentEvent)
       ),
     );
+
     return progressive ? updates$ : updates$.pipe(catchError((error) => {
         if (error?.code === 'permission-denied') {
           return of(null);
         }
+
         this.logger.error('Error fetching live event details:', error);
+
         return of(null);
       }),
     );
@@ -696,9 +762,11 @@ export class AppEventService implements OnDestroy {
 
   public getEventsBy(user: User, where: { fieldPath: string | any, opStr: any, value: any }[] = [], orderBy: string = 'startDate', asc: boolean = false, limit: number = 10, startAfter?: EventInterface, endBefore?: EventInterface): Observable<EventInterface[]> {
     this.logger.log(`[AppEventService] getEventsBy called for user: ${user.uid}, where: ${JSON.stringify(where)}`);
+
     if (startAfter || endBefore) {
       return this.getEventsStartingAfterOrEndingBefore(user, false, where, orderBy, asc, limit, startAfter, endBefore);
     }
+
     return this._getEvents(user, where, orderBy, asc, limit);
   }
 
@@ -709,6 +777,7 @@ export class AppEventService implements OnDestroy {
 
   private requireFullEvents(events: EventRead[]): AppEventInterface[] {
     if (!events.every(isCompleteEvent)) throw new Error('A summary cannot be used as a complete event');
+
     return events;
   }
 
@@ -725,12 +794,14 @@ export class AppEventService implements OnDestroy {
     options: { waitForServer?: boolean } = {},
   ): Observable<EventDocumentData[]> {
     const q = this.getEventQueryForUser(user, whereClauses, orderByField, asc, limitCount);
+
     return collectionData(q, { idField: 'id', ...options }) as Observable<EventDocumentData[]>;
   }
 
   /** One-shot persisted projection for metadata-only consumers; uses the same owner-scoped query. */
   public getEventDocumentsOnceBy(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField = 'startDate', asc = false, limitCount = 10): Observable<EventDocumentData[]> {
     const q = this.getEventQueryForUser(user, whereClauses, orderByField, asc, limitCount);
+
     return from(getDocs(q)).pipe(map(snapshot => snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }))));
   }
 
@@ -807,6 +878,7 @@ export class AppEventService implements OnDestroy {
     options: GetEventsPageOptions = {},
   ): Observable<GetEventsPageResult> {
     const normalizedPageSize = Math.max(1, Math.floor(pageSize));
+
     const q = this.getEventQueryForUser(
       user,
       whereClauses,
@@ -815,6 +887,7 @@ export class AppEventService implements OnDestroy {
       normalizedPageSize + 1,
       options.startAfterCursor || undefined,
     ) as Query<DocumentData>;
+
     const queryStart = performance.now();
 
     this.logger.log('[perf] app_event_service_get_events_page_once_query', {
@@ -843,6 +916,7 @@ export class AppEventService implements OnDestroy {
     if (startAfter || endBefore) {
       return this.getEventsStartingAfterOrEndingBefore(user, true, where, orderBy, asc, limit, startAfter, endBefore);
     }
+
     return this._getEventsAndActivities(user, where, orderBy, asc, limit);
   }
 
@@ -858,6 +932,7 @@ export class AppEventService implements OnDestroy {
       eventID,
       streamTypes,
     });
+
     if (options?.requirePublic) {
       // Reconfirm sharing before hydration. Keep watching while source files load so revocation
       // cancels delivery of an earlier hydration result, even if the viewer owns the recording.
@@ -865,6 +940,7 @@ export class AppEventService implements OnDestroy {
         switchMap(event => event ? this.attachStreamsToEventWithActivities(user, event, streamTypes) : of(null)),
       );
     }
+
     return this._getEventActivitiesAndAllOrSomeStreams(user, eventID, streamTypes);
   }
 
@@ -881,9 +957,11 @@ export class AppEventService implements OnDestroy {
     this.logger.log(`[AppEventService] getActivities called for event: ${eventID}`);
     const activitiesCollection = collection(this.firestore, 'users', user.uid, 'activities');
     const q = query(activitiesCollection, where('eventID', '==', eventID));
+
     return (collectionData(q, { idField: 'id' }) as Observable<any[]>).pipe(
       map((activitySnapshots: any[]) => {
         this.logger.log(`[AppEventService] getActivities emitted ${activitySnapshots?.length || 0} activity snapshots for event: ${eventID}`);
+
         return this.parseActivitiesFromSnapshots(eventID, activitySnapshots);
       }),
     )
@@ -935,13 +1013,16 @@ export class AppEventService implements OnDestroy {
     });
 
     const activitiesCollection = collection(this.firestore, 'users', user.uid, 'activities');
+
     const eventIDChunks = this.chunkValues(
       normalizedEventIDs,
       AppEventService.FIRESTORE_IN_QUERY_MAX_IDS,
     );
+
     const queryStart = performance.now();
     const preferCache = options.preferCache === true;
     const warmServer = options.warmServer === true;
+
     const activityQueries = eventIDChunks.map(eventIDChunk =>
       query(activitiesCollection, where('eventID', 'in', eventIDChunk)),
     );
@@ -966,6 +1047,7 @@ export class AppEventService implements OnDestroy {
 
   public getEventMetaData(user: User, eventID: string, serviceName: ServiceNames): Observable<EventMetaDataInterface> {
     const metaDataDoc = doc(this.firestore, 'users', user.uid, 'events', eventID, 'metaData', serviceName);
+
     return docData(metaDataDoc).pipe(
       map(metaDataSnapshot => {
         return <EventMetaDataInterface>metaDataSnapshot;
@@ -981,6 +1063,7 @@ export class AppEventService implements OnDestroy {
 
   public getEventMetaDataKeys(user: User, eventID: string): Observable<string[]> {
     const metaDataCollection = collection(this.firestore, 'users', user.uid, 'events', eventID, 'metaData');
+
     return from(getDocs(metaDataCollection)).pipe(
       map((querySnapshot) => querySnapshot.docs.map(doc => doc.id))
     );
@@ -988,6 +1071,7 @@ export class AppEventService implements OnDestroy {
 
   public async updateActivityProperties(user: User, activityID: string, propertiesToUpdate: any) {
     let sanitizedProperties = propertiesToUpdate;
+
     if (propertiesToUpdate && typeof propertiesToUpdate === 'object' && !Array.isArray(propertiesToUpdate)) {
       sanitizedProperties = this.stripImmutableActivityIdentityFields(
         sanitizeActivityFirestoreWritePayload(propertiesToUpdate as Record<string, unknown>)
@@ -1009,6 +1093,7 @@ export class AppEventService implements OnDestroy {
     eventPatch: any,
   ): Promise<void> {
     let sanitizedActivityPatch = activityPatch;
+
     if (activityPatch && typeof activityPatch === 'object' && !Array.isArray(activityPatch)) {
       sanitizedActivityPatch = this.stripImmutableActivityIdentityFields(
         sanitizeActivityFirestoreWritePayload(activityPatch as Record<string, unknown>)
@@ -1016,6 +1101,7 @@ export class AppEventService implements OnDestroy {
     }
 
     let sanitizedEventPatch = eventPatch;
+
     if (eventPatch && typeof eventPatch === 'object' && !Array.isArray(eventPatch)) {
       sanitizedEventPatch = this.stripServerOwnedEventMetadata(
         sanitizeEventFirestoreWritePayload(eventPatch as Record<string, unknown>)
@@ -1032,48 +1118,61 @@ export class AppEventService implements OnDestroy {
     }
 
     const batch = writeBatch(this.firestore);
+
     if (hasActivityPatch) {
       const activityRef = doc(this.firestore, 'users', user.uid, 'activities', activityID);
       batch.update(activityRef, sanitizedActivityPatch);
     }
+
     if (hasEventPatch) {
       const eventRef = doc(this.firestore, 'users', user.uid, 'events', eventID);
       batch.update(eventRef, sanitizedEventPatch);
     }
+
     await batch.commit();
   }
 
   /** Owner-scoped transaction: retain other pairs and reject a report overtaken by reparse. */
   public async saveBenchmarkResult(user: User, eventID: string, result: BenchmarkResult, expectedSourceRevision = 0) {
     const eventRef = doc(this.firestore, 'users', user.uid, 'events', eventID);
+
     return runTransaction(this.firestore, async transaction => {
       const snapshot = await transaction.get(eventRef);
+
       if (!snapshot.exists()) throw new BenchmarkSourceChangedError();
       const current = snapshot.data();
+
       if (current['benchmarkSourceWritePending'] === true
         || (current['benchmarkSourceRevision'] ?? 0) !== expectedSourceRevision) throw new BenchmarkSourceChangedError();
       const legacy = current['benchmarkResult'] as BenchmarkResult | undefined;
+
       const previousResults = Object.keys(current['benchmarkResults'] || {}).length ? current['benchmarkResults'] : (legacy
         ? { [getBenchmarkPairKey(legacy.referenceId, legacy.testId)]: legacy } : {});
+
       const benchmarkResults: Record<string, BenchmarkResult> = {
         ...previousResults,
         [getBenchmarkPairKey(result.referenceId, result.testId)]: result,
       };
+
       const benchmarkDevices = [...new Set(Object.values(benchmarkResults).flatMap(report =>
         [report.referenceName, report.testName]
           .filter((name): name is string => typeof name === 'string' && !!name.trim())
           .map(name => name.trim().replace(/\s+/g, ' ').toLowerCase()),
       ))];
+
       const benchmarkLatestAt = Object.values(benchmarkResults).reduce((latest, report) => {
         const timestamp = this.fileService.toDate(report.timestamp);
+
         return timestamp && Number.isFinite(timestamp.getTime()) && timestamp.getTime() > latest.getTime()
           ? timestamp : latest;
       }, result.timestamp);
+
       const patch = sanitizeEventFirestoreWritePayload({ benchmarkResults, hasBenchmark: true, benchmarkDevices, benchmarkLatestAt });
       transaction.update(eventRef, patch);
       // Firestore returns Timestamp objects for retained pairs; normalize before caching them in the UI.
       const hydrated = {} as AppEventInterface;
       this.benchmarkAdapter.applyBenchmarkFieldsFromFirestore(hydrated, patch);
+
       return { ...patch, benchmarkResults: hydrated.benchmarkResults! };
     });
   }
@@ -1082,6 +1181,7 @@ export class AppEventService implements OnDestroy {
     // @todo check if properties are allowed on object via it's JSON export interface keys
     // Mandatory shared write policy: sanitize ad-hoc event patch payloads before updateDoc.
     let sanitizedProperties = propertiesToUpdate;
+
     if (propertiesToUpdate && typeof propertiesToUpdate === 'object' && !Array.isArray(propertiesToUpdate)) {
       sanitizedProperties = this.stripServerOwnedEventMetadata(
         sanitizeEventFirestoreWritePayload(propertiesToUpdate as Record<string, unknown>)
@@ -1100,11 +1200,13 @@ export class AppEventService implements OnDestroy {
    */
   public async deleteAllEventData(user: User, eventID: string): Promise<boolean> {
     await deleteDoc(doc(this.firestore, 'users', user.uid, 'events', eventID));
+
     return true;
   }
 
   public async getEventAsGPXBloB(user: User, event: AppEventInterface): Promise<Blob> {
     const populatedEvent = await this.attachStreamsToEventWithActivities(user, event, undefined, false, true).pipe(take(1)).toPromise();
+
     const hasPositionData = (populatedEvent?.getActivities?.() || []).some((activity) => {
       try {
         return activity?.hasPositionData?.() === true;
@@ -1112,10 +1214,13 @@ export class AppEventService implements OnDestroy {
         return false;
       }
     });
+
     if (!hasPositionData) {
       throw new Error('No positional data found for GPX export.');
     }
+
     const gpxString = await new EventExporterGPX().getAsString(populatedEvent);
+
     return (new Blob(
       [gpxString],
       { type: new EventExporterGPX().fileType },
@@ -1147,6 +1252,7 @@ export class AppEventService implements OnDestroy {
     downloadFileOptions?: DownloadFileOptions,
   ): Observable<EventInterface> {
     this.logger.log(`[AppEventService] attachStreams for ${event.getID()}. originalFile: ${!!event.originalFile}, originalFiles: ${!!event.originalFiles}`);
+
     const hasOriginalFiles = (event.originalFiles && event.originalFiles.length > 0)
       || (event.originalFile && event.originalFile.path);
 
@@ -1154,6 +1260,7 @@ export class AppEventService implements OnDestroy {
       this.logger.error('[AppEventService] Failed to hydrate event due to missing original source file metadata', {
         eventID: event.getID(),
       });
+
       return throwError(() => new Error('No original source file metadata found for event hydration.'));
     }
 
@@ -1174,12 +1281,14 @@ export class AppEventService implements OnDestroy {
     return from(this.originalFileHydrationService.parseEventFromOriginalFiles(event, parseOptionsWithDownload)).pipe(
       map((parseResult) => {
         const fullEvent = parseResult.finalEvent;
+
         if (!fullEvent) {
           throw new Error('Could not build event from original source files');
         }
 
         if (merge === false) {
           fullEvent.setID(event.getID());
+
           return fullEvent;
         }
 
@@ -1187,10 +1296,12 @@ export class AppEventService implements OnDestroy {
         if (hydrationMode === 'replace_activities') {
           event.clearActivities();
           event.addActivities(fullEvent.getActivities());
+
           return event;
         }
 
         this.attachParsedSourceDataToExistingActivities(event, fullEvent);
+
         return event;
       }),
       catchError((error) => {
@@ -1199,6 +1310,7 @@ export class AppEventService implements OnDestroy {
           hydrationMode,
           error,
         });
+
         return throwError(() => error);
       }),
     );
@@ -1216,13 +1328,17 @@ export class AppEventService implements OnDestroy {
 
     parsedActivities.forEach((parsedActivity) => {
       const parsedActivityID = parsedActivity.getID();
+
       if (!parsedActivityID) {
         parsedActivitiesMissingID += 1;
+
         return;
       }
+
       if (parsedActivitiesByID.has(parsedActivityID)) {
         duplicateParsedIDs.add(parsedActivityID);
       }
+
       parsedActivitiesByID.set(parsedActivityID, parsedActivity);
     });
 
@@ -1230,30 +1346,38 @@ export class AppEventService implements OnDestroy {
     let attachedCount = 0;
     existingActivities.forEach((existingActivity) => {
       const existingActivityID = existingActivity.getID();
+
       if (!existingActivityID) {
         unmatchedExistingActivityIDs.push('(missing-id)');
+
         return;
       }
+
       const parsedActivity = parsedActivitiesByID.get(existingActivityID);
+
       if (!parsedActivity) {
         unmatchedExistingActivityIDs.push(existingActivityID);
+
         return;
       }
 
       const parsedStreams = parsedActivity.getAllStreams();
       existingActivity.clearStreams();
       existingActivity.addStreams(parsedStreams);
+
       // Carry only explicit parsed manufacturer evidence into this in-memory view.
       // Friendly/user-edited device names cannot establish metric provenance.
       if (parsedActivity.creator?.manufacturer && existingActivity.creator && !existingActivity.creator.manufacturer) {
         existingActivity.creator.manufacturer = parsedActivity.creator.manufacturer;
       }
+
       existingActivity.setDiveSourceRecords(parsedActivity.getDiveSourceRecords());
       parsedActivitiesByID.delete(existingActivityID);
       attachedCount += 1;
     });
 
     const unmatchedParsedActivityIDs = Array.from(parsedActivitiesByID.keys());
+
     if (
       unmatchedExistingActivityIDs.length > 0
       || unmatchedParsedActivityIDs.length > 0
@@ -1284,6 +1408,7 @@ export class AppEventService implements OnDestroy {
 
       // remove nulls if any failure
       const validEvents = parsedEvents.filter(e => !!e);
+
       if (validEvents.length === 0) return null;
 
       const finalEvent = validEvents.length === 1 ? validEvents[0] : EventUtilities.mergeEvents(validEvents);
@@ -1295,14 +1420,19 @@ export class AppEventService implements OnDestroy {
 
     // 2. Legacy Single Strategy
     const originalFile = event.originalFile;
+
     if (!originalFile || !originalFile.path) {
       this.logger.warn('Original file path missing', originalFile);
+
       return null;
     }
+
     const res = await this.fetchAndParseOneFile(originalFile, skipEnrichment);
+
     if (res && res.getActivities().length > 0) {
       this.carryMatchedActivityEdits(event, res);
     }
+
     return res;
   }
 
@@ -1311,6 +1441,7 @@ export class AppEventService implements OnDestroy {
     const { assignments } = resolveActivityIdentityAssignments(before as ActivityIdentityLike[], after as ActivityIdentityLike[]);
     assignments.forEach((existingIndex, parsedIndex) => {
       const id = before[existingIndex].getID();
+
       if (!id) return;
       after[parsedIndex].setID(id);
       this.applyUserActivityOverrides(before[existingIndex], after[parsedIndex]);
@@ -1330,6 +1461,7 @@ export class AppEventService implements OnDestroy {
       existingActivity.creator?.name,
       parsedActivity.creator?.name,
     );
+
     if (existingCreatorName && parsedActivity.creator) {
       parsedActivity.creator.name = existingCreatorName;
     }
@@ -1343,6 +1475,7 @@ export class AppEventService implements OnDestroy {
     if (options === undefined) {
       return this.originalFileHydrationService.downloadFile(path);
     }
+
     return this.originalFileHydrationService.downloadFile(path, options);
   }
 
@@ -1367,6 +1500,7 @@ export class AppEventService implements OnDestroy {
     event: Pick<AppEventInterface, 'originalFiles' | 'originalFile' | 'startDate'> & { getID?: () => string },
   ): OriginalEventDownloadSource[] {
     const originalFiles = this.getOriginalEventFiles(event);
+
     if (!originalFiles.length) {
       return [];
     }
@@ -1379,6 +1513,7 @@ export class AppEventService implements OnDestroy {
       const extension = this.fileService.getExtensionFromPath(file.originalFilename || file.path, 'fit');
       const fileDate = this.fileService.toDate(file.startDate) || eventDate;
       const hasOriginalFilename = typeof file.originalFilename === 'string' && file.originalFilename.trim().length > 0;
+
       const downloadFileName = hasOriginalFilename
         ? this.fileService.resolveOriginalSourceFileName(file, extension, 'original-file')
         : this.fileService.generateDateBasedFilename(
@@ -1404,6 +1539,7 @@ export class AppEventService implements OnDestroy {
 
       const parts = fileMeta.path.split('.');
       let extension = parts.pop()?.toLowerCase();
+
       if (extension === 'gz') {
         extension = parts.pop()?.toLowerCase();
       }
@@ -1450,9 +1586,11 @@ export class AppEventService implements OnDestroy {
           });
         }
       }
+
       return newEvent;
     } catch (e) {
       this.logger.error('Error in fetchAndParseOneFile', e);
+
       // throw e; // Don't throw to allow partial success in array? 
       // Actually if one fails in array, what do we do? 
       // For now, let's return null and filter it out, logging error
@@ -1466,16 +1604,20 @@ export class AppEventService implements OnDestroy {
       eventID,
       streamTypes: streamTypes || 'all',
     });
+
     return this.getEventAndActivities(user, eventID).pipe(switchMap((event) => { // Not sure about switch or merge
       if (!event) {
         this.logger.log('[AppEventService] _getEventActivitiesAndAllOrSomeStreams received null event', { eventID });
+
         return of(null);
       }
+
       this.logger.log('[AppEventService] _getEventActivitiesAndAllOrSomeStreams attaching streams', {
         eventID: event.getID(),
         activityCount: event.getActivities()?.length || 0,
         streamTypes: streamTypes || 'all',
       });
+
       // Get all the streams for all activities and subscribe to them with latest emition for all streams
       return this.attachStreamsToEventWithActivities(user, event, streamTypes)
     }), tap((resultEvent) => {
@@ -1488,16 +1630,19 @@ export class AppEventService implements OnDestroy {
 
   private getEventsStartingAfterOrEndingBefore(user: User, getActivities: boolean, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField: string = 'startDate', asc: boolean = false, limitCount: number = 10, startAfterDoc: EventInterface, endBeforeDoc?: EventInterface): Observable<EventInterface[]> {
     const observables: Observable<DocumentSnapshot>[] = [];
+
     if (startAfterDoc) {
       observables.push(
         from(getDoc(doc(this.firestore, 'users', user.uid, 'events', startAfterDoc.getID())))
       )
     }
+
     if (endBeforeDoc) {
       observables.push(
         from(getDoc(doc(this.firestore, 'users', user.uid, 'events', endBeforeDoc.getID())))
       )
     }
+
     return zip(...observables).pipe(switchMap(([resultA, resultB]) => {
       // resultA is startAfter snapshot, resultB is endBefore snapshot (if both exist) or resultA if only one exists
       // Wait, zip emits inputs in order.
@@ -1507,10 +1652,12 @@ export class AppEventService implements OnDestroy {
       if (startAfterDoc && endBeforeDoc) {
         return getActivities ? this._getEventsAndActivities(user, whereClauses, orderByField, asc, limitCount, startAfterSnap, endBeforeSnap) : this._getEvents(user, whereClauses, orderByField, asc, limitCount, startAfterSnap, endBeforeSnap);
       }
+
       // If only start after
       if (startAfterDoc) {
         return getActivities ? this._getEventsAndActivities(user, whereClauses, orderByField, asc, limitCount, startAfterSnap) : this._getEvents(user, whereClauses, orderByField, asc, limitCount, startAfterSnap);
       }
+
       // If only endAt
       return getActivities ? this._getEventsAndActivities(user, whereClauses, orderByField, asc, limitCount, null, endBeforeSnap) : this._getEvents(user, whereClauses, orderByField, asc, limitCount, null, endBeforeSnap);
     }));
@@ -1524,9 +1671,11 @@ export class AppEventService implements OnDestroy {
     this.logger.log('[AppEventService] _getEvents fetching. user:', user.uid, 'where:', JSON.stringify(whereClauses));
     const q = this.getEventQueryForUser(user, whereClauses, orderByField, asc, limitCount, startAfterDoc, endBeforeDoc) as Query<DocumentData>;
     const queryStart = performance.now();
+
     const queryKey = (!startAfterDoc && !endBeforeDoc)
       ? `${summary ? 'summary:' : ''}${this.buildEventQueryKey(user.uid, whereClauses, orderByField, asc, limitCount)}`
       : null;
+
     const queryKeyDigest = this.buildQueryKeyDigest(queryKey);
     this.logger.log('[perf] app_event_service_get_events_live_query', {
       userID: user.uid,
@@ -1578,15 +1727,19 @@ export class AppEventService implements OnDestroy {
       ): { event: EventRead; reusedSeed: boolean } => {
         const seedEvent = seedEventsById.get(doc.id);
         const docFingerprint = seedEvent ? this.buildEventDocFingerprint(doc.id, doc.data()) : null;
+
         if (seedEvent && seedFingerprintsById.get(doc.id) === docFingerprint) {
           seedMatchCount += 1;
+
           return { event: seedEvent, reusedSeed: true };
         }
+
         if (seedEvent) {
           seedMismatchCount += 1;
         } else {
           seedMissingCount += 1;
         }
+
         return {
           event: this.deserializeEventReadFromDoc(doc, 'Unknown Data Types in _getEvents', summary),
           reusedSeed: false,
@@ -1596,9 +1749,12 @@ export class AppEventService implements OnDestroy {
       const removeIdFromOrder = (id: string, expectedIndex?: number): void => {
         if (typeof expectedIndex === 'number' && expectedIndex >= 0 && orderedIds[expectedIndex] === id) {
           orderedIds.splice(expectedIndex, 1);
+
           return;
         }
+
         const index = orderedIds.indexOf(id);
+
         if (index >= 0) {
           orderedIds.splice(index, 1);
         }
@@ -1611,17 +1767,21 @@ export class AppEventService implements OnDestroy {
         if (orderedIds.length === querySnapshot.size) {
           return;
         }
+
         orderedIds = querySnapshot.docs.map((doc) => doc.id);
         const nextIds = new Set(orderedIds);
+
         for (const id of eventsById.keys()) {
           if (!nextIds.has(id)) {
             eventsById.delete(id);
           }
         }
+
         for (const doc of querySnapshot.docs) {
           if (!eventsById.has(doc.id)) {
             const { event, reusedSeed } = hydrateEventForDoc(doc);
             eventsById.set(doc.id, event);
+
             if (reusedSeed) {
               updateCount.reusedSeedDocs += 1;
             } else {
@@ -1636,6 +1796,7 @@ export class AppEventService implements OnDestroy {
           ? observePreferredQuerySnapshots(q, preferFirstServerSnapshotMs).subscribe({ next, error })
           : onSnapshot(q, { includeMetadataChanges: false }, next, error)
       );
+
       return listen(
         (querySnapshot: QuerySnapshot<DocumentData>) => {
           const docChanges = querySnapshot.docChanges({ includeMetadataChanges: false });
@@ -1650,6 +1811,7 @@ export class AppEventService implements OnDestroy {
               reason: 'no_doc_changes',
               queryKeyDigest,
             });
+
             return;
           }
 
@@ -1668,6 +1830,7 @@ export class AppEventService implements OnDestroy {
 
           for (const change of docChanges) {
             const docId = change.doc.id;
+
             if (change.type === 'removed') {
               eventsById.delete(docId);
               removeIdFromOrder(docId, change.oldIndex);
@@ -1676,11 +1839,13 @@ export class AppEventService implements OnDestroy {
 
             const { event, reusedSeed } = hydrateEventForDoc(change.doc);
             eventsById.set(docId, event);
+
             if (reusedSeed) {
               updateCount.reusedSeedDocs += 1;
             } else {
               updateCount.changedDocs += 1;
             }
+
             removeIdFromOrder(docId, change.oldIndex);
             const insertIndex = change.newIndex >= 0 ? change.newIndex : orderedIds.length;
             orderedIds.splice(insertIndex, 0, docId);
@@ -1722,6 +1887,7 @@ export class AppEventService implements OnDestroy {
     summary = false,
   ): Promise<GetEventSummariesOnceResult> {
     const cacheStart = performance.now();
+
     try {
       const cacheSnapshot = await getDocsFromCache(q);
       const cacheEvents = this.deserializeEventReadsFromQueryDocs(cacheSnapshot.docs, userID, 'app_event_service_get_events_once_cache_deserialize', cacheSnapshot.size, summary);
@@ -1732,18 +1898,22 @@ export class AppEventService implements OnDestroy {
         hasPendingWrites: cacheSnapshot?.metadata?.hasPendingWrites,
         userID,
       });
+
       if ((cacheSnapshot?.size || 0) > 0) {
         if (seedLiveQuery) {
           this.storeEventQuerySeed(queryKey, cacheSnapshot.docs, cacheEvents);
         }
+
         if (warmServer) {
           this.warmEventsOnceServerQuery(q, userID);
         }
+
         return {
           events: cacheEvents,
           source: 'cache',
         };
       }
+
       this.logger.info('[perf] app_event_service_get_events_once_cache_first_fallback', {
         reason: 'empty_cache',
         userID,
@@ -1770,9 +1940,11 @@ export class AppEventService implements OnDestroy {
     confirmFreshness = false,
   ): Promise<GetEventSummariesOnceResult> {
     const querySnapshot = await getDocs(q);
+
     if (confirmFreshness && (querySnapshot.metadata?.fromCache !== false || querySnapshot.metadata?.hasPendingWrites !== false)) {
       return { events: [], source: 'cache' };
     }
+
     this.logger.info('[perf] app_event_service_get_events_once_get_docs', {
       durationMs: Number((performance.now() - queryStart).toFixed(2)),
       snapshots: querySnapshot?.size || 0,
@@ -1781,9 +1953,11 @@ export class AppEventService implements OnDestroy {
       userID,
     });
     const events = this.deserializeEventReadsFromQueryDocs(querySnapshot.docs, userID, 'app_event_service_get_events_once_deserialize', querySnapshot.size, summary);
+
     if (seedLiveQuery) {
       this.storeEventQuerySeed(queryKey, querySnapshot.docs, events);
     }
+
     return {
       events,
       source: 'server',
@@ -1851,6 +2025,7 @@ export class AppEventService implements OnDestroy {
     warmServer: boolean,
   ): Promise<ActivityInterface[]> {
     const cacheStart = performance.now();
+
     try {
       const cacheSnapshot = await getDocsFromCache(q);
       const cacheActivities = this.parseActivitiesFromQueryDocs(eventID, cacheSnapshot.docs);
@@ -1862,12 +2037,15 @@ export class AppEventService implements OnDestroy {
         userID,
         eventID,
       });
+
       if ((cacheSnapshot?.size || 0) > 0) {
         if (warmServer) {
           this.warmActivitiesOnceServerQuery(q, userID, eventID);
         }
+
         return cacheActivities;
       }
+
       this.logger.info('[perf] app_event_service_get_activities_once_cache_first_fallback', {
         reason: 'empty_cache',
         userID,
@@ -1894,6 +2072,7 @@ export class AppEventService implements OnDestroy {
     warmServer: boolean,
   ): Promise<Map<string, ActivityInterface[]>> {
     const cacheStart = performance.now();
+
     try {
       const cacheSnapshots = await Promise.all(activityQueries.map(q => getDocsFromCache(q)));
       const cacheDocs = cacheSnapshots.flatMap(snapshot => snapshot.docs);
@@ -1905,12 +2084,15 @@ export class AppEventService implements OnDestroy {
         eventCount: eventIDs.length,
         userID,
       });
+
       if (cacheCoversRequestedEvents) {
         if (warmServer) {
           this.warmActivitiesOnceByEventsServerQueries(activityQueries, userID, eventIDs.length);
         }
+
         return this.parseActivitiesFromQueryDocsByEvent(eventIDs, cacheDocs);
       }
+
       this.logger.info('[perf] app_event_service_get_activities_once_by_events_cache_first_fallback', {
         reason: cacheDocs.length > 0 ? 'partial_cache' : 'empty_cache',
         userID,
@@ -1944,6 +2126,7 @@ export class AppEventService implements OnDestroy {
       userID,
       eventID,
     });
+
     return this.parseActivitiesFromQueryDocs(eventID, querySnapshot.docs);
   }
 
@@ -1962,6 +2145,7 @@ export class AppEventService implements OnDestroy {
       eventCount: eventIDs.length,
       userID,
     });
+
     return this.parseActivitiesFromQueryDocsByEvent(eventIDs, docs);
   }
 
@@ -1973,10 +2157,12 @@ export class AppEventService implements OnDestroy {
     const eventIDsWithDocs = new Set<string>();
     docs.forEach((queryDocumentSnapshot) => {
       const eventID = `${(queryDocumentSnapshot.data() as Record<string, unknown>).eventID || ''}`.trim();
+
       if (eventID) {
         eventIDsWithDocs.add(eventID);
       }
     });
+
     return eventIDs.every(eventID => eventIDsWithDocs.has(eventID));
   }
 
@@ -2033,6 +2219,7 @@ export class AppEventService implements OnDestroy {
       ...(queryDocumentSnapshot.data() as Record<string, unknown>),
       id: queryDocumentSnapshot.id,
     }));
+
     return this.parseActivitiesFromSnapshots(eventID, activitySnapshots);
   }
 
@@ -2048,10 +2235,13 @@ export class AppEventService implements OnDestroy {
         ...(queryDocumentSnapshot.data() as Record<string, unknown>),
         id: queryDocumentSnapshot.id,
       };
+
       const eventID = `${activitySnapshot.eventID || ''}`.trim();
+
       if (!eventID || !activitySnapshotsByEvent.has(eventID)) {
         return;
       }
+
       activitySnapshotsByEvent.get(eventID)?.push(activitySnapshot);
     });
 
@@ -2059,6 +2249,7 @@ export class AppEventService implements OnDestroy {
     activitySnapshotsByEvent.forEach((activitySnapshots, eventID) => {
       activitiesByEvent.set(eventID, this.parseActivitiesFromSnapshots(eventID, activitySnapshots));
     });
+
     return activitiesByEvent;
   }
 
@@ -2077,6 +2268,7 @@ export class AppEventService implements OnDestroy {
   ): EventRead {
     const eventSnapshot = queryDocumentSnapshot.data();
     const { sanitizedJson, unknownTypes } = EventJSONSanitizer.sanitize(eventSnapshot);
+
     if (unknownTypes.length > 0) {
       const newUnknownTypes = unknownTypes.filter(type => AppEventService.shouldReportKey(
         AppEventService.reportedUnknownTypes,
@@ -2084,10 +2276,12 @@ export class AppEventService implements OnDestroy {
         AppEventService.DEDUPE_TTL_MS,
         AppEventService.DEDUPE_UNKNOWN_TYPES_MAX
       ));
+
       if (newUnknownTypes.length > 0) {
         this.logger.captureMessage(unknownTypesMessage, { extra: { types: newUnknownTypes, eventID: queryDocumentSnapshot.id } });
       }
     }
+
     const event: EventRead = summary
       ? new AppEventSummary({ ...sanitizedJson, id: queryDocumentSnapshot.id }, eventSnapshot)
       : normalizePersistedEventMetricSemantics(
@@ -2096,14 +2290,17 @@ export class AppEventService implements OnDestroy {
 
     // Hydrate with original file(s) info if present
     const rawData = eventSnapshot as any;
+
     if (rawData.originalFiles) {
       event.originalFiles = rawData.originalFiles;
     }
+
     if (rawData.originalFile) {
       event.originalFile = rawData.originalFile;
     }
 
     this.benchmarkAdapter.applyBenchmarkFieldsFromFirestore(event, rawData);
+
     return event;
   }
 
@@ -2115,14 +2312,17 @@ export class AppEventService implements OnDestroy {
     summary = false,
   ): EventRead[] {
     const deserializeStart = performance.now();
+
     const events = docs.map((queryDocumentSnapshot) => (
       this.deserializeEventReadFromDoc(queryDocumentSnapshot, 'Unknown Data Types in getEventsOnceBy', summary)
     ));
+
     this.logger.info(`[perf] ${perfEventName}`, {
       durationMs: Number((performance.now() - deserializeStart).toFixed(2)),
       snapshots: snapshotsCount ?? docs.length,
       userID,
     });
+
     return events;
   }
 
@@ -2132,6 +2332,7 @@ export class AppEventService implements OnDestroy {
     events: EventRead[],
   ): void {
     this.deleteEventQuerySeed(queryKey);
+
     if (!docs.length || !events.length) {
       return;
     }
@@ -2142,9 +2343,11 @@ export class AppEventService implements OnDestroy {
 
     docs.forEach((doc, index) => {
       const event = events[index];
+
       if (!event) {
         return;
       }
+
       eventsById.set(doc.id, event);
       fingerprintsById.set(doc.id, this.buildEventDocFingerprint(doc.id, doc.data()));
       storedCount += 1;
@@ -2166,9 +2369,11 @@ export class AppEventService implements OnDestroy {
       expiresInMs: AppEventService.EVENT_QUERY_SEED_TTL_MS,
       totalSeedsAfterStore: this.eventQuerySeeds.size,
     });
+
     const cleanupTimer = setTimeout(() => {
       this.deleteEventQuerySeed(queryKey);
     }, AppEventService.EVENT_QUERY_SEED_TTL_MS);
+
     this.eventQuerySeedCleanupTimers.set(queryKey, cleanupTimer);
   }
 
@@ -2176,37 +2381,46 @@ export class AppEventService implements OnDestroy {
     if (!queryKey) {
       return null;
     }
+
     const seed = this.eventQuerySeeds.get(queryKey) || null;
+
     if (!seed) {
       this.logger.log('[perf] app_event_service_seed_consume_miss', {
         queryKeyDigest: this.buildQueryKeyDigest(queryKey),
         totalSeedsAvailable: this.eventQuerySeeds.size,
       });
+
       return null;
     }
+
     if (seed.expiresAt <= Date.now()) {
       this.logger.log('[perf] app_event_service_seed_consume_expired', {
         queryKeyDigest: this.buildQueryKeyDigest(queryKey),
         seedEventCount: seed.eventsById.size,
       });
       this.deleteEventQuerySeed(queryKey);
+
       return null;
     }
+
     this.logger.log('[perf] app_event_service_seed_consume_hit', {
       queryKeyDigest: this.buildQueryKeyDigest(queryKey),
       seedEventCount: seed.eventsById.size,
       seedFingerprintCount: seed.fingerprintsById.size,
     });
     this.deleteEventQuerySeed(queryKey);
+
     return seed;
   }
 
   private deleteEventQuerySeed(queryKey: string): void {
     const cleanupTimer = this.eventQuerySeedCleanupTimers.get(queryKey);
+
     if (cleanupTimer) {
       clearTimeout(cleanupTimer);
       this.eventQuerySeedCleanupTimers.delete(queryKey);
     }
+
     this.eventQuerySeeds.delete(queryKey);
   }
 
@@ -2214,6 +2428,7 @@ export class AppEventService implements OnDestroy {
     for (const cleanupTimer of this.eventQuerySeedCleanupTimers.values()) {
       clearTimeout(cleanupTimer);
     }
+
     this.eventQuerySeedCleanupTimers.clear();
     this.eventQuerySeeds.clear();
   }
@@ -2225,8 +2440,10 @@ export class AppEventService implements OnDestroy {
       distinctUntilChanged((p, c) => JSON.stringify(p) === JSON.stringify(c)),
       map((eventSnapshots: any[]) => {
         this.logger.log(`[AppEventService] _getEventsAndActivities emitted ${eventSnapshots?.length || 0} event snapshots for user: ${user.uid}`);
+
         return eventSnapshots.reduce((events: EventInterface[], eventSnapshot) => {
           const { sanitizedJson, unknownTypes } = EventJSONSanitizer.sanitize(eventSnapshot);
+
           if (unknownTypes.length > 0) {
             const newUnknownTypes = unknownTypes.filter(type => AppEventService.shouldReportKey(
               AppEventService.reportedUnknownTypes,
@@ -2234,10 +2451,12 @@ export class AppEventService implements OnDestroy {
               AppEventService.DEDUPE_TTL_MS,
               AppEventService.DEDUPE_UNKNOWN_TYPES_MAX
             ));
+
             if (newUnknownTypes.length > 0) {
               this.logger.captureMessage('Unknown Data Types in _getEventsAndActivities', { extra: { types: newUnknownTypes, eventID: eventSnapshot.id } });
             }
           }
+
           const event = normalizePersistedEventMetricSemantics(
             EventImporterJSON.getEventFromJSON(<EventJSONInterface>sanitizedJson)
               .setID(eventSnapshot.id),
@@ -2249,6 +2468,7 @@ export class AppEventService implements OnDestroy {
           if (rawData.originalFiles) {
             event.originalFiles = rawData.originalFiles;
           }
+
           if (rawData.originalFile) {
             event.originalFile = rawData.originalFile;
           }
@@ -2256,15 +2476,18 @@ export class AppEventService implements OnDestroy {
           this.benchmarkAdapter.applyBenchmarkFieldsFromFirestore(event, rawData);
 
           events.push(event);
+
           return events;
         }, []);
       })).pipe(switchMap((events: EventInterface[]) => {
         if (events.length === 0) {
           return of([]);
         }
+
         return combineLatest(events.map((event) => {
           return this.getActivities(user, event.getID()).pipe(map((activities) => {
             event.addActivities(activities)
+
             return event;
           }));
         }))
@@ -2295,9 +2518,11 @@ export class AppEventService implements OnDestroy {
     if (limitCount > 0) {
       constraints.push(limit(limitCount));
     }
+
     if (startAfterDoc) {
       constraints.push(startAfter(startAfterDoc));
     }
+
     if (endBeforeDoc) {
       constraints.push(endBefore(endBeforeDoc));
     }
@@ -2334,6 +2559,7 @@ export class AppEventService implements OnDestroy {
     const eventsRef = collection(this.firestore, path);
     const eventsQuery = query(eventsRef, limit(1));
     const snapshot = await getDocs(eventsQuery);
+
     return !snapshot.empty && snapshot.size > 0;
   }
 
@@ -2347,16 +2573,20 @@ export class AppEventService implements OnDestroy {
   ): Observable<boolean> {
     const uid = `${userID || ''}`.trim();
     const normalizedActivityTypes = this.normalizeActivityTypeFilter(activityTypes);
+
     if (!uid || !normalizedActivityTypes.length) {
       return of(false);
     }
 
     const eventsRef = collection(this.firestore, `users/${uid}/events`);
+
     const activityTypeChunks = this.chunkValues(
       normalizedActivityTypes,
       AppEventService.FIRESTORE_ARRAY_CONTAINS_ANY_MAX,
     );
+
     const activityTypeFieldPath = new FieldPath('stats', DataActivityTypes.type);
+
     const eligibilityQueries = activityTypeChunks.map(activityTypeChunk => (
       collectionData(query(
         eventsRef,
@@ -2368,6 +2598,7 @@ export class AppEventService implements OnDestroy {
       map((events) => (events || []).length > 0),
       catchError((error) => {
         this.logger.warn('[AppEventService] Failed to watch scoped Power Curve eligibility', error);
+
         return of(false);
       }),
     ));
@@ -2405,10 +2636,12 @@ export class AppEventService implements OnDestroy {
 
     try {
       const eventsRef = collection(this.firestore, path);
+
       const countQuery = query(
         eventsRef,
         ...whereClauses.map(clause => where(clause.fieldPath, clause.opStr, clause.value)),
       );
+
       const snapshot = await getCountFromServer(countQuery);
       const count = snapshot.data().count;
       this.logger.info('[debug] app_event_service_event_count_request_success', {
@@ -2419,6 +2652,7 @@ export class AppEventService implements OnDestroy {
         durationMs: Number((performance.now() - startedAt).toFixed(2)),
         total: count,
       });
+
       return count;
     } catch (error: unknown) {
       this.logger.info('[debug] app_event_service_event_count_request_failed', {

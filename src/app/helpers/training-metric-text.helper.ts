@@ -44,6 +44,7 @@ const TRAINING_METRIC_TOKEN_PATTERN = new RegExp(
 
 export function segmentTrainingMetricText(value: string | null | undefined): TrainingMetricTextSegment[] {
   const text = `${value ?? ''}`;
+
   if (!text) {
     return [];
   }
@@ -54,9 +55,11 @@ export function segmentTrainingMetricText(value: string | null | undefined): Tra
 
   for (const match of text.matchAll(TRAINING_METRIC_TOKEN_PATTERN)) {
     const matchStart = match.index;
+
     if (matchStart > textStart) {
       segments.push({ text: text.slice(textStart, matchStart), isMetric: false });
     }
+
     segments.push({ text: match[0], isMetric: true });
     textStart = matchStart + match[0].length;
   }

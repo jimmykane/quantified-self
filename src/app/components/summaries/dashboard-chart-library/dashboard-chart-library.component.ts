@@ -21,6 +21,7 @@ import { DASHBOARD_TILE_SECTION_DEFINITIONS, DashboardTileLaneKey, getDashboardT
 import { DashboardPreviewInput, buildDashboardThumbnailPreview, dashboardPreviewSourceLabel } from '../../../helpers/dashboard-chart-preview.helper';
 import { DashboardChartLibraryState } from './dashboard-chart-library-state.service';
 import { DashboardChartPreviewService } from '../../../services/dashboard-chart-preview.service';
+
 @Component({ selector: 'app-dashboard-chart-library', standalone: false, templateUrl: './dashboard-chart-library.component.html', styleUrls: ['./dashboard-chart-library.component.css'], providers: [DashboardChartPreviewService] })
 export class DashboardChartLibraryComponent {
   private readonly todayEditor = inject(DashboardTodayEditorService);
@@ -30,15 +31,20 @@ export class DashboardChartLibraryComponent {
     const ownerUid = this.user().uid;
     const previousOverlay = this.overlay;
     this.handingOffToday = true;
+
     try {
       await this.state.close(false);
+
       if (this.expanded()) return; // The user kept a changed chart draft.
       await previousOverlay?.closed;
+
       if (this.destroyRef.destroyed || this.user().uid !== ownerUid) return;
       const saved = await this.todayEditor.open(this.user(), this.destroyRef);
+
       if (saved && !this.destroyRef.destroyed && this.user().uid === ownerUid) this.state.changed$.next(null);
     } finally {
       this.handingOffToday = false;
+
       if (!this.destroyRef.destroyed && !this.expanded()) {
         this.entryButton()?.nativeElement.focus({ preventScroll: true });
         this.pickerClosed.emit();
@@ -88,6 +94,7 @@ export class DashboardChartLibraryComponent {
       const unseen = unseenDashboardCharts(this.catalog, section.lane, this.discovery.seenRevision(this.user(), section.lane), this.seed().tiles);
       const available = getAvailableDashboardCharts(section.lane, this.seed().tiles).length;
       const badgeDescription = unseen.length ? `${unseen.length} new ${presentation.plural} to explore` : '';
+
       return { ...section, presentation, unseen, badgeDescription, available,
         canAdd: available > 0 || section.lane === 'section:activityOverview',
         hint: available ? `${available} presets available` : 'Create a custom chart',
@@ -100,6 +107,7 @@ export class DashboardChartLibraryComponent {
   readonly previewSeed = computed((): DashboardPreviewInput => {
     const context = this.previewContexts();
     const seed = this.seed();
+
     return this.expanded() && context?.lane === this.browseLane() && context.uid === this.user().uid
       ? { ...seed, ...context.data, derivedMetrics: { ...seed.derivedMetrics, ...context.data.derivedMetrics },
         previewMetricStatuses: { ...seed.previewMetricStatuses, ...context.data.previewMetricStatuses } }
@@ -132,12 +140,15 @@ export class DashboardChartLibraryComponent {
     const healthSettings = dashboardHealthSettings(entry.tile);
     const cached = this.healthContexts()[entry.definition.id];
     const healthContext = cached?.uid === this.user().uid ? cached.context : null;
+
     const preview = healthSettings ? {
       tile: entry.tile as import('../../../helpers/dashboard-tile-view-model.helper').DashboardTileViewModel,
       source: healthContext?.hasData ? 'user' as const : 'example' as const, loading: !healthContext, note: '', calendarEvents: [], anchorMs: Date.now(),
       availability: healthContext?.availability || {state:'loading' as const, hasData:false, label:'Loading readings…', reason:'Readings load when visible.'},
     } : buildDashboardThumbnailPreview(entry.tile, this.previewSeed());
+
     const availabilityLabel = preview.availability?.label || dashboardPreviewSourceLabel(preview);
+
     return { ...entry, preview, isNew: this.sessionNewIds().has(entry.definition.id),
       healthSettings, healthContext: healthContext ? cached : null,
       sourceHint: [preview.availability?.reason || availabilityLabel, healthContext?.selected?.model.ariaLabel].filter(Boolean).join(' '),
@@ -149,6 +160,7 @@ export class DashboardChartLibraryComponent {
   }));
   readonly suggested = computed(() => {
     const visible = new Set(this.filtered().map(entry => entry.definition.id));
+
     return dashboardChartSuggestions(this.availablePreviews().filter(entry => visible.has(entry.definition.id)),
       this.browseLane(), this.user().settings.dashboardSettings, entry => entry.preview.availability?.state === 'ready');
   });
@@ -157,11 +169,13 @@ export class DashboardChartLibraryComponent {
     const suggested = this.suggested();
     const suggestedIds = new Set(suggested.map(entry => entry.definition.id));
     const rest = this.availablePreviews().filter(entry => visible.has(entry.definition.id) && !suggestedIds.has(entry.definition.id));
+
     return [...suggested, ...rest.filter(entry => entry.isNew), ...rest.filter(entry => !entry.isNew)];
   });
   private readonly catalog = getDashboardChartCatalog();
   readonly draftDefinition = computed(() => {
     const draft = this.state.draft();
+
     return draft ? this.catalog.find(entry => matchesDashboardPreset(draft, entry.tile))?.definition : null;
   });
   readonly previewTitle = computed(() => this.draftDefinition()?.label || (this.state.editor()?.mode === 'edit' ? this.draftPresentation().edit : this.draftPresentation().kind === 'chart' ? 'Custom chart' : this.draftPresentation().label));
@@ -169,13 +183,20 @@ export class DashboardChartLibraryComponent {
   readonly explanationParagraphs = computed(() => this.explanation().split('\n\n'));
   readonly dataScope = computed(() => {
     const tile = this.state.draft();
+
     if (!tile) return '';
+
     if (dashboardHealthSettings(tile)) return 'Recorded Health history · Sources and readings kept separate';
     const type = `${tile['chartType'] || ''}`;
+
     if (isDashboardHrvTrendChartType(type)) return 'Recorded HRV summaries · Sources kept separate';
+
     if (isDashboardSleepBackedChartType(type)) return 'Recorded sleep · Stages and readings depend on your source';
+
     if (tile['mapSource'] === 'routes') return 'Saved routes · Up to 50 recent routes';
+
     if (isDashboardKpiChartType(type)) return 'Calculated from your recorded training data';
+
     const scopes: Record<string, string> = {
       Form: 'Training Stress Score (TSS) history',
       RecoveryNowPie: 'Recorded recovery estimates · Independent of activity filters',
@@ -189,8 +210,10 @@ export class DashboardChartLibraryComponent {
       DurabilityTrend: 'Comparable-workout durability · 12-week history',
       ActivityCalendar: 'Activity calendar · Uses the displayed month',
     };
+
     if (scopes[type]) return scopes[type];
     const range = normalizeDashboardTileEventFilters(tile['eventFilters']).range;
+
     return 'Activity data · ' + (DASHBOARD_TILE_EVENT_RANGE_OPTIONS.find(option => option.range === range)?.label || range);
   });
   readonly creatingCustom = computed(() => this.state.editor()?.mode === 'add' && !this.state.selected());
@@ -198,8 +221,11 @@ export class DashboardChartLibraryComponent {
   readonly pickerHeading = computed(() => this.allSections() && this.state.editor()?.mode !== 'edit' && !this.state.configuring() ? 'Add to dashboard' : this.browseLane() === 'section:calendar' || this.sectionLabel().toLowerCase() === this.sectionPresentation().plural.toLowerCase() ? this.pickerTitle() : `${this.pickerTitle()} · ${this.sectionLabel()}`);
   readonly expanded = computed(() => this.allSections() ? !!this.state.activeLane() : this.state.activeLane() === this.browseLane());
   readonly destination = computed(() => {
-    const tile = this.state.draft(); if (!tile) return '';
+    const tile = this.state.draft();
+
+    if (!tile) return '';
     const lane = resolveDashboardTileLaneKey(tile);
+
     return lane === 'kpi' ? 'KPIs' : getDashboardTileSectionDefinition(lane.slice(8) as never).label;
   });
   constructor() {
@@ -212,16 +238,20 @@ export class DashboardChartLibraryComponent {
         const user = this.user();
         this.previewContexts.set(null);
         this.healthContexts.set({});
+
         if (!open) {
           this.sessionNewIds.set(new Set());
           this.acknowledgedLanes.clear();
+
           return;
         }
+
         if (pinned) return;
         const entries = this.catalog.filter(entry => entry.lane === lane);
         const tiles = entries.map(entry => entry.tile).filter(tile => !dashboardHealthSettings(tile));
         const candidates = ['curated-sleep','curated-hrv','health:resting_heart_rate','health:steps','health:body_weight'];
         const healthSubscriptions = new Subscription();
+
         for (const entry of entries.filter(entry => candidates.includes(entry.definition.id))) {
           if (this.seed().tiles.some(tile => matchesDashboardPreset(tile, entry.tile))) continue;
           const settings = dashboardHealthSettings(entry.tile)!;
@@ -231,10 +261,13 @@ export class DashboardChartLibraryComponent {
             error: () => undefined,
           }));
         }
+
         onCleanup(() => healthSubscriptions.unsubscribe());
+
         const subscription = this.previewData.watchLibraryContexts(user, tiles, this.seed()).subscribe({
           next: data => this.previewContexts.set({ uid: user.uid, lane, data }),
         });
+
         onCleanup(() => subscription.unsubscribe());
       });
     });
@@ -243,6 +276,7 @@ export class DashboardChartLibraryComponent {
       const template = this.picker();
       untracked(() => {
         if (expanded && template && !this.overlay) this.openOverlay(template);
+
         if (!expanded) this.overlay?.close();
       });
     });
@@ -257,6 +291,7 @@ export class DashboardChartLibraryComponent {
     const tileAction = editOrder == null ? null : this.document.querySelector<HTMLElement>(`[data-dashboard-tile-order="${editOrder}"] .tile-actions-trigger`);
     // The menu item that launched editing is removed when its menu closes.
     const returnFocus = tileAction || this.document.activeElement as HTMLElement | null;
+
     const options = {
       viewContainerRef: this.viewContainerRef,
       disableClose: true, // Route every dismissal through the existing dirty-draft/pending-save guard.
@@ -264,12 +299,14 @@ export class DashboardChartLibraryComponent {
       autoFocus: 'dialog',
       ariaLabel: this.allSections() ? 'Dashboard tile library' : `${this.sectionPresentation().label} library · ${this.sectionLabel()}`,
     };
+
     let close: () => void;
     let closed$: Observable<unknown>;
     let opened$: Observable<unknown>;
     let backdrop$: Observable<MouseEvent>;
     let keydown$: Observable<KeyboardEvent>;
     this.usesBottomSheet.set(this.breakpoints.isMatched('(max-width: 959.98px)'));
+
     if (this.usesBottomSheet()) {
       const ref = this.bottomSheet.open(template, { ...options, height: '92dvh', maxHeight: '92dvh', panelClass: ['qs-bottom-sheet-container', 'qs-chart-picker-sheet'] });
       close = () => ref.dismiss(); closed$ = ref.afterDismissed(); opened$ = ref.afterOpened(); backdrop$ = ref.backdropClick(); keydown$ = ref.keydownEvents();
@@ -277,6 +314,7 @@ export class DashboardChartLibraryComponent {
       const ref = this.dialog.open(template, { ...options, width: '1180px', maxWidth: 'calc(100vw - 48px)', height: 'min(860px, 90dvh)', maxHeight: '90dvh' });
       close = () => ref.close(); closed$ = ref.afterClosed(); opened$ = ref.afterOpened(); backdrop$ = ref.backdropClick(); keydown$ = ref.keydownEvents();
     }
+
     let finishClosing!: () => void;
     const closed = new Promise<void>(resolve => { finishClosing = resolve; });
     const overlay = { close, closed, subscriptions: new Subscription() };
@@ -285,7 +323,9 @@ export class DashboardChartLibraryComponent {
     this.overlay = overlay;
     overlay.subscriptions.add(opened$.subscribe(() => {
       const mobileDetail = this.state.draft() && this.breakpoints.isMatched('(max-width: 959.98px)');
+
       if (!this.state.pinnedFromHealth() && !this.state.configuring() && !mobileDetail && this.state.editor()?.mode !== 'edit') this.acknowledgeBrowseSession();
+
       if (this.state.pinnedFromHealth() || this.state.configuring() || mobileDetail) this.focusDetail();
       else this.focusBrowser();
     }));
@@ -296,12 +336,16 @@ export class DashboardChartLibraryComponent {
     }));
     overlay.subscriptions.add(closed$.subscribe(() => {
       overlay.subscriptions.unsubscribe();
+
       if (this.overlay !== overlay) return;
       this.overlay = null;
       this.sessionNewIds.set(new Set());
       this.acknowledgedLanes.clear();
+
       if (this.destroyRef.destroyed) return;
+
       if (this.expanded()) this.state.resetContext();
+
       if (this.handingOffToday) return;
       const target = returnFocus?.isConnected && returnFocus !== this.document.body ? returnFocus : this.entryButton()?.nativeElement;
       target?.focus({ preventScroll: true });
@@ -311,10 +355,12 @@ export class DashboardChartLibraryComponent {
 
   private acknowledgeBrowseSession(): void {
     const lane = this.browseLane();
+
     if (this.acknowledgedLanes.has(lane)) return;
     this.acknowledgedLanes.add(lane);
     const entries = this.sectionActions()[lane].unseen;
     this.sessionNewIds.update(current => new Set([...current, ...entries.map(entry => entry.definition.id)]));
+
     if (!entries.length) return;
     const revision = Math.max(...entries.map(entry => entry.definition.introducedIn));
     // Passive acknowledgement is silent and never blocks chart navigation. A failed
@@ -323,25 +369,38 @@ export class DashboardChartLibraryComponent {
   }
 
   async toggle(): Promise<void> {
-    if (this.expanded()) { await this.close(); return; }
+    if (this.expanded()) { await this.close();
+
+      return; }
+
     const preferred = this.sectionActions()[this.lane()];
+
     const lane = this.allSections() ? this.sections().find(section => section.unseen.length)?.lane
       || (preferred.available ? preferred.lane : this.sections().find(section => section.available)?.lane || preferred.lane) : this.lane();
+
     await this.openSection(lane, this.allSections());
   }
   async openSection(lane: DashboardTileLaneKey, browseAll = false): Promise<void> {
     if (this.state.busy() || this.expanded() && this.browseLane() === lane) return;
+
     if (!browseAll && lane === 'section:activityOverview' && !getAvailableDashboardCharts(lane, this.seed().tiles).length) {
-      await this.createCustom(); return;
+      await this.createCustom();
+
+      return;
     }
+
     const wasExpanded = this.expanded();
     await this.state.open(lane);
+
     if (!this.expanded() || this.browseLane() !== lane) return; // Busy or discard declined.
     this.search.set(''); this.group.set('all');
+
     if (wasExpanded) this.acknowledgeBrowseSession();
+
     if (!this.breakpoints.isMatched('(max-width: 959.98px)') && this.filtered().length) {
       await this.state.select(this.user(), this.rowPreviews()[0], false);
     }
+
     if (wasExpanded) this.focusBrowser();
   }
   async select(entry: ReturnType<typeof getAvailableDashboardCharts>[number]): Promise<void> {
@@ -353,6 +412,7 @@ export class DashboardChartLibraryComponent {
   async back(): Promise<void> {
     const selectedId = this.state.selected()?.definition.id;
     await this.state.back();
+
     if (this.state.draft()) this.focusDetail();
     else {
       this.acknowledgeBrowseSession();
@@ -365,15 +425,20 @@ export class DashboardChartLibraryComponent {
     if (!selectedId) {
       this.focusContent(() => {
         const browser = this.browser()?.nativeElement;
+
         // Focus the section selector without outlining the entire list or opening a phone keyboard.
         return this.allSections() ? browser?.querySelector<HTMLElement>('mat-select') || browser : browser;
       });
+
       return;
     }
+
     requestAnimationFrame(() => {
       const browser = this.browser()?.nativeElement;
+
       const row = Array.from(browser?.querySelectorAll<HTMLButtonElement>('[data-preset-id]') || [])
         .find(button => button.dataset.presetId === selectedId);
+
       // A row can safely scroll into view; focusing a tall pane must not move the sheet.
       if (row) row.focus();
       else browser?.focus({ preventScroll: true });
@@ -382,15 +447,19 @@ export class DashboardChartLibraryComponent {
   private focusContent(target: () => HTMLElement | undefined, focus = true): void {
     requestAnimationFrame(() => {
       const pane = target();
+
       if (focus) pane?.focus({ preventScroll: true });
+
       if (pane) pane.scrollTop = 0;
       const content = this.scrollContent()?.nativeElement;
+
       if (content) content.scrollTop = 0;
     });
   }
   private clearExcludedPreview(): void {
     if (!this.expanded()) return;
     const selected = this.state.selected();
+
     if (selected && !this.filtered().some(entry => entry.definition.id === selected.definition.id)) this.state.clearPreview();
   }
   filter(value: string): void {
@@ -399,6 +468,7 @@ export class DashboardChartLibraryComponent {
   }
   selectGroup(value: string): void {
     const group = value || 'all';
+
     if (this.state.busy() || this.group() === group) return;
     this.state.haptics.selection(); this.group.set(group); this.clearExcludedPreview();
   }

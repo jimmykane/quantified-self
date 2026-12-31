@@ -13,6 +13,7 @@ function normalizeNonEmptyString(value: unknown): string | null {
 function resolveActivityDeviceName(activity: unknown): string | null {
     const creator = (activity as { creator?: { name?: unknown; devices?: unknown[] } } | null)?.creator;
     const creatorName = normalizeNonEmptyString(creator?.name);
+
     if (creatorName && creatorName.toLowerCase() !== 'garmin') {
         return creatorName;
     }
@@ -25,6 +26,7 @@ function resolveActivityDeviceName(activity: unknown): string | null {
         const deviceName = normalizeNonEmptyString((device as { name?: unknown }).name)
             || normalizeNonEmptyString((device as { manufacturer?: unknown }).manufacturer)
             || normalizeNonEmptyString((device as { type?: unknown }).type);
+
         if (deviceName) {
             return deviceName;
         }
@@ -35,6 +37,7 @@ function resolveActivityDeviceName(activity: unknown): string | null {
 
 function resolveGarminDeviceNamesFromActivities(event: EventRead | null | undefined): string[] {
     const sourceEvent = event;
+
     if (!sourceEvent || typeof sourceEvent.getActivities !== 'function') {
         return [];
     }
@@ -44,10 +47,12 @@ function resolveGarminDeviceNamesFromActivities(event: EventRead | null | undefi
         const uniqueNames = new Set<string>();
         activities.forEach((activity) => {
             const deviceName = resolveActivityDeviceName(activity);
+
             if (deviceName) {
                 uniqueNames.add(deviceName);
             }
         });
+
         return [...uniqueNames.values()];
     } catch {
         return [];
@@ -56,12 +61,14 @@ function resolveGarminDeviceNamesFromActivities(event: EventRead | null | undefi
 
 function resolveGarminDeviceNamesFromEventSummary(event: EventRead | null | undefined): string[] {
     const sourceEvent = event;
+
     if (!sourceEvent || typeof sourceEvent.getDeviceNamesAsString !== 'function') {
         return [];
     }
 
     try {
         const rawNames = normalizeNonEmptyString(sourceEvent.getDeviceNamesAsString());
+
         if (!rawNames) {
             return [];
         }
@@ -77,19 +84,23 @@ function resolveGarminDeviceNamesFromEventSummary(event: EventRead | null | unde
 
 function resolveSingleGarminDeviceLabel(event: EventRead | null | undefined): string | null {
     const activityDeviceNames = resolveGarminDeviceNamesFromActivities(event);
+
     if (activityDeviceNames.length === 1) {
         return activityDeviceNames[0];
     }
+
     if (activityDeviceNames.length > 1) {
         return null;
     }
 
     const eventDeviceNames = resolveGarminDeviceNamesFromEventSummary(event);
+
     return eventDeviceNames.length === 1 ? eventDeviceNames[0] : null;
 }
 
 function formatGarminSourceLabel(deviceLabel: string | null): string {
     const normalizedDeviceLabel = normalizeNonEmptyString(deviceLabel);
+
     if (!normalizedDeviceLabel) {
         return getProviderDisplayName(ServiceNames.GarminAPI, 'source');
     }
@@ -110,6 +121,7 @@ export function buildSourceProviderPresentation(
     const sourceDetailLabel = serviceName === ServiceNames.GarminAPI
         ? resolveSingleGarminDeviceLabel(event)
         : null;
+
     const displayLabel = serviceName === ServiceNames.GarminAPI
         ? formatGarminSourceLabel(sourceDetailLabel)
         : getProviderDisplayName(serviceName, 'source');
@@ -130,6 +142,7 @@ export function buildDestinationProviderPresentation(serviceName: ServiceNames |
     }
 
     const displayLabel = getProviderDisplayName(serviceName, 'destination');
+
     return buildProviderPresentation({
         serviceName,
         mode: 'destination',

@@ -50,6 +50,7 @@ const MARKER_PRESENTATION: Record<AssistantMapMarker['kind'], {
   nearby: { color: '#8b5cf6', icon: 'near_me' },
   search: { color: '#2196f3', icon: 'search' },
 };
+
 const ASSISTANT_MAP_MAX_FIT_ZOOM = 16;
 
 @Component({
@@ -124,20 +125,25 @@ export class AssistantVisualMapComponent implements AfterViewInit, OnChanges, On
 
   private async initializeMap(): Promise<void> {
     const container = this.mapDiv?.nativeElement;
+
     if (!container || !this.visual || this.map) {
       return;
     }
+
     let pendingMap: MapboxMap | null = null;
     const lifecycleVersion = ++this.lifecycleVersion;
     this.loading.set(true);
     this.loadFailed.set(false);
+
     try {
       const firstPosition = this.visual.path[0] ?? this.visual.markers[0];
       const mapStyle = this.getAssistantMapStyle();
+
       const resolvedStyle = this.mapStyleService.resolve(
         mapStyle,
         this.themeService.appTheme() || AppThemes.Normal,
       );
+
       const options: Omit<MapOptions, 'container'> = {
         style: resolvedStyle.styleUrl,
         center: firstPosition
@@ -146,21 +152,29 @@ export class AssistantVisualMapComponent implements AfterViewInit, OnChanges, On
         zoom: firstPosition ? 11 : 2,
         attributionControl: true,
       };
+
       if (resolvedStyle.preset) {
         options.config = { basemap: { lightPreset: resolvedStyle.preset } };
       }
+
       pendingMap = await this.mapboxLoader.createMap(container, options);
+
       if (!this.viewInitialized || lifecycleVersion !== this.lifecycleVersion) {
         pendingMap.remove?.();
         pendingMap = null;
+
         return;
       }
+
       const mapboxgl = await this.mapboxLoader.loadMapbox();
+
       if (!this.viewInitialized || lifecycleVersion !== this.lifecycleVersion) {
         pendingMap.remove?.();
         pendingMap = null;
+
         return;
       }
+
       const map = pendingMap;
       this.map = map;
       pendingMap = null;
@@ -207,22 +221,27 @@ export class AssistantVisualMapComponent implements AfterViewInit, OnChanges, On
         if (fitted || !this.map) {
           return;
         }
+
         fitted = this.mapManager.fitBoundsToTracks(
           false,
           ASSISTANT_MAP_MAX_FIT_ZOOM,
         );
+
         if (fitted) {
           this.loading.set(false);
         }
       };
+
       map.on('load', this.fitHandler);
       map.on('idle', this.fitHandler);
       this.fitHandler();
     } catch (error) {
       pendingMap?.remove?.();
+
       if (lifecycleVersion !== this.lifecycleVersion) {
         return;
       }
+
       this.logger.warn('[AssistantVisualMapComponent] Failed to initialize map.', { error });
       this.loading.set(false);
       this.loadFailed.set(true);
@@ -233,6 +252,7 @@ export class AssistantVisualMapComponent implements AfterViewInit, OnChanges, On
   private buildMarkers(markers: AssistantMapMarker[]): TrackMapExtraMarkerRenderData[] {
     return markers.map((mapMarker, index) => {
       const presentation = MARKER_PRESENTATION[mapMarker.kind];
+
       return {
         id: `${mapMarker.kind}-${index}`,
         latitudeDegrees: mapMarker.latitudeDegrees,
@@ -256,10 +276,12 @@ export class AssistantVisualMapComponent implements AfterViewInit, OnChanges, On
 
   private updateAssistantMapStyle(style: AppMapStyleName): void {
     const mapStyle = this.mapStyleService.normalizeStyle(style);
+
     const resolvedStyle = this.mapStyleService.resolve(
       mapStyle,
       this.themeService.appTheme() || AppThemes.Normal,
     );
+
     this.mapStyleSynchronizer?.update(resolvedStyle);
     this.mapLayersControlHandle?.updateInputs({ mapStyle });
     void this.userSettingsQuery.updateMapSettings({ assistantMapStyle: mapStyle });
@@ -269,15 +291,19 @@ export class AssistantVisualMapComponent implements AfterViewInit, OnChanges, On
     if (incrementLifecycle) {
       this.lifecycleVersion += 1;
     }
+
     const map = this.map;
+
     if (map && this.fitHandler) {
       map.off?.('load', this.fitHandler);
       map.off?.('idle', this.fitHandler);
     }
+
     this.fitHandler = null;
     this.mapLayersControlHandle?.destroy();
     this.mapLayersControlHandle = null;
     this.mapStyleSynchronizer = null;
+
     try {
       this.mapManager.clearAll({ mapWillBeRemoved: true });
       this.mapboxAutoResize.unbind(map);

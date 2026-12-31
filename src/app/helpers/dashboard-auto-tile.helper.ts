@@ -85,6 +85,7 @@ export type DashboardDefaultCuratedChartType = Exclude<
   DashboardCuratedChartType,
   typeof DASHBOARD_SLEEP_TREND_CHART_TYPE | typeof DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE | typeof DASHBOARD_HRV_TREND_CHART_TYPE
 >;
+
 export type DashboardDefaultCuratedAutoChartType = Exclude<DashboardDefaultCuratedChartType, typeof DASHBOARD_POWER_CURVE_CHART_TYPE>;
 
 export const DASHBOARD_AUTO_TILE_CURATED_ID_BY_CHART_TYPE: Record<DashboardDefaultCuratedChartType, AppDashboardAutoTileId> = {
@@ -100,6 +101,7 @@ export const DASHBOARD_AUTO_TILE_CURATED_ID_BY_CHART_TYPE: Record<DashboardDefau
 
   [DASHBOARD_POWER_CURVE_CHART_TYPE]: DASHBOARD_AUTO_TILE_POWER_CURVE_ID,
 };
+
 export const DASHBOARD_AUTO_TILE_RECOVERY_NOW_ID = DASHBOARD_AUTO_TILE_CURATED_ID_BY_CHART_TYPE[DASHBOARD_RECOVERY_NOW_CHART_TYPE];
 
 export const DASHBOARD_AUTO_TILE_KPI_ID_BY_CHART_TYPE: Partial<Record<DashboardKpiChartType, AppDashboardAutoTileId>> = {
@@ -190,7 +192,9 @@ export function buildDashboardCuratedAutoTile(
 
     [DASHBOARD_POWER_CURVE_CHART_TYPE]: getDashboardPowerCurveScopeDefinition('cycling').label,
   };
+
   const displaySettings = getDefaultDashboardChartTileDisplaySettingsForChartType(chartType);
+
   if (chartType === DASHBOARD_POWER_CURVE_CHART_TYPE) {
     return buildDashboardPowerCurveAutoTileForScope('cycling', order, size);
   }
@@ -242,6 +246,7 @@ export function buildDashboardKpiAutoTile(
   size: { columns: number; rows: number } = { columns: 1, rows: 1 },
 ): TileChartSettingsInterface {
   const definition = getDashboardKpiChartDefinitions().find(candidate => candidate.chartType === chartType);
+
   return {
     name: definition?.label || `${chartType}`,
     type: TileTypes.Chart,
@@ -261,6 +266,7 @@ export function isDashboardSleepTrendTile(tile: TileSettingsInterface | null | u
   }
 
   const chartTile = tile as TileChartSettingsInterface;
+
   return `${chartTile.chartType}` === DASHBOARD_SLEEP_TREND_CHART_TYPE;
 }
 
@@ -281,6 +287,7 @@ export function isDashboardCuratedAutoTile(
   }
 
   const chartTile = tile as TileChartSettingsInterface;
+
   return `${chartTile.chartType}` === chartType
     || (
       chartType === DASHBOARD_RECOVERY_NOW_CHART_TYPE
@@ -334,14 +341,17 @@ export function getDashboardAutoTileDescriptorForTile(
   }
 
   const chartTile = tile as TileChartSettingsInterface;
+
   if (`${chartTile.chartType}` === DASHBOARD_POWER_CURVE_CHART_TYPE) {
     const powerCurveScope = resolveDashboardPowerCurveTileScope(chartTile);
+
     if (powerCurveScope === 'running') {
       return {
         id: DASHBOARD_AUTO_TILE_RUNNING_POWER_CURVE_ID,
         source: DASHBOARD_AUTO_TILE_RUNNING_POWER_CURVE_SOURCE,
       };
     }
+
     if (powerCurveScope !== 'cycling') {
       return null;
     }
@@ -361,6 +371,7 @@ export function getDashboardAutoTileDescriptorForTile(
 
   const chartType = `${chartTile.chartType}` as DashboardDefaultCuratedChartType | DashboardKpiChartType;
   const curatedId = DASHBOARD_AUTO_TILE_CURATED_ID_BY_CHART_TYPE[chartType as DashboardDefaultCuratedChartType];
+
   if (curatedId) {
     return {
       id: curatedId,
@@ -371,6 +382,7 @@ export function getDashboardAutoTileDescriptorForTile(
   }
 
   const kpiId = DASHBOARD_AUTO_TILE_KPI_ID_BY_CHART_TYPE[chartType as DashboardKpiChartType];
+
   return kpiId ? { id: kpiId, source: DASHBOARD_AUTO_TILE_KPI_SOURCE } : null;
 }
 
@@ -408,5 +420,6 @@ export function ensureDashboardAutoTiles(
   dashboardSettings: AppDashboardSettingsInterface,
 ): Record<string, AppDashboardAutoTileState | undefined> {
   dashboardSettings.autoTiles = dashboardSettings.autoTiles || {};
+
   return dashboardSettings.autoTiles as Record<string, AppDashboardAutoTileState | undefined>;
 }

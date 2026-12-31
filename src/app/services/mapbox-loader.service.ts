@@ -4,6 +4,7 @@ import type { Map as MapboxMap, MapOptions } from 'mapbox-gl';
 import { environment } from '../../environments/environment';
 
 type MapboxGlRuntime = typeof import('mapbox-gl/dist/esm/mapbox-gl.js');
+
 type MapboxGlApi = MapboxGlRuntime['default'];
 
 export const MAPBOX_ESM_WORKER_ASSET_PATH = 'assets/mapbox-gl/esm/worker.js';
@@ -55,6 +56,7 @@ export class MapboxLoaderService {
             mapboxgl.workerUrl = resolveMapboxEsmWorkerUrl(document.baseURI);
             mapboxgl.accessToken = environment.mapboxAccessToken;
             this.mapboxgl = mapboxgl;
+
             return mapboxgl;
         }).catch((error: unknown) => {
             this.apiLoadingPromise = null;

@@ -9,13 +9,16 @@ export class CoalescedFrameTask {
     if (this.disposed || this.cancelPending) return;
     let active = true;
     let cancel = () => {};
+
     this.cancelPending = () => { active = false; cancel(); };
+
     const run = () => {
       if (!active) return;
       this.cancelPending = null;
       active = false;
       this.task();
     };
+
     if (typeof requestAnimationFrame === 'function' && typeof cancelAnimationFrame === 'function') {
       const frame = requestAnimationFrame(run);
       cancel = () => cancelAnimationFrame(frame);

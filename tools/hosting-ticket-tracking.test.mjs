@@ -25,6 +25,7 @@ function reference(number) {
 
 function fixture() {
   const ticket = { number: 42, labels: [], state: 'open' };
+
   const reads = {
     'pulls/90': pull(90, merge),
     'issues/42': ticket,
@@ -36,6 +37,7 @@ function fixture() {
     [`compare/${merge}...${deployed}`]: { behind_by: 0 },
     [`compare/${followup}...${deployed}`]: { behind_by: 2 },
   };
+
   const pages = {
     'issues/42/timeline?per_page=100': [reference(90)],
     [issuesPath]: [ticket],
@@ -43,11 +45,15 @@ function fixture() {
       name: 'deploy', conclusion: 'success', steps: [{ name: 'Deploy to Firebase', conclusion: 'success' }],
     }],
   };
+
   const writes = [];
+
   function lookup(data, path) {
     assert.ok(Object.hasOwn(data, path), `Unexpected GitHub request: ${path}`);
+
     return data[path];
   }
+
   const github = {
     read: path => lookup(reads, path),
     pages: path => lookup(pages, path),
@@ -56,6 +62,7 @@ function fixture() {
     addLabel: id => writes.push(['add', id]),
     removeLabel: id => writes.push(['remove', id]),
   };
+
   return { github, reads, pages, ticket, writes };
 }
 
@@ -79,6 +86,7 @@ test('merge preview plans both updates, and rerunning completed work makes no wr
 
 test('ignores mentions, examples, unmerged PRs, and incompatible rollout targets', () => {
   const { github, reads, writes } = fixture();
+
   for (const body of [
     'Refs #42\nRelease target: hosting',
     '~~~text\nCompletes #42\n~~~\nRelease target: hosting',
@@ -89,6 +97,7 @@ test('ignores mentions, examples, unmerged PRs, and incompatible rollout targets
     reads['pulls/90'].body = body;
     assert.deepEqual(trackHostingTickets(github, { ...mergeOptions, apply: true }), []);
   }
+
   reads['pulls/90'] = { ...pull(90, merge), merged: false };
   assert.deepEqual(trackHostingTickets(github, { ...mergeOptions, apply: true }), []);
   assert.deepEqual(writes, []);
@@ -117,6 +126,7 @@ test('a develop push tracks each matching merged PR and ignores unrelated commit
   github.pushedCommits = (base, head) => {
     assert.equal(base, before);
     assert.equal(head, followup);
+
     return [merge, direct, followup].map(sha => ({ sha }));
   };
 
@@ -126,6 +136,7 @@ test('a develop push tracks each matching merged PR and ignores unrelated commit
   assert.deepEqual(writes, []);
   assert.deepEqual(trackHostingTickets(github, { ...options, apply: true }), preview);
   assert.deepEqual(writes, [['close', 42], ['add', 42], ['close', 43], ['add', 43]]);
+
   for (const invalid of [{ before: '0'.repeat(40) }, { after: undefined }, { prNumber: 90 }]) {
     assert.throws(() => trackHostingTickets(github, { ...options, ...invalid }), /bounds of a develop push/);
   }
@@ -133,14 +144,17 @@ test('a develop push tracks each matching merged PR and ignores unrelated commit
 
 test('compares the entire pushed range and rejects a non-fast-forward range', () => {
   let behindBy = 0;
+
   const github = createGitHub((command, args) => {
     assert.equal(command, 'gh');
     assert.deepEqual(args, [
       'api', '--hostname', 'github.com', '--method', 'GET', '--paginate', '--slurp',
       `repos/${repo}/compare/${merge}...${deployed}?per_page=100`,
     ]);
+
     return JSON.stringify([followup, deployed].map(sha => ({ behind_by: behindBy, commits: [{ sha }] })));
   });
+
   assert.deepEqual(github.pushedCommits(merge, deployed), [{ sha: followup }, { sha: deployed }]);
   behindBy = 1;
   assert.throws(() => github.pushedCommits(merge, deployed), /must be a fast-forward/);
@@ -193,11 +207,13 @@ test('requires a linked completion and leaves mixed-target tickets labeled', () 
 test('requires a successful production Hosting run and deploy step', () => {
   const { github, reads, pages, writes } = fixture();
   const run = reads['actions/runs/50'];
+
   for (const invalid of [{ head_branch: 'develop' }, { conclusion: 'cancelled' },
     { conclusion: 'failure' }, { path: '.github/workflows/buildAndDeployBeta.yml' }]) {
     reads['actions/runs/50'] = { ...run, ...invalid };
     assert.throws(() => trackHostingTickets(github, { ...releaseOptions, apply: true }), /not a successful production Hosting run/);
   }
+
   reads['actions/runs/50'] = run;
   pages[jobsPath][0].steps[0].conclusion = 'skipped';
   assert.throws(() => trackHostingTickets(github, { ...releaseOptions, apply: true }), /no successful Firebase/);
@@ -211,9 +227,11 @@ test('legacy issue pilot can preview both phases and cannot write', () => {
   const pilot = { prNumber: 90, pilotIssue: 42 };
   assert.equal(trackHostingTickets(github, { ...mergeOptions, ...pilot })[0].issue, 42);
   assert.equal(trackHostingTickets(github, { ...releaseOptions, ...pilot })[0].label, 'remove');
+
   for (const options of [mergeOptions, releaseOptions]) {
     assert.throws(() => trackHostingTickets(github, { ...options, ...pilot, apply: true }), /read-only/);
   }
+
   assert.deepEqual(writes, []);
 });
 
@@ -224,8 +242,10 @@ test('closes the repository issue as completed through the REST API', () => {
       'api', '--hostname', 'github.com', '--method', 'PATCH', `repos/${repo}/issues/42`,
       '-f', 'state=closed', '-f', 'state_reason=completed',
     ]);
+
     return JSON.stringify({ number: 42, state: 'closed', state_reason: 'completed' });
   });
+
   assert.equal(github.closeIssue(42).state_reason, 'completed');
 });
 
@@ -244,6 +264,7 @@ test('the Actions workflow serializes tracking and uses only the repository toke
   assert.equal(mergeStep.env.BEFORE_SHA, '${{ github.event.before }}');
   assert.equal(mergeStep.env.AFTER_SHA, '${{ github.event.after }}');
   assert.match(mergeStep.run, /merge-push --before "\$BEFORE_SHA" --after "\$AFTER_SHA"/);
+
   for (const [job, ref] of [[merged, '${{ github.sha }}'], [released, 'refs/heads/main']]) {
     const checkout = job.steps.find(step => step.uses === 'actions/checkout@v4');
     assert.deepEqual(checkout.with, { ref, 'persist-credentials': false });
@@ -252,5 +273,6 @@ test('the Actions workflow serializes tracking and uses only the repository toke
     assert.equal(script.env.GH_TOKEN, '${{ github.token }}');
     assert.deepEqual(job.permissions, { actions: 'read', contents: 'read', issues: 'write', 'pull-requests': 'read' });
   }
+
   assert.doesNotMatch(source, /secrets\./);
 });

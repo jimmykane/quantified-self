@@ -10,6 +10,7 @@ import { EVENT_LAP_STROKES_COLUMN, EVENT_LAP_SWOLF_COLUMN } from './event-swim-a
 import { normalizeSwimLength } from './event-swim-length.helper';
 
 const units = getDefaultUserUnitSettings();
+
 function lap(distance = 25, duration = 30, cadence = 20, active?: boolean, stats: Record<string, DataInterface> = {}): LapInterface {
   return {
     getDuration: () => new DataDuration(duration), getDistance: () => new DataDistance(distance),
@@ -18,10 +19,12 @@ function lap(distance = 25, duration = 30, cadence = 20, active?: boolean, stats
         : type === DataSwimPaceAvg.type ? new DataSwimPaceAvg(100 * duration / distance) : undefined),
   } as unknown as LapInterface;
 }
+
 function length(index: number, overrides: Record<string, unknown> = {}) {
   return { index, lapIndex: 1, startDate: index * 30000, endDate: (index + 1) * 30000,
     type: 'active', timerTime: 30, elapsedTime: 30, distance: 25 * 0.9144, strokes: 10, avgCadence: 20, ...overrides };
 }
+
 function activity(laps: LapInterface[], lengths: unknown[]): ActivityInterface {
   return { getLaps: () => laps, getSwimLengths: () => lengths } as unknown as ActivityInterface;
 }
@@ -30,6 +33,7 @@ describe('swim interval analytics', () => {
   it('uses complete duration-weighted HR and the recorded elapsed fallback without changing lengths', () => {
     const lengths = [normalizeSwimLength(length(1, { timerTime: 30, avgHeartRate: 100 }))!,
       normalizeSwimLength(length(2, { timerTime: null, elapsedTime: 90, avgHeartRate: 160 }))!];
+
     const before = JSON.stringify(lengths);
     expect(getSwimLengthHeartRateAverage(lengths)).toBe(145);
     expect(JSON.stringify(lengths)).toBe(before);
@@ -42,6 +46,7 @@ describe('swim interval analytics', () => {
   ])('requires complete usable HR and timing for the weighted mean: %j', invalid => {
     const lengths = [normalizeSwimLength(length(1, { avgHeartRate: 100 }))!,
       normalizeSwimLength(length(2, { avgHeartRate: 160, ...invalid }))!];
+
     expect(getSwimLengthHeartRateAverage(lengths)).toBeNull();
   });
 
@@ -56,11 +61,14 @@ describe('swim interval analytics', () => {
   it('requires complete nonnegative contributing totals while retaining recorded zeros', () => {
     const lengths = [normalizeSwimLength(length(1, { strokes: 0 }))!,
       normalizeSwimLength(length(2, { strokes: 10 }))!];
+
     expect(getCompleteSwimLengthSum(lengths, item => item.strokes)).toBe(10);
+
     for (const missing of [null, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       lengths[1].strokes = missing;
       expect(getCompleteSwimLengthSum(lengths, item => item.strokes)).toBeNull();
     }
+
     expect(getCompleteSwimLengthSum([], item => item.strokes)).toBeNull();
   });
 
@@ -68,8 +76,10 @@ describe('swim interval analytics', () => {
     const timingValidity = { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 };
     const native = Object.assign(lap(50, 4000000), { timingValidity });
     const rest = lap(0, 7200, 0, false);
+
     const swim = activity([native, rest], [length(1, { timerTime: null, timingValidity }), length(2),
       length(3, { lapIndex: 2, type: 'idle', timerTime: 7200, distance: 0 })]);
+
     const result = getSwimLapAnalytics(swim);
     expect(result.get(native)).toMatchObject({ activeDuration: null, activeDistance: 45.72, cadence: null, pace: null, swolf: null });
     expect(result.get(native)?.strokes?.getValue()).toBe(20);
@@ -97,8 +107,10 @@ describe('swim interval analytics', () => {
   });
   it('uses active time / distance weights in the top and selected swim averages, retaining total duration coverage', () => {
     const laps = [lap(), lap(), lap(0, 120, 0, false)];
+
     const swim = activity(laps, [length(1, { distance: 25 }), length(2, { lapIndex: 2, distance: 50, timerTime: 60, avgCadence: 40, strokes: 30 }),
       length(3, { lapIndex: 3, type: 'idle', distance: 0, timerTime: 120 })]);
+
     const types = [DataStrokeRateAvg.type, DataSwimPaceAvg.type, EVENT_LAP_SWOLF_COLUMN, EVENT_LAP_STROKES_COLUMN, DataDuration.type];
     const average = getAverageEventLapMetrics(laps, types, units, 'Swimming', swim);
     expect(average).toEqual([
@@ -113,9 +125,11 @@ describe('swim interval analytics', () => {
   });
   it('preserves all six / ten recorded lengths of 150 / 250 yard reps and excludes recorded rest', () => {
     const laps = [lap(), lap()];
+
     const lengths = [...Array.from({ length: 6 }, (_, i) => length(i + 1)),
       ...Array.from({ length: 10 }, (_, i) => length(i + 7, { lapIndex: 2 })),
       length(17, { type: 'idle', lapIndex: 2, timerTime: 90, strokes: 90, avgCadence: 90, distance: 0 })];
+
     const analytics = getSwimLapAnalytics(activity(laps, lengths), { ...units, swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
     expect(analytics.get(laps[0])).toMatchObject({ activeDuration: 180, activeDistance: 6 * 22.86 });
     expect(analytics.get(laps[0])?.strokes?.getValue()).toBe(60);
@@ -152,9 +166,11 @@ describe('swim interval analytics', () => {
   it('uses active-only values and sample duration for an existing legacy cadence column', () => {
     const laps = [lap(50, 120, 99, true, { [DataCadenceAvg.type]: new DataCadenceAvg(99) }),
       lap(25, 30, 88, true, { [DataCadenceAvg.type]: new DataCadenceAvg(88) })];
+
     const swim = activity(laps, [length(1, { distance: 25, avgCadence: 20 }),
       length(2, { distance: 25, timerTime: 270, avgCadence: null }), length(3, { type: 'idle', avgCadence: 99 }),
       length(4, { lapIndex: 2, distance: 25, avgCadence: 40 })]);
+
     const result = getSwimLapAnalytics(swim).get(laps[0]);
     expect(getSwimLapDisplayMetric(result, DataCadenceAvg.type)?.getValue()).toBe(20);
     expect(getAverageEventLapMetrics(laps, [DataCadenceAvg.type], units, 'Swimming', swim))
@@ -195,6 +211,7 @@ describe('swim interval analytics', () => {
     const laps = [lap(150, 180, 20, true, {
       [DataActiveLengths.type]: new DataActiveLengths(6), [DataTotalCycles.type]: new DataTotalCycles(60),
     })];
+
     const swim = activity(laps, Array.from({ length: 5 }, (_, i) => length(i + 1, { distance: 25, timerTime: 40, strokes: 9, avgCadence: 15 })));
     const result = getSwimLapAnalytics(swim).get(laps[0]);
     expect(result?.lengths).toHaveLength(5);
@@ -219,16 +236,20 @@ describe('swim interval analytics', () => {
   });
   it('weights active cadence by swim time and keeps zero stroke drills', () => {
     const laps = [lap()];
+
     const result = getSwimLapAnalytics(activity(laps, [length(1), length(2, { timerTime: 60, avgCadence: 40 }),
       length(3, { timerTime: 30, avgCadence: 0, strokes: 0 }), length(4, { type: 'idle', avgCadence: 100 })])).get(laps[0]);
+
     expect(result?.cadence?.getValue()).toBe(25);
     expect(result?.activeDuration).toBe(120);
     expect(result?.strokes?.getValue()).toBe(20);
   });
   it('does not give missing stroke-rate samples the weight of a full interval in the average', () => {
     const laps = [lap(), lap()];
+
     const swim = activity(laps, [length(1), length(2, { timerTime: 270, avgCadence: null }),
       length(3, { lapIndex: 2, avgCadence: 40 })]);
+
     expect(getAverageEventLapMetrics(laps, [DataStrokeRateAvg.type], units, 'Swimming', swim))
       .toEqual([{ type: DataStrokeRateAvg.type, display: '30 spm' }]);
   });

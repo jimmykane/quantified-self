@@ -11,6 +11,7 @@ export function selectLatestHealthReading(
   preferred?: string | null
 ) {
   const byId = new Map<string, HealthWorkspaceSeries>();
+
   for (const result of results)
     for (const series of buildHealthMetricWorkspaceView(result).series) {
       if (series.nativeOnly) continue;
@@ -27,12 +28,16 @@ export function selectLatestHealthReading(
           .sort((a, b) => a.timestampMs - b.timestampMs),
       });
     }
+
   const series = [...byId.values()];
+
   const selectedKey = resolveHealthSourceKey(
     series.map((value) => ({ ...value, key: value.id })),
     preferred
   );
+
   const selected = series.find((value) => value.id === selectedKey);
   const point = selected?.points.at(-1);
+
   return selected && point ? { series: selected, point } : null;
 }

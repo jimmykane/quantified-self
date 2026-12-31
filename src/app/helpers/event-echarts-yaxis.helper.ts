@@ -42,17 +42,21 @@ const POWER_STREAM_TYPES = new Set<string>([
   DataPowerRight.type,
   DataPowerLeft.type,
 ]);
+
 const CADENCE_STREAM_TYPES = new Set<string>([
   DataCadence.type,
   DataStrokeRate.type,
 ]);
+
 const HEART_RATE_STREAM_TYPES = new Set<string>([
   DataHeartRate.type,
 ]);
+
 const STAMINA_STREAM_TYPES = new Set<string>([
   DataStamina.type,
   DataPotentialStamina.type,
 ]);
+
 const DEPTH_STREAM_TYPES = new Set<string>([
   DataDepth.type,
   DataDepthFeet.type,
@@ -82,9 +86,11 @@ export function resolveEventPanelYAxisCompatibilityFamily(
   }
 
   const streamTypes = new Set<string>();
+
   if (panel.dataType) {
     streamTypes.add(panel.dataType);
   }
+
   panel.series.forEach((series) => {
     if (series.streamType) {
       streamTypes.add(series.streamType);
@@ -92,11 +98,14 @@ export function resolveEventPanelYAxisCompatibilityFamily(
   });
 
   let resolvedFamily: EventPanelYAxisCompatibilityFamily | null = null;
+
   for (const streamType of streamTypes) {
     const family = resolveEventStreamYAxisCompatibilityFamily(streamType);
+
     if (!family) {
       return null;
     }
+
     if (resolvedFamily && resolvedFamily !== family) {
       return null;
     }
@@ -130,11 +139,13 @@ export function buildEventPanelYAxisConfig(input: BuildEventPanelYAxisConfigInpu
   }
 
   const hasDepthStream = streamTypes.some((streamType) => DEPTH_STREAM_TYPES.has(streamType));
+
   if (hasDepthStream) {
     return buildDepthAxis(visibleExtrema);
   }
 
   const hasCadenceStream = streamTypes.some((streamType) => CADENCE_STREAM_TYPES.has(streamType));
+
   if (hasCadenceStream) {
     return buildStepBasedAxis(visibleExtrema, {
       baseStep: 5,
@@ -145,6 +156,7 @@ export function buildEventPanelYAxisConfig(input: BuildEventPanelYAxisConfigInpu
   }
 
   const hasHeartRateStream = streamTypes.some((streamType) => HEART_RATE_STREAM_TYPES.has(streamType));
+
   if (hasHeartRateStream) {
     return buildStepBasedAxis(visibleExtrema, {
       baseStep: 10,
@@ -155,11 +167,13 @@ export function buildEventPanelYAxisConfig(input: BuildEventPanelYAxisConfigInpu
   }
 
   const hasStaminaStream = streamTypes.some((streamType) => STAMINA_STREAM_TYPES.has(streamType));
+
   if (hasStaminaStream) {
     return buildBoundedPercentAxis(visibleExtrema);
   }
 
   const hasPowerStream = streamTypes.some((streamType) => POWER_STREAM_TYPES.has(streamType));
+
   return buildDefaultAxis(visibleExtrema, hasPowerStream);
 }
 
@@ -189,6 +203,7 @@ function getVisibleExtrema(panel: EventChartPanelModel, visibleRange: EventChart
   for (let seriesIndex = 0; seriesIndex < panel.series.length; seriesIndex += 1) {
     const series = panel.series[seriesIndex];
     const pointCount = getEventChartSeriesPointCount(series);
+
     if (!pointCount) {
       continue;
     }
@@ -196,21 +211,26 @@ function getVisibleExtrema(panel: EventChartPanelModel, visibleRange: EventChart
     const startIndex = normalizedRange
       ? findFirstEventChartSeriesPointAtOrAfter(series, normalizedRange.start)
       : 0;
+
     const endExclusive = normalizedRange
       ? findFirstEventChartSeriesPointAfter(series, normalizedRange.end)
       : pointCount;
 
     for (let pointIndex = startIndex; pointIndex < endExclusive; pointIndex += 1) {
       const y = getEventChartSeriesY(series, pointIndex);
+
       if (typeof y !== 'number' || !Number.isFinite(y)) {
         continue;
       }
+
       if (y < min) {
         min = y;
       }
+
       if (y > max) {
         max = y;
       }
+
       foundValue = true;
     }
 
@@ -240,22 +260,30 @@ function getLineBoundaryValues(series: EventChartPanelSeries, boundary: number):
   const count = getEventChartSeriesPointCount(series);
   let right = findFirstEventChartSeriesPointAtOrAfter(series, boundary);
   let left = right - 1;
+
   if (left < 0 || right >= count) return [];
+
   // An exact recorded boundary value already participates in the visible range.
   if (getEventChartSeriesX(series, right) === boundary && getEventChartSeriesY(series, right) !== null) return [];
+
   // Match the renderer's treatment of empty rows, while retaining invalid-X
   // barriers. Only the nearest recorded readings can form the crossing segment.
   if (getEventChartLineGapPolicy(series) !== 'adjacent') {
     while (left >= 0 && Number.isFinite(getEventChartSeriesX(series, left)) && getEventChartSeriesY(series, left) === null) left--;
+
     while (right < count && Number.isFinite(getEventChartSeriesX(series, right)) && getEventChartSeriesY(series, right) === null) right++;
   }
+
   if (left < 0 || right >= count) return [];
   const leftX = getEventChartSeriesX(series, left);
   const rightX = getEventChartSeriesX(series, right);
+
   if (!Number.isFinite(leftX) || !Number.isFinite(rightX) || !(leftX < boundary && rightX > boundary)) return [];
+
   if (!canConnectEventChartPoints(series, left, right)) return [];
   const leftY = getEventChartSeriesY(series, left);
   const rightY = getEventChartSeriesY(series, right);
+
   return leftY === null || rightY === null ? [] : [leftY, rightY];
 }
 
@@ -269,14 +297,17 @@ function buildDefaultAxis(
   }
 
   const { min, max } = extrema;
+
   if (max <= min) {
     return buildSingleValueRange(min, false);
   }
 
   const span = max - min;
+
   const topPaddingRatio = isPower
     ? sanitizeExtraMax(EVENT_POWER_EXTRA_MAX, 0)
     : sanitizeExtraMax(extraMaxForNonPowerOverride, DEFAULT_NON_POWER_EXTRA_MAX);
+
   const minPadding = span * 0.02;
   const maxPadding = span * topPaddingRatio;
 
@@ -308,6 +339,7 @@ function buildStepBasedAxis(
   }
 
   const { min, max } = extrema;
+
   if (max <= min) {
     return buildSingleValueRange(min, false);
   }
@@ -318,13 +350,16 @@ function buildStepBasedAxis(
   const snappedMin = Math.max(minFloor, Math.floor(min / baseStep) * baseStep);
   const snappedMax = Math.min(maxCeiling, Math.ceil(max / baseStep) * baseStep);
   const range = Math.max(baseStep, snappedMax - snappedMin);
+
   const interval = selectPreferredAxisInterval(
     range,
     options.candidateIntervals,
     options.targetTickCount,
     baseStep
   );
+
   const intervalAlignedMin = Math.max(minFloor, Math.floor(snappedMin / interval) * interval);
+
   const intervalAlignedMax = Math.min(
     maxCeiling,
     Math.max(intervalAlignedMin + interval, Math.ceil(snappedMax / interval) * interval)
@@ -352,6 +387,7 @@ function buildBoundedPercentAxis(extrema: VisibleExtrema | null): EventPanelYAxi
   const span = max > min ? max - min : Math.max(Math.abs(max) * 0.05, 1);
   const paddedMin = Math.max(STAMINA_AXIS_MIN, min - (span * 0.02));
   const paddedMax = Math.min(STAMINA_AXIS_MAX, max + (span * DEFAULT_NON_POWER_EXTRA_MAX));
+
   const safeMax = paddedMax > paddedMin
     ? paddedMax
     : Math.min(STAMINA_AXIS_MAX, paddedMin + Math.max(1, span));
@@ -375,8 +411,10 @@ function buildDepthAxis(extrema: VisibleExtrema | null): EventPanelYAxisConfig {
   if (!extrema) {
     return { inverse: true, min: 0, max: 1, interval: 0.2 };
   }
+
   const paddedMax = Math.max(1, extrema.max * 1.05);
   const range = buildNiceAxisRange(0, paddedMax, DEFAULT_NON_PACE_TARGET_TICK_COUNT);
+
   return {
     inverse: true,
     min: 0,
@@ -388,6 +426,7 @@ function buildDepthAxis(extrema: VisibleExtrema | null): EventPanelYAxisConfig {
 function buildSingleValueRange(value: number, inverse: boolean): EventPanelYAxisConfig {
   const delta = Math.max(Math.abs(value) * 0.05, 1);
   const min = inverse ? Math.max(0, value - delta) : value - delta;
+
   return {
     inverse,
     min,
@@ -399,6 +438,7 @@ function sanitizeExtraMax(value: number, fallback: number): number {
   if (!Number.isFinite(value)) {
     return fallback;
   }
+
   return Math.max(0, Math.min(0.75, value));
 }
 
@@ -415,9 +455,11 @@ export function selectPreferredAxisInterval(
       }
 
       const remainder = range % candidate;
+
       return Math.abs(remainder) < AXIS_INTERVAL_DIVISIBILITY_EPSILON
         || Math.abs(remainder - candidate) < AXIS_INTERVAL_DIVISIBILITY_EPSILON;
     });
+
   if (!candidates.length) {
     return fallbackInterval;
   }
@@ -428,6 +470,7 @@ export function selectPreferredAxisInterval(
   for (let index = 1; index < candidates.length; index += 1) {
     const candidate = candidates[index];
     const distance = Math.abs((range / candidate) - targetTickCount);
+
     if (distance < bestDistance) {
       best = candidate;
       bestDistance = distance;
@@ -449,6 +492,7 @@ function buildNiceAxisRange(min: number, max: number, targetTickCount: number): 
   const safeTargetTickCount = Number.isFinite(targetTickCount)
     ? Math.max(2, Math.round(targetTickCount))
     : DEFAULT_NON_PACE_TARGET_TICK_COUNT;
+
   const rawInterval = (max - min) / safeTargetTickCount;
   const interval = getNiceInterval(rawInterval);
   const snappedMin = Math.floor(min / interval) * interval;
@@ -471,6 +515,7 @@ function getNiceInterval(rawInterval: number): number {
 
   for (let index = 0; index < NICE_INTERVAL_FACTORS.length; index += 1) {
     const factor = NICE_INTERVAL_FACTORS[index];
+
     if (normalized <= factor) {
       return factor * magnitude;
     }

@@ -101,8 +101,10 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
 
   async onRouteToggle(enabled: boolean): Promise<void> {
     if (!this.user || !this.routeId || this.isSaving) return;
+
     if (!this.routeAvailableForUser) {
       this.snackBar.open('Activity sync is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
@@ -110,11 +112,13 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
 
     if (enabled && !this.canUseRoute) {
       this.snackBar.open(`Connect ${this.sourceName} and ${this.destinationName} before turning on automatic activity sync.`, undefined, { duration: 4500 });
+
       return;
     }
 
     this.hapticsService.selection();
     this.isSaving = true;
+
     try {
       await this.userService.updateActivitySyncRouteSettings(this.user, { [this.routeId]: enabled });
       this.analyticsService.logActivitySyncRouteToggle(this.routeId, enabled);
@@ -138,10 +142,12 @@ export class ActivitySyncRouteControlComponent implements OnChanges, OnDestroy {
   private watchDestinationConnection(): void {
     this.destinationConnectionSubscription?.unsubscribe();
     this.destinationConnectionSubscription = null;
+
     if (!this.user || !this.destinationServiceName) {
       this.destinationConnected = false;
       this.destinationReconnectRequired = false;
       this.destinationDisconnectPending = false;
+
       return;
     }
 

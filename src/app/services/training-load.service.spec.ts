@@ -19,6 +19,7 @@ vi.mock('app/firebase/firestore', async importOriginal => ({ ...await importOrig
   collection: vi.fn((...parts: unknown[]) => parts.slice(1).join('/')), query: vi.fn((...parts: unknown[]) => parts),
   where: vi.fn((...parts: unknown[]) => parts), limit: vi.fn(value => value),
 }));
+
 describe('TrainingLoadService', () => {
   let service: TrainingLoadService;
   let records: Record<string, any>;
@@ -38,8 +39,10 @@ describe('TrainingLoadService', () => {
     service = TestBed.inject(TrainingLoadService);
   });
   afterEach(() => vi.unstubAllGlobals());
+
   function capacitySnapshot() {
     const now = Date.now();
+
     return { status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, metricKind: 'training_capacity',
       payload: { dayBoundary: 'UTC', excludesMergedEvents: true, asOfDayMs: Math.floor(now / 86400000) * 86400000,
         disciplines: ['running', 'cycling'].map(discipline => ({ discipline, importedVo2Max: null, referenceVo2Max: null,
@@ -48,6 +51,7 @@ describe('TrainingLoadService', () => {
             observationCount: 3, sourceKey: 'garmin', previousValue: null, previousAtMs: null,
             previousSourceKey: null, changePct: null } })) } };
   }
+
   it('reads one existing capacity snapshot for FTP suggestions, with no activity queries, writes or rebuilds', async () => {
     const data = capacitySnapshot(), before = JSON.stringify(data);
     vi.mocked(getDoc).mockResolvedValue({ data: () => data } as never);
@@ -59,6 +63,7 @@ describe('TrainingLoadService', () => {
   });
   it.each(['missing', 'stale', 'yesterday', 'queued', 'building', 'failed', 'schema', 'kind', 'payload', 'calculated-ftp'])('omits suggestions for a %s snapshot', async kind => {
     const data = capacitySnapshot();
+
     if (kind === 'schema') data.schemaVersion--;
     else if (kind === 'kind') data.metricKind = 'power_curve';
     else if (kind === 'payload') data.payload.disciplines = [];
@@ -106,8 +111,10 @@ describe('TrainingLoadService', () => {
   });
   it('uses the backend source fingerprint in the browser and preserves explicit exclusion while sources update', async () => {
     const data = { startDate: new Date(1000), endDate: new Date(3601000), stats: { 'Training Stress Score': 9 } };
+
     const metadata = { version: 1 as const, revision: 1, excluded: false, controls: {},
       parentFingerprint: createHash('sha256').update(serializeTrainingLoadSource(data)).digest('hex') };
+
     vi.spyOn(service, 'watch').mockReturnValue(of(metadata));
     const event = { getID: () => 'e', getActivities: () => [], stats: data.stats, toJSON: () => data } as never;
     expect((await firstValueFrom(service.watchEffective('u', [event]))).get('e')).toMatchObject({ score: 9 });
@@ -119,25 +126,32 @@ describe('TrainingLoadService', () => {
   const parent = { startDate: 1000, endDate: 3601000, stats: { 'Training Stress Score': 9 } };
   const child = { ...parent, id: 'leg', eventID: 'e', type: 'Walking' };
   const fingerprint = (data: typeof parent) => createHash('sha256').update(serializeTrainingLoadSource(data)).digest('hex');
+
   const parsedMetadata = (): TrainingLoadMetadata => ({ version: 1, revision: 1, excluded: false, controls: {},
     parentFingerprint: fingerprint(parent), legs: { saved: { activityId: 'leg', sourceFingerprint: fingerprint(child),
       identity: { startMs: 1000, endMs: 3601000, type: 'Walking', duration: 3600, distance: null },
       evaluations: null, recordedTss: 9, policy: defaultAppliedTrainingLoadPolicy('Walking') } } });
+
   it.each(['select', 'unexclude', 'include', 'clear-override'])('waits for MET after %s, ignores the old snapshot and releases its listener', async action => {
     const saved = parsedMetadata(); saved.revision = 4;
+
     const hr = { preference: 'AUTOMATIC' as const, score: 40, method: 'HR' as const,
       estimated: true, provenance: 'calculated' as const, reasons: [] };
+
     saved.legs!.saved.calibration = { version: 2, weight: { status: 'deferred' } };
     saved.legs!.saved.evaluations = { version: 1, automatic: hr, hr: { ...hr, preference: 'HR' },
       met: { ...hr, preference: 'MET', reasons: ['missing-met-inputs'] } };
+
     if (action !== 'select') saved.controls.saved = { method: 'MET',
       ...(action === 'include' ? { included: false } : {}), ...(action === 'clear-override' ? { override: 0 } : {}) };
     saved.excluded = action === 'unexclude';
     records['users/u/events/e/metaData/trainingLoad'] = saved;
     const metadata$ = new BehaviorSubject(saved); vi.spyOn(service, 'watch').mockReturnValue(metadata$);
     let done = false;
+
     const saving = service.save('u', 'e', 4, action === 'unexclude' ? { excluded: false }
       : { key: 'saved', control: { method: 'MET' } }).then(() => { done = true; });
+
     await vi.waitFor(() => expect(metadata$.observed).toBe(true));
     expect(done).toBe(false);
     const pending = { ...saved, excluded: false, revision: 5, controls: { saved: { method: 'MET' as const } } };
@@ -162,8 +176,10 @@ describe('TrainingLoadService', () => {
 
   it('resolves real Calendar summaries for legacy and parsed workouts without changing recorded stats', async () => {
     watchEventDocumentsBy.mockReturnValue(of([{ ...parent, id: 'e', name: 'Recovery walk' }]));
+
     const [event] = await firstValueFrom(TestBed.inject(ActivityCalendarService).watchEvents(
       { uid: 'u' } as User, { startMs: 1, endExclusiveMs: 4000000 }));
+
     const watch = vi.spyOn(service, 'watch').mockReturnValue(of(null));
     expect((await firstValueFrom(service.watchEffective('u', [event]))).get('e')?.score).toBe(9);
     const metadata = parsedMetadata(); metadata.controls.saved = { override: 0 };
@@ -195,8 +211,10 @@ describe('TrainingLoadService', () => {
   it('checks loaded leg sources without reading them again', async () => {
     const metadata = parsedMetadata(); vi.spyOn(service, 'watch').mockReturnValue(of(metadata));
     const source = { ...child, stats: { Duration: 3000 } };
+
     const event = { getID: () => 'e', stats: parent.stats, toJSON: () => parent,
       getActivities: () => [{ getID: () => 'leg', type: 'Walking', getStat: () => undefined, toJSON: () => source }] } as never;
+
     expect((await firstValueFrom(service.watchEffective('u', [event]))).get('e')).toMatchObject({ score: null, reasons: ['source-updating'] });
     expect(collectionData).not.toHaveBeenCalled();
     metadata.excluded = true;
@@ -276,6 +294,7 @@ describe('TrainingLoadService', () => {
     // correctly ignores identical controls. Future policy saves are independent.
     expect(update).not.toHaveBeenCalled();
     expect(set).toHaveBeenCalledTimes(future ? 2 : 0);
+
     for (const [, policy] of set.mock.calls) {
       expect(policy).toMatchObject({ revision: 1, method: 'HR', included: true, effectiveAt: 'SERVER_TIME' });
       expect(policy).not.toHaveProperty('override');
@@ -291,10 +310,12 @@ describe('TrainingLoadService', () => {
     records['users/u/trainingLoadPolicies/swimming'] = { revision: 3, swimThresholdSpeed: 0.91 };
     await service.save('u', 'e', 4, { key: 'leg', control: { override: 0 } },
       { family: 'swimming', expectedRevision: 3, policy: { method: 'SWIM_PACE', included: true, swimThresholdSpeed: 0.5 } });
+
     for (const [, policy] of set.mock.calls) {
       expect(policy).toMatchObject({ method: 'SWIM_PACE', included: true, swimThresholdSpeed: 0.91, revision: 4 });
       expect(policy).not.toHaveProperty('override');
     }
+
     await expect(service.savePolicy('u', 'cycling', 0, { method: 'SWIM_PACE', included: true })).rejects.toThrow();
     await expect(service.savePolicy('u', 'cycling', 0, { method: 'HR', included: true, swimThresholdSpeed: 1 })).rejects.toThrow();
     await expect(service.savePolicy('u', 'swimming', 0, { method: 'SWIM_PACE', included: true, swimThresholdSpeed: Infinity })).rejects.toThrow();
@@ -304,10 +325,12 @@ describe('TrainingLoadService', () => {
       { family: 'walking-hiking', expectedRevision: 0, policy: { method: 'HR', included: true } });
     expect(update.mock.calls[0][1].controls.leg.override).toBe(0);
     expect(set).toHaveBeenCalledTimes(2);
+
     for (const [, policy] of set.mock.calls) {
       expect(policy).toMatchObject({ revision: 1, method: 'HR', included: true, effectiveAt: 'SERVER_TIME' });
       expect(policy).not.toHaveProperty('override');
     }
+
     await expect(service.save('u', 'e', 4, { key: 'leg', control: { override: -1 } })).rejects.toThrow('between 0 and 9999');
   });
   it('copies running method/inclusion while preserving the current threshold and excluding the numeric override', async () => {
@@ -315,11 +338,13 @@ describe('TrainingLoadService', () => {
       lactateThresholdHR: 165, restingHeartRate: 55, maxHeartRate: 190, hrAlgorithm: 'BANISTER' };
     await service.save('u', 'e', 4, { key: 'leg', control: { method: 'RUNNING_PACE', override: 0 } },
       { family: 'running', expectedRevision: 3, policy: { method: 'RUNNING_PACE', included: true, runningThresholdSpeed: 5 } });
+
     for (const [, policy] of set.mock.calls) {
       expect(policy).toMatchObject({ revision: 4, method: 'RUNNING_PACE', included: true, runningThresholdSpeed: 1000 / 270, functionalThresholdPower: 250,
         lactateThresholdHR: 165, restingHeartRate: 55, maxHeartRate: 190, hrAlgorithm: 'BANISTER' });
       expect(policy).not.toHaveProperty('override');
     }
+
     await expect(service.savePolicy('u', 'walking-hiking', 0, { method: 'RUNNING_PACE', included: true })).rejects.toThrow();
   });
 });

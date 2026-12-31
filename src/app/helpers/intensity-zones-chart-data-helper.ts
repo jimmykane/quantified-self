@@ -19,6 +19,7 @@ function getZoneStatsValueMap(statsClassInstances?: StatsClassInterface[] | null
   return ActivityUtilities.getIntensityZonesStatsAggregated(safeStatsClassInstances).reduce((map: Record<string, number>, stat) => {
     const value = stat.getValue();
     map[stat.getType()] = typeof value === 'number' ? value : 0;
+
     return map;
   }, {});
 }
@@ -39,6 +40,7 @@ export function convertIntensityZonesStatsToChartData(
   return DynamicDataLoader.zoneStatsTypeMap.reduce((data: any[], statsToTypeMapEntry) => {
     statsToTypeMapEntry.stats.forEach((statType, index) => {
       const value = statsTypeMap[statType];
+
       if (value !== undefined && value > 0) {
         data.push({
           zone: zoneLabel(index + 1),
@@ -47,6 +49,7 @@ export function convertIntensityZonesStatsToChartData(
         });
       }
     });
+
     return data;
   }, []);
 }
@@ -66,14 +69,17 @@ export function convertIntensityZonesStatsToEchartsData(
     type: statsToTypeMapEntry.type,
     values: statsToTypeMapEntry.stats.map(statType => {
       const value = statsTypeMap[statType];
+
       return typeof value === 'number' ? value : 0;
     })
   }));
 
   const activeSeries = byType.filter(typeEntry => typeEntry.values.some(value => value > 0));
+
   const maxConfiguredZoneCount = DynamicDataLoader.zoneStatsTypeMap.reduce((max, statsToTypeMapEntry) => {
     return Math.max(max, statsToTypeMapEntry.stats.length);
   }, 0);
+
   const orderedZoneIndexes = activeSeries.length > 0
     ? Array.from({ length: maxConfiguredZoneCount }, (_, i) => i)
     : [];
@@ -106,13 +112,17 @@ export function shouldRenderIntensityZonesChart(statsClassInstances?: StatsClass
   const statsTypeMap = getZoneStatsValueMap(statsClassInstances);
 
   let hasActiveSeries = false;
+
   const activeZoneIndexes = DynamicDataLoader.zoneStatsTypeMap.reduce((indexes: Set<number>, statsToTypeMapEntry) => {
     const seriesHasData = statsToTypeMapEntry.stats.some((statType, zoneIndex) => {
       const value = statsTypeMap[statType];
+
       if (typeof value === 'number' && value > 0) {
         indexes.add(zoneIndex);
+
         return true;
       }
+
       return false;
     });
 
@@ -133,14 +143,17 @@ export function shouldRenderIntensityZonesChart(statsClassInstances?: StatsClass
  */
 export function getActiveDataTypes(data: any[]): Set<string> {
   const activeTypes = new Set<string>();
+
   if (!data) return activeTypes;
 
   data.forEach(entry => {
     const type = entry.type;
     const value = entry[type];
+
     if (typeof value === 'number' && value > 0) {
       activeTypes.add(type);
     }
   });
+
   return activeTypes;
 }

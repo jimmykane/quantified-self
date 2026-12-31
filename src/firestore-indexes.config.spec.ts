@@ -34,6 +34,7 @@ describe('Workout library Firestore retention', () => {
         indexes: [],
       }]);
     }
+
     expect(config.fieldOverrides.some(override => override.collectionGroup === 'workoutLibraryTombstones'
       && override.ttl === true)).toBe(false);
   });

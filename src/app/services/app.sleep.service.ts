@@ -38,6 +38,7 @@ export interface SleepSummaryRangeLoad {
   complete: boolean;
   limitReached: 'records' | 'bytes' | null;
 }
+
 export const SLEEP_SUMMARY_READ_LIMITS = { page: 32, records: 512, bytes: 8 * 1024 * 1024 } as const;
 
 interface DashboardSleepReadOptions {
@@ -63,12 +64,14 @@ export class AppSleepService {
 
   watchHasAnySleepSession(userID: string | null | undefined): Observable<boolean> {
     const uid = `${userID || ''}`.trim();
+
     if (!uid) {
       return of(false);
     }
 
     const sleepCollection = collection(this.firestore, 'users', uid, SLEEP_SESSIONS_COLLECTION_ID);
     const sleepQuery = query(sleepCollection, limit(1));
+
     return (collectionData(sleepQuery) as Observable<SleepSession[]>).pipe(
       map((sessions) => (sessions || []).length > 0),
     );
@@ -81,12 +84,14 @@ export class AppSleepService {
     options?: DashboardSleepReadOptions,
   ): Observable<HealthWorkspaceSleepSession[]> {
     const uid = `${userID || ''}`.trim();
+
     return this.watchSessions(userID, startDate, endDate, options).pipe(
       switchMap(sessions => options?.onNativeSessions && !options.serverRead
         ? from(withHealthSleepAccountKeys(uid, sessions)).pipe(tap(options.onNativeSessions)) : of(sessions)),
       switchMap(sessions => {
         const secureMatching = this.browserCompatibility.checkWebCryptoSupport();
         const range = nightlyHrvDateRange(sessions);
+
         const hrvSessions$ = range && secureMatching ? this.hrvHistory.watch(uid, range.startDate, range.endDate, options).pipe(
           switchMap(records => from(enrichSleepWithNightlyHrv(uid, sessions, records))),
           // A failed or incomplete optional Health read must not erase native Sleep evidence.
@@ -99,6 +104,7 @@ export class AppSleepService {
           ? this.watchHeartRateRanges(uid, queries, options).pipe(
             catchError(error => options?.confirmFreshness ? throwError(() => error) : of([])))
           : of([]);
+
         // Source updates must reuse these listeners, rather than restarting the other Health read.
         return combineLatest([hrvSessions$, heartRateRanges$]).pipe(
           switchMap(([hrvSessions, ranges]) => from(enrichSleepWithNightlyHeartRate(uid, hrvSessions, ranges)).pipe(
@@ -186,31 +192,40 @@ export class AppSleepService {
     let cursor: QueryDocumentSnapshot | null = null;
     let records = 0, bytes = 0;
     const sessions: SleepSession[] = [];
+
     const result = (limitReached: SleepSummaryRangeLoad['limitReached']): SleepSummaryRangeLoad => ({
       sessions, complete: limitReached === null, limitReached,
     });
+
     do {
       if (!isCurrent()) throw new Error('Sleep summary read cancelled.');
       const size = Math.min(SLEEP_SUMMARY_READ_LIMITS.page, SLEEP_SUMMARY_READ_LIMITS.records - records);
+
       const snapshot = await getDocsFromServer(query(collection(this.firestore, 'users', uid, SLEEP_SESSIONS_COLLECTION_ID),
         where('startTimeMs', '>=', Math.max(0, startMs - AppSleepService.OVERNIGHT_LOOKBACK_MS)),
         where('startTimeMs', '<=', endMs), orderBy('startTimeMs', 'desc'),
         ...(cursor ? [startAfter(cursor)] : []), limit(size + 1)));
+
       if (!isCurrent()) throw new Error('Sleep summary read cancelled.');
+
       for (const document of snapshot.docs.slice(0, size)) {
         records++;
         const raw = document.data();
         bytes += new TextEncoder().encode(JSON.stringify(raw)).byteLength;
+
         if (bytes > SLEEP_SUMMARY_READ_LIMITS.bytes) return result('bytes');
         // SAFETY: this is the owner-scoped Sleep collection; the canonical decoder validates the stored metric envelope.
         const session = this.resolveViewerSleepSession({ ...raw, id: document.id } as SleepSession, nowMs, timeZone);
 
         if (this.overlapsDashboardRange(session, startMs, endMs)) sessions.push(session);
       }
+
       if (snapshot.size <= size) return result(null);
+
       if (records >= SLEEP_SUMMARY_READ_LIMITS.records) return result('records');
       cursor = snapshot.docs[size - 1];
     } while (cursor);
+
     throw new Error('Sleep summary paging could not continue.');
   }
 
@@ -222,6 +237,7 @@ export class AppSleepService {
     options?: DashboardSleepReadOptions,
   ): Observable<SleepSession[]> {
     const uid = `${userID || ''}`.trim();
+
     if (!uid) {
       return of([]);
     }
@@ -232,6 +248,7 @@ export class AppSleepService {
     const queryStartMs = Math.max(0, startTimeMs - AppSleepService.OVERNIGHT_LOOKBACK_MS);
     const isFallbackWindow = requestedStartTimeMs === null;
     const sleepCollection = collection(this.firestore, 'users', uid, SLEEP_SESSIONS_COLLECTION_ID);
+
     const sleepQuery = query(
       sleepCollection,
       where('startTimeMs', '>=', queryStartMs),
@@ -247,10 +264,12 @@ export class AppSleepService {
           if (options.confirmFreshness && (snapshot.metadata?.fromCache !== false || snapshot.metadata?.hasPendingWrites !== false)) {
             throw new Error('Sleep snapshot is not server-confirmed.');
           }
+
           return snapshot.docs.map(document => ({ ...document.data(), id: document.id } as SleepSession));
         }),
       )
       : collectionData(sleepQuery, { idField: 'id' }) as Observable<SleepSession[]>;
+
     return sessions$.pipe(
       map((sessions) => {
         const nowMs = Date.now();
@@ -269,12 +288,14 @@ export class AppSleepService {
     options?: { waitForServer: boolean },
   ): Observable<SleepSyncState | null> {
     const uid = `${userID || ''}`.trim();
+
     if (!uid) {
       return of(null);
     }
 
     const stateDoc = doc(this.firestore, 'users', uid, SLEEP_SYNC_STATE_COLLECTION_ID, provider);
     const state$ = options ? docData(stateDoc, options) : docData(stateDoc);
+
     return (state$ as Observable<SleepSyncState | undefined>).pipe(
       map((state) => state || null),
     );
@@ -283,6 +304,7 @@ export class AppSleepService {
   private overlapsDashboardRange(session: SleepSession, startTimeMs: number, endTimeMs: number): boolean {
     const sessionStartMs = Number(session.startTimeMs);
     const sessionEndMs = Number(session.endTimeMs);
+
     return Number.isFinite(sessionStartMs)
       && Number.isFinite(sessionEndMs)
       && sessionEndMs >= startTimeMs
@@ -292,11 +314,14 @@ export class AppSleepService {
   private toMs(value: Date | number | null | undefined): number | null {
     if (value instanceof Date) {
       const timestamp = value.getTime();
+
       return Number.isFinite(timestamp) ? timestamp : null;
     }
+
     if (typeof value === 'number' && Number.isFinite(value)) {
       return value;
     }
+
     return null;
   }
 }

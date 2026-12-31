@@ -4,5 +4,6 @@ import { AppWhatsNewService, ChangelogPost } from '../services/app.whats-new.ser
 
 export const releasesResolver: ResolveFn<ChangelogPost[]> = () => {
     const whatsNewService = inject(AppWhatsNewService);
+
     return whatsNewService.getChangelogsOnceLoaded();
 };

@@ -31,9 +31,11 @@ describe('activity sending workspace', () => {
     haptics = { selection: vi.fn(), error: vi.fn(), success: vi.fn(), trigger: vi.fn() };
     TestBed.configureTestingModule({ imports: [ActivitySendPageComponent, NoopAnimationsModule], providers: [provideRouter([]), { provide: AppPushService, useValue: push }, { provide: AppNotificationPreferencesService, useValue: preferences }, { provide: ActivitySendService, useValue: sends }, { provide: AppUserService, useValue: users }, { provide: AppHapticsService, useValue: haptics }, { provide: BrowserCompatibilityService, useValue: { createRandomUUID: () => 'batch-1' } }] });
   });
+
   function render() {
     const fixture = TestBed.createComponent(ActivitySendPageComponent);
     fixture.componentInstance.provider.set('suunto'); fixture.detectChanges();
+
     return fixture;
   }
 
@@ -117,6 +119,7 @@ describe('activity sending workspace', () => {
     let finish!: () => void;
     push.enable.mockImplementation(() => {
       push.operation.set('enable'); push.canEnable.set(false);
+
       return new Promise<void>(resolve => { finish = resolve; });
     });
     const fixture = render(); sends.batch.set(batchValue); fixture.detectChanges();
@@ -148,11 +151,17 @@ describe('activity sending workspace', () => {
     const fixture = render(); sends.batch.set(batchValue); sends.rows.set([row]); fixture.detectChanges(); fixture.componentInstance.chooseNotification(true);
     let resolve!: (target: unknown) => void; push.deliveryNotificationTarget.mockImplementation(() => new Promise(done => { resolve = done; }));
     const pending = fixture.componentInstance.confirm();
+
     if (changed === 'owner') users.user.set({ uid: 'other' });
+
     if (changed === 'revision') sends.batch.set({ ...batchValue, revision: 3 });
+
     if (changed === 'provider') fixture.componentInstance.provider.set('wahoo');
+
     if (changed === 'permission') push.canNotifyDelivery.set(false);
+
     if (changed === 'rollout') { push.canNotifyDelivery.set(false); push.deliveryNotificationsAvailable.set(false); fixture.detectChanges(); expect(fixture.nativeElement.querySelector('mat-checkbox')).not.toBeNull(); }
+
     resolve({ installationId: 'device', generation: 'generation' }); await pending;
     expect(sends.command).not.toHaveBeenCalled();
   });
@@ -170,6 +179,7 @@ describe('activity sending workspace', () => {
     let finish!: (saved: boolean) => void;
     preferences.setEnabled.mockImplementation(() => {
       preferences.saving.set('activity_delivery'); preferences.canEdit.set(false);
+
       return new Promise<boolean>(resolve => { finish = resolve; });
     });
     const fixture = render(); sends.batch.set(batchValue); fixture.detectChanges();
@@ -205,8 +215,10 @@ describe('activity sending workspace', () => {
     const fixture = render();
     sends.batch.set({ ...batchValue, total: 2 });
     sends.rows.set([row, { ...row, id: 'evening', name: 'Evening.fit' }]); fixture.detectChanges();
+
     const buttons = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .filter(button => button.textContent?.trim() === 'Remove');
+
     expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(['Remove Morning.fit from this draft', 'Remove Evening.fit from this draft']);
     const removing = vi.spyOn(fixture.componentInstance, 'rowAction');
     buttons[1].click(); await removing.mock.results[0].value;
@@ -328,6 +340,7 @@ describe('activity sending workspace', () => {
     let finish!: (opened: boolean) => void;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(() => new Promise<boolean>(resolve => { finish = resolve; }));
     const navigation = fixture.componentInstance.chooseProvider('coros'); fixture.detectChanges();
+
     try {
       expect(fixture.componentInstance.canConfirm()).toBe(false);
       expect(fixture.nativeElement.querySelector('mat-radio-button input[value="wahoo"]').disabled).toBe(true);
@@ -336,6 +349,7 @@ describe('activity sending workspace', () => {
       expect(navigate).toHaveBeenCalledOnce(); expect(sends.selection()).toEqual(['event-one']);
       expect(sends.command).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     } finally { finish(false); await navigation; }
+
     fixture.detectChanges(); expect(fixture.componentInstance.canConfirm()).toBe(true);
   });
   it.each([false, true])('settles navigation errors with owner-bound feedback: account changed %s', async changed => {
@@ -343,6 +357,7 @@ describe('activity sending workspace', () => {
     let reject!: (error: Error) => void;
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(() => new Promise<boolean>((_resolve, fail) => { reject = fail; }));
     const navigation = fixture.componentInstance.chooseProvider('coros');
+
     if (changed) users.user.set({ uid: 'another-owner' });
     reject(new Error('offline')); await navigation; fixture.detectChanges();
     expect(fixture.componentInstance.changingSetup()).toBe(false);
@@ -665,8 +680,10 @@ describe('activity sending workspace', () => {
   it.each(['files', 'saved'] as const)('does not prepare %s when opening the created draft is cancelled', async source => {
     const fixture = render(); fixture.componentInstance.source.set(source);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
+
     if (source === 'files') await fixture.componentInstance.addFiles({ preventDefault: vi.fn(), dataTransfer: { files: [new File(['a'], 'one.fit')] } } as unknown as DragEvent);
     else { sends.selection.set(['event-one']); await fixture.componentInstance.previewSaved(); }
+
     expect(navigate).toHaveBeenCalledOnce();
     expect(sends.command).toHaveBeenCalledOnce();
     expect(sends.command).toHaveBeenCalledWith(expect.objectContaining({ action: 'create', source }), 'owner');
@@ -679,9 +696,13 @@ describe('activity sending workspace', () => {
     const queryParams$ = new BehaviorSubject(convertToParamMap({ source }));
     TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: of(convertToParamMap({ provider: 'suunto' })), queryParamMap: queryParams$.asObservable() } });
     const fixture = render(); const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    sends.command.mockImplementationOnce(async () => { queryParams$.next(convertToParamMap({ batch: 'other-send', source })); return { batchId: 'batch-1', revision: 0 }; });
+    sends.command.mockImplementationOnce(async () => { queryParams$.next(convertToParamMap({ batch: 'other-send', source }));
+
+      return { batchId: 'batch-1', revision: 0 }; });
+
     if (source === 'files') await fixture.componentInstance.addFiles({ preventDefault: vi.fn(), dataTransfer: { files: [new File(['a'], 'one.fit')] } } as unknown as DragEvent);
     else { sends.selection.set(['event-one']); await fixture.componentInstance.previewSaved(); }
+
     expect(sends.watchBatch).toHaveBeenCalledWith('other-send');
     expect(navigate).not.toHaveBeenCalled(); expect(sends.upload).not.toHaveBeenCalled();
     expect(sends.command).toHaveBeenCalledOnce();
@@ -696,6 +717,7 @@ describe('activity sending workspace', () => {
     sends.command.mockImplementationOnce(async () => {
       if (field === 'provider') { params$.next(convertToParamMap({ provider: 'coros' })); params$.next(convertToParamMap({ provider: 'suunto' })); }
       else { queryParams$.next(convertToParamMap({ source: 'saved' })); queryParams$.next(convertToParamMap({ source: 'files' })); }
+
       return { batchId: 'batch-1', revision: 0 };
     });
     await fixture.componentInstance.addFiles({ preventDefault: vi.fn(), dataTransfer: { files: [new File(['a'], 'one.fit')] } } as unknown as DragEvent);
@@ -709,10 +731,13 @@ describe('activity sending workspace', () => {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async (_commands, extras) => {
       queryParams$.next(convertToParamMap(extras!.queryParams!));
       sends.batch.set({ ...batchValue, source, total: 0, reviewed: false });
+
       return true;
     });
+
     if (source === 'files') await fixture.componentInstance.addFiles({ preventDefault: vi.fn(), dataTransfer: { files: [new File(['a'], 'one.fit')] } } as unknown as DragEvent);
     else { sends.selection.set(['event-one']); await fixture.componentInstance.previewSaved(); }
+
     expect(sends.watchBatch).toHaveBeenCalledWith('batch-1');
     expect(sends.command).toHaveBeenCalledTimes(2);
     expect(sends.command).toHaveBeenNthCalledWith(2, expect.objectContaining({ action: 'prepare', batchId: 'batch-1' }), 'owner');

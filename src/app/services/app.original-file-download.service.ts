@@ -77,6 +77,7 @@ export class AppOriginalFileDownloadService {
       const source = sourceEntries[index].source;
       const extension = this.fileService.getExtensionFromPath(source.path, source.extension || 'bin');
       const fileDate = this.fileService.toDate(source.startDate) || this.fileService.toDate(source.fallbackDate);
+
       const fileName = this.fileService.getUniqueFileName(
         typeof source.downloadFileName === 'string' && source.downloadFileName.trim().length > 0
           ? source.downloadFileName.trim()
@@ -91,13 +92,16 @@ export class AppOriginalFileDownloadService {
       try {
         const data = await options.downloadFile(source.path);
         downloadedFiles.push({ data, fileName, fileDate });
+
         if (fileDate) {
           if (!minDate || fileDate < minDate) minDate = fileDate;
+
           if (!maxDate || fileDate > maxDate) maxDate = fileDate;
         }
       } catch (error) {
         failedCount++;
         options.onFileFailed?.(source, error);
+
         if (!options.continueOnFailure) {
           throw error;
         }
@@ -127,6 +131,7 @@ export class AppOriginalFileDownloadService {
       const file = downloadedFiles[0];
       const extension = this.fileService.getExtensionFromPath(file.fileName, 'bin');
       this.fileService.downloadNamedFile(new Blob([file.data]), file.fileName, extension);
+
       return {
         mode: 'single',
         downloadedCount: 1,
@@ -142,6 +147,7 @@ export class AppOriginalFileDownloadService {
       maxDate,
       options.zipSuffix || 'originals',
     );
+
     await this.fileService.downloadAsZip(
       downloadedFiles.map(({ data, fileName }) => ({ data, fileName })),
       zipFileName,

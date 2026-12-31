@@ -13,7 +13,9 @@ describe('workout profile presentation', () => {
       { kind: 'speed', mode: 'absolute', presentation: 'pace', minimumMetersPerSecond: 500 / 120,
         maximumMetersPerSecond: 500 / 105 },
     ] }], ActivityTypes.VirtualRowing);
+
     const before = structuredClone(structure);
+
     for (const units of [undefined, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, paceUnits: [PaceUnits.MinutesPerMile] })]) {
       const model = buildWorkoutProfile(structure, units);
       expect(model.occurrences[0].ending).toBe('500.0 m');
@@ -23,6 +25,7 @@ describe('workout profile presentation', () => {
       expect(model.occurrences[0].targets[0].maximum).toBeCloseTo(120, 10);
       expect(formatWorkoutProfileAxis(120, 'pace', structure, units)).toBe('02:00 min/500m');
     }
+
     expect(structure).toEqual(before);
   });
 
@@ -31,6 +34,7 @@ describe('workout profile presentation', () => {
         { kind: 'heart-rate', mode: 'absolute', minimumBpm: 130, maximumBpm: 145 },
         { kind: 'power', mode: 'absolute', minimumWatts: 180, maximumWatts: 220 },
       ] }], sport);
+
       expect(buildWorkoutProfile(structure).metrics).toEqual(['power', 'heart-rate']);
       expect(structure.nodes[0]).toMatchObject({ targets: [{ kind: 'heart-rate' }, { kind: 'power' }] });
     });
@@ -47,6 +51,7 @@ describe('workout profile presentation', () => {
         { kind: 'speed', mode: 'absolute', presentation: 'speed', minimumMetersPerSecond: 5, maximumMetersPerSecond: 10 }] },
       { ...step('pace'), targets: [{ kind: 'speed', mode: 'absolute', presentation: 'pace', minimumMetersPerSecond: 3, maximumMetersPerSecond: 4 }] },
     ], sport);
+
     const before = JSON.stringify(structure);
     const model = buildWorkoutProfile(structure);
     expect(model.metrics).toEqual(order);
@@ -58,6 +63,7 @@ describe('workout profile presentation', () => {
     const structure = recipe([{ ...step('hr-block'), ending: { kind: 'distance', meters: 1000 },
       targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 130, maximumBpm: 145 }] },
     step('one-minute'), step('one-fifteen', 75), step('one-thirty', 90)]);
+
     const before = JSON.stringify(structure);
     const model = buildWorkoutProfile(structure);
     expect(model.occurrences.map(s => s.stepId)).toEqual(['hr-block', 'one-minute', 'one-fifteen', 'one-thirty']);
@@ -74,6 +80,7 @@ describe('workout profile presentation', () => {
         { kind: 'heart-rate', mode: 'absolute', minimumBpm: 140, maximumBpm: 150 },
       ],
     }))));
+
     expect(model.metrics).toEqual(['heart-rate', 'power']);
     expect(model.occurrences.every(s => s.targets[0].minimum === 200 && s.targets[0].maximum === 200)).toBe(true);
   });
@@ -85,6 +92,7 @@ describe('workout profile presentation', () => {
       { kind: 'cadence', mode: 'relative', minimumPercent: 90, maximumPercent: 110,
         reference: { kind: 'preferred-cadence', rpm: 180 } },
     ] }]));
+
     expect(model.occurrences[0].ending).toBe('Manual transition');
     expect(model.occurrences[0].targets[0]).toMatchObject({ metric: 'pace', minimum: 250, maximum: 312.5, relative: true });
     expect(model.occurrences[0].targets[1].minimum).toBeCloseTo(162);
@@ -110,14 +118,17 @@ describe('workout profile presentation', () => {
     ] }, { ...step('steady'), targets: [
       { kind: 'speed', mode: 'absolute', minimumMetersPerSecond: 3, maximumMetersPerSecond: 4, presentation: 'pace' },
     ] }]));
+
     expect(model.occurrences).toHaveLength(2);
     expect(model.occurrences[0].targets[0]).toMatchObject({ metric: 'pace', minimum: null, maximum: null });
     expect(model.occurrences[0].targets[0].text).toContain('0–100%');
     expect(model.occurrences[0].targets[0].text).toContain('No finite pace range');
     expect(model.occurrences[1].targets[0]).toMatchObject({ metric: 'pace', minimum: 250, maximum: 1000 / 3 });
+
     const option = buildWorkoutProfileChartOption(model, 'pace', null, [], false, 320) as {
       series: Array<{ data: Array<{ value: number[]; occurrenceKey: string }> }>;
     };
+
     expect(option.series[0].data).toEqual([{ value: [1, 250, 1000 / 3], occurrenceKey: 'root/1/steady' }]);
     expect(buildWorkoutProfile(recipe([model.structure.nodes[0]])).metrics).toEqual([]);
   });
@@ -137,6 +148,7 @@ describe('workout profile presentation', () => {
   it('formats imperial, pool swim and rowing target axes through the canonical formatter', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, paceUnits: [PaceUnits.MinutesPerMile],
       speedUnits: [SpeedUnits.MilesPerHour], swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
     expect(formatWorkoutProfileAxis(300, 'pace', recipe([step('run')]), units)).toBe('08:02 min/m');
     expect(formatWorkoutProfileAxis(100, 'pace', recipe([step('swim')], ActivityTypes.Swimming), units)).toContain('/100yd');
     expect(formatWorkoutProfileAxis(120, 'pace', recipe([step('row')], ActivityTypes.Rowing), units)).toContain('500');
@@ -147,6 +159,7 @@ describe('workout profile presentation', () => {
     const model = buildWorkoutProfile(recipe([{ ...step('manual'), ending: { kind: 'manual' }, note: '<script>untrusted</script>' },
       { ...step('energy'), ending: { kind: 'kilojoules', kilojoules: 50 } },
       { ...step('reps'), ending: { kind: 'repetitions', repetitions: 12 } }]));
+
     expect(model.occurrences.map(s => s.ending)).toEqual(['Manual transition', '50 kJ', '12 reps']);
     expect(model.occurrences[0].note).toBe('<script>untrusted</script>');
   });

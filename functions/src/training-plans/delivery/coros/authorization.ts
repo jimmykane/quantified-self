@@ -20,13 +20,17 @@ export async function authorizeCorosTrainingRequest(db: Firestore, uid: string,
   const read = () => db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) throw new TrainingDeliveryTransportError('auth');
     const authority = await readTrainingDeliveryAuthority(db, tx, uid, 'coros');
+
     if (authority.connection.state !== 'connected' || !authority.token
       || authority.connection.destinationKey !== operation.destinationKey
       || authority.connection.generation !== operation.connectionGeneration) throw new TrainingDeliveryTransportError('auth');
+
     return authority;
   });
+
   const before = await read();
   let refreshed;
+
   try {
     refreshed = await getTokenData(before.token!, ServiceNames.COROSAPI, false, {
       opaqueTelemetry: true,
@@ -35,14 +39,18 @@ export async function authorizeCorosTrainingRequest(db: Firestore, uid: string,
   } catch (error) {
     throw new TrainingDeliveryTransportError(isTerminalServiceAuthError(error) ? 'auth' : 'retryable');
   }
+
   const after = await read();
   const account = normalizeCOROSOpenId(after.account);
   const refreshedAccount = 'openId' in refreshed ? normalizeCOROSOpenId(refreshed.openId) : null;
+
   if (!account || account !== before.account || refreshedAccount !== account
     || after.token!.ref.path !== before.token!.ref.path
     || after.connection.generation !== before.connection.generation) throw new TrainingDeliveryTransportError('auth');
+
   if (typeof refreshed.accessToken !== 'string' || !refreshed.accessToken
     || !Number.isFinite(refreshed.expiresAt) || !(refreshed.expiresAt > Date.now())
     || after.token!.data().accessToken !== refreshed.accessToken) throw new TrainingDeliveryTransportError('retryable');
+
   return { accessToken: refreshed.accessToken, account };
 }

@@ -7,6 +7,7 @@ import { healthExampleDay, healthExampleValue } from '../../helpers/health-examp
 import { addComparisonDays, comparisonDateCarrier, NOTE_COMPARISON_METRICS, noteComparisonWindow } from '../../helpers/timeline-note-comparison.helper';
 
 export type HealthPreviewKind = 'sleep' | 'hrv' | 'weight';
+
 export const HEALTH_PREVIEW_END = new Date(2026, 7, 31, 23, 59, 59).getTime();
 export const HEALTH_PREVIEW_START = new Date(2026, 7, 18).getTime();
 
@@ -27,10 +28,12 @@ export const HEALTH_PREVIEW_NOTES: readonly TimelineNote[] = [
 export function buildHealthNoteComparisonExample() {
   const note = HEALTH_PREVIEW_NOTES[0];
   const window = noteComparisonWindow(note, 7, Date.parse('2026-09-01T12:00:00Z'));
+
   const series: HealthWorkspaceSeries[] = NOTE_COMPARISON_METRICS.map(metric => {
     const sleep = metric.id === HEALTH_METRIC_IDS.SleepDuration;
     const resting = metric.id === HEALTH_METRIC_IDS.RestingHeartRate;
     const template = buildHealthPreviewSeries(sleep ? 'sleep' : 'hrv');
+
     return { ...template, id: `sample-note-${metric.id}`, metricId: metric.id,
       semanticLabel: metric.label, semanticVariant: sleep ? 'session_duration' : resting ? 'daily_resting' : 'overnight_average',
       aggregation: sleep ? 'total' : 'average', unit: getHealthMetricDefinition(metric.id).canonicalUnit,
@@ -39,11 +42,13 @@ export function buildHealthNoteComparisonExample() {
       points: Array.from({ length: 15 }, (_, index) => {
         const calendarDate = addComparisonDays(window.before.startDate, index);
         const offset = Math.round((comparisonDateCarrier('2026-08-31') - comparisonDateCarrier(calendarDate)) / 86_400_000);
+
         return { calendarDate, timestampMs: comparisonDateCarrier(calendarDate), timezoneOffsetSeconds: 0,
           value: healthExampleValue(metric.id, offset), qualityCode: null };
       }),
     };
   });
+
   return { note, window, series, complete: { sleep_duration: true, heart_rate_variability: true, resting_heart_rate: true } };
 }
 
@@ -51,8 +56,10 @@ export function buildHealthNoteComparisonExample() {
 export function buildHealthPreviewSeries(kind: HealthPreviewKind): HealthWorkspaceSeries {
   const metricId = kind === 'hrv' ? HEALTH_METRIC_IDS.HeartRateVariability
     : kind === 'weight' ? HEALTH_METRIC_IDS.BodyWeight : HEALTH_METRIC_IDS.SleepDuration;
+
   const count = kind === 'hrv' ? 74 : 14;
   const provider = kind === 'weight' ? HEALTH_PROVIDERS.QuantifiedSelf : HEALTH_PROVIDERS.SuuntoApp;
+
   return {
     id: `sample-health-${kind}`, metricId, provider,
     providerLabel: kind === 'weight' ? 'Manual' : 'Suunto',
@@ -70,7 +77,9 @@ export function buildHealthPreviewSeries(kind: HealthPreviewKind): HealthWorkspa
       const date = new Date(2026, 7, 31 - (count - 1 - index), 7);
       const timestampMs = date.getTime();
       const value = healthExampleValue(metricId, count - 1 - index);
+
       if (value === null) return null;
+
       return { timestampMs, calendarDate: localCalendarDate(timestampMs), timezoneOffsetSeconds: -date.getTimezoneOffset() * 60, value, qualityCode: null };
     }).filter(point => point !== null),
     deviceLabel: null, coverageText: 'Sample data', freshnessText: 'August 2026', hasConflict: false,
@@ -79,6 +88,7 @@ export function buildHealthPreviewSeries(kind: HealthPreviewKind): HealthWorkspa
 
 const latestNight = healthExampleDay(0);
 const latestWakeTime = new Date(2026, 7, 31, 0, latestNight.wakeMinutes).getTime();
+
 export const HEALTH_PREVIEW_SLEEP: DashboardSleepTrendPoint = {
   id: 'sample-night', sourceSessionIds: ['sample-night'], sleepDate: '2026-08-31', provider: 'SuuntoApp', providerLabel: 'Suunto', categoryLabel: '31 Aug',
   startTimeMs: latestWakeTime - (latestNight.sleepMinutes + latestNight.awakeMinutes) * 60_000, endTimeMs: latestWakeTime,
@@ -94,12 +104,14 @@ export const HEALTH_PREVIEW_SLEEP: DashboardSleepTrendPoint = {
 /** The same normalized sleep model consumed by the dashboard and Health workspace. */
 export function buildHealthPreviewSleepTrend(): DashboardSleepTrendContext {
   const nightlyHrv = new Map(buildHealthPreviewSeries('hrv').points.map(point => [point.calendarDate, Number(point.value)]));
+
   const points = buildHealthPreviewSeries('sleep').points.map((point, index) => {
     const night = healthExampleDay(13 - index);
     const totalSeconds = Number(point.value);
     const deepSeconds = night.deepMinutes * 60;
     const remSeconds = night.remMinutes * 60;
     const endTimeMs = new Date(2026, 7, 18 + index, 0, night.wakeMinutes).getTime();
+
     return {
       ...HEALTH_PREVIEW_SLEEP,
       id: `sample-night-${index}`, sourceSessionIds: [`sample-night-${index}`], sleepDate: point.calendarDate,
@@ -110,5 +122,6 @@ export function buildHealthPreviewSleepTrend(): DashboardSleepTrendContext {
       averageHeartRateBpm: night.sleepHeartRateBpm, minimumHeartRateBpm: night.sleepHeartRateBpm - 5,
     };
   });
+
   return { points, latestPoint: points.at(-1) ?? null, hasRealPoints: true };
 }

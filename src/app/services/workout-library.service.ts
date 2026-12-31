@@ -26,6 +26,7 @@ export class WorkoutLibraryService {
 
   async get(uid: string, itemId: string): Promise<WorkoutLibraryItemV1 | null> {
     const snapshot = await getDoc(doc(this.db, 'users', uid, WORKOUT_LIBRARY_COLLECTION_ID, itemId));
+
     return snapshot.exists() ? parseWorkoutLibraryItemV1(snapshot.data()) : null;
   }
 

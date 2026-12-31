@@ -18,10 +18,14 @@ export class CalendarPeriodSummaryComponent {
     computation: (periodKey, previous) => previous?.source === periodKey ? previous.value : false });
   readonly recordedText = computed(() => {
     const summary = this.summary();
+
     if (summary.recordedStatus === 'loading') return 'Loading activities…';
+
     if (summary.recordedCount === null) return 'Activities unavailable';
+
     if (summary.recordedCount === 0 && summary.recordedComplete) return `No activities this ${summary.period}`;
     const count = summary.recordedCount.toLocaleString();
+
     return `${count} ${summary.recordedCount === 1 ? 'activity' : 'activities'}${summary.recordedComplete ? '' : ' loaded so far'}`;
   });
   readonly counts = computed(() => [

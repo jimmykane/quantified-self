@@ -28,15 +28,20 @@ export function buildDashboardPerformanceTrend(chartType: string,
   durability: readonly TrainingDurabilityScopeViewModel[], selection?: string | null,
   units?: UserUnitSettingsInterface | null): DashboardPerformanceTrendContext {
   const key = normalizeDashboardPerformanceContext(selection);
+
   const result: DashboardPerformanceTrendContext = {
     options: [], selectedKey: key || null, powerTrend: null, trajectory: null,
     valueText: 'Unavailable', detailText: '', evidenceText: '',
   };
+
   if (chartType === DASHBOARD_DURABILITY_CHART_TYPE) {
     const contexts = durability.flatMap(scope => scope.contexts.map(context => ({ scope, context })));
+
     const selected = contexts.find(item => item.context.contextKey === key)
       || (!key ? contexts.find(item => item.context.trajectory.points.some(point => point.value !== null)) || contexts[0] : null);
+
     result.options = contexts.map(({ context }) => ({ value: context.contextKey, label: context.label }));
+
     if (selected) {
       result.selectedKey = selected.context.contextKey;
       result.trajectory = selected.context.trajectory;
@@ -45,9 +50,12 @@ export function buildDashboardPerformanceTrend(chartType: string,
     }
   } else {
     const trendKey = POWER_KEYS[chartType];
+
     const selected = power.find(item => item.activityType === key)
       || (!key ? power.find(item => item.trends.find(trend => trend.key === trendKey)?.points.some(point => point.value !== null)) || power[0] : null);
+
     result.options = power.map(item => ({ value: item.activityType, label: item.activityType }));
+
     if (selected) {
       result.selectedKey = selected.activityType;
       result.powerTrend = selected.trends.find(trend => trend.key === trendKey) || null;
@@ -58,7 +66,9 @@ export function buildDashboardPerformanceTrend(chartType: string,
       result.evidenceText = selected.evidenceText;
     }
   }
+
   // A saved context that disappears stays explicit; never silently switch sports.
   if (key && !result.options.some(option => option.value === key)) result.options.push({ value: key, label: 'Selected context unavailable' });
+
   return result;
 }

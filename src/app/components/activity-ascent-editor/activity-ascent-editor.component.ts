@@ -44,6 +44,7 @@ export class ActivityAscentEditorComponent implements OnInit {
   }
   private canonicalValue(): number | null {
     const value = this.value();
+
     return typeof value !== 'number' || !Number.isFinite(value) ? null : DataAltitude.fromDisplayValue(value, this.elevationUnits).getValue();
   }
   readonly max = this.toDisplay(MAX_ACTIVITY_ASCENT_METERS);
@@ -51,6 +52,7 @@ export class ActivityAscentEditorComponent implements OnInit {
   readonly sourceText = computed(() => {
     const row = this.selected();
     const source = row?.correction ? row.correction.sourceValue : row?.value;
+
     return typeof source === 'number'
       ? resolveUnitAwareDisplayFromValue(activityElevationMetric(this.metric()).type, source, this.data.user.settings?.unitSettings)?.text ?? 'Unavailable' : 'Unavailable';
   });
@@ -70,8 +72,10 @@ export class ActivityAscentEditorComponent implements OnInit {
     const selectedId = this.selectedId();
     this.rows.set([]); this.value.set(null); this.reset.set(false);
     this.loading.set(true); this.error.set('');
+
     try {
       const rows = await this.service.load(this.data.user.uid, this.data.eventId, this.metric());
+
       if (this.destroyRef.destroyed || generation !== this.generation) return;
       const selected = rows.find(row => row.id === selectedId) ?? rows[0];
       this.rows.set(rows); this.selectedId.set(selected?.id ?? ''); this.value.set(this.toDisplay(selected?.value ?? null));
@@ -87,11 +91,13 @@ export class ActivityAscentEditorComponent implements OnInit {
   }
   select(id: string): void {
     const row = this.rows().find(item => item.id === id);
+
     if (!row || this.busy() || id === this.selectedId()) return;
     this.haptics.selection(); this.selectedId.set(id); this.value.set(this.toDisplay(row.value)); this.reset.set(false); this.error.set('');
   }
   restore(): void {
     const row = this.selected();
+
     if (!row?.correction || this.busy() || this.reset()) return;
     this.haptics.selection(); this.reset.set(true); this.value.set(this.toDisplay(row.correction.sourceValue));
   }
@@ -99,11 +105,14 @@ export class ActivityAscentEditorComponent implements OnInit {
   close(): void { if (this.busy()) return; this.haptics.selection(); this.generation++; this.ref.close(); }
   async save(): Promise<void> {
     const row = this.selected();
+
     if (!row || !this.canSave()) return;
     this.haptics.selection(); this.busy.set(true); this.error.set(''); this.ref.disableClose = true;
     const generation = this.generation;
+
     try {
       const saved = await this.service.save(this.data.user.uid, this.data.eventId, row, this.reset() ? null : this.canonicalValue(), this.metric());
+
       if (this.destroyRef.destroyed || generation !== this.generation) return;
       this.haptics.success(); this.ref.close(saved);
     } catch (error) {

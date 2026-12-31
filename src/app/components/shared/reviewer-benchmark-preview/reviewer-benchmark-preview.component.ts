@@ -57,16 +57,23 @@ export class ReviewerBenchmarkPreviewComponent {
   private refreshRRChart(): void {
     const container = this.rrContainer()?.nativeElement;
     const darkTheme = this.darkTheme();
+
     if (!container || this.destroyRef.destroyed) return;
     void this.renderRRChart(container, darkTheme);
   }
 
   private async renderRRChart(container: HTMLElement, darkTheme: boolean): Promise<void> {
     const version = ++this.rrRenderVersion;
+
     try {
       const chart = await this.rrHost.init(container, resolveEChartsThemeName(darkTheme));
+
       if (this.destroyRef.destroyed || version !== this.rrRenderVersion) return;
-      if (!chart) { this.rrChartUnavailable.set(true); return; }
+
+      if (!chart) { this.rrChartUnavailable.set(true);
+
+        return; }
+
       this.rrHost.setOption(buildReviewerRRChartOption(darkTheme, container.clientWidth), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
       this.rrChartUnavailable.set(false);
     } catch (error) {

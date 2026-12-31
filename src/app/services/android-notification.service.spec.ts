@@ -16,7 +16,9 @@ import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 import { BrowserCompatibilityService } from './browser.compatibility.service';
 
 vi.mock('../../environments/android-beta-profile', () => ({ isAndroidBeta: true }));
+
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
   doc: vi.fn((_db, path) => ({ path })), getDocFromServer: vi.fn(), runTransaction: vi.fn(), serverTimestamp: vi.fn(),
 }));
@@ -30,6 +32,7 @@ const legacy = { schemaVersion: 1, generation, token };
 const saved = { ...legacy, activitySync: true };
 const path = `users/owner/androidPushRegistrations/${installationId}`;
 const createOwner = (uid = 'owner', claims = {}) => ({ uid, getIdTokenResult: vi.fn().mockResolvedValue({ claims }) });
+
 type Owner = ReturnType<typeof createOwner>;
 
 function setup() {
@@ -39,30 +42,37 @@ function setup() {
   vi.mocked(user).mockReturnValue(owners as never);
   const records = new Map<string, object>();
   const snapshot = (key: string) => ({ exists: () => records.has(key), data: () => records.get(key) });
+
   const transaction = {
     get: vi.fn(async (ref: { path: string }) => snapshot(ref.path)),
     set: vi.fn((ref: { path: string }, value: object) => records.set(ref.path, value)),
     update: vi.fn((ref: { path: string }, value: object) => records.set(ref.path, { ...records.get(ref.path), ...value })),
     delete: vi.fn((ref: { path: string }) => records.delete(ref.path)),
   };
+
   vi.mocked(getDocFromServer).mockImplementation(async ref => snapshot(ref.path) as never);
   vi.mocked(runTransaction).mockImplementation(async (_db, update) => update(transaction as never));
+
   const native = {
     notificationToken: vi.fn().mockResolvedValue({ token }),
     revokeNotificationToken: vi.fn().mockResolvedValue(undefined),
     notificationsAllowed: vi.fn().mockResolvedValue({ allowed: true }),
   };
+
   const listeners = new Map<string, (event: unknown) => void>();
   const removeListener = vi.fn().mockResolvedValue(undefined);
+
   const push = {
     checkPermissions: vi.fn().mockResolvedValue({ receive: 'granted' }),
     requestPermissions: vi.fn().mockResolvedValue({ receive: 'granted' }),
     createChannel: vi.fn().mockResolvedValue(undefined),
     addListener: vi.fn((event: string, handler: (event: unknown) => void) => {
       listeners.set(event, handler);
+
       return { remove: removeListener };
     }),
   };
+
   vi.stubGlobal('location', { origin: 'https://localhost' });
   vi.stubGlobal('Capacitor', { getPlatform: () => 'android', Plugins: { PushNotifications: push, HostedFirebase: native } });
 
@@ -104,7 +114,9 @@ function setup() {
 function retain(state: 'enabling' | 'enabled' | 'revoking' = 'enabled') {
   localStorage.setItem(storedKey, JSON.stringify({ uid: 'owner', id: installationId, state }));
 }
+
 beforeEach(() => { vi.clearAllMocks(); localStorage.removeItem(storedKey); });
+
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
 
 describe('Android notification registration', () => {
@@ -468,9 +480,11 @@ describe('Android notification registration', () => {
     h.router.navigated = false;
     const service = h.service();
     await vi.waitFor(() => expect(service.state()).toBe('enabled'));
+
     const tap = (device: string, eventId?: string) => h.listeners.get('pushNotificationActionPerformed')?.({
       actionId: 'tap', notification: { data: { kind: ANDROID_ACTIVITY_SYNC_KIND, installationId: device, eventId } },
     });
+
     tap(rotated, 'other');
     tap(installationId, '../settings');
     tap(installationId, 'activity #1');

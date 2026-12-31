@@ -48,6 +48,7 @@ describe('MapboxHeatmapLayerService', () => {
 
     it('renderGeoJsonHeatmapLayer should defer render until style is ready and then retry', () => {
         const { map, handlers, setStyleReady } = createMapHarness({ styleReady: false, hasLayer: false, hasSource: false });
+
         const config = {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
@@ -93,6 +94,7 @@ describe('MapboxHeatmapLayerService', () => {
 
     it('renderGeoJsonHeatmapLayer should replay the latest deferred render for the same layer', () => {
         const { map, handlers, setStyleReady } = createMapHarness({ styleReady: false, hasLayer: false, hasSource: false });
+
         const oldConfig = {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
@@ -102,6 +104,7 @@ describe('MapboxHeatmapLayerService', () => {
             },
             paint: { 'heatmap-opacity': 0.4 }
         };
+
         const newConfig = {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
@@ -175,6 +178,7 @@ describe('MapboxHeatmapLayerService', () => {
 
     it('renderGeoJsonHeatmapLayer should retry source creation on the next style event after a style-swap error', () => {
         const { map, handlers } = createMapHarness({ styleReady: true, hasLayer: false, hasSource: false });
+
         const config = {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
@@ -184,6 +188,7 @@ describe('MapboxHeatmapLayerService', () => {
             },
             paint: { 'heatmap-opacity': 0.8 }
         };
+
         map.addSource.mockImplementationOnce(() => {
             throw new Error('Style is not done loading');
         });
@@ -205,6 +210,7 @@ describe('MapboxHeatmapLayerService', () => {
 
     it('renderGeoJsonHeatmapLayer should cancel a stale deferred render after a newer render succeeds', () => {
         const { map, handlers } = createMapHarness({ styleReady: true, hasLayer: false, hasSource: false });
+
         const staleConfig = {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
@@ -214,6 +220,7 @@ describe('MapboxHeatmapLayerService', () => {
             },
             paint: { 'heatmap-opacity': 0.3 }
         };
+
         const freshConfig = {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
@@ -223,6 +230,7 @@ describe('MapboxHeatmapLayerService', () => {
             },
             paint: { 'heatmap-opacity': 0.9 }
         };
+
         map.addSource.mockImplementationOnce(() => {
             throw new Error('Style is not done loading');
         });

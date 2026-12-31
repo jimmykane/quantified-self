@@ -15,6 +15,7 @@ const testingWorkflow = load(readFileSync(
   resolve(__dirname, '../.github/workflows/testing.yaml'),
   'utf8',
 )) as WorkflowConfig;
+
 const betaWorkflow = load(readFileSync(
   resolve(__dirname, '../.github/workflows/buildAndDeployBeta.yml'),
   'utf8',

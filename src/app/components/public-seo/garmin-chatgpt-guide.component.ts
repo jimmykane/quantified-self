@@ -29,6 +29,7 @@ export class GarminChatgptGuideComponent {
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (!(event instanceof Scroll) || !event.anchor) return;
       const target = host.ownerDocument.getElementById(event.anchor);
+
       if (target && host.contains(target)) {
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: 'start' });

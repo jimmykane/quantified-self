@@ -32,6 +32,7 @@ function expectFirebaseAppFactoryRunsBeforeFeatureFactory(
     providers: [
       provideFirebaseApp(() => {
         callOrder.push('app');
+
         return initializeApp(TEST_FIREBASE_CONFIG);
       }),
       provideFeature(() => {

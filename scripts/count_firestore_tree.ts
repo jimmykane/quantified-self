@@ -3,6 +3,7 @@ import * as path from 'path';
 
 // Initialize with your service account
 const serviceAccountPath = path.resolve(__dirname, '../quantified-self-io-firebase-adminsdk.json');
+
 try {
     const serviceAccount = require(serviceAccountPath);
     admin.initializeApp({
@@ -37,10 +38,12 @@ async function countCollection(collectionRef: admin.firestore.CollectionReferenc
 
             // Optimization: Process in chunks
             const chunkSize = 50;
+
             for (let i = 0; i < documents.length; i += chunkSize) {
                 const chunk = documents.slice(i, i + chunkSize);
                 await Promise.all(chunk.map(async (doc) => {
                     const subcollections = await doc.listCollections();
+
                     for (const subcol of subcollections) {
                         await countCollection(subcol, subcol.path);
                     }
@@ -62,6 +65,7 @@ async function start() {
         for (const col of rootCollections) {
             await countCollection(col, col.id);
         }
+
         console.log('Scan complete.');
     } catch (error) {
         console.error('Error in main scan:', error);

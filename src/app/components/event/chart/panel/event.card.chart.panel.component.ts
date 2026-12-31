@@ -95,13 +95,19 @@ import { buildSwimTimelineLanes, buildSwimTimelineSeries, SWIM_TIMELINE_LANE_HEI
   type SwimTimelineLane } from '../../../../helpers/event-swim-timeline.helper';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type ChartAction = Parameters<EChartsType['dispatchAction']>[0];
+
 type ChartRefreshMode = 'merge' | 'replace';
+
 type PanelSeriesModel = EventChartPanelModel['series'][number];
+
 type ChartLineSeriesOption = LineSeriesOption;
+
 type FullscreenHostElement = HTMLElement & {
   webkitRequestFullscreen?: () => Promise<void> | void;
 };
+
 type FullscreenCapableDocument = Document & {
   fullscreenEnabled?: boolean;
   fullscreenElement?: Element | null;
@@ -110,12 +116,14 @@ type FullscreenCapableDocument = Document & {
   webkitFullscreenElement?: Element | null;
   webkitExitFullscreen?: () => Promise<void> | void;
 };
+
 type TooltipFormatterParams = {
   value?: unknown;
   seriesId?: string;
   seriesName?: string;
   color?: string;
 };
+
 type PanelSeriesLegendItem = {
   key: string;
   label: string;
@@ -123,17 +131,20 @@ type PanelSeriesLegendItem = {
   lineStyle?: EventChartPanelSeries['lineStyle'];
   lineWidth?: number;
 };
+
 type GradeLegendItem = {
   key: string;
   label: string;
   color: string;
 };
+
 type EventChartGradeColorPiece = {
   label: string;
   color: string;
   gte?: number;
   lt?: number;
 };
+
 type AltitudeGradeLineGroup = {
   key: string;
   color: string;
@@ -142,30 +153,36 @@ type AltitudeGradeLineGroup = {
   lastRightIndex: number;
   segmentCount: number;
 };
+
 type AxisPointerEvent = {
   axesInfo?: Array<{
     value?: number | string;
   }>;
 };
+
 type BrushAreaPayload = {
   coordRange?: [number, number] | number[];
   coordRanges?: Array<[number, number] | number[]>;
 };
+
 type BrushEventParams = {
   $from?: string;
   areas?: BrushAreaPayload[];
 };
+
 type TooltipResolvedPoint = {
   panel: EventChartPanelModel;
   series: PanelSeriesModel;
   point: EventChartPoint;
   index: number;
 };
+
 type PanelBrushTouchInteraction = {
   kind: 'panelSelect' | 'panelZoom';
   startValue: number;
   lastRange: EventChartRange | null;
 };
+
 type PanelPanTouchInteraction = {
   kind: 'panelPan';
   domain: EventChartRange;
@@ -174,7 +191,9 @@ type PanelPanTouchInteraction = {
   startClientX: number;
   lastRange: EventChartRange;
 };
+
 type ZoomBarTouchDragMode = 'start' | 'end' | 'pan';
+
 type ZoomBarTouchInteraction = {
   kind: 'zoomBar';
   dragMode: ZoomBarTouchDragMode;
@@ -183,7 +202,9 @@ type ZoomBarTouchInteraction = {
   startValue: number;
   lastRange: EventChartRange;
 };
+
 type EventChartTouchInteraction = PanelBrushTouchInteraction | PanelPanTouchInteraction | ZoomBarTouchInteraction;
+
 type PanelPinchInteraction = {
   domain: EventChartRange;
   initialRange: EventChartRange;
@@ -194,6 +215,7 @@ type PanelPinchInteraction = {
 
 const PROGRESSIVE_THRESHOLD = 6000;
 const PROGRESSIVE_STEP = 900;
+
 const EVENT_CHART_ALTITUDE_GRADE_COLORS = {
   downhill: '#1E88E5',
   easy: '#43A047',
@@ -202,6 +224,7 @@ const EVENT_CHART_ALTITUDE_GRADE_COLORS = {
   steep: '#B71C1C',
   verySteep: '#7F1D1D',
 } as const;
+
 const EVENT_CHART_ALTITUDE_GRADE_COLOR_PIECES: EventChartGradeColorPiece[] = [
   { label: 'Downhill', color: EVENT_CHART_ALTITUDE_GRADE_COLORS.downhill, lt: 0 },
   { label: '0-3%', color: EVENT_CHART_ALTITUDE_GRADE_COLORS.easy, gte: 0, lt: 3 },
@@ -210,6 +233,7 @@ const EVENT_CHART_ALTITUDE_GRADE_COLOR_PIECES: EventChartGradeColorPiece[] = [
   { label: '9-12%', color: EVENT_CHART_ALTITUDE_GRADE_COLORS.steep, gte: 9, lt: 12 },
   { label: '12%+', color: EVENT_CHART_ALTITUDE_GRADE_COLORS.verySteep, gte: 12 },
 ];
+
 const DATA_ZOOM_THROTTLE_MS = 60;
 const FORMATTED_VALUE_CACHE_LIMIT = 600;
 const TOOLTIP_VIEWPORT_THRESHOLD = 0.1;
@@ -223,6 +247,7 @@ const ZOOM_BAR_SLIDER_HEIGHT = 24;
 const ZOOM_BAR_HANDLE_SIZE = 24;
 const ZOOM_BAR_TOUCH_HANDLE_HIT_RADIUS = 20;
 const ZOOM_BAR_GRID_BOTTOM = Math.max(0, ZOOM_BAR_PANEL_HEIGHT - (ZOOM_BAR_SLIDER_TOP + ZOOM_BAR_SLIDER_HEIGHT));
+
 const NON_PRIMARY_MOUSE_GUARD_EVENT_TYPES = [
   'pointerdown',
   'pointerup',
@@ -232,6 +257,7 @@ const NON_PRIMARY_MOUSE_GUARD_EVENT_TYPES = [
   'auxclick',
   'contextmenu',
 ] as const;
+
 const SELECTION_BRUSH_SOURCE = 'event-chart-selection-sync';
 const SHARED_ZOOM_DATAZOOM_SOURCE = 'event-chart-zoom-sync';
 const BRUSH_ZOOM_DATAZOOM_SOURCE = 'event-chart-brush-zoom';
@@ -365,6 +391,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private destroyed = false;
   private readonly axisPointerCursorHandler = (params: AxisPointerEvent) => {
     const value = Number(params?.axesInfo?.[0]?.value);
+
     if (Number.isFinite(value)) {
       this.cursorPositionChange.emit(value);
     }
@@ -386,21 +413,26 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     if (event.type === 'contextmenu') {
       event.preventDefault();
       event.stopPropagation();
+
       if (typeof (event as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation === 'function') {
         (event as Event & { stopImmediatePropagation: () => void }).stopImmediatePropagation();
       }
+
       if (this.chartExportActions) {
         void this.chartExportActions.copy();
       } else {
         void this.copyPanelImageToClipboard();
       }
+
       return;
     }
 
     if (this.shouldPreventDefaultForNonPrimaryMouseButtonEvent(event)) {
       event.preventDefault();
     }
+
     event.stopPropagation();
+
     if (typeof (event as Event & { stopImmediatePropagation?: () => void }).stopImmediatePropagation === 'function') {
       (event as Event & { stopImmediatePropagation: () => void }).stopImmediatePropagation();
     }
@@ -454,12 +486,15 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const primaryStrokeWidth = this.resolveSeriesStrokeWidth();
+
     const legendItems = this.buildSeriesLegendItems(this.panel, {
       scope: 'primary',
       includeMetricName: false,
       lineWidth: primaryStrokeWidth,
     });
+
     const overlayPanel = this.getActiveOverlayPanel();
+
     if (!overlayPanel) {
       return legendItems;
     }
@@ -489,6 +524,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const series = this.panel.series.find(candidate => candidate.zoneColorPieces?.length);
+
     return (series?.zoneColorPieces || []).map((piece) => ({
       key: piece.zone,
       label: piece.zone,
@@ -507,11 +543,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const legendItems: PanelSeriesLegendItem[] = [];
     const seenKeys = new Set<string>();
     const metricLabel = `${panel.displayName || ''}`.trim();
+
     for (let index = 0; index < panel.series.length; index += 1) {
       const series = panel.series[index];
       const activityID = `${series.activityID || ''}`.trim();
       const activityLabel = `${series.activityName || 'Activity'}`.trim() || 'Activity';
       const activityKey = activityID || activityLabel;
+
       if (seenKeys.has(activityKey)) {
         continue;
       }
@@ -527,6 +565,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         lineWidth: options.lineWidth,
       });
     }
+
     return legendItems;
   }
 
@@ -537,6 +576,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const documentRef = this.getFullscreenDocument();
     const panelElement = this.panelRoot?.nativeElement as FullscreenHostElement | undefined;
+
     return !!panelElement && (
       typeof panelElement.requestFullscreen === 'function'
       || typeof panelElement.webkitRequestFullscreen === 'function'
@@ -567,6 +607,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const selectedOption = this.overlayOptions.find((option) => option.dataType === this.selectedOverlayDataType);
+
     if (selectedOption) {
       return `Overlay: ${selectedOption.label}`;
     }
@@ -576,6 +617,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   public get selectedRangeStartLabel(): string {
     const normalizedRange = this.getActiveSelectionRange();
+
     if (!normalizedRange) {
       return '';
     }
@@ -589,6 +631,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   public get selectedRangeEndLabel(): string {
     const normalizedRange = this.getActiveSelectionRange();
+
     if (!normalizedRange) {
       return '';
     }
@@ -602,11 +645,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   public get selectedRangeSpanLabel(): string {
     const normalizedRange = this.getActiveSelectionRange();
+
     if (!normalizedRange) {
       return '';
     }
 
     const span = normalizedRange.end - normalizedRange.start;
+
     if (!Number.isFinite(span) || span < 0) {
       return '';
     }
@@ -625,20 +670,24 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   async ngAfterViewInit(): Promise<void> {
     await this.chartHost.init(this.chartDiv?.nativeElement, resolveEChartsThemeName(this.darkTheme));
+
     if (this.destroyed) {
       return;
     }
 
     this.bindTouchGestureController();
+
     if (!this.previewMode) {
       this.bindFullscreenEvents();
       this.syncFullscreenState();
       this.bindWheelPassThrough();
       this.bindNonPrimaryMouseButtonGuard();
     }
+
     if (this.interactionsEnabled) {
       this.bindChartEvents();
     }
+
     this.queueChartRefresh('ngAfterViewInit');
   }
 
@@ -646,20 +695,24 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     if (changes.panel) {
       this.powerViews = new WeakMap();
       const previous = changes.panel.previousValue as EventChartPanelModel | null;
+
       if (previous?.dataType !== this.panel?.dataType
         || previous?.series.map(series => series.id).join('|') !== this.panel?.series.map(series => series.id).join('|')) {
         this.powerView.set('raw');
       }
     }
+
     if (!this.chartHost.getChart()) {
       return;
     }
 
     if (changes.zoomHistoryVersion) {
       this.clearMouseZoomGesture();
+
       if (this.touchInteraction?.kind === 'panelZoom') {
         this.cancelHorizontalTouchInteraction();
       }
+
       this.touchInteraction = null;
       this.pinchInteraction = null;
     }
@@ -703,6 +756,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       if (changes.userUnitSettings) {
         this.formattedValueCache.clear();
       }
+
       this.queueChartRefresh('ngOnChanges');
     }
 
@@ -721,11 +775,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const selectedRangeChanged = !!changes.selectedRange && !changes.selectedRange.firstChange;
     const sharedZoomRangeChanged = !!changes.sharedZoomRange && !changes.sharedZoomRange.firstChange;
     const xDomainChanged = !!changes.xDomain && !changes.xDomain.firstChange;
+
     if (previewRangeChanged || selectedRangeChanged || xDomainChanged) {
       this.applySharedSelectionRange();
+
       if (selectedRangeChanged || xDomainChanged || (ENABLE_LIVE_SELECTION_PREVIEW_STATS && previewRangeChanged)) {
         this.updateRangeStats(ENABLE_LIVE_SELECTION_PREVIEW_STATS ? this.getActiveSelectionRange() : this.selectedRange);
       }
+
       this.cdr.markForCheck();
     }
 
@@ -780,15 +837,19 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
         const previousChart = this.chartHost.getChart();
         await this.chartHost.init(this.chartDiv?.nativeElement, resolveEChartsThemeName(this.darkTheme));
+
         if (this.destroyed) {
           return;
         }
+
         this.resetInstanceBindingsIfChartChanged(previousChart);
 
         if (this.interactionsEnabled) {
           this.bindChartEvents();
         }
+
         this.refreshChart();
+
         if (this.interactionsEnabled) {
           this.syncViewportObserver();
         }
@@ -813,6 +874,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private refreshChart(mode: ChartRefreshMode = 'merge'): void {
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -827,12 +889,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       this.seriesByID.clear();
       this.renderedZoneColoredSeriesKey = '[]';
       this.rangeStats = [];
+
       if (this.showZoomBar) {
         this.chartHost.setOption(this.buildZoomBarOnlyOption(), { notMerge: true, lazyUpdate: true });
         this.syncAxisPointerCursorEmitBinding();
         this.applyStoredZoomRange();
         this.chartHost.scheduleResize();
         this.cdr.markForCheck();
+
         return;
       }
 
@@ -843,6 +907,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         yAxis: [],
         series: []
       }, { notMerge: true, lazyUpdate: true });
+
       return;
     }
 
@@ -858,13 +923,16 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         yAxis: [],
         series: []
       }, { notMerge: true, lazyUpdate: true });
+
       return;
     }
 
     this.seriesByID = new Map(this.panel.series.map((series) => [series.id, series]));
+
     const zoneColoredSeriesKey = JSON.stringify(this.panel.series
       .filter(series => series.zoneColorPieces?.length)
       .map(series => series.id));
+
     // Merging retains removed visual maps and explicit line colors. Replace the
     // option when zone coloring changes, then restore the shared zoom/selection.
     const replaceOption = mode === 'replace' || zoneColoredSeriesKey !== this.renderedZoneColoredSeriesKey;
@@ -887,14 +955,19 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   readonly captureChartForExport = (): ChartExportSnapshot | null => {
     const panel = this.panel;
+
     if (!panel?.series.length || !this.chartHost.getChart()) return null;
 
     const range = this.getActiveSelectionRange();
     const details: string[] = [];
+
     if (this.powerIs3s) details.push('3s average');
+
     if (this.swimTimelineLanes().length) details.push('Swim and rest timeline · Gaps: unavailable');
+
     if (range) {
       details.push([this.selectedRangeStartLabel, this.selectedRangeEndLabel].join(' → '));
+
       if (this.hasCommittedSelection) {
         for (const stat of this.rangeStats) {
           const values = stat.entries.map(entry => `${entry.label} ${entry.value}`).join(' · ');
@@ -936,32 +1009,41 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     // Native clipping retains connected endpoints through narrow zooms.
     // Each series still supplies its own real gap separators.
     const shareOverlayYAxis = canShareEventPanelYAxis(panel, overlayPanel);
+
     const primaryYAxisPanel = shareOverlayYAxis && overlayPanel
       ? this.buildSharedYAxisPanel(this.powerYAxisPanel(panel), overlayPanel)
       : this.powerYAxisPanel(panel);
+
     const yAxisConfig = buildEventPanelYAxisConfig({
       panel: primaryYAxisPanel,
       visibleRange,
     });
+
     const overlayYAxisConfig = overlayPanel && !shareOverlayYAxis
       ? buildEventPanelYAxisConfig({
         panel: overlayPanel,
         visibleRange,
       })
       : null;
+
     const seriesStrokeWidth = this.resolveSeriesStrokeWidth();
     const resolvedFillOpacity = Number(this.fillOpacity);
+
     const seriesFillOpacity = Number.isFinite(resolvedFillOpacity)
       ? Math.min(1, Math.max(0, resolvedFillOpacity))
       : AppUserUtilities.getDefaultChartFillOpacity();
+
     const primaryAreaFillOrigin: 'start' | 'end' = this.areaFillOrigin === 'auto'
       ? (yAxisConfig.inverse ? 'end' : 'start')
       : this.areaFillOrigin;
+
     const tooltipSurfaceConfig = this.buildTooltipSurfaceConfig();
     const tooltipTriggerOn = resolveEChartsTooltipTriggerOn(hoverTooltipEnabled && interactionEnabled, isMobile);
     const activityIDs = new Set(panel.series.map(series => series.activityID));
+
     const swimTimelineLanes = this.showSwimLengths && this.xAxisType !== XAxisTypes.Distance
       ? buildSwimTimelineLanes(this.swimLengthMarkers.filter(marker => activityIDs.has(marker.activityID)), this.darkTheme) : [];
+
     if (!exporting) this.swimTimelineLanes.set(swimTimelineLanes);
     const timelineHeight = swimTimelineLanes.length * SWIM_TIMELINE_LANE_HEIGHT;
 
@@ -975,6 +1057,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
           seriesFillOpacity,
           primaryAreaFillOrigin
         ));
+
         return;
       }
 
@@ -1024,6 +1107,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       if (useZoneColors) {
         seriesVisualMaps.push(this.buildZoneVisualMapOption(series, seriesIndex));
       }
+
       if (this.powerIs3s) seriesOptions.push(this.powerWhiskers(series, visibleRange, exporting ? CHART_EXPORT_PLOT_WIDTH : undefined));
     });
 
@@ -1055,6 +1139,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       showSplitLine: true,
       axisLabelMargin: isMobile ? 8 : 10,
     });
+
     const yAxisOption = overlayPanel && overlayYAxisConfig
       ? [
         primaryYAxisOption,
@@ -1197,15 +1282,18 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private powerProjection(series: EventChartPanelSeries): EventPowerDisplayProjection {
     let projection = this.powerViews.get(series);
+
     if (!projection) {
       projection = buildEventPowerDisplay(series);
       this.powerViews.set(series, projection);
     }
+
     return projection;
   }
 
   private powerYAxisPanel(panel: EventChartPanelModel): EventChartPanelModel {
     if (!this.powerIs3s) return panel;
+
     return {
       ...panel,
       series: [
@@ -1226,6 +1314,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     width ??= this.chartHost.getChart()?.getWidth?.() || this.chartDiv?.nativeElement?.clientWidth || 360;
     const points = buildEventPowerWhiskers(series, this.powerProjection(series), range, Math.max(1, width - 64));
     const color = this.showActivityNamesInTooltip ? series.color : buildEventEChartsVisualTokens(this.darkTheme, this.isMobile).textColor;
+
     return buildEventPowerWhiskerOption(series.id, points, color);
   }
 
@@ -1259,6 +1348,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   ): Record<string, unknown> {
     const includeTickUnit = hasEventChartValueDependentUnit(panel.dataType);
     const unitSettings = this.userUnitSettings;
+
     return {
       type: 'value',
       position: options.position,
@@ -1295,6 +1385,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private resolveSeriesStrokeWidth(): number {
     const resolvedStrokeWidth = Number(this.strokeWidth);
+
     return Number.isFinite(resolvedStrokeWidth) && resolvedStrokeWidth > 0
       ? resolvedStrokeWidth
       : AppUserUtilities.getDefaultChartStrokeWidth();
@@ -1310,6 +1401,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     yAxisIndex = 1
   ): ChartLineSeriesOption[] {
     const overlayStrokeWidth = this.resolveOverlayStrokeWidth(primaryStrokeWidth);
+
     return overlayPanel.series.map((series) => ({
       id: `overlay::${series.id}`,
       name: series.activityName,
@@ -1349,12 +1441,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     areaFillOrigin: 'start' | 'end'
   ): ChartLineSeriesOption[] {
     const pointCount = getEventChartSeriesPointCount(series);
+
     if (pointCount < 2) {
       return [];
     }
 
     const groups = this.buildAltitudeGradeLineGroups(series);
     const progressive = pointCount >= PROGRESSIVE_THRESHOLD ? PROGRESSIVE_STEP : 0;
+
     return groups
       .filter((group) => group.segmentCount > 0)
       .map((group) => ({
@@ -1398,18 +1492,22 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       piece.color,
       piece
     ));
+
     const ungradedGroupIndex = groups.length;
     groups.push(this.createAltitudeGradeLineGroup('ungraded', series.color, null));
 
     const pointCount = getEventChartSeriesPointCount(series);
     let leftIndex = 0;
     let leftPoint = getEventChartSeriesPoint(series, leftIndex);
+
     for (let pointIndex = 1; pointIndex < pointCount; pointIndex += 1) {
       const rightPoint = getEventChartSeriesPoint(series, pointIndex);
+
       // Empty grid rows are not measurements. Skip them only for activity
       // readings; route/derived rows retain their explicit gaps.
       if (rightPoint && Number.isFinite(rightPoint.x) && rightPoint.y === null
         && getEventChartLineGapPolicy(series) === 'recorded-time') continue;
+
       if (!this.isRenderableSegmentPoint(leftPoint) || !this.isRenderableSegmentPoint(rightPoint)
         || !canConnectEventChartPoints(series, leftIndex, pointIndex)) {
         leftIndex = pointIndex;
@@ -1418,9 +1516,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       }
 
       const gradeValue = getEventChartSeriesGradeColorValue(series, pointIndex);
+
       const gradeGroupIndex = typeof gradeValue === 'number'
         ? groups.findIndex((group) => group.piece && this.isValueInsideGradeColorPiece(gradeValue, group.piece))
         : -1;
+
       const group = groups[gradeGroupIndex >= 0 ? gradeGroupIndex : ungradedGroupIndex];
       this.appendAltitudeGradeSegment(group, leftIndex, pointIndex, leftPoint, rightPoint);
       leftIndex = pointIndex;
@@ -1509,6 +1609,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private buildWatermarkGraphic(chartStyle: ReturnType<typeof buildEventEChartsVisualTokens>, topOffset = 0): Record<string, unknown>[] {
     const waterMarkText = `${this.waterMark || ''}`.trim();
+
     if (!waterMarkText || this.showZoomBar) {
       return [];
     }
@@ -1535,7 +1636,9 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const visibleLapMarkers = this.showLaps
       ? this.lapMarkers.filter((marker) => this.shouldDisplayLapMarker(marker))
       : [];
+
     const visibleSwimLengthMarkers = this.showSwimLengths ? this.swimLengthMarkers : [];
+
     const visibleMarkers = [...visibleLapMarkers, ...visibleSwimLengthMarkers]
       .sort((left, right) => left.xValue - right.xValue);
 
@@ -1566,6 +1669,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private buildMarkerLineStyle(marker: EventChartTimelineMarker): Record<string, unknown> {
     const color = resolveDeviceChartColor(marker.color, this.darkTheme);
+
     if (marker.markerType === 'swimLength') {
       return {
         color,
@@ -1606,6 +1710,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private bindChartEvents(): void {
     const chart = this.chartHost.getChart();
+
     if (!this.interactionsEnabled || !chart || this.eventsBound || (!this.panel && !this.showZoomBar)) {
       return;
     }
@@ -1614,10 +1719,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       chart.on('mousemove', (params: ECElementEvent) => {
         if (params?.componentType === 'series' && params.seriesId === SWIM_TIMELINE_SERIES_ID) {
           if (!this.isMobile) this.showLocalLapTooltip(params);
+
           return;
         }
+
         if (params?.componentType === 'markLine') {
           this.showLocalLapTooltip(params);
+
           return;
         }
 
@@ -1639,8 +1747,10 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       if (this.panel) {
         this.scheduleCanonicalAxisScaleUpdate();
       }
+
       if (!this.applyingSharedZoomRange) {
         const range = this.emitVisibleZoomRange();
+
         if (!params?.$from && this.mouseZoomGesture) {
           this.mouseZoomGesture.lastRange = range;
         }
@@ -1704,6 +1814,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private syncViewportObserver(): void {
     const chart = this.chartHost.getChart();
     const container = this.chartDiv?.nativeElement;
+
     if (!chart || !container) {
       return;
     }
@@ -1715,6 +1826,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         || !this.zoomSyncVisibleForViewport;
 
       this.teardownViewportObserver();
+
       if (shouldRestoreViewportState) {
         this.viewportVisible = true;
         this.applyTooltipVisibilityForViewport(true);
@@ -1722,6 +1834,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         this.applyZoomSyncVisibilityForViewport(true);
         this.applyViewportAnimationMode(true);
       }
+
       return;
     }
 
@@ -1731,6 +1844,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       this.applyZoomBarVisibilityForViewport(true);
       this.applyZoomSyncVisibilityForViewport(true);
       this.applyViewportAnimationMode(true);
+
       return;
     }
 
@@ -1775,19 +1889,23 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const primaryEntry = entries[0];
     const isVisible = primaryEntry.isIntersecting;
+
     if (this.viewportVisible === isVisible) {
       return;
     }
 
     this.viewportVisible = isVisible;
     this.applyViewportAnimationMode(isVisible);
+
     if (this.showZoomBar) {
       this.applyZoomBarVisibilityForViewport(isVisible);
+
       return;
     }
 
     this.applyZoomSyncVisibilityForViewport(isVisible);
     this.applyTooltipVisibilityForViewport(isVisible);
+
     if (isVisible) {
       this.applyStoredZoomRange();
     }
@@ -1795,11 +1913,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private resolveViewportObserverRoot(container: HTMLElement): Element | Document | null {
     let current: HTMLElement | null = container.parentElement;
+
     while (current) {
       try {
         const computedStyle = getComputedStyle(current);
         const overflowY = `${computedStyle.overflowY || ''}`.toLowerCase();
         const overflow = `${computedStyle.overflow || ''}`.toLowerCase();
+
         if (
           overflowY === 'auto'
           || overflowY === 'scroll'
@@ -1813,6 +1933,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       } catch {
         // Ignore style lookup failures and keep walking up.
       }
+
       current = current.parentElement;
     }
 
@@ -1826,6 +1947,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     this.tooltipVisibleForViewport = isVisible;
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -1860,6 +1982,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     this.zoomBarVisibleForViewport = isVisible;
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -1885,6 +2008,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private hideTooltipBeforeStructuralRefresh(chart: EChartsType): void {
     this.activeMarkerTooltipKey = null;
+
     try {
       chart.dispatchAction({
         type: 'hideTip',
@@ -1897,6 +2021,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private applyViewportAnimationMode(isVisible: boolean): void {
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -1921,6 +2046,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const overviewLineColor = chartStyle.dataZoomOverviewLineColor;
     const overviewFillColor = chartStyle.dataZoomOverviewFillColor;
     const domain = this.getActiveDomain();
+
     const overviewData = this.zoomBarOverviewData.length > 0
       ? this.zoomBarOverviewData
       : [
@@ -2036,17 +2162,20 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private formatTooltip(params: TooltipFormatterParams | TooltipFormatterParams[]): string {
     const tooltipParams = Array.isArray(params) ? params : [params];
+
     if (!this.panel || tooltipParams.length === 0) {
       return '';
     }
 
     const xValue = this.getTooltipXAxisValue(tooltipParams);
+
     if (!Number.isFinite(xValue)) {
       return '';
     }
 
     // Context retained for clipped lines must not become an offscreen tooltip.
     const visibleRange = this.getVisibleXAxisRange();
+
     if (xValue < visibleRange.start || xValue > visibleRange.end) {
       return '';
     }
@@ -2056,15 +2185,18 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       this.xAxisType,
       { includeDateForTime: this.showDateOnTimeAxis, unitSettings: this.userUnitSettings }
     );
+
     const tooltipLines: string[] = [];
     const resolvedPoints = this.resolveTooltipPointsAtX(xValue, visibleRange);
     const hasOverlay = !!this.getActiveOverlayPanel();
+
     for (let index = 0; index < resolvedPoints.length; index += 1) {
       const resolvedPoint = resolvedPoints[index];
       const formatted = this.formatDataValue(resolvedPoint.series.streamType || '', resolvedPoint.point.y as number);
       const label = this.buildTooltipRowLabel(resolvedPoint, hasOverlay);
       const markerColor = this.resolveSeriesPointColor(resolvedPoint.series, resolvedPoint.point.y, resolvedPoint.index);
       const gradeLabel = this.buildTooltipGradeLabel(resolvedPoint.series, resolvedPoint.index);
+
       if (this.powerIs3s && resolvedPoint.panel === this.panel) {
         const average = this.powerProjection(resolvedPoint.series).lineValues[resolvedPoint.index * 2 + 1];
         const formattedAverage = Number.isFinite(average) ? this.formatDataValue(resolvedPoint.series.streamType, average) : '—';
@@ -2072,6 +2204,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         tooltipLines.push(`<div>${label ? `${label} · ` : ''}Recorded: ${formatted}</div>`);
         continue;
       }
+
       tooltipLines.push(
         `<div><span style="display:inline-block;margin-right:6px;border-radius:50%;width:8px;height:8px;background:${markerColor};"></span>${label ? `${label}: ` : ''}${formatted}${gradeLabel}</div>`
       );
@@ -2104,20 +2237,24 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const gradeValue = getEventChartSeriesGradeColorValue(series, pointIndex);
+
     if (typeof gradeValue !== 'number' || !Number.isFinite(gradeValue)) {
       return '';
     }
 
     const formattedGrade = this.formatDataValue(series.gradeColorSourceType || 'Grade', gradeValue);
+
     return ` <span style="opacity:0.72;">· Grade ${formattedGrade}</span>`;
   }
 
   private resolveSeriesPointColor(series: PanelSeriesModel, value: number | null, pointIndex?: number): string {
     if (this.isAltitudeGradeColorSeries(series) && typeof pointIndex === 'number') {
       const gradeValue = getEventChartSeriesGradeColorValue(series, pointIndex);
+
       const gradePiece = typeof gradeValue === 'number'
         ? EVENT_CHART_ALTITUDE_GRADE_COLOR_PIECES.find((piece) => this.isValueInsideGradeColorPiece(gradeValue, piece))
         : null;
+
       return gradePiece?.color || series.color;
     }
 
@@ -2126,6 +2263,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const zonePiece = series.zoneColorPieces.find((piece) => this.isValueInsideZoneColorPiece(value, piece));
+
     return zonePiece?.color || series.color;
   }
 
@@ -2157,6 +2295,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     for (let index = 0; index < params.length; index += 1) {
       const point = params[index];
       const value = point?.value;
+
       if (this.isSeriesTupleValue(value) && Number.isFinite(Number(value[0]))) {
         return Number(value[0]);
       }
@@ -2179,20 +2318,25 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const pixelTolerance = this.getTooltipMaxXDistance(visibleRange);
+
     const panels = [
       this.panel,
       this.getActiveOverlayPanel(),
     ].filter((panel): panel is EventChartPanelModel => !!panel);
+
     const resolvedPoints: TooltipResolvedPoint[] = [];
 
     for (let panelIndex = 0; panelIndex < panels.length; panelIndex += 1) {
       const panel = panels[panelIndex];
+
       for (let seriesIndex = 0; seriesIndex < panel.series.length; seriesIndex += 1) {
         const series = panel.series[seriesIndex];
         const nearestPoint = this.findNearestTooltipPoint(series, xValue);
+
         if (!nearestPoint || typeof nearestPoint.point.y !== 'number' || !Number.isFinite(nearestPoint.point.y)) {
           continue;
         }
+
         // Line clipping retains context points, including in overlays/comparisons.
         // They may draw a segment through the view but are not visible readings.
         if (nearestPoint.point.x < visibleRange.start || nearestPoint.point.x > visibleRange.end) {
@@ -2200,6 +2344,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         }
 
         const maxAcceptedDistance = this.getTooltipAcceptedXDistance(series, nearestPoint.index, pixelTolerance);
+
         if (nearestPoint.distance > maxAcceptedDistance) {
           continue;
         }
@@ -2218,12 +2363,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private getTooltipMaxXDistance(visibleRange: EventChartRange): number {
     const span = Math.max(0, visibleRange.end - visibleRange.start);
+
     if (!Number.isFinite(span) || span <= 0) {
       return 0;
     }
 
     const chartWidth = this.chartDiv?.nativeElement?.clientWidth || 360;
     const hoverTolerancePixels = this.isMobile ? 24 : 18;
+
     return (span / Math.max(chartWidth, 1)) * hoverTolerancePixels;
   }
 
@@ -2232,11 +2379,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     xValue: number
   ): { point: EventChartPoint; distance: number; index: number } | null {
     const pointCount = getEventChartSeriesPointCount(series);
+
     if (!pointCount || !Number.isFinite(xValue)) {
       return null;
     }
 
     const exactIndex = findFirstEventChartSeriesPointAtOrAfter(series, xValue);
+
     if (exactIndex < pointCount && getEventChartSeriesX(series, exactIndex) === xValue) {
       return {
         point: getEventChartSeriesPoint(series, exactIndex) as EventChartPoint,
@@ -2247,10 +2396,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const lowerIndex = Math.max(0, exactIndex - 1);
     const upperIndex = Math.min(pointCount - 1, exactIndex);
+
     const candidates = [
       { point: getEventChartSeriesPoint(series, lowerIndex), index: lowerIndex },
       { point: getEventChartSeriesPoint(series, upperIndex), index: upperIndex }
     ].filter((candidate): candidate is { point: EventChartPoint; index: number } => !!candidate.point && Number.isFinite(candidate.point.x));
+
     if (!candidates.length) {
       return null;
     }
@@ -2261,6 +2412,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     for (let index = 1; index < candidates.length; index += 1) {
       const candidate = candidates[index];
       const candidateDistance = Math.abs(candidate.point.x - xValue);
+
       if (candidateDistance < nearestDistance) {
         nearestCandidate = candidate;
         nearestDistance = candidateDistance;
@@ -2281,11 +2433,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   ): number {
     const localSpacingBound = this.getTooltipLocalSpacingBound(series, pointIndex);
     const hardCap = this.getTooltipHardDistanceCap();
+
     return Math.min(pixelTolerance, localSpacingBound, hardCap);
   }
 
   private getTooltipLocalSpacingBound(series: EventChartPanelSeries, pointIndex: number): number {
     const point = getEventChartSeriesPoint(series, pointIndex);
+
     if (!point || !Number.isFinite(point.x)) {
       return 0;
     }
@@ -2293,6 +2447,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const pointCount = getEventChartSeriesPointCount(series);
     const previousPoint = pointIndex > 0 ? getEventChartSeriesPoint(series, pointIndex - 1) : null;
     const nextPoint = pointIndex < pointCount - 1 ? getEventChartSeriesPoint(series, pointIndex + 1) : null;
+
     const neighborDistances = [
       previousPoint && Number.isFinite(previousPoint.x) ? Math.abs(point.x - previousPoint.x) : Number.NaN,
       nextPoint && Number.isFinite(nextPoint.x) ? Math.abs(nextPoint.x - point.x) : Number.NaN,
@@ -2319,6 +2474,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private formatLapMarkerTooltip(params: any): string {
     const marker = params?.data as EventChartTimelineMarker | undefined;
+
     if (!marker && !params) {
       return '';
     }
@@ -2326,15 +2482,18 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const fallbackTitle = marker?.markerType === 'swimLength'
       ? `Length ${marker.swimLengthIndex || ''}`
       : (marker?.markerType === 'lap' ? `Lap ${marker.lapNumber || ''}` : '');
+
     const markerTitle = `${marker?.tooltipTitle || params?.name || marker?.label || fallbackTitle}`.trim();
     const lines = [`<div style="font-weight:600;margin-bottom:4px;">${markerTitle}</div>`];
     const detailRows = Array.isArray(marker?.tooltipDetails) ? marker.tooltipDetails : [];
 
     for (let index = 0; index < detailRows.length; index += 1) {
       const row = detailRows[index];
+
       if (!row?.label || !row?.value) {
         continue;
       }
+
       lines.push(`<div>${row.label}: ${row.value}</div>`);
     }
 
@@ -2344,6 +2503,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private showLocalLapTooltip(params: ECElementEvent): void {
     if (!this.isHoverTooltipEnabled()) {
       this.hideLocalLapTooltip();
+
       return;
     }
 
@@ -2351,6 +2511,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const marker = params?.data as EventChartTimelineMarker | undefined;
     const offsetX = Number(params?.event?.offsetX);
     const offsetY = Number(params?.event?.offsetY);
+
     if (!chart || !marker || !Number.isFinite(offsetX) || !Number.isFinite(offsetY)) {
       return;
     }
@@ -2393,6 +2554,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const chart = this.chartHost.getChart();
     this.activeMarkerTooltipKey = null;
+
     if (!chart) {
       return;
     }
@@ -2407,11 +2569,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private hideTooltipForFullscreenTransition(chart: EChartsType): void {
     this.activeMarkerTooltipKey = null;
+
     try {
       const hideTipAction: ChartAction = {
         type: 'hideTip',
         escapeConnect: true,
       };
+
       chart.dispatchAction(hideTipAction);
     } catch (error) {
       this.logger.warn('[EventCardChartPanelComponent] Failed to hide tooltip during fullscreen transition', error);
@@ -2435,6 +2599,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -2443,19 +2608,23 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const visibleRange = this.getVisibleXAxisRange();
     const overlayPanel = this.getActiveOverlayPanel();
     const shareOverlayYAxis = canShareEventPanelYAxis(this.panel, overlayPanel);
+
     const primaryYAxisPanel = shareOverlayYAxis && overlayPanel
       ? this.buildSharedYAxisPanel(this.powerYAxisPanel(this.panel), overlayPanel)
       : this.powerYAxisPanel(this.panel);
+
     const yAxisConfig = buildEventPanelYAxisConfig({
       panel: primaryYAxisPanel,
       visibleRange,
     });
+
     const overlayYAxisConfig = overlayPanel && !shareOverlayYAxis
       ? buildEventPanelYAxisConfig({
         panel: overlayPanel,
         visibleRange,
       })
       : null;
+
     const yAxisUpdate = overlayPanel && overlayYAxisConfig
       ? [
         {
@@ -2481,6 +2650,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const seriesUpdates: Array<ChartLineSeriesOption | CustomSeriesOption> = this.powerIs3s
       ? this.panel.series.map(series => this.powerWhiskers(series, visibleRange))
       : [];
+
     this.chartHost.setOption({
       ...(scaleOptions ? { xAxis: scaleOptions } : {}),
       yAxis: yAxisUpdate,
@@ -2498,12 +2668,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
 
     const selectModeActive = this.cursorBehaviour === ChartCursorBehaviours.SelectX;
     const interactionEnabled = this.interactionsEnabled;
+
     if (!selectModeActive) {
       this.updateSelectionBrushState(false);
     }
@@ -2565,6 +2737,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const currentRange = this.getActiveSelectionRange();
+
     if (
       currentRange?.start === nextRange?.start
       && currentRange?.end === nextRange?.end
@@ -2586,9 +2759,11 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const nextRange = this.extractBrushRange(params);
     this.updateSelectionBrushState(false);
+
     if (this.cursorBehaviour === ChartCursorBehaviours.SelectX) {
       this.previewRangeChange.emit(nextRange);
       this.selectedRangeChange.emit(nextRange);
+
       return;
     }
 
@@ -2599,6 +2774,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     if (nextRange) {
       this.previewRangeChange.emit(nextRange);
     }
+
     const previousRange = this.mouseZoomGesture ? this.mouseZoomGesture.initialRange : this.lastKnownVisibleZoomRange;
     this.finishBrushZoom(nextRange, previousRange);
   }
@@ -2606,6 +2782,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private finishBrushZoom(nextRange: EventChartRange | null, previousRange: EventChartRange | null): void {
     this.clearSelectionOverlay();
     const chart = this.chartHost.getChart();
+
     if (!chart || !nextRange || nextRange.end <= nextRange.start) {
       return;
     }
@@ -2614,6 +2791,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     this.clearMouseZoomGesture();
     const range = this.normalizeZoomRange(nextRange);
     this.zoomRangeChange.emit(range);
+
     const dataZoomAction: ChartAction = {
       type: 'dataZoom',
       startValue: nextRange.start,
@@ -2628,12 +2806,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private applySharedSelectionRange(): void {
     if (this.showZoomBar) {
       this.clearSelectionOverlay();
+
       return;
     }
 
     const chart = this.chartHost.getChart();
     const domain = this.getActiveDomain();
     const activeRange = this.getActiveSelectionRange();
+
     if (!chart) {
       return;
     }
@@ -2643,6 +2823,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       : null;
 
     this.applyingSharedSelectionRange = true;
+
     try {
       const brushAction: ChartAction = {
         type: 'brush',
@@ -2659,6 +2840,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private updateRangeStats(range: EventChartRange | null): void {
     if (!this.panel || !this.panel.series.length) {
       this.rangeStats = [];
+
       return;
     }
 
@@ -2669,10 +2851,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       gainAndLossThreshold: this.gainAndLossThreshold,
       userUnitSettings: this.userUnitSettings,
     });
+
     const overlayPanel = this.getActiveOverlayPanel();
 
     if (!overlayPanel) {
       this.rangeStats = primaryStats;
+
       return;
     }
 
@@ -2692,6 +2876,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private prefixRangeStats(stats: EventPanelRangeStat[], metricLabel: string): EventPanelRangeStat[] {
     const normalizedMetricLabel = `${metricLabel || ''}`.trim();
+
     if (!normalizedMetricLabel) {
       return stats;
     }
@@ -2713,6 +2898,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       const stat = stats[index];
       const key = this.buildActivityStatKey(stat.activityID, stat.activityName);
       const existing = mergedByActivity.get(key);
+
       if (existing) {
         existing.entries = existing.entries.concat(stat.entries);
         continue;
@@ -2722,6 +2908,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         ...stat,
         entries: [...stat.entries],
       };
+
       mergedByActivity.set(key, nextStat);
       mergedStats.push(nextStat);
     }
@@ -2735,11 +2922,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private clearSelectionOverlay(): void {
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
 
     this.applyingSharedSelectionRange = true;
+
     try {
       const clearBrushAction: ChartAction = {
         type: 'brush',
@@ -2764,6 +2953,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private extractBrushRange(params: BrushEventParams): EventChartRange | null {
     const rawAreas = Array.isArray(params?.areas) ? params.areas : [];
     const firstArea = rawAreas[0];
+
     if (!firstArea) {
       return null;
     }
@@ -2773,11 +2963,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       : Array.isArray(firstArea.coordRanges?.[0])
         ? firstArea.coordRanges[0]
         : null;
+
     if (!coordRange || coordRange.length < 2) {
       return null;
     }
 
     const domain = this.getActiveDomain();
+
     return clampEventRange(
       {
         start: Number(coordRange[0]),
@@ -2800,11 +2992,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const cacheKey = `${streamType}|${includeUnit ? 1 : 0}|${value}|${JSON.stringify(unitSettings || {})}`;
     const cachedValue = this.formattedValueCache.get(cacheKey);
+
     if (cachedValue !== undefined) {
       return cachedValue;
     }
 
     let formattedValue: string;
+
     try {
       const unitAwareDisplay = unitSettings
         ? resolveUnitAwareDisplayFromValue(streamType, value, unitSettings, {
@@ -2812,6 +3006,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
           preferredType: streamType,
         })
         : null;
+
       if (unitAwareDisplay) {
         formattedValue = includeUnit
           ? unitAwareDisplay.text.replace(/\s+(?=\S+$)/, '')
@@ -2827,8 +3022,10 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     this.formattedValueCache.set(cacheKey, formattedValue);
+
     if (this.formattedValueCache.size > FORMATTED_VALUE_CACHE_LIMIT) {
       const oldestKey = this.formattedValueCache.keys().next().value as string | undefined;
+
       if (oldestKey) {
         this.formattedValueCache.delete(oldestKey);
       }
@@ -2839,6 +3036,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private bindWheelPassThrough(): void {
     const container = this.chartDiv?.nativeElement;
+
     if (!container || this.wheelPassThroughListener) {
       return;
     }
@@ -2847,20 +3045,24 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     this.wheelPassThroughListener = (event: Event) => {
       event.stopPropagation();
     };
+
     container.addEventListener('wheel', this.wheelPassThroughListener, { capture: true, passive: true });
   }
 
   private unbindWheelPassThrough(): void {
     const container = this.chartDiv?.nativeElement;
+
     if (!container || !this.wheelPassThroughListener) {
       return;
     }
+
     container.removeEventListener('wheel', this.wheelPassThroughListener, { capture: true });
     this.wheelPassThroughListener = null;
   }
 
   private bindNonPrimaryMouseButtonGuard(): void {
     const container = this.chartDiv?.nativeElement;
+
     if (!container || this.nonPrimaryMouseButtonGuardBound) {
       return;
     }
@@ -2868,11 +3070,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     for (const eventType of NON_PRIMARY_MOUSE_GUARD_EVENT_TYPES) {
       container.addEventListener(eventType, this.nonPrimaryMouseButtonGuard, { capture: true });
     }
+
     this.nonPrimaryMouseButtonGuardBound = true;
   }
 
   private unbindNonPrimaryMouseButtonGuard(): void {
     const container = this.chartDiv?.nativeElement;
+
     if (!container || !this.nonPrimaryMouseButtonGuardBound) {
       return;
     }
@@ -2880,6 +3084,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     for (const eventType of NON_PRIMARY_MOUSE_GUARD_EVENT_TYPES) {
       container.removeEventListener(eventType, this.nonPrimaryMouseButtonGuard, { capture: true });
     }
+
     this.nonPrimaryMouseButtonGuardBound = false;
   }
 
@@ -2903,10 +3108,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private syncFullscreenState(): void {
     const nextFullscreenState = this.isPanelFullscreen();
+
     if (nextFullscreenState === this.isFullscreen) {
       if (nextFullscreenState) {
         this.chartHost.scheduleResize();
       }
+
       return;
     }
 
@@ -2917,8 +3124,10 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private refreshChartForFullscreenState(): void {
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       this.queueChartRefresh('fullscreenchange');
+
       return;
     }
 
@@ -2930,11 +3139,13 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private isPanelFullscreen(): boolean {
     const fullscreenElement = this.getFullscreenElement();
+
     return !!fullscreenElement && fullscreenElement === this.panelRoot?.nativeElement;
   }
 
   private getFullscreenElement(): Element | null {
     const documentRef = this.getFullscreenDocument();
+
     return documentRef.fullscreenElement ?? documentRef.webkitFullscreenElement ?? null;
   }
 
@@ -2944,12 +3155,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private async enterFullscreen(): Promise<void> {
     const panelElement = this.panelRoot?.nativeElement as FullscreenHostElement | undefined;
+
     if (!panelElement) {
       return;
     }
 
     if (typeof panelElement.requestFullscreen === 'function') {
       await panelElement.requestFullscreen();
+
       return;
     }
 
@@ -2960,8 +3173,10 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private async exitFullscreen(): Promise<void> {
     const documentRef = this.getFullscreenDocument();
+
     if (typeof documentRef.exitFullscreen === 'function') {
       await documentRef.exitFullscreen();
+
       return;
     }
 
@@ -2981,6 +3196,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const panelMin = Number(this.panel?.minX);
     const panelMax = Number(this.panel?.maxX);
+
     if (Number.isFinite(panelMin) && Number.isFinite(panelMax) && panelMax > panelMin) {
       return {
         start: panelMin,
@@ -3002,14 +3218,17 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const startValue = Number(dataZoomOption?.startValue);
     const endValue = Number(dataZoomOption?.endValue);
+
     if (Number.isFinite(startValue) && Number.isFinite(endValue)) {
       return clampEventRange({ start: startValue, end: endValue }, domain.start, domain.end) || domain;
     }
 
     const startPercent = Number(dataZoomOption?.start);
     const endPercent = Number(dataZoomOption?.end);
+
     if (Number.isFinite(startPercent) && Number.isFinite(endPercent)) {
       const domainSpan = domain.end - domain.start;
+
       return clampEventRange({
         start: domain.start + (domainSpan * startPercent) / 100,
         end: domain.start + (domainSpan * endPercent) / 100,
@@ -3038,6 +3257,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     this.selectionBrushActive = isActive;
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -3064,12 +3284,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const normalizedRange = this.normalizeZoomRange(this.getVisibleXAxisRange());
     this.lastKnownVisibleZoomRange = normalizedRange;
     this.zoomRangeChange.emit(normalizedRange);
+
     return normalizedRange;
   }
 
   private finishMouseZoomGesture(): void {
     const gesture = this.mouseZoomGesture;
     this.clearMouseZoomGesture();
+
     if (gesture?.lastRange !== undefined) {
       this.emitZoomGestureEnd(gesture.initialRange, gesture.lastRange);
     }
@@ -3080,6 +3302,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       clearTimeout(this.mouseZoomEndTimer);
       this.mouseZoomEndTimer = null;
     }
+
     this.mouseZoomGesture = null;
   }
 
@@ -3087,6 +3310,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     if (this.destroyed || this.zoomHistoryVersion === null) return;
     const previous = this.normalizeZoomRange(previousRange);
     const current = this.normalizeZoomRange(range);
+
     if (!this.areRangesEqual(previous, current)) {
       this.zoomGestureEnd.emit({ previousRange: previous, range: current, version: this.zoomHistoryVersion });
     }
@@ -3095,6 +3319,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private normalizeZoomRange(range: EventChartRange | null): EventChartRange | null {
     const domain = this.getActiveDomain();
     const clampedRange = range ? clampEventRange(range, domain.start, domain.end) : null;
+
     if (!clampedRange) {
       return null;
     }
@@ -3128,17 +3353,21 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private applyStoredZoomRange(): void {
     const chart = this.chartHost.getChart();
+
     if (!chart || (!this.showZoomBar && !this.zoomSyncVisibleForViewport)) {
       return;
     }
 
     const normalizedRange = this.getStoredZoomRange();
     const currentRange = this.normalizeZoomRange(this.getVisibleXAxisRange());
+
     if (this.areRangesEqual(currentRange, normalizedRange)) {
       this.lastKnownVisibleZoomRange = currentRange;
+
       if (this.pendingFullscreenZoomRange !== undefined) {
         this.pendingFullscreenZoomRange = undefined;
       }
+
       return;
     }
 
@@ -3146,8 +3375,10 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const targetRange = normalizedRange ?? domain;
 
     this.applyingSharedZoomRange = true;
+
     try {
       this.lastKnownVisibleZoomRange = normalizedRange;
+
       const syncZoomAction: ChartAction = {
         type: 'dataZoom',
         startValue: targetRange.start,
@@ -3158,6 +3389,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       chart.dispatchAction(syncZoomAction);
     } finally {
       this.applyingSharedZoomRange = false;
+
       if (this.pendingFullscreenZoomRange !== undefined) {
         this.pendingFullscreenZoomRange = undefined;
       }
@@ -3170,6 +3402,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const packedLineValues = getEventChartSeriesPackedLineValues(series);
+
     if (packedLineValues) {
       return packedLineValues as unknown as ChartLineSeriesOption['data'];
     }
@@ -3190,6 +3423,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private cancelPendingFrame(_target: 'axisScale'): void {
     const handle = this.pendingAxisScaleFrame;
+
     if (handle === null) {
       return;
     }
@@ -3216,21 +3450,25 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private isNonPrimaryMouseButtonEvent(event: Event): boolean {
     const eventWithButton = event as Event & { button?: unknown };
     const button = Number(eventWithButton.button);
+
     return Number.isFinite(button) && button !== 0;
   }
 
   private shouldPreventDefaultForNonPrimaryMouseButtonEvent(event: Event): boolean {
     const eventWithButton = event as Event & { button?: unknown };
+
     return Number(eventWithButton.button) !== 2;
   }
 
   private async copyPanelImageToClipboard(): Promise<void> {
     const panelElement = this.panelRoot?.nativeElement;
+
     if (!panelElement || this.copyingPanelImage) {
       return;
     }
 
     this.copyingPanelImage = true;
+
     try {
       const panelWidth = Math.ceil(panelElement.getBoundingClientRect().width || panelElement.offsetWidth);
       const exportWidth = panelWidth + EVENT_CHART_IMAGE_EXPORT_PADDING_LEFT_PX + EVENT_CHART_IMAGE_EXPORT_PADDING_RIGHT_PX;
@@ -3254,6 +3492,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private bindTouchGestureController(): void {
     const element = this.chartDiv?.nativeElement;
+
     if (!element) {
       return;
     }
@@ -3265,12 +3504,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private startHorizontalTouchInteraction(gesture: EChartsHorizontalTouchGesture): void {
     this.touchInteraction = null;
+
     if (!this.interactionsEnabled) {
       return;
     }
 
     if (!this.panel && this.showZoomBar) {
       this.startZoomBarTouchInteraction(gesture);
+
       return;
     }
 
@@ -3284,14 +3525,17 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
     const zoomMode = this.cursorBehaviour === ChartCursorBehaviours.ZoomX;
     const zoomedRange = zoomMode ? this.normalizeZoomRange(this.getVisibleXAxisRange()) : null;
+
     if (zoomedRange) {
       const chart = this.chartHost.getChart();
+
       if (!chart) {
         return;
       }
 
       const pixelStart = Number(chart.convertToPixel({ xAxisIndex: 0 }, zoomedRange.start));
       const pixelEnd = Number(chart.convertToPixel({ xAxisIndex: 0 }, zoomedRange.end));
+
       if (!Number.isFinite(pixelStart) || !Number.isFinite(pixelEnd) || pixelEnd <= pixelStart) {
         return;
       }
@@ -3304,10 +3548,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         startClientX: gesture.start.clientX,
         lastRange: zoomedRange,
       };
+
       return;
     }
 
     const startValue = this.resolvePanelTouchValue(gesture.start.clientX);
+
     if (!Number.isFinite(startValue)) {
       return;
     }
@@ -3321,6 +3567,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private startPinchInteraction(gesture: EChartsPinchGesture): void {
     this.pinchInteraction = null;
+
     if (
       !this.interactionsEnabled || !this.panel || this.showZoomBar
       || this.cursorBehaviour !== ChartCursorBehaviours.ZoomX
@@ -3329,6 +3576,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -3336,6 +3584,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const initialRange = this.getVisibleXAxisRange();
     const pixelStart = Number(chart.convertToPixel({ xAxisIndex: 0 }, initialRange.start));
     const pixelEnd = Number(chart.convertToPixel({ xAxisIndex: 0 }, initialRange.end));
+
     if (!Number.isFinite(pixelStart) || !Number.isFinite(pixelEnd) || pixelEnd <= pixelStart) {
       return;
     }
@@ -3353,6 +3602,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private updatePinchInteraction(gesture: EChartsPinchGesture): void {
     const interaction = this.pinchInteraction;
     const chart = this.chartHost.getChart();
+
     if (!interaction || !chart) {
       return;
     }
@@ -3364,6 +3614,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       interaction.initial,
       gesture,
     );
+
     if (!nextRange || this.areRangesEqual(interaction.lastRange, nextRange)) {
       return;
     }
@@ -3371,6 +3622,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     interaction.lastRange = nextRange;
     this.lastKnownVisibleZoomRange = this.normalizeZoomRange(nextRange);
     this.applyingSharedZoomRange = true;
+
     try {
       chart.dispatchAction({
         type: 'dataZoom',
@@ -3381,12 +3633,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     } finally {
       this.applyingSharedZoomRange = false;
     }
+
     this.zoomRangeChange.emit(this.lastKnownVisibleZoomRange);
   }
 
   private finishPinchInteraction(): void {
     const interaction = this.pinchInteraction;
     this.pinchInteraction = null;
+
     if (interaction) {
       this.emitZoomGestureEnd(interaction.initialRange, interaction.lastRange);
     }
@@ -3394,17 +3648,20 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private updateHorizontalTouchInteraction(gesture: EChartsHorizontalTouchGesture): void {
     const touchInteraction = this.touchInteraction;
+
     if (!touchInteraction) {
       return;
     }
 
     if (touchInteraction.kind === 'zoomBar') {
       this.updateZoomBarTouchInteraction(touchInteraction, gesture.current.clientX);
+
       return;
     }
 
     if (touchInteraction.kind === 'panelPan') {
       this.updatePanelPanTouchInteraction(touchInteraction, gesture.current.clientX);
+
       return;
     }
 
@@ -3413,26 +3670,32 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
 
   private finishHorizontalTouchInteraction(gesture: EChartsHorizontalTouchGesture): void {
     const touchInteraction = this.touchInteraction;
+
     if (!touchInteraction) {
       return;
     }
 
     this.updateHorizontalTouchInteraction(gesture);
     this.touchInteraction = null;
+
     if (touchInteraction.kind === 'zoomBar' || touchInteraction.kind === 'panelPan') {
       this.emitZoomGestureEnd(touchInteraction.initialRange, touchInteraction.lastRange);
+
       return;
     }
 
     const nextRange = touchInteraction.lastRange;
     this.updateSelectionBrushState(false);
+
     if (touchInteraction.kind === 'panelZoom') {
       this.finishBrushZoom(nextRange, null);
+
       return;
     }
 
     if (!nextRange) {
       this.clearSelectionOverlay();
+
       return;
     }
 
@@ -3443,12 +3706,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
   private cancelHorizontalTouchInteraction(): void {
     const touchInteraction = this.touchInteraction;
     this.touchInteraction = null;
+
     if (!touchInteraction) {
       return;
     }
 
     if (touchInteraction.kind === 'zoomBar') {
       const chart = this.chartHost.getChart();
+
       if (!chart || this.areRangesEqual(touchInteraction.lastRange, touchInteraction.initialRange)) {
         return;
       }
@@ -3459,18 +3724,22 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
         endValue: touchInteraction.initialRange.end,
         $from: TOUCH_GESTURE_DATAZOOM_SOURCE,
       };
+
       chart.dispatchAction(restoreZoomAction);
+
       return;
     }
 
     if (touchInteraction.kind === 'panelPan') {
       // The applied pan stays visible when canceled, including when a second finger starts a pinch.
       this.emitZoomGestureEnd(touchInteraction.initialRange, touchInteraction.lastRange);
+
       return;
     }
 
     this.updateSelectionBrushState(false);
     this.clearSelectionOverlay();
+
     if (touchInteraction.kind === 'panelSelect') {
       this.previewRangeChange.emit(null);
     }
@@ -3481,10 +3750,12 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     currentClientX: number,
   ): void {
     const currentValue = this.resolvePanelTouchValue(currentClientX);
+
     const nextRange = normalizeEventRange({
       start: Math.min(touchInteraction.startValue, currentValue),
       end: Math.max(touchInteraction.startValue, currentValue),
     });
+
     if (!nextRange || this.areRangesEqual(touchInteraction.lastRange, nextRange)) {
       return;
     }
@@ -3492,6 +3763,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     touchInteraction.lastRange = nextRange;
     this.updateSelectionBrushState(true);
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
@@ -3501,6 +3773,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       areas: [this.buildBrushArea(nextRange)],
       $from: TOUCH_GESTURE_BRUSH_SOURCE,
     };
+
     chart.dispatchAction(brushAction);
 
     if (touchInteraction.kind !== 'panelSelect' || !ENABLE_LIVE_SELECTION_SYNC) {
@@ -3508,6 +3781,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     }
 
     const currentRange = this.getActiveSelectionRange();
+
     if (this.areRangesEqual(currentRange, nextRange)) {
       return;
     }
@@ -3520,6 +3794,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     currentClientX: number,
   ): void {
     const chart = this.chartHost.getChart();
+
     if (!chart || this.cursorBehaviour !== ChartCursorBehaviours.ZoomX) {
       return;
     }
@@ -3530,6 +3805,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
       touchInteraction.axisPixelSpan,
       currentClientX - touchInteraction.startClientX,
     );
+
     if (!nextRange || this.areRangesEqual(touchInteraction.lastRange, nextRange)) {
       return;
     }
@@ -3537,6 +3813,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     touchInteraction.lastRange = nextRange;
     this.lastKnownVisibleZoomRange = this.normalizeZoomRange(nextRange);
     this.applyingSharedZoomRange = true;
+
     try {
       chart.dispatchAction({
         type: 'dataZoom',
@@ -3547,12 +3824,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     } finally {
       this.applyingSharedZoomRange = false;
     }
+
     this.zoomRangeChange.emit(this.lastKnownVisibleZoomRange);
   }
 
   private resolvePanelTouchValue(clientX: number): number {
     const chart = this.chartHost.getChart();
     const element = this.chartDiv?.nativeElement;
+
     if (!chart || !element) {
       return Number.NaN;
     }
@@ -3560,11 +3839,14 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const bounds = element.getBoundingClientRect();
     const offsetX = Math.max(0, Math.min(bounds.width, clientX - bounds.left));
     const convertedValue = chart.convertFromPixel({ xAxisIndex: 0 }, offsetX);
+
     if (convertedValue == null) {
       return Number.NaN;
     }
+
     const value = Array.isArray(convertedValue) ? Number(convertedValue[0]) : Number(convertedValue);
     const domain = this.getActiveDomain();
+
     return Number.isFinite(value)
       ? Math.max(domain.start, Math.min(domain.end, value))
       : Number.NaN;
@@ -3574,6 +3856,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const domain = this.getActiveDomain();
     const initialRange = this.getVisibleXAxisRange();
     const startValue = this.resolveZoomBarTouchValue(gesture.start.clientX, domain);
+
     if (!Number.isFinite(startValue)) {
       return;
     }
@@ -3593,23 +3876,27 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     currentClientX: number,
   ): void {
     const chart = this.chartHost.getChart();
+
     if (!chart) {
       return;
     }
 
     const currentValue = this.resolveZoomBarTouchValue(currentClientX, touchInteraction.domain);
     const nextRange = this.resolveZoomBarTouchRange(touchInteraction, currentValue);
+
     if (this.areRangesEqual(touchInteraction.lastRange, nextRange)) {
       return;
     }
 
     touchInteraction.lastRange = nextRange;
+
     const dataZoomAction: ChartAction = {
       type: 'dataZoom',
       startValue: nextRange.start,
       endValue: nextRange.end,
       $from: TOUCH_GESTURE_DATAZOOM_SOURCE,
     };
+
     chart.dispatchAction(dataZoomAction);
   }
 
@@ -3618,6 +3905,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     currentValue: number,
   ): EventChartRange {
     const { domain, initialRange, dragMode, startValue } = touchInteraction;
+
     if (dragMode === 'start') {
       return {
         start: Math.max(domain.start, Math.min(initialRange.end, currentValue)),
@@ -3635,6 +3923,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const rangeSpan = initialRange.end - initialRange.start;
     const requestedStart = initialRange.start + (currentValue - startValue);
     const nextStart = Math.max(domain.start, Math.min(domain.end - rangeSpan, requestedStart));
+
     return {
       start: nextStart,
       end: nextStart + rangeSpan,
@@ -3647,6 +3936,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     domain: EventChartRange,
   ): ZoomBarTouchDragMode {
     const bounds = this.getZoomBarTrackBounds();
+
     if (!bounds) {
       return 'pan';
     }
@@ -3656,6 +3946,7 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     const endHandleX = bounds.left + ((range.end - domain.start) / domainSpan) * bounds.width;
     const startDistance = Math.abs(clientX - startHandleX);
     const endDistance = Math.abs(clientX - endHandleX);
+
     if (Math.min(startDistance, endDistance) <= ZOOM_BAR_TOUCH_HANDLE_HIT_RADIUS) {
       return startDistance <= endDistance ? 'start' : 'end';
     }
@@ -3663,30 +3954,36 @@ export class EventCardChartPanelComponent implements AfterViewInit, OnChanges, O
     if (clientX < startHandleX) {
       return 'start';
     }
+
     if (clientX > endHandleX) {
       return 'end';
     }
+
     return 'pan';
   }
 
   private resolveZoomBarTouchValue(clientX: number, domain: EventChartRange): number {
     const bounds = this.getZoomBarTrackBounds();
+
     if (!bounds) {
       return Number.NaN;
     }
 
     const ratio = Math.max(0, Math.min(1, (clientX - bounds.left) / bounds.width));
+
     return domain.start + ratio * (domain.end - domain.start);
   }
 
   private getZoomBarTrackBounds(): { left: number; width: number } | null {
     const element = this.chartDiv?.nativeElement;
+
     if (!element) {
       return null;
     }
 
     const bounds = element.getBoundingClientRect();
     const width = bounds.width - ZOOM_BAR_SLIDER_LEFT - ZOOM_BAR_SLIDER_RIGHT;
+
     if (!(width > 0)) {
       return null;
     }

@@ -28,6 +28,7 @@ describe('shared number formatter cache', () => {
   it('evicts the least recently used entry instead of growing with arbitrary locales', () => {
     const oldest = getNumberFormatter('en-x-000');
     const active = getNumberFormatter('en-x-001');
+
     for (let index = 2; index < 64; index++) getNumberFormatter(`en-x-${String(index).padStart(3, '0')}`);
     expect(getNumberFormatter('en-x-001')).toBe(active);
     getNumberFormatter('en-x-064');

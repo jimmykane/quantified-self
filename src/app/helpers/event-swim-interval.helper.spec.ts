@@ -135,9 +135,11 @@ describe('swim interval display projection', () => {
     const source = swimIntervalFixture();
     source.getSwimLengths()[0].strokes = null;
     source.getSwimLengths().slice(0, coverage).forEach(length => length.avgCadence = new DataStrokeRate(20));
+
     const analytics = [...getSwimLapAnalytics(getSwimIntervalActivity(source)!, {
       ...getDefaultUserUnitSettings(), swimPaceUnits: [unit],
     }).values()][0];
+
     expect(analytics.strokes).toBeNull();
     expect(analytics.swolf).toBeNull();
     expect(analytics.pace?.getValue()).toBe(120);
@@ -148,6 +150,7 @@ describe('swim interval display projection', () => {
   it.each(['partial', 'unknown', 'duplicate', 'overlap', 'gap', 'outside', 'after end', 'rest distance', 'non-pool'])('falls back to original laps for %s evidence', problem => {
     const source = swimIntervalFixture();
     const lengths = source.getSwimLengths();
+
     switch (problem) {
       case 'partial': lengths.pop(); break;
       case 'unknown': lengths[0].type = 'unknown'; break;
@@ -159,6 +162,7 @@ describe('swim interval display projection', () => {
       case 'rest distance': lengths[4].distance = new DataDistance(25); break;
       case 'non-pool': source.type = ActivityTypes.OpenWaterSwimming; break;
     }
+
     expect(getSwimIntervalActivity(source)).toBeNull();
   });
 });

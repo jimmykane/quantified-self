@@ -14,11 +14,15 @@ import { assertExecutedReport, assertLoopbackEmulators, assertSuiteCoverage, dis
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const functionsRoot = resolve(root, 'functions');
+
 const unit = (await loadConfigFromFile({ command: 'serve', mode: 'test' },
   resolve(functionsRoot, 'vitest.config.ts'))).config;
+
 const emulator = (await loadConfigFromFile({ command: 'serve', mode: 'test' },
   resolve(functionsRoot, 'vitest.emulators.config.ts'))).config;
+
 const registered = Object.values(EMULATOR_SUITES).flat().sort();
+
 const discover = (config, cwd = functionsRoot) => globSync(config.test.include, {
   cwd, ignore: config.test.exclude, dot: true, expandDirectories: false,
 }).sort();
@@ -27,6 +31,7 @@ test('unit and emulator configurations partition all Functions specs exactly onc
   const all = globSync('src/**/*.spec.ts', {
     cwd: functionsRoot, ignore: configDefaults.exclude, dot: true,
   }).sort();
+
   const ordinary = discover(unit);
   const realEmulators = discover(emulator);
   assert.deepEqual(realEmulators, registered);
@@ -39,6 +44,7 @@ test('unit and emulator configurations partition all Functions specs exactly onc
   assert.equal(emulator.test.minWorkers, 1);
   assert.equal(emulator.test.fileParallelism, false);
   assert.deepEqual(emulator.test.exclude, [...configDefaults.exclude]);
+
   for (const config of [unit, emulator]) {
     assert.equal(config.test.pool, 'forks');
     assert.notEqual(config.test.isolate, false);
@@ -52,11 +58,13 @@ test('future and hidden unit specs remain discoverable while exact emulator path
   const fixture = mkdtempSync(resolve(tmpdir(), 'qs-functions-partition-'));
   t.after(() => rmSync(fixture, { recursive: true, force: true }));
   const future = ['src/new.spec.ts', 'src/queue-integration.spec.ts', 'src/.hidden/unit.spec.ts', 'src/.unit.spec.ts'];
+
   for (const file of [...future, ...registered, 'node_modules/dependency/src/unit.spec.ts',
     'src/node_modules/dependency/unit.spec.ts', 'src/.git/unit.spec.ts']) {
     mkdirSync(dirname(resolve(fixture, file)), { recursive: true });
     writeFileSync(resolve(fixture, file), '');
   }
+
   assert.deepEqual(discover(unit, fixture), future.sort());
   assert.deepEqual(discover(emulator, fixture), registered);
 });
@@ -68,10 +76,12 @@ test('every excluded file contains emulator-gated tests without mixed unit regis
 test('mixed, aliased and parameterized unit registrations cannot hide in emulator-only files', () => {
   const imports = 'import { describe, it, test as check } from "vitest";';
   const gated = 'describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)("real", () => { it("emulator", () => {}); });';
+
   for (const extra of ['it("unit", () => {});', 'check.each([1])("unit", () => {});',
     'describe("unit", () => { it("ordinary", () => {}); });', 'check.todo("unit");']) {
     assert.throws(() => assertEmulatorOnlySpec(imports + gated + extra, 'mixed.spec.ts'), /Mixed unit\/emulator/);
   }
+
   assert.throws(() => assertEmulatorOnlySpec(imports
     + 'describe.skipIf(!!process.env.FIRESTORE_EMULATOR_HOST)("inverted", () => { it("unit", () => {}); });',
   'inverted.spec.ts'), /Mixed unit\/emulator/);
@@ -93,6 +103,7 @@ test('all emulator entry points select the emulator configuration', () => {
   const runner = readFileSync(resolve(root, 'tools/test-functions-emulators.mjs'), 'utf8');
   assert.match(runner, /'--config', join\(functionsRoot, 'vitest\.emulators\.config\.ts'\)/);
   const scripts = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).scripts;
+
   for (const name of ['test:disconnect', 'test:training-delivery']) {
     assert.match(scripts[name], /--config functions\/vitest\.emulators\.config\.ts/);
   }
@@ -110,6 +121,7 @@ test('every real emulator/integration file is registered exactly once', () => {
 
 test('emulator host consumers cannot disappear behind an ordinary spec filename', () => {
   const temporary = mkdtempSync(resolve(tmpdir(), 'qs-emulator-discovery-'));
+
   try {
     mkdirSync(resolve(temporary, 'src/nested'), { recursive: true });
     writeFileSync(resolve(temporary, 'src/nested/legacy.spec.ts'),
@@ -128,8 +140,10 @@ test('emulator host consumers cannot disappear behind an ordinary spec filename'
 
 test('literal Vitest host stubs stay ordinary without hiding real host consumers', () => {
   const temporary = mkdtempSync(resolve(tmpdir(), 'qs-emulator-host-stubs-'));
+
   try {
     mkdirSync(resolve(temporary, 'src'), { recursive: true });
+
     const fixtures = {
       'unit.spec.ts': `import { vi } from 'vitest';
         vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '');
@@ -148,10 +162,13 @@ test('literal Vitest host stubs stay ordinary without hiding real host consumers
       'named.emulator.spec.ts': `vi.stubEnv('FIREBASE_AUTH_EMULATOR_HOST', '');`,
       'named.integration.spec.ts': `vi.stubEnv('FIRESTORE_EMULATOR_HOST', '');`,
     };
+
     for (const [file, text] of Object.entries(fixtures)) writeFileSync(resolve(temporary, 'src', file), text);
+
     const expected = ['bracket-read.spec.ts', 'gated.spec.ts', 'named.emulator.spec.ts',
       'named.integration.spec.ts', 'other-key.spec.ts', 'read.spec.ts', 'stub-value.spec.ts', 'unknown-stub.spec.ts']
       .map(file => `src/${file}`).sort();
+
     assert.deepEqual(discoverEmulatorSpecs(temporary), expected);
     assert.throws(() => assertSuiteCoverage(expected, { named: ['src/named.emulator.spec.ts'] }), /Unregistered/);
   } finally {
@@ -170,6 +187,7 @@ test('CI matrix gates every registered group, including the 400-workout stress t
   assert.doesNotMatch(workflow, /run: npm run test:(disconnect|training-delivery)\n/);
   const emulatorJob = workflow.slice(workflow.indexOf('  functions_emulators:'));
   assert.doesNotMatch(emulatorJob, /\n\s+if:/);
+
   for (const file of ['testing.yaml', 'buildAndDeployBeta.yml', 'buildAndDeployMain.yml',
     'deployFunctionsManual.yml']) {
     assert.match(readFileSync(resolve(root, '.github/workflows', file), 'utf8'), /uses: \.\/\.github\/workflows\/_run-tests\.yml/);
@@ -179,7 +197,9 @@ test('CI matrix gates every registered group, including the 400-workout stress t
 test('only loopback endpoints and the exact demo projects can enter the emulator runner', () => {
   const env = { FIRESTORE_EMULATOR_HOST: '127.0.0.1:8081', FIREBASE_AUTH_EMULATOR_HOST: 'localhost:9099',
     GCLOUD_PROJECT: 'demo-functions-ci', TRAINING_TEST_DEMO_PROJECT_ID: 'demo-training-657' };
+
   assertLoopbackEmulators(env);
+
   for (const key of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST', 'GCLOUD_PROJECT', 'TRAINING_TEST_DEMO_PROJECT_ID']) {
     assert.throws(() => assertLoopbackEmulators({ ...env, [key]: undefined }));
     assert.throws(() => assertLoopbackEmulators({ ...env, [key]: 'production.invalid:443' }));
@@ -190,6 +210,7 @@ test('provider credentials, ADC and inherited emulator endpoints are not forward
   const env = emulatorEnvironment({ PATH: '/bin', HOME: '/local', JAVA_HOME: '/java', CI: 'true',
     GOOGLE_APPLICATION_CREDENTIALS: '/private.json', FIREBASE_TOKEN: 'private', SUUNTOAPP_CLIENT_SECRET: 'private',
     GCLOUD_PROJECT: 'production', FIRESTORE_EMULATOR_HOST: 'remote:8080', FIREBASE_AUTH_EMULATOR_HOST: 'remote:9090' });
+
   assert.deepEqual(env, { PATH: '/bin', HOME: '/local', JAVA_HOME: '/java', CI: 'true',
     GCLOUD_PROJECT: 'demo-functions-ci', GOOGLE_CLOUD_PROJECT: 'demo-functions-ci',
     TRAINING_TEST_DEMO_PROJECT_ID: 'demo-training-657' });
@@ -207,6 +228,7 @@ function report() {
       assertionResults: [{ status: 'passed' }],
     }] };
 }
+
 const expected = ['src/example.emulator.spec.ts'];
 
 test('a complete passing JSON report is accepted', () => {
@@ -218,6 +240,7 @@ test('the CLI refuses a direct run without emulators or extra arguments before s
     const result = spawnSync(process.execPath, [resolve(root, 'tools/test-functions-emulators.mjs'), ...args], {
       encoding: 'utf8', env: emulatorEnvironment(process.env),
     });
+
     assert.equal(result.status, 1);
     assert.match(result.stderr, /loopback emulator|Only a group name/);
     assert.doesNotMatch(result.stdout, /emulators: Starting|run build/);
@@ -230,11 +253,13 @@ test('missing files, skipped assertions, TODOs and empty or failing runs fail cl
     { testResults: [] }]) {
     assert.throws(() => assertExecutedReport({ ...report(), ...change }, expected, functionsRoot));
   }
+
   for (const status of ['pending', 'skipped', 'todo', 'failed']) {
     const value = report();
     value.testResults[0].assertionResults[0].status = status;
     assert.throws(() => assertExecutedReport(value, expected, functionsRoot), /skipped assertions/);
   }
+
   const empty = report();
   empty.testResults[0].assertionResults = [];
   assert.throws(() => assertExecutedReport(empty, expected, functionsRoot), /skipped assertions/);
@@ -248,6 +273,7 @@ test('missing, malformed or inconsistent counters and omitted assertions fail cl
       assert.throws(() => assertExecutedReport({ ...report(), [counter]: value }, expected, functionsRoot), /Malformed/);
     }
   }
+
   assert.throws(() => assertExecutedReport({ ...report(), numPassedTests: 0 }, expected, functionsRoot), /Inconsistent/);
   assert.throws(() => assertExecutedReport({ ...report(), numPassedTestSuites: 1 }, expected, functionsRoot), /Inconsistent/);
   assert.throws(() => assertExecutedReport({ ...report(), numTotalTests: 100, numPassedTests: 100 }, expected, functionsRoot), /Incomplete/);

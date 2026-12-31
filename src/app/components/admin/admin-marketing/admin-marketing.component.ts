@@ -33,6 +33,7 @@ function emptyDraft(): MarketingCampaignDraft {
   return { name: '', subject: '', senderName: DEFAULT_MARKETING_SENDER_NAME, content: { type: 'doc', content: [{ type: 'paragraph', content: [] }] },
     cta: null, filters: { plans: ['free', 'pro'], signupFrom: null, signupTo: null }, schedule: null };
 }
+
 function deleteLabel(campaign: MarketingCampaignView | null): string {
   return campaign?.status === 'deleting' ? 'Retry deletion' : campaign?.status === 'draft' ? 'Delete draft' : 'Delete campaign';
 }
@@ -89,15 +90,19 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   scheduleTime = '09:00';
   scheduleTimeZone = this.localTimeZone;
   get scheduleError(): string {
-    try { validateMarketingSchedule(this.scheduleMode === 'daily' ? { time: this.scheduleTime, timeZone: this.scheduleTimeZone } : null); return ''; }
+    try { validateMarketingSchedule(this.scheduleMode === 'daily' ? { time: this.scheduleTime, timeZone: this.scheduleTimeZone } : null);
+
+      return ''; }
     catch (error) { return this.message(error); }
   }
   get nextDailyBatch(): string | null {
     if (!this.selected?.schedule || !this.selected.nextScheduledSendAt) return null;
     const instant = Date.parse(this.selected.nextScheduledSendAt);
+
     // A quota-exhausted or missed occurrence can leave a past cursor. Do not
     // present that timestamp as the next future sending time.
     if (!Number.isFinite(instant) || instant <= Date.now()) return null;
+
     return new Date(instant).toLocaleString(undefined,
       { timeZone: this.selected.schedule.timeZone, timeZoneName: 'short' });
   }
@@ -111,6 +116,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
     if (this.activePreview === view) return;
     this.activePreview = view;
     this.haptics.selection();
+
     if (view !== 'text' && typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => this.resizePreviewFrame());
     }
@@ -119,6 +125,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   resizePreviewFrame(): void {
     const frame = this.emailPreviewFrame?.nativeElement;
     const document = frame?.contentDocument;
+
     if (!frame || !document) return;
     // The static sandbox keeps scripts and forms disabled. Same-origin access lets the
     // parent size the email and open its links outside the preview frame.
@@ -139,14 +146,17 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   get canResume(): boolean { return this.selected?.status === 'paused' && !this.dirty && this.selected.lastTestState === 'SUCCESS'; }
   get resumeHint(): string {
     if (this.dirty) return 'Save your changes before resuming. Email changes require a new test; schedule and internal name changes keep the current approval.';
+
     if (this.selected?.lastTestMailId && (this.selected.lastTestState === 'PENDING' || this.selected.lastTestState === 'PROCESSING')) {
       return 'Test submitted. Refresh status until it shows SMTP accepted, then resume.';
     }
+
     return 'Send a test of the saved message and wait for SMTP acceptance before resuming.';
   }
   get canRetryPreparation(): boolean {
     if (this.selected?.status !== 'preparing') return false;
     const started = Date.parse(this.selected.updatedAt);
+
     return !Number.isFinite(started) || Date.now() - started >= 11 * 60_000;
   }
   get remaining(): number { return this.list ? Math.max(0, this.list.dailyCap - this.list.usedToday) : 0; }
@@ -158,20 +168,26 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
     const sequence = ++this.refreshSequence;
     this.loading.set(true);
     this.error = '';
+
     try {
       const result = await this.functions.call<undefined, MarketingCampaignListResponse>('listMarketingCampaigns');
+
       if (this.destroyed || sequence !== this.refreshSequence) return 'stale';
       this.list = result.data;
       this.error = '';
       this.cap = result.data.dailyCap;
+
       if (this.selected) {
         const fresh = result.data.campaigns.find(item => item.id === this.selected?.id);
+
         if (fresh) this.updateSelected(fresh);
       }
+
       return 'loaded';
     } catch (error) {
       if (this.destroyed || sequence !== this.refreshSequence) return 'stale';
       this.error = this.message(error);
+
       return 'failed';
     } finally {
       if (!this.destroyed && sequence === this.refreshSequence) this.loading.set(false);
@@ -191,6 +207,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
     this.scheduleMode = campaign.schedule ? 'daily' : 'now';
     this.scheduleTime = campaign.schedule?.time || '09:00';
     this.scheduleTimeZone = campaign.schedule?.timeZone || this.localTimeZone;
+
     if (!this.timeZones.includes(this.scheduleTimeZone)) this.timeZones = [...this.timeZones, this.scheduleTimeZone].sort();
     this.dirty = false;
     this.showCta = !!campaign.cta;
@@ -203,6 +220,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   private updateSelected(campaign: MarketingCampaignView): void {
     const savedDraft = { name: campaign.name, subject: campaign.subject, senderName: campaign.senderName ?? DEFAULT_MARKETING_SENDER_NAME, content: campaign.content,
       cta: campaign.cta, filters: campaign.filters, schedule: campaign.schedule || null };
+
     if (!this.dirty && JSON.stringify(this.collectDraft()) !== JSON.stringify(savedDraft)) {
       this.loadCampaign(campaign, this.testTo);
     } else {
@@ -267,6 +285,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   }
   private message(error: unknown): string {
     const candidate = error as { message?: string };
+
     return candidate?.message || 'The request failed. Please try again.';
   }
   private async run<T>(label: string, request: () => Promise<T>, success: (result: T) => void): Promise<void> {
@@ -276,10 +295,13 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
     this.refreshSequence++;
     this.loading.set(false);
     this.busy = label; this.error = ''; this.notice = '';
+
     try {
       const result = await request();
+
       if (this.destroyed) return;
       success(result); await this.refresh();
+
       if (!this.destroyed) this.haptics.success();
     }
     catch (error) { if (!this.destroyed) { this.error = this.message(error); this.haptics.error(); } }
@@ -315,37 +337,50 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
     this.preview = null;
     this.trustedPreviewHtml = null;
     this.previewError = '';
+
     if (!this.draft.subject.trim() || !hasVisibleMarketingText(this.draft.content)) {
       this.previewBusy = false;
+
       return;
     }
+
     if (this.senderNameError) {
       this.previewBusy = false;
       this.previewError = this.senderNameError;
+
       return;
     }
+
     if (this.showCta && (!this.ctaLabel.trim() || !this.ctaUrl.trim())) {
       this.previewBusy = false;
       this.previewError = 'Add both a button label and HTTPS destination to preview this email.';
+
       return;
     }
+
     this.previewBusy = true;
     this.previewTimer = setTimeout(() => { void this.renderPreview(sequence); }, 900);
   }
   private async renderPreview(sequence: number): Promise<void> {
     const draft = this.collectDraft();
+
     const previewDraft = { ...draft, name: draft.name.trim() || 'Preview', schedule: null,
       filters: { plans: draft.filters.plans.length ? draft.filters.plans : this.plans,
         signupFrom: null, signupTo: null } };
+
     this.previewBusy = true;
+
     try {
       const result = await this.functions.call<unknown, MarketingCampaignPreview>(
         'previewMarketingCampaign', { draft: previewDraft });
+
       if (this.destroyed || sequence !== this.previewSequence) return;
+
       if (typeof result.data.from !== 'string' || !result.data.from.trim() ||
           typeof result.data.replyTo !== 'string' || !result.data.replyTo.trim()) {
         throw new Error('Email sender details are unavailable. Update the marketing Functions, then refresh and try again.');
       }
+
       this.preview = result.data;
       // The admin-only renderer validates and escapes draft content before adding the fixed
       // email template. Keep its CSS intact inside an iframe with scripts and forms disabled.
@@ -368,9 +403,11 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
     const to = this.testTo.trim();
     const saved = this.selected && !this.dirty;
     const draft = this.collectDraft();
+
     const previewDraft = { ...draft, name: draft.name.trim() || 'Test message', schedule: null,
       filters: { plans: draft.filters.plans.length ? draft.filters.plans : this.plans,
         signupFrom: null, signupTo: null } };
+
     await this.run('Sending test', async () => (await this.functions.call('sendMarketingTest',
       saved ? { id: this.selected!.id, to, draft } : { id: null, to, draft: previewDraft })).data,
       () => { this.notice = saved
@@ -389,6 +426,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   async clone(): Promise<void> { await this.campaignAction('cloneMarketingCampaign', 'Cloning', 'Campaign copied as a new draft.'); }
   async deleteCampaign(campaign?: MarketingCampaignView): Promise<void> {
     const target = campaign || this.selected;
+
     if (!canDeleteMarketingCampaign(target) || !target || this.busy || this.loading() || this.confirmingDelete || this.destroyed) return;
     const id = target.id;
     const name = target.name;
@@ -402,11 +440,15 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
         confirmText: `Delete ${kind}`, cancelText: 'Cancel', confirmColor: 'warn' },
     });
     let confirmed: boolean | undefined;
+
     try { confirmed = await firstValueFrom(this.deleteDialog.afterClosed()); }
     finally { this.confirmingDelete = false; this.deleteDialog = null; }
+
     const current = campaign ? this.list?.campaigns.find(item => item.id === id) : this.selected;
+
     if (confirmed !== true || this.destroyed || this.busy || current?.id !== id || !canDeleteMarketingCampaign(current)) return;
     this.deletingCampaignId.set(id);
+
     try {
       await this.run('Deleting campaign', async () => {
         try { return (await this.functions.call('changeMarketingCampaignStatus', { id, action: 'delete' })).data; }
@@ -418,6 +460,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
         }
       }, () => {
         if (this.list) this.list = { ...this.list, campaigns: this.list.campaigns.filter(item => item.id !== id) };
+
         if (this.selected?.id === id) this.newDraft(false);
         this.notice = kind === 'draft' ? 'Draft deleted.' : 'Campaign deleted.';
       });
@@ -431,6 +474,7 @@ export class AdminMarketingComponent implements OnInit, OnDestroy {
   async manualRefresh(): Promise<void> {
     if (this.busy || this.loading()) return;
     const result = await this.refresh();
+
     if (result === 'loaded') this.haptics.success();
     else if (result === 'failed') this.haptics.error();
   }

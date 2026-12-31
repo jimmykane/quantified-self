@@ -40,6 +40,7 @@ export class AppDeepLinkService {
             // Using a simple intent that points to the package
             const intentUrl = `intent://#Intent;scheme=garmin;package=${androidPackage};S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
             this.windowService.windowRef.location.href = intentUrl;
+
             return;
         }
 
@@ -57,6 +58,7 @@ export class AppDeepLinkService {
                     this.windowService.windowRef.open(webUrl, '_blank');
                 }
             }, 1500);
+
             return;
         }
 

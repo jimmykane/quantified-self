@@ -63,6 +63,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.mobilePocLoginError = false;
     this.haptics.selection();
+
     try {
       const credential = await this.authService.emailLogin(this.email.trim(), this.mobilePocPassword);
       this.mobilePocPassword = '';
@@ -77,15 +78,18 @@ export class LoginComponent implements OnInit, OnDestroy {
   }
   readonly profileVerificationFailure = computed(() => {
     const state = this.userService.profileReadState();
+
     return state.status === 'error' || state.status === 'recovering'
       ? state.appCheckFailure ?? appCheckFailureDetails({ code: state.code }) : null;
   });
   readonly profileSettingsLoadFailed = computed(() => {
     const state = this.userService.profileReadState();
+
     return state.status === 'error' && state.code === 'account/settings-load-failed';
   });
   readonly profileVerificationNeedsReload = computed(() => {
     const failure = this.profileVerificationFailure();
+
     return this.profileSettingsLoadFailed() || (!!failure && !failure.retryable);
   });
   private static readonly nonReportableAuthenticationErrorCodes = new Set([
@@ -109,6 +113,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     if (this.androidBeta) return;
     this.isLoading = true;
     const loggedInUser = await this.authService.loginWithCustomToken(event.detail.firebaseAuthToken);
+
     return this.redirectOrShowDataPrivacyDialog(loggedInUser);
   }
 
@@ -129,6 +134,7 @@ export class LoginComponent implements OnInit, OnDestroy {
         if (!emailLinks.pendingLink() || this.isLoading) return;
         untracked(() => {
           const link = emailLinks.take();
+
           if (link) this.receiveEmailSignInLink(link);
         });
       });
@@ -160,21 +166,28 @@ export class LoginComponent implements OnInit, OnDestroy {
       })
       .catch((error) => {
         this.isLoading = false;
+
         if (error?.code === 'android-beta/cancelled') return;
+
         if (error?.code === 'auth/invalid-session-id') {
           this.logger.warn('Login: OAuth redirect session expired/invalid. Prompting user to retry sign-in.');
           this.snackBar.open('Session expired, please sign in again.', 'Close', { duration: 5000 });
+
           return;
         }
+
         if (error.code === 'auth/account-exists-with-different-credential' || error.code === 'auth/credential-already-in-use') {
           this.handleAccountCollision(error);
+
           return;
         }
+
         this.reportUnexpectedAuthenticationError('Error getting redirect result', error);
         this.showErrorDialog('Login Failed', error);
       })
       .finally(() => {
         this.androidSignInResumePending.set(false);
+
         if (this.androidBeta && !this.isCompletingEmailLinkSignIn) this.isLoading = false;
       });
 
@@ -183,9 +196,11 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private receiveEmailSignInLink(link: string): void {
     this.isCompletingEmailLinkSignIn = true;
+
     // The address must come from this device's stored request or from the person signing in.
     const email = this.authService.localStorageService.getItem('emailForSignIn')
       || window.prompt('Please provide your email for confirmation')?.trim();
+
     if (email) this.completeEmailLinkSignIn(email, link);
     else this.finishEmailLinkCompletion(false);
   }
@@ -198,8 +213,10 @@ export class LoginComponent implements OnInit, OnDestroy {
         // Wait, logic is reverse: User was on "Login" page, tried to sign in with GitHub, failed (collision), chose "Send Magic Link".
         // So now they are signed in with Email. We need to link GitHub.
         const pendingLinkProvider = this.authService.localStorageService.getItem('pendingLinkProvider');
+
         if (pendingLinkProvider) {
           this.isLoading = false;
+
           const confirmLink = window.confirm(
             `You are now signed in with your email.Please sign in with ${pendingLinkProvider} to finish linking your accounts.`
           );
@@ -207,18 +224,23 @@ export class LoginComponent implements OnInit, OnDestroy {
           if (confirmLink) {
             this.authService.localStorageService.removeItem('pendingLinkProvider');
             await this.linkPendingProvider(pendingLinkProvider, result.user);
+
             return; // linkPendingProvider handles redirect/dialog
           }
         }
+
         this.redirectOrShowDataPrivacyDialog(result);
       })
       .catch((error) => {
         this.isLoading = false;
+
         if (error?.code === 'android-beta/already-signed-in') {
           this.snackBar.open('Sign out before using another sign-in link.', 'Close', { duration: 5000 });
           this.finishEmailLinkCompletion(false);
+
           return;
         }
+
         // Handle collision (Scenario: User tries to sign in with Email Link, but account exists with GitHub)
         if (error.code === 'auth/credential-already-in-use' || error.code === 'auth/account-exists-with-different-credential' || error.code === 'auth/email-already-in-use') {
           // For email link, the email is known.
@@ -227,21 +249,26 @@ export class LoginComponent implements OnInit, OnDestroy {
           // But we have the 'email' variable.
           // We can manually trigger the resolution.
           this.handleAccountCollision(error, email);
+
           return;
         }
 
         if (error?.code === 'auth/invalid-email') {
           this.authService.localStorageService.removeItem('emailForSignIn');
+
           const confirmedEmail = window.prompt(
             'This magic link was sent to a different email address. Enter the email address that received it to continue.'
           )?.trim();
+
           if (confirmedEmail) {
             this.completeEmailLinkSignIn(confirmedEmail, link);
+
             return;
           }
 
           this.snackBar.open('Enter the email address that received the magic link to continue.', 'Close', { duration: 5000 });
           this.finishEmailLinkCompletion(false);
+
           return;
         }
 
@@ -255,26 +282,34 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   async sendEmailLink(email: string): Promise<boolean> {
     if (this.isSendingEmailLink || this.emailLinkVerificationFailed()) return false;
+
     if (!email) {
       this.snackBar.open('Please enter a valid email address.', 'Close', { duration: 3000 });
+
       return false;
     }
+
     this.haptics.selection();
     this.isSendingEmailLink = true;
     this.isLoading = true;
+
     try {
       const success = await this.authService.sendEmailLink(email, this.getEmailLinkReturnUrl());
+
       if (success) {
         this.haptics.success();
         this.snackBar.open('Magic link sent! Check your inbox.', 'Close', { duration: 5000 });
       } else {
         this.haptics.error();
       }
+
       return success;
     } catch (error) {
       this.haptics.error();
+
       if (!isAppCheckVerificationFailure(error)) throw error;
       this.emailLinkVerificationFailed.set(true);
+
       return false;
     } finally {
       this.isSendingEmailLink = false;
@@ -285,8 +320,10 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   signInWithProvider(provider: SignInProviders) {
     if (this.androidBeta && this.isLoading) return;
+
     if (this.androidBeta) this.haptics.selection();
     this.isLoading = true;
+
     if (!this.isCompletingEmailLinkSignIn) {
       this.authService.localStorageService.removeItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY);
     }
@@ -295,8 +332,10 @@ export class LoginComponent implements OnInit, OnDestroy {
     const handleResult = async (result: any) => {
       if (result) {
         await this.redirectOrShowDataPrivacyDialog(result);
+
         if (this.androidBeta) this.haptics.success();
       }
+
       this.isLoading = false;
     };
 
@@ -304,10 +343,13 @@ export class LoginComponent implements OnInit, OnDestroy {
     const handleError = async (e: any) => {
       if (e?.code === 'android-beta/cancelled') {
         this.isLoading = false;
+
         return;
       }
+
       if (e.code === 'auth/account-exists-with-different-credential' || e.code === 'auth/credential-already-in-use') {
         await this.handleAccountCollision(e);
+
         return;
       }
 
@@ -337,6 +379,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   // Refactored collision handling
   private async handleAccountCollision(error: any, emailHint?: string) {
     const email = error.customData?.email || emailHint;
+
     const pendingCredential = this.androidBeta
       ? GithubAuthProvider.credentialFromError(error) ?? OAuthProvider.credentialFromError(error)
       : OAuthProvider.credentialFromError(error);
@@ -344,6 +387,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     if (email) {
       try {
         const methods = await this.authService.fetchSignInMethods(email);
+
         if (methods.length > 0) {
           // "pendingProvider" is needed for the dialog text: "to link your new [pendingProvider] login".
           // If we have pendingCredential, use its providerId.
@@ -370,6 +414,7 @@ export class LoginComponent implements OnInit, OnDestroy {
               // 1. Send Link
               const sentReplacementLink = await this.sendEmailLink(email);
               this.finishEmailLinkCompletion(sentReplacementLink);
+
               // 2. Save intent. We want to link the *original* pending credential (e.g. GitHub)
               // to the account that will be signed in via email.
               if (sentReplacementLink && pendingCredential) {
@@ -383,18 +428,22 @@ export class LoginComponent implements OnInit, OnDestroy {
             } else {
               // User chose an existing OAuth provider (e.g. Google) to sign in and link.
               const provider = this.authService.getProviderForId(selectedProvider);
+
               if (!provider) {
                 this.finishEmailLinkCompletion(false);
+
                 return;
               }
 
               const result = await this.authService.signInWithPopup(provider as any);
+
               if (result.user) {
                 // If we have a pending credential (e.g. GitHub), link it now.
                 if (pendingCredential) {
                   await this.authService.linkCredential(result.user, pendingCredential);
                   this.snackBar.open('Accounts successfully linked!', 'Close', { duration: 5000 });
                 }
+
                 // If we didn't have a pending credential (e.g. reverse case), we just logged them in.
                 // But usually we want to link the *failed* method.
                 // If 'signinWithEmailLink' failed, we don't have a 'credential' object to link easily
@@ -413,9 +462,11 @@ export class LoginComponent implements OnInit, OnDestroy {
         this.showErrorDialog('Account Linking Failed', linkError);
       }
     }
+
     if (this.androidBeta) {
       this.snackBar.open('If you already have an account, sign in with the method you used before.', 'Close', { duration: 5000 });
     }
+
     this.finishEmailLinkCompletion(false);
     this.isLoading = false;
   }
@@ -438,6 +489,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private mapErrorMessage(error: any): string {
     const code = error?.code || error?.message;
+
     switch (code) {
       case 'auth/credential-already-in-use':
         return 'This account is already linked to another user. Please sign in with the original account.';
@@ -471,6 +523,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private async redirectOrShowDataPrivacyDialog(loginServiceUser: any) {
     this.isLoading = true;
+
     try {
       // Wait for the global auth state to acknowledge the user.
       // This prevents the auth guard from seeing 'null' and kicking us back to login
@@ -478,6 +531,7 @@ export class LoginComponent implements OnInit, OnDestroy {
       const expectedUID = typeof loginServiceUser?.user?.uid === 'string'
         ? loginServiceUser.user.uid
         : null;
+
       const [firebaseUser, , profileReadState] = await firstValueFrom(
         combineLatest([
           this.authService.authState$,
@@ -496,6 +550,7 @@ export class LoginComponent implements OnInit, OnDestroy {
             const hasActionableProfileFailure = 'uid' in currentProfileReadState
               && currentProfileReadState.uid === currentFirebaseUser.uid
               && isActionableProfileReadState(currentProfileReadState);
+
             if (hasActionableProfileFailure) {
               return true;
             }
@@ -510,14 +565,17 @@ export class LoginComponent implements OnInit, OnDestroy {
 
       if (!firebaseUser || (expectedUID && firebaseUser.uid !== expectedUID)) {
         this.isLoading = false;
+
         return;
       }
 
       const hasActionableProfileFailure = 'uid' in profileReadState
         && profileReadState.uid === firebaseUser.uid
         && isActionableProfileReadState(profileReadState);
+
       if (hasActionableProfileFailure) {
         this.isLoading = false;
+
         return;
       }
 
@@ -538,6 +596,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.haptics.selection();
     let pageReloadRequested = false;
+
     try {
       if (this.emailLinkVerificationFailed() || this.profileVerificationNeedsReload()) {
         // A new page can retry a failed module fetch or browser verification.
@@ -551,8 +610,10 @@ export class LoginComponent implements OnInit, OnDestroy {
           this.isProfileRecoveryInProgress = false;
           this.profileReloadResetTimeout = undefined;
         }, 5000);
+
         return;
       }
+
       if (await this.userService.retryProfileRead()) {
         this.haptics.success();
       } else {
@@ -578,16 +639,21 @@ export class LoginComponent implements OnInit, OnDestroy {
     }
 
     this.postLoginNavigationInFlight = true;
+
     try {
       const targetUrl = this.getPostLoginRedirectUrl();
       const window = this.windowService.windowRef;
       const android = isAndroidWebView(window);
+
       // Start the authenticated WebView history at the destination of sign-in.
       if (android) await resetAndroidWebBackHistory(window);
+
       const didNavigate = await (android
         ? this.router.navigateByUrl(targetUrl, { replaceUrl: true })
         : this.router.navigateByUrl(targetUrl));
+
       this.hasCompletedPostLoginNavigation = didNavigate === true;
+
       if (didNavigate === true) {
         this.authService.redirectUrl = null;
         this.authService.localStorageService.removeItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY);
@@ -602,11 +668,13 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private getPostLoginRedirectUrl(): string {
     const returnUrlParam = this.route.snapshot.queryParamMap.get('returnUrl');
+
     if (returnUrlParam !== null) {
       return sanitizeLocalAuthRedirectUrl(returnUrlParam) || '/dashboard';
     }
 
     const serviceRedirectUrl = sanitizeLocalAuthRedirectUrl(this.authService.redirectUrl);
+
     if (serviceRedirectUrl) {
       return serviceRedirectUrl;
     }
@@ -615,6 +683,7 @@ export class LoginComponent implements OnInit, OnDestroy {
       const emailLinkRedirectUrl = sanitizeLocalAuthRedirectUrl(
         this.authService.localStorageService.getItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY),
       );
+
       return emailLinkRedirectUrl || '/dashboard';
     }
 
@@ -627,6 +696,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     }
 
     this.isCompletingEmailLinkSignIn = false;
+
     if (!keepCachedReturnUrl) {
       this.authService.localStorageService.removeItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY);
     }
@@ -634,11 +704,13 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   private getEmailLinkReturnUrl(): string | null {
     const returnUrlParam = this.route.snapshot.queryParamMap.get('returnUrl');
+
     if (returnUrlParam !== null) {
       return sanitizeLocalAuthRedirectUrl(returnUrlParam);
     }
 
     const serviceRedirectUrl = sanitizeLocalAuthRedirectUrl(this.authService.redirectUrl);
+
     if (serviceRedirectUrl) {
       return serviceRedirectUrl;
     }
@@ -661,6 +733,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.profileReloadResetTimeout !== undefined) clearTimeout(this.profileReloadResetTimeout);
+
     if (this.userSubscription) {
       this.userSubscription.unsubscribe();
     }

@@ -8,10 +8,13 @@ describe('activity ascent corrections', () => {
     const result = EventImporterJSON.getActivityFromJSON({ startDate: 0, endDate: 3600000,
       type: ActivityTypes.Running, creator: { name: 'Test' }, laps: [], intensityZones: [],
       stats: {}, streams: {} }) as AscentCorrectedActivity;
+
     result.addStat(new DataAscent(ascent));
     result.addStat(new DataDistance(10000));
+
     return result;
   }
+
   it.each([-1, NaN, Infinity, '20', null, 1000001])('rejects invalid ascent %s', value => {
     expect(validActivityAscent(value)).toBe(false);
   });

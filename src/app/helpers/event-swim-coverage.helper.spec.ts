@@ -18,11 +18,13 @@ describe('swim data coverage', () => {
     expect(getSwimCoverage([length()], 2)).toMatchObject({ total: 1, incomplete: 0, recordedActiveCount: 2, countMismatch: true });
     expect(getSwimCoverage([length(), length({ index: 2 })], 1)?.countMismatch).toBe(true);
     expect(getSwimCoverage([length()], 1)).toBeNull();
+
     for (const count of [null, undefined, '2', -1, NaN, 1.5]) expect(getSwimCoverage([length()], count)).toBeNull();
   });
   it('counts each incomplete length once and identifies recorded lengths and laps per missing field', () => {
     const result = getSwimCoverage([length({ index: 6, strokes: null }),
       length({ index: 7, strokes: -1, distance: null, poolLength: null, timerTime: null, elapsedTime: null }), length()]);
+
     expect(result).toMatchObject({ total: 3, incomplete: 2 });
     expect(result!.fields.map(field => [field.key, field.available, field.affected])).toEqual([
       ['strokes', 1, [{ index: 6, lapIndex: 2 }, { index: 7, lapIndex: 2 }]],

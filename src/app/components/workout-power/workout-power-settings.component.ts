@@ -38,6 +38,7 @@ export class WorkoutPowerSettingsComponent implements OnChanges, OnDestroy {
   readonly sharedFamily = computed(() => workoutFtpFamily(this.sport()));
   readonly sharedSummary = computed(() => {
     const reference = this.sharedFtp();
+
     return reference ? workoutPowerSummary(reference, this.users.user()?.settings?.unitSettings) : '';
   });
   readonly sports = WORKOUT_POWER_SPORTS.map(value => ({ value, label: value }));
@@ -57,6 +58,7 @@ export class WorkoutPowerSettingsComponent implements OnChanges, OnDestroy {
   zones(profile: WorkoutPowerProfileV1): string[] { return workoutPowerZones(profile, this.users.user()?.settings?.unitSettings); }
   selectSport(values: string[]): void {
     const sport = WORKOUT_POWER_SPORTS.find(sport => sport === values[0]);
+
     if (!sport || sport === this.sport() || this.busy() || this.form.dirty) return;
     this.sport.set(sport); this.reset(); this.selection(); void this.refreshSharedFtp();
   }
@@ -73,24 +75,34 @@ export class WorkoutPowerSettingsComponent implements OnChanges, OnDestroy {
   }
   async refreshSharedFtp(feedback = false): Promise<void> {
     if (feedback && (this.busy() || this.sharedBusy())) return;
+
     if (feedback) this.selection();
     const token = ++this.sharedGeneration, generation = this.generation, uid = this.uid;
     const current = () => token === this.sharedGeneration && generation === this.generation && uid === this.uid;
-    this.sharedFtp.set(null); if (!feedback) this.sharedError.set(false); this.sharedBusy.set(true);
+    this.sharedFtp.set(null);
+
+    if (!feedback) this.sharedError.set(false); this.sharedBusy.set(true);
+
     try {
       const reference = await this.service.loadSharedFtp(uid, this.sport());
+
       if (current()) { this.sharedFtp.set(reference); this.sharedError.set(false); }
     } catch {
-      if (current()) { this.sharedError.set(true); if (feedback) this.haptics.error(); }
+      if (current()) { this.sharedError.set(true);
+
+        if (feedback) this.haptics.error(); }
     } finally { if (current()) this.sharedBusy.set(false); }
   }
   async editSharedFtp(): Promise<void> {
     if (this.busy() || this.sharedEditorBusy() || !this.sharedFamily()) return;
     const generation = this.generation, uid = this.uid; this.sharedEditorBusy.set(true); this.selection();
+
     try {
       const { TrainingThresholdsDialogComponent } = await import('../training-load/training-thresholds-dialog.component');
+
       if (generation !== this.generation || uid !== this.uid) return;
       await firstValueFrom(this.dialog.open(TrainingThresholdsDialogComponent, { data: { uid } }).afterClosed().pipe(defaultIfEmpty(null)));
+
       if (generation === this.generation && uid === this.uid) await this.refreshSharedFtp();
     } catch {
       if (generation !== this.generation || uid !== this.uid) return;
@@ -101,9 +113,12 @@ export class WorkoutPowerSettingsComponent implements OnChanges, OnDestroy {
     const generation = ++this.generation;
     this.sharedGeneration++; this.sharedFtp.set(null); this.sharedError.set(false); this.sharedBusy.set(false); this.sharedEditorBusy.set(false);
     this.head.set(null); this.form.reset(); this.form.disable({ emitEvent: false }); this.busy.set(true); this.failed.set(false); this.message.set('');
+
     if (feedback) this.selection();
+
     try {
       const head = await this.service.load(this.uid);
+
       if (generation !== this.generation) return;
       this.head.set(head); this.reset();
       // The separate shared read must not lock an already verified override editor.
@@ -111,26 +126,40 @@ export class WorkoutPowerSettingsComponent implements OnChanges, OnDestroy {
     } catch {
       if (generation !== this.generation) return;
       this.failed.set(true); this.message.set('Power settings could not be verified. Reload to try again.');
+
       if (feedback) this.haptics.error();
     } finally { if (generation === this.generation) { this.busy.set(false); this.form.enable({ emitEvent: false }); } }
   }
   private draft(): WorkoutPowerProfileV1 {
     const value = this.form.getRawValue();
+
     if (value.referenceDate > this.today) throw Error('The reference date cannot be in the future.');
+
     return parseWorkoutPowerProfileV1({ sport: this.sport(), provider: value.provider, source: value.source,
       reference: { kind: value.kind, watts: value.watts }, referenceDate: value.referenceDate, zoneUpperBoundsWatts: parsePowerZoneInput(value.zones) });
   }
-  draftError(): string | null { try { this.draft(); return null; } catch (error) { return error instanceof Error ? error.message : 'Check the power reference.'; } }
+  draftError(): string | null { try { this.draft();
+
+    return null; } catch (error) { return error instanceof Error ? error.message : 'Check the power reference.'; } }
   valid(): boolean { return this.draftError() === null; }
   async save(remove = false): Promise<void> {
-    const head = this.head(); if (!head || this.busy() || !remove && (!this.form.dirty || !this.valid()) || remove && !this.selectedProfile()) return;
+    const head = this.head();
+
+    if (!head || this.busy() || !remove && (!this.form.dirty || !this.valid()) || remove && !this.selectedProfile()) return;
     const profiles = head.profiles.filter(p => p.sport !== this.sport());
+
     if (!remove) profiles.push(this.draft());
-    if (profiles.length > WORKOUT_POWER_PROFILE_LIMIT) { this.message.set(`Keep at most ${WORKOUT_POWER_PROFILE_LIMIT} sport references.`); return; }
+
+    if (profiles.length > WORKOUT_POWER_PROFILE_LIMIT) { this.message.set(`Keep at most ${WORKOUT_POWER_PROFILE_LIMIT} sport references.`);
+
+      return; }
+
     const generation = this.generation;
     this.busy.set(true); this.message.set(''); this.failed.set(false); this.form.disable({ emitEvent: false });
+
     try {
       const saved = await this.service.save(this.uid, head, profiles);
+
       if (generation !== this.generation) return;
       this.head.set(saved); this.reset(); this.message.set(remove ? 'Power override removed. Future generation uses shared FTP when available.' : 'Power override saved for future generation.');
       this.haptics.success();

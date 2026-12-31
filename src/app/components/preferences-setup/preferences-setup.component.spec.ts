@@ -14,6 +14,7 @@ import type { AppUserInterface } from '../../models/app-user.interface';
 describe('PreferencesSetupComponent', () => {
   const makeState = () => ({ user: signal<AppUserInterface | null>({uid: 'owner', settings: {unitSettings: buildUnitSettingsForUnitSetupPreset('miles')}} as AppUserInterface),
     due: signal(true), busy: signal(false), error: signal(''), ownerRevision: signal(0), complete: vi.fn() });
+
   let state: ReturnType<typeof makeState>, open: ReturnType<typeof vi.fn>, closed: Subject<void>, handset: ReturnType<typeof vi.fn>;
   let haptics: {selection: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn>};
   beforeEach(() => {

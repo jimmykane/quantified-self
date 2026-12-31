@@ -45,7 +45,9 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
@@ -69,11 +71,13 @@ function buildDashboardFormPointsFromDailyLoadMap(
   const sortedDays = [...dailyTrainingStressScores.keys()].sort((left, right) => left - right);
   const startDay = sortedDays[0];
   const endDay = sortedDays[sortedDays.length - 1];
+
   if (!Number.isFinite(startDay) || !Number.isFinite(endDay)) {
     return [];
   }
 
   const daySequence = daySequenceBuilder(startDay, endDay);
+
   if (!daySequence.length) {
     return [];
   }
@@ -84,8 +88,10 @@ function buildDashboardFormPointsFromDailyLoadMap(
 
   daySequence.forEach((dayTime) => {
     const trainingStressScore = dailyTrainingStressScores.get(dayTime) || 0;
+
     const ctl = previousCtl
       + ((trainingStressScore - previousCtl) / TRAINING_LOAD_CTL_TIME_CONSTANT_DAYS);
+
     const atl = previousAtl
       + ((trainingStressScore - previousAtl) / TRAINING_LOAD_ATL_TIME_CONSTANT_DAYS);
 
@@ -115,7 +121,9 @@ export function resolveDashboardFormTrainingStressScore(event: EventRead): numbe
   for (const statType of statTypes) {
     const stat = event?.getStat?.(statType) as
       { getValue?: () => unknown } | null | undefined;
+
     const value = toFiniteNumber(stat?.getValue?.());
+
     if (value !== null && value >= 0) {
       return value;
     }
@@ -126,6 +134,7 @@ export function resolveDashboardFormTrainingStressScore(event: EventRead): numbe
 
 export function buildDashboardFormPoints(events: readonly EventRead[] | null | undefined): DashboardFormPoint[] {
   const normalizedEvents = Array.isArray(events) ? [...events] : [];
+
   if (!normalizedEvents.length) {
     return [];
   }
@@ -134,11 +143,13 @@ export function buildDashboardFormPoints(events: readonly EventRead[] | null | u
   const dailyActivityCounts = new Map<number, number>();
   normalizedEvents.forEach((event) => {
     const startDate = event?.startDate;
+
     if (!(startDate instanceof Date) || !Number.isFinite(startDate.getTime())) {
       return;
     }
 
     const stressScore = resolveDashboardFormTrainingStressScore(event);
+
     if (stressScore === null) {
       return;
     }
@@ -156,6 +167,7 @@ export function buildDashboardFormPoints(events: readonly EventRead[] | null | u
     dailyActivityCounts,
     (startDay, endDay) => {
       const daySequence: number[] = [];
+
       for (
         let currentDay = new Date(startDay);
         currentDay.getTime() <= endDay;
@@ -163,6 +175,7 @@ export function buildDashboardFormPoints(events: readonly EventRead[] | null | u
       ) {
         daySequence.push(currentDay.getTime());
       }
+
       return daySequence;
     },
   );
@@ -176,10 +189,12 @@ export function buildDashboardFormPointsFromDailyLoads(
   )[] | null | undefined,
 ): DashboardFormPoint[] {
   const normalizedDailyLoads = normalizeDerivedFormDailyLoads(dailyLoads);
+
   const activityCountByDayMs = new Map(
     normalizeDerivedFormDailyLoadsWithActivityCounts(dailyLoads)
       .map(entry => [entry.dayMs, entry.activityCount] as const),
   );
+
   if (!normalizedDailyLoads.length) {
     return [];
   }
@@ -200,17 +215,20 @@ export function extendDashboardFormPointsWithZeroLoadUntil(
   endTimeMs: number,
 ): DashboardFormPoint[] {
   const normalizedPoints = Array.isArray(points) ? [...points] : [];
+
   if (!normalizedPoints.length || !Number.isFinite(endTimeMs)) {
     return normalizedPoints;
   }
 
   const lastPoint = normalizedPoints[normalizedPoints.length - 1];
+
   if (!lastPoint || !Number.isFinite(lastPoint.time)) {
     return normalizedPoints;
   }
 
   const endDate = new Date(endTimeMs);
   const endDayTimeMs = Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate());
+
   if (!Number.isFinite(endDayTimeMs) || endDayTimeMs <= lastPoint.time) {
     return normalizedPoints;
   }
@@ -221,8 +239,10 @@ export function extendDashboardFormPointsWithZeroLoadUntil(
 
   for (let dayMs = lastPoint.time + UTC_DAY_MS; dayMs <= endDayTimeMs; dayMs += UTC_DAY_MS) {
     const trainingStressScore = 0;
+
     const ctl = previousCtl
       + ((trainingStressScore - previousCtl) / TRAINING_LOAD_CTL_TIME_CONSTANT_DAYS);
+
     const atl = previousAtl
       + ((trainingStressScore - previousAtl) / TRAINING_LOAD_ATL_TIME_CONSTANT_DAYS);
 
@@ -252,6 +272,7 @@ export function resolveDashboardFormValue(
   }
 
   const value = mode === 'prior-day' ? point.formPriorDay : point.formSameDay;
+
   return Number.isFinite(value as number) ? Number(value) : null;
 }
 
@@ -261,6 +282,7 @@ export function resolveDashboardFormLatestPoint(
   if (!Array.isArray(points) || !points.length) {
     return null;
   }
+
   return points[points.length - 1] || null;
 }
 
@@ -282,6 +304,7 @@ export function resolveDashboardFormCurrentPoint(
 
 function resolveFormBucketTime(time: number, timeInterval: TimeIntervals): number {
   const date = new Date(time);
+
   if (!Number.isFinite(date.getTime())) {
     return time;
   }
@@ -293,12 +316,14 @@ function resolveFormBucketTime(time: number, timeInterval: TimeIntervals): numbe
       return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
     case TimeIntervals.Weekly: {
       const dayIndexMondayFirst = (date.getUTCDay() + 6) % 7;
+
       return Date.UTC(
         date.getUTCFullYear(),
         date.getUTCMonth(),
         date.getUTCDate() - dayIndexMondayFirst,
       );
     }
+
     default:
       return resolveDayStartUtcTime(date);
   }
@@ -310,6 +335,7 @@ export function resolveDashboardFormRenderTimeInterval(
   if (!Array.isArray(points) || !points.length) {
     return TimeIntervals.Weekly;
   }
+
   return TimeIntervals.Weekly;
 }
 
@@ -318,6 +344,7 @@ export function buildDashboardFormRenderPoints(
   timeInterval: TimeIntervals,
 ): DashboardFormPoint[] {
   const normalizedPoints = Array.isArray(points) ? [...points] : [];
+
   if (!normalizedPoints.length) {
     return [];
   }
@@ -338,11 +365,13 @@ export function buildDashboardFormRenderPoints(
   normalizedPoints.forEach((point) => {
     const bucketTime = resolveFormBucketTime(point.time, timeInterval);
     const existingBucket = bucketedPoints.get(bucketTime);
+
     if (!existingBucket) {
       bucketedPoints.set(bucketTime, {
         trainingStressScore: point.trainingStressScore,
         lastPoint: point,
       });
+
       return;
     }
 

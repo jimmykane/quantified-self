@@ -21,6 +21,7 @@ export class AppCacheService {
             return await get<CachedFile>(key);
         } catch (e) {
             this.logger.warn('[AppCacheService] Failed to get file from cache', e);
+
             return undefined;
         }
     }

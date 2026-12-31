@@ -10,6 +10,7 @@ import { AdminUserGrowthChartComponent } from './admin-user-growth-chart.compone
 
 describe('admin user chart components', () => {
     let theme: BehaviorSubject<AppThemes>;
+
     let loader: {
         init: ReturnType<typeof vi.fn>;
         setOption: ReturnType<typeof vi.fn>;
@@ -71,6 +72,7 @@ describe('admin user chart components', () => {
             { graphic?: unknown[]; series?: unknown[] },
             { notMerge?: boolean },
         ];
+
         expect(option.graphic).toEqual([]);
         expect(option.series).toEqual([]);
         expect(settings).toEqual({ notMerge: true });
@@ -123,6 +125,7 @@ describe('admin user chart components', () => {
             { graphic?: unknown[]; series?: unknown[] },
             { notMerge?: boolean },
         ];
+
         expect(option.graphic).toEqual([]);
         expect(option.series).toEqual([]);
         expect(settings).toEqual({ notMerge: true });

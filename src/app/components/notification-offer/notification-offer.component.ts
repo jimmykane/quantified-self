@@ -28,14 +28,19 @@ export class NotificationOfferComponent {
   readonly busy = computed(() => !!this.push.operation() || this.invitation.saving() || !!this.workingFor());
   readonly visible = computed(() => {
     const uid = this.invitation.uid();
+
     if (!uid) return false;
     const state = this.push.state();
+
     if (state === 'impersonating' || state === 'signed-out') return false;
+
     if (this.ownerUid() !== uid) return false;
+
     // Permission and registration state can change before this gesture finishes. Keep
     // its progress/error visible even when the device is no longer eligible for an invitation.
     if (this.workingFor() === uid || this.error()) return true;
     const available = this.android ? this.config.androidActivitySyncEnabled() : this.config.webPushActivitySyncEnabled();
+
     return available && this.preferences.isEnabled('activity_sync') && this.push.canInvite()
       && (this.android ? this.invitation.dueForAndroid() : this.invitation.due());
   });
@@ -61,11 +66,14 @@ export class NotificationOfferComponent {
   private current(uid: string): boolean { return !this.destroy.destroyed && this.invitation.uid() === uid; }
   async enable(): Promise<void> {
     const uid = this.invitation.uid();
+
     if (!uid || !this.push.canEnable() || this.busy()) return;
     this.error.set(''); this.workingFor.set(uid); this.haptics.selection();
+
     try {
       // Keep the permission request in this click's synchronous call stack.
       if (await this.push.enable(uid) === false) throw new Error('Notifications were not enabled.');
+
       if (this.current(uid)) this.haptics.success();
     } catch {
       if (this.current(uid)) { this.error.set('Could not enable notifications. Check permission and try again.'); this.haptics.error(); }
@@ -73,14 +81,17 @@ export class NotificationOfferComponent {
   }
   async dismiss(permanent: boolean): Promise<void> {
     const uid = this.invitation.uid();
+
     if (!uid || this.busy()) return;
     this.error.set(''); this.workingFor.set(uid); this.haptics.selection();
     const choice = permanent ? 'dismissed' : 'snoozed';
     const saved = this.android ? await this.invitation.choose(choice, uid, 'android') : await this.invitation.choose(choice, uid);
+
     if (this.current(uid)) {
       if (saved) this.haptics.success();
       else { this.error.set('Could not save this choice. Please try again.'); this.haptics.error(); }
     }
+
     if (!this.destroy.destroyed && this.workingFor() === uid) this.workingFor.set(null);
   }
   manage(): void { this.haptics.selection(); }

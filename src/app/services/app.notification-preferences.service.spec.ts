@@ -7,9 +7,12 @@ import { Firestore, onSnapshot, runTransaction } from 'app/firebase/firestore';
 import { MORNING_CHECK_IN_CATEGORY, NOTIFICATION_CATEGORIES } from '@shared/notification-categories';
 import { AppNotificationPreferencesService } from './app.notification-preferences.service';
 import { AppWindowService } from './app.window.service';
+
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
   doc: vi.fn((_db, path) => ({ path })), onSnapshot: vi.fn(), runTransaction: vi.fn(), serverTimestamp: () => 'server-time' }));
+
 const tick = async () => { for (let n = 0; n < 15; n++) await Promise.resolve(); };
 const preference = (enabled: boolean, revision: number) => ({ schemaVersion: 1, enabled, revision });
 const morningIndex = NOTIFICATION_CATEGORIES.findIndex(category => category.id === MORNING_CHECK_IN_CATEGORY);
@@ -22,17 +25,21 @@ let saved: unknown;
 const reloadPage = vi.fn();
 const failedQueue = () => new Error('FIRESTORE (12.10.0) INTERNAL ASSERTION FAILED: Unexpected state (ID: b815)');
 let tx: { get: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> };
+
 const emit = (value: unknown, metadata = { fromCache: false, hasPendingWrites: false }, index?: number) => {
   // Existing cases exercise History imports; independently confirm the other category.
   if (index === undefined) for (const listener of listeners.slice(-NOTIFICATION_CATEGORIES.length + 1)) listener.next({ data: () => undefined, metadata });
   listeners[index ?? listeners.length - NOTIFICATION_CATEGORIES.length].next({ data: () => value, metadata });
 };
+
 function setup(platform = 'browser') {
   TestBed.configureTestingModule({ providers: [{ provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: AppWindowService, useValue: { windowRef: { location: { reload: reloadPage } } } },
     { provide: PLATFORM_ID, useValue: platform }] });
+
   return TestBed.inject(AppNotificationPreferencesService);
 }
+
 beforeEach(() => {
   vi.clearAllMocks(); saved = undefined; listeners = [];
   owner = { uid: 'owner', getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }) };
@@ -43,24 +50,29 @@ beforeEach(() => {
   tx = { get: vi.fn(async () => ({ data: () => saved })), set: vi.fn() };
   vi.mocked(runTransaction).mockImplementation((async (_db, action) => action(tx as never)) as typeof runTransaction);
 });
+
 afterEach(() => TestBed.resetTestingModule());
+
 describe('account notification categories', () => {
   it('resets the account and releases every listener even when SDK cleanup throws', async () => {
     const service = setup(); await tick(); emit(preference(false, 3));
     const old = [...listeners]; old[0].stop.mockImplementation(() => { throw new Error('Synthetic cleanup failure'); });
     auth.currentUser = null; owners.next(null); await tick();
     expect(service.status()).toBe('signed-out'); expect(service.canEdit()).toBe(false);
+
     for (const listener of old) expect(listener.stop).toHaveBeenCalledOnce();
     old[0].next({ data: () => preference(true, 4), metadata: { fromCache: false, hasPendingWrites: false } });
     expect(service.status()).toBe('signed-out'); expect(reloadPage).not.toHaveBeenCalled();
     const next = { ...owner, uid: 'next' }; auth.currentUser = next; owners.next(next); await tick(); emit(undefined);
     expect(service.status()).toBe('ready');
+
     for (const listener of old) expect(listener.stop).toHaveBeenCalledOnce();
   });
   it('does not let a failed listener cleanup abort destruction or accept late snapshots', async () => {
     const service = setup(); await tick(); emit(undefined); const old = [...listeners];
     old[0].stop.mockImplementation(() => { throw failedQueue(); });
     expect(() => TestBed.resetTestingModule()).not.toThrow();
+
     for (const listener of old) expect(listener.stop).toHaveBeenCalledOnce();
     old[0].error(); expect(service.status()).toBe('ready'); expect(reloadPage).not.toHaveBeenCalled();
   });
@@ -106,8 +118,10 @@ describe('account notification categories', () => {
     let finish!: (value: unknown) => void; let reject!: (error: Error) => void;
     vi.mocked(runTransaction).mockImplementationOnce(() => new Promise((resolve, fail) => { finish = resolve; reject = fail; }));
     const save = service.setEnabled('history_import', true); listeners[0].error(failedQueue());
+
     if (outcome === 'success') { finish({ enabled: true, revision: 4 }); await save; }
     else { reject(new Error('Offline')); await expect(save).rejects.toThrow(); }
+
     expect(service.status()).toBe('error'); expect(service.message()).toContain('Reload the app');
     expect(service.reloadRequired()).toBe(true); expect(service.canEdit()).toBe(false);
   });
@@ -207,7 +221,9 @@ describe('account notification categories', () => {
   it('does not seed a preference if the device and current account diverge while reading', async () => {
     const service = setup(); await tick(); emit(undefined);
     tx.get.mockImplementation(async () => {
-      auth.currentUser = null; owners.next(null); return { data: () => undefined };
+      auth.currentUser = null; owners.next(null);
+
+      return { data: () => undefined };
     });
     await service.initializeMorningCheckIn('another-owner');
     expect(runTransaction).not.toHaveBeenCalled();
@@ -262,6 +278,7 @@ describe('account notification categories', () => {
   });
   it.each(['read failure', 'malformed'])('does not interpret %s as a default-on preference and supports retry', async reason => {
     const service = setup(); await tick();
+
     if (reason === 'read failure') listeners[0].error(); else emit({ enabled: true });
     expect(service.status()).toBe('error'); expect(service.isEnabled('history_import')).toBe(false);
     service.reload(); await tick(); expect(listeners[0].stop).toHaveBeenCalledOnce(); emit(undefined);
@@ -269,6 +286,7 @@ describe('account notification categories', () => {
   });
   it.each(['read failure', 'malformed'])('preserves a confirmed opt-out through %s and an explicit reload', async reason => {
     const service = setup(); await tick(); emit(preference(false, 3));
+
     if (reason === 'read failure') listeners[0].error(); else emit({ enabled: true });
     expect(service.status()).toBe('error'); expect(service.canEdit()).toBe(false);
     expect(service.categories()[0].enabled).toBe(false);

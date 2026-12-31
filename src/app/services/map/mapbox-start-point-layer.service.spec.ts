@@ -63,6 +63,7 @@ describe('MapboxStartPointLayerService', () => {
     const layerClickHandler = mockMap.on.mock.calls.find(
       (call: any[]) => call[0] === 'click' && call[1] === 'track-start-layer'
     )?.[2];
+
     const mapClickHandler = mockMap.on.mock.calls.find(
       (call: any[]) => call[0] === 'click' && typeof call[1] === 'function'
     )?.[1];
@@ -141,6 +142,7 @@ describe('MapboxStartPointLayerService', () => {
     const styleLoadHandler = mockMap.on.mock.calls.find(
       (call: any[]) => call[0] === 'style.load' && typeof call[1] === 'function'
     )?.[1];
+
     mockMap.isStyleLoaded.mockReturnValue(true);
     styleLoadHandler?.();
 
@@ -167,6 +169,7 @@ describe('MapboxStartPointLayerService', () => {
     const styleLoadHandlers = mockMap.on.mock.calls.filter(
       (call: any[]) => call[0] === 'style.load' && typeof call[1] === 'function'
     );
+
     expect(styleLoadHandlers).toHaveLength(1);
 
     mockMap.isStyleLoaded.mockReturnValue(true);
@@ -230,6 +233,7 @@ describe('MapboxStartPointLayerService', () => {
     const idleHandler = mockMap.on.mock.calls.find(
       (call: any[]) => call[0] === 'idle' && typeof call[1] === 'function'
     )?.[1];
+
     idleHandler?.();
 
     expect(mockMap.addSource).toHaveBeenCalledTimes(2);
@@ -259,6 +263,7 @@ describe('MapboxStartPointLayerService', () => {
     const idleHandler = mockMap.on.mock.calls.find(
       (call: any[]) => call[0] === 'idle' && typeof call[1] === 'function'
     )?.[1];
+
     idleHandler?.();
 
     expect(existingSource.setData).toHaveBeenCalledTimes(2);
@@ -276,6 +281,7 @@ describe('MapboxStartPointLayerService', () => {
       hitLayerId: 'track-start-hit-layer',
       points: [{ lng: 20, lat: 40, properties: { pointId: 'stale' } }]
     });
+
     const idleHandler = mockMap.on.mock.calls.find(
       (call: any[]) => call[0] === 'idle' && typeof call[1] === 'function'
     )?.[1];

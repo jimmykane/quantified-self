@@ -38,9 +38,11 @@ describe('EventStatsBottomSheetComponent', () => {
                 if (this.classList?.contains('mat-bottom-sheet-container')) {
                     return createDomRect(measuredHeight, measuredWidth);
                 }
+
                 if (this.classList?.contains('bottom-sheet-container')) {
                     return createDomRect(measuredHeight);
                 }
+
                 return createDomRect(0);
             });
 

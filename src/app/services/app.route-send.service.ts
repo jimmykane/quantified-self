@@ -70,28 +70,35 @@ export function getRouteSendErrorMessage(error: unknown, destinationServiceName?
   if (normalizedCode.includes('permission-denied')) {
     return 'Sending routes to services is a Pro feature.';
   }
+
   if (normalizedCode.includes('unauthenticated')) {
     return isDestinationAuthReconnectMessage(normalizedMessage, destinationServiceName)
       ? getDestinationAuthRequiredMessage(destinationServiceName || inferDestinationServiceNameFromMessage(normalizedMessage))
       : 'Sending routes is not authorized. Please sign in again.';
   }
+
   if (/not supported yet/i.test(normalizedMessage)) {
     return normalizedMessage;
   }
+
   if (/grant .*permission/i.test(normalizedMessage) || /course import/i.test(normalizedMessage)) {
     return getDestinationPermissionRequiredMessage(destinationServiceName || inferDestinationServiceNameFromMessage(normalizedMessage));
   }
+
   if (/account is being deleted/i.test(normalizedMessage)) {
     return 'Account is being deleted or no longer exists.';
   }
+
   if (/could not verify account state/i.test(normalizedMessage)) {
     return 'Could not verify account state. Please retry.';
   }
+
   return normalizedMessage || getDefaultRouteSendFailureMessage(destinationServiceName);
 }
 
 export function getRouteSendResponseMessage(response: SendRoutesToServiceResponse): string {
   const nonSuccessResults = response.results.filter(result => result.status !== 'success');
+
   const highestPriorityReason = ROUTE_SEND_REASON_PRIORITY.find(reason =>
     nonSuccessResults.some(result => result.reason === reason),
   );
@@ -121,11 +128,13 @@ export function getRouteSendResponseMessage(response: SendRoutesToServiceRespons
 
 export function getActionableRouteSendResponseMessage(response: SendRoutesToServiceResponse): string | null {
   const hasNonSuccessResults = response.results.some(result => result.status !== 'success');
+
   if (!hasNonSuccessResults) {
     return null;
   }
 
   const message = getRouteSendResponseMessage(response);
+
   return GENERIC_ROUTE_SEND_RESPONSE_MESSAGES.has(message) ? null : message;
 }
 
@@ -141,6 +150,7 @@ export class AppRouteSendService {
     options: RouteSendOptions = {},
   ): Promise<SendRoutesToServiceResponse> {
     const uniqueRouteIds = Array.from(new Set(routeIds.map(routeId => `${routeId || ''}`.trim()).filter(Boolean)));
+
     if (uniqueRouteIds.length === 0) {
       throw new Error('Select at least one route to send.');
     }
@@ -151,6 +161,7 @@ export class AppRouteSendService {
 
     for (let index = 0; index < chunks.length; index++) {
       const chunk = chunks[index];
+
       try {
         const response = await this.functionsService.call<SendRoutesToServiceRequest, SendRoutesToServiceResponse>(
           'sendRoutesToService',
@@ -160,6 +171,7 @@ export class AppRouteSendService {
             ...(options.forceCopy === true ? { forceCopy: true } : {}),
           },
         );
+
         responses.push(response.data);
         processedRouteCount += chunk.length;
         options.onProgress?.({
@@ -170,8 +182,10 @@ export class AppRouteSendService {
         });
 
         const terminalChunkResult = this.getTerminalInBandChunkResult(response.data);
+
         if (terminalChunkResult) {
           const unsentRouteIds = uniqueRouteIds.slice(processedRouteCount);
+
           if (unsentRouteIds.length > 0) {
             responses.push(this.buildTerminalInBandResponse(
               destinationServiceName,
@@ -179,12 +193,14 @@ export class AppRouteSendService {
               terminalChunkResult,
             ));
           }
+
           break;
         }
       } catch (error) {
         if (responses.length === 0) {
           throw error;
         }
+
         const unsentRouteIds = uniqueRouteIds.slice(processedRouteCount);
         responses.push(this.buildFailedChunkResponse(destinationServiceName, unsentRouteIds, error));
         break;
@@ -196,9 +212,11 @@ export class AppRouteSendService {
 
   private chunkRouteIds(routeIds: string[]): string[][] {
     const chunks: string[][] = [];
+
     for (let index = 0; index < routeIds.length; index += SEND_ROUTES_TO_SERVICE_MAX_ROUTE_IDS) {
       chunks.push(routeIds.slice(index, index + SEND_ROUTES_TO_SERVICE_MAX_ROUTE_IDS));
     }
+
     return chunks;
   }
 
@@ -208,6 +226,7 @@ export class AppRouteSendService {
     error: unknown,
   ): SendRoutesToServiceResponse {
     const message = getRouteSendErrorMessage(error, destinationServiceName);
+
     return {
       destinationServiceName,
       status: 'failure',
@@ -230,6 +249,7 @@ export class AppRouteSendService {
   ): SendRouteToServiceItemResult | null {
     for (const reason of TERMINAL_IN_BAND_ROUTE_SEND_REASONS) {
       const match = response.results.find(result => result.reason === reason);
+
       if (match) {
         return match;
       }
@@ -287,6 +307,7 @@ export class AppRouteSendService {
     const successCount = results.filter(result => result.status === 'success').length;
     const skippedCount = results.filter(result => result.status === 'skipped').length;
     const failureCount = results.length - successCount - skippedCount;
+
     const status = successCount === routeCount
       ? 'success'
       : successCount > 0 ? 'partial_success' : 'failure';
@@ -362,12 +383,15 @@ function inferDestinationServiceNameFromMessage(message: string): ServiceNames |
   if (/suunto/i.test(message)) {
     return ServiceNames.SuuntoApp;
   }
+
   if (/garmin/i.test(message)) {
     return ServiceNames.GarminAPI;
   }
+
   if (/wahoo/i.test(message)) {
     return ServiceNames.WahooAPI;
   }
+
   return null;
 }
 
@@ -375,12 +399,15 @@ function isDestinationAuthReconnectMessage(message: string, destinationServiceNa
   if (destinationServiceName === ServiceNames.SuuntoApp) {
     return /suunto/i.test(message) || /no connected .*account/i.test(message) || /re-?connect/i.test(message);
   }
+
   if (destinationServiceName === ServiceNames.GarminAPI) {
     return /garmin/i.test(message) || /no connected .*account/i.test(message) || /re-?connect/i.test(message);
   }
+
   if (destinationServiceName === ServiceNames.WahooAPI) {
     return /wahoo/i.test(message) || /no connected .*account/i.test(message) || /re-?connect/i.test(message);
   }
+
   return /suunto/i.test(message)
     || /garmin/i.test(message)
     || /wahoo/i.test(message)

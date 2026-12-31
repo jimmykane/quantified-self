@@ -25,9 +25,11 @@ test('bootstrap installs the exact shared version in the selected Node environme
   writeFileSync(join(directory, 'npm'), `#!${process.execPath}\n`
     + `require('node:fs').writeFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)));\n`, { mode: 0o755 });
   writeFileSync(join(directory, 'firebase'), `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`, { mode: 0o755 });
+
   const result = spawnSync(process.execPath, [cli, '--install'], {
     cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
   });
+
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.trim(), version);
   assert.deepEqual(JSON.parse(readFileSync(calls, 'utf8')),
@@ -41,9 +43,11 @@ test('a stale Firebase executable is rejected before it receives the requested c
   writeFileSync(join(directory, 'firebase'), `#!${process.execPath}\n`
     + `require('node:fs').writeFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)));\n`
     + `console.log('15.31.0');\n`, { mode: 0o755 });
+
   const result = spawnSync(process.execPath, [cli, '--help'], {
     cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
   });
+
   assert.equal(result.status, 1);
   assert.match(result.stderr, /found 15\.31\.0/);
   assert.match(result.stderr, /npm run firebase:tools/);
@@ -58,9 +62,11 @@ test('the matching Firebase executable receives arguments unchanged and its fail
     + `if (process.argv[2] === '--version') console.log(${JSON.stringify(version)});\n`
     + `else { require('node:fs').writeFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2))); process.exitCode = 7; }\n`, { mode: 0o755 });
   const args = ['--help', '--config', 'a directory/firebase.json'];
+
   const result = spawnSync(process.execPath, [cli, ...args], {
     cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${directory}:${process.env.PATH}` },
   });
+
   assert.equal(result.status, 7);
   assert.deepEqual(JSON.parse(readFileSync(calls, 'utf8')), args);
 });
@@ -74,11 +80,13 @@ test('the installed Firebase CLI handles a private task queue without IAM bindin
   const queue = 'projects/demo-cli-check/locations/europe-west3/queues/synthetic';
   t.mock.method(tasks, 'getIamPolicy', async name => {
     assert.equal(name, queue);
+
     return { version: 1, etag: 'synthetic' };
   });
   t.mock.method(tasks, 'setIamPolicy', async (name, policy) => {
     assert.equal(name, queue);
     policies.push(policy);
+
     return policy;
   });
   await tasks.setEnqueuer(queue, ['private']);

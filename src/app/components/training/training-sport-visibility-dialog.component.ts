@@ -47,6 +47,7 @@ export class TrainingSportVisibilityDialogComponent {
   ) {
     const availableDisciplines = new Set(data.availableDisciplines || TRAINING_VISIBLE_DISCIPLINE_OPTIONS
       .map(option => option.discipline));
+
     this.disciplineOptions = TRAINING_VISIBLE_DISCIPLINE_OPTIONS
       .filter(option => availableDisciplines.has(option.discipline));
     this.saveActionLabel = data.isAutomatic ? 'Keep these sports' : 'Save selection';
@@ -60,8 +61,10 @@ export class TrainingSportVisibilityDialogComponent {
   public setDisciplineSelected(discipline: TrainingVisibleDiscipline, selected: boolean): void {
     if (selected && !this.selectedDisciplines[discipline] && this.buildSelection().length >= this.shortcutLimit) {
       this.errorMessage = `Choose up to ${this.shortcutLimit} sport shortcuts.`;
+
       return;
     }
+
     this.selectedDisciplines[discipline] = selected;
     this.errorMessage = this.buildSelection().length
       ? null
@@ -78,11 +81,14 @@ export class TrainingSportVisibilityDialogComponent {
 
   public async save(): Promise<void> {
     const visibleDisciplines = this.buildSelection();
+
     if (!visibleDisciplines.length) {
       this.errorMessage = 'Choose at least one sport shortcut.';
       this.refreshCanSave();
+
       return;
     }
+
     await this.persist(visibleDisciplines, 'save');
   }
 
@@ -111,6 +117,7 @@ export class TrainingSportVisibilityDialogComponent {
     this.isSaving = true;
     this.savingAction = action;
     this.errorMessage = null;
+
     try {
       await this.userSettingsService.updateTrainingWorkspacePreferences(
         this.data.userUID,

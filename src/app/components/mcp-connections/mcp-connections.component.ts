@@ -21,6 +21,7 @@ const MCP_SCOPE_ENTRIES = Object.entries(MCP_SCOPE_CONTENT) as Array<[
   McpScope,
   typeof MCP_SCOPE_CONTENT[McpScope],
 ]>;
+
 const CHANGE_SCOPES = new Set<McpScope>([
   'training-thresholds:write',
   'training-plans:write',
@@ -84,6 +85,7 @@ export class McpConnectionsComponent implements OnInit {
   }
   readonly connectionDetails = computed(() => this.connections().map(connection => {
     const granted = new Set(connection.scopes);
+
     const permissions = MCP_SCOPE_ENTRIES.map(([scope, content]) => ({
       scope,
       title: content.title,
@@ -93,6 +95,7 @@ export class McpConnectionsComponent implements OnInit {
       summary: MCP_SCOPE_PARENTS[scope]
         ? `Requires ${MCP_SCOPE_CONTENT[MCP_SCOPE_PARENTS[scope]!].title}.` : null,
     }));
+
     return {
       ...connection,
       permissions,
@@ -120,11 +123,13 @@ export class McpConnectionsComponent implements OnInit {
   async loadConnections(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+
     try {
       const result = await this.functions.call<
         undefined,
         { connections: McpConnection[] }
       >('listMcpConnections');
+
       this.connections.set(result.data.connections || []);
     } catch (error) {
       this.logger.error('[McpConnectionsComponent] Failed to list MCP connections', error);
@@ -137,6 +142,7 @@ export class McpConnectionsComponent implements OnInit {
   copyEndpoint(): void {
     if (this.clipboard.copy(this.mcpEndpoint)) {
       this.snackBar.open('MCP endpoint copied.', undefined, { duration: 4000 });
+
       return;
     }
 
@@ -149,6 +155,7 @@ export class McpConnectionsComponent implements OnInit {
     }
 
     this.revokingConnectionId.set(connection.connectionId);
+
     try {
       await this.functions.call('revokeMcpConnection', {
         connectionId: connection.connectionId,

@@ -34,6 +34,7 @@ import { filter, firstValueFrom } from 'rxjs';
 class ActivityRouteStub {}
 
 const publicLayoutRoute = appRoutes.find(route => route.path === '' && Array.isArray(route.children));
+
 const routes = [
   ...appRoutes.filter(route => route !== publicLayoutRoute),
   ...(publicLayoutRoute?.children || []),
@@ -105,6 +106,7 @@ describe('AppRoutingModule routes', () => {
       { provide: AppAuthService, useValue: { getUser: () => Promise.resolve(owner), currentUser: owner } },
       { provide: AppHapticsService, useValue: { selection: vi.fn() } },
     ] });
+
     try {
       const shell = TestBed.inject(ShellNavigationEffectsService);
       const router = TestBed.inject(Router);
@@ -145,6 +147,7 @@ describe('AppRoutingModule routes', () => {
       { provide: AppAuthService, useValue: { getUser, currentUser: owner } },
       { provide: ShellNavigationEffectsService, useValue: { prepareWorkspaceRestore } },
     ] });
+
     try {
       const harness = await RouterTestingHarness.create('/dashboard');
       expect(getUser).toHaveBeenCalledOnce();
@@ -174,12 +177,14 @@ describe('AppRoutingModule routes', () => {
         { path: 'dashboard', component: ActivityRouteStub, canActivate: dashboard.canActivate },
         { path: detailRoute.path, component: ActivityRouteStub, canActivate: detailRoute.canActivate, canMatch: [() => {
           auth.currentUser = { uid: 'different-account' };
+
           return true;
         }] },
       ]),
       { provide: AppAuthService, useValue: auth },
       { provide: AppHapticsService, useValue: { selection: vi.fn() } },
     ] });
+
     try {
       await RouterTestingHarness.create('/dashboard');
       expect(TestBed.inject(Router).url).toBe('/dashboard');
@@ -193,10 +198,13 @@ describe('AppRoutingModule routes', () => {
 
   it('lets a native link suppress a cold restore even if the bridge already sampled the launcher source', async () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
     const source = vi.spyOn(androidWebView, 'readAndroidWorkspaceLaunch').mockImplementation(async () => {
       document.dispatchEvent(new Event('qs-android-workspace-link'));
+
       return 'cold-launcher';
     });
+
     const owner = { uid: 'synthetic-owner' };
     const store = new AndroidWorkspaceResume(() => window.localStorage);
     store.capture(store.accountChanged(owner.uid), { workspace: 'routes' });
@@ -210,6 +218,7 @@ describe('AppRoutingModule routes', () => {
       { provide: AppAuthService, useValue: { currentUser: owner, getUser: () => Promise.resolve(owner) } },
       { provide: AppHapticsService, useValue: { selection: vi.fn() } },
     ] });
+
     try {
       await RouterTestingHarness.create('/dashboard');
       expect(TestBed.inject(Router).url).toBe('/dashboard');

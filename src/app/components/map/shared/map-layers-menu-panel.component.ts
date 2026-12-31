@@ -28,6 +28,7 @@ export class MapLayersMenuPanelComponent extends MapLayersActionsBaseDirective {
     const didChange = nextMapStyle !== this.mapStyle;
     this.mapStyle = nextMapStyle;
     this.emitAllChanges();
+
     if (didChange) {
       this.hapticsService.selection();
     }
@@ -37,6 +38,7 @@ export class MapLayersMenuPanelComponent extends MapLayersActionsBaseDirective {
     const didChange = checked !== this.is3D;
     this.is3D = checked;
     this.emitAllChanges();
+
     if (didChange) {
       this.hapticsService.selection();
     }
@@ -46,6 +48,7 @@ export class MapLayersMenuPanelComponent extends MapLayersActionsBaseDirective {
     const didChange = checked !== this.showJumpHeatmap;
     this.showJumpHeatmap = checked;
     this.emitAllChanges();
+
     if (didChange) {
       this.hapticsService.selection();
     }
@@ -55,6 +58,7 @@ export class MapLayersMenuPanelComponent extends MapLayersActionsBaseDirective {
     const didChange = checked !== this.showLaps;
     this.showLaps = checked;
     this.emitAllChanges();
+
     if (didChange) {
       this.hapticsService.selection();
     }
@@ -64,6 +68,7 @@ export class MapLayersMenuPanelComponent extends MapLayersActionsBaseDirective {
     const didChange = checked !== this.showArrows;
     this.showArrows = checked;
     this.emitAllChanges();
+
     if (didChange) {
       this.hapticsService.selection();
     }
@@ -75,6 +80,7 @@ export class MapLayersMenuPanelComponent extends MapLayersActionsBaseDirective {
     this.showJumpHeatmapChange.emit(this.showJumpHeatmap);
     this.showLapsChange.emit(this.showLaps);
     this.showArrowsChange.emit(this.showArrows);
+
     if (this.analyticsEventName) {
       this.analyticsService.logEvent(this.analyticsEventName);
     }

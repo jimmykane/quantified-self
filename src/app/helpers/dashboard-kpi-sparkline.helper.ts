@@ -60,6 +60,7 @@ export function resolveDashboardKpiTrend(input: DashboardKpiContext): Array<{ ti
 export function resolveDashboardKpiTrendDelta(trend: ReadonlyArray<{ value: number | null | undefined }>, pointsAgo: number): number | null {
   const values = trend.filter(point => point.value !== null && point.value !== undefined && Number.isFinite(Number(point.value)))
     .map(point => Number(point.value));
+
   return values.length < 2 ? null : values.at(-1)! - values[Math.max(0, values.length - 1 - pointsAgo)];
 }
 
@@ -81,6 +82,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
       : input.chartType === DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE
         ? input.formPlus7d?.value ?? null
         : input.formNow?.value ?? null;
+
     return {
       lineColor: resolveDirectionalColor(readinessValue, {
         positiveColor,
@@ -114,6 +116,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
 
   if (input.chartType === DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE) {
     const deltaValue = input.efficiencyDelta4w?.deltaAbs ?? null;
+
     return {
       lineColor: resolveDirectionalColor(deltaValue, {
         positiveColor,
@@ -154,6 +157,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
 
   if (input.chartType === DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE) {
     const fitnessDelta = resolveDashboardKpiTrendDelta(input.fitnessCtl?.trend8Weeks || [], 4);
+
     return {
       lineColor: resolveDirectionalColor(fitnessDelta, {
         positiveColor,
@@ -168,6 +172,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
 
   if (input.chartType === DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE) {
     const fatigueDelta = resolveDashboardKpiTrendDelta(input.fatigueAtl?.trend8Weeks || [], 1);
+
     return {
       lineColor: resolveDirectionalColor(fatigueDelta, {
         positiveColor: hardLoadColor,
@@ -201,6 +206,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
 
   if (input.chartType === DASHBOARD_ACWR_KPI_CHART_TYPE) {
     const comparison = dashboardAcwrComparison(input.acwr?.ratio);
+
     // Training-risk zones: <0.8 too low stimulus, >1.3 spike risk.
     if (comparison === 'higher') {
       return {
@@ -209,6 +215,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
         areaOpacity: 0.14,
       };
     }
+
     if (comparison === 'lower') {
       return {
         lineColor: resolveDashboardKpiThemeColor('--mat-sys-tertiary', '#8854d0'),
@@ -216,6 +223,7 @@ export function resolveDashboardKpiSparklineStyle(input: DashboardKpiContext, fa
         areaOpacity: 0.12,
       };
     }
+
     return {
       lineColor: positiveColor,
       areaColor: positiveColor,
@@ -234,12 +242,15 @@ export function resolveDashboardKpiThemeColor(cssVariableName: string, fallbackC
   if (typeof window === 'undefined') {
     return fallbackColor;
   }
+
   const color = window.getComputedStyle(document.documentElement)
     .getPropertyValue(cssVariableName)
     .trim();
+
   if (!color || color.startsWith('var(')) {
     return fallbackColor;
   }
+
   return color;
 }
 
@@ -253,14 +264,18 @@ function resolveDirectionalColor(
   },
 ): string {
   const numericValue = Number(value);
+
   if (!Number.isFinite(numericValue)) {
     return options.neutralColor;
   }
+
   if (numericValue > options.neutralThreshold) {
     return options.positiveColor;
   }
+
   if (numericValue < -options.neutralThreshold) {
     return options.negativeColor;
   }
+
   return options.neutralColor;
 }

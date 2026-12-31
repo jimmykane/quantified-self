@@ -55,7 +55,9 @@ export class HealthMetricChartComponent {
     if (!this.visibleModels().some(model => model.series.id === id)) return;
     this.expandedDetails.update(current => {
       const next = new Set(current);
+
       if (!next.delete(id)) next.add(id);
+
       return next;
     });
     this.haptics.selection();
@@ -88,7 +90,9 @@ export class HealthMetricChartComponent {
   }
   chooseSource(key: string): void {
     const choice = this.measurementChoices().find(choice => choice.key === key);
+
     if (key === this.chosenKey() || !choice) return;
+
     if (choice.readingKey !== this.chosenReading()) this.comparingSources.set(false);
     this.sourceSelected.emit(key);
   }
@@ -99,6 +103,7 @@ export class HealthMetricChartComponent {
     const choice = healthChartSourceChoice(model.series);
     const dailyAverage = !model.series.nativeOnly && ['qs_daily_sample_mean', 'qs_daily_interval_mean'].includes(model.series.semanticVariant);
     const hrvSummary = buildHealthHrvReadingSummary(model, status, this.unitSettings());
+
     return {
       model,
       hrvSummary,

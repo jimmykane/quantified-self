@@ -122,6 +122,7 @@ describe('TileMapComponent', () => {
 
     const filters = fixture.debugElement.query(By.directive(MockDashboardTileEventFiltersComponent))
       .componentInstance as MockDashboardTileEventFiltersComponent;
+
     expect(filters.eventFilters).toEqual(eventFilters);
     expect(filters.canNavigateNewer).toBe(true);
 
@@ -165,8 +166,10 @@ describe('TileMapComponent', () => {
     expect(fixture.debugElement.query(By.directive(MockDashboardTileEventFiltersComponent))).toBeNull();
     expect(body.querySelector('app-events-map')).toBeNull();
     expect(body.querySelector('app-route-preview-map')).toBeTruthy();
+
     const routeMap = fixture.debugElement.query(By.directive(MockRoutePreviewMapComponent))
       .componentInstance as MockRoutePreviewMapComponent;
+
     expect(routeMap.routes).toEqual([{ id: 'route-1' }]);
     expect(routeMap.showEndpointMarkers).toBe(false);
   });
@@ -183,6 +186,7 @@ describe('TileMapComponent', () => {
     await (await fixture.getDeferBlocks())[0].render(DeferBlockState.Complete);
     expect(fixture.nativeElement.querySelector('.tile-map-placeholder')).toBeNull();
     expect(fixture.nativeElement.querySelector(mapSource === 'routes' ? 'app-route-preview-map' : 'app-events-map')).toBeTruthy();
+
     if (mapSource === 'routes') {
       const map = fixture.debugElement.query(By.directive(MockRoutePreviewMapComponent)).componentInstance;
       expect(map.routes).toEqual([{ id: 'latest-route' }]);

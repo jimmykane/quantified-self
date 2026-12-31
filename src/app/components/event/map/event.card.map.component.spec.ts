@@ -174,6 +174,7 @@ describe('EventCardMapComponent', () => {
     const handlers = mockMap.on.mock.calls
       .filter((call: any[]) => call[0] === eventName)
       .map((call: any[]) => call[1]);
+
     handlers.forEach((handler: any) => handler(payload));
   };
 
@@ -338,6 +339,7 @@ describe('EventCardMapComponent', () => {
       makeActivity('b', 'Suunto Run'),
       makeActivity('c', 'Invalid track', 120),
     ];
+
     const event = { getID: () => 'comparison', getActivities: () => activities };
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', activities);
@@ -484,6 +486,7 @@ describe('EventCardMapComponent', () => {
 
   it('should call fitBoundsToTracks after initial render path with bounds', async () => {
     vi.useFakeTimers();
+
     try {
       await component.ngAfterViewInit();
       mockMap.isStyleLoaded = vi.fn().mockReturnValue(true);
@@ -593,6 +596,7 @@ describe('EventCardMapComponent', () => {
 
   it('should use middle jump marker bucket when all hang times are identical', () => {
     const markerFactory = TestBed.inject(MarkerFactoryService) as any;
+
     const jump = {
       jumpData: {
         hang_time: { getValue: () => 1.5, getDisplayValue: () => '01.5s' },
@@ -614,6 +618,7 @@ describe('EventCardMapComponent', () => {
 
   it('should use largest jump marker bucket for max hang time', () => {
     const markerFactory = TestBed.inject(MarkerFactoryService) as any;
+
     const jump = {
       jumpData: {
         hang_time: { getValue: () => 5, getDisplayValue: () => '05.0s' },
@@ -635,6 +640,7 @@ describe('EventCardMapComponent', () => {
 
   it('should format hang time in marker title using display formatter with milliseconds', () => {
     const getDisplayValue = vi.fn().mockReturnValue('01.3s');
+
     const jump = {
       jumpData: {
         hang_time: {
@@ -659,6 +665,7 @@ describe('EventCardMapComponent', () => {
       getDisplayValue: () => '15.4',
       getDisplayUnit: () => 'km/h'
     }] as any);
+
     const jump = {
       jumpData: {
         hang_time: { getValue: () => 1.3, getDisplayValue: () => '01.3s' },

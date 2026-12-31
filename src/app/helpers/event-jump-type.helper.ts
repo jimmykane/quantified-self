@@ -13,6 +13,7 @@ function isJumpLikeEvent(event: unknown): boolean {
   }
 
   const jumpData = (event as { jumpData?: unknown }).jumpData;
+
   return !!(jumpData && typeof jumpData === 'object');
 }
 

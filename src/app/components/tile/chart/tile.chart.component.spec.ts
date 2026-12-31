@@ -367,6 +367,7 @@ describe('TileChartComponent', () => {
 
   const getColumnsComponent = (): MockColumnsChartComponent => {
     const columnsDebugElement = fixture.debugElement.query(By.directive(MockColumnsChartComponent));
+
     return columnsDebugElement.componentInstance as MockColumnsChartComponent;
   };
 
@@ -394,16 +395,19 @@ describe('TileChartComponent', () => {
 
   const getXYComponent = (): MockXYChartComponent => {
     const xyDebugElement = fixture.debugElement.query(By.directive(MockXYChartComponent));
+
     return xyDebugElement.componentInstance as MockXYChartComponent;
   };
 
   const getActionsComponent = (): MockTileChartActionsComponent => {
     const actionsDebugElement = fixture.debugElement.query(By.directive(MockTileChartActionsComponent));
+
     return actionsDebugElement.componentInstance as MockTileChartActionsComponent;
   };
 
   const getEventFiltersComponent = (): MockDashboardTileEventFiltersComponent => {
     const filtersDebugElement = fixture.debugElement.query(By.directive(MockDashboardTileEventFiltersComponent));
+
     return filtersDebugElement?.componentInstance as MockDashboardTileEventFiltersComponent;
   };
 
@@ -414,41 +418,49 @@ describe('TileChartComponent', () => {
 
   const getPieComponent = (): MockPieChartComponent => {
     const pieDebugElement = fixture.debugElement.query(By.directive(MockPieChartComponent));
+
     return pieDebugElement.componentInstance as MockPieChartComponent;
   };
 
   const getFormComponent = (): MockFormChartComponent => {
     const formDebugElement = fixture.debugElement.query(By.directive(MockFormChartComponent));
+
     return formDebugElement.componentInstance as MockFormChartComponent;
   };
 
   const getKpiComponent = (): MockKpiChartComponent => {
     const kpiDebugElement = fixture.debugElement.query(By.directive(MockKpiChartComponent));
+
     return kpiDebugElement.componentInstance as MockKpiChartComponent;
   };
 
   const getFreshnessForecastComponent = (): MockFreshnessForecastChartComponent => {
     const debugElement = fixture.debugElement.query(By.directive(MockFreshnessForecastChartComponent));
+
     return debugElement.componentInstance as MockFreshnessForecastChartComponent;
   };
 
   const getIntensityDistributionComponent = (): MockIntensityDistributionChartComponent => {
     const debugElement = fixture.debugElement.query(By.directive(MockIntensityDistributionChartComponent));
+
     return debugElement.componentInstance as MockIntensityDistributionChartComponent;
   };
 
   const getEfficiencyTrendComponent = (): MockEfficiencyTrendChartComponent => {
     const debugElement = fixture.debugElement.query(By.directive(MockEfficiencyTrendChartComponent));
+
     return debugElement.componentInstance as MockEfficiencyTrendChartComponent;
   };
 
   const getSleepTrendComponent = (): MockSleepTrendChartComponent => {
     const debugElement = fixture.debugElement.query(By.directive(MockSleepTrendChartComponent));
+
     return debugElement.componentInstance as MockSleepTrendChartComponent;
   };
 
   const getPowerCurveComponent = (): MockPowerCurveChartComponent => {
     const debugElement = fixture.debugElement.query(By.directive(MockPowerCurveChartComponent));
+
     return debugElement.componentInstance as MockPowerCurveChartComponent;
   };
 
@@ -495,6 +507,7 @@ describe('TileChartComponent', () => {
 
     const intensityZones = fixture.debugElement.query(By.directive(MockEventIntensityZonesComponent))
       .componentInstance as MockEventIntensityZonesComponent;
+
     expect(intensityZones.mobileTapFeedbackOptions).toBe(DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS);
   });
 
@@ -603,6 +616,7 @@ describe('TileChartComponent', () => {
       latestEventID: 'event-1',
       latestEventStartMs: Date.now(),
     };
+
     component.chartType = DASHBOARD_POWER_CURVE_CHART_TYPE as any;
     component.tileName = 'Running Power Curve';
     component.powerCurve = powerCurve as any;
@@ -1111,8 +1125,10 @@ describe('TileChartComponent', () => {
     fixture.detectChanges();
     const selectedDates: string[] = [];
     component.calendarDateChange.subscribe(dateKey => selectedDates.push(dateKey));
+
     const calendar = fixture.debugElement.query(By.directive(MockActivityCalendarTileComponent))
       .componentInstance as MockActivityCalendarTileComponent;
+
     calendar.selectedDateKeyChange.emit('2026-09-09');
     expect(selectedDates).toEqual(['2026-09-09']);
   });
@@ -1120,8 +1136,10 @@ describe('TileChartComponent', () => {
   it('shows calendar period totals in the dashboard while leaving chart previews unchanged', () => {
     component.chartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE;
     fixture.detectChanges();
+
     const calendar = fixture.debugElement.query(By.directive(MockActivityCalendarTileComponent))
       .componentInstance as MockActivityCalendarTileComponent;
+
     expect(calendar.showPeriodTotals).toBe(true);
     expect(calendar.dayContextEnabled).toBe(true);
     fixture.componentRef.setInput('previewMode', true);

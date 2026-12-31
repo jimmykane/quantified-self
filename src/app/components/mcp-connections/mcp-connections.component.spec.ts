@@ -38,10 +38,13 @@ describe('McpConnectionsComponent', () => {
     createdAtMs: 1_700_000_000_000,
     lastUsedAtMs: 1_700_001_000_000,
   };
+
   const clipboard = { copy: vi.fn(() => true) };
+
   const functions = {
     call: vi.fn(),
   };
+
   const snackBar = { open: vi.fn() };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
   const guideAnalytics = { logMcpGuideAction: vi.fn() };
@@ -52,6 +55,7 @@ describe('McpConnectionsComponent', () => {
       if (name === 'listMcpConnections') {
         return Promise.resolve({ data: { connections: [connection] } });
       }
+
       return Promise.resolve({ data: { revoked: true } });
     });
 
@@ -101,10 +105,12 @@ describe('McpConnectionsComponent', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const rows = Array.from(panel.querySelectorAll<HTMLElement>('.prompt'));
     expect(rows).toHaveLength(10);
+
     for (const row of rows) {
       row.querySelector('button')!.click();
       expect(clipboard.copy).toHaveBeenLastCalledWith(row.querySelector('p')!.textContent.trim());
     }
+
     expect(guideAnalytics.logMcpGuideAction.mock.calls.map(call => call[1])).toEqual([
       'cycling', 'ride', 'build', 'sleep', 'history', 'chart', 'tags', 'notes', 'measurements', 'workout',
     ]);
@@ -208,24 +214,28 @@ describe('McpConnectionsComponent', () => {
     expect(card.textContent).not.toContain('Text may include sensitive health');
     expect(card.textContent).toContain('Start authorization again in an app to grant additional permissions');
     expect(haptics.selection).not.toHaveBeenCalled();
+
     for (const permission of fixture.componentInstance.permissionInfo) {
       buttons.find(button => button.getAttribute('aria-label') === `About ${permission.title}`)!.click();
       await fixture.whenStable();
       fixture.detectChanges();
       const dialog = document.querySelector('mat-dialog-container')!;
       expect(dialog.textContent).toContain(permission.description);
+
       if (permission.scope === 'activity-details:read') {
         expect(dialog.textContent).toContain('event tags');
         expect(dialog.textContent).toContain('exact case-insensitive tags');
         expect(dialog.textContent).toContain('personal, health, or location context');
         expect(dialog.textContent).toContain('untrusted labels');
       }
+
       if (permission.parentTitle) expect(dialog.textContent).toContain(`Requires ${permission.parentTitle} permission`);
       expect(dialog.textContent).toContain('Start authorization again in the app and approve this permission');
       (dialog.querySelector('button') as HTMLButtonElement).click();
       await fixture.whenStable();
       fixture.detectChanges();
     }
+
     expect(haptics.selection).toHaveBeenCalledTimes(buttons.length * 2);
     expect(TestBed.inject(MatDialog).openDialogs).toHaveLength(0);
     expect(functions.call).toHaveBeenCalledTimes(1);
@@ -240,6 +250,7 @@ describe('McpConnectionsComponent', () => {
     const cards = Array.from(
       fixture.nativeElement.querySelectorAll<HTMLElement>('mat-card.mcp-connections__card'),
     );
+
     const titles = cards.map(card =>
       card.querySelector('mat-card-title')?.textContent?.trim());
 
@@ -285,6 +296,7 @@ describe('McpConnectionsComponent', () => {
     const iconDownloads = fixture.nativeElement.querySelectorAll<HTMLAnchorElement>(
       '.mcp-connections__icon-actions a',
     );
+
     expect(iconDownloads).toHaveLength(1);
     expect(iconDownloads[0].getAttribute('href'))
       .toBe('/assets/favicons/quantified-self-chatgpt-icon-256x256.png');
@@ -295,6 +307,7 @@ describe('McpConnectionsComponent', () => {
       process.cwd(),
       'src/assets/favicons/quantified-self-chatgpt-icon-256x256.png',
     ));
+
     expect(iconAsset.readUInt32BE(16)).toBe(256);
     expect(iconAsset.readUInt32BE(20)).toBe(256);
     expect(iconAsset.byteLength).toBeLessThanOrEqual(10_000);
@@ -313,12 +326,14 @@ describe('McpConnectionsComponent', () => {
     const fixture = TestBed.createComponent(McpConnectionsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+
     const otherConnection = {
       ...connection,
       connectionId: 'other-connection',
       clientId: 'https://other.example/metadata.json',
       clientName: 'Other Client',
     };
+
     fixture.componentInstance.connections.set([
       connection,
       {

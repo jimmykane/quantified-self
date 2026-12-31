@@ -54,6 +54,7 @@ export class AdminQueueMonitorComponent implements OnInit, OnDestroy {
 
     private configureView(): void {
         const rawView = this.route.snapshot.data['queueView'];
+
         if (
             rawView === 'workout' ||
             rawView === 'activity-sync' ||
@@ -73,54 +74,63 @@ export class AdminQueueMonitorComponent implements OnInit, OnDestroy {
         if (this.queueView === 'workout') {
             this.pageTitle = 'Workout Queue';
             this.pageSubtitle = 'Monitor ingestion queue throughput, lag, retries, and provider health';
+
             return;
         }
 
         if (this.queueView === 'reparse') {
             this.pageTitle = 'Event Reparse Queue';
             this.pageSubtitle = 'Monitor event sports-lib reparse jobs, checkpoint progress, and failure diagnostics';
+
             return;
         }
 
         if (this.queueView === 'route-reparse') {
             this.pageTitle = 'Route Reparse Queue';
             this.pageSubtitle = 'Monitor route sports-lib reparse jobs, checkpoint progress, and failure diagnostics';
+
             return;
         }
 
         if (this.queueView === 'activity-sync') {
             this.pageTitle = 'Activity Sync Queue';
             this.pageSubtitle = 'Monitor cross-service activity sync queue depth';
+
             return;
         }
 
         if (this.queueView === 'training-delivery') {
             this.pageTitle = 'Training Delivery Queue';
             this.pageSubtitle = 'Monitor planned-workout delivery jobs, retries, failures, and remote-check work';
+
             return;
         }
 
         if (this.queueView === 'route-delivery-sync') {
             this.pageTitle = 'Route Delivery Sync Queue';
             this.pageSubtitle = 'Monitor saved route delivery sync from Quantified Self to destination providers';
+
             return;
         }
 
         if (this.queueView === 'route-sync') {
             this.pageTitle = 'Route Sync Queue';
             this.pageSubtitle = 'Monitor provider route import queue depth, skips, retries, and failure diagnostics';
+
             return;
         }
 
         if (this.queueView === 'sleep-sync') {
             this.pageTitle = 'Sleep & Health Sync Queue';
             this.pageSubtitle = 'Monitor Sleep and Health sync queue depth, provider disablement, retries, and failures';
+
             return;
         }
 
         if (this.queueView === 'derived') {
             this.pageTitle = 'Derived Metrics Queue';
             this.pageSubtitle = 'Monitor ingress coalescing, snapshot workers, coordinator status, and failure diagnostics';
+
             return;
         }
 
@@ -137,6 +147,7 @@ export class AdminQueueMonitorComponent implements OnInit, OnDestroy {
                 if (requestSequence !== this.queueStatsRequestSequence) {
                     return;
                 }
+
                 this.queueStats = stats;
                 this.queueStatsLoadFailed = false;
                 this.isLoadingStats = false;
@@ -145,6 +156,7 @@ export class AdminQueueMonitorComponent implements OnInit, OnDestroy {
                 if (requestSequence !== this.queueStatsRequestSequence) {
                     return;
                 }
+
                 this.logger.error('Failed to load queue stats:', err);
                 this.queueStatsLoadFailed = true;
                 this.isLoadingStats = false;

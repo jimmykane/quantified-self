@@ -66,6 +66,7 @@ describe('AppBreakpoints', () => {
             'Tablet',
             'HandsetOrTabletPortrait',
         ];
+
         expect(Object.keys(AppBreakpoints)).toEqual(expect.arrayContaining(expectedKeys));
     });
 });

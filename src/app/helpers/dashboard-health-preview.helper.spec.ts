@@ -9,6 +9,7 @@ import { formatCanonicalHealthMetricSportsLibValue } from '@shared/sports-lib-he
 describe('Health library examples', () => {
   const month = (metric: Parameters<typeof buildDashboardHealthExample>[0]['metric']) => {
     const settings = { metric, range: '30d' as const };
+
     return buildDashboardHealthExample(settings, resolveHealthWorkspaceWindow({ ...settings, endDate: '2026-08-31' }));
   };
 
@@ -36,6 +37,7 @@ describe('Health library examples', () => {
     expect(Math.max(...nights.map(night => night.totalSeconds)) - Math.min(...nights.map(night => night.totalSeconds))).toBeGreaterThan(3 * 3600);
     const steps = month('steps').selected!.model.series.points.map(point => Number(point.value));
     expect(Math.max(...steps) / Math.min(...steps)).toBeGreaterThan(4);
+
     for (const metric of ['steps', 'heart_rate_variability', 'resting_heart_rate'] as const) {
       const values = month(metric).selected!.model.series.points.map(point => point.value);
       expect(values.slice(0, 14)).not.toEqual(values.slice(14, 28));
@@ -44,6 +46,7 @@ describe('Health library examples', () => {
 
   it('uses the same nightly HRV readings in the overview and Sleep history', () => {
     const hrv = month('heart_rate_variability').selected!.model.series.points;
+
     for (const night of month('sleep').sleep.points) {
       expect(night.averageHrvMs).toBe(hrv.find(point => point.calendarDate === night.sleepDate)?.value);
     }
@@ -67,6 +70,7 @@ describe('Health library examples', () => {
     const settings = { metric: 'sleep' as const, range: '30d' as const };
     const preview = buildDashboardHealthExample(settings, resolveHealthWorkspaceWindow({ ...settings, endDate: '2026-08-31' }));
     expect(preview.sleep.points).toHaveLength(30);
+
     for (const point of preview.sleep.points) {
       expect(point.deepSeconds + point.lightSeconds + point.remSeconds + point.unknownSeconds).toBe(point.totalSeconds);
       expect(point.endTimeMs - point.startTimeMs).toBeCloseTo((point.totalSeconds + point.awakeSeconds) * 1000, 3);
@@ -77,6 +81,7 @@ describe('Health library examples', () => {
     const window = resolveHealthWorkspaceWindow({ ...settings, endDate: '2026-09-15' });
     const preview = buildDashboardHealthExample(settings, window);
     expect(preview.selected?.model.displayedPointCount || preview.sleep.points.length).toBeGreaterThan(1);
+
     if (preview.selected) expect(preview.selected.model.ariaLabel).toContain('Fictional readings');
     expect(preview.sources).toEqual([]); expect(preview.selectedKey).toBeNull();
     expect(preview.availability.hasData).toBe(false); expect(preview.availability.state).not.toBe('ready');

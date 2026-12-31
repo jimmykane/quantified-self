@@ -235,7 +235,9 @@ describe('EventsExportFormComponent', () => {
           name: `Duration-${index}`, startDate: 0, endDate: 90000000, srcFileType: FileType.FIT,
           description: null, isMerge: false, privacy: Privacy.Private, stats: {}, activities: [],
         });
+
         if (seconds !== undefined) event.setDuration(new DataDuration(seconds));
+
         return EventImporterJSON.getEventFromJSON(event.toJSON());
       });
 

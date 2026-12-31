@@ -18,6 +18,7 @@ function setup() {
     { provide: MatDialog, useValue: { open } }, { provide: MatSnackBar, useValue: { open: snackbar } },
     { provide: AppHapticsService, useValue: { selection } },
   ] });
+
   return { service: TestBed.inject(TrainingWorkoutAddedService), user, user$, action, open, snackbar, dismiss, selection };
 }
 

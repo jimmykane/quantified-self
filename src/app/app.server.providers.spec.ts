@@ -11,6 +11,7 @@ import { PUBLIC_PRICING_TRANSFER_STATE_KEY } from './services/public-pricing-sna
 import { PublicPricingCatalogService } from './services/public-pricing-catalog.service';
 
 const { readSnapshot } = vi.hoisted(() => ({ readSnapshot: vi.fn() }));
+
 vi.mock('node:fs', async importOriginal => {
   const original = await importOriginal<typeof import('node:fs')>();
   return { ...original, default: { ...original, readFileSync: readSnapshot }, readFileSync: readSnapshot };
@@ -63,6 +64,7 @@ describe('SERVER_APP_PROVIDERS', () => {
   it('fails release builds for missing, malformed or unpublished snapshots', () => {
     vi.stubEnv('QS_REQUIRE_PUBLIC_RELEASES_SNAPSHOT', 'true');
     const service = TestBed.inject(AppWhatsNewService);
+
     for (const content of [undefined, 'invalid JSON', JSON.stringify({ version: 1, generatedAt: '2026-11-04', posts: [{ published: false }] })]) {
       readSnapshot.mockReturnValue(content);
       expect(() => service.getChangelogsOnceLoaded()).toThrow(/required public release notes snapshot/);

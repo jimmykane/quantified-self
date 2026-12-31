@@ -132,6 +132,7 @@ export class BenchmarkSelectionDialogComponent {
   ) {
     this.activities.set(data.activities ?? []);
     this.isLoading = !!data.isLoading;
+
     // Pre-select activities if provided (for rerun scenarios)
     if (this.data.initialSelection && this.data.initialSelection.length > 0) {
       this.selectedActivities = [...this.data.initialSelection];
@@ -141,6 +142,7 @@ export class BenchmarkSelectionDialogComponent {
   setActivities(activities: ActivityInterface[], initialSelection?: ActivityInterface[]): void {
     this.activities.set(activities);
     this.isLoading = false;
+
     if (this.selectedActivities.length === 0 && initialSelection?.length) {
       this.selectedActivities = [...initialSelection];
     }
@@ -154,6 +156,7 @@ export class BenchmarkSelectionDialogComponent {
   onSelectionChange(event: MatSelectionListChange): void {
     if (this.isLoading) return;
     const selection: ActivityInterface[] = event.source.selectedOptions.selected.map(opt => opt.value);
+
     if (selection.length === this.selectedActivities.length
         && selection.every((activity, index) => activity.getID() === this.selectedActivities[index].getID())) return;
     this.selectedActivities = selection;
@@ -201,7 +204,9 @@ export class BenchmarkSelectionDialogComponent {
 
   getSelectedActivityColor(index: number): string {
     const activity = this.selectedActivities[index];
+
     if (!activity) return '';
+
     return this.getActivityColor(activity);
   }
 }

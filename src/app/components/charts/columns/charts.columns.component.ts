@@ -73,6 +73,7 @@ import {
 import { normalizeUnitDerivedTypeLabel } from '../../../helpers/stat-label.helper';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type ChartSetOptionSettings = Parameters<EChartsType['setOption']>[1];
 
 @Component({
@@ -160,6 +161,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -170,12 +172,14 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
       chartDataCategoryType: this.chartDataCategoryType,
       chartDataTimeInterval: this.chartDataTimeInterval
     });
+
     const aggregate = getDashboardAggregateData(
       Array.isArray(this.data) ? this.data : [],
       this.chartDataValueType,
       this.chartDataType,
       this.logger
     );
+
     const option = this.buildChartOption(points, aggregate);
     this.chartHost.hideTooltip();
     this.chartHost.setOption(
@@ -201,6 +205,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const isDateCategory = this.chartDataCategoryType === ChartDataCategoryTypes.DateType;
     const showMobileAxisHandle = this.vertical && isDateCategory && isMobileTooltipViewport;
+
     const mobileAxisPointerHandle = showMobileAxisHandle
       ? {
         show: true,
@@ -210,7 +215,9 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         color: axisColor,
       }
       : { show: false };
+
     const supportsAdditiveActivitySegmentation = this.chartDataValueType === ChartDataValueTypes.Total;
+
     const dateActivitySegmentation = isDateCategory
       ? buildDashboardDateActivitySegmentation({
         rawData: this.data,
@@ -218,11 +225,14 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         chartDataValueType: this.chartDataValueType
       })
       : null;
+
     const useDateActivitySegmentation = isDateCategory
       && (supportsAdditiveActivitySegmentation || this.preferDateActivitySegmentation)
       && !!dateActivitySegmentation;
+
     const isVerticalDurationColumnChart = this.isVerticalDurationColumnChart();
     const showPersistentValueLabels = !isVerticalDurationColumnChart || !isCompactLayout;
+
     const showValueLabels = points.length > 0
       && points.length <= 200
       && !useDateActivitySegmentation
@@ -243,7 +253,9 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const values = points
       .map(point => point.value)
       .filter((value): value is number => Number.isFinite(value));
+
     const valueAxisConfig = buildDashboardValueAxisConfig(values);
+
     const categories = points.map((point) => (
       this.chartDataCategoryType === ChartDataCategoryTypes.DateType && point.time !== null
         ? formatDashboardAxisDateByInterval(
@@ -264,6 +276,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const dateActivityColorMap = useDateActivitySegmentation
       ? this.buildDateActivityColorMap(dateActivitySegmentation)
       : null;
+
     const segmentedDataSeries = useDateActivitySegmentation
       ? this.buildDateActivitySeries(
         dateActivitySegmentation,
@@ -277,14 +290,18 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         isCompactLayout,
         points
       )];
+
     const totalLabelSeries = useDateActivitySegmentation && dateActivitySegmentation && showPersistentValueLabels
       ? this.buildDateActivityTotalLabelSeries(dateActivitySegmentation, textColor, isCompactLayout)
       : null;
+
     const dataSeries = totalLabelSeries
       ? [...segmentedDataSeries, totalLabelSeries]
       : segmentedDataSeries;
+
     const shouldRenderTrend = this.vertical
       && this.chartDataCategoryType === ChartDataCategoryTypes.DateType;
+
     const trendSeries = shouldRenderTrend
       ? this.buildTrendSeries(points, chartStyle.trendLineColor)
       : null;
@@ -292,7 +309,9 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const summaryLabel = (aggregate
       ? normalizeUnitDerivedTypeLabel(aggregate.getType(), aggregate.getDisplayType())
       : (this.chartDataValueType || 'Value'));
+
     const summaryValue = formatDashboardDataDisplay(aggregate, this.getNormalizedUnitSettings());
+
     const summaryMeta = getDashboardSummaryMetaLabel(
       this.chartDataCategoryType,
       this.chartDataValueType,
@@ -443,6 +462,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     segmentation.series.forEach((seriesEntry, index) => {
       colorMap.set(seriesEntry.key, this.getActivitySeriesColor(seriesEntry, index));
     });
+
     return colorMap;
   }
 
@@ -450,6 +470,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     if (seriesEntry.activityType) {
       return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(seriesEntry.activityType);
     }
+
     return this.dateTypePalette[index % this.dateTypePalette.length];
   }
 
@@ -461,6 +482,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     if (this.type === 'pyramids' && this.vertical) {
       return this.buildSegmentedPyramidSeries(segmentation, colorMap);
     }
+
     return this.buildSegmentedStackedBarSeries(segmentation, colorMap, isCompactLayout);
   }
 
@@ -489,6 +511,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
   ): Record<string, unknown> | null {
     const categoryIndex = Number(api.value(0));
     const total = Number(api.value(1));
+
     if (!Number.isFinite(categoryIndex) || !Number.isFinite(total) || total === 0) {
       return null;
     }
@@ -496,6 +519,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const coord = this.vertical
       ? api.coord([categoryIndex, total])
       : api.coord([total, categoryIndex]);
+
     const offsetX = this.vertical ? 0 : 8;
     const offsetY = this.vertical ? -8 : 0;
 
@@ -529,6 +553,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         if (!Number.isFinite(bucket.total)) {
           return null;
         }
+
         return bucket.segments.find((segment) => segment.activityKey === seriesEntry.key)?.value ?? 0;
       }),
       barMaxWidth: this.vertical ? (isCompactLayout ? 28 : 36) : (isCompactLayout ? 20 : 24),
@@ -559,6 +584,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         });
         cursor += segmentValue;
       });
+
       return boundsByKey;
     });
 
@@ -573,6 +599,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
       },
       data: segmentation.buckets.map((bucket, bucketIndex) => {
         const bounds = cumulativeBounds[bucketIndex].get(seriesEntry.key) || { start: 0, end: 0 };
+
         return [bucketIndex, bucket.total, bounds.start, bounds.end];
       }),
       renderItem: (params: any, api: any) => this.renderSegmentedPyramidItem(params, api)
@@ -588,6 +615,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     if (!Number.isFinite(categoryIndex) || !Number.isFinite(total) || total <= 0) {
       return null;
     }
+
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
       return null;
     }
@@ -643,9 +671,11 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         fontWeight: this.isVerticalDurationColumnChart() ? 400 : undefined,
         formatter: (params: { dataIndex: number }) => {
           const point = points[params.dataIndex];
+
           if (!point || !Number.isFinite(point.value)) {
             return '';
           }
+
           return this.formatDataLabelValue(point.value);
         }
       },
@@ -678,6 +708,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
 
   private buildTrendSeries(points: DashboardCartesianPoint[], trendLineColor: string): Record<string, unknown> | null {
     const regressionLine = buildDashboardDateRegressionLine(points);
+
     if (regressionLine.length < 2) {
       return null;
     }
@@ -705,8 +736,10 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
       if (point.activityType) {
         return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType as ActivityTypes);
       }
+
       return this.dateTypePalette[index % this.dateTypePalette.length];
     }
+
     return this.dateTypePalette[index % this.dateTypePalette.length];
   }
 
@@ -733,6 +766,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     if (this.isVerticalDurationColumnChart()) {
       return formatDashboardDurationLabel(value);
     }
+
     if (this.chartDataType === DataAscent.type || this.chartDataType === DataDescent.type) {
       return formatDashboardAxisNumericValue(
         this.chartDataType,
@@ -742,6 +776,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         Math.abs(Number(value) || 0),
       );
     }
+
     return this.formatValue(value);
   }
 
@@ -757,6 +792,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     chartStyle: ReturnType<typeof buildDashboardEChartsStyleTokens>,
   ): string {
     const point = points[dataIndex];
+
     if (!point || !Number.isFinite(point.value)) {
       return '';
     }
@@ -764,9 +800,11 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const valueText = this.formatValue(point.value);
     const valueTypeLabel = this.chartDataValueType || 'Value';
     const additiveTypeBreakdown = this.buildNonAdditiveDateActivityBreakdown(point.rawItem);
+
     const breakdownRows = additiveTypeBreakdown.map((entry, index) => {
       const color = this.resolveBreakdownColor(entry.activityLabel, index);
       const entryValueText = this.formatValue(entry.value);
+
       return {
         label: entry.activityLabel,
         value: entryValueText,
@@ -774,6 +812,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
         markerColor: color,
       };
     });
+
     return renderDashboardEChartsTooltipCard(chartStyle, {
       title: point.label,
       rows: [
@@ -787,6 +826,7 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
   private resolveTooltipDataIndex(params: unknown): number {
     const entry = Array.isArray(params) ? params[0] : params;
     const dataIndex = Number((entry as { dataIndex?: unknown } | null | undefined)?.dataIndex);
+
     return Number.isFinite(dataIndex) ? dataIndex : -1;
   }
 
@@ -799,14 +839,17 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const paramArray = Array.isArray(params) ? params : [params];
     const firstWithDataIndex = paramArray.find((entry) => Number.isFinite(entry?.dataIndex));
     const dataIndex = Number(firstWithDataIndex?.dataIndex);
+
     if (!Number.isFinite(dataIndex)) {
       return '';
     }
 
     const bucket = buckets[dataIndex];
+
     if (!bucket) {
       return '';
     }
+
     if (!Number.isFinite(bucket.total)) {
       return '';
     }
@@ -814,12 +857,14 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     const isTotalAggregation = this.chartDataValueType === ChartDataValueTypes.Total;
     const totalText = this.formatValue(bucket.total);
     const valueTypeLabel = this.chartDataValueType || 'Value';
+
     const segmentRows = bucket.segments
       .filter((segment) => Number.isFinite(segment.value) && segment.value !== 0)
       .map((segment, index) => {
         const color = colorMap.get(segment.activityKey) || this.dateTypePalette[index % this.dateTypePalette.length];
         const segmentDisplayValue = isTotalAggregation ? segment.value : segment.rawValue;
         const valueText = this.formatValue(segmentDisplayValue);
+
         return {
           label: segment.label,
           value: valueText,
@@ -855,21 +900,25 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
     }
 
     const row = rawItem as Record<string, unknown>;
+
     const reservedKeys = new Set([
       'time',
       'type',
       'count',
       `${this.chartDataValueType || ''}`,
     ]);
+
     const seriesEntries = Object.keys(row)
       .filter((key) => !reservedKeys.has(key) && !key.endsWith('-Count'))
       .map((key) => {
         const value = Number(row[key]);
+
         if (!Number.isFinite(value)) {
           return null;
         }
 
         const countValue = Number(row[`${key}-Count`]);
+
         return {
           activityLabel: key,
           value,
@@ -885,9 +934,11 @@ export class ChartsColumnsComponent implements AfterViewInit, OnChanges, OnDestr
 
   private resolveBreakdownColor(activityLabel: string, index: number): string {
     const resolvedActivityType = ActivityTypesHelper.resolveActivityType(activityLabel);
+
     if (resolvedActivityType) {
       return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(resolvedActivityType);
     }
+
     return this.dateTypePalette[index % this.dateTypePalette.length];
   }
 

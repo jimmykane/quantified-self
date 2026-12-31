@@ -13,8 +13,10 @@ import { WorkoutPowerSettingsComponent } from './workout-power-settings.componen
 import { WorkoutPowerSettingsService } from '../../services/workout-power-settings.service';
 import { AppUserService } from '../../services/app.user.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+
 const profile = { sport: ActivityTypes.Running, provider: 'suunto' as const, source: 'Watch power',
   reference: { kind: 'critical-power' as const, watts: 250 }, referenceDate: '2026-11-01', zoneUpperBoundsWatts: [150, 200] };
+
 const head = { version: 1 as const, revision: 1, profiles: [profile] };
 
 function exportPowerSettingsQa(element: HTMLElement, name: string): void {
@@ -24,6 +26,7 @@ function exportPowerSettingsQa(element: HTMLElement, name: string): void {
     const markup = element.cloneNode(true) as HTMLElement;
     const inputs = [...element.querySelectorAll('input')] as HTMLInputElement[];
     markup.querySelectorAll('input').forEach((input, i) => input.setAttribute('value', inputs[i].value));
+
     for (const dark of [false, true]) writeFileSync(join(process.env.WORKOUT_POWER_QA_DIR, `${name}${dark ? '-dark' : ''}.html`),
       '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="styles.css">'
       + [...document.head.querySelectorAll('style')].map(style => style.outerHTML).join('') + '<style>' + css + 'main{max-width:800px;margin:auto;padding:16px;box-sizing:border-box}</style></head>'
@@ -56,9 +59,11 @@ describe('Workout power settings', () => {
   });
   it('blocks sport changes while dirty and rejects invalid or future values', async () => {
     await component.load(); component.form.markAsDirty(); component.selectSport([ActivityTypes.Cycling]); expect(component.sport()).toBe(ActivityTypes.Running);
+
     for (const fields of [{ zones: '200, 100' }, { watts: 0 }, { referenceDate: '2999-01-01' }]) {
       component.reset(); component.form.patchValue(fields); component.form.markAsDirty(); expect(component.valid()).toBe(false); await component.save();
     }
+
     expect(save).not.toHaveBeenCalled(); component.discard(); expect(component.form.pristine).toBe(true); expect(selection).toHaveBeenCalledOnce();
     component.selectSport([ActivityTypes.Cycling]); expect(component.sport()).toBe(ActivityTypes.Cycling); expect(selection).toHaveBeenCalledTimes(2);
     component.selectSport([ActivityTypes.Cycling]); expect(selection).toHaveBeenCalledTimes(2);
@@ -81,8 +86,10 @@ describe('Workout power settings', () => {
   });
   it('defaults to shared FTP with no duplicate input and preserves explicit opt-in feedback', async () => {
     load.mockResolvedValueOnce({ version: 1, revision: 0, profiles: [] });
+
     const shared = sharedWorkoutFtpReference(ActivityTypes.Running, { method: 'AUTOMATIC', included: true,
       functionalThresholdPower: 280, revision: 2, effectiveAt: Date.parse('2026-11-01T12:00:00Z') }, Date.now())!;
+
     loadSharedFtp.mockResolvedValue(shared);
     const fixture = TestBed.createComponent(WorkoutPowerSettingsComponent); fixture.componentRef.setInput('uid', 'owner');
     fixture.componentInstance.sport.set(ActivityTypes.Running); fixture.detectChanges();
@@ -111,6 +118,7 @@ describe('Workout power settings', () => {
     let finish!: (value: null) => void;
     loadSharedFtp.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const loading = component.load();
+
     try {
       await vi.waitFor(() => expect(component.head()).toEqual(head));
       expect(component.sharedBusy()).toBe(true); expect(component.busy()).toBe(false);
@@ -124,6 +132,7 @@ describe('Workout power settings', () => {
       expect(component.form.controls.watts.value).toBe(240); expect(component.form.pristine).toBe(true);
       expect(success).toHaveBeenCalledOnce(); expect(selection).not.toHaveBeenCalled(); expect(error).not.toHaveBeenCalled();
     } finally { finish(null); await loading; }
+
     await vi.waitFor(() => expect(component.sharedBusy()).toBe(false));
     expect(component.form.controls.watts.value).toBe(240); expect(component.head()?.revision).toBe(2);
   });
@@ -142,8 +151,10 @@ describe('Workout power settings', () => {
     await fixture.whenStable(); fixture.detectChanges();
     const current = fixture.componentInstance;
     current.form.patchValue({ watts: 240 }); current.form.markAsDirty(); fixture.detectChanges();
+
     const retry = () => [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) =>
       button.textContent.includes('Retry shared FTP')) as HTMLButtonElement;
+
     expect(retry()).toBeDefined(); expect(error).not.toHaveBeenCalled(); expect(selection).not.toHaveBeenCalled();
     exportPowerSettingsQa(fixture.nativeElement, 'power-shared-error');
     let reject!: (error: Error) => void;
@@ -157,8 +168,10 @@ describe('Workout power settings', () => {
     reject(Error('still offline')); await vi.waitFor(() => expect(current.sharedBusy()).toBe(false)); fixture.detectChanges();
     expect(current.sharedError()).toBe(true);
     expect(error).toHaveBeenCalledOnce(); expect(retry()).toBeDefined();
+
     const shared = sharedWorkoutFtpReference(ActivityTypes.Running, { method: 'AUTOMATIC', included: true,
       functionalThresholdPower: 280, revision: 2, effectiveAt: Date.parse('2026-11-01T12:00Z') }, Date.now())!;
+
     loadSharedFtp.mockResolvedValueOnce(shared); retry().click();
     await vi.waitFor(() => expect(current.sharedFtp()).toEqual(shared)); fixture.detectChanges();
     expect(current.form.controls.watts.value).toBe(240); expect(current.form.dirty).toBe(true);
@@ -170,8 +183,10 @@ describe('Workout power settings', () => {
     await component.load(); let finish!: (value: unknown) => void;
     loadSharedFtp.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const pending = component.refreshSharedFtp();
+
     const cycling = sharedWorkoutFtpReference(ActivityTypes.Cycling, { method: 'AUTOMATIC', included: true,
       functionalThresholdPower: 300, revision: 3, effectiveAt: Date.parse('2026-11-01T12:00:00Z') }, Date.now())!;
+
     loadSharedFtp.mockResolvedValueOnce(cycling); component.selectSport([ActivityTypes.Cycling]); await Promise.resolve();
     finish(null); await pending; expect(component.sharedFtp()).toEqual(cycling);
   });

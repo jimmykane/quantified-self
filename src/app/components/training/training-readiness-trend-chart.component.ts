@@ -72,8 +72,10 @@ export class TrainingReadinessTrendChartComponent implements AfterViewInit, OnCh
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.timelineNotes && Object.keys(changes).length === 1) {
       this.chartHost.updateTimelineNotes(this.timelineNotes);
+
       return;
     }
+
     if (this.viewInitialized && (changes.points || changes.darkTheme || changes.timelineNotes)) {
       void this.refresh();
     }
@@ -88,13 +90,16 @@ export class TrainingReadinessTrendChartComponent implements AfterViewInit, OnCh
     if (!this.chartDiv?.nativeElement) {
       return;
     }
+
     const chart = await this.chartHost.init(
       this.chartDiv.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setTimelineNotes(this.timelineNotes);
     this.chartHost.setOption(this.buildOption(), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
@@ -110,14 +115,17 @@ export class TrainingReadinessTrendChartComponent implements AfterViewInit, OnCh
       this.darkTheme,
       this.chartDiv?.nativeElement.clientWidth || 0,
     );
+
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const pointsByIndex = this.points;
+
     const dateFormatter = getDateTimeFormatter(undefined, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       timeZone: 'UTC',
     });
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -140,9 +148,11 @@ export class TrainingReadinessTrendChartComponent implements AfterViewInit, OnCh
           const entries = Array.isArray(params) ? params : [params];
           const dataIndex = entries.find(entry => Number.isInteger(entry?.dataIndex))?.dataIndex;
           const point = Number.isInteger(dataIndex) ? pointsByIndex[dataIndex as number] : null;
+
           if (!point) {
             return '';
           }
+
           if (point.score === null) {
             return renderDashboardEChartsTooltipCard(style, {
               title: dateFormatter.format(new Date(point.dayMs)),
@@ -150,9 +160,11 @@ export class TrainingReadinessTrendChartComponent implements AfterViewInit, OnCh
               notes: ['Not enough evidence was available.'],
             });
           }
+
           const baselineText = point.baselineEvidenceCount > 0
             ? `${point.baselineEvidenceCount} ${point.baselineEvidenceCount === 1 ? 'night' : 'nights'}`
             : 'No nights';
+
           return renderDashboardEChartsTooltipCard(style, {
             title: dateFormatter.format(new Date(point.dayMs)),
             rows: [

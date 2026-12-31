@@ -59,6 +59,7 @@ async function run() {
 
     if (usersToDelete.length === 0) {
         console.log('No users found to delete.');
+
         return;
     }
 

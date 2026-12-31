@@ -27,6 +27,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
   get healthMoveDestination(): 'health'|'trainingState'|null {
     const tile=this.user?.settings?.dashboardSettings?.tiles?.find(item=>item.order===this.order);
     const metric=dashboardHealthMetric(tile);
+
     return metric==='sleep' || metric==='heart_rate_variability' ? (tile['healthSection']==='health' ? 'trainingState' : 'health') : null;
   }
 
@@ -46,6 +47,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
   openEditTile(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
+
     if (this.isSaving) return;
     this.hapticsService.selection();
     this.closeMenuForEditor();
@@ -54,6 +56,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
   @ViewChild(MatMenuTrigger) protected menuTrigger?: MatMenuTrigger;
   public onMenuOpened(): void {
     if (this.menuTrigger) this.menuTrigger.restoreFocus = true;
+
     if (!this.isActionSaving) this.hapticsService.selection();
   }
   protected closeMenuForEditor(): void {
@@ -75,6 +78,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
   protected async withSavingState<T>(operation: () => Promise<T>): Promise<T> {
     this.isSaving = true;
     this.savingChange.emit(true);
+
     try {
       return await operation();
     } finally {
@@ -88,13 +92,16 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
       syncDashboardChartSuggestionStates(this.user.settings.dashboardSettings,
         this.pendingBaseline.tiles || [], this.user.settings.dashboardSettings.tiles || [], Date.now());
     }
+
     const dashboardSettingsPatch = cloneDashboardSettings(this.buildDashboardSettingsPersistencePatch());
+
     if (Object.keys(dashboardSettingsPatch).length === 0) {
       return this.withSavingState(() => Promise.resolve());
     }
 
     const baseline = this.pendingBaseline || cloneDashboardSettings(this.user.settings.dashboardSettings);
     this.pendingBaseline = null;
+
     return this.withSavingState(async () => {
       try {
         await this.configurationService.save(this.user.uid, baseline, dashboardSettingsPatch);
@@ -107,6 +114,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
             else this.user.settings.dashboardSettings[key] = baseline[key];
           }
         }
+
         this.hapticsService.error();
         this.snackBar.open(error instanceof Error ? error.message : 'Could not save dashboard changes.', 'Dismiss', { duration: 6000 });
         throw error;
@@ -116,6 +124,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
 
   protected buildDashboardSettingsPersistencePatch(): Partial<AppDashboardSettingsInterface> {
     const dashboardSettings = this.user?.settings?.dashboardSettings as AppDashboardSettingsInterface | undefined;
+
     if (!dashboardSettings) {
       return {};
     }
@@ -134,6 +143,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const tileIndex = this.user.settings.dashboardSettings.tiles.findIndex(tile => tile.order === this.order);
     this.user.settings.dashboardSettings.tiles[tileIndex] = this.type === TileTypes.Map ? AppUserUtilities.getDefaultUserDashboardChartTile() : AppUserUtilities.getDefaultUserDashboardMapTile();
     this.user.settings.dashboardSettings.tiles[tileIndex].order = this.order;
+
     return this.persistUserSettings();
   }
 
@@ -144,6 +154,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     this.hapticsService.selection();
     const tile = <TileSettingsInterface>this.user.settings.dashboardSettings.tiles.find(tileToFind => tileToFind.order === this.order);
     tile.size.columns = event.value;
+
     return this.persistUserSettings();
   }
 
@@ -154,6 +165,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     this.hapticsService.selection();
     const tile = <TileSettingsInterface>this.user.settings.dashboardSettings.tiles.find(tileToFind => tileToFind.order === this.order);
     tile.size.rows = event.value;
+
     return this.persistUserSettings();
   }
 
@@ -164,6 +176,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const chart = Object.assign({}, (<TileSettingsInterface>this.user.settings.dashboardSettings.tiles.find(tile => tile.order === this.order)));
     chart.order = this.user.settings.dashboardSettings.tiles.length;
     this.user.settings.dashboardSettings.tiles.push(chart);
+
     return this.persistUserSettings();
   }
 
@@ -175,6 +188,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const remainingTiles = this.getOrderedTiles().filter((chartSetting) => chartSetting.order !== this.order);
     this.user.settings.dashboardSettings.tiles = orderDashboardTilesByIntentSections(remainingTiles)
       .map((chartSetting, index) => ({ ...chartSetting, order: index }));
+
     return this.persistUserSettings();
   }
 
@@ -182,6 +196,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const orderedTiles = this.getOrderedTiles();
     const orderedLaneTiles = this.getOrderedLaneTiles(orderedTiles);
     const currentIndex = orderedLaneTiles.findIndex(tile => tile.order === this.order);
+
     return currentIndex > 0;
   }
 
@@ -189,6 +204,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const orderedTiles = this.getOrderedTiles();
     const orderedLaneTiles = this.getOrderedLaneTiles(orderedTiles);
     const currentIndex = orderedLaneTiles.findIndex(tile => tile.order === this.order);
+
     return currentIndex >= 0 && currentIndex < orderedLaneTiles.length - 1;
   }
 
@@ -205,6 +221,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const orderedLaneTiles = this.getOrderedLaneTiles(orderedTiles);
     const currentIndex = orderedLaneTiles.findIndex(tile => tile.order === this.order);
     const targetIndex = currentIndex + offset;
+
     if (currentIndex < 0 || targetIndex < 0 || targetIndex >= orderedLaneTiles.length) {
       return;
     }
@@ -216,17 +233,20 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     const currentTile = orderedLaneTiles[currentIndex];
     orderedLaneTiles[currentIndex] = orderedLaneTiles[targetIndex];
     orderedLaneTiles[targetIndex] = currentTile;
+
     const nextOrderedTiles = this.flattenTilesWithUpdatedLane(
       orderedTiles,
       this.getTileActionLaneKey(currentTile),
       orderedLaneTiles,
     );
+
     nextOrderedTiles.forEach((tile, index) => {
       tile.order = index;
     });
 
     this.user.settings.dashboardSettings.tiles = nextOrderedTiles;
     this.order = currentTile.order;
+
     return this.persistUserSettings();
   }
 
@@ -237,11 +257,13 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
 
   private getOrderedLaneTiles(orderedTiles: TileSettingsInterface[]): TileSettingsInterface[] {
     const currentTile = orderedTiles.find(tile => tile.order === this.order);
+
     if (!currentTile) {
       return [];
     }
 
     const laneKey = this.getTileActionLaneKey(currentTile);
+
     return orderedTiles.filter(tile => this.getTileActionLaneKey(tile) === laneKey);
   }
 
@@ -251,6 +273,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
     updatedLaneTiles: TileSettingsInterface[],
   ): TileSettingsInterface[] {
     let updatedLaneIndex = 0;
+
     return orderDashboardTilesByIntentSections(orderedTiles.map((tile) => {
       if (this.getTileActionLaneKey(tile) !== updatedLaneKey) {
         return tile;
@@ -258,6 +281,7 @@ export class TileActionsAbstractDirective extends TileAbstractDirective {
 
       const updatedTile = updatedLaneTiles[updatedLaneIndex];
       updatedLaneIndex += 1;
+
       return updatedTile || tile;
     }));
   }

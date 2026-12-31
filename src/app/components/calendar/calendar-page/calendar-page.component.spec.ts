@@ -51,6 +51,7 @@ class ActivityRangeTableSectionStubComponent {
 
 describe('CalendarPageComponent', () => {
   const planningUserUid = 'planning-user';
+
   const user = {
     uid: planningUserUid,
     settings: {
@@ -61,13 +62,16 @@ describe('CalendarPageComponent', () => {
       },
     },
   };
+
   let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
   let activatedRoute: {
     snapshot: { queryParamMap: ReturnType<typeof convertToParamMap>; paramMap: ReturnType<typeof convertToParamMap>; data: Record<string, unknown> };
     queryParamMap: ReturnType<BehaviorSubject<ReturnType<typeof convertToParamMap>>['asObservable']>;
     paramMap: ReturnType<BehaviorSubject<ReturnType<typeof convertToParamMap>>['asObservable']>;
   };
+
   let navigate: ReturnType<typeof vi.fn>;
   let watchEvents: ReturnType<typeof vi.fn>;
   let openBottomSheet: ReturnType<typeof vi.fn>;
@@ -79,6 +83,7 @@ describe('CalendarPageComponent', () => {
   const logger = { error: vi.fn(), captureMessage: vi.fn() };
   let watchSchedule: ReturnType<typeof vi.fn>;
   let watchWorkoutCompletions: ReturnType<typeof vi.fn>;
+
   let dayDetailsNavigation: {
     restorationFor: ReturnType<typeof vi.fn>;
     consumeRestoration: ReturnType<typeof vi.fn>;
@@ -87,6 +92,7 @@ describe('CalendarPageComponent', () => {
     prepareWorkoutDestination: ReturnType<typeof vi.fn>;
     prepareReturn: ReturnType<typeof vi.fn>;
   };
+
   let pendingDestination: ReturnType<typeof signal<string | null>>;
 
   beforeEach(async () => {
@@ -271,6 +277,7 @@ describe('CalendarPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.calendar-totals-caption').textContent).toContain('1h planned · 30m left · 1 skipped');
     expect(page.prescriptionSummary().recordedMetrics.find(metric => metric.label === 'Ascent')?.text).toBe('900 m');
     expect(page.plannedWorkoutsByDate()['2026-07-31'].entries[0].workout.id).toBe('before');
+
     if (process.env.CALENDAR_PERIOD_QA_DIR) writeFileSync(`${process.env.CALENDAR_PERIOD_QA_DIR}/month.html`,
       `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="styles.css">${
         Array.from(document.head.querySelectorAll('style')).map(style => style.outerHTML).join('')
@@ -341,21 +348,25 @@ describe('CalendarPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.calendar-progress-slot')).toBeTruthy();
     expect(fixture.nativeElement.querySelectorAll('.activity-calendar-day-button')).toHaveLength(
       fixture.componentInstance.calendarModel().months[0].days.length);
+
     const summaryMetrics = [...fixture.nativeElement.querySelectorAll('.calendar-period-summary-metric')]
       .map((metric: HTMLElement) => ({
         label: metric.querySelector('.calendar-period-summary-label span')?.textContent?.trim(),
         value: metric.querySelector('.calendar-period-summary-value')?.textContent?.trim(),
       }));
+
     expect(summaryMetrics).toEqual([
       { label: 'Distance', value: '10.00 Km' },
       { label: 'Duration', value: '1h' },
       { label: 'Ascent', value: '450 m' },
     ]);
+
     const selectedDayTotals = [...fixture.nativeElement.querySelectorAll('.calendar-selected-day .calendar-day-context-totals > div')]
       .map((metric: HTMLElement) => ({
         label: metric.querySelector('span')?.textContent?.trim(),
         value: metric.querySelector('strong')?.textContent?.trim(),
       }));
+
     expect(selectedDayTotals).toEqual([
       { label: 'Distance', value: '10.00 Km' }, { label: 'Duration', value: '1h' }, { label: 'Ascent', value: '450 m' },
     ]);
@@ -551,6 +562,7 @@ describe('CalendarPageComponent', () => {
 
     const section = fixture.debugElement.query(By.directive(ActivityRangeTableSectionStubComponent))
       .componentInstance as ActivityRangeTableSectionStubComponent;
+
     expect(new Date(section.range?.startMs || 0)).toEqual(new Date(2026, 7, 1));
     expect(new Date(section.range?.endExclusiveMs || 0)).toEqual(new Date(2026, 8, 1));
 
@@ -582,8 +594,10 @@ describe('CalendarPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.calendar-family-volume-value')?.textContent?.trim()).toBe('1h');
     expect((fixture.nativeElement.querySelector('.calendar-family-volume-fill') as HTMLElement)?.style.width)
       .toBe('100%');
+
     const recordedTotals = [...fixture.nativeElement.querySelectorAll('.calendar-family-volume > app-activity-calendar-volume-list .calendar-family-volume-stat')]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'));
+
     expect(recordedTotals).toEqual([
       'Distance 10.00 Km',
       'Ascent 450 m',
@@ -611,6 +625,7 @@ describe('CalendarPageComponent', () => {
 
     const recordedTotals = [...fixture.nativeElement.querySelectorAll('.calendar-family-volume > app-activity-calendar-volume-list .calendar-family-volume-stat')]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'));
+
     expect(recordedTotals).toEqual([]);
     expect(fixture.nativeElement.querySelector('.calendar-family-volume-value')?.textContent?.trim()).toBe('1h');
   });
@@ -623,6 +638,7 @@ describe('CalendarPageComponent', () => {
 
     const recordedTotals = [...fixture.nativeElement.querySelectorAll('.calendar-family-volume > app-activity-calendar-volume-list .calendar-family-volume-stat')]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'));
+
     expect(recordedTotals).toEqual([
       'Distance 10.00 Km',
       'Descent 420 m',
@@ -638,6 +654,7 @@ describe('CalendarPageComponent', () => {
 
     const recordedTotals = [...fixture.nativeElement.querySelectorAll('.calendar-family-volume > app-activity-calendar-volume-list .calendar-family-volume-stat')]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'));
+
     expect(recordedTotals).toEqual([
       'Distance 10.00 Km',
     ]);
@@ -692,8 +709,10 @@ describe('CalendarPageComponent', () => {
     queryParams.next(convertToParamMap({ view, date: '2026-08-03' }));
     const fixture = TestBed.createComponent(CalendarPageComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     const next = fixture.componentInstance.calendarModel().months.flatMap(month => month.days)
       .find(day => day.dateKey === '2026-08-04')!;
+
     fixture.componentInstance.openDay(next);
     expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: expect.objectContaining({ view, date: '2026-08-04' }) }));
     queryParams.next(convertToParamMap({ view, date: '2026-08-04' }));
@@ -708,6 +727,7 @@ describe('CalendarPageComponent', () => {
     queryParams.next(convertToParamMap({ view: 'year', date: '2026-08-03' }));
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn(() => ({ matches: true } as MediaQueryList));
+
     try {
       const fixture = TestBed.createComponent(CalendarPageComponent);
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -784,14 +804,17 @@ describe('CalendarPageComponent', () => {
       const error = Object.assign(new Error('users/private-owner/events/private-event on private-date'), {
         name: 'FirebaseError', code: 'permission-denied', privateData: { token: 'private-token' },
       });
+
       const reader = source === 'activities' ? watchEvents : source === 'planned-workouts' ? watchSchedule : watchWorkoutCompletions;
       reader.mockReturnValueOnce(throwError(() => error));
       const fixture = TestBed.createComponent(CalendarPageComponent);
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
       const details = {
         source, errorName: 'FirebaseError', errorCode: 'permission-denied', view: 'month', routeMode: 'calendar',
         bounded: true, elapsedMs: expect.any(Number), online: true,
       };
+
       expect(logger.error).toHaveBeenCalledExactlyOnceWith('[CalendarPage] Data read failed.', details);
       expect(logger.captureMessage).toHaveBeenCalledExactlyOnceWith('Calendar data read failed', {
         level: 'error', extra: details,
@@ -818,6 +841,7 @@ describe('CalendarPageComponent', () => {
     watchEvents.mockReturnValue(events);
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+
     try {
       const fixture = TestBed.createComponent(CalendarPageComponent);
       fixture.detectChanges(); await fixture.whenStable();
@@ -929,6 +953,7 @@ describe('CalendarPageComponent', () => {
 
   it('refreshes the today marker when the window regains focus', () => {
     vi.useFakeTimers();
+
     try {
       vi.setSystemTime(new Date(2026, 7, 3, 10));
       watchEvents.mockReturnValue(of([]));
@@ -953,6 +978,7 @@ describe('CalendarPageComponent', () => {
   it('extends ongoing notes to today when a background tab becomes visible after midnight', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
+
     try {
       vi.setSystemTime(new Date('2026-08-04T12:00:00Z'));
       visibility.mockReturnValue('visible');
@@ -1000,6 +1026,7 @@ function trainingSchedule(): CurrentTrainingScheduleV1 {
       targets: [],
     }],
   };
+
   return {
     state: { schemaVersion: 1, activePlanId: 'active-plan', revision: 1, currentWorkoutCount: 3, updatedAtMs: 1 },
     plans: [
@@ -1069,6 +1096,7 @@ function createEvent(
     [DataDescent.type]: 420,
     ...statOverrides,
   };
+
   return {
     name: 'Morning run',
     startDate,

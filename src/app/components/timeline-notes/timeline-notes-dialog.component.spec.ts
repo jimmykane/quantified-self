@@ -58,6 +58,7 @@ describe('Timeline notes editor', () => {
   });
   it('uses the edited note zone for the Material calendar, date limit, and End today', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-08T12:30:00Z'));
+
     try {
       const fixture = TestBed.createComponent(TimelineNotesDialogComponent);
       fixture.componentInstance.edit({ ...note, timeZone: 'Pacific/Kiritimati' });
@@ -99,11 +100,13 @@ describe('Timeline notes editor', () => {
     const dates = fixture.debugElement.queryAll(By.directive(MatDatepickerInput));
     expect(dates).toHaveLength(2);
     expect(fixture.nativeElement.querySelector('input[type="date"]')).toBeNull();
+
     const typeDate = (index: number, value: string) => {
       const input = dates[index].nativeElement as HTMLInputElement;
       input.value = value; input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('blur'));
       fixture.detectChanges();
     };
+
     typeDate(0, '02/29/2023');
     expect(fixture.componentInstance.form.controls.startDate.hasError('matDatepickerParse')).toBe(true);
     await fixture.componentInstance.save();
@@ -259,8 +262,10 @@ describe('Timeline notes editor', () => {
     await fixture.componentInstance.showList(); fixture.detectChanges();
     service.list.mockRejectedValueOnce(new Error('offline'));
     await fixture.componentInstance.loadPage(1); fixture.detectChanges();
+
     const retry = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .find(button => button.textContent?.trim() === 'Retry')!;
+
     retry.click(); await fixture.whenStable();
     expect(service.list).toHaveBeenLastCalledWith('owner', cursor);
   });

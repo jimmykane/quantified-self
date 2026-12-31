@@ -39,6 +39,7 @@ describe('HelpPageComponent', () => {
     for (const section of HELP_SECTIONS) {
       expect(fixture.nativeElement.querySelector(`a.topic-card[href="/help#${section.id}"]`)?.textContent).toContain(section.title);
     }
+
     expect(haptics.selection).not.toHaveBeenCalled();
   });
 
@@ -204,11 +205,14 @@ describe('HelpPageComponent', () => {
 
   it('renders grounded chat and privacy guidance in the Assistant article', async () => {
     component.openSection('ai-insights');
+
     for (let attempt = 0; attempt < 20; attempt += 1) {
       fixture.detectChanges();
+
       if (component.renderedSectionContent()['ai-insights']) {
         break;
       }
+
       await new Promise(resolve => setTimeout(resolve, 10));
     }
 
@@ -236,21 +240,25 @@ describe('HelpPageComponent', () => {
     const loginLink = fixture.debugElement
       .queryAll(By.css('a'))
       .find(node => node.nativeElement.textContent.includes('Login'));
+
     expect(loginLink?.attributes['href']).toContain('/login');
     expect(loginLink?.attributes['target']).toBeUndefined();
 
     const emailLink = fixture.debugElement
       .queryAll(By.css('a'))
       .find(node => node.nativeElement.textContent.includes('Email Support'));
+
     expect(emailLink?.attributes['href']).toContain('mailto:');
     expect(emailLink?.attributes['target']).toBeUndefined();
     expect(emailLink?.attributes['rel']).toBeUndefined();
 
     component.returnToHelpCenter();
     fixture.detectChanges();
+
     const quickEmailLink = fixture.debugElement
       .queryAll(By.css('.quick-action'))
       .find(node => node.nativeElement.textContent.includes('Email Support'));
+
     expect(quickEmailLink?.attributes['href']).toContain('mailto:');
     expect(quickEmailLink?.attributes['target']).toBeUndefined();
     expect(quickEmailLink?.attributes['rel']).toBeUndefined();
@@ -258,15 +266,18 @@ describe('HelpPageComponent', () => {
     const bugLink = fixture.debugElement
       .queryAll(By.css('.quick-action'))
       .find(node => node.nativeElement.textContent.includes('Report a Bug'));
+
     expect(bugLink?.attributes['href']).toContain('github.com/jimmykane/quantified-self/issues');
     expect(bugLink?.attributes['target']).toBe('_blank');
     expect(bugLink?.attributes['rel']).toBe('noopener noreferrer');
 
     component.openSection('training-analysis');
     fixture.detectChanges();
+
     const sectionEmailLink = fixture.debugElement
       .queryAll(By.css('.section-link'))
       .find(node => node.nativeElement.textContent.includes('Email Training Feedback'));
+
     expect(sectionEmailLink?.attributes['href']).toContain('mailto:');
     expect(sectionEmailLink?.attributes['target']).toBeUndefined();
     expect(sectionEmailLink?.attributes['rel']).toBeUndefined();

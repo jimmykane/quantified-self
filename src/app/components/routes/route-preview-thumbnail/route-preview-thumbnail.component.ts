@@ -16,6 +16,7 @@ export class RoutePreviewThumbnailComponent {
   readonly thumbnail = computed(() => buildRoutePreviewThumbnail(this.preview()));
   readonly displayRouteName = computed(() => {
     const routeName = this.routeName();
+
     return typeof routeName === 'string' && routeName.trim().length > 0 ? routeName.trim() : 'Route';
   });
   readonly ariaLabel = computed(() => (

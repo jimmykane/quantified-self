@@ -32,6 +32,7 @@ describe('AppCheckReadinessService', () => {
     }
 
     TestBed.configureTestingModule({ providers });
+
     return TestBed.inject(AppCheckReadinessService);
   }
 
@@ -144,6 +145,7 @@ describe('AppCheckReadinessService', () => {
 
   it('bounds the recovery observer by the original deadline and releases it', async () => {
     vi.useFakeTimers();
+
     try {
       const stop = vi.fn();
       hoisted.mockOnTokenChanged.mockReturnValue(stop);
@@ -164,6 +166,7 @@ describe('AppCheckReadinessService', () => {
 
   it('does not attach a recovery observer if the original SDK request fails after its deadline', async () => {
     vi.useFakeTimers();
+
     try {
       let fail!: (error: unknown) => void;
       hoisted.mockGetAppCheckToken.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
@@ -235,11 +238,13 @@ describe('AppCheckReadinessService', () => {
     resolveOrdinary({ token: 'old-token' });
     await ordinary;
     resolveForced({ token: 'fresh-token' });
+
     for (const promise of [forced, joined, joinedForced]) await expect(promise).resolves.toBe('fresh-token');
   });
 
   it('classifies a stalled verification once and discards its late result before a fresh request', async () => {
     vi.useFakeTimers();
+
     try {
       let resolveOld!: (value: { token: string }) => void;
       hoisted.mockGetAppCheckToken.mockReturnValueOnce(new Promise(done => { resolveOld = done; }));

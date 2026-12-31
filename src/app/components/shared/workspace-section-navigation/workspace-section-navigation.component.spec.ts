@@ -44,6 +44,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
       resolve(process.cwd(), 'src/app/components/shared/workspace-section-navigation/workspace-section-navigation.component.scss'),
       'utf8'
     );
+
     const labelRule = styles.match(/\.workspace-navigation__tab-label\s*\{[^}]*\}/)?.[0] ?? '';
 
     expect(labelRule).toContain('flex-direction: column');
@@ -56,6 +57,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
       resolve(process.cwd(), 'src/app/components/shared/workspace-section-navigation/workspace-section-navigation.component.scss'),
       'utf8'
     );
+
     const controlRule = styles.match(/\.workspace-navigation__scroll-control\s*\{[^}]*\}/)?.[0] ?? '';
     const iconRule = styles.match(/\.workspace-navigation__scroll-control mat-icon\s*\{[^}]*\}/)?.[0] ?? '';
 

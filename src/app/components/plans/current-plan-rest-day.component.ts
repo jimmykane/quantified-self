@@ -29,6 +29,7 @@ export class CurrentPlanRestDayComponent {
   private readonly calendar = toSignal(toObservable(this.calendarScope).pipe(switchMap(key => {
     if (!key) return of(null);
     const [uid, localDate] = JSON.parse(key) as [string, string];
+
     return this.plans.watchCalendarRestDay(uid, localDate).pipe(map(record => ({ uid, localDate, isRestDay: record?.isRestDay === true })),
       startWith(null), catchError(() => of(null)));
   })), { initialValue: null });
@@ -39,9 +40,13 @@ export class CurrentPlanRestDayComponent {
 
   open(): void {
     if (this.calendarRest() && this.owner()) {
-      this.haptics.selection(); void this.router.navigate(['/calendar/day', this.localDate()]); return;
+      this.haptics.selection(); void this.router.navigate(['/calendar/day', this.localDate()]);
+
+      return;
     }
+
     const plan = this.plan();
+
     if (!plan || !this.isRestDay()) return;
     this.haptics.selection();
     void this.router.navigate(['/training/plans/plan', plan.id], { queryParams: { date: this.localDate() } });

@@ -142,6 +142,7 @@ describe('DashboardActionPromptComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-progress-spinner')).not.toBeNull();
     const buttons = fixture.debugElement.queryAll(By.css('button'));
     expect(buttons.every(button => button.nativeElement.disabled)).toBe(true);
+
     for (const button of buttons) button.nativeElement.click();
     expect(host.onPrimary).not.toHaveBeenCalled();
     expect(host.onMenuAction).not.toHaveBeenCalled();
@@ -174,6 +175,7 @@ describe('DashboardActionPromptComponent', () => {
       }],
     };
     fixture.detectChanges();
+
     const menuTrigger = fixture.debugElement.queryAll(By.css('button'))
       .find(button => button.nativeElement.textContent.includes('Connect service'));
 

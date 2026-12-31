@@ -176,9 +176,11 @@ describe('SeoService', () => {
         service.init();
         routerEventsSubject.next(new NavigationEnd(1, mockRouter.url, mockRouter.url));
         expect(titleServiceSpy.setTitle).toHaveBeenCalledWith('GPS Activity Map & Trip Detection - Quantified Self');
+
         for (const name of ['description', 'twitter:description']) {
             expect(metaServiceSpy.updateTag).toHaveBeenCalledWith({ name, content: data.description });
         }
+
         expect(metaServiceSpy.updateTag).toHaveBeenCalledWith({ property: 'og:description', content: data.description });
         expect(JSON.parse(schemaElement.textContent)).toEqual(data.jsonLd);
 
@@ -244,10 +246,12 @@ describe('SeoService', () => {
 
         // Mock querySelector to return null so it creates new script
         mockDocument.querySelector = vi.fn().mockReturnValue(null);
+
         const mockScript = {
             setAttribute: vi.fn(),
             textContent: ''
         };
+
         mockDocument.createElement = vi.fn().mockReturnValue(mockScript);
         mockDocument.head.appendChild = vi.fn();
 
@@ -293,10 +297,12 @@ describe('SeoService', () => {
             if (selector === 'script[type="application/ld+json"]') {
                 return mockScript;
             }
+
             if (selector === 'link[rel="canonical"]') {
                 // Return a mock link with setAttribute
                 return { setAttribute: vi.fn() };
             }
+
             return null;
         });
 
@@ -320,6 +326,7 @@ describe('SeoService', () => {
             fragment: null,
             toString: vi.fn().mockReturnValue('/products') // After stripping
         };
+
         mockRouter.parseUrl = vi.fn().mockReturnValue(mockUrlTree);
 
         // Mock document.querySelector for existing canonical
@@ -419,10 +426,12 @@ describe('SeoService', () => {
         };
 
         const mockLink = { setAttribute: vi.fn() };
+
         const mockScript = {
             setAttribute: vi.fn(),
             textContent: ''
         };
+
         mockDocument = {
             createElement: vi.fn().mockImplementation((tagName: string) => tagName === 'link' ? mockLink : mockScript),
             head: {
@@ -527,10 +536,12 @@ describe('SeoService', () => {
 
         // Mock querySelector to return null so it creates new script
         mockDocument.querySelector = vi.fn().mockReturnValue(null);
+
         const mockScript = {
             setAttribute: vi.fn(),
             textContent: ''
         };
+
         mockDocument.createElement = vi.fn().mockReturnValue(mockScript);
         mockDocument.head.appendChild = vi.fn();
 

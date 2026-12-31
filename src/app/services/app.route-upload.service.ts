@@ -19,6 +19,7 @@ function canUsePlainHeaderValue(value: string): boolean {
     for (const char of value) {
         const codePoint = char.codePointAt(0) ?? 0;
         const isControlCharacter = codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f);
+
         if (isControlCharacter || codePoint > 0xff) {
             return false;
         }
@@ -31,15 +32,19 @@ function mapFallbackRouteUploadErrorMessage(statusCode: number): string {
     if (statusCode >= 500) {
         return 'Route upload service is temporarily unavailable. Please try again shortly.';
     }
+
     if (statusCode === 429) {
         return 'Route upload limit reached for your current plan.';
     }
+
     if (statusCode === 401) {
         return 'Route upload is not authorized. Please sign in again.';
     }
+
     if (statusCode === 400) {
         return 'Could not read this route file. Upload a FIT course/route or GPX route/track file and try again.';
     }
+
     return `Route upload failed (${statusCode}).`;
 }
 
@@ -49,13 +54,17 @@ function getPayloadTextValue(payload: unknown, key: 'error' | 'message'): string
     }
 
     const value = (payload as Record<string, unknown>)[key];
+
     if (typeof value === 'string') {
         return value.trim();
     }
+
     if (value && typeof value === 'object' && 'message' in value) {
         const nestedMessage = (value as { message?: unknown }).message;
+
         return typeof nestedMessage === 'string' ? nestedMessage.trim() : '';
     }
+
     return '';
 }
 
@@ -86,11 +95,13 @@ export class AppRouteUploadService {
         const appCheckToken = await this.appCheckReadiness.getToken();
 
         const projectID = this.app.options.projectId;
+
         if (!projectID) {
             throw new Error('Firebase project ID is not configured.');
         }
 
         const normalizedExtension = fileExtension.trim().toLowerCase().replace(/^\./, '');
+
         if (!normalizedExtension) {
             throw new UploadError('Route file extension is required.', 400, 'invalid_extension');
         }
@@ -106,8 +117,10 @@ export class AppRouteUploadService {
         });
 
         const trimmedOriginalFilename = originalFilename?.trim();
+
         if (trimmedOriginalFilename) {
             headers.set('X-Original-Filename-Encoded', encodeURIComponent(trimmedOriginalFilename));
+
             if (canUsePlainHeaderValue(trimmedOriginalFilename)) {
                 headers.set('X-Original-Filename', trimmedOriginalFilename);
             }
@@ -120,6 +133,7 @@ export class AppRouteUploadService {
         });
 
         let payload: unknown = null;
+
         try {
             payload = await response.json();
         } catch {

@@ -19,6 +19,7 @@ export class HasRoleDirective implements OnInit {
             try {
                 const hasAccess = this.checkAccessSync();
                 this.viewContainer.clear();
+
                 if (hasAccess) {
                     this.viewContainer.createEmbeddedView(this.templateRef);
                 }

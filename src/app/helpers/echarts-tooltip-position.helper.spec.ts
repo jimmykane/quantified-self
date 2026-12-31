@@ -56,6 +56,7 @@ describe('echarts-tooltip-position.helper', () => {
       ownerDocument: { documentElement: { clientWidth: 320, clientHeight: 800 } },
       getBoundingClientRect: () => ({ left: 172, top: 460 }),
     } as unknown as HTMLElement;
+
     const position = buildViewportHostedTooltipPosition(chart);
     const [left, top] = position([56, 19], undefined, {} as HTMLElement, undefined, { contentSize: [242, 86], viewSize: [106, 38] });
     expect([left + 172, top + 460]).toEqual([8, 491]);

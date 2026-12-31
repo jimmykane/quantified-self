@@ -13,11 +13,13 @@ function normalizeCount(value: unknown): number | null {
 
 export function formatCompactCount(value: unknown, locale?: string | null): string {
   const normalizedValue = normalizeCount(value);
+
   if (normalizedValue === null) {
     return '-';
   }
 
   const resolvedLocale = locale || undefined;
+
   if (normalizedValue < COMPACT_COUNT_THRESHOLD) {
     return getNumberFormatter(resolvedLocale).format(normalizedValue);
   }

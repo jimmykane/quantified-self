@@ -45,6 +45,7 @@ export class EventChartExportPreviewComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     const url = this.imageUrl();
+
     if (url) URL.revokeObjectURL(url);
   }
 
@@ -62,10 +63,13 @@ export class EventChartExportPreviewComponent implements OnDestroy {
 
   async copy(): Promise<void> {
     const image = this.image();
+
     if (!image || this.busy()) return;
     this.busy.set(true);
+
     try {
       await this.shareService.copyPngToClipboard(() => Promise.resolve(image));
+
       if (this.destroyed) return;
       this.status.set('Chart image copied');
       this.haptics.success();
@@ -78,12 +82,16 @@ export class EventChartExportPreviewComponent implements OnDestroy {
 
   async download(format: 'png' | 'svg'): Promise<void> {
     const image = this.image();
+
     if (this.busy() || this.preparing() || (format === 'png' && !image)) return;
     this.busy.set(true);
     this.status.set(format === 'svg' ? 'Preparing SVG…' : '');
+
     try {
       const file = format === 'svg' ? await this.renderer.render(this.data.snapshot, 'svg') : image;
+
       if (!file) return;
+
       if (this.destroyed) return;
       this.renderer.download(file, this.data.snapshot.title, format);
       this.status.set('');
@@ -97,11 +105,14 @@ export class EventChartExportPreviewComponent implements OnDestroy {
 
   async share(): Promise<void> {
     const image = this.image();
+
     if (!image || !this.canShare() || this.busy()) return;
     this.busy.set(true);
     this.status.set('');
+
     try {
       await navigator.share({ files: [image] });
+
       if (!this.destroyed) this.haptics.success();
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError')) {
@@ -114,13 +125,16 @@ export class EventChartExportPreviewComponent implements OnDestroy {
 
   private async prepare(png?: Promise<Blob>, clipboardFailed = false): Promise<void> {
     this.preparing.set(true);
+
     try {
       const blob = await (png ?? this.renderer.render(this.data.snapshot, 'png'));
+
       if (this.destroyed) return;
       const file = new File([blob], 'chart.png', { type: 'image/png' });
       this.imageUrl.set(URL.createObjectURL(blob));
       this.image.set(file);
       this.canShare.set(this.compatibility.canShareFile(file));
+
       if (clipboardFailed) this.reportError('Clipboard unavailable. Download the PNG to save it.');
     } catch {
       this.reportError('Could not prepare the chart image. Try again.');

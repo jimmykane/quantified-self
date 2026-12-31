@@ -6,6 +6,7 @@ export function sanitizeLocalAuthRedirectUrl(value: unknown): string | null {
   }
 
   const trimmed = value.trim();
+
   if (!trimmed || !trimmed.startsWith('/') || trimmed.startsWith('//')) {
     return null;
   }

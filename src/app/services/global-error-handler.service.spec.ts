@@ -113,9 +113,13 @@ describe('GlobalErrorHandler', () => {
     it.each(['missing', 'getter', 'read', 'write'])('keeps the original error when session storage is unavailable: %s', failure => {
         const storage = windowMock.windowRef.sessionStorage;
         const unavailable = () => { throw new DOMException('Storage is blocked', 'SecurityError'); };
+
         if (failure === 'missing') windowMock.windowRef.sessionStorage = undefined;
+
         if (failure === 'getter') Object.defineProperty(windowMock.windowRef, 'sessionStorage', { get: unavailable });
+
         if (failure === 'read') storage.getItem.mockImplementation(unavailable);
+
         if (failure === 'write') storage.setItem.mockImplementation(unavailable);
         const error = new TypeError('Importing a module script failed.');
         expect(() => handler.handleError(error)).not.toThrow();

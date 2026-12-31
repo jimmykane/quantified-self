@@ -26,6 +26,7 @@ export class MyTracksProgressComponent implements OnInit, OnDestroy {
     this.totalProgressSubscription = this.data.totalProgress.subscribe((value: number) => {
       this.totalProgress = value
       this.changeDetectorRef.detectChanges()
+
       if (this.totalProgress >= 100) {
         this.bottomSheetRef.dismiss();
       }
@@ -44,6 +45,7 @@ export class MyTracksProgressComponent implements OnInit, OnDestroy {
     if (this.totalProgressSubscription) {
       this.totalProgressSubscription.unsubscribe()
     }
+
     if (this.bufferProgressSubscription) {
       this.bufferProgressSubscription.unsubscribe()
     }

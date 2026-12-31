@@ -21,6 +21,7 @@ export async function migrateUser(userDoc: admin.firestore.QueryDocumentSnapshot
         'acceptedDiagnosticsPolicy',
         'acceptedTos'
     ];
+
     const legalData: any = {};
     let hasLegalData = false;
 
@@ -41,6 +42,7 @@ export async function migrateUser(userDoc: admin.firestore.QueryDocumentSnapshot
 
     if (!hasSystemData && !hasLegalData && !data.settings) {
         console.log(`Skipping user ${uid} (no fields to migrate)`);
+
         return;
     }
 
@@ -110,10 +112,12 @@ async function run(db: admin.firestore.Firestore) {
     if (targetUserId) {
         console.log(`Targeting specific user: ${targetUserId}`);
         const userDoc = await db.collection('users').doc(targetUserId).get();
+
         if (!userDoc.exists) {
             console.error(`User ${targetUserId} not found.`);
             process.exit(1);
         }
+
         await migrateUser(userDoc, db);
     } else {
         console.log('Targeting ALL users.');
@@ -121,9 +125,11 @@ async function run(db: admin.firestore.Firestore) {
         console.log(`Found ${usersSnapshot.size} users to process.`);
 
         let count = 0;
+
         for (const doc of usersSnapshot.docs) {
             await migrateUser(doc, db);
             count++;
+
             if (count % 100 === 0) console.log(`Processed ${count} users...`);
         }
     }
@@ -137,6 +143,7 @@ if (require.main === module) {
     if (!admin.apps.length) {
         admin.initializeApp();
     }
+
     const db = getFirestore();
     run(db).catch(console.error);
 }

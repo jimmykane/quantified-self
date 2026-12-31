@@ -38,8 +38,10 @@ describe('TrainingPlansPreviewComponent', () => {
     await fixture.whenStable();
     expect(fixture.debugElement.query(By.directive(WorkoutProfileComponent))).toBeNull();
     expect(fixture.nativeElement.querySelector('mat-button-toggle-group').hasAttribute('hideSingleSelectionIndicator')).toBe(true);
+
     const toggle = fixture.debugElement.queryAll(By.directive(MatButtonToggle))
       .find(button => button.componentInstance.value === 'profile')!;
+
     toggle.nativeElement.querySelector('button').click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -150,6 +152,7 @@ describe('TrainingPlansPreviewComponent', () => {
 
     const changesMonth = fixture.componentInstance.preview.emptyDate.slice(0, 7)
       !== fixture.componentInstance.today.slice(0, 7);
+
     if (changesMonth) {
       (fixture.nativeElement.querySelector('[aria-label="Next plan month"]') as HTMLButtonElement).click();
       fixture.detectChanges();
@@ -159,6 +162,7 @@ describe('TrainingPlansPreviewComponent', () => {
     const emptyDate = fixture.nativeElement.querySelector(
       `[data-plan-date="${fixture.componentInstance.preview.emptyDate}"]`,
     ) as HTMLButtonElement;
+
     expect(emptyDate).toBeTruthy();
     expect(emptyDate.disabled).toBe(false);
     expect(emptyDate.getAttribute('aria-label')).toContain('Phase: Build');
@@ -183,11 +187,13 @@ describe('TrainingPlansPreviewComponent', () => {
     (fixture.nativeElement.querySelector('[aria-label="Next plan month"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
+
     while (fixture.componentInstance.selectedDate().slice(0, 7) > skippedWorkout.localDate.slice(0, 7)) {
       (fixture.nativeElement.querySelector('[aria-label="Previous plan month"]') as HTMLButtonElement).click();
       fixture.detectChanges();
       await fixture.whenStable();
     }
+
     const skipped = fixture.nativeElement.querySelector('[aria-label^="Preview Long progression run"]') as HTMLButtonElement;
     expect(skipped).toBeTruthy();
     skipped.click();

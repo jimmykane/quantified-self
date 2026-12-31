@@ -74,6 +74,7 @@ describe('map-search-scope-overlay.utils', () => {
       },
       radiusKm: 50,
     });
+
     const bboxCoordinates = resolveMapSearchScopeFitCoordinates({
       mode: 'bbox',
       bbox: {
@@ -93,6 +94,7 @@ describe('map-search-scope-overlay.utils', () => {
   it('upserts and removes overlay layers and source', () => {
     const layerState = new Set<string>();
     const sourceState = new Map<string, any>();
+
     const map = {
       getLayer: vi.fn((id: string) => (layerState.has(id) ? { id } : null)),
       addLayer: vi.fn((layer: any) => {

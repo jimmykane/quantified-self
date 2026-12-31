@@ -327,6 +327,7 @@ describe('EChartsLoaderService', () => {
 
   it('should delegate setOption in runOutsideAngular', () => {
     const runOutsideAngularSpy = vi.spyOn(zone, 'runOutsideAngular');
+
     const chart = {
       setOption: vi.fn(),
     } as any;
@@ -339,6 +340,7 @@ describe('EChartsLoaderService', () => {
 
   it('should delegate resize in runOutsideAngular', () => {
     const runOutsideAngularSpy = vi.spyOn(zone, 'runOutsideAngular');
+
     const chart = {
       resize: vi.fn(),
     } as any;
@@ -418,6 +420,7 @@ describe('EChartsLoaderService', () => {
 
   it('should trigger haptics for eligible chart interactions and detach on unsubscribe', () => {
     const handlers = new Map<string, (params: unknown) => void>();
+
     const chart = {
       on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
         handlers.set(eventName, handler);
@@ -507,10 +510,12 @@ describe('EChartsLoaderService', () => {
 
   it('opts into legend paging feedback without vibrating during setup or synchronized changes', () => {
     const handlers = new Map<string, (params: unknown) => void>();
+
     const chart = {
       on: vi.fn((name: string, handler: (params: unknown) => void) => handlers.set(name, handler)),
       off: vi.fn((name: string) => handlers.delete(name)),
     } as unknown as Parameters<EChartsLoaderService['attachMobileSeriesTapFeedback']>[0];
+
     const unsubscribe = service.attachMobileSeriesTapFeedback(chart, { legendScrollFeedback: true });
     expect(hapticsMock.selection).not.toHaveBeenCalled();
     handlers.get('legendscroll')?.({ scrollDataIndex: 3, $from: 'dashboard-sync' });
@@ -527,8 +532,10 @@ describe('EChartsLoaderService', () => {
   it('should gate axis-pointer haptics until the first intentional chart interaction when requested', () => {
     let nowMs = 1000;
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
     try {
       const handlers = new Map<string, (params: unknown) => void>();
+
       const chart = {
         on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
           handlers.set(eventName, handler);
@@ -573,8 +580,10 @@ describe('EChartsLoaderService', () => {
   it('should preserve click haptics while suppressing the immediate axis-pointer echo when gated', () => {
     let nowMs = 1000;
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
     try {
       const handlers = new Map<string, (params: unknown) => void>();
+
       const chart = {
         on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
           handlers.set(eventName, handler);
@@ -612,8 +621,10 @@ describe('EChartsLoaderService', () => {
   it('should skip first chart click haptics when click feedback is armed after first interaction', () => {
     let nowMs = 1000;
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
     try {
       const handlers = new Map<string, (params: unknown) => void>();
+
       const chart = {
         on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
           handlers.set(eventName, handler);
@@ -658,15 +669,18 @@ describe('EChartsLoaderService', () => {
   it('should trigger surface click fallback for dashboard charts without double-triggering chart clicks', () => {
     let nowMs = 1000;
     const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => nowMs);
+
     try {
       const handlers = new Map<string, (params: unknown) => void>();
       const surfaceHandlers = new Map<string, (params: unknown) => void>();
+
       const zRender = {
         on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
           surfaceHandlers.set(eventName, handler);
         }),
         off: vi.fn(),
       };
+
       const chart = {
         on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
           handlers.set(eventName, handler);
@@ -680,6 +694,7 @@ describe('EChartsLoaderService', () => {
         clickFeedback: true,
         surfaceClickFeedback: true,
       });
+
       const clickHandler = handlers.get('click');
       const surfaceClickHandler = surfaceHandlers.get('click');
 
@@ -704,12 +719,14 @@ describe('EChartsLoaderService', () => {
 
   it('should trigger surface drag haptics while the dashboard chart surface is actively dragged', () => {
     const surfaceHandlers = new Map<string, (params: unknown) => void>();
+
     const zRender = {
       on: vi.fn((eventName: string, handler: (params: unknown) => void) => {
         surfaceHandlers.set(eventName, handler);
       }),
       off: vi.fn(),
     };
+
     const chart = {
       on: vi.fn(),
       off: vi.fn(),
@@ -797,6 +814,7 @@ describe('EChartsLoaderService', () => {
     });
 
     const serverService = TestBed.inject(EChartsLoaderService);
+
     const chart = {
       on: vi.fn(),
       off: vi.fn(),

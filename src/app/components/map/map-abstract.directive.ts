@@ -43,9 +43,11 @@ export abstract class MapAbstractDirective extends LoadingAbstractDirective {
         south: 0,
       };
     }
+
     const mostEast = validPositions.reduce((acc, latLongPair) => {
       return (acc.longitudeDegrees < latLongPair.longitudeDegrees) ? latLongPair : acc;
     });
+
     const mostWest = validPositions.reduce((acc, latLongPair) => {
       return (acc.longitudeDegrees > latLongPair.longitudeDegrees) ? latLongPair : acc;
     });
@@ -64,7 +66,9 @@ export abstract class MapAbstractDirective extends LoadingAbstractDirective {
       north: mostNorth.latitudeDegrees,
       south: mostSouth.latitudeDegrees,
     };
+
     this.logger.log('[MapAbstractDirective] getBounds result:', bounds, 'from', validPositions.length, 'valid points');
+
     return bounds;
   }
 }

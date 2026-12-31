@@ -57,6 +57,7 @@ function makeEvent(options: {
 }): any {
   const stats = options.stats || {};
   const startTimeMs = new Date(options.startDate).getTime();
+
   const endDate = options.endDate
     ? new Date(options.endDate)
     : (Number.isFinite(options.durationSeconds)
@@ -81,10 +82,13 @@ function makeEvent(options: {
           getDisplayValue: () => `${options.activityTypes[0] || ''}`,
         };
       }
+
       const value = stats[type];
+
       if (value === undefined) {
         return null;
       }
+
       return {
         getValue: () => value,
       };
@@ -120,6 +124,7 @@ describe('dashboard-tile-view-model.helper', () => {
     };
 
     const rows = buildAggregatedChartRows(aggregation);
+
     const points = buildDashboardCartesianPoints({
       data: rows,
       chartDataValueType: ChartDataValueTypes.Total,
@@ -283,10 +288,12 @@ describe('dashboard-tile-view-model.helper', () => {
       best90dPoints: [300, 410, 0],
       best90dEventCount: 2,
     };
+
     const scope = {
       ranges: { thisMonth: range, '14d': range, '30d': range, '90d': range, '1y': range, '2y': range, '3y': range, '4y': range, all: range },
       thisWeekByStartDay: Object.fromEntries(Array.from({ length: 7 }, (_, day) => [`${day}`, range])),
     };
+
     const viewModels = buildDashboardTileViewModels({
       tiles: [{
         type: TileTypes.Chart,
@@ -324,6 +331,7 @@ describe('dashboard-tile-view-model.helper', () => {
       tiles: [{ type: TileTypes.Chart, order: 8, chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as any, eventFilters: { range: '1y', activityTypes: [ActivityTypes.Running, ActivityTypes.Cycling] } }] as any,
       derivedMetrics: null,
     });
+
     expect((viewModels[0] as any).powerCurve).toBeNull();
   });
 
@@ -447,6 +455,7 @@ describe('dashboard-tile-view-model.helper', () => {
         formPriorDay: null,
       },
     ];
+
     const viewModels = buildDashboardTileViewModels({
       tiles: [{
         type: TileTypes.Chart,
@@ -493,6 +502,7 @@ describe('dashboard-tile-view-model.helper', () => {
         formPriorDay: -1,
       },
     ];
+
     const viewModels = buildDashboardTileViewModels({
       tiles: [{
         type: TileTypes.Chart,
@@ -530,6 +540,7 @@ describe('dashboard-tile-view-model.helper', () => {
   it('should not clip derived form points to event tile windows', () => {
     const beforeWeekTimeMs = Date.UTC(2024, 0, 1);
     const insideWeekTimeMs = Date.UTC(2024, 0, 8);
+
     const derivedPoints = [
       {
         time: beforeWeekTimeMs,
@@ -655,6 +666,7 @@ describe('dashboard-tile-view-model.helper', () => {
         size: { columns: 1, rows: 1 },
       },
     ] as any[];
+
     const events = [
       makeEvent({
         id: 'later',
@@ -687,16 +699,19 @@ describe('dashboard-tile-view-model.helper', () => {
     const otherRun = makeEvent({ id: 'other-run', startDate: '2024-02-01', activityTypes: [ActivityTypes.Running] });
     const events = Object.freeze([ride, merged, run]) as any;
     const otherSource = Object.freeze([otherRun]) as any;
+
     const tile = (order: number, activityTypes: ActivityTypes[] = []) => ({
       type: order % 2 ? TileTypes.Chart : TileTypes.Map, chartType: ChartTypes.IntensityZones, order,
       eventFilters: { range: 'all', activityTypes }, size: { columns: 1, rows: 1 },
     });
+
     const input = {
       events,
       tiles: [tile(0), tile(1), tile(2, [ActivityTypes.Running]), tile(3, [ActivityTypes.Running]),
         tile(4, [ActivityTypes.Running]), tile(5, [ActivityTypes.Running]), tile(6, [ActivityTypes.Cycling])] as any,
       tileEventsByOrder: { 3: events, 4: otherSource, 5: otherSource },
     };
+
     const views = buildDashboardTileViewModels(input) as any[];
     expect(views[0].events).toEqual([run, ride]);
     expect(views[1].data).toBe(views[0].events);
@@ -721,14 +736,17 @@ describe('dashboard-tile-view-model.helper', () => {
       activityTypes: [ActivityTypes.Cycling],
       stats: { [DataDistance.type]: 15 },
     });
+
     const tileEvent = makeEvent({
       id: 'tile-event-1',
       startDate: '2024-01-03T10:00:00.000Z',
       activityTypes: [ActivityTypes.Running],
       stats: { [DataDistance.type]: 5 },
     });
+
     const events = [event];
     const readEvents = vi.spyOn(events, Symbol.iterator);
+
     const routePreview = {
       id: 'route-1',
       preview: {
@@ -812,12 +830,14 @@ describe('dashboard-tile-view-model.helper', () => {
       activityTypes: [ActivityTypes.Running],
       stats: { [DataDistance.type]: 10 },
     });
+
     const second = makeEvent({
       id: 'earlier',
       startDate: '2024-01-01T10:00:00.000Z',
       activityTypes: [ActivityTypes.Running],
       stats: { [DataDistance.type]: 5 },
     });
+
     const events = [first, second];
 
     buildDashboardTileViewModels({
@@ -887,6 +907,7 @@ describe('dashboard-tile-view-model.helper', () => {
         },
       ],
     };
+
     const viewModels = buildDashboardTileViewModels({
       tiles: [{
         type: TileTypes.Chart,
@@ -967,6 +988,7 @@ describe('dashboard-tile-view-model.helper', () => {
         name: 'Recovery',
       } as TileChartSettingsInterface,
     ];
+
     const olderEvent = makeEvent({
       id: 'e-recovery-curated-older',
       startDate: new Date(Date.UTC(2024, 0, 1, 12, 0, 0)).toISOString(),
@@ -974,6 +996,7 @@ describe('dashboard-tile-view-model.helper', () => {
       activityTypes: [ActivityTypes.Running],
       stats: { [DataRecoveryTime.type]: 1800 },
     });
+
     const latestEvent = makeEvent({
       id: 'e-recovery-curated-latest',
       startDate: new Date(Date.UTC(2024, 2, 5, 8, 0, 0)).toISOString(),
@@ -986,6 +1009,7 @@ describe('dashboard-tile-view-model.helper', () => {
       tiles,
       events: [olderEvent, latestEvent],
     });
+
     const recoveryTile = viewModels[0] as DashboardChartTileViewModel;
 
     expect(recoveryTile.recoveryNow).toBeUndefined();
@@ -1006,6 +1030,7 @@ describe('dashboard-tile-view-model.helper', () => {
         name: 'Recovery',
       } as TileChartSettingsInterface,
     ];
+
     const oldEvent = makeEvent({
       id: 'old-event',
       startDate: '2024-01-02T08:00:00.000Z',
@@ -1013,6 +1038,7 @@ describe('dashboard-tile-view-model.helper', () => {
       activityTypes: [ActivityTypes.Running],
       stats: { [DataRecoveryTime.type]: 1800 },
     });
+
     const recentEvent = makeEvent({
       id: 'recent-event',
       startDate: '2024-03-05T08:00:00.000Z',
@@ -1043,6 +1069,7 @@ describe('dashboard-tile-view-model.helper', () => {
         recoveryNow: derivedRecoveryContext as any,
       },
     });
+
     const recoveryTile = viewModels[0] as DashboardChartTileViewModel;
 
     expect(recoveryTile.recoveryNow).toEqual(derivedRecoveryContext);
@@ -1061,6 +1088,7 @@ describe('dashboard-tile-view-model.helper', () => {
         size: { columns: 1, rows: 1 },
       } as any,
     ];
+
     const oldEvent = makeEvent({
       id: 'old-event',
       startDate: '2024-01-02T08:00:00.000Z',
@@ -1068,6 +1096,7 @@ describe('dashboard-tile-view-model.helper', () => {
       activityTypes: [ActivityTypes.Running],
       stats: { [DataRecoveryTime.type]: 1800 },
     });
+
     const recentEvent = makeEvent({
       id: 'recent-event',
       startDate: '2024-03-05T08:00:00.000Z',
@@ -1095,6 +1124,7 @@ describe('dashboard-tile-view-model.helper', () => {
         },
       ],
     };
+
     const events = [
       makeEvent({
         id: 'event',
@@ -1104,6 +1134,7 @@ describe('dashboard-tile-view-model.helper', () => {
         stats: { [DataRecoveryTime.type]: 1800 },
       }),
     ];
+
     const viewModels = buildDashboardTileViewModels({
       tiles: [
         {
@@ -1184,6 +1215,7 @@ describe('dashboard-tile-view-model.helper', () => {
         },
       ],
     };
+
     const intensityDistribution = {
       weeks: [],
       latestWeekStartMs: Date.UTC(2026, 0, 5),
