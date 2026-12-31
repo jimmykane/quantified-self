@@ -207,6 +207,10 @@ nav button[mat-icon-button] {
 }
 
 nav button.brand-link {
+  @include mat.button-overrides((
+    text-state-layer-color: var(--mat-icon-button-state-layer-color),
+    text-ripple-color: var(--mat-icon-button-ripple-color),
+  ));
   flex-shrink: 0;
   min-width: 0;
   padding-inline: var(--space-1);

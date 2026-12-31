@@ -70,6 +70,34 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       assert.equal(initial.logoFits, mobile);
       assert.ok(initial.titleFits && initial.buttonsFit && initial.pageFits, `Idle toolbar fits at ${width}px`);
 
+      if (!mobile) {
+        const actionState = (selector: string) => evaluate(`(() => {
+          const button = document.querySelector(${JSON.stringify(selector)});
+          const bounds = button.getBoundingClientRect();
+          const css = getComputedStyle(button);
+          const layer = getComputedStyle(button.querySelector('.mat-mdc-button-persistent-ripple'), '::before');
+          return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2,
+            background: css.backgroundColor, stateColor: layer.backgroundColor, opacity: layer.opacity,
+            rippleColor: css.getPropertyValue(button.matches('.brand-link') ? '--mat-button-text-ripple-color' : '--mat-icon-button-ripple-color').trim() };
+        })()`);
+
+        const brand = await actionState('.brand-link');
+        const menu = await actionState('.hamburger-link');
+
+        assert.equal(brand.background, 'rgba(0, 0, 0, 0)');
+        assert.equal(brand.opacity, '0');
+        assert.equal(brand.stateColor, menu.stateColor, 'Brand and neutral toolbar actions use the same interaction shade');
+        assert.ok(brand.rippleColor && brand.rippleColor === menu.rippleColor, 'Brand and menu use the same pressed ripple shade');
+
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: brand.x, y: brand.y });
+        await waitFor(async () => (await actionState('.brand-link')).opacity === '0.08', 'brand hover state');
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: menu.x, y: menu.y });
+        await waitFor(async () => (await actionState('.hamburger-link')).opacity === '0.08', 'menu hover state');
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: width / 2, y: 200 });
+        await waitFor(async () => (await actionState('.brand-link')).opacity === '0' &&
+          (await actionState('.hamburger-link')).opacity === '0', 'toolbar returns to its idle surface');
+      }
+
       await evaluate('document.querySelector("#toggle-route-read").click()');
       await waitFor(() => evaluate(`(() => {
         const bar = document.querySelector('.route-loading-bar');
