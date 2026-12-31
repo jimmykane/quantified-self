@@ -423,7 +423,7 @@
             <div class="settings-field-list settings-field-list--units">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Distance</mat-label>
-                <mat-select formControlName="distanceUnitsToUse" (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="distanceUnitsToUse" (selectionChange)="onCustomUnitChange()">
                   @for (unit of distanceUnitOptions; track unit.value) {
                   <mat-option [value]="unit.value">{{ unit.label }}</mat-option>
                   }
@@ -433,7 +433,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Elevation</mat-label>
-                <mat-select formControlName="elevationUnitsToUse" (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="elevationUnitsToUse" (selectionChange)="onCustomUnitChange()">
                   @for (unit of elevationUnitOptions; track unit.value) {
                     <mat-option [value]="unit.value">{{ unit.label }}</mat-option>
                   }
@@ -453,7 +453,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Speed</mat-label>
-                <mat-select formControlName="speedUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="speedUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of speedUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -463,7 +463,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Pace</mat-label>
-                <mat-select formControlName="paceUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="paceUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of paceUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -473,7 +473,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Swim pace</mat-label>
-                <mat-select formControlName="swimPaceUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="swimPaceUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of swimPaceUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -483,7 +483,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Vertical speed</mat-label>
-                <mat-select formControlName="verticalSpeedUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="verticalSpeedUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of verticalSpeedUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }

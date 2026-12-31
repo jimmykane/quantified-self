@@ -634,9 +634,9 @@ use a selection haptic, and Material handles the menus and profile dialog.
 
 Theme saves immediately through the theme service, and notification categories and device controls maintain their
 existing immediate-save behavior. The remaining preference forms have a scoped **Save changes** action. Preferences
-saves regional format, week start, page size and the preset unit bundle; Customize units saves individual units including weight. Charts &
-summaries saves chart defaults and elevation exclusions, Maps saves map preferences, and the privacy row group saves
-explicit consent choices. The profile dialog saves the name independently. Training load and Workout power retain their
+saves regional format, week start, page size and any explicitly staged unit preset. Customize units saves individual units
+including weight. Charts & summaries saves chart defaults and elevation exclusions, Maps saves map preferences, and the
+privacy row group saves explicit consent choices. The profile dialog saves the name independently. Training load and Workout power retain their
 existing independent editors and save operations. All of these paths use the existing account-settings and feature
 services. The shared progress indicator and error/retry feedback reflect actual writes; the parent settings form blocks
 duplicate submissions and account deletion during a save. Other sections and controls remain editable while a write is
@@ -645,9 +645,9 @@ submitted draft, so concurrent account refreshes and newer local edits are prese
 block saving an unrelated area. A saved regional format waits for the entire account form to be clean before reloading.
 
 Unit presets edit their full coupled unit bundle and preserve independent weight, week start and regional format.
-Custom units retains mixed preferences and allows either preset to be reapplied. Chart line continuity remains an atomic
-pair when either field is edited. Explicit consent off values persist as false booleans; untouched consent settings are
-omitted from account updates. This is a presentation and save-scoping change using the existing settings fields,
+Editing a preset field in Customize units moves the staged bundle into that editor. Its drafts and validation stay independent
+of Preferences, and either preset can be reapplied. Chart line continuity remains an atomic pair when either field is edited.
+Explicit consent off values persist as false booleans; untouched consent settings are omitted from account updates. This is a presentation and save-scoping change using the existing settings fields,
 Training settings editors and public contracts; there are no new MCP tools, actions, scopes or read projections.
 
 ### Connection feature cards

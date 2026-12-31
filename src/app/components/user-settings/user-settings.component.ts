@@ -80,7 +80,7 @@ const presetControls = [
 const unitControls = [...presetControls, 'weightUnitsToUse'];
 
 const saveScopeControls: Record<SettingsSaveScope, readonly string[]> = {
-  preferences: [...presetControls, 'formatLocale', 'startOfTheWeek', 'eventsPerPage'],
+  preferences: ['formatLocale', 'startOfTheWeek', 'eventsPerPage'],
   units: unitControls,
   account: ['displayName'],
   privacy: ['acceptedTrackingPolicy', 'acceptedMarketingPolicy'],
@@ -269,6 +269,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private initializedUserUID: string | null = null;
   private routeSubscription?: Subscription;
   private formSubscription?: Subscription;
+  private stagedUnitPreset: { preset: UnitSetupPreset } | null = null;
   private readonly controlLabels = new Map([
     ['displayName', 'Name'],
     ['brandText', 'Watermark Brand Text'],
@@ -473,6 +474,9 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         this.saveStatusScope = null;
         this.clearSaveNotice();
       }
+
+      this.stagedUnitPreset = null;
+
       this.userSettingsFormGroup = savedForm;
       this.initializedUserUID = this.user.uid;
       this.formSubscription = savedForm.valueChanges.subscribe(() => {
@@ -557,12 +561,19 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     return control;
   }
 
+  private saveControlNames(scope: SettingsSaveScope): readonly string[] {
+    return scope === 'preferences' && this.stagedUnitPreset
+      ? [...saveScopeControls.preferences, ...presetControls]
+      : saveScopeControls[scope];
+  }
+
   private saveState(scope: SettingsSaveScope): SettingsSaveState {
-    const controls = saveScopeControls[scope].map(name => this.userSettingsFormGroup.get(name));
+    const names = this.saveControlNames(scope);
+    const controls = names.map(name => this.userSettingsFormGroup.get(name));
     const relevant = this.saveStatusScope === scope || this.saveStatusScope === 'all';
 
     const invalidLabels = this.invalidControlDiagnostics
-      .filter(entry => saveScopeControls[scope].includes(entry.control))
+      .filter(entry => names.includes(entry.control))
       .map(entry => entry.label);
 
     return {
@@ -638,6 +649,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   onUnitPresetChange(preset: UnitSetupPreset | null): void {
     if (this.isDeleting || !preset || preset === this.selectedUnitPreset) return;
+    this.stagedUnitPreset = { preset };
     this.selectedUnitPreset = preset;
     const presetSettings = buildUnitSettingsForUnitSetupPreset(preset);
 
@@ -664,6 +676,12 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     control.setValue(next);
     control.markAsDirty();
     // The sport picker owns selection feedback; persistence remains in Save changes.
+  }
+
+  onCustomUnitChange(): void {
+    if (this.isDeleting) return;
+    this.stagedUnitPreset = null;
+    this.hapticsService.selection();
   }
 
   onPreferenceChange(): void {
@@ -759,7 +777,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   async onSubmit(event: Event, scope: SettingsSaveScope | 'all' = 'all') {
     event.preventDefault();
     const form = this.userSettingsFormGroup;
-    const names = scope === 'all' ? Object.keys(form.controls) : saveScopeControls[scope];
+    const names = scope === 'all' ? Object.keys(form.controls) : this.saveControlNames(scope);
     const isEdited = (name: string) => names.includes(name) && form.get(name).dirty;
 
     if (this.isSaving || this.isDeleting || !form.dirty || (scope !== 'all' && !names.some(isEdited))) return;
@@ -781,9 +799,12 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     this.clearSaveNotice();
     this.saveStatusScope = scope;
 
-    const submitted = names.map(name => form.get(name))
-      .filter(control => control.enabled && control.dirty)
-      .map(control => [control, Array.isArray(control.value) ? [...control.value] : control.value] as const);
+    const submittedPreset = this.stagedUnitPreset;
+
+    const submitted = names.map(name => ({ name, control: form.get(name) }))
+      .filter(({ control }) => control.enabled && control.dirty)
+      .map(({ name, control }) => ({ name, control, value: Array.isArray(control.value) ? [...control.value] : control.value }));
+
     const finishProgress = this.releaseOnDestroy(this.routeProgress.beginSettingsSave());
     let resumeLocaleReconciliation: (() => void) | undefined;
     const continuityMode = form.get('eventLineContinuityMode');
@@ -912,13 +933,20 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       const localeSyncResult = savesLocale
         ? this.localeService.cachePreference(selectedFormatLocale)
         : 'unchanged';
+
       // Acknowledge the submitted values and retain any newer edits for the next save.
-      for (const [control, value] of submitted) {
+      for (const { name, control, value } of submitted) {
+        // A newly selected preset must retain the full bundle for its own save.
+        if (this.stagedUnitPreset && this.stagedUnitPreset !== submittedPreset && presetControls.includes(name)) continue;
+
         if (equal(control.value, value)) {
           control.markAsPristine();
           control.markAsUntouched();
         }
       }
+
+      if (presetControls.every(name => form.get(name).pristine)) this.stagedUnitPreset = null;
+
       if (localeSyncResult === 'updated') this.localeReloadPending = true;
       this.analyticsService.logEvent('user_settings_update');
 
@@ -1067,6 +1095,8 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       swimPaceUnits: value.swimPaceUnitsToUse,
       verticalSpeedUnits: value.verticalSpeedUnitsToUse,
     });
+
+    if (this.stagedUnitPreset && this.stagedUnitPreset.preset !== this.selectedUnitPreset) this.stagedUnitPreset = null;
     this.sectionSummaries.set({
       units: [distance, elevation, weight].filter(Boolean).join(' · '),
       dashboard: `${value.eventsPerPage} activities per page`,

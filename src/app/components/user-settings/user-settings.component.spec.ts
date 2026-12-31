@@ -858,6 +858,102 @@ describe('UserSettingsComponent', () => {
         expect(component.saveStates.units.dirty).toBe(true);
     });
 
+    it('keeps unsaved individual units out of Preferences, including invalid unit drafts', async () => {
+        await renderSettings();
+        const form = component.userSettingsFormGroup;
+        await component.selectSettingsSection('units');
+        fixture.detectChanges();
+        const distance = form.get('distanceUnitsToUse');
+        distance.setValue(DistanceUnits.Miles);
+        distance.markAsDirty();
+        fixture.debugElement.query(By.css('mat-select[formControlName="distanceUnitsToUse"]'))
+            .triggerEventHandler('selectionChange', { value: DistanceUnits.Miles });
+        await component.selectSettingsSection(null);
+        component.updateInlineNumber('eventsPerPage', '50');
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update).toHaveBeenNthCalledWith(1, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 50 } } } });
+        expect(distance.dirty).toBe(true);
+        expect(distance.value).toBe(DistanceUnits.Miles);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.saveStates.units.dirty).toBe(true);
+
+        const speed = form.get('speedUnitsToUse');
+        speed.setValue([]);
+        speed.markAsDirty();
+        component.updateInlineNumber('eventsPerPage', '100');
+        expect(component.saveStates.units.invalid).toBe(true);
+        expect(component.saveStates.preferences.invalid).toBe(false);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update).toHaveBeenNthCalledWith(2, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 100 } } } });
+        expect(speed.dirty).toBe(true);
+        expect(distance.dirty).toBe(true);
+
+        speed.setValue([SpeedUnits.MilesPerHour]);
+        await component.onSubmit(new Event('submit'), 'units');
+        expect(update.mock.calls[2][1].settings.unitSettings).toEqual({
+            distanceUnits: DistanceUnits.Miles, speedUnits: [SpeedUnits.MilesPerHour],
+            gradeAdjustedSpeedUnits: [GradeAdjustedSpeedUnits.MilesPerHour],
+        });
+        expect(component.saveStates.units.dirty).toBe(false);
+    });
+
+    it('moves a staged preset into Customize units when a shared unit is individually edited', async () => {
+        await renderSettings();
+        const form = component.userSettingsFormGroup;
+        component.onUnitPresetChange('miles');
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        await component.selectSettingsSection('units');
+        fixture.detectChanges();
+        const elevation = form.get('elevationUnitsToUse');
+        elevation.setValue(ElevationUnits.Meters);
+        fixture.debugElement.query(By.css('mat-select[formControlName="elevationUnitsToUse"]'))
+            .triggerEventHandler('selectionChange', { value: ElevationUnits.Meters });
+        await component.selectSettingsSection(null);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.saveStates.units.dirty).toBe(true);
+        component.updateInlineNumber('eventsPerPage', '50');
+        await component.onSubmit(new Event('submit'), 'preferences');
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        expect(update).toHaveBeenNthCalledWith(1, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 50 } } } });
+        expect(form.get('distanceUnitsToUse').dirty).toBe(true);
+        expect(elevation.dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'units');
+        expect(update.mock.calls[1][1].settings.unitSettings).toMatchObject({
+            distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Meters,
+            paceUnits: [PaceUnits.MinutesPerMile], gradeAdjustedPaceUnits: [GradeAdjustedPaceUnits.MinutesPerMile],
+        });
+        expect(component.saveStates.units.dirty).toBe(false);
+    });
+
+    it('retains the complete newly staged preset when a unit save is in flight', async () => {
+        await createSettings();
+        const form = component.userSettingsFormGroup;
+        const distance = form.get('distanceUnitsToUse');
+        distance.setValue(DistanceUnits.Miles);
+        distance.markAsDirty();
+        let finishSave!: () => void;
+
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties)
+            .mockImplementationOnce(() => new Promise<[]>(resolve => { finishSave = () => resolve([]); }));
+
+        const saving = component.onSubmit(new Event('submit'), 'units');
+        component.onUnitPresetChange('miles');
+        finishSave();
+        await saving;
+        expect(distance.dirty).toBe(true);
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update.mock.calls[1][1].settings.unitSettings).toMatchObject({
+            distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Feet,
+            speedUnits: [SpeedUnits.MilesPerHour], paceUnits: [PaceUnits.MinutesPerMile],
+            swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard], verticalSpeedUnits: [VerticalSpeedUnits.FeetPerSecond],
+            gradeAdjustedPaceUnits: [GradeAdjustedPaceUnits.MinutesPerMile],
+            gradeAdjustedSpeedUnits: [GradeAdjustedSpeedUnits.MilesPerHour],
+        });
+        expect(form.pristine).toBe(true);
+    });
+
     it('preserves independent quick preferences when saving a coupled custom-unit draft', async () => {
         await createSettings();
         const form = component.userSettingsFormGroup;
@@ -1779,7 +1875,9 @@ describe('UserSettingsComponent', () => {
         component.onUnitPresetChange(expected.preset);
         expect(TestBed.inject(AppUserService).updateUserProperties).not.toHaveBeenCalled();
         component.activeSection = 'account';
-        await component.onSubmit(new Event('submit'));
+        component.userSettingsFormGroup.get('weightUnitsToUse').markAsDirty();
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'preferences');
         expect(TestBed.inject(AppUserService).updateUserProperties).toHaveBeenCalledWith(
             component.user,
             { settings: {
@@ -1794,7 +1892,9 @@ describe('UserSettingsComponent', () => {
         );
         expect(component.userSettingsFormGroup.getRawValue()).toMatchObject(independent);
         expect(component.selectedUnitPreset).toBe(expected.preset);
-        expect(component.userSettingsFormGroup.pristine).toBe(true);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.userSettingsFormGroup.get('weightUnitsToUse').dirty).toBe(true);
+        expect(component.saveStates.units.dirty).toBe(true);
     });
 
     it('keeps individual unit controls mounted in Customize units', async () => {

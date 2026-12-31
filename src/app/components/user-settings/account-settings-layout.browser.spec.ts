@@ -41,6 +41,17 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
         await send('Page.navigate', { url: `${url}?width=${width}` });
         await waitFor(() => evaluate('!!document.querySelector(".sidenav-profile")'), 'account navigation');
         await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
+
+        if (!touch) {
+          // Keep the native scrollbar in the desktop fixture, including on overlay-scrollbar platforms.
+          await evaluate(`(() => {
+            const style = document.createElement('style');
+            style.textContent = 'html { overflow-y: scroll; scrollbar-gutter: stable; } html::-webkit-scrollbar { width: 15px; }';
+            document.head.append(style);
+            return true;
+          })()`);
+        }
+
         await activate('.sidenav-profile');
         await waitFor(() => evaluate(`!!document.querySelector('[role=menu] a[href="/settings"]')`), 'account menu');
         await waitFor(() => evaluate(`document.querySelector('[role=menu]').getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'account menu animation to finish');
@@ -80,9 +91,20 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       await waitFor(() => evaluate(`(() => {
         const panel = document.querySelector('.settings-management-panel');
         const rect = panel.getBoundingClientRect();
-        return panel.classList.contains('mat-drawer-opened') && Math.abs(rect.right - innerWidth) <= 1
-          && Math.abs(rect.width - Math.min(innerWidth, 608)) <= 1;
-      })()`), `notification drawer width at ${width}px`);
+        const viewportWidth = document.documentElement.clientWidth;
+        return panel.classList.contains('mat-drawer-opened') && Math.abs(rect.right - viewportWidth) <= 1
+          && Math.abs(rect.width - Math.min(viewportWidth, 608)) <= 1;
+      })()`), `notification drawer width at ${width}px`).catch(async error => {
+        const detail = await evaluate(`(() => {
+          const rect = document.querySelector('.settings-management-panel').getBoundingClientRect();
+          return { right: rect.right, width: rect.width, clientWidth: document.documentElement.clientWidth, innerWidth };
+        })()`);
+
+        throw new Error(JSON.stringify(detail), { cause: error });
+      });
+
+      if (!touch) assert.ok(await evaluate(`innerWidth > document.documentElement.clientWidth`), 'Desktop fixture reserves scrollbar space');
+
       await activate('button[aria-label="Back to settings"]');
       await waitFor(() => evaluate(`location.pathname + location.search === '/settings'
         && !document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'return to settings');
@@ -179,7 +201,7 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
         const panel = document.querySelector('.settings-management-panel');
         const body = document.querySelector('.settings-management-body');
         const rect = panel.getBoundingClientRect();
-        return panel.classList.contains('mat-drawer-opened') && Math.abs(rect.right - innerWidth) <= 1
+        return panel.classList.contains('mat-drawer-opened') && Math.abs(rect.right - document.documentElement.clientWidth) <= 1
           && document.querySelector('#settings-drawer-title').textContent.includes('Charts & summaries')
           && body.scrollHeight > body.clientHeight && body.scrollWidth <= body.clientWidth + 1;
       })()`), `bounded, horizontally fitting Charts management panel at ${width}px`);

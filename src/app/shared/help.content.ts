@@ -1879,7 +1879,9 @@ Vertical speed keeps its own rate preference.
 **Units & formatting**, **Regional format** and **Start of the week** are directly available in Preferences. Select **Customize units** to open
 individual preferences such as elevation, weight or swim pace. Mixed choices are labelled **Custom**.
 Choosing a preset replaces the individual distance, elevation, speed, pace, swim pace, and vertical speed choices; weight,
-week start, and regional format remain independent. Presets require **Save changes**. Your name and identity details are in the profile summary at the top of Settings;
+week start, and regional format remain independent. Save a preset using **Save changes** in Preferences. Individual unit
+choices use **Save changes** in Customize units, including any preset you customize before saving it. Your name and
+identity details are in the profile summary at the top of Settings;
 custom watermark text is in **Charts & summaries**. Account deletion is in **Data management** at the bottom of Settings.
 
 In [Settings → Account & privacy](/settings?section=privacy), turn **Usage analytics** or **Marketing emails** off, then select **Save changes**. Theme is directly available below your profile summary. Other Settings sections let you customize charts, maps, units, and regional formatting.
